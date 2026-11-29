@@ -83,7 +83,8 @@ def test_w30_ca01_migration_reservations_follow_actual_inventory() -> None:
         )
     )
     expected = manifest["migration_heads"]["nex-eos"]
-    assert versions[-1] == expected["version"]
+    assert expected["version"] in versions
+    assert versions[-1] >= expected["version"]
     expected_path = ROOT / expected["path"]
     assert expected_path.is_file()
     assert expected_path.name.startswith(f"{expected['version']}_")

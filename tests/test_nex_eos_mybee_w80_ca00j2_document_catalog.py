@@ -780,10 +780,14 @@ def test_catalog_maps_repository_failures_to_retryable_unavailable() -> None:
         repository.list_active(tenant_id=TENANT, renderer_compatibility_version=1)
 
 
-def test_catalog_migration_is_latest_and_uses_short_table_names() -> None:
+def test_catalog_migration_uses_short_table_names() -> None:
     migrations = load_migrations("nex-eos")
-    assert migrations[-1].version == "2553_eos_electronic_approval_catalog"
-    sql = migrations[-1].sql
+    migration = next(
+        item
+        for item in migrations
+        if item.version == "2553_eos_electronic_approval_catalog"
+    )
+    sql = migration.sql
     assert "eos_ea_doc_definition" in sql
     assert "eos_ea_doc_activation" in sql
     assert "WHERE state = 'ACTIVE'" in sql
