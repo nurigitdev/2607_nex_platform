@@ -311,8 +311,19 @@ all `1877` files and produced `24344 passed`, `199 skipped`, statement coverage
 (`13.84%`) faster than the canonical serial pytest/coverage phase. The owner
 phase completed in `1074.652s` with `98.94%` two-worker utilization. The
 unchanged serial contract, frontend, smoke, protected, and closure tail then
-completed successfully. The implementation must re-run this path from its own
-clean revision before final As-Built closure.
+completed successfully.
+
+**As-Built closure:** PASS. Revision
+`4e229c7c49ca0b765ca94ed3d5a26ad3c5464986` re-ran the canonical wrapper with
+run ID `w80-ca00i6-admission-20261129` and no execution-mode override. The
+exact-head run executed all `1877` files with `24346 passed`, `199 skipped`, and
+no failures in `2977.684s`; statement coverage was `96.11%` and branch coverage
+was `94.91%`. Owner lanes used exact concurrency `2` and completed in
+`1120.747s`; serial integration passed in `154.062s` and serial repository
+history passed in `1675.096s`. The unchanged contract, frontend, smoke,
+protected-boundary, and closure tail completed with wrapper exit `0`. Serial
+rollback remains
+`NEX_QUALITY_GATE_EXECUTION=serial scripts/quality/run_quality_gate.sh`.
 
 ## 9. Acceptance Criteria
 

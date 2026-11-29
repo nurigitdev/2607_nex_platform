@@ -2,9 +2,9 @@
 
 ## Status
 
-Implementation in progress. This Slice promotes the measured two-lane Full
-pytest/coverage phase into the canonical Repository Full Gate while preserving
-the unchanged serial protected closure and the original serial rollback path.
+Complete. This Slice promotes the measured two-lane Full pytest/coverage phase
+into the canonical Repository Full Gate while preserving the unchanged serial
+protected closure and the original serial rollback path.
 
 ## Admission Decision
 
@@ -47,4 +47,34 @@ The two-lane run saved `817.171s` (`22.23%`) relative to four lanes and
 
 ## Final Evidence
 
-Pending the exact implementation-revision Full Gate run.
+The exact implementation-revision Repository Full Gate passed through the
+canonical wrapper without an execution-mode override.
+
+| Evidence | Result |
+| --- | --- |
+| Revision | `4e229c7c49ca0b765ca94ed3d5a26ad3c5464986` |
+| Run ID | `w80-ca00i6-admission-20261129` |
+| Status | `PASS` / canonical wrapper exit `0` |
+| Inventory | `1877` files, digest `sha256:a5623274b5a0910903497adbe22919264a48d3a1948ff4d16c2a87124d8a51bb` |
+| Python result | `24346 passed`, `199 skipped`, `0 failed` (`24545` total) |
+| Full test-phase duration | `2977.684s` |
+| Owner phase | `1120.747s`, exact concurrency `2`, AE submitted first |
+| Serial integration | `PASS`, `154.062s` |
+| Serial repository | `PASS`, `1675.096s` |
+| Coverage combine / JSON | `0.844s` / `26.591s` |
+| Statement / branch | `96.11%` / `94.91%` |
+| Product statement / branch | `98.09%` / `96.48%` |
+| Harness statement / branch | `93.59%` / `91.64%` |
+| Serial rollback | `NEX_QUALITY_GATE_EXECUTION=serial scripts/quality/run_quality_gate.sh` |
+
+The contract, frontend, deterministic smoke, protected-boundary, and closure
+tail then completed serially. Protected PostgreSQL, browser, and live-provider
+checks that were not enabled remained explicit skips; they were not removed
+from the gate. Existing non-blocking Starlette/httpx deprecation, Vite
+module-directive, bundle-size, and npm-version notices remain visible.
+
+Canonical machine-readable evidence is written to
+`reports/quality/full-test-phase-parallel-latest.json`, with run-scoped lane
+evidence under
+`reports/quality/parallel/w80-ca00i6-admission-20261129/`. The combined reports
+are `reports/coverage/coverage.json` and `reports/coverage/junit.xml`.
