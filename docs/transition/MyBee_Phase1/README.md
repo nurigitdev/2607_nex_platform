@@ -171,7 +171,10 @@ live-provider, and release acceptance as serial protected work. Every test file
 must have exactly one owner or serial integration classification, every lane
 uses run-scoped coverage and report paths, repository thresholds remain
 unchanged, and the current serial Gate remains an immediately available
-fallback until same-revision parity is proven.
+fallback. W80-CA00I.6 admits four lanes for Checkpoint and exactly two
+work-conserving lanes for the Repository Full pytest/coverage phase; the Full
+Gate defaults to the two-lane profile after measured inventory, coverage, and
+timing parity, while all cross-service and protected closure remains serial.
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the

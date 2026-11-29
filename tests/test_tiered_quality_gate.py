@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -549,7 +551,7 @@ def test_main_executes_plan_and_propagates_exit_code(monkeypatch, capsys) -> Non
     assert "tiered_quality_gate=fail" in capsys.readouterr().out
 
 
-def test_original_full_gate_remains_the_independent_fallback() -> None:
+def test_full_gate_admits_two_lane_parallel_with_serial_fallback() -> None:
     root = Path(__file__).resolve().parents[1]
     full_gate = (root / gate.FULL_GATE_PATH).read_text(encoding="utf-8")
     slice_wrapper = (root / "scripts/quality/run_slice_gate.sh").read_text(
@@ -565,10 +567,60 @@ def test_original_full_gate_remains_the_independent_fallback() -> None:
     assert "scripts/quality/validate_contracts.py" in full_gate
     assert "run_s97_cx_grounded_generation_runtime_closure.py" in full_gate
     assert "run_tiered_quality_gate.py" not in full_gate
-    assert "run_parallel_quality_gate.py full-test-phase" not in full_gate
+    assert 'EXECUTION_MODE="${NEX_QUALITY_GATE_EXECUTION:-parallel}"' in full_gate
+    assert 'PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"' in full_gate
+    assert "scripts/quality/run_parallel_quality_gate.py" in full_gate
+    assert "full-test-phase" in full_gate
+    assert "requires exactly 2 lanes" in full_gate
+    assert "does not accept pytest selectors" in full_gate
     assert "NEX_QUALITY_GATE_EXECUTION" in full_gate
-    assert "parallel Full Gate is not admitted" in full_gate
     assert "run_tiered_quality_gate.py slice" in slice_wrapper
     assert "run_tiered_quality_gate.py checkpoint" in checkpoint_wrapper
     assert "run_parallel_quality_gate.py checkpoint" in checkpoint_wrapper
     assert "NEX_QUALITY_GATE_EXECUTION" in checkpoint_wrapper
+
+
+def test_parallel_full_gate_rejects_non_admitted_lane_count() -> None:
+    root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "NEX_QUALITY_GATE_EXECUTION": "parallel",
+            "NEX_QUALITY_GATE_MAX_PARALLEL": "3",
+        }
+    )
+
+    result = subprocess.run(
+        ("bash", "scripts/quality/run_quality_gate.sh"),
+        cwd=root,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "parallel Full Gate requires exactly 2 lanes" in result.stderr
+
+
+def test_parallel_full_gate_rejects_partial_pytest_selector() -> None:
+    root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "NEX_QUALITY_GATE_EXECUTION": "parallel",
+            "NEX_QUALITY_GATE_MAX_PARALLEL": "2",
+        }
+    )
+
+    result = subprocess.run(
+        ("bash", "scripts/quality/run_quality_gate.sh", "tests/test_example.py"),
+        cwd=root,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "parallel Full Gate does not accept pytest selectors" in result.stderr

@@ -901,7 +901,10 @@ def _write_full_test_phase_result(
         "combined_coverage": combined_coverage,
         "combined_junit": combined_junit,
         "duration_seconds": round(max(0.0, clock() - started), 3),
-        "serial_fallback": "scripts/quality/run_quality_gate.sh",
+        "serial_fallback": (
+            "NEX_QUALITY_GATE_EXECUTION=serial "
+            "scripts/quality/run_quality_gate.sh"
+        ),
     }
     write_inventory(run_root / "full-test-phase.json", evidence)
     write_inventory(

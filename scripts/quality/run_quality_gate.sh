@@ -8,7 +8,8 @@ PYTHON_BIN="${PYTHON_BIN:-./.venv/bin/python}"
 STATEMENT_COVERAGE_MIN="${STATEMENT_COVERAGE_MIN:-96}"
 BRANCH_COVERAGE_MIN="${BRANCH_COVERAGE_MIN:-94}"
 REPORT_DIR="${REPORT_DIR:-reports/coverage}"
-EXECUTION_MODE="${NEX_QUALITY_GATE_EXECUTION:-serial}"
+EXECUTION_MODE="${NEX_QUALITY_GATE_EXECUTION:-parallel}"
+PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"
 
 export PYTHONPATH="services/_shared:services/nex-oa:services/nex-ag:services/nex-ae-api:services/nex-cx:services/nex-mo:services/nex-wc:services/nex-eos:services/nex-wa:providers/nex-compatible-provider:scripts/db:scripts/dev:scripts/smoke:scripts/quality${PYTHONPATH:+:$PYTHONPATH}"
 
@@ -27,8 +28,24 @@ case "$EXECUTION_MODE" in
       "$@"
     ;;
   parallel)
-    echo "full gate configuration error: parallel Full Gate is not admitted; use serial" >&2
-    exit 2
+    if [[ "$PARALLEL_MAX" != "2" ]]; then
+      echo "full gate configuration error: parallel Full Gate requires exactly 2 lanes" >&2
+      exit 2
+    fi
+    if (( $# != 0 )); then
+      echo "full gate configuration error: parallel Full Gate does not accept pytest selectors" >&2
+      exit 2
+    fi
+    PARALLEL_ARGS=(
+      full-test-phase
+      --max-parallel "$PARALLEL_MAX"
+      --report-dir "$REPORT_DIR"
+      --summary
+    )
+    if [[ -n "${NEX_QUALITY_GATE_RUN_ID:-}" ]]; then
+      PARALLEL_ARGS+=(--run-id "$NEX_QUALITY_GATE_RUN_ID")
+    fi
+    "$PYTHON_BIN" scripts/quality/run_parallel_quality_gate.py "${PARALLEL_ARGS[@]}"
     ;;
   *)
     echo "full gate configuration error: NEX_QUALITY_GATE_EXECUTION must be serial or parallel" >&2

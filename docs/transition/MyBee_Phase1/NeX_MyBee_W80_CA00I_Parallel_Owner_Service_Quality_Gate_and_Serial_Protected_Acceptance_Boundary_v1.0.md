@@ -203,15 +203,20 @@ NEX_QUALITY_GATE_EXECUTION=serial|parallel
 NEX_QUALITY_GATE_MAX_PARALLEL=4
 ```
 
-`parallel` is admitted for the Checkpoint Gate. The Repository Full Gate rejects
-that mode because the measured parallel test phase was slower than the canonical
-serial test phase. The standalone `full-test-phase` command remains available
-only to reproduce diagnostics; it is not a release evidence entrypoint.
+`parallel` is admitted for both the Checkpoint Gate and the Repository Full
+Gate, with different bounded concurrency profiles. Checkpoint retains its
+four-lane admission. Full uses exactly two work-conserving owner lanes because
+the admitted two-lane run was faster than both the rejected four-lane
+experiment and the canonical serial test phase. AE remains the first submitted
+owner lane, while either worker may consume the remaining queue after finishing
+its current lane.
 
-`serial` preserves the current Full Gate behavior and remains authoritative.
-Any future Full Gate parallel admission must repeat same-revision inventory,
-coverage, protected-evidence, and wall-clock comparison. A mismatch or runtime
-regression fails closed and retains the serial result as authority.
+The Full Gate defaults to `parallel` with
+`NEX_QUALITY_GATE_MAX_PARALLEL=2`. Any other Full parallel lane count and any
+partial pytest selector fail before test execution. `serial` preserves the
+original monolithic pytest/coverage phase as the immediate rollback path. The
+cross-service integration, repository closure, threshold, contract, frontend,
+protected smoke, and final closure phases remain serial and unchanged.
 
 ## 8. Implementation Slices
 
@@ -287,6 +292,28 @@ historical closure files that currently run after owner lanes, and avoiding the
 per-lane cost of measuring the complete source tree. Increasing or decreasing
 lane count alone is not an admitted optimization.
 
+### W80-CA00I.6 - Two-Lane Full Gate Admission and Evidence Closure
+
+- start AE first and execute owner-service Full tests through exactly two
+  work-conserving workers;
+- retain exact-once ownership, isolated coverage/JUnit/log paths, and unchanged
+  `96%` statement / `94%` branch thresholds;
+- execute cross-service integration, repository history, frontend, protected
+  smoke, and closure commands serially after the owner lanes pass;
+- reject non-two-lane parallel budgets and partial pytest selectors before
+  mutation;
+- retain `NEX_QUALITY_GATE_EXECUTION=serial` as the source-compatible rollback.
+
+**Admission evidence:** PASS. The controlled two-lane Full test phase executed
+all `1877` files and produced `24344 passed`, `199 skipped`, statement coverage
+`96.11%`, and branch coverage `94.91%` in `2859.346s`. It was `817.171s`
+(`22.23%`) faster than the rejected four-lane experiment and `459.364s`
+(`13.84%`) faster than the canonical serial pytest/coverage phase. The owner
+phase completed in `1074.652s` with `98.94%` two-worker utilization. The
+unchanged serial contract, frontend, smoke, protected, and closure tail then
+completed successfully. The implementation must re-run this path from its own
+clean revision before final As-Built closure.
+
 ## 9. Acceptance Criteria
 
 | Case | Required result |
@@ -302,11 +329,12 @@ lane count alone is not an admitted optimization.
 | Parallel/serial parity | Same canonical inventory and equivalent PASS/FAIL result |
 | Parallel execution disabled | Existing serial Gate remains runnable without source rollback |
 
-The Checkpoint target was partially achieved: four-lane execution reduced the
-measured wall time by `317.184s` (`13.76%`). The Repository Full Gate target was
-not achieved and its experimental parallel path was rejected. These remain
-engineering targets, not pass criteria; regression completeness and evidence
-integrity take precedence over elapsed time.
+The Checkpoint target was achieved: four-lane execution reduced the measured
+wall time by `317.184s` (`13.76%`). The Repository Full Gate target was later
+achieved by reducing owner concurrency to two lanes, which reduced the complete
+pytest/coverage phase by `459.364s` (`13.84%`) relative to serial while
+preserving inventory and coverage. Regression completeness and evidence
+integrity continue to take precedence over elapsed time.
 
 ## 10. Non-Goals
 
@@ -341,21 +369,22 @@ Implementation stops for a decision if:
 ```text
 OWNER-SERVICE UNIT/REGRESSION/COVERAGE       = PARALLEL
 CROSS-SERVICE PROTECTED ACCEPTANCE           = SERIAL
-INITIAL MAXIMUM PARALLEL LANES                = 4
+CHECKPOINT MAXIMUM PARALLEL LANES             = 4
+FULL MAXIMUM PARALLEL LANES                   = 2 EXACT
 CHECKPOINT GATE EXECUTION                     = PARALLEL ADMITTED
-REPOSITORY FULL GATE EXECUTION                = SERIAL ONLY
+REPOSITORY FULL GATE EXECUTION                = TWO-LANE PARALLEL ADMITTED
 AE LANE START ORDER                           = FIRST
 TEST FILE OWNERSHIP                           = EXACTLY ONCE
 MISSING OR AMBIGUOUS OWNERSHIP                = FAIL CLOSED
 COVERAGE/REPORT PATHS                         = RUN- AND LANE-SCOPED
 FINAL COVERAGE                                = COMBINED REPOSITORY REPORT
 STATEMENT/BRANCH THRESHOLDS                   = UNCHANGED
-SERIAL FALLBACK                               = REQUIRED
+SERIAL FALLBACK                               = REQUIRED AND SOURCE-COMPATIBLE
 PRODUCT DATABASE/API/MIGRATION CHANGE         = NONE
 ```
 
-W80-CA00I is closed with a parallel Checkpoint admission and a serial Repository
-Full Gate decision. Both paths proved complete test inventory, isolated
-artifacts, unchanged coverage, deterministic results, and a working serial
-authority. The Full Gate experiment was rejected because it did not produce a
-measured wall-time reduction on the same repository revision.
+W80-CA00I is extended through `.6` with a four-lane Checkpoint admission and an
+exact two-lane Repository Full Gate admission. Both paths preserve complete test
+inventory, isolated artifacts, unchanged coverage, deterministic results, and
+a working serial rollback. Cross-service and protected acceptance remain
+strictly serial.

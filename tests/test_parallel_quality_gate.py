@@ -672,6 +672,9 @@ def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) ->
     assert len(evidence["serial_lanes"]) == 2
     assert evidence["combined_coverage"] == "reports/coverage/coverage.json"
     assert evidence["combined_junit"] == "reports/coverage/junit.xml"
+    assert evidence["serial_fallback"] == (
+        "NEX_QUALITY_GATE_EXECUTION=serial scripts/quality/run_quality_gate.sh"
+    )
     junit = ET.parse(root / "reports/coverage/junit.xml").getroot()
     assert junit.attrib["tests"] == "7"
     assert (root / "reports/quality/full-test-phase-parallel-latest.json").is_file()
