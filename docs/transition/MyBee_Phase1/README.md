@@ -44,6 +44,7 @@ MyBee office-work AX Service Phase-1 program.
 37. `NeX_MyBee_W80_CA00G_Business_Proposal_Draft_Review_Amount_Tiered_Approval_and_Voucher_Pre_Submission_Review_Boundary_v1.0.md`
 38. `NeX_MyBee_W80_CA00H_Proposal_Voucher_Review_Usability_and_Accounting_Presentation_Boundary_v1.0.md`
 39. `NeX_MyBee_W80_CA00I_Parallel_Owner_Service_Quality_Gate_and_Serial_Protected_Acceptance_Boundary_v1.0.md`
+40. `NeX_MyBee_W80_CA00J_Electronic_Approval_Document_Catalog_Traditional_Draft_Entry_and_Multi_Currency_Presentation_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -175,6 +176,18 @@ fallback. W80-CA00I.6 admits four lanes for Checkpoint and exactly two
 work-conserving lanes for the Repository Full pytest/coverage phase; the Full
 Gate defaults to the two-lane profile after measured inventory, coverage, and
 timing parity, while all cross-service and protected closure remains serial.
+
+W80-CA00J defines the electronic-approval catalog and traditional draft-entry
+boundary before the main W80 implementation. It classifies the requested 46
+document types into existing amount-bearing proposal, Project application,
+non-financial approval, and domain-report aggregates; catalog presence and
+runtime activation are separate, versioned decisions. Non-financial documents
+must not weaken or fabricate amounts in `BusinessProposal`. EOS owns the
+versioned catalog and approval shell, AE provides protected user projections,
+and IA-assisted and menu-driven creation converge on the same typed draft and
+explicit-submit boundary. A shared decimal-string money contract fixes
+right-aligned KRW, USD, JPY, CNY, and VND presentation before PostgreSQL,
+Playwright, and Repository Full Gate closure.
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
