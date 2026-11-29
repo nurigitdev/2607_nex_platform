@@ -168,7 +168,8 @@ Each definition contains at least:
 - immutable `catalog_version` and `definition_version`;
 - Korean display label, category, description, and sort order;
 - aggregate class and `record_owner`;
-- immutable form-schema digest and renderer compatibility version;
+- immutable `template_definition_json`, `template_digest`, and renderer
+  compatibility version;
 - amount policy: `REQUIRED`, `OPTIONAL_METADATA`, or `FORBIDDEN`;
 - Project policy: `REQUIRED`, `OPTIONAL`, or `FORBIDDEN`;
 - approval policy reference and permitted line-selection behavior;
@@ -180,7 +181,88 @@ Each definition contains at least:
 Historical drafts and approvals remain bound to the exact definition version
 and digest admitted at creation. Editing a catalog row in place is forbidden.
 
-### 5.2 Activation lifecycle
+### 5.2 Project attribution policy
+
+Project attribution is a document-type policy, not a universal electronic-
+approval requirement.
+
+- `REQUIRED`: Project applications, Project-scoped expenditure proposals, and
+  other explicitly Project-governed documents must carry an active authorized
+  Project Code.
+- `OPTIONAL`: a Project may be selected when the document genuinely concerns
+  one, but absence is valid and must not be replaced with a personal default.
+- `FORBIDDEN`: personal or company-wide documents such as ordinary leave,
+  attendance, certificates, resignation, access-card, and similar requests do
+  not accept Project attribution.
+
+`ElectronicApprovalDocument.project_code` is therefore nullable. The protected
+command validates its presence or absence against the exact catalog definition.
+A browser, IA, or server must not invent a default Project merely to satisfy a
+generic persistence shape. Internal Project UUIDs may be resolved only after an
+admitted Project Code is supplied.
+
+### 5.3 Minimal document template contract
+
+Every admitted document definition, including amount proposals and Project
+applications, carries a small versioned declarative template. The template is
+stored with the immutable catalog definition rather than hardcoded per document
+inside AE Web.
+
+The expected catalog columns are:
+
+- `template_definition_json`: a bounded declarative object containing the
+  default title, editable-title policy, ordered field definitions, labels,
+  supported control types, required flags, allowed values, and basic validation;
+- `template_digest`: a domain-separated digest of the canonical template;
+- `renderer_compatibility_version`: the minimum admitted renderer contract.
+
+The template language permits only a fixed allowlist of ordinary controls such
+as text, multiline text, date, date range, number, money, select, employee,
+company, and Project selector. It cannot contain scripts, HTML, expressions,
+remote URLs, database queries, executable validation, authority rules, or
+approval logic.
+
+An example logical definition is:
+
+```json
+{
+  "template_kind": "FIELD_LIST",
+  "title": {
+    "default": "휴가신청서",
+    "editable": true,
+    "required": true
+  },
+  "fields": [
+    {
+      "key": "leave_type",
+      "label": "휴가 구분",
+      "control": "SELECT",
+      "required": true,
+      "options": ["ANNUAL", "HALF_DAY", "OTHER"]
+    },
+    {
+      "key": "leave_period",
+      "label": "휴가 기간",
+      "control": "DATE_RANGE",
+      "required": true
+    },
+    {
+      "key": "reason",
+      "label": "사유",
+      "control": "MULTILINE_TEXT",
+      "required": true
+    }
+  ]
+}
+```
+
+The actual draft stores a required user-facing `title`, the validated typed
+payload, and the exact catalog definition/template digest. The template is a
+form and validation projection; authoritative amount, Project, employee,
+approval, and domain rules remain server contracts. A template change appends a
+new immutable definition version and never changes historical drafts in place.
+
+### 5.4 Activation lifecycle
 
 The lifecycle is:
 
@@ -225,14 +307,21 @@ document must not create a second Project through `BusinessProposal`.
 `NON_FINANCIAL_APPROVAL` uses an additive `ElectronicApprovalDocument` aggregate
 with:
 
-- tenant, owner, company, optional Project Code, and document type/version;
+- tenant, owner, company, policy-governed nullable Project Code, and document
+  type/version;
 - stable document identity and immutable revision identity;
-- typed payload plus payload/schema digests;
+- required user-facing title, typed payload, template digest, and payload
+  digest;
 - lifecycle `DRAFT -> SUBMITTED -> APPROVED | REJECTED | CANCELLED`;
 - selected approval-line reference and exact WC case/stage lineage;
 - attachment references under the existing protected object boundary;
 - optimistic revision and idempotency controls;
 - immutable approval/rejection receipt and requester-visible result.
+
+Non-financial does not imply Project-scoped. A missing Project Code is valid
+when the catalog policy is `OPTIONAL` or `FORBIDDEN`; a supplied Project Code is
+rejected for `FORBIDDEN`. Leave and other personal requests must therefore be
+persisted and approved without a fabricated Project binding.
 
 The logical aggregate is frozen here. W80-CA00J.3 must decide the smallest
 physical schema after auditing existing stores. A generic unbounded JSON dump,
@@ -259,7 +348,10 @@ The authenticated Web provides:
 
 The selector supports category grouping and name search. It shows only active,
 effective definitions allowed by fresh OA authority. The form uses the exact
-catalog definition version captured when the draft is created.
+catalog definition and template version captured when the draft is created.
+The renderer starts with the template title and ordered fields, clearly marks
+required inputs, and shows a Project selector only when the catalog Project
+policy is `REQUIRED` or `OPTIONAL`.
 
 Changing document type after material data has been entered is not an in-place
 conversion. The user must discard or copy admitted compatible fields into a new
@@ -377,13 +469,16 @@ or mixed-currency balancing.
 
 - Implement the EOS-owned immutable versioned catalog and activation lifecycle.
 - Add protected catalog reads, definition digests, aliases, effective intervals,
-  renderer compatibility, and fail-closed activation.
+  declarative template definitions/digests, renderer compatibility, Project
+  policy, and fail-closed activation.
 - Seed the 46 candidates as inactive definitions; activate no unsupported form.
 
 ### W80-CA00J.3: Non-Financial Electronic Approval Persistence
 
 - Complete the storage-fit audit and implement the minimal additive
   `ElectronicApprovalDocument` and immutable revision structure.
+- Persist a required title, template digest, validated typed payload, and a
+  catalog-policy-governed nullable Project Code.
 - Reuse WC approval, generalized wait/event, attachment, outbox, replay, and
   signed trust contracts.
 - Prove non-financial documents do not enter `BusinessProposal` and amount
@@ -435,6 +530,8 @@ protected tests must remain deterministic without a remote provider.
 | 46-type coverage | Exactly 46 unique definitions are classified; duplicates and unclassified entries fail |
 | Activation safety | Inactive, retired, incompatible, or unauthorized definitions cannot create drafts |
 | Aggregate separation | Non-financial drafts cannot mutate `BusinessProposal`; amount proposals still require a positive amount |
+| Project attribution | Project Code is required, optional, or forbidden by the exact catalog definition; personal documents need no fabricated Project |
+| Template | Every admitted type has an immutable declarative template and digest; historical drafts remain bound to their original definition |
 | Traditional entry | Authenticated user can select an admitted type, save/revise a draft, review the line, and explicitly submit |
 | IA convergence | IA and menu paths create equivalent typed drafts and pass the same authority boundary |
 | Version integrity | Draft/revision/approval retain exact catalog version, schema digest, and payload digest |
@@ -487,11 +584,15 @@ W80-CA00J closes only when the repository can prove that:
    authoritative persistence contracts;
 3. no non-financial document is represented as a zero or fabricated monetary
    `BusinessProposal`;
-4. menu-driven and IA-assisted creation converge on the same typed, protected,
+4. Project attribution follows each definition's required/optional/forbidden
+   policy, and personal non-financial documents work without a Project Code;
+5. every admitted document version binds an immutable minimal template, title,
+   typed payload, and template digest;
+6. menu-driven and IA-assisted creation converge on the same typed, protected,
    user-reviewed draft boundary;
-5. KRW, USD, JPY, CNY, and VND are consistently entered and displayed across
+7. KRW, USD, JPY, CNY, and VND are consistently entered and displayed across
    admitted proposal and voucher surfaces;
-6. actual PostgreSQL, authenticated Playwright evidence, restart/replay,
+8. actual PostgreSQL, authenticated Playwright evidence, restart/replay,
    privacy isolation, zero residue, and the Repository Full Gate pass exact
    head.
 

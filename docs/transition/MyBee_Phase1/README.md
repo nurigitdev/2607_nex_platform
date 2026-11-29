@@ -185,7 +185,11 @@ runtime activation are separate, versioned decisions. Non-financial documents
 must not weaken or fabricate amounts in `BusinessProposal`. EOS owns the
 versioned catalog and approval shell, AE provides protected user projections,
 and IA-assisted and menu-driven creation converge on the same typed draft and
-explicit-submit boundary. A shared decimal-string money contract fixes
+explicit-submit boundary. Project attribution is required, optional, or
+forbidden per catalog definition, so personal non-financial documents do not
+receive a fabricated Project Code. Each immutable definition also carries a
+bounded declarative title/field template and digest rather than a document-type
+specific React implementation. A shared decimal-string money contract fixes
 right-aligned KRW, USD, JPY, CNY, and VND presentation before PostgreSQL,
 Playwright, and Repository Full Gate closure.
 
