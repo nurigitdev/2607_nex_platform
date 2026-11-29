@@ -295,7 +295,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
 
     after = store.get_binding(AE_INTENT_RESOLUTION_BINDING)
     version = store.get_template_version(after["prompt_template_version_id"])
-    assert version["version"] == "v14"
+    assert version["version"] == "v15"
     assert version["metadata"]["journal_allocation_coupling"] == "forbidden"
     assert version["metadata"]["allocation_contract"] == (
         "contiguous_indexed_scalar_pairs"
@@ -309,7 +309,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
                     "new_prompt_template_version_id, correlation_id "
                     "FROM ae_prompt_binding_history "
                     "WHERE correlation_id = "
-                    "'w80-ca00f5a-intent-prompt-v14'"
+                    "'w80-ca00j6a-intent-prompt-v15'"
                 )
             )
             .mappings()

@@ -25,6 +25,8 @@ ACTIVE_IMPORT_PROMOTIONS = frozenset(
         "services/nex-ae-api/nex_ae_api/accounting_allocation_plan.py",
         "services/nex-ae-api/nex_ae_api/accounting_allocation_product_coordinator.py",
         "services/nex-ae-api/nex_ae_api/agent_authority.py",
+        "services/nex-ae-api/nex_ae_api/electronic_approval_facade.py",
+        "services/nex-ae-api/nex_ae_api/electronic_approval_intent_activation.py",
         "services/nex-ae-api/nex_ae_api/m1_accounting_allocation_runtime.py",
         "services/nex-ae-api/nex_ae_api/m1_preparation_authority_source.py",
         "services/nex-ae-api/nex_ae_api/product_coordinator_activation.py",

@@ -2537,7 +2537,11 @@ def _admit_semantic_candidate_pipeline(
         raise ChatInteractionError(
             status_code=exc.status_code,
             error_code=exc.error_code,
-            detail="AE semantic candidate admission failed.",
+            detail=(
+                exc.detail
+                if exc.directive == "CLARIFICATION_REQUIRED"
+                else "AE semantic candidate admission failed."
+            ),
             retryable=exc.retryable,
             failure_directive=exc.directive,
             failed_stage=exc.semantic_stage,

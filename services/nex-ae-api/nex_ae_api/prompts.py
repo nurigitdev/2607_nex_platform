@@ -235,6 +235,30 @@ _MYBEE_W80_ACCOUNTING_ALLOCATION_PRODUCT_ENTRY_V14_CONTENT = (
     "allocation remain separate intents and operations."
 )
 
+_MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT = (
+    _MYBEE_W80_ACCOUNTING_ALLOCATION_PRODUCT_ENTRY_V14_CONTENT
+    + " For a request to create or prepare a reviewable electronic approval "
+    "document draft, use the canonical intent_label "
+    "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE and GENERAL_ANSWER. Emit "
+    "document_type_query as only the exact document type name supplied by the "
+    "user, or document_type_code when the user supplied a canonical code. Emit "
+    "company_code and optional title and project_code only when explicit. For "
+    "each explicit simple document field emit field_<catalog_field_key>. For a "
+    "DATE_RANGE field emit field_<key>_start and field_<key>_end. For a MONEY "
+    "field emit field_<key>_amount and field_<key>_currency_code. These values "
+    "are the only allowed parameter naming forms for this intent: use only "
+    "document_type_query, document_type_code, company_code, title, project_code, "
+    "or a name beginning with field_. Never emit a bare description, content, "
+    "reason, date, amount, currency, or other inferred parameter name. The "
+    "canonical generic free-text catalog field is details, so explicit general "
+    "document content must be emitted as field_details. These values "
+    "are untrusted candidates; the active EOS catalog remains authoritative. "
+    "Never invent a document type, company, Project, catalog field key, default "
+    "value, approval line, submit command, or authority. When the document type "
+    "or a required value is absent or ambiguous, set clarification.required "
+    "true and ask the user to name the active document type and missing fields."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -370,6 +394,29 @@ _MYBEE_PROJECT_DELEGATION_PLAN_V3_CONTENT = (
 )
 
 AE_HISTORICAL_PROMPT_SEEDS = [
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v14",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_ACCOUNTING_ALLOCATION_PRODUCT_ENTRY_V14_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "W80-CA00F.5A",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
+            "allocation_contract": "contiguous_indexed_scalar_pairs",
+            "authority_binding": "runtime_oa_eos_only",
+            "journal_allocation_coupling": "forbidden",
+            "status": "REPLAY_ONLY",
+        },
+    ),
     PromptSeed(
         service_id="nex-ae-api",
         purpose="intent_resolution",
@@ -756,20 +803,25 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v14",
+        version="v15",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_ACCOUNTING_ALLOCATION_PRODUCT_ENTRY_V14_CONTENT,
+        content=_MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
-            "slice": "W80-CA00F.5A",
+            "slice": "W80-CA00J.6A",
             "candidate_schema": "p65.intent_candidate.v1",
             "authority": "untrusted_candidate_only",
             "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
             "allocation_contract": "contiguous_indexed_scalar_pairs",
             "authority_binding": "runtime_oa_eos_only",
             "journal_allocation_coupling": "forbidden",
+            "electronic_approval_draft": (
+                "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE"
+            ),
+            "catalog_authority": "active_eos_definition_only",
+            "automatic_submission": "forbidden",
         },
     ),
     PromptSeed(
@@ -965,8 +1017,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 accounting allocation Product entry activation",
-        correlation_id="w80-ca00f5a-intent-prompt-v14",
+        reason="W80 electronic approval draft intent activation",
+        correlation_id="w80-ca00j6a-intent-prompt-v15",
     )
 
 

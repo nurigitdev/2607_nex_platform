@@ -111,12 +111,15 @@ class HttpEosElectronicApprovalClient:
         return body, response.status_code
 
 
-def build_default_eos_electronic_approval_client() -> HttpEosElectronicApprovalClient:
+def build_default_eos_electronic_approval_client(
+    environ: Mapping[str, str] | None = None,
+) -> HttpEosElectronicApprovalClient:
+    env = os.environ if environ is None else environ
     return HttpEosElectronicApprovalClient(
-        base_url=os.getenv(
+        base_url=env.get(
             "NEX_EOS_BASE_URL", DEFAULT_EOS_ELECTRONIC_APPROVAL_BASE_URL
         ),
-        service_token=os.getenv("NEX_AE_TO_EOS_SERVICE_TOKEN"),
+        service_token=env.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
     )
 
 

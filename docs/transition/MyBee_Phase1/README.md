@@ -193,6 +193,14 @@ specific React implementation. A shared decimal-string money contract fixes
 right-aligned KRW, USD, JPY, CNY, and VND presentation before PostgreSQL,
 Playwright, and Repository Full Gate closure.
 
+W80-CA00J.6A is the source-backed corrective amendment for IA-assisted draft
+activation. It adds the generic electronic-approval intent candidate contract,
+resolves only active EOS catalog definitions, calls the same protected EOS
+DRAFT command as the menu facade with deterministic replay identity, stops for
+explicit owner review, and returns a bounded clarification request for
+ambiguous, inactive, or incomplete requests. It does not add a queue, table,
+document-specific mapping, auto-submit behavior, or scenario fixture.
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

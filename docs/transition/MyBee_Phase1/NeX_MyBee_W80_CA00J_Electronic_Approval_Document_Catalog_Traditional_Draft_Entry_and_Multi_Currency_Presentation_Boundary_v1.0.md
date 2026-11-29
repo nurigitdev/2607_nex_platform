@@ -523,6 +523,12 @@ Remote generation is required only for the IA-assisted convergence case in
 W80-CA00J.6. Catalog, persistence, traditional entry, currency, and most
 protected tests must remain deterministic without a remote provider.
 
+The IA convergence case is implemented through the controlled amendment
+`W80-CA00J.6A: IA Electronic Approval Draft Activation Closure`. The amendment
+must close before this parent Slice runs its DGX live convergence and final
+protected closure. IA activation may create only an owner-scoped DRAFT through
+the same EOS command as the menu; it must never auto-submit.
+
 ## 11. Acceptance Matrix
 
 | Requirement | Acceptance |

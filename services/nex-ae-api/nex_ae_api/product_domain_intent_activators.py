@@ -16,6 +16,15 @@ from nex_ae_api.domain_intent_activators import (
     DomainIntentActivatorRegistration,
     DomainIntentActivatorRegistry,
 )
+from nex_ae_api.electronic_approval_facade import (
+    EosElectronicApprovalClient,
+    build_default_eos_electronic_approval_client,
+)
+from nex_ae_api.electronic_approval_intent_activation import (
+    ELECTRONIC_APPROVAL_DRAFT_OPERATION,
+    ELECTRONIC_APPROVAL_INTENT_PROFILE_VERSION,
+    ElectronicApprovalIntentActivator,
+)
 from nex_ae_api.product_capabilities import ProductCapabilityRegistry
 from nex_ae_api.product_capability_retirements import (
     ProductCapabilityRetirementProjection,
@@ -33,10 +42,23 @@ def build_active_product_domain_intent_activator_registry(
     product_capability_registry: ProductCapabilityRegistry,
     retirement_projection: ProductCapabilityRetirementProjection,
     session_factory: Any,
+    electronic_approval_client: EosElectronicApprovalClient | None = None,
 ) -> DomainIntentActivatorRegistry:
     """Build only selectable product activators for the installed runtime."""
 
     registrations: list[DomainIntentActivatorRegistration] = []
+    electronic_approval_activator = ElectronicApprovalIntentActivator(
+        electronic_approval_client
+        or build_default_eos_electronic_approval_client(environ)
+    )
+    registrations.append(
+        DomainIntentActivatorRegistration(
+            capability_id=ELECTRONIC_APPROVAL_DRAFT_OPERATION,
+            version=ELECTRONIC_APPROVAL_INTENT_PROFILE_VERSION,
+            source_identity=electronic_approval_activator.profile.source_identity,
+            activator=electronic_approval_activator,
+        )
+    )
     if not retirement_projection.is_new_selection_denied(
         M1_PROJECT_DELEGATION_CAPABILITY_ID
     ):

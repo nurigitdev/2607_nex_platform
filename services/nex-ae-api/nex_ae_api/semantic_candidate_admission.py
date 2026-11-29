@@ -579,11 +579,21 @@ class DeterministicCandidateAdmissionService:
                 activated_work_intent = dict(activated.work_intent)
                 context_resolver = activated.context_resolver
             except Exception as exc:
+                user_safe = bool(getattr(exc, "user_safe", False))
                 raise SemanticCandidateAdmissionError(
-                    422,
-                    str(getattr(exc, "error_code", "DOMAIN_INTENT_ACTIVATION_FAILED")),
-                    "The admitted intent could not be deterministically activated.",
-                    False,
+                    status_code=503 if bool(getattr(exc, "retryable", False)) else 422,
+                    error_code=str(
+                        getattr(exc, "error_code", "DOMAIN_INTENT_ACTIVATION_FAILED")
+                    ),
+                    detail=(
+                        str(getattr(exc, "detail", ""))
+                        if user_safe
+                        else "The admitted intent could not be deterministically activated."
+                    ),
+                    retryable=bool(getattr(exc, "retryable", False)),
+                    directive=(
+                        "CLARIFICATION_REQUIRED" if user_safe else "BLOCKED"
+                    ),
                     semantic_stage="INTENT",
                 ) from exc
             if persisted_work_intent and activated_work_intent != work_intent:

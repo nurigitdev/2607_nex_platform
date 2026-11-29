@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 from fastapi.testclient import TestClient
 from nex_ae_api.chat import ChatInteractionStore, register_chat_routes
 from nex_ae_api.semantic_candidate_admission import (
+    SemanticCandidateAdmissionError,
     SemanticCandidateAdmissionResult,
     SemanticStageProjection,
 )
 from nex_runtime import SERVICE_SPECS, build_service_app, issue_mock_service_token
-
 from test_nex_ae_chat_runtime_policy import RecordingGenerationClient
 
 
@@ -180,6 +178,37 @@ def test_required_block_is_problem_response_and_shadow_failure_falls_back() -> N
     assert response.status_code == 200
     assert response.json()["status"] == "COMPLETED"
     assert len(generation.calls) == 1
+
+
+def test_required_safe_clarification_is_returned_without_private_failure_detail() -> None:
+    runtime = Runtime(
+        failure=SemanticCandidateAdmissionError(
+            status_code=422,
+            error_code="ELECTRONIC_APPROVAL_CLARIFICATION_REQUIRED",
+            detail=(
+                "전자결재 문서 유형이 모호합니다. 활성 문서 유형명을 포함해 "
+                "더 구체적으로 요청해 주세요."
+            ),
+            directive="CLARIFICATION_REQUIRED",
+            semantic_stage="INTENT",
+        )
+    )
+    client, generation, _ = _client(runtime)
+    response = client.post(
+        "/api/v1/chat/interactions",
+        json={
+            "interaction_id": "50000000-0000-4000-8000-000000000658",
+            "tenant_id": "tenant-a",
+            "user_id": "user-a",
+            "user_message": "신청서를 작성해줘",
+        },
+        headers=_headers(),
+    )
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error_code"] == "ELECTRONIC_APPROVAL_CLARIFICATION_REQUIRED"
+    assert "더 구체적으로 요청" in body["detail"]
+    assert generation.calls == []
 
 
 def test_required_unknown_failure_is_sanitized_and_logged(caplog) -> None:
