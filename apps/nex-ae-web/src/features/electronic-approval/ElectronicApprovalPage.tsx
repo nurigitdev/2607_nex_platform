@@ -10,6 +10,7 @@ import type {
   ElectronicApprovalPreview,
 } from "../../app/api/electronicApprovalClientPort";
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
+import { MoneyInput } from "../../shared/money/MoneyInput";
 import styles from "./ElectronicApprovalPage.module.css";
 
 export function ElectronicApprovalPage({ client }: { readonly client: ElectronicApprovalClientPort | null }) {
@@ -174,7 +175,7 @@ function FieldInput({ field, value, disabled, onChange }: { readonly field: Elec
   }
   if (field.control === "MONEY") {
     const money = isObject(value) ? value : {};
-    return <div className={styles.range}><Input label={`${field.label} 금액`} inputMode="decimal" required={field.required} disabled={disabled} value={stringValue(money.amount)} onChange={event => onChange({ ...money, amount: event.target.value })} /><Input label={`${field.label} 통화`} required={field.required} disabled={disabled} value={stringValue(money.currency_code)} onChange={event => onChange({ ...money, currency_code: event.target.value.toUpperCase() })} /></div>;
+    return <MoneyInput label={field.label} required={field.required} disabled={disabled} value={stringValue(money.amount)} currencyCode={stringValue(money.currency_code) || "KRW"} onValueChange={amount => onChange({ ...money, amount })} onCurrencyChange={currency_code => onChange({ ...money, currency_code })} />;
   }
   return <Input label={field.label} type={field.control === "DATE" ? "date" : "text"} inputMode={field.control === "NUMBER" ? "decimal" : undefined} required={field.required} disabled={disabled} value={stringValue(value)} onChange={event => onChange(event.target.value)} />;
 }

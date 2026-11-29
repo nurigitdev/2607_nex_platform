@@ -136,7 +136,7 @@ function VoucherSummary({
       </div>
       <dl className={styles.fields}>
         {presentation.fields.map(field => (
-          <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>
+          <div key={field.label}><dt>{field.label}</dt><dd className={field.label === "금액" ? styles.money : undefined}>{field.value}</dd></div>
         ))}
       </dl>
     </div>

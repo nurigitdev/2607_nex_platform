@@ -15,6 +15,7 @@
 .list button { background: transparent; border: 0; color: var(--nex-text-primary); cursor: pointer; display: grid; gap: var(--nex-space-1); padding: var(--nex-space-4); text-align: left; width: 100%; }
 .list button:hover, .list button[aria-pressed="true"] { background: var(--nex-accent-subtle); }
 .list button span, .list button small { color: var(--nex-text-secondary); font: var(--nex-text-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money { font-variant-numeric: tabular-nums; text-align: right; }
 .editor { display: grid; gap: var(--nex-space-5); min-width: 0; padding: var(--nex-space-5); }
 .editorHeader { align-items: flex-start; border-bottom: 1px solid var(--nex-border-default); display: flex; justify-content: space-between; padding-bottom: var(--nex-space-4); }
 .editorHeader span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
@@ -28,6 +29,7 @@
 .approvalLine h3 { font: var(--nex-text-subtitle); margin: 0; }
 .approvalLine > div:first-child span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .approvalAmount, .approvalHint { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: 0; }
+.approvalAmount { font-variant-numeric: tabular-nums; text-align: right; }
 .rejection { background: var(--nex-danger-bg); border: 1px solid var(--nex-danger-border); border-radius: var(--nex-radius-md); color: var(--nex-danger-fg); display: grid; gap: var(--nex-space-2); padding: var(--nex-space-4); }
 .rejection h3 { font: var(--nex-text-subtitle); margin: 0; }
 .rejection p { margin: 0; white-space: pre-wrap; }

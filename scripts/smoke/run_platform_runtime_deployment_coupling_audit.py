@@ -52,6 +52,7 @@ EXPECTED_LOOPBACK_INVENTORY = (
     ("services/nex-ae-api/nex_ae_api/coa_semantic_resolution.py", 1),
     ("services/nex-ae-api/nex_ae_api/cx_async_generation_client.py", 1),
     ("services/nex-ae-api/nex_ae_api/documents.py", 2),
+    ("services/nex-ae-api/nex_ae_api/electronic_approval_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/main.py", 1),
     ("services/nex-ae-api/nex_ae_api/nsl_approval_publication.py", 1),
     ("services/nex-ae-api/nex_ae_api/nsl_eos_journal_execution.py", 1),

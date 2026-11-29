@@ -10,6 +10,8 @@ import type {
   ProposalRevisionCommand,
 } from "../../app/api/businessProposalClientPort";
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
+import { MoneyInput } from "../../shared/money/MoneyInput";
+import { formatMoney } from "../../shared/money/moneyPolicy";
 import { BusinessJourney } from "../business/BusinessJourney";
 import styles from "./ProposalPage.module.css";
 
@@ -94,7 +96,7 @@ function ProposalList({ items, selectedId, onSelect }: {
       <button type="button" aria-pressed={item.proposal_id === selectedId} onClick={() => onSelect(item.proposal_id)}>
         <strong>{item.current_revision.title}</strong>
         <span>{item.current_revision.project_codes.join(", ") || "회사 공통"}</span>
-        <small>{stateLabel(item.state)} · {formatMoney(item)}</small>
+        <small className={styles.money}>{stateLabel(item.state)} · {proposalMoney(item)}</small>
       </button>
     </li>)}</ul>
   </aside>;
@@ -181,7 +183,7 @@ function ProposalEditor({ client, proposal, onChanged }: {
         {editable ? <Button variant="secondary" loading={pending === "preview"} onClick={() => void loadPreview()}>결재선 미리보기</Button> : null}
       </div>
       {preview ? <>
-        <p className={styles.approvalAmount}>{preview.normalized_amount_evidence.normalized_amount} {preview.normalized_amount_evidence.functional_currency} 기준</p>
+        <p className={styles.approvalAmount}>{formatMoney(preview.normalized_amount_evidence.normalized_amount, preview.normalized_amount_evidence.functional_currency)} 기준</p>
         {preview.required_stages.map(stage => <Select
           key={stage.stage_order}
           label={`${stage.stage_order}단계 · ${stage.position_type}`}
@@ -202,8 +204,7 @@ function ProposalEditor({ client, proposal, onChanged }: {
     </section> : null}
     <div className={styles.formGrid}>
       <Input label="제목" required value={form.title} disabled={!editable} onChange={event => updateForm({ ...form, title: event.target.value })} />
-      <Input label="금액" required inputMode="decimal" value={form.requestedAmount} disabled={!editable} onChange={event => updateForm({ ...form, requestedAmount: event.target.value })} />
-      <Input label="통화" required value={form.originalCurrency} disabled={!editable} onChange={event => updateForm({ ...form, originalCurrency: event.target.value.toUpperCase() })} />
+      <MoneyInput label="금액" required value={form.requestedAmount} currencyCode={form.originalCurrency} disabled={!editable} onValueChange={requestedAmount => updateForm({ ...form, requestedAmount })} onCurrencyChange={originalCurrency => updateForm({ ...form, originalCurrency })} />
       <Input label="유효 종료일" type="date" value={form.validUntil} disabled={!editable} onChange={event => updateForm({ ...form, validUntil: event.target.value })} />
       <div className={styles.full}><Textarea label="목적" required rows={3} value={form.purpose} disabled={!editable} onChange={event => updateForm({ ...form, purpose: event.target.value })} /></div>
       <div className={styles.full}><Textarea label="업무 필요성" required rows={5} value={form.businessJustification} disabled={!editable} onChange={event => updateForm({ ...form, businessJustification: event.target.value })} /></div>
@@ -244,5 +245,5 @@ function revisionCommand(proposal: BusinessProposal, form: {
 }
 
 function stateLabel(state: BusinessProposalState) { return ({ DRAFT: "초안", SUBMITTED: "결재 중", APPROVED: "승인", REJECTED: "반려", WITHDRAWN: "회수" } as const)[state]; }
-function formatMoney(proposal: BusinessProposal) { return `${Number(proposal.current_revision.requested_amount).toLocaleString("ko-KR")} ${proposal.current_revision.original_currency}`; }
+function proposalMoney(proposal: BusinessProposal) { return formatMoney(proposal.current_revision.requested_amount, proposal.current_revision.original_currency); }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : "요청을 처리하지 못했습니다."; }

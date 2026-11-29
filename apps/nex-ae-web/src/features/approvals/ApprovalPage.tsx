@@ -18,6 +18,7 @@ import {
 } from "../../design-system/components";
 import { isApprovalGateExpired } from "../../approvalClient.js";
 import { mapApprovalState } from "../../ux/workState";
+import { formatMoney } from "../../shared/money/moneyPolicy";
 import { ApprovalDecisionPanel } from "./ApprovalDecisionPanel";
 import { ApprovalEvidence, approvalRiskLabel } from "./ApprovalEvidence";
 import styles from "./ApprovalPage.module.css";
@@ -464,14 +465,4 @@ function formatDateTime(value: string) {
   return Number.isNaN(date.valueOf())
     ? "정보 미제공"
     : new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
-
-function formatMoney(value: string, currency: string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return `${value} ${currency}`;
-  return new Intl.NumberFormat("ko-KR", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 4,
-  }).format(amount);
 }

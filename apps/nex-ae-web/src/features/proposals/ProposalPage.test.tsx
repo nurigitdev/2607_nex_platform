@@ -21,7 +21,7 @@ describe("proposal review workspace", () => {
       ASYNC_RENDER_OPTIONS,
     )).toBeInTheDocument();
     expect(screen.getAllByText("VO00D260001")).toHaveLength(2);
-    expect(screen.getByLabelText(/금액/)).toHaveValue("1000000.0000");
+    expect(screen.getByLabelText(/금액/)).toHaveValue("1,000,000");
     expect(screen.getByRole("navigation", { name: "업무 진행 단계" })).toHaveTextContent("품의서 작성진행 중");
     expect(view.container.textContent).not.toContain(PROPOSAL.company_id);
     expect(view.container.textContent).not.toContain(PROPOSAL.current_revision.project_ids[0]);

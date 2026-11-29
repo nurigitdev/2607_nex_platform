@@ -76,6 +76,7 @@
 .fields div { display: grid; gap: var(--nex-space-1); min-width: 0; }
 .fields dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .fields dd { margin: 0; overflow-wrap: anywhere; }
+.money { font-variant-numeric: tabular-nums; text-align: right; }
 .genericMessage,
 .supporting { color: var(--nex-text-secondary); margin: 0; }
 .warnings { color: var(--nex-warning-fg); margin: 0; padding-left: var(--nex-space-5); }

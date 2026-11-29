@@ -187,7 +187,7 @@ describe("WorkspacePage", () => {
     expect(screen.getByRole("heading", { name: "전표 등록 결과" })).toBeInTheDocument();
     expect(screen.getByText("전표 등록과 검증이 완료되었습니다.")).toBeInTheDocument();
     expect(screen.getByText("V-2026-001")).toBeInTheDocument();
-    expect(screen.getByText("12,500 KRW")).toBeInTheDocument();
+    expect(screen.getByText("KRW 12,500")).toBeInTheDocument();
     expect(screen.getByText("TRAVEL / CASH")).toBeInTheDocument();
     expect(screen.getByText("NVT")).toBeInTheDocument();
     expect(screen.getByText("승인 완료")).toBeInTheDocument();

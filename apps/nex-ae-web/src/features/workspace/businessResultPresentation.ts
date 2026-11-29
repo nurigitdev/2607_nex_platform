@@ -4,6 +4,7 @@ import type {
   VoucherBusinessSummary,
   WorkspaceResultProjection,
 } from "./BusinessResultCard";
+import { formatMoney } from "../../shared/money/moneyPolicy";
 
 interface CommonBusinessResultPresentation {
   readonly successful: boolean;
@@ -90,7 +91,7 @@ function presentVoucher(
     description: voucherDescription(summary),
     voucherNumber: summary.voucherNumber ?? "발급되지 않음",
     fields: [
-      { label: "금액", value: formatAmount(summary.amount, summary.currency) },
+      { label: "금액", value: formatMoney(summary.amount, summary.currency) },
       { label: "프로젝트", value: summary.projectCode },
       {
         label: "계정",
@@ -133,13 +134,6 @@ function voucherDescription(summary: VoucherBusinessSummary): string {
   return summary.verificationStatus === "VERIFIED"
     ? "전표 등록과 검증이 완료되었습니다."
     : "전표가 등록되었습니다. 검증 상태를 확인해 주세요.";
-}
-
-function formatAmount(amount: string, currency: string): string {
-  const numeric = Number(amount);
-  return Number.isFinite(numeric)
-    ? `${numeric.toLocaleString("ko-KR", { maximumFractionDigits: 2 })} ${currency}`
-    : `${amount} ${currency}`;
 }
 
 function resultStatusLabel(status: string): string {

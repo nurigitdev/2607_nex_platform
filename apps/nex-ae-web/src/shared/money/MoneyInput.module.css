@@ -1,0 +1,20 @@
+.field {
+  align-items: end;
+  display: grid;
+  gap: var(--nex-space-2);
+  grid-template-columns: minmax(0, 1fr) 104px;
+  min-width: 0;
+}
+
+.fixed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-width: 480px) {
+  .field { grid-template-columns: minmax(0, 1fr) 92px; }
+}
