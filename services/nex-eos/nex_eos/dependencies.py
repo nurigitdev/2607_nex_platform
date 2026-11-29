@@ -86,6 +86,13 @@ from .document_signoff import (
     EosScopedApprovalDecisionRouter,
     SqlAlchemyDocumentSignoffContextRepository,
 )
+from .electronic_approval_catalog import (
+    SqlAlchemyEosElectronicApprovalCatalogRepository,
+)
+from .electronic_approval_documents import (
+    SqlAlchemyEosElectronicApprovalDocumentRepository,
+)
+from .electronic_approval_workflow import EosElectronicApprovalWorkflowService
 from .fx_rates import EosFxRateService, SqlAlchemyEosFxRateRepository
 from .health import build_configuration_readiness_check
 from .journal_operations import EosJournalOperationService
@@ -237,6 +244,13 @@ class EosDependencies:
     business_proposals: SqlAlchemyEosBusinessProposalRepository | None
     business_proposal_approval: EosBusinessProposalApprovalService | None
     business_proposal_lifecycle: EosBusinessProposalLifecycleService | None
+    electronic_approval_catalog: (
+        SqlAlchemyEosElectronicApprovalCatalogRepository | None
+    )
+    electronic_approval_documents: (
+        SqlAlchemyEosElectronicApprovalDocumentRepository | None
+    )
+    electronic_approval_workflow: EosElectronicApprovalWorkflowService | None
     vouchers: SqlAlchemyEosVoucherRepository | None
     attachments: SqlAlchemyEosAttachmentRepository | None
     voucher_command_service: EosCreateVoucherDraftService | None
@@ -337,6 +351,20 @@ def build_eos_dependencies(
     )
     business_proposals = (
         SqlAlchemyEosBusinessProposalRepository(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
+    electronic_approval_catalog = (
+        SqlAlchemyEosElectronicApprovalCatalogRepository(
+            database_runtime.session_factory
+        )
+        if database_runtime is not None
+        else None
+    )
+    electronic_approval_documents = (
+        SqlAlchemyEosElectronicApprovalDocumentRepository(
+            database_runtime.session_factory
+        )
         if database_runtime is not None
         else None
     )
@@ -536,6 +564,29 @@ def build_eos_dependencies(
             scoped_approvals=scoped_approval_service,
         )
         if business_proposals is not None and scoped_approval_service is not None
+        else None
+    )
+    electronic_approval_workflow = (
+        EosElectronicApprovalWorkflowService(
+            documents=electronic_approval_documents,
+            catalog=electronic_approval_catalog,
+            policies=approval_policies,
+            candidates=HttpOaApprovalCandidateAuthoritySource(
+                base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
+                service_token=oa_token,
+                timeout_seconds=float(
+                    environ.get("NEX_EOS_OA_CANDIDATE_TIMEOUT_SECONDS", "10")
+                ),
+            ),
+            scoped_approvals=scoped_approval_service,
+            projects=projects,
+        )
+        if electronic_approval_documents is not None
+        and electronic_approval_catalog is not None
+        and approval_policies is not None
+        and scoped_approval_service is not None
+        and projects is not None
+        and oa_token
         else None
     )
     accounting_approval_service = (
@@ -1067,6 +1118,9 @@ def build_eos_dependencies(
         business_proposals=business_proposals,
         business_proposal_approval=business_proposal_approval,
         business_proposal_lifecycle=business_proposal_lifecycle,
+        electronic_approval_catalog=electronic_approval_catalog,
+        electronic_approval_documents=electronic_approval_documents,
+        electronic_approval_workflow=electronic_approval_workflow,
         vouchers=vouchers,
         attachments=attachments,
         voucher_command_service=voucher_command_service,

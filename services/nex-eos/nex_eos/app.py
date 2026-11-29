@@ -22,6 +22,7 @@ from .config import EosSettings, load_eos_settings
 from .cost_allocation_api import register_cost_allocation_routes
 from .cost_source_pool_api import register_cost_source_pool_routes
 from .dependencies import build_eos_dependencies
+from .electronic_approval_api import register_electronic_approval_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
 from .legal_entity_api import register_legal_entity_routes
@@ -163,6 +164,15 @@ def create_eos_app(
     app.state.eos_business_proposal_lifecycle = (
         dependencies.business_proposal_lifecycle
     )
+    app.state.eos_electronic_approval_catalog = (
+        dependencies.electronic_approval_catalog
+    )
+    app.state.eos_electronic_approval_documents = (
+        dependencies.electronic_approval_documents
+    )
+    app.state.eos_electronic_approval_workflow = (
+        dependencies.electronic_approval_workflow
+    )
     app.state.eos_vouchers = dependencies.vouchers
     app.state.eos_attachments = dependencies.attachments
     app.state.eos_voucher_command_service = dependencies.voucher_command_service
@@ -197,6 +207,7 @@ def create_eos_app(
     register_approval_decision_routes(app)
     register_approved_document_routes(app)
     register_business_proposal_routes(app)
+    register_electronic_approval_routes(app)
     register_business_voucher_routes(app)
     register_accounting_display_routes(app)
     register_scoped_approval_routes(app)

@@ -2527,6 +2527,128 @@ paths:
           description: Verification identity is invalid.
         "503":
           description: Persisted business state is unavailable or inconsistent.
+  /internal/v1/electronic-approval/catalog:
+    get:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_CATALOG.LIST
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      parameters:
+        - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+        - {name: renderer_version, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+      responses:
+        "200": {description: Active tenant document catalog compatible with the requested renderer.}
+        "401": {description: Service token is missing or invalid.}
+        "503": {description: Catalog persistence is unavailable.}
+  /internal/v1/electronic-approval/catalog/{definition_id}:
+    parameters:
+      - {name: definition_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_CATALOG.GET
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      parameters:
+        - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Exact active document definition and immutable template contract.}
+        "401": {description: Service token is missing or invalid.}
+        "404": {description: Definition is absent from tenant scope.}
+  /internal/v1/electronic-approval/documents:
+    get:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.LIST
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      responses:
+        "200": {description: Owner-scoped electronic approval document list.}
+        "401": {description: Service token is missing or invalid.}
+        "503": {description: Document persistence is unavailable.}
+    post:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Owner-scoped immutable-revision draft created.}
+        "401": {description: Service token is missing or invalid.}
+        "409": {description: Document identity has different semantics.}
+        "422": {description: Draft or template payload is invalid.}
+        "503": {description: Document persistence is unavailable.}
+  /internal/v1/electronic-approval/documents/{document_id}:
+    parameters:
+      - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.GET
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      responses:
+        "200": {description: Owner-scoped electronic approval document projection.}
+        "404": {description: Document is absent from owner scope.}
+    patch:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.REVISE
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: New immutable draft revision appended.}
+        "409": {description: "State, version, or revision conflicts."}
+        "422": {description: Revision payload is invalid.}
+  /internal/v1/electronic-approval/documents/{document_id}:preview-approval:
+    parameters:
+      - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.PREVIEW_APPROVAL
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: "Fresh policy, Project authority, and OA candidate preview."}
+        "409": {description: Document state is not admissible.}
+        "503": {description: "Policy, Project, or OA authority is unavailable."}
+  /internal/v1/electronic-approval/documents/{document_id}:select-approval-line:
+    parameters:
+      - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.SELECT_APPROVAL_LINE
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Hash-bound fresh approval line selection.}
+        "403": {description: Selected approver is not in the fresh OA candidate set.}
+        "409": {description: Preview or document revision is stale.}
+  /internal/v1/electronic-approval/documents/{document_id}:submit:
+    parameters:
+      - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.SUBMIT
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Exact revision submitted to the canonical scoped approval runtime.}
+        "403": {description: Owner or approval authority is denied.}
+        "409": {description: "Document, preview, or revision is stale."}
+        "503": {description: "EOS, OA, Project, or WC authority is unavailable."}
+  /internal/v1/electronic-approval/documents/{document_id}:cancel:
+    parameters:
+      - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CANCEL
+      tags: [Electronic Approval]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Owner draft cancelled before submission.}
+        "409": {description: State or version conflicts.}
   /internal/v2/business-proposals:
     get:
       operationId: BUSINESS.PROPOSAL.LIST

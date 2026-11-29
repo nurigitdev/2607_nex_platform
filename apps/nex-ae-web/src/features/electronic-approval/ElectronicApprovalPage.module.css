@@ -1,0 +1,34 @@
+.page { display: grid; gap: 20px; min-width: 0; }
+.header { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.header p { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 13px; }
+.header h1 { margin: 0; font-size: 24px; letter-spacing: 0; }
+.notice { padding: 12px 14px; border: 1px solid var(--color-border); background: var(--color-surface-subtle); }
+.layout { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.sidebar { display: grid; gap: 20px; min-width: 0; }
+.selector, .documentList { border-right: 1px solid var(--color-border); padding-right: 16px; }
+.selector h2, .documentList h2 { margin: 0 0 12px; font-size: 16px; letter-spacing: 0; }
+.documentList h2 span { color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.typeList, .documentList ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 4px; max-height: 280px; overflow: auto; }
+.typeList button, .documentList button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; border: 1px solid transparent; background: transparent; padding: 8px; text-align: left; color: var(--color-text-primary); cursor: pointer; }
+.typeList button:hover, .documentList button:hover { background: var(--color-surface-subtle); }
+.typeList button[aria-pressed="true"], .documentList button[aria-pressed="true"] { border-color: var(--color-border-strong); background: var(--color-surface-selected); }
+.typeList span, .documentList button { min-width: 0; }
+.typeList strong, .typeList small, .documentList strong, .documentList small { display: block; overflow-wrap: anywhere; }
+.typeList small, .documentList small, .documentList p { color: var(--color-text-secondary); }
+.content { min-width: 0; }
+.editor { display: grid; gap: 20px; }
+.editor > header { display: flex; justify-content: space-between; align-items: start; gap: 16px; border-bottom: 1px solid var(--color-border); padding-bottom: 14px; }
+.editor > header span, .editor > header small { color: var(--color-text-secondary); font-size: 12px; }
+.editor h2 { margin: 4px 0 0; font-size: 20px; letter-spacing: 0; }
+.approvalLine { display: grid; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
+.approvalLine > div:first-child { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.approvalLine h3 { margin: 0; font-size: 15px; letter-spacing: 0; }
+.approvalLine p { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+.approvers { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.full { grid-column: 1 / -1; }
+.range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--color-border); padding-top: 14px; }
+.message { margin: 0; padding: 10px 12px; background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .selector, .documentList { border-right: 0; padding-right: 0; } }
+@media (max-width: 600px) { .header { align-items: start; } .formGrid, .range { grid-template-columns: 1fr; } }

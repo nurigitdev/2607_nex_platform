@@ -24,6 +24,10 @@ import {
   createDocumentLibraryClient,
   type DocumentLibraryClientPort,
 } from "./documentLibraryClientPort";
+import {
+  createElectronicApprovalClient,
+  type ElectronicApprovalClientPort,
+} from "./electronicApprovalClientPort";
 import { createWorkspaceClient, type WorkspaceClientPort } from "./workspaceClientPort";
 import { createOperationsClient, type OperationsClientPort } from "./operationsClientPort";
 
@@ -36,6 +40,7 @@ interface ClientGatewayOptions {
 export interface LegacyClientGateway {
   readonly workspace: WorkspaceClientPort;
   readonly documentLibrary: DocumentLibraryClientPort;
+  readonly electronicApproval: ElectronicApprovalClientPort;
   readonly approval: ApprovalClientPort;
   readonly businessAccountCatalog: BusinessAccountCatalogClientPort;
   readonly businessProposal: BusinessProposalClientPort;
@@ -72,6 +77,7 @@ export function createLegacyClientGateway({
   return Object.freeze({
     workspace: createWorkspaceClient({ mode, baseUrl, fetchImpl }),
     documentLibrary: createDocumentLibraryClient({ mode, baseUrl, fetchImpl }),
+    electronicApproval: createElectronicApprovalClient({ mode, baseUrl, fetchImpl }),
     approval: registry.approvalClient as unknown as ApprovalClientPort,
     businessAccountCatalog: createBusinessAccountCatalogClient({ mode, baseUrl, fetchImpl }),
     businessProposal: createBusinessProposalClient({ mode, baseUrl, fetchImpl }),

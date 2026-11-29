@@ -50,6 +50,9 @@ from nex_ae_api.business_voucher_facade import (
 from nex_ae_api.chat import register_chat_routes
 from nex_ae_api.claim_handoff_api import register_claim_handoff_routes
 from nex_ae_api.documents import register_document_library_routes
+from nex_ae_api.electronic_approval_facade import (
+    register_electronic_approval_facade_routes,
+)
 from nex_ae_api.eos_outbox_event_api import register_eos_outbox_event_routes
 from nex_ae_api.generation_feedback import register_generation_feedback_routes
 from nex_ae_api.interaction_agent_result_api import (
@@ -150,6 +153,7 @@ register_service_log_retention_routes(
 register_auth_session_routes(app)
 register_approval_facade_routes(app)
 register_business_proposal_facade_routes(app)
+register_electronic_approval_facade_routes(app)
 register_business_voucher_facade_routes(app)
 register_workspace_routes(app)
 register_upload_routes(app)

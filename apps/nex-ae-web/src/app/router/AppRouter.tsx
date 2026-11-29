@@ -4,6 +4,7 @@ import { EmptyState } from "../../design-system/components";
 import { ApprovalPage } from "../../features/approvals/ApprovalPage";
 import { ArtifactRuntimeRoute } from "../../features/artifacts/ArtifactRuntimeRoute";
 import { DocumentRuntimeRoute } from "../../features/documents/DocumentRuntimeRoute";
+import { ElectronicApprovalPage } from "../../features/electronic-approval/ElectronicApprovalPage";
 import { WorkspaceRuntimeRoute } from "../../features/workspace/WorkspaceRuntimeRoute";
 import { OperationsRuntimeRoute } from "../../features/operations/OperationsRuntimeRoute";
 import { ProposalPage } from "../../features/proposals/ProposalPage";
@@ -19,6 +20,7 @@ const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   workspace: "워크스페이스",
   approvals: "승인함",
   proposals: "품의서",
+  "electronic-approval": "전자결재",
   vouchers: "전표 검토",
   upload: "업로드",
   documents: "문서",
@@ -61,6 +63,11 @@ function ProposalRoute() {
   return <ProposalPage client={runtime?.clients.businessProposal ?? null} />;
 }
 
+function ElectronicApprovalRoute() {
+  const runtime = useOptionalInstalledRuntime();
+  return <ElectronicApprovalPage client={runtime?.clients.electronicApproval ?? null} />;
+}
+
 function VoucherRoute() {
   const runtime = useOptionalInstalledRuntime();
   return <VoucherDraftPage
@@ -78,13 +85,14 @@ export function AppRouter() {
         <Route path="/workspace" element={<WorkspaceRuntimeRoute />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
+        <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
         <Route path="/vouchers" element={<VoucherRoute />} />
         <Route path="/documents" element={<DocumentRuntimeRoute />} />
         <Route path="/upload" element={<DocumentRuntimeRoute initialTab="upload" />} />
         <Route path="/retrieval" element={<DocumentRuntimeRoute initialTab="retrieval" />} />
         <Route path="/artifacts" element={<ArtifactRuntimeRoute />} />
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "approvals", "proposals", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>
