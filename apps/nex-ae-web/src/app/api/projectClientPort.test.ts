@@ -48,6 +48,35 @@ describe("project client port", () => {
     });
     await expect(denied.listMine()).rejects.toMatchObject({ status: "DENIED", statusCode: 403 });
   });
+
+  it("queries expense lineage by Project Code and canonical business number", async () => {
+    const fetchImpl = vi.fn(async () => response({
+      schema_version: "ae_project_expense_query.v1",
+      project_code: "VO00D260001",
+      project_name: "제품 개발",
+      period: { fiscal_year: 2026, period_no: 11 },
+      operational_amounts: [{ currency: "KRW", approved_amount: "1000.0000" }],
+      accounting_actuals: { currency: "KRW", posted_direct_amount: "500.0000" },
+      lineage: [{ proposal_no: "VO00-NVT0-BP-2026-000001" }],
+    })) as unknown as typeof globalThis.fetch;
+    const client = createProjectClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
+    const value = await client.getExpenseLineage(
+      "VO00D260001",
+      "vo00-nvt0-bp-2026-000001",
+    );
+    expect(value.projectCode).toBe("VO00D260001");
+    expect(value.lineage[0].proposal_no).toBe("VO00-NVT0-BP-2026-000001");
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/ae-api/api/v1/projects/VO00D260001/expense-lineage?business_number=VO00-NVT0-BP-2026-000001",
+      expect.objectContaining({ credentials: "include" }),
+    );
+
+    const malformed = createProjectClient({
+      mode: "fetch",
+      fetchImpl: vi.fn(async () => response({ schema_version: "wrong" })) as unknown as typeof globalThis.fetch,
+    });
+    await expect(malformed.getExpenseLineage("VO00D260001")).rejects.toMatchObject({ status: "PROJECT_RESPONSE_INVALID" });
+  });
 });
 
 const PROJECT = {

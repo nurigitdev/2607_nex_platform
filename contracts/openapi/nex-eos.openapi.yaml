@@ -2005,6 +2005,63 @@ paths:
         "404": {description: Projection is absent from the authorized scope.}
         "422": {description: Query identity or projection version is malformed.}
         "503": {description: OA Project decision or EOS persistence is unavailable.}
+  /internal/v2/finance/projects/by-code/{project_code}/expense-lineage:
+    get:
+      operationId: FINANCE.PROJECT_EXPENSE_LINEAGE.GET
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:pnl:read
+      x-nex-side-effect-free: true
+      x-nex-user-facing-identity: PROJECT_CODE_AND_BUSINESS_NUMBERS
+      x-nex-payroll-privacy-policy: project-pnl-privacy.v1
+      parameters:
+        - name: project_code
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+        - name: fiscal_year
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1900, maximum: 9999}
+        - name: period_no
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 99}
+        - name: business_number
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[A-Z0-9]{4}-[A-Z0-9]{4}-(BP|SE|VC|JE)-[0-9]{4}-[0-9]{6}$"
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Subject-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Correlation-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "200":
+          description: Project expense amounts and user-facing business-number lineage.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: "no-store, max-age=0"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProjectExpenseQuery"}
+        "400": {description: Period or business-number selector is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh Project authority or P&L privacy policy denied the query.}
+        "404": {description: Project or requested period was not found.}
+        "409": {description: Active LegalEntity binding is ambiguous.}
+        "503": {description: OA Project decision or EOS persistence is unavailable.}
   /internal/v2/finance/project-budget-bindings:
     post:
       operationId: PROJECT.BUDGET_BINDING.COMMIT
@@ -3351,6 +3408,9 @@ components:
     ProjectPnlProjection:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_projection.v1.schema.json
+    ProjectExpenseQuery:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_expense_query.v1.schema.json
     VoucherCandidateReview:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/voucher_candidate_review.v1.schema.json

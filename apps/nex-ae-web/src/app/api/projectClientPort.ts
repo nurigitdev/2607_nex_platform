@@ -17,6 +17,19 @@ export interface OwnerProject {
 export interface ProjectClientPort {
   readonly clientMode: "mock" | "fetch";
   readonly listMine: () => Promise<readonly OwnerProject[]>;
+  readonly getExpenseLineage: (
+    projectCode: string,
+    businessNumber?: string,
+  ) => Promise<ProjectExpenseLineage>;
+}
+
+export interface ProjectExpenseLineage {
+  readonly projectCode: string;
+  readonly projectName: string;
+  readonly period: Readonly<Record<string, unknown>> | null;
+  readonly operationalAmounts: readonly Readonly<Record<string, unknown>>[];
+  readonly accountingActuals: Readonly<Record<string, unknown>> | null;
+  readonly lineage: readonly Readonly<Record<string, unknown>>[];
 }
 
 export class ProjectClientError extends Error {
@@ -55,6 +68,18 @@ export function createProjectClient({
       async listMine() {
         return projects.map(project => Object.freeze({ ...project }));
       },
+      async getExpenseLineage(projectCode: string) {
+        const project = projects.find(item => item.projectCode === projectCode);
+        if (!project) throw new ProjectClientError("Project를 찾을 수 없습니다.", "PROJECT_NOT_FOUND", 404);
+        return Object.freeze({
+          projectCode,
+          projectName: project.name,
+          period: null,
+          operationalAmounts: Object.freeze([]),
+          accountingActuals: null,
+          lineage: Object.freeze([]),
+        });
+      },
     });
   }
   if (typeof fetchImpl !== "function") {
@@ -81,6 +106,38 @@ export function createProjectClient({
       }
       return payload.items.map(projectOwnerProject);
     },
+    async getExpenseLineage(projectCode: string, businessNumber?: string) {
+      const params = new URLSearchParams();
+      if (businessNumber?.trim()) params.set("business_number", businessNumber.trim().toUpperCase());
+      const suffix = params.size ? `?${params.toString()}` : "";
+      const response = await fetchImpl(
+        `${baseUrl}/api/v1/projects/${encodeURIComponent(projectCode)}/expense-lineage${suffix}`,
+        { credentials: "include", headers: { Accept: "application/json" } },
+      );
+      const payload = await readJson(response);
+      if (!response.ok) {
+        throw new ProjectClientError(
+          "Project 비용 현황을 불러오지 못했습니다.",
+          safeCode(payload.error_code),
+          response.status,
+          Boolean(payload.retryable || response.status >= 500),
+        );
+      }
+      return projectExpenseLineage(payload);
+    },
+  });
+}
+
+export function projectExpenseLineage(value: unknown): ProjectExpenseLineage {
+  if (!isObject(value) || value.schema_version !== "ae_project_expense_query.v1") throw invalidResponse();
+  if (!Array.isArray(value.operational_amounts) || !Array.isArray(value.lineage)) throw invalidResponse();
+  return Object.freeze({
+    projectCode: requiredText(value.project_code),
+    projectName: requiredText(value.project_name),
+    period: nullableObject(value.period),
+    operationalAmounts: Object.freeze(value.operational_amounts.map(requiredObject)),
+    accountingActuals: nullableObject(value.accounting_actuals),
+    lineage: Object.freeze(value.lineage.map(requiredObject)),
   });
 }
 
@@ -153,6 +210,15 @@ function safeCode(value: unknown) {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function requiredObject(value: unknown): Readonly<Record<string, unknown>> {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({ ...value });
+}
+
+function nullableObject(value: unknown): Readonly<Record<string, unknown>> | null {
+  return value === null ? null : requiredObject(value);
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {

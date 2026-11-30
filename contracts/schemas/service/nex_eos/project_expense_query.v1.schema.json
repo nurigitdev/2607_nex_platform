@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/project_expense_query.v1.schema.json",
+  "title": "EOS Project Expense Query v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "project_code", "project_name", "period",
+    "operational_amounts", "accounting_actuals", "lineage", "search"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_project_expense_query.v1"},
+    "project_code": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"},
+    "project_name": {"type": "string", "minLength": 1, "maxLength": 256},
+    "period": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fiscal_year", "period_no", "start_date", "end_date", "state"],
+          "properties": {
+            "fiscal_year": {"type": "integer", "minimum": 1900, "maximum": 9999},
+            "period_no": {"type": "integer", "minimum": 1, "maximum": 99},
+            "start_date": {"type": "string", "format": "date"},
+            "end_date": {"type": "string", "format": "date"},
+            "state": {"enum": ["OPEN", "CLOSING", "CLOSED"]}
+          }
+        }
+      ]
+    },
+    "operational_amounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currency", "approved_amount", "available_approval_amount", "executed_unposted_amount", "shared_approval_count"],
+        "properties": {
+          "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+          "approved_amount": {"$ref": "#/$defs/amount"},
+          "available_approval_amount": {"$ref": "#/$defs/amount"},
+          "executed_unposted_amount": {"$ref": "#/$defs/amount"},
+          "shared_approval_count": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "accounting_actuals": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["currency", "posted_direct_amount", "allocated_amount", "unallocated_amount", "posted_revenue", "operating_result", "freshness_status", "reconciliation_status", "as_of"],
+          "properties": {
+            "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+            "posted_direct_amount": {"$ref": "#/$defs/amount"},
+            "allocated_amount": {"$ref": "#/$defs/amount"},
+            "unallocated_amount": {"$ref": "#/$defs/amount"},
+            "posted_revenue": {"$ref": "#/$defs/amount"},
+            "operating_result": {"type": "string", "pattern": "^-?[0-9]+\\.[0-9]{4}$"},
+            "freshness_status": {"type": "string", "minLength": 1},
+            "reconciliation_status": {"type": "string", "minLength": 1},
+            "as_of": {"type": "string", "format": "date-time"}
+          }
+        }
+      ]
+    },
+    "lineage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["proposal_no", "spend_execution_no", "voucher_no", "journal_no", "state", "amount", "currency", "posted_at"],
+        "properties": {
+          "proposal_no": {"$ref": "#/$defs/nullable_business_number"},
+          "spend_execution_no": {"$ref": "#/$defs/nullable_business_number"},
+          "voucher_no": {"$ref": "#/$defs/nullable_business_number"},
+          "journal_no": {"$ref": "#/$defs/nullable_business_number"},
+          "state": {"type": "string", "minLength": 1, "maxLength": 32},
+          "amount": {"$ref": "#/$defs/amount"},
+          "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+          "posted_at": {"oneOf": [{"type": "null"}, {"type": "string", "format": "date-time"}]}
+        }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["business_number"],
+      "properties": {"business_number": {"$ref": "#/$defs/nullable_business_number"}}
+    }
+  },
+  "$defs": {
+    "amount": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{4}$"},
+    "nullable_business_number": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}-(BP|SE|VC|JE)-[0-9]{4}-[0-9]{6}$"}
+      ]
+    }
+  }
+}

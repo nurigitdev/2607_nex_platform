@@ -13,8 +13,23 @@
 .table th:nth-child(3), .table th:nth-child(4), .table th:nth-child(5), .table th:nth-child(7) { inline-size: 90px; }
 .table strong { color: var(--nex-text-primary); font-weight: 700; }
 .notice { background: var(--nex-surface-subtle); border: 1px solid var(--nex-border-default); color: var(--nex-text-secondary); padding: var(--nex-space-3); }
+.expense { border-block-start: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); padding-block-start: var(--nex-space-5); }
+.expenseHeader { align-items: center; display: flex; justify-content: space-between; }
+.expenseHeader p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: 0; }
+.expenseHeader h2 { font: var(--nex-text-heading); margin: var(--nex-space-1) 0 0; }
+.expenseSearch { align-items: end; display: grid; gap: var(--nex-space-3); grid-template-columns: minmax(260px, 440px) auto; }
+.expenseSearch > span { color: var(--nex-text-secondary); font: var(--nex-text-caption); padding-block-end: var(--nex-space-3); }
+.amountGrid { display: grid; gap: var(--nex-space-4); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.amountGroup { border-inline-start: 3px solid var(--nex-accent); display: grid; gap: var(--nex-space-1); padding: var(--nex-space-2) var(--nex-space-3); }
+.amountGroup span { color: var(--nex-text-secondary); font: var(--nex-text-body); }
+.lineageTable { border-collapse: collapse; inline-size: 100%; min-inline-size: 980px; table-layout: fixed; }
+.lineageTable th, .lineageTable td { border-bottom: 1px solid var(--nex-border-default); overflow-wrap: anywhere; padding: var(--nex-space-3); text-align: left; }
+.lineageTable th { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.lineageTable td:last-child { text-align: right; }
+.emptyLineage { color: var(--nex-text-secondary); margin: var(--nex-space-3); }
 @media (max-width: 720px) {
   .toolbar { grid-template-columns: minmax(0, 1fr) auto; }
   .table { font-size: 13px; }
   .table th, .table td { padding: var(--nex-space-2); }
+  .expenseSearch { grid-template-columns: minmax(0, 1fr); }
 }

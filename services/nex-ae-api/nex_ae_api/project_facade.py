@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -43,6 +44,19 @@ class EosProjectClient(Protocol):
         trace_id: str,
         limit: int,
         offset: int,
+    ) -> Mapping[str, Any]: ...
+
+    def get_expense_lineage(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_code: str,
+        request_id: str,
+        trace_id: str,
+        fiscal_year: int | None,
+        period_no: int | None,
+        business_number: str | None,
     ) -> Mapping[str, Any]: ...
 
 
@@ -108,6 +122,64 @@ class HttpEosProjectClient:
                 response.status_code,
                 str(body.get("error_code") or "ae.project_request_failed"),
                 str(body.get("detail") or "Project request failed."),
+                bool(body.get("retryable", response.status_code >= 500)),
+            )
+        return body
+
+    def get_expense_lineage(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_code: str,
+        request_id: str,
+        trace_id: str,
+        fiscal_year: int | None,
+        period_no: int | None,
+        business_number: str | None,
+    ) -> Mapping[str, Any]:
+        params = {
+            key: value
+            for key, value in {
+                "fiscal_year": fiscal_year,
+                "period_no": period_no,
+                "business_number": business_number,
+            }.items()
+            if value is not None
+        }
+        try:
+            token = resolve_ae_outbound_service_token(
+                self.service_token, audience="nex-eos"
+            )
+            response = httpx.get(
+                f"{self.base_url.rstrip('/')}/internal/v2/finance/projects/"
+                f"by-code/{project_code}/expense-lineage",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json",
+                    "X-NeX-Tenant-Id": tenant_id,
+                    "X-NeX-Subject-Id": subject_id,
+                    "X-NeX-Correlation-Id": request_id,
+                    "X-Request-ID": request_id,
+                    "traceparent": f"00-{trace_id}-00f067aa0ba902b7-01",
+                    "X-Service-ID": "nex-ae-api",
+                },
+                params=params,
+                timeout=self.timeout_seconds,
+            )
+        except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
+            raise ProjectFacadeError(
+                503,
+                "ae.project_expense_service_unavailable",
+                "Project expense service is unavailable.",
+                True,
+            ) from exc
+        body = _response_body(response)
+        if response.status_code >= 400:
+            raise ProjectFacadeError(
+                response.status_code,
+                str(body.get("error_code") or "ae.project_expense_request_failed"),
+                str(body.get("detail") or "Project expense request failed."),
                 bool(body.get("retryable", response.status_code >= 500)),
             )
         return body
@@ -178,6 +250,56 @@ def register_project_facade_routes(
             )
         return JSONResponse(projected)
 
+    @app.get("/api/v1/projects/{project_code}/expense-lineage", response_model=None)
+    def get_project_expense_lineage(
+        project_code: str,
+        request: Request,
+        fiscal_year: int | None = Query(default=None, ge=1900, le=9999),
+        period_no: int | None = Query(default=None, ge=1, le=99),
+        business_number: str | None = Query(default=None, max_length=24),
+        authorization: str | None = Header(default=None),
+    ):
+        auth = authorize_ae_facade_route_request(
+            request,
+            authorization,
+            required_user_scopes=(DEFAULT_USER_SCOPE,),
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if auth.browser_context is None:
+            return problem_response(
+                request,
+                status_code=403,
+                error_code="ae.project_browser_session_required",
+                title="AE project browser session required",
+                detail="Project interaction requires an authenticated user.",
+                retryable=False,
+            )
+        try:
+            body = client.get_expense_lineage(
+                tenant_id=auth.browser_context.tenant_id,
+                subject_id=auth.browser_context.user_id,
+                project_code=project_code,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+                fiscal_year=fiscal_year,
+                period_no=period_no,
+                business_number=business_number,
+            )
+            projected = _project_expense_lineage(body)
+        except ProjectFacadeError as exc:
+            return problem_response(
+                request,
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                title="AE project expense request failed",
+                detail=exc.detail,
+                retryable=exc.retryable,
+            )
+        return JSONResponse(projected, headers={"Cache-Control": "no-store"})
+
 
 def _project_member_projects(
     body: Mapping[str, Any], *, limit: int, offset: int
@@ -215,6 +337,60 @@ def _project_item(value: Any) -> dict[str, Any]:
         "currency": _required_text(value, "currency"),
         "membership_role": role,
     }
+
+
+def _project_expense_lineage(body: Mapping[str, Any]) -> dict[str, Any]:
+    if body.get("schema_version") != "eos_project_expense_query.v1":
+        raise _invalid_response()
+    project_code = _required_text(body, "project_code")
+    if not re.fullmatch(r"[A-Z0-9]{4}[DMSOIG][0-9]{6}", project_code):
+        raise _invalid_response()
+    operational = body.get("operational_amounts")
+    lineage = body.get("lineage")
+    if (
+        not isinstance(operational, Sequence)
+        or isinstance(operational, (str, bytes))
+        or not isinstance(lineage, Sequence)
+        or isinstance(lineage, (str, bytes))
+    ):
+        raise _invalid_response()
+    projected = {
+        "schema_version": "ae_project_expense_query.v1",
+        "project_code": project_code,
+        "project_name": _required_text(body, "project_name"),
+        "period": _safe_mapping_or_none(body.get("period")),
+        "operational_amounts": [_safe_mapping(item) for item in operational],
+        "accounting_actuals": _safe_mapping_or_none(body.get("accounting_actuals")),
+        "lineage": [_safe_mapping(item) for item in lineage],
+        "search": _safe_mapping(body.get("search")),
+    }
+    if _contains_uuid(projected):
+        raise _invalid_response()
+    return projected
+
+
+def _safe_mapping(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _invalid_response()
+    return dict(value)
+
+
+def _safe_mapping_or_none(value: Any) -> dict[str, Any] | None:
+    return None if value is None else _safe_mapping(value)
+
+
+def _contains_uuid(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return any(_contains_uuid(item) for item in value.values())
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        return any(_contains_uuid(item) for item in value)
+    if not isinstance(value, str):
+        return False
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _response_body(response: httpx.Response) -> Mapping[str, Any]:

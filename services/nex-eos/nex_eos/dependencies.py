@@ -144,6 +144,10 @@ from .project_entitlement_reconciliation import (
     EosProjectEntitlementReconciliationService,
     HttpOaProjectEntitlementProjectionSource,
 )
+from .project_expense_query import (
+    EosProjectExpenseQueryService,
+    SqlAlchemyEosProjectExpenseQueryRepository,
+)
 from .project_memberships import SqlAlchemyEosProjectMembershipRepository
 from .project_operations import EosGovernedProjectService
 from .project_pnl import SqlAlchemyEosProjectPnlRepository
@@ -232,6 +236,7 @@ class EosDependencies:
     project_pnl_projector: EosProjectPnlProjector | None
     pnl_privacy_repository: SqlAlchemyEosPnlPrivacyRepository | None
     project_pnl_query_service: EosProjectPnlQueryService | None
+    project_expense_query_service: EosProjectExpenseQueryService | None
     payroll_labor_bridge_service: EosPayrollLaborBridgeService | None
     payroll_project_allocation_service: EosPayrollProjectAllocationService | None
     material_commitment_service: EosMaterialCommitmentService | None
@@ -806,6 +811,21 @@ def build_eos_dependencies(
         and pnl_privacy_repository is not None
         else None
     )
+    project_expense_query_service = (
+        EosProjectExpenseQueryService(
+            repository=SqlAlchemyEosProjectExpenseQueryRepository(
+                database_runtime.session_factory
+            ),
+            pnl_repository=project_pnl_repository,
+            project_authorizer=project_authorizer,
+            privacy_guard=EosProjectPnlPrivacyGuard(pnl_privacy_repository),
+        )
+        if database_runtime is not None
+        and project_pnl_repository is not None
+        and project_authorizer is not None
+        and pnl_privacy_repository is not None
+        else None
+    )
     payroll_labor_bridge_service = (
         EosPayrollLaborBridgeService(
             SqlAlchemyEosPayrollLaborBridgeRepository(database_runtime.session_factory)
@@ -1148,6 +1168,7 @@ def build_eos_dependencies(
         project_pnl_projector=project_pnl_projector,
         pnl_privacy_repository=pnl_privacy_repository,
         project_pnl_query_service=project_pnl_query_service,
+        project_expense_query_service=project_expense_query_service,
         payroll_labor_bridge_service=payroll_labor_bridge_service,
         payroll_project_allocation_service=payroll_project_allocation_service,
         material_commitment_service=material_commitment_service,

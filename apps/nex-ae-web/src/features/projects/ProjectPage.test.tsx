@@ -35,6 +35,44 @@ describe("owner-scoped project page", () => {
     await screen.findByText("제품 개발");
     expect(screen.queryByRole("button", { name: /추가|생성|수정|삭제/ })).not.toBeInTheDocument();
   });
+
+  it("shows separated expense measures and business-number lineage", async () => {
+    const user = userEvent.setup();
+    const source: ProjectClientPort = { ...client(PROJECTS), getExpenseLineage: async () => ({
+      projectCode: "VO00D260001",
+      projectName: "제품 개발",
+      period: { fiscal_year: 2026, period_no: 11 },
+      operationalAmounts: [{
+        currency: "KRW",
+        approved_amount: "1000.0000",
+        available_approval_amount: "400.0000",
+        executed_unposted_amount: "600.0000",
+      }],
+      accountingActuals: {
+        currency: "KRW",
+        posted_direct_amount: "500.0000",
+        allocated_amount: "100.0000",
+        unallocated_amount: "20.0000",
+      },
+      lineage: [{
+        proposal_no: "VO00-NVT0-BP-2026-000001",
+        spend_execution_no: "VO00-NVT0-SE-2026-000001",
+        voucher_no: "VO00-NVT0-VC-2026-000001",
+        journal_no: "VO00-NVT0-JE-2026-000001",
+        state: "POSTED",
+        amount: "600.0000",
+        currency: "KRW",
+      }],
+    }) };
+    const view = renderPage(source);
+    await screen.findByText("제품 개발");
+    await user.click(screen.getAllByRole("button", { name: "현황" })[0]);
+    expect(await screen.findByText("VO00-NVT0-BP-2026-000001")).toBeInTheDocument();
+    expect(screen.getByText(/승인 ₩1,000/)).toBeInTheDocument();
+    expect(screen.getByText(/집행·미전기 ₩600/)).toBeInTheDocument();
+    expect(screen.getByText(/직접 전기 ₩500/)).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain(PROJECTS[0].projectId);
+  });
 });
 
 function renderPage(source: ProjectClientPort | null) {
@@ -43,7 +81,18 @@ function renderPage(source: ProjectClientPort | null) {
 }
 
 function client(projects: readonly OwnerProject[]): ProjectClientPort {
-  return { clientMode: "fetch", listMine: async () => projects };
+  return {
+    clientMode: "fetch",
+    listMine: async () => projects,
+    getExpenseLineage: async projectCode => ({
+      projectCode,
+      projectName: projects.find(item => item.projectCode === projectCode)?.name ?? "Project",
+      period: null,
+      operationalAmounts: [],
+      accountingActuals: null,
+      lineage: [],
+    }),
+  };
 }
 
 const PROJECTS: readonly OwnerProject[] = [
