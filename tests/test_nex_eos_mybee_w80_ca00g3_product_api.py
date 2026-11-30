@@ -143,6 +143,9 @@ class FakeRepository:
     def get(self, **kwargs):
         return self.result
 
+    def get_by_number(self, **kwargs):
+        return self.result
+
     def list_owner(self, **kwargs):
         return [self.result]
 
@@ -190,6 +193,7 @@ def _api_client() -> tuple[TestClient, FakeRepository]:
     aggregate = {
         "proposal_id": PROPOSAL_ID,
         "company_id": COMPANY_ID,
+        "proposal_no": "VO00-NVT0-BP-2026-000001",
         "requester_subject_id": REQUESTER,
         "state": "DRAFT",
         "version": 1,
@@ -242,6 +246,19 @@ def test_product_api_exposes_owner_scoped_lifecycle_and_submit_binding() -> None
     assert submitted.status_code == 200
     assert repository.submitted is not None
     assert repository.submitted.approval_line_hash == "sha256:" + "d" * 64
+
+
+def test_product_api_resolves_an_owner_scoped_immutable_proposal_number() -> None:
+    client, _ = _api_client()
+
+    resolved = client.get(
+        "/internal/v2/business-proposals/by-number/VO00-NVT0-BP-2026-000001",
+        headers=_headers(),
+    )
+
+    assert resolved.status_code == 200
+    assert resolved.json()["proposal_id"] == PROPOSAL_ID
+    assert resolved.json()["proposal_no"] == "VO00-NVT0-BP-2026-000001"
 
 
 def test_product_api_resumes_an_exact_admitted_submission_without_repreview() -> None:
@@ -315,6 +332,9 @@ def test_product_api_openapi_contract_covers_the_review_workspace_commands() -> 
     assert paths["/internal/v2/business-proposals/{proposal_id}"]["patch"][
         "operationId"
     ] == "BUSINESS.PROPOSAL.REVISE"
+    assert paths[
+        "/internal/v2/business-proposals/by-number/{proposal_no}"
+    ]["get"]["operationId"] == "BUSINESS.PROPOSAL.GET_BY_NUMBER"
     assert paths[
         "/internal/v2/business-proposals/{proposal_id}:preview-approval"
     ]["post"]["operationId"] == "BUSINESS.PROPOSAL.PREVIEW_APPROVAL"

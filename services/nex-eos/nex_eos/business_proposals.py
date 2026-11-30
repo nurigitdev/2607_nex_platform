@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 from sqlalchemy import (
@@ -31,17 +32,27 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .accounting_approval import EOS_SCOPED_APPROVAL_DECISION_TABLE
 from .business_journeys import project_proposal_journey
+from .business_numbers import EosBusinessNumberError, EosBusinessNumberService
 from .business_transactions import EOS_METADATA
+from .legal_entities import (
+    EOS_LEGAL_ENTITY_TABLE,
+    EOS_PROJECT_COMPANY_BINDING_TABLE,
+)
+from .projects import EOS_PROJECT_TABLE
 
 BUSINESS_PROPOSAL_STATES = frozenset(
     {"DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "WITHDRAWN"}
 )
 BUSINESS_PROPOSAL_SCOPE_TYPES = frozenset({"COMPANY", "PROJECT", "PROJECT_SET"})
+BUSINESS_PROPOSAL_WRITE_POLICIES = frozenset(
+    {"LEGACY_COMPATIBILITY", "PROJECT_SCOPED_NUMBERED"}
+)
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _WORK_CODE = re.compile(r"^FL[0-9]{7}$")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
+_BUSINESS_NUMBER = re.compile(r"^[A-Z0-9]{4}-[A-Z0-9]{4}-BP-[0-9]{4}-[0-9]{6}$")
 _MONEY_QUANTUM = Decimal("0.0001")
 _MAX_MONEY = Decimal("9999999999999999.9999")
 
@@ -52,6 +63,7 @@ EOS_BUSINESS_PROPOSAL_TABLE = Table(
     Column("tenant_id", String(128), primary_key=True),
     Column("proposal_id", Uuid(as_uuid=False), primary_key=True),
     Column("company_id", Uuid(as_uuid=False), nullable=False),
+    Column("proposal_no", String(24), nullable=True),
     Column("requester_subject_id", String(128), nullable=False),
     Column("state", String(16), nullable=False),
     Column("current_revision_no", Integer, nullable=False),
@@ -77,6 +89,12 @@ EOS_BUSINESS_PROPOSAL_TABLE = Table(
         ("tenant_id", "company_id"),
         ("eos_legal_entity.tenant_id", "eos_legal_entity.company_id"),
         name="fk_eos_business_proposal_company",
+    ),
+    UniqueConstraint(
+        "tenant_id",
+        "company_id",
+        "proposal_no",
+        name="ux_eos_business_proposal_no",
     ),
     CheckConstraint(
         "state IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')",
@@ -210,8 +228,27 @@ class BusinessProposalSubmissionInput:
 
 
 class SqlAlchemyEosBusinessProposalRepository:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        *,
+        business_numbers: EosBusinessNumberService | None = None,
+        write_policy: str = "LEGACY_COMPATIBILITY",
+    ) -> None:
+        policy = str(write_policy).strip().upper()
+        if policy not in BUSINESS_PROPOSAL_WRITE_POLICIES:
+            raise ValueError("write_policy is invalid")
+        if policy == "PROJECT_SCOPED_NUMBERED" and business_numbers is None:
+            raise ValueError(
+                "PROJECT_SCOPED_NUMBERED requires a business number service"
+            )
         self._session_factory = session_factory
+        self._business_numbers = business_numbers
+        self._write_policy = policy
+
+    @property
+    def write_policy(self) -> str:
+        return self._write_policy
 
     def create_draft(
         self,
@@ -220,6 +257,7 @@ class SqlAlchemyEosBusinessProposalRepository:
         created_at: datetime | None = None,
     ) -> dict[str, Any]:
         payload = _revision_payload(value)
+        self._require_project_scoped_write(payload)
         now = _instant(created_at)
         try:
             with self._session_factory.begin() as session:
@@ -241,10 +279,15 @@ class SqlAlchemyEosBusinessProposalRepository:
                     raise _conflict(
                         "Business proposal identity has different semantics"
                     )
+                self._require_project_authority(session, payload)
+                proposal_no = self._issue_proposal_number(
+                    session, payload=payload, issued_at=now
+                )
                 aggregate = {
                     "tenant_id": payload["tenant_id"],
                     "proposal_id": payload["proposal_id"],
                     "company_id": payload["company_id"],
+                    "proposal_no": proposal_no,
                     "requester_subject_id": payload["requester_subject_id"],
                     "state": "DRAFT",
                     "current_revision_no": 1,
@@ -295,6 +338,7 @@ class SqlAlchemyEosBusinessProposalRepository:
         actor_subject_id: str,
     ) -> dict[str, Any]:
         payload = _revision_payload(value)
+        self._require_project_scoped_write(payload)
         expected_version = _positive_int("expected_version", expected_version)
         expected_revision = _positive_int("expected_revision", expected_revision)
         actor = _scoped_id("actor_subject_id", actor_subject_id)
@@ -327,6 +371,7 @@ class SqlAlchemyEosBusinessProposalRepository:
                     != payload["requester_subject_id"]
                 ):
                     raise _conflict("Proposal company and requester are immutable")
+                self._require_project_authority(session, payload)
                 now = datetime.now(UTC)
                 next_revision = expected_revision + 1
                 changed = {
@@ -626,6 +671,136 @@ class SqlAlchemyEosBusinessProposalRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def get_by_number(
+        self,
+        *,
+        tenant_id: str,
+        proposal_no: str,
+        requester_subject_id: str,
+    ) -> dict[str, Any] | None:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        number = _business_number("proposal_no", proposal_no)
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        try:
+            with self._session_factory() as session:
+                row = session.execute(
+                    select(EOS_BUSINESS_PROPOSAL_TABLE).where(
+                        EOS_BUSINESS_PROPOSAL_TABLE.c.tenant_id == tenant,
+                        EOS_BUSINESS_PROPOSAL_TABLE.c.proposal_no == number,
+                        EOS_BUSINESS_PROPOSAL_TABLE.c.requester_subject_id
+                        == requester,
+                    )
+                ).mappings().one_or_none()
+                return self._projection(session, row) if row is not None else None
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    def _require_project_scoped_write(self, payload: Mapping[str, Any]) -> None:
+        if (
+            self._write_policy == "PROJECT_SCOPED_NUMBERED"
+            and payload["scope_type"] not in {"PROJECT", "PROJECT_SET"}
+        ):
+            raise EosBusinessProposalError(
+                "BUSINESS_PROPOSAL_PROJECT_SCOPE_REQUIRED",
+                "New amount-bearing proposals require Project scope",
+                status_code=422,
+            )
+
+    def _require_project_authority(
+        self, session: Session, payload: Mapping[str, Any]
+    ) -> None:
+        if self._write_policy != "PROJECT_SCOPED_NUMBERED":
+            return
+        legal_entity = session.execute(
+            select(EOS_LEGAL_ENTITY_TABLE).where(
+                EOS_LEGAL_ENTITY_TABLE.c.tenant_id == payload["tenant_id"],
+                EOS_LEGAL_ENTITY_TABLE.c.company_id == payload["company_id"],
+                EOS_LEGAL_ENTITY_TABLE.c.status == "ACTIVE",
+            )
+        ).mappings().one_or_none()
+        if legal_entity is None:
+            raise EosBusinessProposalError(
+                "BUSINESS_PROPOSAL_COMPANY_NOT_ACTIVE",
+                "Proposal LegalEntity is not active",
+                status_code=409,
+            )
+        effective_on = payload["valid_from"].astimezone(
+            ZoneInfo(str(legal_entity["business_timezone"]))
+        ).date()
+        for project_id, project_code in zip(
+            payload["project_ids"], payload["project_codes"], strict=True
+        ):
+            matches = session.execute(
+                select(EOS_PROJECT_TABLE.c.project_id)
+                .select_from(
+                    EOS_PROJECT_TABLE.join(
+                        EOS_PROJECT_COMPANY_BINDING_TABLE,
+                        (
+                            EOS_PROJECT_COMPANY_BINDING_TABLE.c.tenant_id
+                            == EOS_PROJECT_TABLE.c.tenant_id
+                        )
+                        & (
+                            EOS_PROJECT_COMPANY_BINDING_TABLE.c.project_id
+                            == EOS_PROJECT_TABLE.c.project_id
+                        ),
+                    )
+                )
+                .where(
+                    EOS_PROJECT_TABLE.c.tenant_id == payload["tenant_id"],
+                    EOS_PROJECT_TABLE.c.project_id == project_id,
+                    EOS_PROJECT_TABLE.c.project_code == project_code,
+                    EOS_PROJECT_TABLE.c.status == "ACTIVE",
+                    EOS_PROJECT_COMPANY_BINDING_TABLE.c.company_id
+                    == payload["company_id"],
+                    EOS_PROJECT_COMPANY_BINDING_TABLE.c.state == "APPROVED",
+                    EOS_PROJECT_COMPANY_BINDING_TABLE.c.valid_from <= effective_on,
+                    (
+                        EOS_PROJECT_COMPANY_BINDING_TABLE.c.valid_until.is_(None)
+                        | (
+                            EOS_PROJECT_COMPANY_BINDING_TABLE.c.valid_until
+                            > effective_on
+                        )
+                    ),
+                )
+            ).all()
+            if len(matches) != 1:
+                raise EosBusinessProposalError(
+                    "BUSINESS_PROPOSAL_PROJECT_AUTHORITY_INVALID",
+                    "Project identity, status, or LegalEntity binding is invalid",
+                    status_code=409,
+                )
+
+    def _issue_proposal_number(
+        self,
+        session: Session,
+        *,
+        payload: Mapping[str, Any],
+        issued_at: datetime,
+    ) -> str | None:
+        if self._write_policy != "PROJECT_SCOPED_NUMBERED":
+            return None
+        assert self._business_numbers is not None
+        try:
+            issued = self._business_numbers.issue_in_session(
+                session,
+                tenant_id=payload["tenant_id"],
+                company_id=payload["company_id"],
+                number_kind="BUSINESS_PROPOSAL",
+                issuance_key=f"business-proposal:{payload['proposal_id']}",
+                semantic_hash=payload["content_hash"],
+                issued_at=issued_at,
+            )
+        except EosBusinessNumberError as exc:
+            raise EosBusinessProposalError(
+                "BUSINESS_PROPOSAL_NUMBER_UNAVAILABLE"
+                if exc.retryable
+                else "BUSINESS_PROPOSAL_NUMBER_REJECTED",
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=exc.retryable,
+            ) from exc
+        return str(issued["business_number"])
+
     @staticmethod
     def _insert_revision(
         session: Session,
@@ -823,9 +998,9 @@ def _revision_payload(value: BusinessProposalRevisionInput) -> dict[str, Any]:
     scope_type = str(value.scope_type).strip().upper()
     if scope_type not in BUSINESS_PROPOSAL_SCOPE_TYPES:
         raise _invalid("scope_type is unsupported")
-    project_ids = sorted({_uuid("project_id", item) for item in value.project_ids})
-    project_codes = sorted({_project_code(item) for item in value.project_codes})
-    _require_scope(scope_type, project_ids, project_codes)
+    project_ids, project_codes = _project_scope(
+        scope_type, value.project_ids, value.project_codes
+    )
     attachment_manifest = _attachment_manifest(value.attachment_manifest)
     attachment_hash = semantic_sha256_hash_ref(attachment_manifest)
     policy_input = {
@@ -1004,16 +1179,30 @@ def _attachment_manifest(
     return sorted(manifest, key=lambda item: item["object_ref"])
 
 
-def _require_scope(
-    scope_type: str, project_ids: Sequence[str], project_codes: Sequence[str]
-) -> None:
-    if len(project_ids) != len(project_codes):
+def _project_scope(
+    scope_type: str,
+    raw_project_ids: Sequence[str],
+    raw_project_codes: Sequence[str],
+) -> tuple[list[str], list[str]]:
+    if len(raw_project_ids) != len(raw_project_codes):
         raise _invalid("project_ids and project_codes must have matching counts")
+    pairs = [
+        (_uuid("project_id", project_id), _project_code(project_code))
+        for project_id, project_code in zip(
+            raw_project_ids, raw_project_codes, strict=True
+        )
+    ]
+    if len({project_id for project_id, _ in pairs}) != len(pairs):
+        raise _invalid("project_ids must be unique")
+    if len({project_code for _, project_code in pairs}) != len(pairs):
+        raise _invalid("project_codes must be unique")
     expected = {"COMPANY": 0, "PROJECT": 1}
-    if scope_type in expected and len(project_ids) != expected[scope_type]:
+    if scope_type in expected and len(pairs) != expected[scope_type]:
         raise _invalid(f"{scope_type} scope has an invalid Project count")
-    if scope_type == "PROJECT_SET" and len(project_ids) < 2:
+    if scope_type == "PROJECT_SET" and len(pairs) < 2:
         raise _invalid("PROJECT_SET scope requires at least two Projects")
+    ordered = sorted(pairs, key=lambda item: (item[1], item[0]))
+    return [item[0] for item in ordered], [item[1] for item in ordered]
 
 
 def _wire_aggregate(value: Mapping[str, Any]) -> dict[str, Any]:
@@ -1067,6 +1256,13 @@ def _project_code(value: object) -> str:
     result = str(value or "").strip().upper()
     if not _PROJECT_CODE.fullmatch(result):
         raise _invalid("project_code is invalid")
+    return result
+
+
+def _business_number(field: str, value: object) -> str:
+    result = str(value or "").strip().upper()
+    if _BUSINESS_NUMBER.fullmatch(result) is None:
+        raise _invalid(f"{field} is invalid")
     return result
 
 

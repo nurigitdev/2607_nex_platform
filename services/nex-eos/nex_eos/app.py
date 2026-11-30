@@ -157,6 +157,7 @@ def create_eos_app(
     app.state.eos_approved_document_service = dependencies.approved_document_service
     app.state.eos_scoped_approval_service = dependencies.scoped_approval_service
     app.state.eos_business_formal_wc_adapter = dependencies.business_formal_wc_adapter
+    app.state.eos_business_numbers = dependencies.business_numbers
     app.state.eos_business_proposals = dependencies.business_proposals
     app.state.eos_business_proposal_approval = (
         dependencies.business_proposal_approval

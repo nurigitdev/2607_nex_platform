@@ -80,6 +80,34 @@ def register_business_proposal_routes(app: FastAPI) -> None:
         )
 
     @app.get(
+        "/internal/v2/business-proposals/by-number/{proposal_no}",
+        response_model=None,
+        operation_id="BUSINESS.PROPOSAL.GET_BY_NUMBER",
+    )
+    def get_proposal_by_number(
+        proposal_no: str,
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        def operation(repository):
+            found = repository.get_by_number(
+                tenant_id=tenant_id,
+                proposal_no=proposal_no,
+                requester_subject_id=requester_subject_id,
+            )
+            if found is None:
+                raise EosBusinessProposalError(
+                    "BUSINESS_PROPOSAL_NOT_FOUND",
+                    "Business proposal was not found",
+                    status_code=404,
+                )
+            return found
+
+        return _repository_call(request, authorization, operation)
+
+    @app.get(
         "/internal/v2/business-proposals/{proposal_id}",
         response_model=None,
         operation_id="BUSINESS.PROPOSAL.GET",

@@ -53,6 +53,7 @@ from .business_proposal_approval import (
     HttpOaApprovalCandidateAuthoritySource,
 )
 from .business_proposal_lifecycle import EosBusinessProposalLifecycleService
+from .business_numbers import EosBusinessNumberService
 from .business_proposals import (
     EosBusinessProposalSignoffObserver,
     SqlAlchemyEosBusinessProposalRepository,
@@ -241,6 +242,7 @@ class EosDependencies:
     approved_documents: SqlAlchemyEosApprovedDocumentRepository | None
     scoped_approval_service: EosScopedApprovalService | None
     business_formal_wc_adapter: EosBusinessFormalWcAdapter | None
+    business_numbers: EosBusinessNumberService | None
     business_proposals: SqlAlchemyEosBusinessProposalRepository | None
     business_proposal_approval: EosBusinessProposalApprovalService | None
     business_proposal_lifecycle: EosBusinessProposalLifecycleService | None
@@ -349,8 +351,17 @@ def build_eos_dependencies(
         if database_runtime is not None
         else None
     )
+    business_numbers = (
+        EosBusinessNumberService(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
     business_proposals = (
-        SqlAlchemyEosBusinessProposalRepository(database_runtime.session_factory)
+        SqlAlchemyEosBusinessProposalRepository(
+            database_runtime.session_factory,
+            business_numbers=business_numbers,
+            write_policy="PROJECT_SCOPED_NUMBERED",
+        )
         if database_runtime is not None
         else None
     )
@@ -1116,6 +1127,7 @@ def build_eos_dependencies(
         approved_documents=approved_documents,
         scoped_approval_service=scoped_approval_service,
         business_formal_wc_adapter=business_formal_wc_adapter,
+        business_numbers=business_numbers,
         business_proposals=business_proposals,
         business_proposal_approval=business_proposal_approval,
         business_proposal_lifecycle=business_proposal_lifecycle,

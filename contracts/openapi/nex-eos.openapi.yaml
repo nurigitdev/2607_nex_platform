@@ -2716,6 +2716,21 @@ paths:
         "409": {description: "State, owner, version, or revision conflicts."}
         "422": {description: Revision command is invalid.}
         "503": {description: Proposal persistence is unavailable.}
+  /internal/v2/business-proposals/by-number/{proposal_no}:
+    get:
+      operationId: BUSINESS.PROPOSAL.GET_BY_NUMBER
+      tags: [Business Proposal]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      parameters:
+        - {$ref: "#/components/parameters/BusinessProposalNumber"}
+        - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+        - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Owner-scoped proposal projection resolved by immutable business number, content: {application/json: {schema: {$ref: "#/components/schemas/BusinessProposalProjection"}}}}
+        "401": {description: Service token is missing or invalid.}
+        "404": {description: Proposal number is absent from the owner scope.}
+        "503": {description: Proposal persistence is unavailable.}
   /internal/v2/business-proposals/{proposal_id}:preview-approval:
     post:
       operationId: BUSINESS.PROPOSAL.PREVIEW_APPROVAL
@@ -2878,6 +2893,11 @@ components:
       in: path
       required: true
       schema: {type: string, format: uuid}
+    BusinessProposalNumber:
+      name: proposal_no
+      in: path
+      required: true
+      schema: {type: string, pattern: "^[A-Z0-9]{4}-[A-Z0-9]{4}-BP-[0-9]{4}-[0-9]{6}$"}
     TenantCodeHeader:
       name: X-NeX-Tenant-Id
       in: header
@@ -2948,11 +2968,12 @@ components:
             expected_revision: {type: integer, minimum: 1}
     BusinessProposalProjection:
       type: object
-      required: [tenant_id, proposal_id, company_id, requester_subject_id, state, current_revision_no, version, current_revision]
+      required: [tenant_id, proposal_id, company_id, proposal_no, requester_subject_id, state, current_revision_no, version, current_revision]
       properties:
         tenant_id: {type: string}
         proposal_id: {type: string, format: uuid}
         company_id: {type: string, format: uuid}
+        proposal_no: {type: [string, "null"], pattern: "^[A-Z0-9]{4}-[A-Z0-9]{4}-BP-[0-9]{4}-[0-9]{6}$"}
         requester_subject_id: {type: string}
         state: {type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED, WITHDRAWN]}
         current_revision_no: {type: integer, minimum: 1}

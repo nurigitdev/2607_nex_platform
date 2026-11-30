@@ -535,4 +535,7 @@ def test_migration_uses_short_additive_tables_and_immutable_issue_ledger() -> No
     assert "trg_eos_number_counter_no_delete" in sql
     assert "2555_eos_business_number_foundation" in sql
     migrations = load_migrations("nex-eos")
-    assert migrations[-1].version == "2555_eos_business_number_foundation"
+    versions = [migration.version for migration in migrations]
+    assert versions.count("2555_eos_business_number_foundation") == 1
+    admitted = migrations[versions.index("2555_eos_business_number_foundation")]
+    assert admitted.path == path
