@@ -63,6 +63,15 @@ describe("modern application foundation", () => {
     expect(screen.getByRole("navigation", { name: "주요 탐색" })).toBeTruthy();
   });
 
+  it("admits the additive Project route without changing existing paths", async () => {
+    window.history.pushState({}, "", "/projects");
+    render(<App initialSession={memberSession} />);
+
+    expect(await screen.findByRole("heading", { name: "내 Project" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "내 Project" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/projects");
+  });
+
   it("guards operations routes by the legacy role policy", async () => {
     window.history.pushState({}, "", "/operations");
     render(<App initialSession={memberSession} />);

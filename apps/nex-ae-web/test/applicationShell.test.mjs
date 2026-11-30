@@ -3,10 +3,13 @@ import test from "node:test";
 
 import {
   AE_WEB_DEFAULT_VIEW,
+  AE_WEB_NAVIGATION_SCHEMA_VERSION,
+  admittedApplicationNavigation,
   allowedApplicationViews,
   buildApplicationShellSummary,
   canAccessOperations,
-  resolveApplicationShell
+  resolveApplicationShell,
+  validateApplicationNavigation
 } from "../src/applicationShell.js";
 
 function session(status = "authenticated", roles = ["employee"]) {
@@ -34,7 +37,30 @@ test("employee sessions default to workspace and cannot enter operations", () =>
   assert.equal(shell.activeView, AE_WEB_DEFAULT_VIEW);
   assert.equal(shell.operationsVisible, false);
   assert.equal(shell.allowedViews.includes("approvals"), true);
+  assert.equal(shell.allowedViews.includes("projects"), true);
   assert.equal(shell.allowedViews.includes("operations"), false);
+});
+
+test("navigation taxonomy assigns every view to one visible or hidden owner", () => {
+  assert.deepEqual(validateApplicationNavigation(), {
+    navigation_schema_version: AE_WEB_NAVIGATION_SCHEMA_VERSION,
+    navigable_view_count: 9,
+    hidden_view_count: 2
+  });
+  const employeeNavigation = admittedApplicationNavigation(session());
+  assert.deepEqual(employeeNavigation.map(item => item.id), [
+    "workspace",
+    "project",
+    "electronic-approval",
+    "accounting",
+    "documents"
+  ]);
+  assert.deepEqual(
+    employeeNavigation.find(item => item.id === "electronic-approval").children.map(item => item.view),
+    ["proposals", "electronic-approval", "approvals"]
+  );
+  assert.equal(employeeNavigation.some(item => item.id === "operations"), false);
+  assert.equal(admittedApplicationNavigation(session("anonymous")).length, 0);
 });
 
 test("admin and operator roles can enter the operations view case-insensitively", () => {
@@ -65,10 +91,10 @@ test("shell summary contains routing metadata but no roles or identity", () => {
     requestedView: "operations"
   });
   assert.deepEqual(buildApplicationShellSummary(shell), {
-    application_shell_schema_version: "ae_web_application_shell.p8_s42a.v1",
+    application_shell_schema_version: "ae_web_application_shell.w80_ca00k.v1",
     authenticated: true,
     active_view: "operations",
-    allowed_view_count: 10,
+    allowed_view_count: 11,
     operations_visible: true,
     session_status: "authenticated"
   });

@@ -18,6 +18,7 @@ import styles from "./AppRouter.module.css";
 
 const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   workspace: "워크스페이스",
+  projects: "내 Project",
   approvals: "승인함",
   proposals: "품의서",
   "electronic-approval": "전자결재",

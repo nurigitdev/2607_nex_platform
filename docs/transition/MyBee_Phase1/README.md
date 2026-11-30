@@ -208,6 +208,17 @@ exact-head Repository Full Gate. Catalog admission remains separate from
 domain-workflow activation. The final As-Built evidence index is
 [`mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md).
 
+W80-CA00K is the post-CA00J application-navigation and Project-entry amendment.
+It replaces the authenticated flat menu with one typed two-level projection,
+groups proposal, electronic-approval documents, and approval inbox under the
+Electronic Approval parent, and adds a first-level Project group with a
+read-only `My Projects` child. The Project result is enforced in EOS as the
+current subject's ACTIVE membership even for administrators, then projected
+through a signed AE facade; the browser never filters an all-tenant result or
+calls an EOS internal route directly. Existing paths remain compatible, the
+fixed compact bottom row is replaced by an accessible drawer, and no database
+migration or remote model provider is required.
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

@@ -16,5 +16,26 @@ describe("application shell legacy adapter", () => {
       operationsVisible: false,
     });
     expect(projection.allowedViews).toEqual(["login"]);
+    expect(projection.navigation).toEqual([]);
+  });
+
+  it("projects the admitted hierarchy and stable route paths", () => {
+    const projection = projectApplicationShell({
+      sessionState: {
+        status: "authenticated",
+        scopes: [],
+        roles: ["member"],
+      },
+      requestedView: "projects",
+    });
+
+    expect(projection.currentView).toBe("projects");
+    expect(projection.navigation).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: "GROUP",
+        id: "project",
+        children: [expect.objectContaining({ path: "/projects", view: "projects" })],
+      }),
+    ]));
   });
 });

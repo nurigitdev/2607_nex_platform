@@ -8,6 +8,7 @@ import {
   Gauge,
   Inbox,
   LogOut,
+  FolderKanban,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
@@ -19,6 +20,7 @@ import styles from "./ApplicationShell.module.css";
 
 const primaryItems = [
   { path: "/workspace", label: "워크스페이스", icon: BriefcaseBusiness },
+  { path: "/projects", label: "내 Project", icon: FolderKanban },
   { path: "/approvals", label: "승인함", icon: Inbox },
   { path: "/proposals", label: "품의서", icon: FileSignature },
   { path: "/electronic-approval", label: "전자결재", icon: ListPlus },
