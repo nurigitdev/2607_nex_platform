@@ -725,6 +725,7 @@ def test_main_parallel_checkpoint_summary(monkeypatch, capsys, tmp_path: Path) -
     assert gate.main(["checkpoint", "--summary"]) == 0
     assert observed["run_id"].startswith("checkpoint-")
     assert observed["revision"] == "6" * 40
+    assert observed["max_parallel"] == 2
     assert "parallel_checkpoint_gate=pass tests=6 duration=2.5s" in (
         capsys.readouterr().out
     )

@@ -389,7 +389,7 @@ def execute_parallel_checkpoint_gate(
     *,
     root: Path,
     run_id: str,
-    max_parallel: int = 4,
+    max_parallel: int = 2,
     python_bin: str = "./.venv/bin/python",
     revision: str | None = None,
     environ: Mapping[str, str] | None = None,
@@ -1076,7 +1076,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--summary", action="store_true")
     checkpoint = subparsers.add_parser("checkpoint")
     checkpoint.add_argument("--run-id")
-    checkpoint.add_argument("--max-parallel", type=int, default=4)
+    checkpoint.add_argument("--max-parallel", type=int, default=2)
     checkpoint.add_argument("--summary", action="store_true")
     full_test = subparsers.add_parser("full-test-phase")
     full_test.add_argument("--run-id")

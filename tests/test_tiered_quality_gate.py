@@ -578,6 +578,9 @@ def test_full_gate_admits_two_lane_parallel_with_serial_fallback() -> None:
     assert "run_tiered_quality_gate.py checkpoint" in checkpoint_wrapper
     assert "run_parallel_quality_gate.py checkpoint" in checkpoint_wrapper
     assert "NEX_QUALITY_GATE_EXECUTION" in checkpoint_wrapper
+    assert 'PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"' in checkpoint_wrapper
+    assert "parallel Checkpoint Gate requires exactly 2 lanes" in checkpoint_wrapper
+    assert '--max-parallel "$PARALLEL_MAX"' in checkpoint_wrapper
 
 
 def test_parallel_full_gate_rejects_non_admitted_lane_count() -> None:
@@ -601,6 +604,29 @@ def test_parallel_full_gate_rejects_non_admitted_lane_count() -> None:
 
     assert result.returncode == 2
     assert "parallel Full Gate requires exactly 2 lanes" in result.stderr
+
+
+def test_parallel_checkpoint_gate_rejects_non_admitted_lane_count() -> None:
+    root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "NEX_QUALITY_GATE_EXECUTION": "parallel",
+            "NEX_QUALITY_GATE_MAX_PARALLEL": "3",
+        }
+    )
+
+    result = subprocess.run(
+        ("bash", "scripts/quality/run_checkpoint_gate.sh"),
+        cwd=root,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "parallel Checkpoint Gate requires exactly 2 lanes" in result.stderr
 
 
 def test_parallel_full_gate_rejects_partial_pytest_selector() -> None:

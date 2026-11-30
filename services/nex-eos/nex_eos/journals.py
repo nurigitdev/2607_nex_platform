@@ -352,6 +352,16 @@ class EosJournalError(RuntimeError):
         super().__init__(detail)
 
 
+def build_legacy_journal_no(
+    *, tenant_id: str, fiscal_year: int, posting_sequence: int
+) -> str:
+    """Reproduce the pre-CA00L display identity until the new profile is admitted."""
+    tenant = _scoped_id("tenant_id", tenant_id)
+    year = _positive_int("fiscal_year", fiscal_year)
+    sequence = _positive_int("posting_sequence", posting_sequence)
+    return f"{tenant[:16].upper()}-{year}-{sequence:06d}"
+
+
 class SqlAlchemyEosJournalRepository:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory

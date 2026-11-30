@@ -53,6 +53,7 @@ from .journals import (
     SqlAlchemyEosJournalRepository,
     build_acceptance_hash,
     build_journal_hash,
+    build_legacy_journal_no,
     build_line_hash,
 )
 from .voucher_candidates import (
@@ -930,9 +931,10 @@ def _build_posted_journal(
         "candidate_hash": command.expected_candidate_hash,
         "period_id": str(period["period_id"]),
         "posting_sequence": posting_sequence,
-        "journal_no": (
-            f"{command.tenant_id[:16].upper()}-{period['fiscal_year']}-"
-            f"{posting_sequence:06d}"
+        "journal_no": build_legacy_journal_no(
+            tenant_id=command.tenant_id,
+            fiscal_year=int(period["fiscal_year"]),
+            posting_sequence=posting_sequence,
         ),
         "state": "POSTED",
         "transaction_kind": "STANDARD",
