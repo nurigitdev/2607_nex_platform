@@ -69,7 +69,8 @@ export async function runModernDocumentPlaywrightSmoke({ evidenceDir = DEFAULT_E
     await page.getByLabel(/^사번\s*\*?$/).fill("EMP-UXM-S15");
     await page.getByLabel(/^비밀번호\s*\*?$/).fill("protected-smoke-password");
     await page.getByRole("button", { name: "로그인" }).click();
-    await page.getByRole("link", { name: "문서" }).click();
+    await page.getByRole("button", { name: "문서", exact: true }).click();
+    await page.getByRole("link", { name: "문서", exact: true }).click();
     await page.getByRole("heading", { name: "문서" }).waitFor();
     await page.getByRole("tab", { name: "파일 첨부" }).click();
     await page.getByLabel("업무에 사용할 파일 선택").setInputFiles({

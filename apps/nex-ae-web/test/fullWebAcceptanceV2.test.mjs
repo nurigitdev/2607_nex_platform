@@ -12,6 +12,22 @@ import {
 test("full Web Acceptance v2 remains complete, fail-closed, and credential-safe", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const source = await readFile(new URL("../scripts/runFullWebAcceptanceV2.mjs", import.meta.url), "utf8");
+  const approvalSource = await readFile(
+    new URL("../scripts/runModernApprovalPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
+  const documentSource = await readFile(
+    new URL("../scripts/runModernDocumentPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
+  const artifactSource = await readFile(
+    new URL("../scripts/runModernArtifactPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
+  const operationsSource = await readFile(
+    new URL("../scripts/runModernOperationsPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
   const passing = FULL_WEB_ACCEPTANCE_V2_JOURNEY_IDS.map(id => ({
     id,
     evidence: { status: "PASS", checks: { protected: true }, observations: { screenshot_count: 2 } },
@@ -26,6 +42,22 @@ test("full Web Acceptance v2 remains complete, fail-closed, and credential-safe"
   assert.equal(receipt.screenshotCount, 12);
   assert.equal(formatSummary(receipt), "full_web_acceptance_v2=pass journeys=6 checks=6 screenshots=12");
   assert.doesNotMatch(source, /NEX_(?:OA|WC|EOS|CX|MO)_.*(?:TOKEN|PASSWORD)/);
+  assert.match(
+    approvalSource,
+    /getByRole\("button", \{ name: "전자결재" \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "승인함" \}\)\.click\(\)/,
+  );
+  assert.match(
+    documentSource,
+    /getByRole\("button", \{ name: "문서", exact: true \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "문서", exact: true \}\)\.click\(\)/,
+  );
+  assert.match(
+    artifactSource,
+    /getByRole\("button", \{ name: "문서", exact: true \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "결과물", exact: true \}\)\.click\(\)/,
+  );
+  assert.match(
+    operationsSource,
+    /getByRole\("button", \{ name: "운영" \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "운영\/진단" \}\)\.click\(\)/,
+  );
 
   const failed = buildFullWebAcceptanceV2Receipt([
     ...passing.slice(0, 5),

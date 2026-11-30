@@ -53,7 +53,8 @@ export async function runModernArtifactPlaywrightSmoke({ evidenceDir = DEFAULT_E
     await page.getByLabel(/^사번\s*\*?$/).fill("EMP-UXM-S16");
     await page.getByLabel(/^비밀번호\s*\*?$/).fill("protected-smoke-password");
     await page.getByRole("button", { name: "로그인" }).click();
-    await page.getByRole("link", { name: "결과물" }).click();
+    await page.getByRole("button", { name: "문서", exact: true }).click();
+    await page.getByRole("link", { name: "결과물", exact: true }).click();
     await page.getByRole("heading", { name: "결과물", exact: true }).waitFor();
     await page.getByRole("button", { name: /NVT 프로젝트 정산 보고서/ }).click();
     await page.getByRole("heading", { name: "버전" }).waitFor();

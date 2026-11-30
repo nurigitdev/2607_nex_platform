@@ -125,6 +125,7 @@ export async function runModernApprovalPlaywrightSmoke({
     await page.getByLabel(/^비밀번호\s*\*?$/).fill("protected-smoke-password");
     await page.getByRole("button", { name: "로그인" }).click();
     await page.getByRole("heading", { name: "작업 공간" }).waitFor();
+    await page.getByRole("button", { name: "전자결재" }).click();
     await page.getByRole("link", { name: "승인함" }).click();
     await page.getByRole("heading", { name: "보호된 WRITE 승인" }).waitFor();
     await page.screenshot({
