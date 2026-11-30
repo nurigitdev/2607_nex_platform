@@ -47,6 +47,11 @@ from .approved_documents import (
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_formal_wc import WcApprovalWorkItemClient
 from .business_transactions import EOS_METADATA
+from .electronic_approval_documents import (
+    ElectronicApprovalDocumentDecisionInput,
+    EosElectronicApprovalDocumentError,
+    SqlAlchemyEosElectronicApprovalDocumentRepository,
+)
 from .projects import EOS_PROJECT_TABLE
 from .scoped_approvals import (
     EOS_SCOPED_APPROVAL_CASE_TABLE,
@@ -194,6 +199,9 @@ class EosDocumentSignoffService:
         authorization_source: AuthorizationSource,
         wc_client: WcApprovalWorkItemClient,
         document_repository: SqlAlchemyEosApprovedDocumentRepository,
+        electronic_document_repository: (
+            SqlAlchemyEosElectronicApprovalDocumentRepository | None
+        ) = None,
         terminal_observer=None,
         clock=None,
     ) -> None:
@@ -201,6 +209,7 @@ class EosDocumentSignoffService:
         self._authorization_source = authorization_source
         self._wc_client = wc_client
         self._document_repository = document_repository
+        self._electronic_document_repository = electronic_document_repository
         self._terminal_observer = terminal_observer
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -228,11 +237,23 @@ class EosDocumentSignoffService:
                     tenant_id=admitted["tenant_id"],
                     case_id=admitted["case_id"],
                 )
-                if context is None:
+                electronic_document = self._electronic_document(
+                    session,
+                    case=case,
+                    for_update=True,
+                )
+                if context is None and electronic_document is None:
                     raise _conflict(
                         "Document signoff requires an immutable document context"
                     )
-                _require_document_boundary(case, bindings, context, admitted)
+                if context is not None and electronic_document is not None:
+                    raise _conflict("Document signoff has ambiguous authority context")
+                _require_document_boundary(
+                    case,
+                    bindings,
+                    context,
+                    admitted,
+                )
                 _require_current_authorization(
                     authorization, case=case, decided_by=admitted["decided_by"]
                 )
@@ -259,6 +280,7 @@ class EosDocumentSignoffService:
                         case=case,
                         bindings=bindings,
                         context=context,
+                        electronic_document=electronic_document,
                         admitted=admitted,
                         authorization=authorization,
                         recorded_at=recorded_at,
@@ -273,6 +295,13 @@ class EosDocumentSignoffService:
                 status_code=exc.status_code,
                 retryable=exc.retryable,
             ) from exc
+        except EosElectronicApprovalDocumentError as exc:
+            raise EosDocumentSignoffError(
+                exc.error_code,
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=exc.retryable,
+            ) from exc
         except EosAccountingApprovalError as exc:
             raise _from_accounting_error(exc) from exc
         except IntegrityError as exc:
@@ -280,6 +309,56 @@ class EosDocumentSignoffService:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
         return self._receipt(admitted, self._load_state(admitted), created=created)
+
+    def _electronic_document(
+        self,
+        session: Session,
+        *,
+        case: Mapping[str, Any],
+        for_update: bool,
+    ) -> dict[str, Any] | None:
+        if not str(case.get("subject_ref", "")).startswith("mybee.ea-document:"):
+            return None
+        if self._electronic_document_repository is None:
+            raise _unavailable(
+                "Electronic approval document authority is unavailable"
+            )
+        document = self._electronic_document_repository.get_by_approval_case_in_session(
+            session,
+            tenant_id=str(case["tenant_id"]),
+            approval_case_id=str(case["case_id"]),
+            for_update=for_update,
+        )
+        if document is None:
+            raise _not_found("Electronic approval document was not found")
+        expected_subject = (
+            f"mybee.ea-document:{document['document_id']}:revision:"
+            f"{document['submitted_revision_no']}"
+        )
+        expected_subject_hash = semantic_sha256_hash_ref(
+            {
+                "schema_version": "eos_ea_document_signoff_subject.v1",
+                "tenant_id": case["tenant_id"],
+                "document_id": document["document_id"],
+                "revision_no": document["submitted_revision_no"],
+                "content_hash": document["current_revision"]["content_hash"],
+                "definition_digest": document["current_revision"][
+                    "definition_digest"
+                ],
+                "approval_policy_hash": case["approval_policy_hash"],
+                "approval_line_hash": document["approval_line_hash"],
+            }
+        )
+        if (
+            case["subject_ref"] != expected_subject
+            or int(case["subject_revision"])
+            != int(document["submitted_revision_no"])
+            or case["subject_hash"] != expected_subject_hash
+        ):
+            raise _conflict(
+                "Electronic approval document authority differs from the scoped case"
+            )
+        return document
 
     def _authorize(self, admitted: Mapping[str, Any]) -> dict[str, Any]:
         try:
@@ -304,6 +383,13 @@ class EosDocumentSignoffService:
                     raise _conflict("WC decision replay changed immutable semantics")
         except EosDocumentSignoffError:
             raise
+        except EosElectronicApprovalDocumentError as exc:
+            raise EosDocumentSignoffError(
+                exc.error_code,
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=exc.retryable,
+            ) from exc
         except EosAccountingApprovalError as exc:
             raise _from_accounting_error(exc) from exc
         except SQLAlchemyError as exc:
@@ -326,6 +412,11 @@ class EosDocumentSignoffService:
                     tenant_id=admitted["tenant_id"],
                     case_id=admitted["case_id"],
                 )
+                electronic_document = self._electronic_document(
+                    session,
+                    case=case,
+                    for_update=False,
+                )
                 evidence = _load_evidence(
                     session,
                     tenant_id=admitted["tenant_id"],
@@ -340,16 +431,28 @@ class EosDocumentSignoffService:
                     )
                 return {
                     "case": scoped_approval_case_projection(case, bindings),
-                    "context": document_signoff_context_projection(context),
+                    "context": (
+                        document_signoff_context_projection(context)
+                        if context is not None
+                        else None
+                    ),
                     "evidence": (
                         document_signoff_evidence_projection(evidence)
                         if evidence is not None
                         else None
                     ),
                     "envelope": envelope,
+                    "electronic_approval_document": electronic_document,
                 }
         except EosDocumentSignoffError:
             raise
+        except EosElectronicApprovalDocumentError as exc:
+            raise EosDocumentSignoffError(
+                exc.error_code,
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=exc.retryable,
+            ) from exc
         except EosAccountingApprovalError as exc:
             raise _from_accounting_error(exc) from exc
         except SQLAlchemyError as exc:
@@ -361,7 +464,8 @@ class EosDocumentSignoffService:
         *,
         case: Mapping[str, Any],
         bindings: Sequence[Mapping[str, Any]],
-        context: Mapping[str, Any],
+        context: Mapping[str, Any] | None,
+        electronic_document: Mapping[str, Any] | None,
         admitted: Mapping[str, Any],
         authorization: Mapping[str, Any],
         recorded_at: datetime,
@@ -398,33 +502,38 @@ class EosDocumentSignoffService:
             }
         else:
             values = _terminal_values(case, "APPROVED", admitted, recorded_at)
-            evidence = _insert_evidence(
-                session,
-                case=case,
-                context=context,
-                admitted=admitted,
-                authorization=authorization,
-                recorded_at=recorded_at,
-            )
-            self._document_repository.create_from_scoped_evidence_in_session(
-                session,
-                value=_approved_document_input(
-                    case,
-                    context,
-                    evidence,
-                    project_ids=tuple(
-                        sorted(str(item["project_id"]) for item in bindings)
+            if context is not None:
+                evidence = _insert_evidence(
+                    session,
+                    case=case,
+                    context=context,
+                    admitted=admitted,
+                    authorization=authorization,
+                    recorded_at=recorded_at,
+                )
+                self._document_repository.create_from_scoped_evidence_in_session(
+                    session,
+                    value=_approved_document_input(
+                        case,
+                        context,
+                        evidence,
+                        project_ids=tuple(
+                            sorted(str(item["project_id"]) for item in bindings)
+                        ),
+                        project_codes=tuple(
+                            context.get("allowed_project_codes", [])
+                        ),
                     ),
-                    project_codes=tuple(context.get("allowed_project_codes", [])),
-                ),
-                evidence=evidence,
-                approval_policy={
-                    "id": str(case["approval_policy_id"]),
-                    "version": case["approval_policy_version"],
-                    "hash": case["approval_policy_hash"],
-                },
-                source_business_operation_id=str(case["created_business_operation_id"]),
-            )
+                    evidence=evidence,
+                    approval_policy={
+                        "id": str(case["approval_policy_id"]),
+                        "version": case["approval_policy_version"],
+                        "hash": case["approval_policy_hash"],
+                    },
+                    source_business_operation_id=str(
+                        case["created_business_operation_id"]
+                    ),
+                )
         result = session.execute(
             update(EOS_SCOPED_APPROVAL_CASE_TABLE)
             .where(
@@ -436,7 +545,35 @@ class EosDocumentSignoffService:
         )
         if result.rowcount != 1:
             raise _conflict("Document approval case changed concurrently")
+        if "state" in values and electronic_document is not None:
+            if self._electronic_document_repository is None:  # pragma: no cover
+                raise _unavailable(
+                    "Electronic approval document authority is unavailable"
+                )
+            receipt_hash = semantic_sha256_hash_ref(
+                {
+                    "schema_version": "eos_ea_document_decision_receipt.v1",
+                    "tenant_id": case["tenant_id"],
+                    "case_id": str(case["case_id"]),
+                    "decision_hash": admitted["decision_hash"],
+                    "state": values["state"],
+                }
+            )
+            self._electronic_document_repository.apply_decision_in_session(
+                session,
+                ElectronicApprovalDocumentDecisionInput(
+                    tenant_id=str(case["tenant_id"]),
+                    document_id=str(electronic_document["document_id"]),
+                    approval_case_id=str(case["case_id"]),
+                    decision=values["state"],
+                    approval_receipt_hash=receipt_hash,
+                    decided_by_subject_id=admitted["decided_by"],
+                ),
+                decided_at=admitted["decided_at"],
+            )
         if "state" in values and self._terminal_observer is not None:
+            if context is None:
+                return
             try:
                 self._terminal_observer.apply_in_session(
                     session,
@@ -468,7 +605,8 @@ class EosDocumentSignoffService:
         publication = None
         if scoped_case["state"] == "PENDING":
             expected = scoped_approval_work_item(
-                scoped_case, document_signoff_context=state["context"]
+                scoped_case,
+                document_signoff_context=state["context"],
             )
             try:
                 publication = self._wc_client.create_or_get(expected)
@@ -478,7 +616,7 @@ class EosDocumentSignoffService:
                 _require_wc_publication(publication, expected)
             except EosAccountingApprovalError as exc:
                 raise _from_accounting_error(exc) from exc
-        return {
+        receipt = {
             "schema_version": "eos_document_signoff_decision_receipt.v1",
             "created": created,
             "outbox_id": admitted["wc_outbox_id"],
@@ -491,6 +629,11 @@ class EosDocumentSignoffService:
             "document_signoff_evidence": state["evidence"],
             "approved_document_envelope": state["envelope"],
         }
+        if state["electronic_approval_document"] is not None:
+            receipt["electronic_approval_document"] = state[
+                "electronic_approval_document"
+            ]
+        return receipt
 
 
 class EosScopedApprovalDecisionRouter:
@@ -690,7 +833,11 @@ def _require_document_boundary(case, bindings, context, admitted) -> None:
         raise _conflict("Document approval case expired before the decision")
     expected = scoped_approval_work_item(
         scoped_approval_case_projection(case, bindings),
-        document_signoff_context=document_signoff_context_projection(context),
+        document_signoff_context=(
+            document_signoff_context_projection(context)
+            if context is not None
+            else None
+        ),
     )
     for field in (
         "tenant_id",

@@ -809,6 +809,7 @@ def build_eos_dependencies(
             document_repository=SqlAlchemyEosApprovedDocumentRepository(
                 database_runtime.session_factory
             ),
+            electronic_document_repository=electronic_approval_documents,
             terminal_observer=(
                 EosBusinessProposalSignoffObserver(business_proposals)
                 if business_proposals is not None

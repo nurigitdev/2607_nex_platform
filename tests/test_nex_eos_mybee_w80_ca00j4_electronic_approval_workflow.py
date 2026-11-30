@@ -11,7 +11,6 @@ from nex_eos.electronic_approval_workflow import (
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
-
 TENANT = "VO00"
 SUBJECT = "employee-8101"
 DOCUMENT_ID = "86000000-0000-4000-8000-000000000001"
@@ -51,6 +50,7 @@ class Catalog:
         self.definition = definition or {
             "definition_id": "definition-1",
             "approval_policy_ref": "policy-1",
+            "oa_action": "document:leave:submit",
         }
 
     def get_definition(self, **_kwargs):
@@ -205,6 +205,7 @@ def test_project_scoped_submit_resolves_authority_and_publishes_canonical_case()
     assert request["case"]["scope_type"] == "PROJECT"
     assert request["case"]["project_ids"] == [PROJECT_ID]
     assert request["case"]["requester_subject_id"] == SUBJECT
+    assert request["case"]["requester_action"] == "document:leave:submit"
     assert request["case"]["stage_nominations"][0]["subject_id"] == "manager-1"
     assert caller.subject == "nex-eos-product"
 
@@ -233,6 +234,18 @@ def _document(*, project_code=None):
     [
         ({"documents": Documents({**_document(), "state": "SUBMITTED"})}, 409),
         ({"catalog": EmptyCatalog()}, 503),
+        (
+            {
+                "catalog": Catalog(
+                    {
+                        "definition_id": "definition-1",
+                        "approval_policy_ref": "",
+                        "oa_action": "document:leave:submit",
+                    }
+                )
+            },
+            503,
+        ),
         ({"candidates": Candidates([], fail=True)}, 503),
         (
             {
@@ -385,4 +398,6 @@ def test_scalar_contract_helpers_reject_ambiguous_values() -> None:
     with pytest.raises(ElectronicApprovalWorkflowError):
         electronic_approval_workflow._hash_ref("hash", "bad")
     with pytest.raises(ElectronicApprovalWorkflowError):
-        electronic_approval_workflow._instant(datetime(2026, 11, 29))
+        electronic_approval_workflow._instant(
+            datetime(2026, 11, 29, tzinfo=None)  # noqa: DTZ001 - reject naive input
+        )

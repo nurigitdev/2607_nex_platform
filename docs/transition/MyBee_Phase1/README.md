@@ -201,6 +201,13 @@ explicit owner review, and returns a bounded clarification request for
 ambiguous, inactive, or incomplete requests. It does not add a queue, table,
 document-specific mapping, auto-submit behavior, or scenario fixture.
 
+W80-CA00J is now closed. Its final protected acceptance used actual AE, EOS,
+WC, and OA PostgreSQL databases, authenticated Playwright evidence for the
+selector, draft, approval line, rejection, status, and five currencies, and an
+exact-head Repository Full Gate. Catalog admission remains separate from
+domain-workflow activation. The final As-Built evidence index is
+[`mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

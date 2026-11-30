@@ -35,7 +35,7 @@ const DEFINITION = {
 const DOCUMENT = {
   document_id: "85000000-0000-4000-8000-000000000002", definition_id: DEFINITION.definition_id,
   document_type_code: DEFINITION.document_type_code, company_id: "85000000-0000-4000-8000-000000000003",
-  state: "DRAFT" as const, version: 1, current_revision_no: 1,
+  state: "DRAFT" as const, rejection_reason: null, version: 1, current_revision_no: 1,
   current_revision: { revision_id: "85000000-0000-4000-8000-000000000004", title: "기안서", project_code: null, payload: { details: "내용" }, content_hash: `sha256:${"b".repeat(64)}` },
 };
 const PREVIEW = {

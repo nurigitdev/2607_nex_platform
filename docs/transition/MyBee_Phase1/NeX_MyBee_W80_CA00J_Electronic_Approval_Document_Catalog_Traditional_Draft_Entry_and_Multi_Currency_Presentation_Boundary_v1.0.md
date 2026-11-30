@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00J Electronic Approval Document Catalog, Traditional Draft Entry, and Multi-Currency Presentation Boundary v1.0
 
-**Status:** DESIGN FROZEN / IMPLEMENTATION NOT STARTED
+**Status:** IMPLEMENTED / PROTECTED ACCEPTANCE CLOSED
 
 **Predecessor:** W80-CA00I
 
@@ -604,3 +604,15 @@ W80-CA00J closes only when the repository can prove that:
 
 Until those conditions are met, the 46-type catalog remains a controlled design
 inventory and must not be represented as a fully operational groupware product.
+
+## 15. As-Built Closure
+
+W80-CA00J.1 through W80-CA00J.6 and the corrective W80-CA00J.6A amendment are
+implemented and closed. Actual AE/EOS/WC/OA PostgreSQL acceptance, authenticated
+Playwright evidence, restart/replay and zero-residue checks, service Slice Gates,
+and the exact-head Repository Full Gate passed.
+
+The final evidence index is
+[`mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00j6_postgres_playwright_repository_protected_closure.md).
+Catalog admission remains distinct from domain activation: this closure does
+not claim that all 46 definitions have complete downstream business workflows.

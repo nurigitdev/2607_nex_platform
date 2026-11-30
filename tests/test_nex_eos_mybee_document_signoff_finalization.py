@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import os
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from mybee_ax.integrations.nex_business_approval_client import (
     build_business_proposal_approval_request,
 )
 from nex_eos import (
+    ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY,
     EOS_APPROVAL_POLICY_STAGE_TABLE,
     EOS_APPROVED_DOCUMENT_TABLE,
     EOS_DOCUMENT_SIGNOFF_CONTEXT_TABLE,
@@ -22,6 +24,8 @@ from nex_eos import (
     EOS_SCOPED_APPROVAL_DECISION_TABLE,
     ApprovalPolicyInput,
     ApprovalPolicyStageInput,
+    ElectronicApprovalDocumentRevisionInput,
+    ElectronicApprovalDocumentSubmissionInput,
     EosDocumentSignoffError,
     EosDocumentSignoffService,
     EosScopedApprovalDecisionRouter,
@@ -36,10 +40,13 @@ from nex_eos import (
     SqlAlchemyEosApprovalPolicyRepository,
     SqlAlchemyEosApprovedDocumentRepository,
     SqlAlchemyEosBusinessTransactionCoordinator,
+    SqlAlchemyEosElectronicApprovalCatalogRepository,
+    SqlAlchemyEosElectronicApprovalDocumentRepository,
     SqlAlchemyEosLegalEntityRepository,
     SqlAlchemyEosProjectRepository,
     SqlAlchemyEosScopedApprovalRepository,
     admit_document_signoff_context,
+    candidate_definition_input,
     scoped_approval_payload_hash,
 )
 from nex_eos.approved_documents import EosApprovedDocumentError
@@ -79,7 +86,11 @@ HASH = "sha256:" + "a" * 64
 EOS_DATABASE_URL = os.getenv("NEX_EOS_TEST_DATABASE_URL", "")
 WC_DATABASE_URL = os.getenv("NEX_WC_TEST_DATABASE_URL", "")
 OA_DATABASE_URL = os.getenv("NEX_OA_TEST_DATABASE_URL", "")
-POSTGRES_SMOKE = os.getenv("NEX_EOS_MYBEE_W30_S00_POSTGRES_SMOKE") == "1"
+AE_DATABASE_URL = os.getenv("NEX_AE_TEST_DATABASE_URL", "")
+POSTGRES_SMOKE = (
+    os.getenv("NEX_EOS_MYBEE_W30_S00_POSTGRES_SMOKE") == "1"
+    or os.getenv("NEX_EOS_MYBEE_W80_CA00J6_POSTGRES_SMOKE") == "1"
+)
 
 
 class AuthorizationSource:
@@ -112,7 +123,15 @@ class AuthorizationSource:
                 )
             ],
             "scopes": [
-                "finance:journal:request-approval" if requester else "approval:decide"
+                *(
+                    [
+                        "finance:journal:request-approval",
+                        "document:leave:submit",
+                        "document:memo:submit",
+                    ]
+                    if requester
+                    else ["approval:decide"]
+                )
             ],
             "company_ids": [COMPANY_ID],
             "project_ids": [PROJECT_ID],
@@ -203,7 +222,7 @@ def _request(proposal=None):
     )
 
 
-def _runtime(*, stages=("TEAM_LEAD",), engine=None, auth=None, wc=None):
+def _runtime(*, stages=("TEAM_LEAD",), engine=None, auth=None, wc=None, observer=None):
     engine = engine or create_engine(
         "sqlite+pysqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -278,6 +297,10 @@ def _runtime(*, stages=("TEAM_LEAD",), engine=None, auth=None, wc=None):
         document_repository=SqlAlchemyEosApprovedDocumentRepository(
             sessions, clock=lambda: NOW + timedelta(minutes=10)
         ),
+        electronic_document_repository=(
+            SqlAlchemyEosElectronicApprovalDocumentRepository(sessions)
+        ),
+        terminal_observer=observer,
         clock=lambda: NOW + timedelta(minutes=5),
     )
     accounting = AccountingService()
@@ -306,7 +329,9 @@ def _delivery(item, *, principal="approver-2001", decision="APPROVE", suffix="1"
             "approval_work_item_id": item["approval_work_item_id"],
             "decision": decision,
             "decided_by": principal,
-            "decision_comment": "approved",
+            "decision_comment": (
+                "approved" if decision == "APPROVE" else "missing details"
+            ),
             "decision_version": 1,
             "authorized_by_oa": True,
             "oa_decision_ref": "oa-wc:w30",
@@ -337,6 +362,123 @@ def _create_case(scoped):
         _request().payload,
         caller=EosServiceCaller("nex-ae-api", "nex-eos", ("service:call",)),
     )
+
+
+def _electronic_document_case(
+    sessions,
+    scoped,
+    *,
+    document_type_code="HR.LEAVE.REQUEST",
+    requester_action="document:leave:submit",
+):
+    catalog = SqlAlchemyEosElectronicApprovalCatalogRepository(sessions)
+    inventory = next(
+        item
+        for item in ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY
+        if item.document_type_code == document_type_code
+    )
+    candidate = replace(
+        candidate_definition_input(
+            inventory,
+            tenant_id=TENANT,
+            catalog_version="2026.11",
+            actor_subject_id="catalog-admin",
+        ),
+        definition_id=str(uuid.uuid4()),
+        activation_blockers=(),
+        handler_key="eos.electronic_approval_document.v1",
+        oa_action=requester_action,
+        approval_policy_ref=POLICY_ID,
+    )
+    definition = catalog.append_definition(candidate, created_at=NOW)
+    for state in ("REVIEWED", "ADMITTED_INACTIVE", "ACTIVE"):
+        definition = catalog.transition(
+            tenant_id=TENANT,
+            definition_id=definition["definition_id"],
+            expected_version=definition["activation"]["version"],
+            target_state=state,
+            actor_subject_id="catalog-operator",
+            remaining_blockers=(),
+            effective_from=NOW - timedelta(days=1) if state == "ACTIVE" else None,
+            changed_at=NOW,
+        )
+    documents = SqlAlchemyEosElectronicApprovalDocumentRepository(sessions)
+    document = documents.create_draft(
+        ElectronicApprovalDocumentRevisionInput(
+            tenant_id=TENANT,
+            document_id=str(uuid.uuid4()),
+            revision_id=str(uuid.uuid4()),
+            definition_id=definition["definition_id"],
+            company_id=COMPANY_ID,
+            owner_subject_id="employee-1004",
+            title="휴가 신청",
+            payload={"details": "연차 휴가를 신청합니다."},
+        ),
+        created_at=NOW,
+    )
+    case_id = str(uuid.uuid4())
+    line_hash = "sha256:" + "6" * 64
+    document = documents.submit(
+        ElectronicApprovalDocumentSubmissionInput(
+            tenant_id=TENANT,
+            document_id=document["document_id"],
+            owner_subject_id="employee-1004",
+            expected_version=document["version"],
+            expected_revision=document["current_revision_no"],
+            content_hash=document["current_revision"]["content_hash"],
+            approval_case_id=case_id,
+            approval_line_hash=line_hash,
+        ),
+        submitted_at=NOW,
+    )
+    policy = SqlAlchemyEosApprovalPolicyRepository(sessions).get_policy(
+        tenant_id=TENANT,
+        approval_policy_id=POLICY_ID,
+    )
+    assert policy is not None
+    subject_hash = document_signoff_module.semantic_sha256_hash_ref(
+        {
+            "schema_version": "eos_ea_document_signoff_subject.v1",
+            "tenant_id": TENANT,
+            "document_id": document["document_id"],
+            "revision_no": document["submitted_revision_no"],
+            "content_hash": document["current_revision"]["content_hash"],
+            "definition_digest": document["current_revision"]["definition_digest"],
+            "approval_policy_hash": policy["policy_hash"],
+            "approval_line_hash": line_hash,
+        }
+    )
+    payload = {
+        "schema_version": "eos_scoped_approval_request.v2",
+        "tenant_id": TENANT,
+        "business_operation_id": str(uuid.uuid4()),
+        "idempotency_key": f"ea-document:{document['document_id']}:revision:1:signoff",
+        "case": {
+            "tenant_id": TENANT,
+            "case_id": case_id,
+            "company_id": COMPANY_ID,
+            "purpose": "DOCUMENT_SIGNOFF",
+            "scope_type": "COMPANY",
+            "project_ids": [],
+            "subject_ref": (
+                f"mybee.ea-document:{document['document_id']}:revision:1"
+            ),
+            "subject_revision": 1,
+            "subject_hash": subject_hash,
+            "requester_subject_id": "employee-1004",
+            "requester_action": requester_action,
+            "approval_policy_id": POLICY_ID,
+            "correlation_id": f"ea-document:{document['document_id']}:revision:1",
+            "causation_id": f"ea-document-submit:{document['document_id']}:revision:1",
+            "expires_at": None,
+        },
+    }
+    payload["payload_hash"] = scoped_approval_payload_hash(payload)
+    receipt = scoped.request_case(
+        payload,
+        caller=EosServiceCaller("nex-eos-product", "nex-eos", ("service:call",)),
+    )
+    return documents, document, receipt
 
 
 def test_migration_and_request_contract_freeze_document_context_before_decision():
@@ -370,6 +512,116 @@ def test_migration_and_request_contract_freeze_document_context_before_decision(
         )
         for constraint in table.constraints
     )
+
+
+def test_requester_action_override_is_rejected_outside_electronic_documents():
+    _sessions, scoped, _finalizer, _router, _auth, _wc, _accounting = _runtime()
+    request = _request().payload
+    payload = {**request, "case": dict(request["case"])}
+    payload["case"]["requester_action"] = "document:leave:submit"
+    payload["payload_hash"] = scoped_approval_payload_hash(payload)
+    with pytest.raises(EosScopedApprovalError) as caught:
+        scoped.request_case(
+            payload,
+            caller=EosServiceCaller(
+                "nex-ae-api", "nex-eos", ("service:call",)
+            ),
+        )
+    assert caught.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected_state"),
+    (("APPROVE", "APPROVED"), ("REJECT", "REJECTED")),
+)
+def test_electronic_approval_terminal_delivery_projects_without_amount_context(
+    decision,
+    expected_state,
+):
+    sessions, scoped, _finalizer, router, _auth, _wc, _accounting = _runtime()
+    documents, submitted, request = _electronic_document_case(sessions, scoped)
+    item = request["wc_publication"]["work_item"]
+    assert "document_signoff" not in item["display_safe_summary"]
+
+    delivery = _delivery(item, decision=decision)
+    receipt = router.ingest_wc_delivery(delivery)
+    projected = documents.get_owner(
+        tenant_id=TENANT,
+        document_id=submitted["document_id"],
+        owner_subject_id="employee-1004",
+    )
+    assert projected is not None
+    assert projected["state"] == expected_state
+    assert projected["rejection_reason"] == (
+        "missing details" if expected_state == "REJECTED" else None
+    )
+    assert receipt["case_state"] == expected_state
+    assert receipt["electronic_approval_document"]["state"] == expected_state
+    assert receipt["document_signoff_evidence"] is None
+    assert receipt["approved_document_envelope"] is None
+
+    replay = router.ingest_wc_delivery(delivery)
+    assert replay["created"] is False
+    assert replay["electronic_approval_document"]["state"] == expected_state
+    with sessions() as session:
+        assert session.scalar(select(func.count()).select_from(EOS_APPROVED_DOCUMENT_TABLE)) == 0
+        assert session.scalar(select(func.count()).select_from(EOS_DOCUMENT_SIGNOFF_EVIDENCE_TABLE)) == 0
+
+
+@pytest.mark.parametrize("repository_state", ("UNAVAILABLE", "MISSING", "MISMATCH"))
+def test_electronic_document_authority_lookup_fails_closed(repository_state):
+    class Repository:
+        def get_by_approval_case_in_session(self, *_args, **_kwargs):
+            if repository_state == "MISSING":
+                return None
+            return {
+                "document_id": str(uuid.uuid4()),
+                "submitted_revision_no": 1,
+                "current_revision": {
+                    "content_hash": "sha256:" + "3" * 64,
+                    "definition_digest": "sha256:" + "4" * 64,
+                },
+                "approval_line_hash": "sha256:" + "5" * 64,
+            }
+
+    service = EosDocumentSignoffService(
+        session_factory=object(),
+        authorization_source=object(),
+        wc_client=object(),
+        document_repository=object(),
+        electronic_document_repository=(
+            None if repository_state == "UNAVAILABLE" else Repository()
+        ),
+    )
+    case = {
+        "tenant_id": TENANT,
+        "case_id": CASE_ID,
+        "subject_ref": f"mybee.ea-document:{uuid.uuid4()}:revision:1",
+        "subject_revision": 1,
+        "subject_hash": "sha256:" + "6" * 64,
+        "approval_policy_hash": "sha256:" + "7" * 64,
+    }
+    with pytest.raises(EosDocumentSignoffError) as caught:
+        service._electronic_document(object(), case=case, for_update=True)
+    assert caught.value.status_code == (
+        503 if repository_state == "UNAVAILABLE" else 404 if repository_state == "MISSING" else 409
+    )
+
+
+def test_electronic_terminal_does_not_invoke_amount_document_observer():
+    class Observer:
+        calls = 0
+
+        def apply_in_session(self, *_args, **_kwargs):
+            self.calls += 1
+
+    observer = Observer()
+    sessions, scoped, _finalizer, router, _auth, _wc, _accounting = _runtime(
+        observer=observer
+    )
+    _documents, _submitted, request = _electronic_document_case(sessions, scoped)
+    router.ingest_wc_delivery(_delivery(request["wc_publication"]["work_item"]))
+    assert observer.calls == 0
 
 
 def test_terminal_approval_materializes_exact_evidence_and_envelope_once():
@@ -1078,7 +1330,7 @@ def test_source_files_document_the_closed_w30_boundary():
 def _scoped_database_url(database_url: str, schema_name: str) -> str:
     return (
         make_url(database_url)
-        .update_query_dict({"options": f"-csearch_path={schema_name}"})
+        .update_query_dict({"options": f"-csearch_path={schema_name},public"})
         .render_as_string(hide_password=False)
     )
 
@@ -1097,15 +1349,17 @@ def _dispose_oa_runtime(runtime) -> None:
     not EOS_DATABASE_URL
     or not WC_DATABASE_URL
     or not OA_DATABASE_URL
+    or not AE_DATABASE_URL
     or not POSTGRES_SMOKE,
-    reason="Protected W30-S00 EOS/WC/OA PostgreSQL smoke is disabled",
+    reason="Protected W80-CA00J.6 AE/EOS/WC/OA PostgreSQL smoke is disabled",
 )
-def test_actual_eos_wc_oa_postgres_document_signoff_replay_and_zero_residue():
+def test_actual_ae_eos_wc_oa_postgres_document_signoff_replay_and_zero_residue():
     suffix = uuid.uuid4().hex
     targets = {
-        "nex-eos": (EOS_DATABASE_URL, f"w30_s00_eos_{suffix}"),
-        "nex-wc": (WC_DATABASE_URL, f"w30_s00_wc_{suffix}"),
-        "nex-oa": (OA_DATABASE_URL, f"w30_s00_oa_{suffix}"),
+        "nex-eos": (EOS_DATABASE_URL, f"w80_ca00j6_eos_{suffix}"),
+        "nex-wc": (WC_DATABASE_URL, f"w80_ca00j6_wc_{suffix}"),
+        "nex-oa": (OA_DATABASE_URL, f"w80_ca00j6_oa_{suffix}"),
+        "nex-ae-api": (AE_DATABASE_URL, f"w80_ca00j6_ae_{suffix}"),
     }
     base_engines = {
         service_id: create_engine(database_url, pool_pre_ping=True)
@@ -1163,7 +1417,11 @@ def test_actual_eos_wc_oa_postgres_document_signoff_replay_and_zero_residue():
                 "tenant_display_name": "W30 S00 Tenant",
                 "subject_display_name": "Employee 1004",
                 "roles": ["EMPLOYEE"],
-                "scopes": ["finance:journal:request-approval"],
+                "scopes": [
+                    "finance:journal:request-approval",
+                    "document:leave:submit",
+                    "document:memo:submit",
+                ],
                 "membership_metadata": {"smoke_marker": "w30-s00"},
             }
         )
@@ -1228,6 +1486,99 @@ def test_actual_eos_wc_oa_postgres_document_signoff_replay_and_zero_residue():
         assert (
             replay["approved_document_envelope"] == first["approved_document_envelope"]
         )
+
+        def decide_electronic(request, *, decision, comment):
+            electronic_item = request["wc_publication"]["work_item"]
+            service = ApprovalDecisionService(
+                wc_repository,
+                authorizer=ApprovalDecisionAuthorizer(
+                    authorization_source,
+                    clock=lambda: NOW + timedelta(minutes=2),
+                ),
+                id_factory=lambda: str(uuid.uuid4()),
+                event_id_factory=lambda: str(uuid.uuid4()),
+                outbox_id_factory=lambda: str(uuid.uuid4()),
+                clock=lambda: NOW + timedelta(minutes=2),
+            )
+            decision_result = service.decide(
+                tenant_id=TENANT,
+                approval_work_item_id=electronic_item["approval_work_item_id"],
+                decision=decision,
+                decided_by="approver-2001",
+                decision_comment=comment,
+                correlation_id=f"w80-ca00j6-{decision.lower()}-correlation",
+                causation_id=f"w80-ca00j6-{decision.lower()}-causation",
+            )
+            terminal = wc_repository.get(
+                tenant_id=TENANT,
+                approval_work_item_id=electronic_item["approval_work_item_id"],
+            )
+            event = next(
+                row
+                for row in wc_repository.list_pending_approval_events(limit=20)
+                if row["decision_id"]
+                == decision_result["decision"]["decision_id"]
+            )
+            return {
+                "schema_version": "wc_approval_delivery.v1",
+                "outbox_id": event["outbox_id"],
+                "work_item": terminal,
+                "decision": decision_result["decision"],
+                "event": event["event_payload"],
+            }
+
+        approved_documents, approved_source, approved_request = (
+            _electronic_document_case(sessions, scoped)
+        )
+        approved_delivery = decide_electronic(
+            approved_request,
+            decision="APPROVE",
+            comment="W80-CA00J.6 electronic approval",
+        )
+        approved_receipt = router.ingest_wc_delivery(approved_delivery)
+        restarted_finalizer = EosDocumentSignoffService(
+            session_factory=sessions,
+            authorization_source=authorization_source,
+            wc_client=RepositoryWcClient(wc_repository),
+            document_repository=SqlAlchemyEosApprovedDocumentRepository(sessions),
+            electronic_document_repository=approved_documents,
+        )
+        restarted_router = EosScopedApprovalDecisionRouter(
+            session_factory=sessions,
+            accounting_service=AccountingService(),
+            document_signoff_service=restarted_finalizer,
+        )
+        approved_replay = restarted_router.ingest_wc_delivery(approved_delivery)
+        assert approved_receipt["case_state"] == "APPROVED"
+        assert approved_replay["created"] is False
+        assert approved_documents.get_owner(
+            tenant_id=TENANT,
+            document_id=approved_source["document_id"],
+            owner_subject_id="employee-1004",
+        )["state"] == "APPROVED"
+
+        rejected_documents, rejected_source, rejected_request = (
+            _electronic_document_case(
+                sessions,
+                scoped,
+                document_type_code="GENERAL.MEMO.PROPOSE",
+                requester_action="document:memo:submit",
+            )
+        )
+        rejected_delivery = decide_electronic(
+            rejected_request,
+            decision="REJECT",
+            comment="필수 내용을 보완해 주세요.",
+        )
+        rejected_receipt = restarted_router.ingest_wc_delivery(rejected_delivery)
+        rejected_projection = rejected_documents.get_owner(
+            tenant_id=TENANT,
+            document_id=rejected_source["document_id"],
+            owner_subject_id="employee-1004",
+        )
+        assert rejected_receipt["case_state"] == "REJECTED"
+        assert rejected_projection["state"] == "REJECTED"
+        assert rejected_projection["rejection_reason"] == "필수 내용을 보완해 주세요."
         with sessions() as session:
             assert (
                 session.scalar(
@@ -1278,6 +1629,7 @@ def test_actual_eos_wc_oa_postgres_document_signoff_replay_and_zero_residue():
             "nex-eos": ("nex_eos_test", "nex_eos_user"),
             "nex-wc": ("nex_wc_test", "nex_wc_user"),
             "nex-oa": ("nex_oa_test", "nex_oa_user"),
+            "nex-ae-api": ("nex_ae_test", "nex_ae_user"),
         }
     finally:
         if wc_engine is not None:

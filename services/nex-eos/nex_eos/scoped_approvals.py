@@ -562,6 +562,9 @@ class EosScopedApprovalService:
         case = _case_payload(payload.get("case"))
         accounting_review = case.pop("accounting_review", None)
         document_signoff_context = case.pop("document_signoff_context", None)
+        requester_action = case.pop(
+            "requester_action", ACCOUNTING_APPROVAL_REQUEST_SCOPE
+        )
         if case["tenant_id"] != envelope["tenant_id"]:
             raise _invalid("Case tenant does not match the write envelope")
         admitted_review = None
@@ -622,6 +625,7 @@ class EosScopedApprovalService:
             company_id=case["company_id"],
             project_ids=case["project_ids"],
             correlation_id=case["correlation_id"],
+            required_action=requester_action,
         )
         requested_operation = envelope.pop("requested_operation")
         value = ScopedApprovalCaseInput(
@@ -875,6 +879,7 @@ class EosScopedApprovalService:
         company_id: str,
         project_ids: Sequence[str],
         correlation_id: str,
+        required_action: str = ACCOUNTING_APPROVAL_REQUEST_SCOPE,
     ) -> dict[str, Any]:
         try:
             value = self._authorization_source.effective_authorization(
@@ -894,8 +899,9 @@ class EosScopedApprovalService:
         if value.get("tenant_id") != tenant_id or value.get("subject_id") != subject_id:
             raise _denied("OA tenant and requester identity do not match")
         scopes = _string_set("scopes", value.get("scopes"))
-        if ACCOUNTING_APPROVAL_REQUEST_SCOPE not in scopes:
-            raise _denied("Current finance approval request scope is required")
+        action = _scoped_id("requester_action", required_action, 128)
+        if action not in scopes:
+            raise _denied("Current approval request scope is required")
         revision = value.get("revision_hash")
         if not isinstance(revision, str) or _REVISION_HASH.fullmatch(revision) is None:
             raise _denied("OA authorization revision is invalid")
@@ -923,7 +929,7 @@ class EosScopedApprovalService:
                         tenant_id=tenant_id,
                         subject_id=subject_id,
                         project_id=project_id,
-                        action=ACCOUNTING_APPROVAL_REQUEST_SCOPE,
+                        action=action,
                         correlation_id=correlation_id,
                     )
                 except EosProjectAuthorizationError as exc:
@@ -1166,6 +1172,7 @@ def _case_payload(value: object) -> dict[str, Any]:
     optional_fields = {
         "accounting_review",
         "document_signoff_context",
+        "requester_action",
         "stage_nominations",
     }
     if not fields.issubset(value) or set(value) - fields - optional_fields:
@@ -1199,6 +1206,10 @@ def _case_payload(value: object) -> dict[str, Any]:
         "causation_id": _scoped_id("causation_id", value.get("causation_id"), 128),
         "expires_at": _optional_datetime("expires_at", value.get("expires_at")),
     }
+    if "requester_action" in value:
+        result["requester_action"] = _scoped_id(
+            "requester_action", value.get("requester_action"), 128
+        )
     if "accounting_review" in value:
         review = value.get("accounting_review")
         if not isinstance(review, Mapping):
@@ -1219,10 +1230,29 @@ def _case_payload(value: object) -> dict[str, Any]:
             dict(item) if isinstance(item, Mapping) else item for item in nominations
         ]
     if result["purpose"] == "DOCUMENT_SIGNOFF":
-        if "document_signoff_context" not in result or "accounting_review" in result:
-            raise _invalid("DOCUMENT_SIGNOFF requires only document_signoff_context")
-    elif "document_signoff_context" in result:
-        raise _invalid("ACCOUNTING_POSTING cannot carry document_signoff_context")
+        electronic_document = result["subject_ref"].startswith(
+            "mybee.ea-document:"
+        )
+        electronic_shape_valid = (
+            electronic_document
+            and "requester_action" in result
+            and "document_signoff_context" not in result
+        )
+        approved_document_shape_valid = (
+            not electronic_document
+            and "requester_action" not in result
+            and "document_signoff_context" in result
+        )
+        if "accounting_review" in result or not (
+            electronic_shape_valid or approved_document_shape_valid
+        ):
+            raise _invalid(
+                "DOCUMENT_SIGNOFF requires its authoritative document context"
+            )
+    elif "document_signoff_context" in result or "requester_action" in result:
+        raise _invalid(
+            "ACCOUNTING_POSTING cannot carry document approval authority fields"
+        )
     return result
 
 

@@ -19,7 +19,6 @@ from sqlalchemy import (
     Integer,
     String,
     Table,
-    Text,
     UniqueConstraint,
     Uuid,
     select,
@@ -429,6 +428,25 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
         *,
         decided_at: datetime | None = None,
     ) -> dict[str, Any]:
+        try:
+            with self._session_factory.begin() as session:
+                return self.apply_decision_in_session(
+                    session,
+                    value,
+                    decided_at=decided_at,
+                )
+        except EosElectronicApprovalDocumentError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    def apply_decision_in_session(
+        self,
+        session: Session,
+        value: ElectronicApprovalDocumentDecisionInput,
+        *,
+        decided_at: datetime | None = None,
+    ) -> dict[str, Any]:
         tenant = _scoped("tenant_id", value.tenant_id)
         document_id = _uuid("document_id", value.document_id)
         case_id = _uuid("approval_case_id", value.approval_case_id)
@@ -436,48 +454,63 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
         receipt = _hash_ref("approval_receipt_hash", value.approval_receipt_hash)
         actor = _scoped("decided_by_subject_id", value.decided_by_subject_id)
         now = _instant(decided_at)
-        try:
-            with self._session_factory.begin() as session:
-                aggregate = _required_document(
-                    session,
-                    tenant_id=tenant,
-                    document_id=document_id,
-                    for_update=True,
-                )
-                if aggregate["state"] in {"APPROVED", "REJECTED"}:
-                    if (
-                        aggregate["state"] == decision
-                        and aggregate["approval_case_id"] == case_id
-                        and aggregate["approval_receipt_hash"] == receipt
-                    ):
-                        return _projection(session, aggregate)
-                    raise _conflict("Decision replay has different semantics")
-                if aggregate["state"] != "SUBMITTED":
-                    raise _state_conflict("Document is not submitted")
-                if aggregate["approval_case_id"] != case_id:
-                    raise _conflict("Approval case does not match the submission")
-                values = {
-                    "state": decision,
-                    "approval_receipt_hash": receipt,
-                    "decided_by_subject_id": actor,
-                    "version": aggregate["version"] + 1,
-                    "updated_at": now,
-                    "decided_at": now,
-                }
-                session.execute(
-                    update(EOS_EA_DOCUMENT_TABLE)
-                    .where(
-                        EOS_EA_DOCUMENT_TABLE.c.tenant_id == tenant,
-                        EOS_EA_DOCUMENT_TABLE.c.document_id == document_id,
-                        EOS_EA_DOCUMENT_TABLE.c.version == aggregate["version"],
-                    )
-                    .values(**values)
-                )
-                return _projection(session, {**aggregate, **values})
-        except EosElectronicApprovalDocumentError:
-            raise
-        except SQLAlchemyError as exc:
-            raise _unavailable() from exc
+        aggregate = _required_document(
+            session,
+            tenant_id=tenant,
+            document_id=document_id,
+            for_update=True,
+        )
+        if aggregate["state"] in {"APPROVED", "REJECTED"}:
+            if (
+                aggregate["state"] == decision
+                and aggregate["approval_case_id"] == case_id
+                and aggregate["approval_receipt_hash"] == receipt
+            ):
+                return _projection(session, aggregate)
+            raise _conflict("Decision replay has different semantics")
+        if aggregate["state"] != "SUBMITTED":
+            raise _state_conflict("Document is not submitted")
+        if aggregate["approval_case_id"] != case_id:
+            raise _conflict("Approval case does not match the submission")
+        values = {
+            "state": decision,
+            "approval_receipt_hash": receipt,
+            "decided_by_subject_id": actor,
+            "version": aggregate["version"] + 1,
+            "updated_at": now,
+            "decided_at": now,
+        }
+        result = session.execute(
+            update(EOS_EA_DOCUMENT_TABLE)
+            .where(
+                EOS_EA_DOCUMENT_TABLE.c.tenant_id == tenant,
+                EOS_EA_DOCUMENT_TABLE.c.document_id == document_id,
+                EOS_EA_DOCUMENT_TABLE.c.version == aggregate["version"],
+            )
+            .values(**values)
+        )
+        if result.rowcount != 1:
+            raise _conflict("Document decision changed concurrently")
+        return _projection(session, {**aggregate, **values})
+
+    def get_by_approval_case_in_session(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        approval_case_id: str,
+        for_update: bool = False,
+    ) -> dict[str, Any] | None:
+        tenant = _scoped("tenant_id", tenant_id)
+        case_id = _uuid("approval_case_id", approval_case_id)
+        statement = select(EOS_EA_DOCUMENT_TABLE).where(
+            EOS_EA_DOCUMENT_TABLE.c.tenant_id == tenant,
+            EOS_EA_DOCUMENT_TABLE.c.approval_case_id == case_id,
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        aggregate = session.execute(statement).mappings().one_or_none()
+        return _projection(session, dict(aggregate)) if aggregate is not None else None
 
     def cancel_draft(
         self,
@@ -851,7 +884,32 @@ def _projection(session: Session, aggregate: Mapping[str, Any]) -> dict[str, Any
     projection["current_revision"]["created_at"] = _project_instant(
         projection["current_revision"]["created_at"]
     )
+    projection["rejection_reason"] = _rejection_reason(session, aggregate)
     return projection
+
+
+def _rejection_reason(
+    session: Session,
+    aggregate: Mapping[str, Any],
+) -> str | None:
+    if aggregate.get("state") != "REJECTED" or not aggregate.get(
+        "approval_case_id"
+    ):
+        return None
+    from .accounting_approval import EOS_SCOPED_APPROVAL_DECISION_TABLE
+
+    return session.execute(
+        select(EOS_SCOPED_APPROVAL_DECISION_TABLE.c.decision_comment)
+        .where(
+            EOS_SCOPED_APPROVAL_DECISION_TABLE.c.tenant_id
+            == aggregate["tenant_id"],
+            EOS_SCOPED_APPROVAL_DECISION_TABLE.c.case_id
+            == aggregate["approval_case_id"],
+            EOS_SCOPED_APPROVAL_DECISION_TABLE.c.decision == "REJECT",
+        )
+        .order_by(EOS_SCOPED_APPROVAL_DECISION_TABLE.c.stage_order.desc())
+        .limit(1)
+    ).scalar_one_or_none()
 
 
 def _typed_payload(

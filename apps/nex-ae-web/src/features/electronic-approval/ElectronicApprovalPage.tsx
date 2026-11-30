@@ -77,7 +77,7 @@ export function ElectronicApprovalPage({ client }: { readonly client: Electronic
       <div className={styles.content}>
         {selectedDefinition ? <DocumentEditor key={`${selectedDefinition.definition_id}:${selectedDocument?.document_id ?? "new"}`}
           client={client!} definition={selectedDefinition} document={selectedDocument}
-          onChanged={async document => { setSelectedDocumentId(document.document_id); await documents.refetch(); }} />
+          onChanged={async document => { await documents.refetch(); setSelectedDocumentId(document.document_id); }} />
           : <EmptyState title="문서 유형을 선택하세요" description="업무 분류나 검색으로 문서를 찾은 뒤 새 초안을 작성할 수 있습니다." />}
       </div>
     </div> : null}
@@ -148,6 +148,7 @@ function DocumentEditor({ client, definition, document, onChanged }: {
 
   return <article className={styles.editor}>
     <header><div><span>{document ? `${stateLabel(document.state)} · revision ${document.current_revision_no}` : "새 초안"}</span><h2>{definition.display_name_ko}</h2></div><small>{definition.document_type_code}</small></header>
+    {document?.state === "REJECTED" && document.rejection_reason ? <div className={styles.notice} role="alert">반려 사유: {document.rejection_reason}</div> : null}
     <section className={styles.approvalLine} aria-labelledby="ea-approval-line-title">
       <div><h3 id="ea-approval-line-title">결재선</h3>{editable && document ? <Button variant="secondary" loading={pending === "preview"} onClick={() => void loadPreview()}>결재선 미리보기</Button> : null}</div>
       {preview ? <div className={styles.approvers}>{preview.required_stages.map(stage => <Select key={stage.stage_order} label={`${stage.stage_order}단계 · ${stage.position_type}`} value={approvers[stage.stage_order] ?? ""} onChange={event => setApprovers({ ...approvers, [stage.stage_order]: event.target.value })}>

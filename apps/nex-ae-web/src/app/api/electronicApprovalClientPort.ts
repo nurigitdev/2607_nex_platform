@@ -31,6 +31,7 @@ export interface ElectronicApprovalDocument {
   readonly document_type_code: string;
   readonly company_id: string;
   readonly state: ElectronicApprovalState;
+  readonly rejection_reason: string | null;
   readonly version: number;
   readonly current_revision_no: number;
   readonly current_revision: {
@@ -233,6 +234,7 @@ function documentFromCommand(command: ElectronicApprovalDraftCommand, version: n
     document_type_code: "GENERAL.MEMO.PROPOSE",
     company_id: command.company_id ?? "mock-company",
     state: "DRAFT",
+    rejection_reason: null,
     version,
     current_revision_no: revisionNo,
     current_revision: {
@@ -284,6 +286,7 @@ function projectDocument(value: unknown): ElectronicApprovalDocument {
     document_type_code: text(value.document_type_code),
     company_id: text(value.company_id),
     state: text(value.state) as ElectronicApprovalState,
+    rejection_reason: typeof value.rejection_reason === "string" ? value.rejection_reason : null,
     version: integer(value.version),
     current_revision_no: integer(value.current_revision_no),
     current_revision: {

@@ -89,6 +89,9 @@ class EosElectronicApprovalWorkflowService:
         policy_ref = definition.get("approval_policy_ref")
         if not isinstance(policy_ref, str) or not policy_ref:
             raise _unavailable("Document approval policy is unavailable")
+        requester_action = _required_text(
+            "definition.oa_action", definition.get("oa_action")
+        )
         policy = self._policies.get_policy(
             tenant_id=tenant_id,
             approval_policy_id=policy_ref,
@@ -122,6 +125,7 @@ class EosElectronicApprovalWorkflowService:
             "definition_digest": document["current_revision"]["definition_digest"],
             "approval_policy_id": policy["approval_policy_id"],
             "approval_policy_hash": policy["policy_hash"],
+            "requester_action": requester_action,
             "candidate_evidence_hash": semantic_sha256_hash_ref(required_stages),
             "effective_at": _wire_instant(at),
         }
@@ -367,6 +371,7 @@ class EosElectronicApprovalWorkflowService:
                 "subject_revision": revision_no,
                 "subject_hash": subject_hash,
                 "requester_subject_id": document["owner_subject_id"],
+                "requester_action": preview["requester_action"],
                 "approval_policy_id": preview["approval_policy_id"],
                 "correlation_id": f"ea-document:{document_id}:revision:{revision_no}",
                 "causation_id": f"ea-document-submit:{document_id}:revision:{revision_no}",
