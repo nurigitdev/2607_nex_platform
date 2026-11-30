@@ -139,8 +139,10 @@
   .shell { display: block; }
   .navigation { min-width: 0; }
   .header { padding: 0 var(--nex-space-4); }
-  .headerIdentity { min-width: 0; }
+  .headerIdentity { flex: 1 1 auto; min-width: 0; }
   .headerIdentity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sessionActions > span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessionActions { flex: 0 1 auto; gap: var(--nex-space-2); min-width: 0; }
+  .sessionActions > span { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessionActions button { flex: 0 0 auto; white-space: nowrap; }
   .main { padding: var(--nex-space-4); }
 }

@@ -12,6 +12,7 @@ from nex_eos import (
     EOS_PROJECT_TABLE,
     PROJECT_CREATE_OPERATION,
     PROJECT_MEMBERSHIP_ADD_OPERATION,
+    PROJECT_MEMBERSHIP_REMOVE_OPERATION,
     EosGovernedProjectService,
     EosServiceCaller,
     NvtProjectInput,
@@ -151,6 +152,25 @@ def test_s96_actual_postgres_governed_project_operation_and_cleanup() -> None:
             project_id=PROJECT_ID,
             requester_subject_id="owner-pg",
         )["project_code"] == "PROJECT-S96-PG"
+        owner_projects = service.list_projects(
+            tenant_id=TENANT_ID,
+            requester_subject_id="owner-pg",
+            membership_scope="MEMBER_OF",
+        )
+        assert len(owner_projects) == 1
+        assert owner_projects[0]["membership_role"] == "OWNER"
+        member_projects = service.list_projects(
+            tenant_id=TENANT_ID,
+            requester_subject_id="member-pg",
+            membership_scope="MEMBER_OF",
+        )
+        assert len(member_projects) == 1
+        assert member_projects[0]["membership_role"] == "MEMBER"
+        assert service.list_projects(
+            tenant_id=TENANT_ID,
+            requester_subject_id="admin-outsider-pg",
+            membership_scope="MEMBER_OF",
+        ) == []
         assert len(
             service.list_memberships(
                 tenant_id=TENANT_ID,
@@ -158,12 +178,26 @@ def test_s96_actual_postgres_governed_project_operation_and_cleanup() -> None:
                 requester_subject_id="owner-pg",
             )
         ) == 2
+        service.remove_membership(
+            _payload(
+                PROJECT_MEMBERSHIP_REMOVE_OPERATION,
+                3,
+                project_id=PROJECT_ID,
+                target_subject_id="member-pg",
+            ),
+            caller=caller,
+        )
+        assert service.list_projects(
+            tenant_id=TENANT_ID,
+            requester_subject_id="member-pg",
+            membership_scope="MEMBER_OF",
+        ) == []
         with runtime.engine.connect() as connection:
             assert connection.execute(
                 select(func.count())
                 .select_from(EOS_BUSINESS_OPERATION_TABLE)
                 .where(EOS_BUSINESS_OPERATION_TABLE.c.tenant_id == TENANT_ID)
-            ).scalar_one() == 2
+            ).scalar_one() == 3
     finally:
         _cleanup(runtime)
         with runtime.engine.connect() as connection:
