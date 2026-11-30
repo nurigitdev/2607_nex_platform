@@ -8,6 +8,7 @@ import pytest
 from nex_ae_api import voucher_attachments
 from nex_ae_api.voucher_attachment_storage import (
     ATTACHMENT_PURPOSE,
+    SPEND_EXECUTION_EVIDENCE_PURPOSE,
     VoucherAttachmentObjectGateway,
     VoucherAttachmentStorageError,
 )
@@ -320,6 +321,15 @@ def test_gateway_rejects_wrong_authority_owner_tenant_and_purpose(
             authenticated=True,
         )
     assert purpose.value.status_code == 403
+
+    spend_evidence = gateway.resolve(
+        requester_service="nex-eos",
+        tenant_id=TENANT,
+        object_ref=resolved["object_ref"],
+        required_purpose=SPEND_EXECUTION_EVIDENCE_PURPOSE,
+        authenticated=True,
+    )
+    assert spend_evidence["purpose"] == SPEND_EXECUTION_EVIDENCE_PURPOSE
     with pytest.raises(VoucherAttachmentStorageError) as owner:
         gateway.read_for_owner(
             tenant_id=TENANT,

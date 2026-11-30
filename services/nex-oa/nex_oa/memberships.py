@@ -46,6 +46,7 @@ DEFAULT_EMPLOYEE_PRODUCT_SCOPES = (
     "finance:document:read",
     "finance:journal:request-approval",
     "finance:report:read",
+    "finance:spend-execution:record",
     "finance:voucher-candidate:create",
     "finance:voucher-draft:create",
     "finance:voucher-draft:read",

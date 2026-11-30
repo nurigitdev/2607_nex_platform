@@ -22,6 +22,10 @@ from .voucher_attachments import (
 
 ATTACHMENT_RESOLUTION_SCHEMA_VERSION = "ae_voucher_attachment_resolution.v1"
 ATTACHMENT_PURPOSE = "EOS_VOUCHER_ATTACHMENT"
+SPEND_EXECUTION_EVIDENCE_PURPOSE = "EOS_SPEND_EXECUTION_EVIDENCE"
+ATTACHMENT_RESOLUTION_PURPOSES = frozenset(
+    {ATTACHMENT_PURPOSE, SPEND_EXECUTION_EVIDENCE_PURPOSE}
+)
 ATTACHMENT_STORAGE_OWNER = "nex-ae-api"
 ATTACHMENT_SPOOL_MEMORY_BYTES = 1024 * 1024
 _CHUNK_BYTES = 256 * 1024
@@ -131,13 +135,14 @@ class VoucherAttachmentObjectGateway:
     ) -> dict[str, Any]:
         if not authenticated or requester_service != "nex-eos":
             raise _forbidden("Authenticated nex-eos service authority is required.")
-        if required_purpose != ATTACHMENT_PURPOSE:
-            raise _forbidden("Voucher attachment purpose is required.")
+        if required_purpose not in ATTACHMENT_RESOLUTION_PURPOSES:
+            raise _forbidden("An admitted accounting evidence purpose is required.")
         return self._resolve_persisted_item(
             tenant_id=tenant_id,
             object_ref=object_ref,
             requester_service=requester_service,
             authenticated=authenticated,
+            purpose=required_purpose,
         )
 
     def read_for_owner(
@@ -298,6 +303,7 @@ class VoucherAttachmentObjectGateway:
         object_ref: str,
         requester_service: str,
         authenticated: bool,
+        purpose: str = ATTACHMENT_PURPOSE,
     ) -> dict[str, Any]:
         persisted = self._persisted_resolution(
             tenant_id=tenant_id, object_ref=object_ref
@@ -316,7 +322,7 @@ class VoucherAttachmentObjectGateway:
             "attachment_manifest_hash": persisted["attachment_manifest_hash"],
             "object_ref": object_ref,
             "storage_owner": ATTACHMENT_STORAGE_OWNER,
-            "purpose": ATTACHMENT_PURPOSE,
+            "purpose": purpose,
             "status": "READY",
             "content_sha256": persisted["content_sha256"],
             "size_bytes": persisted["size_bytes"],

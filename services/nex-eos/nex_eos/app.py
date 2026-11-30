@@ -8,8 +8,8 @@ from nex_runtime import SERVICE_SPECS, build_service_app
 
 from .account_api import register_account_routes
 from .account_policy_api import register_account_policy_routes
-from .accounting_period_api import register_accounting_period_routes
 from .accounting_display_api import register_accounting_display_routes
+from .accounting_period_api import register_accounting_period_routes
 from .allocation_plan_api import register_allocation_plan_routes
 from .approval_decision_api import register_approval_decision_routes
 from .approved_document_api import register_approved_document_routes
@@ -38,6 +38,7 @@ from .project_pnl_refresh_api import register_project_pnl_refresh_routes
 from .project_work_assignment_api import register_project_work_assignment_routes
 from .reporting_map_api import register_reporting_map_routes
 from .scoped_approval_api import register_scoped_approval_routes
+from .spend_execution_api import register_spend_execution_routes
 from .transaction_preparation_authority_api import (
     register_transaction_preparation_authority_routes,
 )
@@ -165,6 +166,8 @@ def create_eos_app(
     app.state.eos_business_proposal_lifecycle = (
         dependencies.business_proposal_lifecycle
     )
+    app.state.eos_spend_executions = dependencies.spend_executions
+    app.state.eos_spend_execution_service = dependencies.spend_execution_service
     app.state.eos_electronic_approval_catalog = (
         dependencies.electronic_approval_catalog
     )
@@ -208,6 +211,7 @@ def create_eos_app(
     register_approval_decision_routes(app)
     register_approved_document_routes(app)
     register_business_proposal_routes(app)
+    register_spend_execution_routes(app)
     register_electronic_approval_routes(app)
     register_business_voucher_routes(app)
     register_accounting_display_routes(app)

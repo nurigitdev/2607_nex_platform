@@ -48,12 +48,12 @@ from .business_formal_wc import (
     EosBusinessFormalWcAdapter,
     HttpWcApprovalWorkItemClient,
 )
+from .business_numbers import EosBusinessNumberService
 from .business_proposal_approval import (
     EosBusinessProposalApprovalService,
     HttpOaApprovalCandidateAuthoritySource,
 )
 from .business_proposal_lifecycle import EosBusinessProposalLifecycleService
-from .business_numbers import EosBusinessNumberService
 from .business_proposals import (
     EosBusinessProposalSignoffObserver,
     SqlAlchemyEosBusinessProposalRepository,
@@ -167,6 +167,10 @@ from .scoped_approvals import (
     EosScopedApprovalService,
     SqlAlchemyEosScopedApprovalRepository,
 )
+from .spend_executions import (
+    EosSpendExecutionService,
+    SqlAlchemyEosSpendExecutionRepository,
+)
 from .transaction_preparation_authority import (
     EosTransactionPreparationAuthorityService,
 )
@@ -246,6 +250,8 @@ class EosDependencies:
     business_proposals: SqlAlchemyEosBusinessProposalRepository | None
     business_proposal_approval: EosBusinessProposalApprovalService | None
     business_proposal_lifecycle: EosBusinessProposalLifecycleService | None
+    spend_executions: SqlAlchemyEosSpendExecutionRepository | None
+    spend_execution_service: EosSpendExecutionService | None
     electronic_approval_catalog: (
         SqlAlchemyEosElectronicApprovalCatalogRepository | None
     )
@@ -420,18 +426,23 @@ def build_eos_dependencies(
         else None
     )
     ae_token = environ.get("NEX_EOS_TO_AE_SERVICE_TOKEN", "")
+    attachment_resolver = (
+        HttpAeVoucherAttachmentResolver(
+            base_url=environ.get("NEX_AE_API_BASE_URL", "http://127.0.0.1:8103"),
+            service_token=ae_token,
+            timeout_seconds=float(
+                environ.get("NEX_EOS_AE_ATTACHMENT_TIMEOUT_SECONDS", "15")
+            ),
+        )
+        if ae_token
+        else None
+    )
     attachments = (
         SqlAlchemyEosAttachmentRepository(
             database_runtime.session_factory,
-            HttpAeVoucherAttachmentResolver(
-                base_url=environ.get("NEX_AE_API_BASE_URL", "http://127.0.0.1:8103"),
-                service_token=ae_token,
-                timeout_seconds=float(
-                    environ.get("NEX_EOS_AE_ATTACHMENT_TIMEOUT_SECONDS", "15")
-                ),
-            ),
+            attachment_resolver,
         )
-        if database_runtime is not None and ae_token
+        if database_runtime is not None and attachment_resolver is not None
         else None
     )
     oa_token = environ.get("NEX_EOS_TO_OA_SERVICE_TOKEN", "")
@@ -478,6 +489,23 @@ def build_eos_dependencies(
             ),
         )
         if database_runtime is not None and oa_token
+        else None
+    )
+    spend_executions = (
+        SqlAlchemyEosSpendExecutionRepository(
+            database_runtime.session_factory,
+            business_numbers=business_numbers,
+            evidence_resolver=attachment_resolver,
+        )
+        if database_runtime is not None and business_numbers is not None
+        else None
+    )
+    spend_execution_service = (
+        EosSpendExecutionService(
+            repository=spend_executions,
+            project_authorizer=project_authorizer,
+        )
+        if spend_executions is not None and project_authorizer is not None
         else None
     )
     project_application_service = (
@@ -1131,6 +1159,8 @@ def build_eos_dependencies(
         business_proposals=business_proposals,
         business_proposal_approval=business_proposal_approval,
         business_proposal_lifecycle=business_proposal_lifecycle,
+        spend_executions=spend_executions,
+        spend_execution_service=spend_execution_service,
         electronic_approval_catalog=electronic_approval_catalog,
         electronic_approval_documents=electronic_approval_documents,
         electronic_approval_workflow=electronic_approval_workflow,

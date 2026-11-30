@@ -54,6 +54,7 @@ _ACTION_ROLES = {
     "finance:journal:request-approval": frozenset({"OWNER", "MANAGER", "MEMBER"}),
     "finance:journal:approve": frozenset({"OWNER", "MANAGER", "MEMBER"}),
     "finance:report:read": PROJECT_ROLES,
+    "finance:spend-execution:record": frozenset({"OWNER", "MANAGER", "MEMBER"}),
     "project:pnl:read": PROJECT_ROLES,
 }
 _CLOSING_ACTIONS = frozenset(

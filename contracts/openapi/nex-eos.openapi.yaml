@@ -2780,6 +2780,107 @@ paths:
         "409": {description: "Proposal, preview, authority, or revision is stale."}
         "422": {description: Submit command is invalid.}
         "503": {description: EOS or OA authority is unavailable.}
+  /internal/v2/spend-executions:
+    post:
+      operationId: FINANCE.SPEND_EXECUTION.CREATE
+      tags: [Spend Execution]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      parameters:
+        - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+        - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [execution_id, company_id, envelope_id, execution_date, original_currency, executed_amount, allocations, replay_key, approved_document_hash]
+              properties:
+                execution_id: {type: string, format: uuid}
+                company_id: {type: string, format: uuid}
+                envelope_id: {type: string, format: uuid}
+                execution_date: {type: string, format: date}
+                original_currency: {type: string, pattern: "^[A-Z]{3}$"}
+                executed_amount: {type: string}
+                replay_key: {type: string}
+                approved_document_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+                source_type: {type: string}
+                source_ref: {type: [string, "null"]}
+                allocations:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [project_id, project_code, allocated_amount]
+                    properties:
+                      project_id: {type: string, format: uuid}
+                      project_code: {type: string}
+                      allocated_amount: {type: string}
+      responses:
+        "201": {description: Durable owner-scoped SpendExecution DRAFT.}
+        "401": {description: Service token is missing or invalid.}
+        "409": {description: Replay identity or approved Project scope conflicts.}
+        "422": {description: SpendExecution command is invalid.}
+        "503": {description: SpendExecution persistence is unavailable.}
+  /internal/v2/spend-executions/{execution_id}:
+    parameters:
+      - {name: execution_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+      - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+    get:
+      operationId: FINANCE.SPEND_EXECUTION.GET
+      tags: [Spend Execution]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      responses:
+        "200": {description: Owner-scoped SpendExecution and evidence projection.}
+        "404": {description: SpendExecution is absent from owner scope.}
+        "503": {description: SpendExecution persistence is unavailable.}
+  /internal/v2/spend-executions/{execution_id}:record:
+    parameters:
+      - {name: execution_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+      - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+    post:
+      operationId: FINANCE.SPEND_EXECUTION.RECORD
+      tags: [Spend Execution]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      responses:
+        "200": {description: Allowance-reserved execution with immutable spend_execution_no.}
+        "403": {description: Fresh Project execution authority is denied.}
+        "409": {description: "Allowance, Project scope, or state conflicts."}
+        "503": {description: OA or EOS authority is unavailable.}
+  /internal/v2/spend-executions/{execution_id}:evidence:
+    parameters:
+      - {name: execution_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+      - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+    post:
+      operationId: FINANCE.SPEND_EXECUTION.ATTACH_EVIDENCE
+      tags: [Spend Execution]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Immutable private-object evidence bound to execution lineage.}
+        "409": {description: Evidence identity or execution state conflicts.}
+        "503": {description: Private object resolver or EOS persistence is unavailable.}
+  /internal/v2/spend-executions/{execution_id}:cancel:
+    parameters:
+      - {name: execution_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
+      - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
+    post:
+      operationId: FINANCE.SPEND_EXECUTION.CANCEL
+      tags: [Spend Execution]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      responses:
+        "200": {description: Unposted reservation cancelled and allowance released.}
+        "409": {description: Posted or linked execution cannot be cancelled.}
+        "503": {description: SpendExecution persistence is unavailable.}
   /internal/v2/business-voucher-drafts:
     get:
       operationId: FINANCE.VOUCHER_DRAFT.LIST
