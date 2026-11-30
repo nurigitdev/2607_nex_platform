@@ -2900,6 +2900,12 @@ paths:
         "503": {description: Voucher draft persistence is unavailable.}
     post:
       operationId: FINANCE.VOUCHER_PRE_SUBMISSION.CREATE
+      description: >-
+        Creates a numbered, owner-scoped VoucherCandidate from an immutable
+        SpendExecution and evidence-set binding. The request must identify the
+        SpendExecution id, semantic hash, and evidence-set hash; EOS derives the
+        bound amount from the balanced debit lines and rejects authority,
+        Project, currency, evidence, or allowance drift.
       tags: [Business Voucher Draft]
       security: [{serviceBearer: []}]
       x-nex-required-scopes: [service:call]
@@ -2908,7 +2914,7 @@ paths:
         - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
       responses:
-        "201": {description: Owner-scoped VoucherCandidate draft created through the canonical accounting engine.}
+        "201": {description: Numbered owner-scoped VoucherCandidate draft created with immutable SpendExecution lineage.}
         "401": {description: Service token is missing or invalid.}
         "409": {description: Candidate identity or approved-document allowance conflicts.}
         "422": {description: Draft command is invalid or unbalanced.}

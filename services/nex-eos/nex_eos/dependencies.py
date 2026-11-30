@@ -326,9 +326,18 @@ def build_eos_dependencies(
         if database_runtime is not None
         else None
     )
-    voucher_candidates = (
-        SqlAlchemyEosVoucherCandidateRepository(database_runtime.session_factory)
+    business_numbers = (
+        EosBusinessNumberService(database_runtime.session_factory)
         if database_runtime is not None
+        else None
+    )
+    voucher_candidates = (
+        SqlAlchemyEosVoucherCandidateRepository(
+            database_runtime.session_factory,
+            business_numbers=business_numbers,
+            write_policy="SPEND_BOUND_NUMBERED",
+        )
+        if database_runtime is not None and business_numbers is not None
         else None
     )
     candidate_validation_service = (
@@ -354,11 +363,6 @@ def build_eos_dependencies(
     )
     approval_policies = (
         SqlAlchemyEosApprovalPolicyRepository(database_runtime.session_factory)
-        if database_runtime is not None
-        else None
-    )
-    business_numbers = (
-        EosBusinessNumberService(database_runtime.session_factory)
         if database_runtime is not None
         else None
     )

@@ -31,7 +31,11 @@ from .voucher_candidates import (
 from .voucher_commands import EosServiceCaller
 
 EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA = "eos_voucher_candidate_create.v2"
+EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3 = "eos_voucher_candidate_create.v3"
 EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA = "eos_voucher_candidate_create_result.v2"
+EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3 = (
+    "eos_voucher_candidate_create_result.v3"
+)
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,31}$")
@@ -80,10 +84,18 @@ class ParsedVoucherCandidateCreateCommand:
     recognition_date: date
     lines: tuple[VoucherCandidateLineInput, ...]
     trace: dict[str, str]
+    spend_execution_id: str | None = None
+    spend_execution_hash: str | None = None
+    bound_execution_amount: Decimal | None = None
+    evidence_set_hash: str | None = None
 
     def business_payload(self) -> dict[str, Any]:
-        return {
-            "schema_version": EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA,
+        payload = {
+            "schema_version": (
+                EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3
+                if self.spend_execution_id is not None
+                else EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA
+            ),
             "tenant_id": self.tenant_id,
             "company_id": self.company_id,
             "preparer_subject_id": self.preparer_subject_id,
@@ -122,6 +134,15 @@ class ParsedVoucherCandidateCreateCommand:
                 ],
             },
         }
+        if self.spend_execution_id is not None:
+            payload["spend_execution"] = {
+                "type": "eos.spend_execution",
+                "id": self.spend_execution_id,
+                "hash": self.spend_execution_hash,
+                "bound_amount": format(self.bound_execution_amount, ".4f"),
+                "evidence_set_hash": self.evidence_set_hash,
+            }
+        return payload
 
 
 class EosCreateVoucherCandidateService:
@@ -218,6 +239,10 @@ class EosCreateVoucherCandidateService:
                         recognition_date=command.recognition_date,
                         lines=command.lines,
                         created_business_operation_id=command.business_operation_id,
+                        spend_execution_id=command.spend_execution_id,
+                        spend_execution_hash=command.spend_execution_hash,
+                        bound_execution_amount=command.bound_execution_amount,
+                        evidence_set_hash=command.evidence_set_hash,
                     ),
                 )
             except EosVoucherCandidateError as exc:
@@ -233,6 +258,13 @@ class EosCreateVoucherCandidateService:
                 "revision_id": revision_id,
                 "revision_no": 1,
                 "candidate_hash": candidate["revision"]["candidate_hash"],
+                "voucher_no": candidate.get("voucher_no"),
+                "spend_execution_id": candidate.get("spend_execution_id"),
+                "spend_execution_hash": candidate.get("spend_execution_hash"),
+                "bound_execution_amount": candidate.get(
+                    "bound_execution_amount"
+                ),
+                "evidence_set_hash": candidate.get("evidence_set_hash"),
                 "project_id": command.project_id,
                 "project_code": command.project_code,
                 "document_envelope_id": command.document_envelope_id,
@@ -265,8 +297,12 @@ class EosCreateVoucherCandidateService:
                 retryable=exc.retryable,
             ) from exc
         result = transaction.result
-        return {
-            "schema_version": EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA,
+        response = {
+            "schema_version": (
+                EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3
+                if result.get("voucher_no") is not None
+                else EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA
+            ),
             "tenant_id": transaction.tenant_id,
             "business_operation_id": transaction.business_operation_id,
             "idempotency_key": transaction.idempotency_key,
@@ -297,29 +333,47 @@ class EosCreateVoucherCandidateService:
                 "id": transaction.event_id,
             },
         }
+        if result.get("voucher_no") is not None:
+            response["candidate_ref"]["number"] = result["voucher_no"]
+            response["spend_execution_ref"] = {
+                "type": "eos.spend_execution",
+                "id": result["spend_execution_id"],
+                "hash": result["spend_execution_hash"],
+                "bound_amount": format(result["bound_execution_amount"], ".4f"),
+                "evidence_set_hash": result["evidence_set_hash"],
+            }
+        return response
 
 
 def parse_create_voucher_candidate_command(
     payload: Mapping[str, Any],
 ) -> ParsedVoucherCandidateCreateCommand:
+    schema_version = payload.get("schema_version")
+    is_spend_bound = schema_version == EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3
+    required = {
+        "schema_version",
+        "tenant_id",
+        "company_id",
+        "business_operation_id",
+        "idempotency_key",
+        "payload_hash",
+        "preparer_subject_id",
+        "project_ref",
+        "business_approval",
+        "candidate",
+        "trace",
+    }
+    if is_spend_bound:
+        required.add("spend_execution")
     value = _object(
         payload,
         "command",
-        {
-            "schema_version",
-            "tenant_id",
-            "company_id",
-            "business_operation_id",
-            "idempotency_key",
-            "payload_hash",
-            "preparer_subject_id",
-            "project_ref",
-            "business_approval",
-            "candidate",
-            "trace",
-        },
+        required,
     )
-    if value["schema_version"] != EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA:
+    if value["schema_version"] not in {
+        EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA,
+        EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3,
+    }:
         raise _invalid("schema_version is not supported.")
     project = _object(value["project_ref"], "project_ref", {"type", "id", "code"})
     if project["type"] != "eos.project":
@@ -350,6 +404,17 @@ def parse_create_voucher_candidate_command(
             "lines",
         },
     )
+    spend_execution = (
+        _object(
+            value["spend_execution"],
+            "spend_execution",
+            {"type", "id", "hash", "bound_amount", "evidence_set_hash"},
+        )
+        if is_spend_bound
+        else None
+    )
+    if spend_execution is not None and spend_execution["type"] != "eos.spend_execution":
+        raise _invalid("spend_execution.type must be eos.spend_execution.")
     return ParsedVoucherCandidateCreateCommand(
         tenant_id=_scoped_id("tenant_id", value["tenant_id"], 128),
         company_id=_uuid("company_id", value["company_id"]),
@@ -401,6 +466,31 @@ def parse_create_voucher_candidate_command(
         ),
         lines=_parse_lines(candidate["lines"]),
         trace=_trace(value["trace"]),
+        spend_execution_id=(
+            _uuid("spend_execution.id", spend_execution["id"])
+            if spend_execution is not None
+            else None
+        ),
+        spend_execution_hash=(
+            _hash_ref("spend_execution.hash", spend_execution["hash"])
+            if spend_execution is not None
+            else None
+        ),
+        bound_execution_amount=(
+            _positive_money(
+                "spend_execution.bound_amount", spend_execution["bound_amount"]
+            )
+            if spend_execution is not None
+            else None
+        ),
+        evidence_set_hash=(
+            _hash_ref(
+                "spend_execution.evidence_set_hash",
+                spend_execution["evidence_set_hash"],
+            )
+            if spend_execution is not None
+            else None
+        ),
     )
 
 
@@ -533,6 +623,13 @@ def _money(field_name: str, value: object) -> Decimal:
     if not isinstance(value, str) or _MONEY.fullmatch(value) is None:
         raise _invalid(f"{field_name} must be a canonical non-negative decimal.")
     return Decimal(value)
+
+
+def _positive_money(field_name: str, value: object) -> Decimal:
+    amount = _money(field_name, value)
+    if amount <= 0:
+        raise _invalid(f"{field_name} must be positive.")
+    return amount
 
 
 def _aware_time(value: object) -> datetime:

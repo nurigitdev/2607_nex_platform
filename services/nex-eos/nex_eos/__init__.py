@@ -793,7 +793,9 @@ from .voucher_access import (
 )
 from .voucher_candidate_commands import (
     EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA,
+    EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3,
     EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA,
+    EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3,
     EosCreateVoucherCandidateService,
     EosVoucherCandidateCommandError,
     ParsedVoucherCandidateCreateCommand,
@@ -821,6 +823,7 @@ from .voucher_candidates import (
     VoucherCandidateInput,
     VoucherCandidateLineInput,
     VoucherCandidateRevisionInput,
+    spend_evidence_set_hash,
 )
 from .voucher_commands import (
     EOS_CREATE_VOUCHER_OPERATION,
@@ -974,7 +977,9 @@ __all__ = (
     "EOS_COST_SOURCE_POOL_TABLE",
     "EOS_CREATE_VOUCHER_CANDIDATE_OPERATION",
     "EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA",
+    "EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3",
     "EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA",
+    "EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3",
     "EOS_CREATE_VOUCHER_OPERATION",
     "EOS_CREATE_VOUCHER_RESULT_SCHEMA",
     "EOS_CREATE_VOUCHER_SCHEMA",
@@ -1477,6 +1482,7 @@ __all__ = (
     "VoucherCandidateInput",
     "VoucherCandidateLineInput",
     "VoucherCandidateRevisionInput",
+    "spend_evidence_set_hash",
     "VoucherDraftInput",
     "VoucherLineInput",
     "ExpenseLineageStage",

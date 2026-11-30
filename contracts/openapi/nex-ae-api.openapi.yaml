@@ -2940,6 +2940,11 @@ paths:
         "403": {description: Browser user scope is denied.}
         "503": {description: EOS voucher draft service is unavailable.}
     post:
+      description: >-
+        Proxies owner-scoped creation of a numbered VoucherCandidate. The
+        request carries immutable SpendExecution id/hash and evidence-set hash;
+        EOS remains authoritative for Project, amount, currency, and evidence
+        admission.
       operationId: createAeBusinessVoucherDraft
       tags: [Business Voucher Drafts]
       security: [{userBearer: []}]

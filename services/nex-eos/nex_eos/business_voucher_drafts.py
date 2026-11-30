@@ -160,6 +160,32 @@ class EosBusinessVoucherDraftService:
             _draft_lines(payload.get("lines")),
         )
         _require_amount_within_envelope(lines, envelope)
+        raw_spend_binding = (
+            payload.get("spend_execution_id"),
+            payload.get("spend_execution_hash"),
+            payload.get("evidence_set_hash"),
+        )
+        require_spend_binding = (
+            self._candidates.write_policy == "SPEND_BOUND_NUMBERED"
+        )
+        if require_spend_binding or any(item is not None for item in raw_spend_binding):
+            spend_execution_id = _uuid(
+                "spend_execution_id", raw_spend_binding[0]
+            )
+            spend_execution_hash = _hash_ref(
+                "spend_execution_hash", raw_spend_binding[1]
+            )
+            evidence_set_hash = _hash_ref(
+                "evidence_set_hash", raw_spend_binding[2]
+            )
+            bound_execution_amount = sum(
+                (line.debit_original for line in lines), Decimal(0)
+            )
+        else:
+            spend_execution_id = None
+            spend_execution_hash = None
+            evidence_set_hash = None
+            bound_execution_amount = None
         parsed = ParsedVoucherCandidateCreateCommand(
             tenant_id=tenant_id,
             company_id=str(envelope["company_id"]),
@@ -183,6 +209,10 @@ class EosBusinessVoucherDraftService:
             recognition_date=recognition_date,
             lines=tuple(lines),
             trace=_trace(payload.get("trace"), fallback=command_id),
+            spend_execution_id=spend_execution_id,
+            spend_execution_hash=spend_execution_hash,
+            bound_execution_amount=bound_execution_amount,
+            evidence_set_hash=evidence_set_hash,
         )
         command = {
             **parsed.business_payload(),
@@ -543,6 +573,7 @@ class EosBusinessVoucherDraftService:
         projection = {
             "schema_version": "eos_business_voucher_draft.v1",
             "candidate_id": str(candidate["candidate_id"]),
+            "voucher_no": candidate.get("voucher_no"),
             "state": str(candidate["state"]),
             "version": int(candidate["version"]),
             "current_revision_no": int(candidate["current_revision_no"]),
@@ -555,6 +586,18 @@ class EosBusinessVoucherDraftService:
             "source_record_ref": str(candidate["source_record_ref"]),
             "business_work_code": str(candidate["business_work_code"]),
             "document_envelope_id": str(candidate["document_envelope_id"]),
+            "spend_execution": (
+                {
+                    "execution_id": str(candidate["spend_execution_id"]),
+                    "hash": str(candidate["spend_execution_hash"]),
+                    "bound_amount": format(
+                        Decimal(str(candidate["bound_execution_amount"])), ".4f"
+                    ),
+                    "evidence_set_hash": str(candidate["evidence_set_hash"]),
+                }
+                if candidate.get("spend_execution_id") is not None
+                else None
+            ),
             "approved_document": (
                 {
                     "approved_document_id": envelope["approved_document_id"],
