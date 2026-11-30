@@ -219,6 +219,11 @@ calls an EOS internal route directly. Existing paths remain compatible, the
 fixed compact bottom row is replaced by an accessible drawer, and no database
 migration or remote model provider is required.
 
+W80-CA00K is now closed. Its final protected acceptance used actual EOS, OA,
+and AE PostgreSQL databases, authenticated desktop/mobile Playwright evidence,
+and an exact-head Repository Full Gate. The final As-Built evidence index is
+[`mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

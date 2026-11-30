@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00K Hierarchical Application Navigation and Owner-Scoped Project Entry Boundary v1.0
 
-**Status:** IMPLEMENTATION IN PROGRESS / W80-CA00K.1-.4 COMPLETE / CHECKPOINT PASSED
+**Status:** CLOSED / W80-CA00K.1-.5 COMPLETE / PROTECTED FULL GATE PASSED
 
 **Predecessor:** W80-CA00J
 
@@ -359,6 +359,12 @@ Remote generation, embedding, and reranking providers are not required for
 this amendment. Navigation and owner-scoped Project reads must remain fully
 deterministic without model-provider availability.
 
+**As-Built closure:** W80-CA00K.5 passed actual EOS/OA/AE PostgreSQL
+acceptance, authenticated Playwright (`12` checks and `5` screenshots), Full
+Web acceptance (`6` journeys, `71` checks, and `16` screenshots), and the
+exact-head Repository Full Gate. The final evidence index is
+[`mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md).
+
 ## 11. Acceptance Matrix
 
 | Requirement | Acceptance |
@@ -429,5 +435,7 @@ W80-CA00K closes only when the repository can prove that:
    route compatibility, zero residue, and the Repository Full Gate pass exact
    head.
 
-Until these conditions are met, Project must not be represented as a complete
-first-class Web entry and the flat navigation must not be considered retired.
+These conditions are met at the W80-CA00K.5 exact-head protected baseline.
+Project is admitted as a bounded first-class owner entry, and the flat
+navigation is retired. Broader Project product surfaces remain outside this
+amendment.
