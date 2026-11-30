@@ -5,6 +5,7 @@ import os
 
 import pytest
 import run_p7_ca02_work_delegate_denied_postgres as smoke
+from run_migrations import load_migrations
 
 AE_URL = "postgresql://nex_ae_user:test-secret@127.0.0.1:5432/nex_ae_test"
 WC_URL = "postgresql://nex_wc_user:test-secret@127.0.0.1:5432/nex_wc_test"
@@ -34,7 +35,7 @@ def test_ca02_negative_smoke_is_protected_and_rejects_non_test_targets():
 
 
 def test_ca02_negative_smoke_summary_and_failure_are_metadata_safe():
-    failure = smoke._failure("expected", "bounded detail")  # noqa: SLF001
+    failure = smoke._failure("expected", "bounded detail")
     assert "fail" in smoke.summary_line(failure)
     assert failure["actual_postgres"] is False
 
@@ -48,7 +49,9 @@ def test_ca02_actual_postgres_denies_missing_delegate_with_zero_mutation():
     assert evidence["status"] == "PASS", evidence
     assert evidence["actual_postgres"] is True
     assert evidence["actual_remote_provider"] is False
-    assert evidence["migration_heads"]["nex-wc"] == ("1003_wc_work_item_authorization")
+    expected_wc_head = load_migrations("nex-wc")[-1].version
+    assert evidence["migration_heads"]["nex-wc"] == expected_wc_head
+    assert evidence["checks"]["wc_authorization_migration_current"] is True
     assert evidence["authorization"] == {
         "effective_authorization_calls": 1,
         "work_delegate_gate_calls": 1,

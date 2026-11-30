@@ -236,6 +236,12 @@ voucher_no -> journal_no`, but freezes the domain boundary before choosing
 formats or counters. The canonical document is
 [`NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`](NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md).
 
+W80-CA00L is now closed. Its final acceptance used actual EOS, OA, WC, and AE
+PostgreSQL test databases, authenticated Chromium evidence, restart/replay and
+ACK-loss checks, and the admitted exact-head Repository Full Gate with exactly
+two owner lanes. The final As-Built evidence index is
+[`mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md`](../../slices/mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

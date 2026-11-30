@@ -1,6 +1,11 @@
 # NeX MyBee W80-CA00L Project-Scoped Business Proposal, Spend Execution, Evidence, and Accounting Lineage Boundary v1.0
 
-**Status:** DESIGN FROZEN / PRE-IMPLEMENTATION
+**Status:** CLOSED / EXACT-HEAD PROTECTED ACCEPTANCE PASSED
+
+**Closed:** 2026-12-01
+
+**Final As-Built:**
+[`mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md`](../../slices/mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md)
 
 **Predecessor:** W80-CA00K
 
@@ -520,3 +525,16 @@ W80-CA00L closes only when the repository proves that:
 Until these conditions are met, the current direct proposal-to-Posting path is
 accepted only as the existing compatibility baseline and must not be presented
 as the complete operational expense lifecycle.
+
+## 19. Final As-Built Decision
+
+W80-CA00L.1 through W80-CA00L.8 are complete. The implementation now provides
+the admitted Project-scoped proposal, spend execution, evidence, voucher,
+Posting, business-number, and Project P&L lineage without replacing internal
+UUID foreign keys or creating a second accounting source of truth.
+
+The closure used actual EOS, OA, WC, and AE PostgreSQL test databases,
+authenticated Chromium evidence, recovery and replay checks, and an exact-head
+Repository Full Gate with exactly two parallel owner lanes. The final evidence,
+coverage values, warning inventory, and compatibility reconciliations are
+recorded in the linked As-Built document.

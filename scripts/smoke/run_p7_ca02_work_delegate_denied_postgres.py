@@ -139,8 +139,11 @@ def run_p7_ca02_work_delegate_denied_postgres(
                     for item in migrations.values()
                 ),
                 "wc_authorization_migration_current": (
-                    migrations["nex-wc"].planned[-1]
-                    == "1003_wc_work_item_authorization"
+                    "1003_wc_work_item_authorization"
+                    in migrations["nex-wc"].planned
+                    and len(migrations["nex-wc"].planned)
+                    == len(migrations["nex-wc"].applied)
+                    + len(migrations["nex-wc"].skipped)
                 ),
                 "oa_no_delegate_scope_confirmed": source.authorization_calls == 1
                 and source.observed_gates == ["work:delegate"]
