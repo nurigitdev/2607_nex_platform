@@ -112,9 +112,32 @@ describe("modern application foundation", () => {
     render(<App initialSession={memberSession} />);
 
     expect(await screen.findByRole("link", { name: "워크스페이스" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "전자결재" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "문서" })).toBeTruthy();
+  });
+
+  it("groups electronic approval routes and expands the current parent", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/workspace");
+    render(<App initialSession={memberSession} />);
+
+    const group = await screen.findByRole("button", { name: "전자결재" });
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    await user.click(group);
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "품의서" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "전자결재 문서" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "승인함" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "문서" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "결과물" })).toBeTruthy();
+  });
+
+  it("automatically expands the group that owns the current route", async () => {
+    window.history.pushState({}, "", "/approvals");
+    render(<App initialSession={memberSession} />);
+
+    expect(await screen.findByRole("heading", { name: "승인함" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "전자결재" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "승인함" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("submits the existing credential contract and activates the requested route", async () => {

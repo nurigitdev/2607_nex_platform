@@ -1,41 +1,75 @@
 import {
   Archive,
   BriefcaseBusiness,
+  ChevronDown,
+  FileCheck2,
   FileText,
   FileSignature,
+  Files,
+  FolderKanban,
+  Landmark,
   ListPlus,
   ReceiptText,
   Gauge,
   Inbox,
   LogOut,
-  FolderKanban,
+  type LucideIcon,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { Button } from "../../design-system/components";
-import { projectApplicationShell } from "../legacyAdapters/applicationShellAdapter";
+import {
+  projectApplicationShell,
+  type ApplicationNavigationGroup,
+  type ApplicationNavigationItem,
+  type ApplicationNavigationLink,
+} from "../legacyAdapters/applicationShellAdapter";
 import { projectSessionIdentity } from "../legacyAdapters/sessionAdapter";
 import { useSession } from "../providers/SessionProvider";
 import styles from "./ApplicationShell.module.css";
 
-const primaryItems = [
-  { path: "/workspace", label: "워크스페이스", icon: BriefcaseBusiness },
-  { path: "/projects", label: "내 Project", icon: FolderKanban },
-  { path: "/approvals", label: "승인함", icon: Inbox },
-  { path: "/proposals", label: "품의서", icon: FileSignature },
-  { path: "/electronic-approval", label: "전자결재", icon: ListPlus },
-  { path: "/vouchers", label: "전표 검토", icon: ReceiptText },
-  { path: "/documents", label: "문서", icon: FileText },
-  { path: "/artifacts", label: "결과물", icon: Archive },
-] as const;
+const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.freeze({
+  workspace: BriefcaseBusiness,
+  project: FolderKanban,
+  "my-projects": FolderKanban,
+  "electronic-approval": FileCheck2,
+  proposals: FileSignature,
+  "electronic-approval-documents": ListPlus,
+  approvals: Inbox,
+  accounting: Landmark,
+  vouchers: ReceiptText,
+  documents: Files,
+  artifacts: Archive,
+  operations: Gauge,
+});
 
 export function ApplicationShell() {
   const { sessionState, employeeId, logout } = useSession();
-  const shell = projectApplicationShell({ sessionState });
+  const location = useLocation();
+  const requestedView = location.pathname.slice(1).split("/")[0];
+  const shell = projectApplicationShell({ sessionState, requestedView });
   const identity = projectSessionIdentity({ sessionState, employeeId });
-  const items = shell.operationsVisible
-    ? [...primaryItems, { path: "/operations", label: "운영/진단", icon: Gauge }]
-    : primaryItems;
+  const activeGroupId = currentGroupId(shell.navigation, shell.currentView);
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(
+    () => new Set(activeGroupId ? [activeGroupId] : []),
+  );
+
+  useEffect(() => {
+    if (!activeGroupId) return;
+    setExpandedGroups(previous => previous.has(activeGroupId)
+      ? previous
+      : new Set([...previous, activeGroupId]));
+  }, [activeGroupId]);
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups(previous => {
+      const next = new Set(previous);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  };
 
   return (
     <div className={styles.shell} data-ux-region="shell">
@@ -43,16 +77,15 @@ export function ApplicationShell() {
       <aside className={styles.sidebar} data-ux-region="sidebar">
         <div className={styles.brand}>NeX AE</div>
         <nav className={styles.navigation} aria-label="주요 탐색">
-          {items.map(({ path, label, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ""}`}
-            >
-              <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {shell.navigation.map(item => item.kind === "LINK"
+            ? <NavigationLink key={item.id} item={item} />
+            : <NavigationGroup
+                key={item.id}
+                currentView={shell.currentView}
+                expanded={expandedGroups.has(item.id)}
+                item={item}
+                onToggle={() => toggleGroup(item.id)}
+              />)}
         </nav>
       </aside>
       <div className={styles.workspace}>
@@ -78,4 +111,74 @@ export function ApplicationShell() {
       </div>
     </div>
   );
+}
+
+function NavigationLink({
+  item,
+  nested = false,
+}: {
+  readonly item: ApplicationNavigationLink;
+  readonly nested?: boolean;
+}) {
+  const Icon = navigationIcons[item.id] ?? FileText;
+  return (
+    <NavLink
+      to={item.path}
+      className={({ isActive }) => [
+        styles.navItem,
+        nested ? styles.navChild : "",
+        isActive ? styles.active : "",
+      ].filter(Boolean).join(" ")}
+    >
+      <Icon aria-hidden="true" size={nested ? 16 : 18} strokeWidth={1.8} />
+      <span>{item.label}</span>
+    </NavLink>
+  );
+}
+
+function NavigationGroup({
+  currentView,
+  expanded,
+  item,
+  onToggle,
+}: {
+  readonly currentView: string;
+  readonly expanded: boolean;
+  readonly item: ApplicationNavigationGroup;
+  readonly onToggle: () => void;
+}) {
+  const Icon = navigationIcons[item.id] ?? Files;
+  const active = item.children.some(child => child.view === currentView);
+  const childrenId = `navigation-group-${item.id}`;
+  return (
+    <div className={styles.navGroup} data-active={active ? "true" : "false"}>
+      <button
+        type="button"
+        className={`${styles.navGroupButton} ${active ? styles.groupActive : ""}`}
+        aria-controls={childrenId}
+        aria-expanded={expanded}
+        onClick={onToggle}
+      >
+        <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
+        <span>{item.label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`${styles.chevron} ${expanded ? styles.chevronExpanded : ""}`}
+          size={16}
+        />
+      </button>
+      <div id={childrenId} className={styles.navChildren} hidden={!expanded}>
+        {item.children.map(child => <NavigationLink key={child.id} item={child} nested />)}
+      </div>
+    </div>
+  );
+}
+
+function currentGroupId(
+  navigation: readonly ApplicationNavigationItem[],
+  currentView: string,
+): string | null {
+  const group = navigation.find(item =>
+    item.kind === "GROUP" && item.children.some(child => child.view === currentView));
+  return group?.id ?? null;
 }

@@ -51,6 +51,38 @@
 
 .navigation { display: grid; gap: var(--nex-space-1); }
 
+.navGroup { display: grid; gap: var(--nex-space-1); }
+
+.navGroupButton {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--nex-radius-md);
+  color: var(--nex-text-secondary);
+  cursor: pointer;
+  display: grid;
+  gap: var(--nex-space-3);
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  min-height: 40px;
+  padding: 0 var(--nex-space-3);
+  text-align: left;
+  width: 100%;
+}
+
+.navGroupButton:hover,
+.navGroupButton:focus-visible,
+.groupActive {
+  background: var(--nex-accent-subtle);
+  color: var(--nex-accent-text);
+}
+
+.groupActive { font-weight: var(--nex-weight-semibold); }
+
+.chevron { transition: transform var(--nex-duration-fast); }
+.chevronExpanded { transform: rotate(180deg); }
+.navChildren { display: grid; gap: var(--nex-space-1); }
+.navChildren[hidden] { display: none; }
+
 .navItem {
   align-items: center;
   border-radius: var(--nex-radius-md);
@@ -64,12 +96,19 @@
 }
 
 .navItem:hover,
+.navItem:focus-visible,
 .active {
   background: var(--nex-accent-subtle);
   color: var(--nex-accent-text);
 }
 
 .active { font-weight: var(--nex-weight-semibold); }
+
+.navChild {
+  font: var(--nex-text-caption);
+  min-height: 36px;
+  padding-left: calc(var(--nex-space-3) + var(--nex-space-4));
+}
 
 .workspace { min-width: 0; }
 
@@ -108,6 +147,27 @@
   }
   .brand { display: none; }
   .navigation { display: flex; justify-content: space-around; }
+  .navGroup { flex: 1; min-width: 0; }
+  .navGroupButton {
+    gap: var(--nex-space-1);
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 48px;
+    padding: var(--nex-space-1);
+  }
+  .navGroupButton > span { font: var(--nex-text-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+  .navGroupButton .chevron { display: none; }
+  .navChildren {
+    background: var(--nex-bg-surface);
+    border: 1px solid var(--nex-border-default);
+    bottom: 64px;
+    box-shadow: var(--nex-shadow-md);
+    left: var(--nex-space-2);
+    padding: var(--nex-space-2);
+    position: fixed;
+    right: var(--nex-space-2);
+  }
+  .navChild { padding-left: var(--nex-space-3); }
   .navItem {
     flex: 1;
     gap: var(--nex-space-1);
