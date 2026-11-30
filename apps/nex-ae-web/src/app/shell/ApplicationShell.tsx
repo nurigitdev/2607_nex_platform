@@ -13,12 +13,13 @@ import {
   Gauge,
   Inbox,
   LogOut,
+  Menu,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
-import { Button } from "../../design-system/components";
+import { Button, Drawer, IconButton } from "../../design-system/components";
 import {
   projectApplicationShell,
   type ApplicationNavigationGroup,
@@ -50,6 +51,8 @@ export function ApplicationShell() {
   const requestedView = location.pathname.slice(1).split("/")[0];
   const shell = projectApplicationShell({ sessionState, requestedView });
   const identity = projectSessionIdentity({ sessionState, employeeId });
+  const compactNavigation = useCompactNavigation();
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const activeGroupId = currentGroupId(shell.navigation, shell.currentView);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(
     () => new Set(activeGroupId ? [activeGroupId] : []),
@@ -71,26 +74,47 @@ export function ApplicationShell() {
     });
   };
 
+  useEffect(() => {
+    if (compactNavigation) setNavigationOpen(false);
+  }, [compactNavigation, location.pathname]);
+
+  const navigationTree = (onNavigate?: () => void) => (
+    <NavigationTree
+      currentView={shell.currentView}
+      expandedGroups={expandedGroups}
+      navigation={shell.navigation}
+      onNavigate={onNavigate}
+      onToggle={toggleGroup}
+    />
+  );
+
   return (
     <div className={styles.shell} data-ux-region="shell">
       <a className={styles.skipLink} href="#main-content">본문으로 건너뛰기</a>
-      <aside className={styles.sidebar} data-ux-region="sidebar">
-        <div className={styles.brand}>NeX AE</div>
-        <nav className={styles.navigation} aria-label="주요 탐색">
-          {shell.navigation.map(item => item.kind === "LINK"
-            ? <NavigationLink key={item.id} item={item} />
-            : <NavigationGroup
-                key={item.id}
-                currentView={shell.currentView}
-                expanded={expandedGroups.has(item.id)}
-                item={item}
-                onToggle={() => toggleGroup(item.id)}
-              />)}
-        </nav>
-      </aside>
+      {!compactNavigation ? (
+        <aside className={styles.sidebar} data-ux-region="sidebar">
+          <div className={styles.brand}>NeX AE</div>
+          {navigationTree()}
+        </aside>
+      ) : null}
       <div className={styles.workspace}>
         <header className={styles.header} data-ux-region="topbar">
-          <strong>NeX-Platform</strong>
+          <div className={styles.headerIdentity}>
+            {compactNavigation ? (
+              <span className={styles.mobileNavigationControl} data-ux-region="sidebar">
+                <Drawer
+                  open={navigationOpen}
+                  onOpenChange={setNavigationOpen}
+                  title="NeX AE 메뉴"
+                  description="주요 화면으로 이동합니다."
+                  trigger={<IconButton label="메뉴 열기" icon={<Menu aria-hidden="true" size={19} />} />}
+                >
+                  {navigationTree(() => setNavigationOpen(false))}
+                </Drawer>
+              </span>
+            ) : null}
+            <strong>NeX-Platform</strong>
+          </div>
           {identity.visible ? (
             <div className={styles.sessionActions}>
               <span>{identity.account}</span>
@@ -116,14 +140,17 @@ export function ApplicationShell() {
 function NavigationLink({
   item,
   nested = false,
+  onNavigate,
 }: {
   readonly item: ApplicationNavigationLink;
   readonly nested?: boolean;
+  readonly onNavigate?: () => void;
 }) {
   const Icon = navigationIcons[item.id] ?? FileText;
   return (
     <NavLink
       to={item.path}
+      onClick={onNavigate}
       className={({ isActive }) => [
         styles.navItem,
         nested ? styles.navChild : "",
@@ -141,11 +168,13 @@ function NavigationGroup({
   expanded,
   item,
   onToggle,
+  onNavigate,
 }: {
   readonly currentView: string;
   readonly expanded: boolean;
   readonly item: ApplicationNavigationGroup;
   readonly onToggle: () => void;
+  readonly onNavigate?: () => void;
 }) {
   const Icon = navigationIcons[item.id] ?? Files;
   const active = item.children.some(child => child.view === currentView);
@@ -168,9 +197,40 @@ function NavigationGroup({
         />
       </button>
       <div id={childrenId} className={styles.navChildren} hidden={!expanded}>
-        {item.children.map(child => <NavigationLink key={child.id} item={child} nested />)}
+        {item.children.map(child => (
+          <NavigationLink key={child.id} item={child} nested onNavigate={onNavigate} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function NavigationTree({
+  currentView,
+  expandedGroups,
+  navigation,
+  onNavigate,
+  onToggle,
+}: {
+  readonly currentView: string;
+  readonly expandedGroups: ReadonlySet<string>;
+  readonly navigation: readonly ApplicationNavigationItem[];
+  readonly onNavigate?: () => void;
+  readonly onToggle: (groupId: string) => void;
+}) {
+  return (
+    <nav className={styles.navigation} aria-label="주요 탐색">
+      {navigation.map(item => item.kind === "LINK"
+        ? <NavigationLink key={item.id} item={item} onNavigate={onNavigate} />
+        : <NavigationGroup
+            key={item.id}
+            currentView={currentView}
+            expanded={expandedGroups.has(item.id)}
+            item={item}
+            onNavigate={onNavigate}
+            onToggle={() => onToggle(item.id)}
+          />)}
+    </nav>
   );
 }
 
@@ -181,4 +241,23 @@ function currentGroupId(
   const group = navigation.find(item =>
     item.kind === "GROUP" && item.children.some(child => child.view === currentView));
   return group?.id ?? null;
+}
+
+function useCompactNavigation(): boolean {
+  const query = "(max-width: 760px)";
+  const [compact, setCompact] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(query).matches
+      : false);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const media = window.matchMedia(query);
+    const update = (event: MediaQueryListEvent | MediaQueryList) => setCompact(event.matches);
+    update(media);
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
+
+  return compact;
 }

@@ -123,6 +123,8 @@
 }
 
 .header strong { font: var(--nex-text-subtitle); }
+.headerIdentity { align-items: center; display: flex; gap: var(--nex-space-2); }
+.mobileNavigationControl { align-items: center; display: inline-flex; }
 .sessionActions { align-items: center; display: flex; gap: var(--nex-space-3); }
 .sessionActions > span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 
@@ -134,50 +136,11 @@
 }
 
 @media (max-width: 760px) {
-  .shell { display: block; padding-bottom: 64px; }
-  .sidebar {
-    border-right: 0;
-    border-top: 1px solid var(--nex-border-default);
-    bottom: 0;
-    left: 0;
-    padding: var(--nex-space-2);
-    position: fixed;
-    right: 0;
-    z-index: var(--nex-z-sticky);
-  }
-  .brand { display: none; }
-  .navigation { display: flex; justify-content: space-around; }
-  .navGroup { flex: 1; min-width: 0; }
-  .navGroupButton {
-    gap: var(--nex-space-1);
-    grid-template-columns: 1fr;
-    justify-items: center;
-    min-height: 48px;
-    padding: var(--nex-space-1);
-  }
-  .navGroupButton > span { font: var(--nex-text-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
-  .navGroupButton .chevron { display: none; }
-  .navChildren {
-    background: var(--nex-bg-surface);
-    border: 1px solid var(--nex-border-default);
-    bottom: 64px;
-    box-shadow: var(--nex-shadow-md);
-    left: var(--nex-space-2);
-    padding: var(--nex-space-2);
-    position: fixed;
-    right: var(--nex-space-2);
-  }
-  .navChild { padding-left: var(--nex-space-3); }
-  .navItem {
-    flex: 1;
-    gap: var(--nex-space-1);
-    grid-template-columns: 1fr;
-    justify-items: center;
-    min-width: 0;
-    padding: var(--nex-space-1);
-  }
-  .navItem span { font: var(--nex-text-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell { display: block; }
+  .navigation { min-width: 0; }
   .header { padding: 0 var(--nex-space-4); }
+  .headerIdentity { min-width: 0; }
+  .headerIdentity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sessionActions > span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .main { padding: var(--nex-space-4); }
 }

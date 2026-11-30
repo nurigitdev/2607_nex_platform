@@ -6,7 +6,10 @@ import { App } from "./App";
 import type { SessionState } from "./domain/session";
 import type { SessionClientPort } from "./legacyAdapters/sessionAdapter";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const memberSession: SessionState = {
   status: "authenticated",
@@ -98,8 +101,9 @@ describe("modern application foundation", () => {
   });
 
   it("keeps the core navigation available for compact viewports", async () => {
+    const user = userEvent.setup();
     window.history.pushState({}, "", "/workspace");
-    window.matchMedia = query => ({
+    vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 760px)",
       media: query,
       onchange: null,
@@ -108,13 +112,37 @@ describe("modern application foundation", () => {
       addListener: () => undefined,
       removeListener: () => undefined,
       dispatchEvent: () => false,
-    });
+    }));
     render(<App initialSession={memberSession} />);
 
-    expect(await screen.findByRole("link", { name: "워크스페이스" })).toBeTruthy();
+    const trigger = await screen.findByRole("button", { name: "메뉴 열기" });
+    expect(screen.queryByRole("navigation", { name: "주요 탐색" })).toBeNull();
+    await user.click(trigger);
+    expect(screen.getByRole("link", { name: "워크스페이스" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "전자결재" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "문서" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("navigation", { name: "주요 탐색" })).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes compact navigation after a child route transition", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 760px)", media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      addListener: () => undefined, removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+    window.history.pushState({}, "", "/workspace");
+    render(<App initialSession={memberSession} />);
+
+    await user.click(await screen.findByRole("button", { name: "메뉴 열기" }));
+    await user.click(screen.getByRole("button", { name: "Project" }));
+    await user.click(screen.getByRole("link", { name: "내 Project" }));
+    expect(await screen.findByRole("heading", { name: "내 Project" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("navigation", { name: "주요 탐색" })).toBeNull());
   });
 
   it("groups electronic approval routes and expands the current parent", async () => {
