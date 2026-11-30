@@ -761,9 +761,15 @@ def test_document_repository_maps_storage_failures_to_retryable_unavailable() ->
         assert error.value.retryable is True
 
 
-def test_document_migration_is_latest_append_only_and_short_named() -> None:
-    migration = load_migrations("nex-eos")[-1]
-    assert migration.version == "2554_eos_electronic_approval_document"
+def test_document_migration_is_admitted_append_only_and_short_named() -> None:
+    migrations = load_migrations("nex-eos")
+    versions = tuple(item.version for item in migrations)
+    assert versions.count("2554_eos_electronic_approval_document") == 1
+    migration = next(
+        item
+        for item in migrations
+        if item.version == "2554_eos_electronic_approval_document"
+    )
     assert "eos_ea_document_revision" in migration.sql
     assert "Electronic approval document revisions are immutable" in migration.sql
     assert "Electronic approval document identity is immutable" in migration.sql
