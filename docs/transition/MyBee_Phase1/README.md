@@ -224,6 +224,18 @@ and AE PostgreSQL databases, authenticated desktop/mobile Playwright evidence,
 and an exact-head Repository Full Gate. The final As-Built evidence index is
 [`mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md).
 
+W80-CA00L is the post-CA00K Project-scoped expense-lineage amendment and must
+be read before implementing business-document or accounting number formats. It
+separates amount-bearing proposal approval, durable spend execution,
+receipt/tax-invoice evidence, reviewed VoucherCandidate, accounting approval,
+immutable PostedJournal, and Project P&L facts. All new MyBee amount-bearing
+proposals require Project or Project-set scope, while W80-CA00J non-financial
+document Project optionality remains unchanged. The amendment requires one
+immutable user-facing chain of `proposal_no -> spend_execution_no ->
+voucher_no -> journal_no`, but freezes the domain boundary before choosing
+formats or counters. The canonical document is
+[`NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`](NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It
