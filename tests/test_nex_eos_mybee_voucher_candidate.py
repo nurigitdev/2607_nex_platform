@@ -3190,6 +3190,8 @@ def _prepare_atomic_posting(
     *,
     fault_injector=None,
     debit_is_monetary: bool = True,
+    business_numbers=None,
+    posting_write_policy: str = "LEGACY_COMPATIBILITY",
 ):
     candidate = candidates.get(tenant_id=TENANT, candidate_id=CANDIDATE_ID)
     assert candidate is not None
@@ -3439,6 +3441,8 @@ def _prepare_atomic_posting(
         validation_service=validation_service,
         admission_service=admission,
         journals=SqlAlchemyEosJournalRepository(sessions),
+        business_numbers=business_numbers,
+        write_policy=posting_write_policy,
         clock=lambda: NOW + timedelta(minutes=1),
         fault_injector=fault_injector,
     )
@@ -3555,7 +3559,13 @@ def test_atomic_posting_api_and_canonical_contracts(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "fault_stage", ["JOURNAL_STAGED", "DOCUMENT_CONSUMED", "CANDIDATE_POSTED"]
+    "fault_stage",
+    [
+        "JOURNAL_STAGED",
+        "DOCUMENT_CONSUMED",
+        "CANDIDATE_POSTED",
+        "SPEND_EXECUTION_SETTLED",
+    ],
 )
 def test_atomic_posting_rolls_back_every_record_on_mid_transaction_failure(
     fault_stage: str,

@@ -44,6 +44,8 @@
           "items": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
         },
         "consumption_id": {"type": "string", "format": "uuid"},
+        "spend_execution_id": {"type": "string", "format": "uuid"},
+        "spend_execution_state": {"enum": ["VOUCHER_LINKED", "POSTED"]},
         "journal_hash": {"$ref": "#/$defs/hash_ref"},
         "posted_at": {"type": "string", "format": "date-time"}
       }

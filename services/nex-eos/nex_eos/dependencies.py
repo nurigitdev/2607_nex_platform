@@ -684,6 +684,8 @@ def build_eos_dependencies(
             validation_service=candidate_validation_service,
             admission_service=accounting_posting_admission_service,
             journals=journals,
+            business_numbers=business_numbers,
+            write_policy="SPEND_BOUND_NUMBERED",
             consumption=EosApprovedDocumentConsumptionAdapter(),
         )
         if database_runtime is not None
@@ -691,6 +693,7 @@ def build_eos_dependencies(
         and candidate_validation_service is not None
         and accounting_posting_admission_service is not None
         and journals is not None
+        and business_numbers is not None
         else None
     )
     journal_operation_service = (

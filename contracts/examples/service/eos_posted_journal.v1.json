@@ -10,7 +10,7 @@
     "candidate_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "period_id": "45000000-0000-4000-8000-000000000004",
     "posting_sequence": 1,
-    "journal_no": "VO00-2026-000001",
+    "journal_no": "VO00-NVT0-JE-2026-000001",
     "state": "POSTED",
     "transaction_kind": "STANDARD",
     "recognition_date": "2026-11-13",

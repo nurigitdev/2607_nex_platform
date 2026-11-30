@@ -13,7 +13,7 @@ from nex_runtime.semantic_hashes import (
     nsl_write_payload_hash_ref,
     semantic_sha256_hash_ref,
 )
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -35,6 +35,7 @@ from .approved_document_consumption import (
     EosApprovedDocumentConsumptionError,
 )
 from .approved_documents import EOS_APPROVED_DOCUMENT_TABLE
+from .business_numbers import EosBusinessNumberError, EosBusinessNumberService
 from .business_transactions import (
     EOS_BUSINESS_OPERATION_TABLE,
     EOS_IDEMPOTENCY_TABLE,
@@ -56,6 +57,7 @@ from .journals import (
     build_legacy_journal_no,
     build_line_hash,
 )
+from .spend_executions import EOS_SPEND_EXECUTION_TABLE
 from .voucher_candidates import (
     EOS_VOUCHER_CANDIDATE_LINE_TABLE,
     EOS_VOUCHER_CANDIDATE_REVISION_TABLE,
@@ -66,6 +68,9 @@ JOURNAL_POST_OPERATION = "FINANCE.VOUCHER.APPROVE_AND_POST"
 JOURNAL_POST_EVENT_TYPE = "FINANCE.JOURNAL_POSTED.v1"
 JOURNAL_POST_COMMAND_SCHEMA = "eos_journal_post_command.v1"
 JOURNAL_POST_RESULT_SCHEMA = "eos_journal_post_result.v1"
+JOURNAL_POST_WRITE_POLICIES = frozenset(
+    {"LEGACY_COMPATIBILITY", "SPEND_BOUND_NUMBERED"}
+)
 
 _COMMAND_FIELDS = frozenset(
     {
@@ -143,15 +148,26 @@ class EosJournalPostingService:
         validation_service: EosCandidateValidationService,
         admission_service: EosAccountingPostingAdmissionService,
         journals: SqlAlchemyEosJournalRepository,
+        business_numbers: EosBusinessNumberService | None = None,
+        write_policy: str = "LEGACY_COMPATIBILITY",
         consumption: EosApprovedDocumentConsumptionAdapter | None = None,
         clock: Callable[[], datetime] | None = None,
         fault_injector: FaultInjector | None = None,
     ) -> None:
+        policy = str(write_policy).strip().upper()
+        if policy not in JOURNAL_POST_WRITE_POLICIES:
+            raise ValueError("write_policy is invalid")
+        if policy == "SPEND_BOUND_NUMBERED" and business_numbers is None:
+            raise ValueError(
+                "SPEND_BOUND_NUMBERED requires a business number service"
+            )
         self._session_factory = session_factory
         self._coordinator = coordinator
         self._validation = validation_service
         self._admission = admission_service
         self._journals = journals
+        self._business_numbers = business_numbers
+        self._write_policy = policy
         self._clock = clock or (lambda: datetime.now(UTC))
         self._consumption = consumption or EosApprovedDocumentConsumptionAdapter(
             clock=self._clock
@@ -318,6 +334,13 @@ class EosJournalPostingService:
                 period=period,
                 updated_at=posted_at,
             )
+            journal_no = self._issue_journal_number(
+                session,
+                command=command,
+                period=period,
+                posting_sequence=sequence,
+                issued_at=posted_at,
+            )
             staged = _build_posted_journal(
                 command=command,
                 validation=validation,
@@ -331,6 +354,7 @@ class EosJournalPostingService:
                 fx_snapshot=fx_snapshot,
                 period=period,
                 posting_sequence=sequence,
+                journal_no=journal_no,
                 posted_at=posted_at,
             )
             self._journals.stage_in_session(session, **staged)
@@ -378,11 +402,19 @@ class EosJournalPostingService:
                     status_code=409,
                 )
             self._fault("CANDIDATE_POSTED")
+            spend_execution_state = self._finalize_spend_execution(
+                session,
+                command=command,
+                candidate=candidate,
+                posted_at=posted_at,
+            )
+            self._fault("SPEND_EXECUTION_SETTLED")
         except EosBusinessOperationError:
             raise
         except (
             EosAccountingPostingAdmissionError,
             EosApprovedDocumentConsumptionError,
+            EosBusinessNumberError,
             EosJournalError,
         ) as exc:
             raise _business_error(
@@ -398,7 +430,7 @@ class EosJournalPostingService:
                 status_code=503,
                 retryable=True,
             ) from exc
-        return {
+        result = {
             "business_result_ref": (
                 f"eos.posted_journal:{staged['header']['journal_id']}"
             ),
@@ -416,6 +448,151 @@ class EosJournalPostingService:
             "journal_hash": staged["header"]["journal_hash"],
             "posted_at": posted_at.isoformat(),
         }
+        if candidate["spend_execution_id"] is not None:
+            result["spend_execution_id"] = str(candidate["spend_execution_id"])
+            result["spend_execution_state"] = spend_execution_state
+        return result
+
+    def _issue_journal_number(
+        self,
+        session: Session,
+        *,
+        command: JournalPostCommand,
+        period: Mapping[str, Any],
+        posting_sequence: int,
+        issued_at: datetime,
+    ) -> str:
+        if self._business_numbers is None:
+            if self._write_policy == "SPEND_BOUND_NUMBERED":  # pragma: no cover
+                raise _business_error(
+                    "EOS_JOURNAL_NUMBER_UNAVAILABLE",
+                    "PostedJournal business-number service is unavailable",
+                    status_code=503,
+                    retryable=True,
+                )
+            return build_legacy_journal_no(
+                tenant_id=command.tenant_id,
+                fiscal_year=int(period["fiscal_year"]),
+                posting_sequence=posting_sequence,
+            )
+        issue = self._business_numbers.issue_in_session(
+            session,
+            tenant_id=command.tenant_id,
+            company_id=command.company_id,
+            number_kind="POSTED_JOURNAL",
+            issuance_key=(
+                f"posted-journal:{command.candidate_id}:"
+                f"{command.expected_candidate_revision}"
+            ),
+            semantic_hash=semantic_sha256_hash_ref(
+                {
+                    "schema_version": "eos_posted_journal_number.v1",
+                    "tenant_id": command.tenant_id,
+                    "company_id": command.company_id,
+                    "candidate_id": command.candidate_id,
+                    "candidate_revision": command.expected_candidate_revision,
+                    "candidate_hash": command.expected_candidate_hash,
+                    "fiscal_year": int(period["fiscal_year"]),
+                }
+            ),
+            issued_at=issued_at,
+            fiscal_year=int(period["fiscal_year"]),
+        )
+        return str(issue["business_number"])
+
+    def _finalize_spend_execution(
+        self,
+        session: Session,
+        *,
+        command: JournalPostCommand,
+        candidate: Mapping[str, Any],
+        posted_at: datetime,
+    ) -> str | None:
+        execution_id = candidate.get("spend_execution_id")
+        if execution_id is None:
+            if self._write_policy == "SPEND_BOUND_NUMBERED":
+                raise _business_error(
+                    "EOS_JOURNAL_SPEND_BINDING_REQUIRED",
+                    "Prospective Posting requires SpendExecution lineage",
+                    status_code=409,
+                )
+            return None
+        execution = (
+            session.execute(
+                select(EOS_SPEND_EXECUTION_TABLE)
+                .where(
+                    EOS_SPEND_EXECUTION_TABLE.c.tenant_id == command.tenant_id,
+                    EOS_SPEND_EXECUTION_TABLE.c.execution_id == execution_id,
+                )
+                .with_for_update()
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if (
+            execution is None
+            or execution["state"] != "VOUCHER_LINKED"
+            or str(execution["company_id"]) != command.company_id
+            or str(execution["envelope_id"])
+            != str(candidate["document_envelope_id"])
+            or str(execution["semantic_hash"])
+            != str(candidate["spend_execution_hash"])
+        ):
+            raise _business_error(
+                "EOS_JOURNAL_SPEND_EXECUTION_INVALID",
+                "Posting requires the immutable linked SpendExecution",
+                status_code=409,
+            )
+        posted_amount = Decimal(
+            str(
+                session.execute(
+                    select(
+                        func.coalesce(
+                            func.sum(
+                                EOS_VOUCHER_CANDIDATE_TABLE.c.bound_execution_amount
+                            ),
+                            0,
+                        )
+                    ).where(
+                        EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id
+                        == command.tenant_id,
+                        EOS_VOUCHER_CANDIDATE_TABLE.c.spend_execution_id
+                        == execution_id,
+                        EOS_VOUCHER_CANDIDATE_TABLE.c.state == "POSTED",
+                    )
+                ).scalar_one()
+            )
+        )
+        executed_amount = Decimal(str(execution["executed_amount"]))
+        if posted_amount > executed_amount:
+            raise _business_error(
+                "EOS_JOURNAL_SPEND_AMOUNT_EXCEEDED",
+                "Posted voucher amount exceeds SpendExecution authority",
+                status_code=409,
+            )
+        if posted_amount < executed_amount:
+            return "VOUCHER_LINKED"
+        changed = session.execute(
+            update(EOS_SPEND_EXECUTION_TABLE)
+            .where(
+                EOS_SPEND_EXECUTION_TABLE.c.tenant_id == command.tenant_id,
+                EOS_SPEND_EXECUTION_TABLE.c.execution_id == execution_id,
+                EOS_SPEND_EXECUTION_TABLE.c.state == "VOUCHER_LINKED",
+                EOS_SPEND_EXECUTION_TABLE.c.version == execution["version"],
+            )
+            .values(
+                state="POSTED",
+                version=int(execution["version"]) + 1,
+                updated_at=posted_at,
+            )
+        )
+        if changed.rowcount != 1:
+            raise _business_error(
+                "EOS_JOURNAL_SPEND_EXECUTION_STALE",
+                "SpendExecution changed before Posting settlement",
+                status_code=409,
+            )
+        return "POSTED"
 
     def _fault(self, stage: str) -> None:
         if self._fault_injector is not None:
@@ -852,6 +1029,7 @@ def _build_posted_journal(
     fx_snapshot: Mapping[str, Any] | None,
     period: Mapping[str, Any],
     posting_sequence: int,
+    journal_no: str,
     posted_at: datetime,
 ) -> dict[str, Any]:
     journal_id = _derived_uuid(command, "journal")
@@ -931,11 +1109,7 @@ def _build_posted_journal(
         "candidate_hash": command.expected_candidate_hash,
         "period_id": str(period["period_id"]),
         "posting_sequence": posting_sequence,
-        "journal_no": build_legacy_journal_no(
-            tenant_id=command.tenant_id,
-            fiscal_year=int(period["fiscal_year"]),
-            posting_sequence=posting_sequence,
-        ),
+        "journal_no": journal_no,
         "state": "POSTED",
         "transaction_kind": "STANDARD",
         "recognition_date": recognition_date,
