@@ -298,6 +298,26 @@ def test_read_is_membership_filtered_with_explicit_admin_override(governed) -> N
             offset=0,
         )
     ) == 1
+    assert service.list_projects(
+        tenant_id=TENANT_ID,
+        requester_subject_id="outsider",
+        membership_scope="MEMBER_OF",
+    ) == []
+    member_only = service.list_projects(
+        tenant_id=TENANT_ID,
+        requester_subject_id="owner-a",
+        membership_scope="MEMBER_OF",
+    )
+    assert len(member_only) == 1
+    assert member_only[0]["membership_role"] == "OWNER"
+
+    with pytest.raises(EosGovernedProjectError) as invalid_scope:
+        service.list_projects(
+            tenant_id=TENANT_ID,
+            requester_subject_id="owner-a",
+            membership_scope="ALL",
+        )
+    assert invalid_scope.value.error_code == "EOS_PROJECT_OPERATION_INVALID"
 
     source.project_ids["owner-a"] = []
     with pytest.raises(EosGovernedProjectError) as scoped:
@@ -646,7 +666,11 @@ def test_project_routes_require_service_token_and_expose_read_boundary() -> None
     assert response.status_code == 200
     assert response.json()["project_id"] == PROJECT_ID
 
-    assert client.get("/internal/v1/projects", headers=headers).status_code == 200
+    list_response = client.get(
+        "/internal/v1/projects?membership_scope=MEMBER_OF", headers=headers
+    )
+    assert list_response.status_code == 200
+    assert service.calls[-1][1]["membership_scope"] == "MEMBER_OF"
     assert client.get(
         f"/internal/v1/projects/{PROJECT_ID}/memberships", headers=headers
     ).status_code == 200

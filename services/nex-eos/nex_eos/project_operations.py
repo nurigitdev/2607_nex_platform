@@ -748,6 +748,7 @@ class EosGovernedProjectService:
         *,
         tenant_id: str,
         requester_subject_id: str,
+        membership_scope: str | None = None,
         limit: int = 100,
         offset: int = 0,
     ) -> list[dict[str, Any]]:
@@ -760,10 +761,20 @@ class EosGovernedProjectService:
             subject_id=requester_subject_id,
             required_scope=PROJECT_READ_SCOPE,
         )
-        statement = select(EOS_PROJECT_TABLE).where(
+        if membership_scope not in (None, "MEMBER_OF"):
+            raise _invalid("membership_scope must be MEMBER_OF when provided")
+        member_only = membership_scope == "MEMBER_OF"
+        statement = select(
+            EOS_PROJECT_TABLE,
+            *(
+                (EOS_PROJECT_MEMBER_TABLE.c.member_role.label("membership_role"),)
+                if member_only
+                else ()
+            ),
+        ).where(
             EOS_PROJECT_TABLE.c.tenant_id == tenant_id
         )
-        if PROJECT_ADMIN_SCOPE not in authorization["scopes"]:
+        if member_only or PROJECT_ADMIN_SCOPE not in authorization["scopes"]:
             statement = statement.join(
                 EOS_PROJECT_MEMBER_TABLE,
                 (EOS_PROJECT_MEMBER_TABLE.c.tenant_id == tenant_id)

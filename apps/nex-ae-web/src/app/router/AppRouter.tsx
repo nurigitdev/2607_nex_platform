@@ -8,6 +8,7 @@ import { ElectronicApprovalPage } from "../../features/electronic-approval/Elect
 import { WorkspaceRuntimeRoute } from "../../features/workspace/WorkspaceRuntimeRoute";
 import { OperationsRuntimeRoute } from "../../features/operations/OperationsRuntimeRoute";
 import { ProposalPage } from "../../features/proposals/ProposalPage";
+import { ProjectPage } from "../../features/projects/ProjectPage";
 import { VoucherDraftPage } from "../../features/vouchers/VoucherDraftPage";
 import { LoginPage } from "../auth/LoginPage";
 import { projectApplicationShell } from "../legacyAdapters/applicationShellAdapter";
@@ -78,12 +79,18 @@ function VoucherRoute() {
   />;
 }
 
+function ProjectRoute() {
+  const runtime = useOptionalInstalledRuntime();
+  return <ProjectPage client={runtime?.clients.project ?? null} />;
+}
+
 export function AppRouter() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedShell />}>
         <Route path="/workspace" element={<WorkspaceRuntimeRoute />} />
+        <Route path="/projects" element={<ProjectRoute />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
         <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
@@ -93,7 +100,7 @@ export function AppRouter() {
         <Route path="/retrieval" element={<DocumentRuntimeRoute initialTab="retrieval" />} />
         <Route path="/artifacts" element={<ArtifactRuntimeRoute />} />
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00K Hierarchical Application Navigation and Owner-Scoped Project Entry Boundary v1.0
 
-**Status:** IMPLEMENTATION IN PROGRESS / W80-CA00K.1-.3 COMPLETE / CHECKPOINT PASSED
+**Status:** IMPLEMENTATION IN PROGRESS / W80-CA00K.1-.4 COMPLETE / CHECKPOINT PASSED
 
 **Predecessor:** W80-CA00J
 

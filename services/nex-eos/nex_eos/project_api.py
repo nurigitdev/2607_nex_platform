@@ -244,6 +244,7 @@ def register_project_routes(app: FastAPI) -> None:
     )
     def list_projects(
         request: Request,
+        membership_scope: str | None = None,
         limit: int = 100,
         offset: int = 0,
         tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
@@ -257,6 +258,7 @@ def register_project_routes(app: FastAPI) -> None:
                 "items": service.list_projects(
                     tenant_id=tenant_id,
                     requester_subject_id=requester_subject_id,
+                    membership_scope=membership_scope,
                     limit=limit,
                     offset=offset,
                 ),
