@@ -13,6 +13,9 @@ from nex_runtime.model_calibration import (
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 
+from nex_cx import (
+    retrieval_answer_support_revision_holdout_dataset as revision_holdout_dataset,
+)
 from nex_cx.retrieval_answer_support_canonical_profile import (
     FEATURE_FIELDS,
     FEATURE_WEIGHTS,
@@ -24,19 +27,10 @@ from nex_cx.retrieval_answer_support_collection import (
 from nex_cx.retrieval_answer_support_nested_selection import (
     build_answer_support_nested_samples,
 )
-from nex_cx.retrieval_answer_support_revision_holdout_dataset import (
-    load_revision_holdout_dataset,
-)
 
-REVISION_ADMISSION_SCHEMA_VERSION = (
-    "cx_answer_support_provider_revision_admission.v1"
-)
-REVISION_EVALUATION_SCHEMA_VERSION = (
-    "cx_answer_support_provider_revision_evaluation.v1"
-)
-REVISION_HOLDOUT_SCHEMA_VERSION = (
-    "cx_answer_support_provider_revision_holdout.v1"
-)
+REVISION_ADMISSION_SCHEMA_VERSION = "cx_answer_support_provider_revision_admission.v1"
+REVISION_EVALUATION_SCHEMA_VERSION = "cx_answer_support_provider_revision_evaluation.v1"
+REVISION_HOLDOUT_SCHEMA_VERSION = "cx_answer_support_provider_revision_holdout.v1"
 REVISION_ADMISSION_PATH_ENV = "NEX_CX_ANSWER_SUPPORT_PROVIDER_REVISION_ADMISSION_PATH"
 
 _EXPECTED_PACKAGE_COUNT = 160
@@ -180,13 +174,9 @@ def build_provider_revision_evaluation(
     threshold = _bounded(
         threshold_evaluation.get("selected_threshold"), "selected_threshold"
     )
-    raw_metrics = _mapping(
-        threshold_evaluation.get("selected_metrics"), "metrics"
-    )
+    raw_metrics = _mapping(threshold_evaluation.get("selected_metrics"), "metrics")
     ready_recall = _bounded(raw_metrics.get("ready_recall"), "ready_recall")
-    ready_precision = _bounded(
-        raw_metrics.get("ready_precision"), "ready_precision"
-    )
+    ready_precision = _bounded(raw_metrics.get("ready_precision"), "ready_precision")
     metrics = {
         "balanced_accuracy": _bounded(
             raw_metrics.get("balanced_accuracy"), "balanced_accuracy"
@@ -206,8 +196,7 @@ def build_provider_revision_evaluation(
             dataset.get("candidate_count") == _EXPECTED_CANDIDATE_COUNT
         ),
         "fixed_profile_preserved": (
-            scoring_profile.get("profile_id")
-            == "answer-support-contradiction-aware-v2"
+            scoring_profile.get("profile_id") == "answer-support-contradiction-aware-v2"
         ),
         "holdout_remained_sealed": (
             dataset.get("partition") == "CALIBRATION"
@@ -289,9 +278,7 @@ def build_provider_revision_admission(
         "holdout_accessed": True,
         "holdout_evaluation": normalized_holdout,
         "model_artifact_changed": True,
-        "operator_decision": (
-            "QWEN3_8_ANSWER_SUPPORT_REVISION_ADMISSION_APPROVED"
-        ),
+        "operator_decision": ("QWEN3_8_ANSWER_SUPPORT_REVISION_ADMISSION_APPROVED"),
         "request_profile_changed": False,
         "scope": "MODEL_REVISION_CALIBRATION_ONLY",
         "score_semantics_changed": False,
@@ -341,7 +328,7 @@ def build_provider_revision_holdout(
         raise AnswerSupportProviderRevisionAdmissionError(
             "The provider revision holdout receipt hash is invalid."
         )
-    supplement = load_revision_holdout_dataset()
+    supplement = revision_holdout_dataset.load_revision_holdout_dataset()
     if (
         terminal_receipt.get("status") != "PASS"
         or terminal_receipt.get("attempt_number") != 1
@@ -353,8 +340,7 @@ def build_provider_revision_holdout(
         != supplement["dataset_file_sha256"]
         or terminal_receipt.get("dataset_semantic_sha256")
         != supplement["dataset_semantic_sha256"]
-        or terminal_receipt.get("evaluation_hash")
-        != evaluation.get("evaluation_hash")
+        or terminal_receipt.get("evaluation_hash") != evaluation.get("evaluation_hash")
     ):
         raise AnswerSupportProviderRevisionAdmissionError(
             "The provider revision holdout receipt is not admissible."
@@ -419,8 +405,7 @@ def validate_provider_revision_admission(
             "The answer-support provider revision admission hash is invalid."
         )
     if (
-        admission.get("admission_schema_version")
-        != REVISION_ADMISSION_SCHEMA_VERSION
+        admission.get("admission_schema_version") != REVISION_ADMISSION_SCHEMA_VERSION
         or admission.get("status") != "APPROVED"
         or admission.get("scope") != "MODEL_REVISION_CALIBRATION_ONLY"
         or admission.get("operator_decision")
@@ -498,9 +483,7 @@ def validate_provider_revision_evaluation(
     activation_bundle: Mapping[str, Any],
 ) -> dict[str, Any]:
     evaluation = _exact_mapping(value, _EVALUATION_FIELDS, "revision evaluation")
-    supplied_hash = _hash_ref(
-        evaluation.pop("evaluation_hash"), "evaluation_hash"
-    )
+    supplied_hash = _hash_ref(evaluation.pop("evaluation_hash"), "evaluation_hash")
     if semantic_sha256_hash_ref(evaluation) != supplied_hash:
         raise AnswerSupportProviderRevisionAdmissionError(
             "The provider revision evaluation hash is invalid."
@@ -509,9 +492,7 @@ def validate_provider_revision_evaluation(
     dataset = _mapping(candidate_profile.get("dataset"), "candidate dataset")
     scoring_profile = canonical_answer_support_scoring_profile()
     checks = _exact_mapping(evaluation.get("checks"), _CHECK_FIELDS, "checks")
-    metrics_raw = _exact_mapping(
-        evaluation.get("metrics"), _METRIC_FIELDS, "metrics"
-    )
+    metrics_raw = _exact_mapping(evaluation.get("metrics"), _METRIC_FIELDS, "metrics")
     metrics = {
         field: _bounded(metrics_raw.get(field), field)
         for field in sorted(_METRIC_FIELDS)
@@ -572,7 +553,6 @@ def validate_provider_revision_holdout(
         calibration_evaluation,
         activation_bundle=activation_bundle,
     )
-    supplement = load_revision_holdout_dataset()
     checks = _exact_mapping(
         holdout.get("checks"), _HOLDOUT_CHECK_FIELDS, "holdout checks"
     )
@@ -589,11 +569,14 @@ def validate_provider_revision_holdout(
         holdout.get("holdout_schema_version") != REVISION_HOLDOUT_SCHEMA_VERSION
         or holdout.get("status") != "HOLDOUT_ADMITTED"
         or holdout.get("partition") != "HOLDOUT"
-        or holdout.get("package_count") != supplement["package_count"]
-        or holdout.get("candidate_count") != supplement["candidate_count"]
-        or holdout.get("dataset_id") != supplement["dataset_id"]
+        or holdout.get("package_count")
+        != revision_holdout_dataset.EXPECTED_PACKAGE_COUNT
+        or holdout.get("candidate_count")
+        != revision_holdout_dataset.EXPECTED_CANDIDATE_COUNT
+        or holdout.get("dataset_id")
+        != revision_holdout_dataset.REVISION_HOLDOUT_DATASET_ID
         or _hash_ref(holdout.get("dataset_sha256"), "dataset_sha256")
-        != supplement["dataset_semantic_sha256"]
+        != revision_holdout_dataset.REVISION_HOLDOUT_DATASET_SEMANTIC_SHA256
         or holdout.get("profile_id") != calibration.get("profile_id")
         or _hash_ref(holdout.get("profile_hash"), "profile_hash")
         != calibration.get("profile_hash")
@@ -618,12 +601,8 @@ def validate_provider_revision_holdout(
     holdout["dataset_sha256"] = _hash_ref(
         holdout.get("dataset_sha256"), "dataset_sha256"
     )
-    holdout["profile_hash"] = _hash_ref(
-        holdout.get("profile_hash"), "profile_hash"
-    )
-    holdout["receipt_hash"] = _hash_ref(
-        holdout.get("receipt_hash"), "receipt_hash"
-    )
+    holdout["profile_hash"] = _hash_ref(holdout.get("profile_hash"), "profile_hash")
+    holdout["receipt_hash"] = _hash_ref(holdout.get("receipt_hash"), "receipt_hash")
     holdout["source_calibration_evaluation_hash"] = _hash_ref(
         holdout.get("source_calibration_evaluation_hash"),
         "source_calibration_evaluation_hash",
@@ -654,9 +633,7 @@ def _runtime_profile_hash(
 
 def _score_features(features: Mapping[str, Any]) -> float:
     values = _mapping(features, "features")
-    normalized = {
-        field: _bounded(values.get(field), field) for field in FEATURE_FIELDS
-    }
+    normalized = {field: _bounded(values.get(field), field) for field in FEATURE_FIELDS}
     return round(
         sum(normalized[field] * FEATURE_WEIGHTS[field] for field in FEATURE_FIELDS),
         12,
@@ -665,9 +642,9 @@ def _score_features(features: Mapping[str, Any]) -> float:
 
 def _candidate_profile(activation_bundle: Mapping[str, Any]) -> Mapping[str, Any]:
     return _mapping(
-        _mapping(
-            activation_bundle.get("readiness_manifest"), "readiness manifest"
-        ).get("candidate_profile"),
+        _mapping(activation_bundle.get("readiness_manifest"), "readiness manifest").get(
+            "candidate_profile"
+        ),
         "candidate profile",
     )
 
@@ -708,9 +685,7 @@ def _binding(value: object, label: str) -> dict[str, str]:
 
 def _mapping(value: object, label: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
-        raise AnswerSupportProviderRevisionAdmissionError(
-            f"{label} must be an object."
-        )
+        raise AnswerSupportProviderRevisionAdmissionError(f"{label} must be an object.")
     return value
 
 
@@ -752,9 +727,7 @@ def _bounded(value: object, label: str) -> float:
             f"{label} is invalid."
         ) from exc
     if not isfinite(numeric) or not 0.0 <= numeric <= 1.0:
-        raise AnswerSupportProviderRevisionAdmissionError(
-            f"{label} is out of range."
-        )
+        raise AnswerSupportProviderRevisionAdmissionError(f"{label} is out of range.")
     return numeric
 
 

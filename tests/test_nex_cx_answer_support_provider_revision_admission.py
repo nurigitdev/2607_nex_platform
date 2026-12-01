@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import nex_cx.retrieval_answer_support_revision_holdout_dataset as holdout_dataset
 import pytest
 from nex_cx.retrieval_answer_support_collection import (
     collect_answer_support_calibration,
@@ -112,9 +113,10 @@ def test_runtime_prefers_revision_admission_and_allows_only_admitted_model_chang
 
     assert override is not None
     assert override.authorization_scope == "MODEL_REVISION_CALIBRATION_ONLY"
-    assert _runtime_provider_binding(calibrated, override) == admission[
-        "target_provider_binding"
-    ]
+    assert (
+        _runtime_provider_binding(calibrated, override)
+        == admission["target_provider_binding"]
+    )
 
     invalid = RuntimeProviderBindingOverride(
         binding={
@@ -126,6 +128,38 @@ def test_runtime_prefers_revision_admission_and_allows_only_admitted_model_chang
     )
     with pytest.raises(ValueError, match="calibrated semantics"):
         _runtime_provider_binding(calibrated, invalid)
+
+
+def test_runtime_admission_does_not_reload_raw_holdout_dataset(monkeypatch) -> None:
+    activation, cases, collection = _fixture()
+    admission = _admission(
+        build_provider_revision_evaluation(
+            collection,
+            cases,
+            activation_bundle=activation,
+            source_collection_hash="sha256:" + "d" * 64,
+        ),
+        activation,
+    )
+
+    def fail_if_loaded(*args, **kwargs):
+        del args, kwargs
+        raise AssertionError("runtime must not load raw HOLDOUT data")
+
+    monkeypatch.setattr(
+        holdout_dataset,
+        "load_revision_holdout_dataset",
+        fail_if_loaded,
+    )
+
+    validated = validate_provider_revision_admission(
+        admission,
+        activation_bundle=activation,
+    )
+
+    assert validated["holdout_evaluation"]["dataset_id"] == (
+        holdout_dataset.REVISION_HOLDOUT_DATASET_ID
+    )
 
 
 @pytest.mark.parametrize(
@@ -193,7 +227,9 @@ def test_revision_admission_rejects_noncanonical_target_and_bad_file(
         )
 
     missing = tmp_path / "missing.json"
-    with pytest.raises(AnswerSupportProviderRevisionAdmissionError, match="unavailable"):
+    with pytest.raises(
+        AnswerSupportProviderRevisionAdmissionError, match="unavailable"
+    ):
         load_provider_revision_admission(
             missing,
             activation_bundle=activation,
@@ -306,9 +342,7 @@ def _fixture() -> tuple[dict, list[dict], dict]:
                 {
                     "candidate_id": item["candidate_id"],
                     "classification": (
-                        "DIRECT_ANSWER"
-                        if support > 0.5
-                        else "TOPICAL_NON_ANSWER"
+                        "DIRECT_ANSWER" if support > 0.5 else "TOPICAL_NON_ANSWER"
                     ),
                     "answer_support_score": support,
                     "contradiction_score": 0.0 if ready else 0.95,

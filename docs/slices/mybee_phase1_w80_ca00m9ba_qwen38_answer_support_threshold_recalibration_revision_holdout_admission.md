@@ -1,6 +1,6 @@
 # W80-CA00M.9B-A Qwen3.8 Answer-Support Threshold Recalibration and Revision Holdout Admission
 
-**Status:** IMPLEMENTED / LIVE HOLDOUT PASS / SHADOW CANARY PASS
+**Status:** IMPLEMENTED / LIVE HOLDOUT PASS / SHADOW CANARY PASS / RUNTIME PACKAGING RECONCILED
 
 **Parent:** W80-CA00M.9B
 
@@ -79,6 +79,15 @@ The historical relocation artifact remains immutable history and is still
 required to fail closed when interpreted as authorization for the new model
 revision.
 
+The runtime validator consumes only the immutable dataset identity, semantic
+digest, package count, and candidate count frozen in product code plus the
+signed admission artifact. Raw HOLDOUT rows remain authoring and audit inputs;
+they are deliberately excluded from the CX product image. Admission creation
+still reloads and verifies the raw dataset, while startup validation does not.
+This separation prevents an installed CX container from depending on
+`scripts/smoke/data` and is covered by a regression test that fails if runtime
+validation attempts to reload the sealed HOLDOUT source.
+
 ## Controlled Shadow Canary
 
 A separate one-shot canary used four pre-existing public synthetic cases. It did
@@ -96,10 +105,13 @@ not read HOLDOUT data or mutate the primary retrieval decision.
 - focused answer-support and canonical binding regression: PASS
 - CX Slice Gate: `3455 passed`
 - CX statement / branch coverage: `99.17% / 98.16%`
+- post-packaging corrective CX Slice Gate: PASS (`5 / 5` commands)
+- runtime raw-HOLDOUT dependency regression: PASS
 - static admission hash and target binding validation: PASS
 - replay and tamper rejection: PASS
 - provider failure terminal-receipt behavior: PASS
 - canonical generation provider binding audit: PASS
 
-The exact-head OCI rebuild, CX startup, and resumed W80-CA00M.9 installed
-administration journey are the remaining operational acceptance steps.
+The corrected exact-head OCI rebuild, CX startup, and resumed W80-CA00M.9
+installed administration journey are the remaining operational acceptance
+steps.
