@@ -66,3 +66,15 @@ def test_live_hook_recreates_web_with_the_installed_runtime_environment() -> Non
     assert 'installed_runtime_env = values["runtime_env"]' in source
     assert 'installed_runtime_env["NEX_AE_WEB_TENANT_ID"] = tenant_id' in source
     assert "installed._compose(\n            installed_runtime_env," in source
+
+
+def test_restart_acceptance_covers_current_domain_worker_bootstrap() -> None:
+    source = inspect.getsource(acceptance._execute)
+
+    assert "*installed.CURRENT_DOMAIN_PROCESSES" in source
+    assert set(acceptance.installed.CURRENT_DOMAIN_PROCESSES) == {
+        "nex-ae-agent-runtime-worker",
+        "nex-wc-assignment-dispatch-worker",
+        "nex-wc-event-delivery-worker",
+        "nex-eos-outbox-publisher",
+    }
