@@ -1,6 +1,6 @@
 # W80-CA00M.9B-A Qwen3.8 Answer-Support Threshold Recalibration and Revision Holdout Admission
 
-**Status:** IMPLEMENTED / LIVE HOLDOUT PASS / SHADOW CANARY PASS / RUNTIME PACKAGING RECONCILED
+**Status:** CLOSED / LIVE HOLDOUT PASS / SHADOW CANARY PASS / INSTALLED ACCEPTANCE PASS
 
 **Parent:** W80-CA00M.9B
 
@@ -112,6 +112,21 @@ not read HOLDOUT data or mutate the primary retrieval decision.
 - provider failure terminal-receipt behavior: PASS
 - canonical generation provider binding audit: PASS
 
-The corrected exact-head OCI rebuild, CX startup, and resumed W80-CA00M.9
-installed administration journey are the remaining operational acceptance
-steps.
+## Operational Closure
+
+The corrected exact-head operational sequence completed without replaying the
+one-shot HOLDOUT or canary:
+
+- exact implementation commit: `bd781ca057e0`
+- canonical nine-image release set: `PASS`
+- release-set digest:
+  `sha256:a684c6f2481db99180db0783087e8d197fbd5787b125858cd8f4d06bd95e58a5`
+- AE product-runtime image: `PASS`
+- CX startup with the admitted Qwen3.8 answer-support revision: `PASS`
+- resumed W80-CA00M.9 installed administration journey: `PASS`
+- actual PostgreSQL / Playwright / screenshots: `true / true / 8`
+- current domain worker restart and bootstrap evidence: `PASS`
+- isolated database and Compose residue: `0`
+
+The parent W80-CA00M.9B corrective boundary and its W80-CA00M.9 resume target
+are therefore closed.

@@ -1,8 +1,8 @@
 # W80-CA00M.9 Installed Administration Live Journey and Restart Acceptance
 
-**Status:** IMPLEMENTED / PROTECTED EXECUTION PENDING
+**Status:** CLOSED / PROTECTED ACCEPTANCE PASS
 
-**Date:** 2026-12-01
+**Date:** 2026-12-02
 
 **Prerequisite:** W80-CA00M.9A
 
@@ -32,8 +32,9 @@ after Compose shutdown. Remote model providers are not contacted.
    user, and prove immediate forced revocation plus subsequent login denial.
 7. Prove Tenant-safe CX/MO observation, hidden Platform controls, direct-route
    denial, cross-Tenant denial, and redacted provider detail.
-8. Restart OA, AE, AG, and AE Web, then prove Tenant, authority, suspension, and
-   access-audit restoration.
+8. Restart OA, AE, AG, AE Web, and all four current domain workers, then prove
+   Tenant, authority, suspension, access-audit, worker heartbeat, and bounded
+   startup-token bootstrap restoration.
 9. Preserve eight Playwright screenshots and finish with zero isolated-schema
    residue.
 
@@ -51,6 +52,37 @@ browser and never records the generated password.
 - expected outcome: actual Compose, OpenBao, RustFS, test PostgreSQL,
   Playwright, restart recovery, command replay, cross-Tenant denial, and zero
   residue all pass.
+
+## Protected Acceptance
+
+The final run used the exact implementation commit `bd781ca057e0` and its
+complete nine-image release set.
+
+- status: `PASS`
+- actual Compose / OpenBao / RustFS: `true / true / true`
+- actual service-owned test PostgreSQL databases: `8`
+- Playwright screenshots: `8`
+- release-set digest:
+  `sha256:a684c6f2481db99180db0783087e8d197fbd5787b125858cd8f4d06bd95e58a5`
+- AE product-runtime image:
+  `sha256:bac2519de7ac7975436659edd9c849ffc66f2780cc11e999be8d4cc4eb978b8b`
+- current domain process count: `4`
+- restart heartbeat renewed: `true`
+- startup-token bootstrap repeated: `true`
+- pre-activation and post-restart AE/WC/EOS queue residue: `0`
+- isolated PostgreSQL schema residue: `0`
+- remote provider contacted: `false`
+
+The retained screen evidence is:
+
+1. `01-platform-tenant-created.png`
+2. `02-tenant-users-and-authorization.png`
+3. `03-tenant-access-audit.png`
+4. `04-tenant-safe-observability.png`
+5. `05-ordinary-user-workspace.png`
+6. `06-user-suspended.png`
+7. `07-suspended-user-login-denied.png`
+8. `08-post-restart-authority-and-audit.png`
 
 ## Non-Goals
 
