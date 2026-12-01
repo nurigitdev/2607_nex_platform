@@ -242,6 +242,15 @@ ACK-loss checks, and the admitted exact-head Repository Full Gate with exactly
 two owner lanes. The final As-Built evidence index is
 [`mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md`](../../slices/mybee_phase1_w80_ca00l8_protected_postgresql_playwright_full_gate_closure.md).
 
+W80-CA00M is the post-CA00L administration and observability amendment and must
+be read before expanding the generic `admin/operator` operations surface. It
+separates cross-Tenant Platform authority from Tenant-bound administration,
+freezes soft user-account deactivation and authentication audit, splits AG
+control from observation, and defines MO/CX/service Tenant-safe projections and
+role-aware AE Web administration. Platform or Tenant administration does not
+imply access to protected business content. The canonical document is
+[`NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`](NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It
