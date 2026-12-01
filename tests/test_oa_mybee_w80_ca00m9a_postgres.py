@@ -191,9 +191,9 @@ def test_actual_postgres_admin_login_projection_revocation_and_zero_residue() ->
                 }
             )
 
+        auth_events = SqlAlchemyOaAuthEventRepository(factory)
         user_service = OaTenantUserAdministrationService(
-            SqlAlchemyOaTenantUserAdministrationRepository(factory),
-            SqlAlchemyOaAuthEventRepository(factory),
+            SqlAlchemyOaTenantUserAdministrationRepository(factory), auth_events
         )
         created = user_service.create_user(
             tenant_id="V9A0",
@@ -222,6 +222,18 @@ def test_actual_postgres_admin_login_projection_revocation_and_zero_residue() ->
                 "password": "Accounting-Private-1!",
             }
         )["session"]
+        auth_events.record_event(
+            {
+                "event_type": "LOGIN_SUCCEEDED",
+                "outcome": "SUCCEEDED",
+                "tenant_id": "V9A0",
+                "subject_id": "accounting-approver",
+                "actor_ref": "nex.service:nex-oa",
+                "request_id": "w80-ca00m9a-accounting-login",
+                "trace_id": "w80ca00m9aaccountinglogin0000"[:32],
+                "details": {"auth_method": "password"},
+            }
+        )
         assert "finance:journal:approve" in accounting_login["scopes"]
         assert "tenant:identity:admin" not in accounting_login["scopes"]
 
@@ -242,6 +254,18 @@ def test_actual_postgres_admin_login_projection_revocation_and_zero_residue() ->
             sessions.get_session(accounting_login["session_id"])["session"]["status"]
             == "REVOKED"
         )
+        access_events = user_service.list_access_events(
+            tenant_id="V9A0",
+            subject_id="accounting-approver",
+            event_type="LOGIN_SUCCEEDED",
+            limit=10,
+            context=_context("V9A0", "tenant-admin", "access-events"),
+        )
+        assert access_events["count"] == 1
+        assert access_events["events"][0]["subject_identity"] == {
+            "account_id": "accounting-approver",
+            "display_name": "Accounting Approver",
+        }
         with pytest.raises(OaUserLoginError):
             login.login(
                 {

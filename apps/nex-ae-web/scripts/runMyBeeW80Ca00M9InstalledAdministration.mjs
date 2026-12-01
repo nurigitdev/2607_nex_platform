@@ -191,7 +191,13 @@ async function tenantPhase(page, screenshots) {
   await accessTab.click();
   const accessTable = page.getByRole("table", { name: "접속 이력" });
   await accessTable.waitFor();
+  await accessTable.getByRole("columnheader", { name: "계정" }).waitFor();
+  await accessTable.getByRole("columnheader", { name: "이름" }).waitFor();
   await accessTable.getByText(/LOGIN_/).first().waitFor();
+  const displayedTimes = await accessTable.locator("tbody tr td:first-child").allTextContents();
+  if (displayedTimes.length === 0 || displayedTimes.some(value => !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value.trim()))) {
+    throw new Error("LoginAuditTimestampPresentationInvalid");
+  }
   screenshots.push(resolve(required("NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR"), "03-tenant-access-audit.png"));
   await page.getByRole("tab", { name: "서비스 상태" }).click();
   await page.getByRole("heading", { name: "CX 저장·색인" }).waitFor();

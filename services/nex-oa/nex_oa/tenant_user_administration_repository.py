@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from nex_runtime import PERSISTENCE_MODE_POSTGRES, ServicePersistenceRuntime
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -67,6 +67,41 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                         for item in _json_value(row["scopes"], [])
                     }
                 )
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    def resolve_user_identities(
+        self, *, tenant_id: str, subject_ids: Sequence[str]
+    ) -> Mapping[str, Mapping[str, str]]:
+        tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
+        subjects = tuple(
+            dict.fromkeys(
+                normalize_registry_id(subject_id, field_name="subject_id")
+                for subject_id in subject_ids
+            )
+        )
+        if not subjects:
+            return {}
+        statement = text("""
+            SELECT subject_id, display_name
+            FROM oa_subjects
+            WHERE tenant_id = :tenant_id
+              AND subject_ref_type = 'oa.user'
+              AND subject_id IN :subject_ids
+            """).bindparams(bindparam("subject_ids", expanding=True))
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(
+                    statement,
+                    {"tenant_id": tenant, "subject_ids": subjects},
+                ).mappings()
+                return {
+                    str(row["subject_id"]): {
+                        "account_id": str(row["subject_id"]),
+                        "display_name": str(row["display_name"]),
+                    }
+                    for row in rows
+                }
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -17,8 +17,8 @@ from nex_runtime import (
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 from nex_oa.auth_events import OaAuthEventError, OaAuthEventRepository
-from nex_oa.authorization_resolver import canonical_human_scope
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
+from nex_oa.authorization_resolver import canonical_human_scope
 from nex_oa.credentials import InMemoryOaCredentialRegistry
 from nex_oa.human_authority_profiles import (
     OA_AUTHORITY_PROFILE_TENANT_ADMIN,
@@ -59,6 +59,10 @@ class OaTenantUserAdministrationRepository(Protocol):
         self, *, tenant_id: str, subject_id: str, scope: str
     ) -> bool: ...
 
+    def resolve_user_identities(
+        self, *, tenant_id: str, subject_ids: Sequence[str]
+    ) -> Mapping[str, Mapping[str, str]]: ...
+
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]: ...
@@ -91,6 +95,23 @@ class InMemoryOaTenantUserAdministrationRepository:
         membership = snapshot["membership"]
         granted = {canonical_human_scope(str(item)) for item in membership["scopes"]}
         return membership["status"] == "ACTIVE" and scope in granted
+
+    def resolve_user_identities(
+        self, *, tenant_id: str, subject_ids: Sequence[str]
+    ) -> Mapping[str, Mapping[str, str]]:
+        identities: dict[str, dict[str, str]] = {}
+        for subject_id in dict.fromkeys(subject_ids):
+            snapshot = self.subject_registry.get_subject(
+                tenant_id=tenant_id, subject_id=subject_id
+            )
+            if snapshot is None:
+                continue
+            subject = snapshot["subject"]
+            identities[subject_id] = {
+                "account_id": subject_id,
+                "display_name": str(subject["display_name"]),
+            }
+        return identities
 
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -366,6 +387,20 @@ class OaTenantUserAdministrationService:
             raise OaTenantUserAdministrationError(
                 exc.status_code, exc.error_code, exc.detail, exc.retryable
             ) from exc
+        subject_ids = tuple(
+            dict.fromkeys(
+                subject_id
+                for event in events
+                if (subject_id := _event_subject_id(event)) is not None
+            )
+        )
+        identities = self.repository.resolve_user_identities(
+            tenant_id=tenant_id, subject_ids=subject_ids
+        )
+        events = [
+            _access_event_with_identity(event, identities=identities)
+            for event in events
+        ]
         return {
             "response_schema_version": OA_TENANT_USER_ADMIN_SCHEMA_VERSION,
             "operation": "ACCESS_EVENT_LIST",
@@ -386,6 +421,31 @@ class OaTenantUserAdministrationService:
             tenant_id=actor_tenant, subject_id=actor_subject, scope=scope
         ):
             raise _forbidden(f"active Tenant authority is required: {scope}")
+
+
+def _event_subject_id(event: Mapping[str, Any]) -> str | None:
+    subject_ref = event.get("subject_ref")
+    if not isinstance(subject_ref, Mapping):
+        return None
+    subject_id = subject_ref.get("id")
+    return subject_id if isinstance(subject_id, str) and subject_id else None
+
+
+def _access_event_with_identity(
+    event: Mapping[str, Any],
+    *,
+    identities: Mapping[str, Mapping[str, str]],
+) -> dict[str, Any]:
+    projected = dict(event)
+    subject_id = _event_subject_id(event)
+    if subject_id is None:
+        return projected
+    identity = identities.get(subject_id)
+    projected["subject_identity"] = {
+        "account_id": subject_id,
+        "display_name": identity.get("display_name") if identity else None,
+    }
+    return projected
 
 
 def build_user_create_command(

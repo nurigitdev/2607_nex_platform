@@ -167,7 +167,7 @@ function AuthorizationAdministration({ tenantId, client, capabilities, snapshot,
 
 function AccessHistory({ events }: { readonly events: readonly Record<string, unknown>[] }) {
   if (events.length === 0) return <EmptyState title="접속 이력이 없습니다" description="로그인, 로그아웃, 만료 및 관리자 강제종료 이력이 표시됩니다." />;
-  return <section className={styles.panel}><h2>최근 접속 이력</h2><DataTable caption="접속 이력" rows={events} rowKey={row => String(row.event_id ?? `${value(row.subject_id)}:${value(row.occurred_at ?? row.created_at)}:${value(row.event_type)}`)} columns={[{ key: "time", header: "시간", cell: row => value(row.occurred_at ?? row.created_at) }, { key: "subject", header: "사용자", cell: row => value(row.subject_id) }, { key: "event", header: "이벤트", cell: row => value(row.event_type) }, { key: "outcome", header: "결과", cell: row => value(row.outcome) }]} /></section>;
+  return <section className={styles.panel}><h2>최근 접속 이력</h2><DataTable caption="접속 이력" rows={events} rowKey={row => String(row.event_id ?? `${accessAccount(row)}:${value(row.occurred_at ?? row.created_at)}:${value(row.event_type)}`)} columns={[{ key: "time", header: "시간", cell: row => formatAuditDateTime(row.occurred_at ?? row.created_at) }, { key: "account", header: "계정", cell: accessAccount }, { key: "name", header: "이름", cell: row => value(object(row.subject_identity).display_name) }, { key: "event", header: "이벤트", cell: row => value(row.event_type) }, { key: "outcome", header: "결과", cell: row => value(row.outcome) }]} /></section>;
 }
 
 function TenantServiceStatus({ projection }: { readonly projection: Record<string, unknown> | null }) {
@@ -191,5 +191,13 @@ function object(value: unknown): Record<string, unknown> { return Boolean(value)
 function value(item: unknown) { return typeof item === "string" || typeof item === "number" ? String(item) : "-"; }
 function errorMessage(cause: unknown) { return cause instanceof Error ? cause.message : "관리 요청을 처리하지 못했습니다."; }
 function formatBytes(valueToFormat: unknown) { const bytes = typeof valueToFormat === "number" ? valueToFormat : Number(valueToFormat); if (!Number.isFinite(bytes)) return "-"; if (bytes < 1024) return `${bytes} B`; return `${(bytes / 1024).toFixed(1)} KB`; }
+function accessAccount(row: Record<string, unknown>) { const identity = object(row.subject_identity); const subjectRef = object(row.subject_ref); return value(identity.account_id ?? subjectRef.id ?? row.subject_id); }
+function formatAuditDateTime(valueToFormat: unknown) {
+  if (typeof valueToFormat !== "string") return "-";
+  const date = new Date(valueToFormat);
+  if (Number.isNaN(date.valueOf())) return "-";
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "Asia/Seoul" }).formatToParts(date).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
 function label(status: string) { return ({ AVAILABLE: "사용 가능", DEGRADED: "주의", UNAVAILABLE: "사용 불가", NOT_OBSERVED: "미확인", READY: "준비됨", EMPTY: "비어 있음", PARTIAL: "일부 완료" } as Record<string, string>)[status] ?? status; }
 function tone(status: string): "success" | "warning" | "danger" | "neutral" { if (["AVAILABLE", "READY"].includes(status)) return "success"; if (["DEGRADED", "PARTIAL"].includes(status)) return "warning"; if (status === "UNAVAILABLE") return "danger"; return "neutral"; }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,7 +17,7 @@ function client(overrides: Partial<AdministrationClientPort> = {}): Administrati
     createUser: vi.fn(async () => ({})), transitionUser: vi.fn(async () => ({})),
     getAuthorization: vi.fn(async () => ({ roles: [{ role_id: "finance", display_name: "회계", status: "ACTIVE" }], groups: [{ group_id: "reviewers", display_name: "검토자", status: "ACTIVE" }] })),
     upsertRole: vi.fn(async () => ({})), upsertGroup: vi.fn(async () => ({})),
-    getAccessEvents: vi.fn(async () => [{ event_id: "event-1", occurred_at: "2026-12-01T02:00:00Z", subject_id: "EMP-1", event_type: "LOGIN_SUCCEEDED", outcome: "SUCCESS" }]),
+    getAccessEvents: vi.fn(async () => [{ event_id: "event-1", occurred_at: "2026-12-01T02:00:00Z", subject_ref: { type: "oa.user", id: "EMP-1" }, subject_identity: { account_id: "EMP-1", display_name: "홍길동" }, event_type: "LOGIN_SUCCEEDED", outcome: "SUCCESS" }]),
     getObservability: vi.fn(async () => ({ projection_schema_version: "ag_tenant_observability.v1", services: { "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 3, active_storage_bytes: 2048 }, index: { status: "READY", chunk_count: 8 } }, "nex-mo": { availability: "AVAILABLE", capabilities: [{ capability: "generation", availability: "AVAILABLE" }] } } })),
     ...overrides,
   };
@@ -33,6 +33,11 @@ describe("role-aware administration pages", () => {
     expect(await screen.findByText("finance")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "접속 이력 1건" }));
     expect(screen.getByText("LOGIN_SUCCEEDED")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "계정" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "이름" })).toBeInTheDocument();
+    expect(screen.getByText("EMP-1")).toBeInTheDocument();
+    expect(screen.getByText("홍길동")).toBeInTheDocument();
+    expect(screen.getByText("2026-12-01 11:00:00")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "서비스 상태" }));
     expect(screen.getByText("CX 저장·색인")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/endpoint|model_revision|service_token|object_ref/i);
@@ -53,6 +58,19 @@ describe("role-aware administration pages", () => {
       expect.objectContaining({ authority_profile: "ORDINARY_USER" }),
     );
     expect(screen.getByText(/물리 삭제가 아니라 접근 정지/)).toBeInTheDocument();
+  });
+
+  it("falls back to the subject reference for unmatched audit identities", async () => {
+    const source = client({
+      getAccessEvents: vi.fn(async () => [{ event_id: "event-legacy", occurred_at: "invalid", subject_ref: { type: "oa.user", id: "EMP-LEGACY" }, event_type: "LOGIN_FAILED", outcome: "BLOCKED" }]),
+    });
+    render(<TenantAdministrationPage client={source} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    await userEvent.click(screen.getByRole("tab", { name: "접속 이력 1건" }));
+    const account = screen.getByText("EMP-LEGACY");
+    const cells = within(account.closest("tr") as HTMLTableRowElement).getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent("-");
+    expect(cells[2]).toHaveTextContent("-");
   });
 
   it("renders Platform lifecycle controls only with Platform authority", async () => {

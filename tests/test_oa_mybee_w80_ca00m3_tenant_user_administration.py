@@ -497,7 +497,15 @@ def test_command_contracts_reject_malformed_values(operation) -> None:
 
 
 def test_access_event_projection_is_tenant_bounded() -> None:
-    service, _, _, _, _, _, _, events = _memory_service()
+    service, _, subjects, _, _, _, _, events = _memory_service()
+    subjects.ensure_subject(
+        {
+            "tenant_id": "tenant-one",
+            "tenant_display_name": "Tenant One",
+            "subject_id": "user-1",
+            "display_name": "User One",
+        }
+    )
     events.record_event(
         {
             "event_type": "LOGIN_SUCCEEDED",
@@ -519,6 +527,48 @@ def test_access_event_projection_is_tenant_bounded() -> None:
     )
     assert result["count"] == 1
     assert result["events"][0]["details"] == {"auth_method": "password"}
+    assert result["events"][0]["subject_identity"] == {
+        "account_id": "user-1",
+        "display_name": "User One",
+    }
+    events.record_event(
+        {
+            "event_type": "LOGIN_FAILED",
+            "outcome": "BLOCKED",
+            "tenant_id": "tenant-one",
+            "subject_id": "unknown-user",
+            "actor_ref": "nex.service:nex-oa",
+            "details": {"error_code": "oa.login_denied"},
+        }
+    )
+    unknown = service.list_access_events(
+        tenant_id="tenant-one",
+        subject_id="unknown-user",
+        event_type=None,
+        limit=10,
+        context=_context(),
+    )
+    assert unknown["events"][0]["subject_identity"] == {
+        "account_id": "unknown-user",
+        "display_name": None,
+    }
+    events.record_event(
+        {
+            "event_type": "SERVICE_AUTH_FAILED",
+            "outcome": "BLOCKED",
+            "tenant_id": "tenant-one",
+            "actor_ref": "nex.service:nex-oa",
+            "details": {"error_code": "oa.service_auth_denied"},
+        }
+    )
+    service_event = service.list_access_events(
+        tenant_id="tenant-one",
+        subject_id=None,
+        event_type="SERVICE_AUTH_FAILED",
+        limit=10,
+        context=_context(),
+    )["events"][0]
+    assert "subject_identity" not in service_event
     assert "token" not in str(result).lower()
     with pytest.raises(OaTenantUserAdministrationError, match="unsupported"):
         service.list_access_events(
@@ -771,6 +821,14 @@ def test_sql_repository_create_update_suspend_and_replay(tmp_path: Path) -> None
         tenant_id="tenant-one", payload=_create_payload(), context=_context()
     )
     assert created["user"]["lifecycle_state"] == "ACTIVE"
+    assert repository.resolve_user_identities(
+        tenant_id="tenant-one", subject_ids=("user-1", "missing-user", "user-1")
+    ) == {
+        "user-1": {"account_id": "user-1", "display_name": "User One"}
+    }
+    assert repository.resolve_user_identities(
+        tenant_id="tenant-one", subject_ids=()
+    ) == {}
     assert (
         service.create_user(
             tenant_id="tenant-one", payload=_create_payload(), context=_context()
@@ -1026,6 +1084,10 @@ def test_sql_last_tenant_admin_and_repository_failure_are_fail_closed(
             tenant_id="tenant-one",
             subject_id="admin-1",
             scope=OA_TENANT_IDENTITY_ADMIN_SCOPE,
+        )
+    with pytest.raises(OaTenantUserAdministrationError, match="unavailable"):
+        broken.resolve_user_identities(
+            tenant_id="tenant-one", subject_ids=("admin-1",)
         )
     with pytest.raises(OaTenantUserAdministrationError, match="unavailable"):
         broken.create_user(
