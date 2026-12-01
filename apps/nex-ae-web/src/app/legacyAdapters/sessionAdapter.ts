@@ -39,11 +39,13 @@ export function buildModernCredentialLoginRequest(input: SessionLoginInput) {
     readonly tenantId: string;
     readonly employeeId: string;
     readonly password: string;
+    readonly requestedScopes: null;
   }) => Readonly<Record<string, unknown>>;
   return buildRequest({
     tenantId: input.tenantId,
     employeeId: input.employeeId,
     password: input.password,
+    requestedScopes: null,
   });
 }
 

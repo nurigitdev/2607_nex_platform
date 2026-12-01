@@ -24,12 +24,13 @@
         "revision_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "source_counts": {
           "type": "object", "additionalProperties": false,
-          "required": ["direct_role_count", "direct_scope_count", "group_count", "group_role_count", "effective_scope_count", "project_scope_count"],
+          "required": ["direct_role_count", "direct_scope_count", "group_count", "group_role_count", "platform_grant_count", "effective_scope_count", "project_scope_count"],
           "properties": {
             "direct_role_count": {"type": "integer", "minimum": 0},
             "direct_scope_count": {"type": "integer", "minimum": 0},
             "group_count": {"type": "integer", "minimum": 0},
             "group_role_count": {"type": "integer", "minimum": 0},
+            "platform_grant_count": {"type": "integer", "minimum": 0},
             "effective_scope_count": {"type": "integer", "minimum": 0},
             "project_scope_count": {"type": "integer", "minimum": 0}
           }

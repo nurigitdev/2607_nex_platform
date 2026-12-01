@@ -22,14 +22,14 @@ from nex_ae_api.service_auth import AeOutboundServiceTokenError
 from nex_ae_api.service_auth import resolve_ae_outbound_service_token
 
 AE_ADMINISTRATION_CAPABILITIES_PATH = "/api/v1/administration/capabilities"
-AE_PLATFORM_TENANT_ADMIN_SCOPE = "platform.tenant:admin"
-AE_TENANT_IDENTITY_ADMIN_SCOPE = "tenant.identity:admin"
-AE_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant.authorization:admin"
-AE_TENANT_AUTHORIZATION_READ_SCOPE = "tenant.authorization:read"
-AE_TENANT_AUDIT_READ_SCOPE = "tenant.audit:read"
-AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant.operations:observe"
-AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform.operations:observe"
-AE_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform.operations:control"
+AE_PLATFORM_TENANT_ADMIN_SCOPE = "platform:tenant:admin"
+AE_TENANT_IDENTITY_ADMIN_SCOPE = "tenant:identity:admin"
+AE_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant:authorization:admin"
+AE_TENANT_AUTHORIZATION_READ_SCOPE = "tenant:authorization:read"
+AE_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
+AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant:operations:observe"
+AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform:operations:observe"
+AE_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform:operations:control"
 
 DEFAULT_OA_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-oa'].default_port}"
 DEFAULT_AG_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-ag'].default_port}"

@@ -76,16 +76,16 @@ export const AE_WEB_HIDDEN_VIEW_OWNERS = Object.freeze({
 
 const OPERATIONS_ROLES = new Set(["admin", "operator"]);
 const PLATFORM_ADMINISTRATION_SCOPES = new Set([
-  "platform.tenant:admin",
-  "platform.operations:observe",
-  "platform.operations:control"
+  "platform:tenant:admin",
+  "platform:operations:observe",
+  "platform:operations:control"
 ]);
 const TENANT_ADMINISTRATION_SCOPES = new Set([
-  "tenant.identity:admin",
-  "tenant.authorization:admin",
-  "tenant.authorization:read",
-  "tenant.audit:read",
-  "tenant.operations:observe"
+  "tenant:identity:admin",
+  "tenant:authorization:admin",
+  "tenant:authorization:read",
+  "tenant:audit:read",
+  "tenant:operations:observe"
 ]);
 
 export function isAuthenticatedSession(sessionState) {
@@ -95,8 +95,8 @@ export function isAuthenticatedSession(sessionState) {
 export function canAccessOperations(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return false;
   return hasAnyScope(sessionState, new Set([
-    "platform.operations:observe",
-    "platform.operations:control"
+    "platform:operations:observe",
+    "platform:operations:control"
   ])) || (sessionState.roles || []).some(role =>
     OPERATIONS_ROLES.has(String(role).trim().toLowerCase())
   );

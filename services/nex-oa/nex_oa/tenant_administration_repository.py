@@ -7,12 +7,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from nex_runtime import PERSISTENCE_MODE_POSTGRES, ServicePersistenceRuntime
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
+from nex_oa.authorization_resolver import canonical_human_scope
 from nex_oa.memberships import InMemoryOaTenantMembershipRegistry
+from nex_oa.sessions import InMemoryOaSessionRegistry
 from nex_oa.subjects import InMemoryOaSubjectRegistry, normalize_registry_id
 from nex_oa.tenant_administration import (
     OA_PLATFORM_SCOPES,
@@ -20,6 +22,7 @@ from nex_oa.tenant_administration import (
     OA_TENANT_ADMIN_GROUP_ID,
     OA_TENANT_ADMIN_ROLE,
     OA_TENANT_ADMIN_ROLE_ID,
+    OA_TENANT_ADMIN_ROLES,
     OA_TENANT_ADMIN_SCOPES,
     InMemoryOaTenantAdministrationRepository,
     OaTenantAdministrationError,
@@ -47,13 +50,11 @@ class SqlAlchemyOaTenantAdministrationRepository:
         try:
             with self._session_factory() as session:
                 value = session.execute(
-                    text(
-                        """
+                    text("""
                         SELECT COUNT(DISTINCT subject_tenant_id || ':' || subject_id)
                         FROM oa_platform_grant
                         WHERE scope = :scope AND status = 'ACTIVE'
-                        """
-                    ),
+                        """),
                     {"scope": OA_PLATFORM_TENANT_ADMIN_SCOPE},
                 ).scalar_one()
                 return int(value)
@@ -71,20 +72,48 @@ class SqlAlchemyOaTenantAdministrationRepository:
             with self._session_factory() as session:
                 return (
                     session.execute(
-                        text(
-                            """
+                        text("""
                             SELECT 1
                             FROM oa_platform_grant
                             WHERE subject_tenant_id = :tenant_id
                               AND subject_id = :subject_id
                               AND scope = :scope
                               AND status = 'ACTIVE'
-                            """
-                        ),
-                        {"tenant_id": tenant, "subject_id": subject, "scope": scope},
+                            """),
+                        {
+                            "tenant_id": tenant,
+                            "subject_id": subject,
+                            "scope": canonical_human_scope(scope),
+                        },
                     ).first()
                     is not None
                 )
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    def list_active_platform_grants(
+        self, *, subject_tenant_id: str, subject_id: str
+    ) -> tuple[dict[str, Any], ...]:
+        tenant = normalize_registry_id(
+            subject_tenant_id, field_name="subject_tenant_id"
+        )
+        subject = normalize_registry_id(subject_id, field_name="subject_id")
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(
+                    text("""
+                        SELECT grant_id, subject_tenant_id, subject_id, scope,
+                               status, revision, granted_by_actor_ref,
+                               created_at, updated_at
+                        FROM oa_platform_grant
+                        WHERE subject_tenant_id = :tenant_id
+                          AND subject_id = :subject_id
+                          AND status = 'ACTIVE'
+                        ORDER BY scope
+                        """),
+                    {"tenant_id": tenant, "subject_id": subject},
+                ).mappings()
+                return tuple(_grant_from_row(row) for row in rows)
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
@@ -156,8 +185,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
         tenant_id = str(command["subject_tenant_id"])
         subject_id = str(command["subject_id"])
         active = session.execute(
-            text(
-                """
+            text("""
                 SELECT 1
                 FROM oa_subjects s
                 JOIN oa_tenant_memberships m
@@ -169,8 +197,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                   AND s.subject_ref_type = 'oa.user'
                   AND s.status = 'ACTIVE'
                   AND m.status = 'ACTIVE'
-                """
-            ),
+                """),
             {"tenant_id": tenant_id, "subject_id": subject_id},
         ).first()
         if active is None:
@@ -181,8 +208,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             grant_id = _stable_id("platform-grant", tenant_id, subject_id, scope)
             existing = (
                 session.execute(
-                    text(
-                        """
+                    text("""
                     SELECT grant_id, subject_tenant_id, subject_id, scope,
                            status, revision, granted_by_actor_ref,
                            created_at, updated_at
@@ -190,8 +216,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     WHERE subject_tenant_id = :tenant_id
                       AND subject_id = :subject_id
                       AND scope = :scope
-                    """
-                    ),
+                    """),
                     {"tenant_id": tenant_id, "subject_id": subject_id, "scope": scope},
                 )
                 .mappings()
@@ -199,8 +224,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             )
             if existing is None:
                 session.execute(
-                    text(
-                        """
+                    text("""
                         INSERT INTO oa_platform_grant (
                             grant_id, subject_tenant_id, subject_id, scope,
                             status, revision, granted_by_actor_ref,
@@ -209,8 +233,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                             :grant_id, :tenant_id, :subject_id, :scope,
                             'ACTIVE', 1, :actor_ref, :created_at, :updated_at
                         )
-                        """
-                    ),
+                        """),
                     {
                         "grant_id": grant_id,
                         "tenant_id": tenant_id,
@@ -235,7 +258,11 @@ class SqlAlchemyOaTenantAdministrationRepository:
             else:
                 record = _grant_from_row(existing)
             grants.append(record)
+        revoked_session_count = _revoke_subject_sessions(
+            session, tenant_id=tenant_id, subject_id=subject_id
+        )
         result = _platform_grant_result(command, grants)
+        result["revoked_session_count"] = revoked_session_count
         self._insert_event(
             session,
             command=command,
@@ -267,8 +294,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
         roles = _json_value(session, "roles")
         scopes = _json_value(session, "scopes")
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_tenants (
                     tenant_id, tenant_ref_type, display_name, status, metadata,
                     lifecycle_state, lifecycle_revision, activated_at,
@@ -277,8 +303,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     :tenant_id, 'oa.tenant', :display_name, 'ACTIVE', {metadata},
                     'ACTIVE', 1, :now, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "display_name": command["display_name"],
@@ -287,8 +312,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_subjects (
                     tenant_id, subject_id, subject_ref_type, display_name,
                     status, revision, metadata, created_at, updated_at
@@ -296,8 +320,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     :tenant_id, :subject_id, 'oa.user', :display_name,
                     'ACTIVE', 1, '{}', :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "subject_id": command["first_admin_subject_id"],
@@ -306,8 +329,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_tenant_memberships (
                     tenant_id, subject_ref_type, subject_id, status,
                     roles, scopes, metadata, created_at, updated_at
@@ -315,12 +337,11 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     :tenant_id, 'oa.user', :subject_id, 'ACTIVE',
                     {roles}, {scopes}, '{{}}', :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "subject_id": command["first_admin_subject_id"],
-                "roles": _json_dumps([OA_TENANT_ADMIN_ROLE]),
+                "roles": _json_dumps(OA_TENANT_ADMIN_ROLES),
                 "scopes": _json_dumps(OA_TENANT_ADMIN_SCOPES),
                 "now": now,
             },
@@ -366,8 +387,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
         scopes = _json_value(session, "scopes")
         metadata = _json_value(session, "metadata")
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_roles (
                     tenant_id, role_id, display_name, description, status,
                     revision, scopes, metadata, created_at, updated_at
@@ -376,8 +396,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     'Tenant-bound identity and authorization administration',
                     'ACTIVE', 1, {scopes}, {metadata}, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "role_id": OA_TENANT_ADMIN_ROLE_ID,
@@ -387,8 +406,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_groups (
                     tenant_id, group_id, display_name, description, status,
                     revision, metadata, created_at, updated_at
@@ -397,8 +415,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     'Active Tenant administrators', 'ACTIVE', 1,
                     {metadata}, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "group_id": OA_TENANT_ADMIN_GROUP_ID,
@@ -407,8 +424,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_group_members (
                     tenant_id, group_id, subject_ref_type, subject_id,
                     status, revision, created_at, updated_at
@@ -416,8 +432,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     :tenant_id, :group_id, 'oa.user', :subject_id,
                     'ACTIVE', 1, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "group_id": OA_TENANT_ADMIN_GROUP_ID,
@@ -426,16 +441,14 @@ class SqlAlchemyOaTenantAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_group_roles (
                     tenant_id, group_id, role_id, status, revision,
                     created_at, updated_at
                 ) VALUES (
                     :tenant_id, :group_id, :role_id, 'ACTIVE', 1, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "group_id": OA_TENANT_ADMIN_GROUP_ID,
@@ -471,8 +484,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
             raise _conflict("Tenant activation requires one active Tenant Admin")
         now = _utc_now()
         session.execute(
-            text(
-                """
+            text("""
                 UPDATE oa_tenants
                 SET lifecycle_state = :target_state,
                     lifecycle_revision = :next_revision,
@@ -483,8 +495,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     updated_at = :now
                 WHERE tenant_id = :tenant_id
                   AND lifecycle_revision = :expected_revision
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "target_state": target,
@@ -511,13 +522,11 @@ class SqlAlchemyOaTenantAdministrationRepository:
 
     def _has_active_tenant_admin(self, session: Session, tenant_id: str) -> bool:
         rows = session.execute(
-            text(
-                """
+            text("""
                 SELECT roles
                 FROM oa_tenant_memberships
                 WHERE tenant_id = :tenant_id AND status = 'ACTIVE'
-                """
-            ),
+                """),
             {"tenant_id": tenant_id},
         ).mappings()
         return any(OA_TENANT_ADMIN_ROLE in _json_load(row["roles"], []) for row in rows)
@@ -532,16 +541,13 @@ class SqlAlchemyOaTenantAdministrationRepository:
         )
         return (
             session.execute(
-                text(
-                    """
+                text("""
                 SELECT tenant_id, tenant_ref_type, display_name, status, metadata,
                        lifecycle_state, lifecycle_revision, activated_at,
                        suspended_at, retired_at, created_at, updated_at
                 FROM oa_tenants
                 WHERE tenant_id = :tenant_id
-                """
-                    + lock
-                ),
+                """ + lock),
                 {"tenant_id": tenant_id},
             )
             .mappings()
@@ -553,13 +559,11 @@ class SqlAlchemyOaTenantAdministrationRepository:
     ) -> dict[str, Any] | None:
         row = (
             session.execute(
-                text(
-                    """
+                text("""
                 SELECT payload_hash, details
                 FROM oa_admin_event
                 WHERE command_id = :command_id
-                """
-                ),
+                """),
                 {"command_id": command["command_id"]},
             )
             .mappings()
@@ -590,8 +594,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
     ) -> None:
         details = _json_value(session, "details")
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_admin_event (
                     event_id, command_id, event_type, target_tenant_id,
                     target_subject_id, previous_revision, next_revision,
@@ -603,8 +606,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     :actor_ref, :request_id, :trace_id, :payload_hash,
                     {details}, :occurred_at
                 )
-                """
-            ),
+                """),
             {
                 "event_id": _stable_id("admin-event", str(command["command_id"])),
                 "command_id": command["command_id"],
@@ -650,6 +652,15 @@ def build_tenant_administration_repository_for_runtime(
         membership_registry=membership_registry,
         authorization_repository=authorization_repository,
     )
+
+
+def bind_tenant_administration_session_registry(
+    repository: object, session_registry: object
+) -> None:
+    if isinstance(repository, InMemoryOaTenantAdministrationRepository):
+        if not isinstance(session_registry, InMemoryOaSessionRegistry):
+            raise TypeError("in-memory Tenant administration requires session registry")
+        repository.session_registry = session_registry
 
 
 def _tenant_from_row(row: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -721,6 +732,24 @@ def _timestamp(value: Any) -> str | None:
 
 def _dialect_name(session: Session) -> str:
     return session.get_bind().dialect.name
+
+
+def _revoke_subject_sessions(
+    session: Session, *, tenant_id: str, subject_id: str
+) -> int:
+    if not inspect(session.get_bind()).has_table("oa_user_sessions"):
+        return 0
+    now = _utc_now()
+    result = session.execute(
+        text(
+            "UPDATE oa_user_sessions SET status = 'REVOKED', "
+            "revoked_at = :now, updated_at = :now "
+            "WHERE tenant_id = :tenant_id AND subject_id = :subject_id "
+            "AND status = 'ACTIVE'"
+        ),
+        {"tenant_id": tenant_id, "subject_id": subject_id, "now": now},
+    )
+    return int(result.rowcount or 0)
 
 
 def _unavailable() -> OaTenantAdministrationError:

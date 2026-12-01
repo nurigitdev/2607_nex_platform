@@ -222,7 +222,7 @@ def test_actual_five_database_administration_and_observability_zero_residue() ->
                 payload={
                     "command_id": "m8-illegal-role",
                     "display_name": "Illegal Platform Role",
-                    "scopes": ["platform.tenant:admin"],
+                    "scopes": ["platform:tenant:admin"],
                     "expected_revision": 0,
                 },
                 context=tenant_context,

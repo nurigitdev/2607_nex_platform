@@ -559,6 +559,25 @@ Direct URLs remain protected even when the menu item is hidden.
 - run the admitted two-lane Checkpoint/Full Gate profile and publish As-Built
   closure.
 
+### W80-CA00M.9: Installed Administration Live Journey and Restart Acceptance
+
+- run the canonical installed Platform/Tenant administration journey against
+  the service-owned PostgreSQL databases;
+- prove actual login, authority changes, suspension, restart, replay,
+  cross-Tenant denial, and Playwright evidence.
+
+### W80-CA00M.9A: Administrative Session Authority Projection Closure
+
+This corrective prerequisite is executed before resuming `.9`:
+
+- canonicalize human authority as `namespace:action` or
+  `domain:resource:action` while isolating dotted service-token aliases;
+- make scope-omitted login resolve current membership, Role/Group, and active
+  Platform grants in OA;
+- add bounded ordinary, approver, operator, and Tenant Admin creation profiles;
+- revoke active sessions after authority mutation or suspension;
+- prove real Platform/Tenant Admin login before the installed journey resumes.
+
 Remote generation, embedding, and reranking providers are not required for the
 core administration boundary. Provider health may be represented by protected
 mock or loopback observations until the final optional live readiness check.

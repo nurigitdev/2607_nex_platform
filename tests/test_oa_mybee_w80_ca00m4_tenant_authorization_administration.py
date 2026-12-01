@@ -368,6 +368,7 @@ def test_openapi_admits_tenant_authorization_administration_facade() -> None:
         "/internal/v1/admin/tenants/{tenant_id}/authorization/roles/{role_id}:"
         in openapi
     )
-    assert "tenant.authorization:admin" in openapi
-    assert "tenant.authorization:read" in openapi
+    assert '"tenant:authorization:admin"' in openapi
+    assert '"tenant:authorization:read"' in openapi
+    assert "tenant.authorization:admin" not in openapi
     assert "TenantAuthorizationAdministrationSnapshot" in openapi

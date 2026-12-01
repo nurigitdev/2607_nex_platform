@@ -46,6 +46,7 @@
     "smoke:mybee-w80-ca00k5-protected-closure": "node scripts/runMyBeeW80Ca00K5ProtectedClosure.mjs --summary",
     "smoke:mybee-w80-ca00l8-protected-closure": "node scripts/runMyBeeW80Ca00L8ProtectedClosure.mjs --summary",
     "smoke:mybee-w80-ca00m8-protected-closure": "node scripts/runMyBeeW80Ca00M8ProtectedClosure.mjs --summary",
+    "smoke:mybee-w80-ca00m9-installed-administration": "node scripts/runMyBeeW80Ca00M9InstalledAdministration.mjs",
     "smoke:voucher-attachment-playwright": "node scripts/runVoucherAttachmentPlaywrightSmoke.mjs --summary",
     "smoke:playwright-readiness": "node scripts/runCredentialLoginPlaywrightReadiness.mjs --summary",
     "test": "node --test test/*.test.mjs",

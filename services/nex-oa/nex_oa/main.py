@@ -97,6 +97,7 @@ from nex_oa.tenant_administration import (
     register_tenant_administration_routes,
 )
 from nex_oa.tenant_administration_repository import (
+    bind_tenant_administration_session_registry,
     build_tenant_administration_repository_for_runtime,
 )
 from nex_oa.tenant_authorization_administration import (
@@ -156,7 +157,8 @@ TENANT_ADMINISTRATION_SERVICE = OaTenantAdministrationService(
     TENANT_ADMINISTRATION_REPOSITORY
 )
 AUTHORIZATION_RESOLVER = OaEffectiveAuthorizationResolver(
-    repository=AUTHORIZATION_REPOSITORY
+    repository=AUTHORIZATION_REPOSITORY,
+    platform_grant_source=TENANT_ADMINISTRATION_REPOSITORY,
 )
 PROJECT_GRANT_REPOSITORY = build_project_grant_repository_for_runtime(
     SERVICE_PERSISTENCE
@@ -165,6 +167,9 @@ USER_SESSION_REGISTRY = build_oa_session_registry_for_runtime(
     SERVICE_PERSISTENCE,
     membership_registry=TENANT_MEMBERSHIP_REGISTRY,
     authorization_resolver=AUTHORIZATION_RESOLVER,
+)
+bind_tenant_administration_session_registry(
+    TENANT_ADMINISTRATION_REPOSITORY, USER_SESSION_REGISTRY
 )
 bind_authorization_session_registry(AUTHORIZATION_REPOSITORY, USER_SESSION_REGISTRY)
 TENANT_USER_ADMINISTRATION_REPOSITORY = (

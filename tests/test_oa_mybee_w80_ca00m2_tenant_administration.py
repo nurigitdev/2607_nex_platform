@@ -372,7 +372,7 @@ def test_canonical_openapi_admits_tenant_administration_operations() -> None:
     assert "/internal/v1/admin/platform-grants/bootstrap:" in openapi
     assert "/internal/v1/admin/tenants:" in openapi
     assert "/internal/v1/admin/tenants/{tenant_id}/lifecycle:" in openapi
-    assert "x-nex-required-scopes: [service:call, platform.tenant:admin]" in openapi
+    assert 'x-nex-required-scopes: [service:call, "platform:tenant:admin"]' in openapi
 
 
 def test_sql_repository_provisions_and_replays_atomic_tenant(tmp_path: Path) -> None:

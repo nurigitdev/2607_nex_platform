@@ -252,8 +252,8 @@ function activeSession(input, kind) {
     tenant_ref: { type: "oa.tenant", id: platform ? "platform-home" : "VO8M" },
     subject_ref: { type: "oa.user", id: input.employee_id },
     scopes: platform
-      ? ["workspace:use", "platform.tenant:admin", "platform.operations:observe", "platform.operations:control"]
-      : ["workspace:use", "tenant.identity:admin", "tenant.authorization:admin", "tenant.authorization:read", "tenant.audit:read", "tenant.operations:observe"],
+      ? ["workspace:use", "platform:tenant:admin", "platform:operations:observe", "platform:operations:control"]
+      : ["workspace:use", "tenant:identity:admin", "tenant:authorization:admin", "tenant:authorization:read", "tenant:audit:read", "tenant:operations:observe"],
     roles: platform ? ["platform_admin"] : ["tenant_admin"],
     issued_at: "2026-12-01T00:00:00Z",
     expires_at: "2026-12-01T01:00:00Z",

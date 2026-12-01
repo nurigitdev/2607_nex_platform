@@ -165,7 +165,7 @@ paths:
     post:
       operationId: provisionAeAdministrationTenant
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "platform.tenant:admin"]
+      x-nex-required-user-scopes: [workspace:use, "platform:tenant:admin"]
       requestBody:
         required: true
         content:
@@ -179,7 +179,7 @@ paths:
     patch:
       operationId: transitionAeAdministrationTenantLifecycle
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "platform.tenant:admin"]
+      x-nex-required-user-scopes: [workspace:use, "platform:tenant:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -194,7 +194,7 @@ paths:
     post:
       operationId: createAeAdministrationTenantUser
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:identity:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -209,7 +209,7 @@ paths:
     patch:
       operationId: updateAeAdministrationTenantUser
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:identity:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: subject_id, in: path, required: true, schema: {type: string}}
@@ -225,7 +225,7 @@ paths:
     patch:
       operationId: transitionAeAdministrationTenantUserLifecycle
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:identity:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: subject_id, in: path, required: true, schema: {type: string}}
@@ -241,7 +241,7 @@ paths:
     get:
       operationId: listAeAdministrationAccessEvents
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.audit:read"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:audit:read"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: subject_id, in: query, required: false, schema: {type: string}}
@@ -254,7 +254,7 @@ paths:
     get:
       operationId: getAeAdministrationAuthorizationSnapshot
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:read"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
@@ -265,7 +265,7 @@ paths:
     put:
       operationId: upsertAeAdministrationRole
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: role_id, in: path, required: true, schema: {type: string}}
@@ -281,7 +281,7 @@ paths:
     put:
       operationId: upsertAeAdministrationGroup
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: group_id, in: path, required: true, schema: {type: string}}
@@ -297,7 +297,7 @@ paths:
     put:
       operationId: upsertAeAdministrationGroupMember
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: group_id, in: path, required: true, schema: {type: string}}
@@ -314,7 +314,7 @@ paths:
     put:
       operationId: upsertAeAdministrationGroupRole
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:admin"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: group_id, in: path, required: true, schema: {type: string}}
@@ -331,7 +331,7 @@ paths:
     get:
       operationId: getAeAdministrationEffectiveAuthorization
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:read"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: subject_id, in: path, required: true, schema: {type: string}}
@@ -342,7 +342,7 @@ paths:
     get:
       operationId: listAeAdministrationAuthorizationEvents
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:authorization:read"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
@@ -353,7 +353,7 @@ paths:
     get:
       operationId: getAeAdministrationTenantObservability
       tags: [Administration]
-      x-nex-required-user-scopes: [workspace:use, "tenant.operations:observe"]
+      x-nex-required-user-scopes: [workspace:use, "tenant:operations:observe"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
       responses:

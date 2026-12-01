@@ -80,7 +80,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, platform.tenant:admin]
+      x-nex-required-scopes: [service:call, "platform:tenant:admin"]
       parameters:
         - $ref: "#/components/parameters/ActorTenantId"
         - $ref: "#/components/parameters/ActorSubjectId"
@@ -108,7 +108,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, platform.tenant:admin]
+      x-nex-required-scopes: [service:call, "platform:tenant:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/ActorTenantId"
@@ -139,7 +139,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      x-nex-required-scopes: [service:call, "tenant:identity:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/ActorTenantId"
@@ -169,7 +169,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      x-nex-required-scopes: [service:call, "tenant:identity:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/SubjectId"
@@ -200,7 +200,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      x-nex-required-scopes: [service:call, "tenant:identity:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/SubjectId"
@@ -232,7 +232,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.audit:read]
+      x-nex-required-scopes: [service:call, "tenant:audit:read"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/ActorTenantId"
@@ -469,7 +469,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:read]
+      x-nex-required-scopes: [service:call, "tenant:authorization:read"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/ActorTenantId"
@@ -496,7 +496,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:admin]
+      x-nex-required-scopes: [service:call, "tenant:authorization:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/RoleId"
@@ -527,7 +527,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:admin]
+      x-nex-required-scopes: [service:call, "tenant:authorization:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/GroupId"
@@ -558,7 +558,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:admin]
+      x-nex-required-scopes: [service:call, "tenant:authorization:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/GroupId"
@@ -590,7 +590,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:admin]
+      x-nex-required-scopes: [service:call, "tenant:authorization:admin"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/GroupId"
@@ -622,7 +622,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:read]
+      x-nex-required-scopes: [service:call, "tenant:authorization:read"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/SubjectId"
@@ -646,7 +646,7 @@ paths:
       tags: [Tenant Administration]
       security:
         - serviceBearer: []
-      x-nex-required-scopes: [service:call, tenant.authorization:read]
+      x-nex-required-scopes: [service:call, "tenant:authorization:read"]
       parameters:
         - $ref: "#/components/parameters/TenantId"
         - $ref: "#/components/parameters/ActorTenantId"
@@ -1567,6 +1567,10 @@ components:
         subject_id: {type: string, minLength: 1, maxLength: 128}
         display_name: {type: string, minLength: 1, maxLength: 120}
         credential_bootstrap_ref: {type: string, minLength: 1, maxLength: 128}
+        authority_profile:
+          type: string
+          enum: [ORDINARY_USER, BUSINESS_APPROVER, ACCOUNTING_APPROVER, TENANT_OPERATOR, TENANT_ADMIN]
+          default: ORDINARY_USER
         metadata: {type: object}
     TenantUserUpdateRequest:
       type: object

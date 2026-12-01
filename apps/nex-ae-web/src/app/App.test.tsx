@@ -95,7 +95,7 @@ describe("modern application foundation", () => {
   it("admits administration navigation from server-issued scopes", async () => {
     const tenantAdmin = {
       ...memberSession,
-      scopes: ["workspace:use", "tenant.identity:admin"],
+      scopes: ["workspace:use", "tenant:identity:admin"],
     };
     window.history.pushState({}, "", "/workspace");
     render(<App initialSession={tenantAdmin} />);
@@ -206,7 +206,6 @@ describe("modern application foundation", () => {
       tenant_id: "VO00",
       employee_id: "EMP-1001",
       password: "Nuri1004!",
-      requested_scopes: ["workspace:use"],
       ttl_seconds: 3600,
     });
   });

@@ -88,7 +88,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
@@ -106,7 +106,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
@@ -3412,7 +3412,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
@@ -3432,7 +3432,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: TENANT_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [tenant.operations:observe]
+      x-nex-human-required-scopes: [tenant:operations:observe]
       x-nex-tenant-binding-required: true
       x-nex-legacy-admin-observe-compatible: true
       parameters:
@@ -3454,7 +3454,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
@@ -3473,7 +3473,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       parameters:
         - $ref: "#/components/parameters/serviceId"
@@ -3506,7 +3506,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-human-required-scopes: [platform:operations:observe]
       x-nex-legacy-admin-observe-compatible: true
       parameters:
         - name: alert_id
@@ -3542,7 +3542,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_CONTROL
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:control]
+      x-nex-human-required-scopes: [platform:operations:control]
       x-nex-legacy-admin-observe-compatible: false
       parameters:
         - $ref: "#/components/parameters/platformAlertId"
@@ -3573,7 +3573,7 @@ paths:
         - serviceBearer: []
       x-nex-authority-class: PLATFORM_OPERATIONS_CONTROL
       x-nex-service-required-scopes: [service:call]
-      x-nex-human-required-scopes: [platform.operations:control]
+      x-nex-human-required-scopes: [platform:operations:control]
       x-nex-legacy-admin-observe-compatible: false
       parameters:
         - $ref: "#/components/parameters/platformAlertId"

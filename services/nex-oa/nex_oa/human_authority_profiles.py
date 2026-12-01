@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from nex_oa.administrative_authority_contract import ADMINISTRATIVE_SCOPES
+from nex_oa.memberships import DEFAULT_MEMBERSHIP_ROLES, DEFAULT_MEMBERSHIP_SCOPES
+
+OA_AUTHORITY_PROFILE_ORDINARY_USER = "ORDINARY_USER"
+OA_AUTHORITY_PROFILE_TENANT_OPERATOR = "TENANT_OPERATOR"
+OA_AUTHORITY_PROFILE_BUSINESS_APPROVER = "BUSINESS_APPROVER"
+OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER = "ACCOUNTING_APPROVER"
+OA_AUTHORITY_PROFILE_TENANT_ADMIN = "TENANT_ADMIN"
+
+
+@dataclass(frozen=True)
+class OaHumanAuthorityProfile:
+    code: str
+    roles: tuple[str, ...]
+    scopes: tuple[str, ...]
+
+
+def _merged(*values: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(item for group in values for item in group))
+
+
+_TENANT_SCOPES = tuple(
+    item.scope for item in ADMINISTRATIVE_SCOPES if item.domain == "TENANT"
+)
+_TENANT_OPERATOR_SCOPES = tuple(
+    item.scope
+    for item in ADMINISTRATIVE_SCOPES
+    if item.domain == "TENANT" and item.authority_kind == "OBSERVE"
+)
+
+OA_HUMAN_AUTHORITY_PROFILES = {
+    OA_AUTHORITY_PROFILE_ORDINARY_USER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_ORDINARY_USER,
+        DEFAULT_MEMBERSHIP_ROLES,
+        DEFAULT_MEMBERSHIP_SCOPES,
+    ),
+    OA_AUTHORITY_PROFILE_TENANT_OPERATOR: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_TENANT_OPERATOR,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("tenant_operator",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, _TENANT_OPERATOR_SCOPES),
+    ),
+    OA_AUTHORITY_PROFILE_BUSINESS_APPROVER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_BUSINESS_APPROVER,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("business_approver",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("approval:read", "approval:decide")),
+    ),
+    OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("finance_approver",)),
+        _merged(
+            DEFAULT_MEMBERSHIP_SCOPES,
+            (
+                "approval:read",
+                "approval:decide",
+                "finance:journal:approve",
+                "finance:cost-allocation-plan:approve",
+                "finance:allocation:execute",
+            ),
+        ),
+    ),
+    OA_AUTHORITY_PROFILE_TENANT_ADMIN: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_TENANT_ADMIN,
+        ("tenant_admin",),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, _TENANT_SCOPES),
+    ),
+}
+
+
+def resolve_human_authority_profile(value: object) -> OaHumanAuthorityProfile:
+    code = str(value or OA_AUTHORITY_PROFILE_ORDINARY_USER).strip().upper()
+    try:
+        return OA_HUMAN_AUTHORITY_PROFILES[code]
+    except KeyError as exc:
+        raise ValueError(f"unsupported OA human authority profile: {code}") from exc

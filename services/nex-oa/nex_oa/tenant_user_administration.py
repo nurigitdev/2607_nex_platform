@@ -17,23 +17,28 @@ from nex_runtime import (
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 from nex_oa.auth_events import OaAuthEventError, OaAuthEventRepository
+from nex_oa.authorization_resolver import canonical_human_scope
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
 from nex_oa.credentials import InMemoryOaCredentialRegistry
+from nex_oa.human_authority_profiles import (
+    OA_AUTHORITY_PROFILE_TENANT_ADMIN,
+    resolve_human_authority_profile,
+)
 from nex_oa.memberships import (
-    DEFAULT_MEMBERSHIP_ROLES,
-    DEFAULT_MEMBERSHIP_SCOPES,
     InMemoryOaTenantMembershipRegistry,
 )
 from nex_oa.service_auth import (
     authenticated_oa_service_claims,
-    authorize_oa_service_request,
+    authorize_oa_admin_service_request,
 )
 from nex_oa.sessions import InMemoryOaSessionRegistry, build_revoked_session_record
 from nex_oa.subjects import InMemoryOaSubjectRegistry, normalize_registry_id
 
 OA_TENANT_USER_ADMIN_SCHEMA_VERSION = "oa_tenant_user_administration.v1"
-OA_TENANT_IDENTITY_ADMIN_SCOPE = "tenant.identity:admin"
-OA_TENANT_AUDIT_READ_SCOPE = "tenant.audit:read"
+OA_TENANT_IDENTITY_ADMIN_SCOPE = "tenant:identity:admin"
+OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE = "tenant.identity:admin"
+OA_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
+OA_TENANT_AUDIT_READ_SERVICE_SCOPE = "tenant.audit:read"
 OA_TENANT_ADMIN_GROUP_ID = "tenant-admins"
 USER_LIFECYCLE_STATES = frozenset({"ACTIVE", "SUSPENDED"})
 
@@ -84,7 +89,8 @@ class InMemoryOaTenantUserAdministrationRepository:
         if snapshot is None:
             return False
         membership = snapshot["membership"]
-        return membership["status"] == "ACTIVE" and scope in membership["scopes"]
+        granted = {canonical_human_scope(str(item)) for item in membership["scopes"]}
+        return membership["status"] == "ACTIVE" and scope in granted
 
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -112,17 +118,36 @@ class InMemoryOaTenantUserAdministrationRepository:
                 "metadata": command["metadata"],
             }
         )
+        profile = resolve_human_authority_profile(command["authority_profile"])
         membership = self.membership_registry.ensure_membership(
             {
                 "tenant_id": tenant_id,
                 "subject_id": subject_id,
-                "roles": list(DEFAULT_MEMBERSHIP_ROLES),
-                "scopes": list(DEFAULT_MEMBERSHIP_SCOPES),
+                "roles": list(profile.roles),
+                "scopes": list(profile.scopes),
                 "metadata": {
                     "credential_bootstrap_ref": command["credential_bootstrap_ref"]
                 },
             }
         )
+        if profile.code == OA_AUTHORITY_PROFILE_TENANT_ADMIN:
+            self.authorization_repository.upsert_group_member(
+                {
+                    "tenant_id": tenant_id,
+                    "group_id": OA_TENANT_ADMIN_GROUP_ID,
+                    "subject_id": subject_id,
+                    "status": "ACTIVE",
+                    "metadata": {"authority_profile": profile.code},
+                },
+                context={
+                    "command_id": f"{command['command_id']}:tenant-admin-group",
+                    "actor_ref": str(context.get("actor_subject_id") or "system"),
+                    "request_id": str(
+                        context.get("request_id") or command["command_id"]
+                    ),
+                    "trace_id": str(context.get("trace_id") or command["command_id"]),
+                },
+            )
         result = _user_result(
             command,
             operation="USER_CREATE",
@@ -372,11 +397,22 @@ def build_user_create_command(
         "display_name",
         "credential_bootstrap_ref",
         "metadata",
+        "authority_profile",
     }
-    _fields(payload, allowed, required=allowed - {"metadata"})
+    _fields(
+        payload,
+        allowed,
+        required=allowed - {"metadata", "authority_profile"},
+    )
     metadata = payload.get("metadata", {})
     if not isinstance(metadata, Mapping):
         raise _invalid("metadata must be an object")
+    try:
+        authority_profile = resolve_human_authority_profile(
+            payload.get("authority_profile")
+        ).code
+    except ValueError as exc:
+        raise _invalid(str(exc)) from exc
     return _hash(
         {
             "command_type": "USER_CREATE",
@@ -390,6 +426,7 @@ def build_user_create_command(
                 payload["credential_bootstrap_ref"], "credential_bootstrap_ref"
             ),
             "metadata": deepcopy(dict(metadata)),
+            "authority_profile": authority_profile,
         }
     )
 
@@ -472,7 +509,7 @@ def register_tenant_user_administration_routes(
         return _route(
             request,
             authorization,
-            OA_TENANT_IDENTITY_ADMIN_SCOPE,
+            OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
             lambda: service.create_user(
                 tenant_id=tenant_id,
                 payload=payload,
@@ -500,7 +537,7 @@ def register_tenant_user_administration_routes(
         return _route(
             request,
             authorization,
-            OA_TENANT_IDENTITY_ADMIN_SCOPE,
+            OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
             lambda: service.update_user(
                 tenant_id=tenant_id,
                 subject_id=subject_id,
@@ -529,7 +566,7 @@ def register_tenant_user_administration_routes(
         return _route(
             request,
             authorization,
-            OA_TENANT_IDENTITY_ADMIN_SCOPE,
+            OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
             lambda: service.transition_user(
                 tenant_id=tenant_id,
                 subject_id=subject_id,
@@ -558,7 +595,7 @@ def register_tenant_user_administration_routes(
         return _route(
             request,
             authorization,
-            OA_TENANT_AUDIT_READ_SCOPE,
+            OA_TENANT_AUDIT_READ_SERVICE_SCOPE,
             lambda: service.list_access_events(
                 tenant_id=tenant_id,
                 subject_id=subject_id,
@@ -599,7 +636,7 @@ def _route(
 def _authorize(
     request: Request, authorization: str | None, required_scope: str
 ) -> JSONResponse | None:
-    required_scopes = (DEFAULT_SERVICE_SCOPE, required_scope)
+    required_scopes = (DEFAULT_SERVICE_SCOPE,)
     if getattr(request.app.state, "service_token_admission", None) is None:
         result = validate_authorization_header(
             authorization,
@@ -612,17 +649,22 @@ def _authorize(
                 request,
                 status_code=status,
                 error_code=result.error_code or "SERVICE_CLAIM_INVALID",
-                title="Authorization failed"
-                if status == 403
-                else "Authentication failed",
+                title=(
+                    "Authorization failed" if status == 403 else "Authentication failed"
+                ),
                 detail=result.detail
                 or "Tenant administration service claim is invalid",
                 type_uri="https://nex-platform.local/problems/tenant-user-authorization",
             )
-    return authorize_oa_service_request(
+    canonical_scope = {
+        OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE: OA_TENANT_IDENTITY_ADMIN_SCOPE,
+        OA_TENANT_AUDIT_READ_SERVICE_SCOPE: OA_TENANT_AUDIT_READ_SCOPE,
+    }.get(required_scope, required_scope)
+    return authorize_oa_admin_service_request(
         request,
         authorization,
-        required_scopes=required_scopes,
+        required_scope=canonical_scope,
+        compatibility_scope=required_scope,
         route_class="ADMIN",
     )
 

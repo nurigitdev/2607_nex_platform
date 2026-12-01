@@ -530,18 +530,20 @@ def normalize_credential_login_request(payload: Mapping[str, Any]) -> dict[str, 
             error_code="ae.auth_session_login_password_missing",
             detail="OA login request requires password.",
         )
-    requested_scopes = _string_list(
-        payload.get("requested_scopes", payload.get("scopes")),
-        default=(DEFAULT_USER_SCOPE,),
-    )
-    return {
+    normalized = {
         "tenant_id": tenant_id,
         "employee_id": employee_id,
         "password": password,
-        "requested_scopes": requested_scopes,
-        "scopes": requested_scopes,
         "ttl_seconds": _ttl_seconds(payload.get("ttl_seconds")),
     }
+    if "requested_scopes" in payload or "scopes" in payload:
+        requested_scopes = _string_list(
+            payload.get("requested_scopes", payload.get("scopes")),
+            default=(),
+        )
+        normalized["requested_scopes"] = requested_scopes
+        normalized["scopes"] = requested_scopes
+    return normalized
 
 
 def normalize_auth_session_mode(value: str | None) -> str:

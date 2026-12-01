@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from nex_oa.auth_events import OaAuthEventRepository
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
+from nex_oa.authorization_resolver import canonical_human_scope
 from nex_oa.credentials import InMemoryOaCredentialRegistry
-from nex_oa.memberships import (
-    DEFAULT_MEMBERSHIP_ROLES,
-    DEFAULT_MEMBERSHIP_SCOPES,
-    InMemoryOaTenantMembershipRegistry,
+from nex_oa.human_authority_profiles import (
+    OA_AUTHORITY_PROFILE_TENANT_ADMIN,
+    resolve_human_authority_profile,
 )
+from nex_oa.memberships import InMemoryOaTenantMembershipRegistry
 from nex_oa.sessions import InMemoryOaSessionRegistry
 from nex_oa.subjects import InMemoryOaSubjectRegistry, normalize_registry_id
 from nex_oa.tenant_user_administration import (
@@ -45,15 +46,13 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             with self._session_factory() as session:
                 row = (
                     session.execute(
-                        text(
-                            """
+                        text("""
                             SELECT status, scopes
                             FROM oa_tenant_memberships
                             WHERE tenant_id = :tenant_id
                               AND subject_ref_type = 'oa.user'
                               AND subject_id = :subject_id
-                            """
-                        ),
+                            """),
                         {"tenant_id": tenant, "subject_id": subject},
                     )
                     .mappings()
@@ -62,7 +61,11 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                 return bool(
                     row is not None
                     and row["status"] == "ACTIVE"
-                    and scope in _json_value(row["scopes"], [])
+                    and scope
+                    in {
+                        canonical_human_scope(str(item))
+                        for item in _json_value(row["scopes"], [])
+                    }
                 )
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
@@ -122,14 +125,12 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         tenant_id = str(command["tenant_id"])
         subject_id = str(command["subject_id"])
         tenant = session.execute(
-            text(
-                """
+            text("""
                     SELECT tenant_id
                     FROM oa_tenants
                     WHERE tenant_id = :tenant_id
                       AND COALESCE(lifecycle_state, status) = 'ACTIVE'
-                    """
-            ),
+                    """),
             {"tenant_id": tenant_id},
         ).first()
         if tenant is None:
@@ -138,9 +139,9 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             raise _conflict("Tenant user already exists")
         now = _utc_now()
         metadata = _json_param(session, command["metadata"])
+        profile = resolve_human_authority_profile(command["authority_profile"])
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_subjects (
                     tenant_id, subject_ref_type, subject_id, display_name,
                     status, revision, metadata, created_at, updated_at
@@ -148,8 +149,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                     :tenant_id, 'oa.user', :subject_id, :display_name,
                     'ACTIVE', 1, :metadata, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "subject_id": subject_id,
@@ -159,8 +159,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             },
         )
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_tenant_memberships (
                     tenant_id, subject_ref_type, subject_id, status, revision,
                     roles, scopes, metadata, created_at, updated_at
@@ -168,13 +167,12 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                     :tenant_id, 'oa.user', :subject_id, 'ACTIVE', 1,
                     :roles, :scopes, :metadata, :now, :now
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "subject_id": subject_id,
-                "roles": _json_param(session, list(DEFAULT_MEMBERSHIP_ROLES)),
-                "scopes": _json_param(session, list(DEFAULT_MEMBERSHIP_SCOPES)),
+                "roles": _json_param(session, list(profile.roles)),
+                "scopes": _json_param(session, list(profile.scopes)),
                 "metadata": _json_param(
                     session,
                     {"credential_bootstrap_ref": command["credential_bootstrap_ref"]},
@@ -182,6 +180,28 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                 "now": now,
             },
         )
+        if profile.code == OA_AUTHORITY_PROFILE_TENANT_ADMIN:
+            session.execute(
+                text("""
+                    INSERT INTO oa_group_members (
+                        tenant_id, group_id, subject_ref_type, subject_id,
+                        status, revision, created_at, updated_at
+                    ) VALUES (
+                        :tenant_id, :group_id, 'oa.user', :subject_id,
+                        'ACTIVE', 1, :now, :now
+                    )
+                    ON CONFLICT (tenant_id, group_id, subject_id) DO UPDATE
+                    SET status = 'ACTIVE',
+                        revision = oa_group_members.revision + 1,
+                        updated_at = EXCLUDED.updated_at
+                    """),
+                {
+                    "tenant_id": tenant_id,
+                    "group_id": OA_TENANT_ADMIN_GROUP_ID,
+                    "subject_id": subject_id,
+                    "now": now,
+                },
+            )
         user = self._select_user(session, tenant_id, subject_id)
         assert user is not None
         result = _user_result(
@@ -234,8 +254,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             "now": _utc_now(),
         }
         updated = session.execute(
-            text(
-                """
+            text("""
                 UPDATE oa_subjects
                 SET display_name = :display_name,
                     metadata = :metadata,
@@ -245,8 +264,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                   AND subject_ref_type = 'oa.user'
                   AND subject_id = :subject_id
                   AND revision = :expected_revision
-                """
-            ),
+                """),
             values,
         )
         if updated.rowcount != 1:
@@ -308,14 +326,12 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         status = "ACTIVE" if target == "ACTIVE" else "DISABLED"
         now = _utc_now()
         subject_update = session.execute(
-            text(
-                """
+            text("""
                 UPDATE oa_subjects
                 SET status = :status, revision = :next_revision, updated_at = :now
                 WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                   AND subject_id = :subject_id AND revision = :expected_revision
-                """
-            ),
+                """),
             {
                 "status": status,
                 "next_revision": subject_revision + 1,
@@ -326,14 +342,12 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             },
         )
         membership_update = session.execute(
-            text(
-                """
+            text("""
                 UPDATE oa_tenant_memberships
                 SET status = :status, revision = :next_revision, updated_at = :now
                 WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                   AND subject_id = :subject_id AND revision = :expected_revision
-                """
-            ),
+                """),
             {
                 "status": status,
                 "next_revision": membership_revision + 1,
@@ -349,37 +363,31 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         disabled_groups = 0
         if target == "SUSPENDED":
             session.execute(
-                text(
-                    """
+                text("""
                     UPDATE oa_local_credentials
                     SET status = 'DISABLED', updated_at = :now
                     WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                       AND subject_id = :subject_id AND status <> 'DISABLED'
-                    """
-                ),
+                    """),
                 {"tenant_id": tenant_id, "subject_id": subject_id, "now": now},
             )
             revoked_result = session.execute(
-                text(
-                    """
+                text("""
                     UPDATE oa_user_sessions
                     SET status = 'REVOKED', revoked_at = :now, updated_at = :now
                     WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                       AND subject_id = :subject_id AND status = 'ACTIVE'
-                    """
-                ),
+                    """),
                 {"tenant_id": tenant_id, "subject_id": subject_id, "now": now},
             )
             revoked = int(revoked_result.rowcount or 0)
             group_result = session.execute(
-                text(
-                    """
+                text("""
                     UPDATE oa_group_members
                     SET status = 'DISABLED', revision = revision + 1, updated_at = :now
                     WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                       AND subject_id = :subject_id AND status = 'ACTIVE'
-                    """
-                ),
+                    """),
                 {"tenant_id": tenant_id, "subject_id": subject_id, "now": now},
             )
             disabled_groups = int(group_result.rowcount or 0)
@@ -391,14 +399,12 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             )
         else:
             session.execute(
-                text(
-                    """
+                text("""
                     UPDATE oa_local_credentials
                     SET status = 'PASSWORD_RESET_REQUIRED', updated_at = :now
                     WHERE tenant_id = :tenant_id AND subject_ref_type = 'oa.user'
                       AND subject_id = :subject_id AND status = 'DISABLED'
-                    """
-                ),
+                    """),
                 {"tenant_id": tenant_id, "subject_id": subject_id, "now": now},
             )
         user = self._select_user(session, tenant_id, subject_id)
@@ -427,8 +433,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
     ) -> dict[str, Any] | None:
         row = (
             session.execute(
-                text(
-                    """
+                text("""
                     SELECT s.tenant_id, s.subject_id, s.display_name,
                            s.status AS subject_status,
                            s.revision AS subject_revision,
@@ -444,8 +449,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                     WHERE s.tenant_id = :tenant_id
                       AND s.subject_ref_type = 'oa.user'
                       AND s.subject_id = :subject_id
-                    """
-                ),
+                    """),
                 {"tenant_id": tenant_id, "subject_id": subject_id},
             )
             .mappings()
@@ -461,13 +465,11 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
 
     def _is_last_admin(self, session: Session, tenant_id: str, subject_id: str) -> bool:
         target = session.execute(
-            text(
-                """
+            text("""
                 SELECT 1 FROM oa_group_members
                 WHERE tenant_id = :tenant_id AND group_id = :group_id
                   AND subject_id = :subject_id AND status = 'ACTIVE'
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "group_id": OA_TENANT_ADMIN_GROUP_ID,
@@ -477,13 +479,11 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         if target is None:
             return False
         count = session.execute(
-            text(
-                """
+            text("""
                 SELECT COUNT(*) FROM oa_group_members
                 WHERE tenant_id = :tenant_id AND group_id = :group_id
                   AND status = 'ACTIVE'
-                """
-            ),
+                """),
             {"tenant_id": tenant_id, "group_id": OA_TENANT_ADMIN_GROUP_ID},
         ).scalar_one()
         return int(count) <= 1
@@ -493,12 +493,10 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
     ) -> dict[str, Any] | None:
         row = (
             session.execute(
-                text(
-                    """
+                text("""
                     SELECT payload_hash, details FROM oa_admin_event
                     WHERE command_id = :command_id
-                    """
-                ),
+                    """),
                 {"command_id": command["command_id"]},
             )
             .mappings()
@@ -526,8 +524,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         result: Mapping[str, Any],
     ) -> None:
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_admin_event (
                     event_id, event_schema_version, event_type, command_id,
                     target_tenant_id, target_subject_id,
@@ -539,8 +536,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                     :previous_revision, :next_revision, :actor_ref,
                     :request_id, :trace_id, :payload_hash, :details, :occurred_at
                 )
-                """
-            ),
+                """),
             {
                 "event_id": _stable_id("admin-event", command["command_id"]),
                 "event_type": event_type,
@@ -563,8 +559,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
     def _insert_auth_event(self, session: Session, event: Mapping[str, Any]) -> None:
         now = _utc_now()
         session.execute(
-            text(
-                """
+            text("""
                 INSERT INTO oa_auth_events (
                     event_id, event_schema_version, event_type, outcome,
                     tenant_id, subject_id, credential_id, actor_ref,
@@ -574,8 +569,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                     :tenant_id, :subject_id, NULL, :actor_ref,
                     :request_id, :trace_id, :details, :occurred_at, :created_at
                 )
-                """
-            ),
+                """),
             {
                 **event,
                 "event_id": _stable_id("auth-event", event["request_id"]),

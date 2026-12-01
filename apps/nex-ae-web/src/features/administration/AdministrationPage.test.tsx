@@ -48,6 +48,10 @@ describe("role-aware administration pages", () => {
     await user.type(screen.getByLabelText(/Credential Bootstrap Ref/), "credential:EMP-2");
     await user.click(screen.getByRole("button", { name: "사용자 추가" }));
     await waitFor(() => expect(source.createUser).toHaveBeenCalled());
+    expect(source.createUser).toHaveBeenCalledWith(
+      "VO00",
+      expect.objectContaining({ authority_profile: "ORDINARY_USER" }),
+    );
     expect(screen.getByText(/물리 삭제가 아니라 접근 정지/)).toBeInTheDocument();
   });
 
@@ -59,5 +63,23 @@ describe("role-aware administration pages", () => {
     const denied = client({ getCapabilities: vi.fn(async () => ({ tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false, tenantIdentityAdmin: true, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
     rerender(<PlatformAdministrationPage client={denied} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("접근할 권한이 없습니다");
+  });
+
+  it("submits the first Tenant administrator bootstrap reference", async () => {
+    const source = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: true, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    const user = userEvent.setup();
+    render(<PlatformAdministrationPage client={source} />);
+    await screen.findByRole("heading", { name: "Platform 관리" });
+    await user.type(screen.getAllByLabelText(/^Tenant ID/)[0], "VO8M");
+    await user.type(screen.getByLabelText(/^Tenant 이름/), "Protected Tenant");
+    await user.type(screen.getByLabelText(/^최초 관리자 사번/), "TENANT-ADMIN");
+    await user.type(screen.getByLabelText(/^최초 관리자 이름/), "Tenant Administrator");
+    await user.type(screen.getByLabelText(/^최초 관리자 Credential Bootstrap Ref/), "oa.invitation:w80-ca00m9");
+    await user.click(screen.getByRole("button", { name: "Tenant 생성" }));
+    await waitFor(() => expect(source.provisionTenant).toHaveBeenCalled());
+    expect(source.provisionTenant).toHaveBeenCalledWith(expect.objectContaining({
+      tenant_id: "VO8M",
+      credential_bootstrap_ref: "oa.invitation:w80-ca00m9",
+    }));
   });
 });

@@ -20,39 +20,37 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 from nex_oa.administrative_authority_contract import ADMINISTRATIVE_SCOPES
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
+from nex_oa.authorization_resolver import canonical_human_scope
+from nex_oa.human_authority_profiles import (
+    OA_AUTHORITY_PROFILE_TENANT_ADMIN,
+    resolve_human_authority_profile,
+)
 from nex_oa.memberships import InMemoryOaTenantMembershipRegistry
 from nex_oa.service_auth import (
     authenticated_oa_service_claims,
-    authorize_oa_service_request,
+    authorize_oa_admin_service_request,
 )
+from nex_oa.sessions import InMemoryOaSessionRegistry, build_revoked_session_record
 from nex_oa.subjects import InMemoryOaSubjectRegistry, normalize_registry_id
-
-
-def _runtime_scope(semantic_scope: str) -> str:
-    domain, resource, action = semantic_scope.split(":", 2)
-    return f"{domain}.{resource}:{action}"
-
 
 OA_TENANT_ADMINISTRATION_SCHEMA_VERSION = "oa_tenant_administration.v1"
 OA_TENANT_LIFECYCLE_STATES = frozenset(
     {"PROVISIONING", "ACTIVE", "SUSPENDED", "RETIRED"}
 )
-OA_PLATFORM_TENANT_ADMIN_SEMANTIC_SCOPE = "platform:tenant:admin"
-OA_PLATFORM_TENANT_ADMIN_SCOPE = "platform.tenant:admin"
+OA_PLATFORM_TENANT_ADMIN_SCOPE = "platform:tenant:admin"
+OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE = "platform.tenant:admin"
 OA_PLATFORM_BOOTSTRAP_SCOPE = "identity:bootstrap:write"
 OA_TENANT_ADMIN_ROLE_ID = "tenant-admin"
 OA_TENANT_ADMIN_GROUP_ID = "tenant-admins"
 OA_TENANT_ADMIN_ROLE = "tenant_admin"
+_TENANT_ADMIN_PROFILE = resolve_human_authority_profile(
+    OA_AUTHORITY_PROFILE_TENANT_ADMIN
+)
+OA_TENANT_ADMIN_ROLES = _TENANT_ADMIN_PROFILE.roles
 OA_PLATFORM_SCOPES = tuple(
-    _runtime_scope(item.scope)
-    for item in ADMINISTRATIVE_SCOPES
-    if item.domain == "PLATFORM"
+    item.scope for item in ADMINISTRATIVE_SCOPES if item.domain == "PLATFORM"
 )
-OA_TENANT_ADMIN_SCOPES = tuple(
-    _runtime_scope(item.scope)
-    for item in ADMINISTRATIVE_SCOPES
-    if item.domain == "TENANT"
-)
+OA_TENANT_ADMIN_SCOPES = _TENANT_ADMIN_PROFILE.scopes
 _TENANT_TRANSITIONS = {
     "ACTIVE": frozenset({"SUSPENDED", "RETIRED"}),
     "SUSPENDED": frozenset({"ACTIVE", "RETIRED"}),
@@ -78,6 +76,10 @@ class OaTenantAdministrationRepository(Protocol):
         self, *, subject_tenant_id: str, subject_id: str, scope: str
     ) -> bool: ...
 
+    def list_active_platform_grants(
+        self, *, subject_tenant_id: str, subject_id: str
+    ) -> tuple[dict[str, Any], ...]: ...
+
     def grant_platform_admin(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]: ...
@@ -102,6 +104,7 @@ class InMemoryOaTenantAdministrationRepository:
         default_factory=dict
     )
     events_by_command: dict[str, dict[str, Any]] = field(default_factory=dict)
+    session_registry: InMemoryOaSessionRegistry | None = None
 
     def count_active_platform_admins(self) -> int:
         return len(
@@ -116,8 +119,21 @@ class InMemoryOaTenantAdministrationRepository:
     def has_active_platform_scope(
         self, *, subject_tenant_id: str, subject_id: str, scope: str
     ) -> bool:
-        record = self.platform_grants.get((subject_tenant_id, subject_id, scope))
+        record = self.platform_grants.get(
+            (subject_tenant_id, subject_id, canonical_human_scope(scope))
+        )
         return record is not None and record["status"] == "ACTIVE"
+
+    def list_active_platform_grants(
+        self, *, subject_tenant_id: str, subject_id: str
+    ) -> tuple[dict[str, Any], ...]:
+        return tuple(
+            deepcopy(item)
+            for item in self.platform_grants.values()
+            if item["subject_tenant_id"] == subject_tenant_id
+            and item["subject_id"] == subject_id
+            and item["status"] == "ACTIVE"
+        )
 
     def grant_platform_admin(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -159,7 +175,9 @@ class InMemoryOaTenantAdministrationRepository:
                 }
                 self.platform_grants[key] = deepcopy(record)
             grants.append(deepcopy(record))
+        revoked_session_count = self._revoke_subject_sessions(tenant_id, subject_id)
         result = _platform_grant_result(command, grants)
+        result["revoked_session_count"] = revoked_session_count
         self._record_event(
             command,
             context=context,
@@ -171,6 +189,23 @@ class InMemoryOaTenantAdministrationRepository:
             result=result,
         )
         return result
+
+    def _revoke_subject_sessions(self, tenant_id: str, subject_id: str) -> int:
+        if self.session_registry is None:
+            return 0
+        revoked = 0
+        for session_id, record in tuple(self.session_registry.sessions.items()):
+            tenant_ref = record.get("tenant_ref") or {}
+            subject_ref = record.get("subject_ref") or {}
+            if (
+                record.get("status") == "ACTIVE"
+                and tenant_ref.get("id") == tenant_id
+                and subject_ref.get("id") == subject_id
+            ):
+                updated, _, _ = build_revoked_session_record(record)
+                self.session_registry.sessions[session_id] = deepcopy(updated)
+                revoked += 1
+        return revoked
 
     def provision_tenant(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -194,7 +229,7 @@ class InMemoryOaTenantAdministrationRepository:
         membership = self.membership_registry.ensure_membership(
             {
                 **subject_payload,
-                "roles": [OA_TENANT_ADMIN_ROLE],
+                "roles": list(OA_TENANT_ADMIN_ROLES),
                 "scopes": list(OA_TENANT_ADMIN_SCOPES),
                 "membership_status": "ACTIVE",
             }
@@ -552,7 +587,9 @@ def register_tenant_administration_routes(
         ),
     ):
         auth = _authorize_admin_route(
-            request, authorization, required_scope=OA_PLATFORM_TENANT_ADMIN_SCOPE
+            request,
+            authorization,
+            required_scope=OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE,
         )
         if auth is not None:
             return auth
@@ -582,7 +619,9 @@ def register_tenant_administration_routes(
         ),
     ):
         auth = _authorize_admin_route(
-            request, authorization, required_scope=OA_PLATFORM_TENANT_ADMIN_SCOPE
+            request,
+            authorization,
+            required_scope=OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE,
         )
         if auth is not None:
             return auth
@@ -603,7 +642,7 @@ def register_tenant_administration_routes(
 def _authorize_admin_route(
     request: Request, authorization: str | None, *, required_scope: str
 ) -> JSONResponse | None:
-    required_scopes = (DEFAULT_SERVICE_SCOPE, required_scope)
+    required_scopes = (DEFAULT_SERVICE_SCOPE,)
     if getattr(request.app.state, "service_token_admission", None) is None:
         result = validate_authorization_header(
             authorization,
@@ -616,17 +655,30 @@ def _authorize_admin_route(
                 request,
                 status_code=status_code,
                 error_code=result.error_code or "SERVICE_CLAIM_INVALID",
-                title="Authorization failed"
-                if status_code == 403
-                else "Authentication failed",
+                title=(
+                    "Authorization failed"
+                    if status_code == 403
+                    else "Authentication failed"
+                ),
                 detail=result.detail
                 or "OA administration requires a valid service claim",
                 type_uri="https://nex-platform.local/problems/tenant-administration-authorization",
             )
-    return authorize_oa_service_request(
+    compatibility_scope = (
+        OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE
+        if required_scope == OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE
+        else None
+    )
+    canonical_scope = (
+        OA_PLATFORM_TENANT_ADMIN_SCOPE
+        if required_scope == OA_PLATFORM_TENANT_ADMIN_SERVICE_SCOPE
+        else required_scope
+    )
+    return authorize_oa_admin_service_request(
         request,
         authorization,
-        required_scopes=required_scopes,
+        required_scope=canonical_scope,
+        compatibility_scope=compatibility_scope,
         route_class="ADMIN",
     )
 

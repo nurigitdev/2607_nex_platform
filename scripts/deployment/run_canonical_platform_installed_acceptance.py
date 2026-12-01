@@ -69,6 +69,7 @@ from nex_runtime.current_platform_installation import (
     admit_current_platform_installation,
 )
 from nex_runtime.demo_database import (
+    ResolvedDemoDatabaseTarget,
     current_platform_database_admission_public_projection,
     inspect_demo_database_targets,
     resolve_current_platform_database_targets,
@@ -219,6 +220,8 @@ def execute_canonical_platform_acceptance(
     post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
     finalization_hook: Callable[..., Mapping[str, Any]] | None = None,
     worker_inventory: Mapping[str, tuple[str, str, str]] = CURRENT_JOURNEY_WORKERS,
+    database_targets: Sequence[ResolvedDemoDatabaseTarget] | None = None,
+    database_profile: str = "dev",
 ) -> dict[str, Any]:
     admitted_restart_services = tuple(dict.fromkeys(restart_services))
     if not admitted_restart_services:
@@ -230,7 +233,11 @@ def execute_canonical_platform_acceptance(
     image_environment = _image_environment_from_installed_runtime_reports(
         image_report, ae_image_report
     )
-    targets = resolve_current_platform_database_targets(env)
+    targets = tuple(database_targets or resolve_current_platform_database_targets(env))
+    if not targets:
+        raise CanonicalPlatformInstalledAcceptanceError(
+            "installed acceptance database targets are required"
+        )
     inspections = inspect_demo_database_targets(
         targets,
         database_root=root / "database",
@@ -239,9 +246,10 @@ def execute_canonical_platform_acceptance(
     database_admission = current_platform_database_admission_public_projection(
         inspections
     )
+    database_admission = {**database_admission, "profile": database_profile}
     if database_admission["migration_current_count"] != len(targets):
         raise CanonicalPlatformInstalledAcceptanceError(
-            "all eight current Platform dev databases must be migration-current"
+            "all installed Platform databases must be migration-current"
         )
     urls = {item.target.service_id: item.database_url for item in targets}
     queue_counts = _pending_domain_counts(urls)

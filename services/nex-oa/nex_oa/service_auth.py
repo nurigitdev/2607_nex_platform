@@ -15,6 +15,7 @@ from nex_runtime import (
     ServiceTokenAdmissionRuntime,
     SignedServiceTokenVerifier,
     admit_service_token_from_request,
+    problem_response,
 )
 
 from nex_oa.signing_key_service import OaSigningKeyService
@@ -93,9 +94,7 @@ def build_oa_local_service_token_admission(
 
 
 def _p8_demo_profile_enabled(environ: Mapping[str, str]) -> bool:
-    requested = str(
-        environ.get("NEX_P8_DEMO_SERVICE_TOKEN_PROFILE") or ""
-    ).strip()
+    requested = str(environ.get("NEX_P8_DEMO_SERVICE_TOKEN_PROFILE") or "").strip()
     if not requested:
         return False
     if requested != "STARTUP_24H":
@@ -109,9 +108,7 @@ def _p8_demo_profile_enabled(environ: Mapping[str, str]) -> bool:
 
 
 def _startup_profile_enabled(environ: Mapping[str, str]) -> bool:
-    requested = str(
-        environ.get("NEX_SERVICE_TOKEN_BOOTSTRAP_PROFILE") or ""
-    ).strip()
+    requested = str(environ.get("NEX_SERVICE_TOKEN_BOOTSTRAP_PROFILE") or "").strip()
     if not requested:
         return False
     if requested != "STARTUP_24H":
@@ -142,6 +139,38 @@ def authorize_oa_service_request(
     if isinstance(result, JSONResponse):
         return result
     setattr(request.state, OA_SERVICE_CLAIMS_STATE_KEY, result)
+    return None
+
+
+def authorize_oa_admin_service_request(
+    request: Request,
+    authorization: str | None,
+    *,
+    required_scope: str,
+    compatibility_scope: str | None = None,
+    route_class: str = "ADMIN",
+) -> JSONResponse | None:
+    denied = authorize_oa_service_request(
+        request,
+        authorization,
+        required_scopes=(DEFAULT_SERVICE_SCOPE,),
+        route_class=route_class,
+    )
+    if denied is not None:
+        return denied
+    claims = authenticated_oa_service_claims(request)
+    allowed = {required_scope}
+    if compatibility_scope:
+        allowed.add(compatibility_scope)
+    if allowed.isdisjoint(claims.scopes):
+        return problem_response(
+            request,
+            status_code=403,
+            error_code="TOKEN_SCOPE_MISSING",
+            title="Authorization failed",
+            detail=f"Required administrative service scope is missing: {required_scope}",
+            type_uri="https://nex-platform.local/problems/authorization-failed",
+        )
     return None
 
 

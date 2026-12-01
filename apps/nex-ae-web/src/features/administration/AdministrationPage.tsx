@@ -26,6 +26,7 @@ export function PlatformAdministrationPage({ client }: { readonly client: Admini
       display_name: text(values, "display_name"),
       first_admin_subject_id: text(values, "first_admin_subject_id"),
       first_admin_display_name: text(values, "first_admin_display_name"),
+      credential_bootstrap_ref: text(values, "credential_bootstrap_ref"),
       metadata: {},
     }), "Tenant와 최초 관리자를 생성했습니다.", setMessage, setError);
   }
@@ -53,6 +54,7 @@ export function PlatformAdministrationPage({ client }: { readonly client: Admini
           <Input name="display_name" label="Tenant 이름" required />
           <Input name="first_admin_subject_id" label="최초 관리자 사번" required />
           <Input name="first_admin_display_name" label="최초 관리자 이름" required />
+          <Input name="credential_bootstrap_ref" label="최초 관리자 Credential Bootstrap Ref" required />
           <Button type="submit" leadingIcon={<UserPlus aria-hidden="true" size={16} />}>Tenant 생성</Button>
         </form>
         <form className={styles.panel} onSubmit={event => void transition(event)}>
@@ -132,7 +134,7 @@ function AccountAdministration({ tenantId, client, onAction }: { readonly tenant
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const values = new FormData(event.currentTarget);
     await onAction(() => client.createUser(tenantId, {
-      command_id: crypto.randomUUID(), subject_id: text(values, "subject_id"), display_name: text(values, "display_name"), credential_bootstrap_ref: text(values, "credential_bootstrap_ref"), metadata: {},
+      command_id: crypto.randomUUID(), subject_id: text(values, "subject_id"), display_name: text(values, "display_name"), credential_bootstrap_ref: text(values, "credential_bootstrap_ref"), authority_profile: text(values, "authority_profile"), metadata: {},
     }), "사용자 계정을 추가했습니다.");
   }
   async function lifecycle(event: FormEvent<HTMLFormElement>) {
@@ -142,7 +144,7 @@ function AccountAdministration({ tenantId, client, onAction }: { readonly tenant
     }), "사용자 상태를 변경했습니다. 기존 기록은 보존됩니다.");
   }
   return <div className={styles.columns}>
-    <form className={styles.panel} onSubmit={event => void create(event)}><h2>사용자 추가</h2><Input name="subject_id" label="사번" required /><Input name="display_name" label="이름" required /><Input name="credential_bootstrap_ref" label="Credential Bootstrap Ref" required /><Button type="submit" leadingIcon={<UserPlus aria-hidden="true" size={16} />}>사용자 추가</Button></form>
+    <form className={styles.panel} onSubmit={event => void create(event)}><h2>사용자 추가</h2><Input name="subject_id" label="사번" required /><Input name="display_name" label="이름" required /><Select name="authority_profile" label="권한 프로필" defaultValue="ORDINARY_USER" required><option value="ORDINARY_USER">일반 사용자</option><option value="BUSINESS_APPROVER">업무 승인자</option><option value="ACCOUNTING_APPROVER">회계 승인자</option><option value="TENANT_OPERATOR">Tenant 운영자</option><option value="TENANT_ADMIN">Tenant 관리자</option></Select><Input name="credential_bootstrap_ref" label="Credential Bootstrap Ref" required /><Button type="submit" leadingIcon={<UserPlus aria-hidden="true" size={16} />}>사용자 추가</Button></form>
     <form className={styles.panel} onSubmit={event => void lifecycle(event)}><h2>사용자 활성 상태</h2><Input name="subject_id" label="사번" required /><Select name="target_state" label="변경 상태" defaultValue="SUSPENDED"><option value="ACTIVE">활성</option><option value="SUSPENDED">정지</option></Select><div className={styles.revisions}><Input name="subject_revision" type="number" min="1" defaultValue="1" label="사용자 Revision" required /><Input name="membership_revision" type="number" min="1" defaultValue="1" label="멤버십 Revision" required /></div><Input name="reason_code" label="변경 사유 코드" required /><Button type="submit" variant="secondary">상태 변경</Button><p>계정 삭제는 물리 삭제가 아니라 접근 정지로 처리됩니다.</p></form>
   </div>;
 }

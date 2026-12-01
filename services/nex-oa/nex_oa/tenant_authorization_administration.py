@@ -26,12 +26,12 @@ from nex_oa.memberships import (
 )
 from nex_oa.service_auth import (
     authenticated_oa_service_claims,
-    authorize_oa_service_request,
+    authorize_oa_admin_service_request,
 )
 from nex_oa.subjects import normalize_registry_id
 
-OA_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant.authorization:admin"
-OA_TENANT_AUTHORIZATION_READ_SCOPE = "tenant.authorization:read"
+OA_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant:authorization:admin"
+OA_TENANT_AUTHORIZATION_READ_SCOPE = "tenant:authorization:read"
 OA_TENANT_AUTHORIZATION_ADMIN_SCHEMA_VERSION = (
     "oa_tenant_authorization_administration.v1"
 )
@@ -39,10 +39,10 @@ OA_RESERVED_ROLE_IDS = frozenset({"tenant-admin"})
 OA_RESERVED_GROUP_IDS = frozenset({"tenant-admins"})
 OA_TENANT_DELEGABLE_READ_SCOPES = frozenset(
     {
-        "tenant.identity:read",
+        "tenant:identity:read",
         OA_TENANT_AUTHORIZATION_READ_SCOPE,
-        "tenant.audit:read",
-        "tenant.operations:observe",
+        "tenant:audit:read",
+        "tenant:operations:observe",
     }
 )
 OA_PRODUCT_DELEGABLE_SCOPES = frozenset(DEFAULT_MEMBERSHIP_SCOPES)
@@ -529,7 +529,7 @@ def _route(
 def _authorize(
     request: Request, authorization: str | None, required_scope: str
 ) -> JSONResponse | None:
-    scopes = (DEFAULT_SERVICE_SCOPE, required_scope)
+    scopes = (DEFAULT_SERVICE_SCOPE,)
     if getattr(request.app.state, "service_token_admission", None) is None:
         result = validate_authorization_header(
             authorization, expected_audience="nex-oa", required_scopes=scopes
@@ -548,10 +548,11 @@ def _authorize(
                     "https://nex-platform.local/problems/tenant-authorization-access"
                 ),
             )
-    admitted = authorize_oa_service_request(
+    admitted = authorize_oa_admin_service_request(
         request,
         authorization,
-        required_scopes=scopes,
+        required_scope=required_scope,
+        compatibility_scope=_service_transport_scope(required_scope),
         route_class="ADMIN" if required_scope.endswith(":admin") else "READ",
     )
     return admitted if isinstance(admitted, JSONResponse) else None
@@ -620,6 +621,14 @@ def _reserved_scope(scope: str) -> bool:
         or scope.endswith(":admin")
         or scope in {"identity:lifecycle:write", "identity:bootstrap:write"}
     )
+
+
+def _service_transport_scope(scope: str) -> str:
+    domain, separator, remainder = scope.partition(":")
+    if separator and ":" in remainder:
+        resource, action = remainder.rsplit(":", 1)
+        return f"{domain}.{resource}:{action}"
+    return scope
 
 
 def _mutable_role_id(value: str) -> str:

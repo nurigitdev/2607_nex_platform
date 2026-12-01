@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform.operations:observe"
-AG_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform.operations:control"
-AG_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant.operations:observe"
+AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform:operations:observe"
+AG_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform:operations:control"
+AG_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant:operations:observe"
 
 AG_PLATFORM_OBSERVE = "PLATFORM_OPERATIONS_OBSERVE"
 AG_PLATFORM_CONTROL = "PLATFORM_OPERATIONS_CONTROL"

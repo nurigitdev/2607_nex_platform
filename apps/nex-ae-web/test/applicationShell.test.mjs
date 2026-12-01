@@ -66,8 +66,8 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
 });
 
 test("server-issued scopes independently admit Platform and Tenant administration", () => {
-  const platform = session("authenticated", ["employee"], ["platform.tenant:admin"]);
-  const tenant = session("authenticated", ["employee"], ["tenant.identity:admin"]);
+  const platform = session("authenticated", ["employee"], ["platform:tenant:admin"]);
+  const tenant = session("authenticated", ["employee"], ["tenant:identity:admin"]);
   assert.equal(canAccessPlatformAdministration(platform), true);
   assert.equal(canAccessTenantAdministration(platform), false);
   assert.equal(canAccessPlatformAdministration(tenant), false);

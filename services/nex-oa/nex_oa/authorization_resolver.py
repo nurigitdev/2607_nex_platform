@@ -4,7 +4,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Any
+from typing import Any, Protocol
 
 from nex_oa.authorization import OaAuthorizationError
 from nex_oa.authorization_repository import OaAuthorizationRepository
@@ -13,14 +13,19 @@ from nex_oa.subjects import normalize_registry_id
 OA_EFFECTIVE_AUTHORIZATION_SCHEMA_VERSION = "oa_effective_authorization.v1"
 OA_APPROVAL_READ_SCOPE = "approval:read"
 OA_APPROVAL_DECIDE_SCOPE = "approval:decide"
-OA_APPROVAL_SCOPES = frozenset(
-    {OA_APPROVAL_READ_SCOPE, OA_APPROVAL_DECIDE_SCOPE}
-)
+OA_APPROVAL_SCOPES = frozenset({OA_APPROVAL_READ_SCOPE, OA_APPROVAL_DECIDE_SCOPE})
+
+
+class OaPlatformGrantSource(Protocol):
+    def list_active_platform_grants(
+        self, *, subject_tenant_id: str, subject_id: str
+    ) -> tuple[dict[str, Any], ...]: ...
 
 
 @dataclass
 class OaEffectiveAuthorizationResolver:
     repository: OaAuthorizationRepository
+    platform_grant_source: OaPlatformGrantSource | None = None
 
     def resolve(self, membership: Mapping[str, Any]) -> dict[str, Any]:
         record = _membership_record(membership)
@@ -31,6 +36,13 @@ class OaEffectiveAuthorizationResolver:
             tenant_id=tenant_id,
             subject_id=subject_id,
         )
+        if self.platform_grant_source is not None:
+            inputs["platform_grants"] = list(
+                self.platform_grant_source.list_active_platform_grants(
+                    subject_tenant_id=tenant_id,
+                    subject_id=subject_id,
+                )
+            )
         return resolve_effective_authorization(record, inputs=inputs)
 
 
@@ -43,7 +55,7 @@ def resolve_effective_authorization(
     if membership.get("status") != "ACTIVE":
         raise _inactive_membership()
     direct_roles = _string_set(membership.get("roles"), field_name="roles")
-    direct_scopes = _string_set(membership.get("scopes"), field_name="scopes")
+    direct_scopes = _canonical_scope_set(membership.get("scopes"), field_name="scopes")
 
     tenant_roles = {
         str(item["role_id"]): item
@@ -71,17 +83,28 @@ def resolve_effective_authorization(
         and item.get("role_id") in tenant_roles
         and item.get("status") == "ACTIVE"
     }
-    effective_roles = tuple(sorted(direct_roles | group_roles))
+    platform_grants = tuple(
+        item
+        for item in inputs.get("platform_grants", ())
+        if item.get("subject_tenant_id") == tenant_id
+        and item.get("subject_id") == subject_id
+        and item.get("status") == "ACTIVE"
+    )
+    platform_scopes = {
+        canonical_human_scope(str(item["scope"])) for item in platform_grants
+    }
+    platform_roles = {"platform_admin"} if platform_scopes else set()
+    effective_roles = tuple(sorted(direct_roles | group_roles | platform_roles))
     role_scopes = {
         scope
         for role_id in effective_roles
         if role_id in tenant_roles
-        for scope in _string_set(
+        for scope in _canonical_scope_set(
             tenant_roles[role_id].get("scopes"),
             field_name="role.scopes",
         )
     }
-    effective_scopes = tuple(sorted(direct_scopes | role_scopes))
+    effective_scopes = tuple(sorted(direct_scopes | role_scopes | platform_scopes))
     revision_snapshot = {
         "membership": int(membership.get("revision") or 1),
         "roles": sorted(
@@ -92,6 +115,10 @@ def resolve_effective_authorization(
         "groups": sorted(
             (group_id, int(active_groups[group_id].get("revision") or 1))
             for group_id in member_group_ids
+        ),
+        "platform_grants": sorted(
+            (str(item["scope"]), int(item.get("revision") or 1))
+            for item in platform_grants
         ),
     }
     return {
@@ -112,6 +139,7 @@ def resolve_effective_authorization(
             "direct_scope_count": len(direct_scopes),
             "group_count": len(member_group_ids),
             "group_role_count": len(group_roles),
+            "platform_grant_count": len(platform_grants),
             "effective_scope_count": len(effective_scopes),
         },
     }
@@ -191,13 +219,27 @@ def _string_set(value: object, *, field_name: str) -> set[str]:
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise _grant_list_error(field_name)
     normalized = {
-        item.strip().lower()
-        for item in value
-        if isinstance(item, str) and item.strip()
+        item.strip().lower() for item in value if isinstance(item, str) and item.strip()
     }
     if len(normalized) != len(value):
         raise _grant_list_error(field_name)
     return normalized
+
+
+def _canonical_scope_set(value: object, *, field_name: str) -> set[str]:
+    return {
+        canonical_human_scope(scope)
+        for scope in _string_set(value, field_name=field_name)
+    }
+
+
+def canonical_human_scope(value: str) -> str:
+    scope = value.strip().lower()
+    prefix, separator, action = scope.partition(":")
+    if separator and "." in prefix:
+        domain, resource = prefix.split(".", 1)
+        return f"{domain}:{resource}:{action}"
+    return scope
 
 
 def _grant_list_error(field_name: str) -> OaAuthorizationError:
