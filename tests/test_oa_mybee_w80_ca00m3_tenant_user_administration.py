@@ -1085,7 +1085,7 @@ def test_openapi_admits_user_admin_and_logout_contracts() -> None:
     openapi = (ROOT / "contracts/openapi/nex-oa.openapi.yaml").read_text(
         encoding="utf-8"
     )
-    assert "version: 0.0.0-w80-ca00m3" in openapi
+    assert "version: 0.0.0-w80-ca00m4" in openapi
     assert "/internal/v1/admin/tenants/{tenant_id}/users:" in openapi
     assert "/internal/v1/admin/tenants/{tenant_id}/access-events:" in openapi
     assert "/internal/v1/auth/user-sessions/{session_id}/logout:" in openapi

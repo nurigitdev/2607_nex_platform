@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-import json
 from typing import Any, Protocol
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
+from nex_runtime import PERSISTENCE_MODE_POSTGRES, ServicePersistenceRuntime
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -19,10 +20,8 @@ from nex_oa.authorization import (
     plan_group_upsert,
     plan_role_upsert,
 )
-from nex_oa.subjects import SubjectRegistryError, normalize_registry_id
 from nex_oa.sessions import InMemoryOaSessionRegistry, build_revoked_session_record
-from nex_runtime import PERSISTENCE_MODE_POSTGRES, ServicePersistenceRuntime
-
+from nex_oa.subjects import SubjectRegistryError, normalize_registry_id
 
 OA_AUTHORIZATION_EVENT_SCHEMA_VERSION = "oa_authz_event.v1"
 
@@ -48,7 +47,13 @@ class OaAuthorizationRepository(Protocol):
         self, *, tenant_id: str, subject_id: str
     ) -> dict[str, list[dict[str, Any]]]: ...
 
-    def list_events(self, *, tenant_id: str, limit: int = 100) -> list[dict[str, Any]]: ...
+    def list_events(
+        self, *, tenant_id: str, limit: int = 100
+    ) -> list[dict[str, Any]]: ...
+
+    def administration_snapshot(
+        self, *, tenant_id: str, limit: int = 200
+    ) -> dict[str, list[dict[str, Any]]]: ...
 
 
 Planner = Callable[..., dict[str, Any]]
@@ -107,7 +112,14 @@ _CONFIGS = {
         "GROUP_MEMBER",
         "oa_group_members",
         ("tenant_id", "group_id", "subject_id"),
-        ("tenant_id", "group_id", "subject_ref_type", "subject_id", "status", "revision"),
+        (
+            "tenant_id",
+            "group_id",
+            "subject_ref_type",
+            "subject_id",
+            "status",
+            "revision",
+        ),
         ("status", "revision"),
         plan_group_member_upsert,
     ),
@@ -126,8 +138,12 @@ _CONFIGS = {
 class InMemoryOaAuthorizationRepository:
     roles: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     groups: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
-    group_members: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
-    group_roles: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
+    group_members: dict[tuple[str, str, str], dict[str, Any]] = field(
+        default_factory=dict
+    )
+    group_roles: dict[tuple[str, str, str], dict[str, Any]] = field(
+        default_factory=dict
+    )
     events: list[dict[str, Any]] = field(default_factory=list)
     session_registry: InMemoryOaSessionRegistry | None = None
 
@@ -170,6 +186,9 @@ class InMemoryOaAuthorizationRepository:
         *,
         context: Mapping[str, Any],
     ) -> dict[str, Any]:
+        replay = _memory_replay(self.events, context)
+        if replay is not None:
+            return replay
         config = _CONFIGS[entity_type]
         store = self._store(entity_type)
         key = _payload_key(config, payload)
@@ -183,13 +202,15 @@ class InMemoryOaAuthorizationRepository:
             subject_ids=affected_subject_ids,
         )
         event["details"]["revoked_session_count"] = revoked_session_count
-        self.events.append(deepcopy(event))
-        return _result(
+        result = _result(
             planned,
             event,
             revoked_session_count=revoked_session_count,
             affected_subject_ids=affected_subject_ids,
         )
+        _attach_replay_receipt(event, context=context, result=result)
+        self.events.append(deepcopy(event))
+        return result
 
     def _store(self, entity_type: str) -> dict[Any, dict[str, Any]]:
         return {
@@ -222,15 +243,12 @@ class InMemoryOaAuthorizationRepository:
                 {
                     str(item["subject_id"])
                     for item in self.group_members.values()
-                    if item["tenant_id"] == tenant_id
-                    and item["group_id"] in group_ids
+                    if item["tenant_id"] == tenant_id and item["group_id"] in group_ids
                 }
             )
         )
 
-    def _revoke_sessions(
-        self, *, tenant_id: str, subject_ids: tuple[str, ...]
-    ) -> int:
+    def _revoke_sessions(self, *, tenant_id: str, subject_ids: tuple[str, ...]) -> int:
         if self.session_registry is None or not subject_ids:
             return 0
         revoked = 0
@@ -273,6 +291,26 @@ class InMemoryOaAuthorizationRepository:
             if item["tenant_id"] == tenant
         ][:normalized_limit]
 
+    def administration_snapshot(
+        self, *, tenant_id: str, limit: int = 200
+    ) -> dict[str, list[dict[str, Any]]]:
+        tenant = _normalize_ref(tenant_id, field_name="tenant_id")
+        normalized_limit = _administration_limit(limit)
+        return {
+            "roles": _sorted_tenant_records(self.roles.values(), tenant)[
+                :normalized_limit
+            ],
+            "groups": _sorted_tenant_records(self.groups.values(), tenant)[
+                :normalized_limit
+            ],
+            "group_members": _sorted_tenant_records(
+                self.group_members.values(), tenant
+            )[:normalized_limit],
+            "group_roles": _sorted_tenant_records(self.group_roles.values(), tenant)[
+                :normalized_limit
+            ],
+        }
+
 
 class SqlAlchemyOaAuthorizationRepository:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
@@ -309,6 +347,10 @@ class SqlAlchemyOaAuthorizationRepository:
         session = self._session_factory()
         try:
             try:
+                replay = _sql_replay(session, context)
+                if replay is not None:
+                    session.commit()
+                    return replay
                 current = _select_record(session, config=config, payload=payload)
                 planned = config.planner(payload, current=current)
                 affected_subject_ids = _select_affected_subject_ids(
@@ -327,14 +369,16 @@ class SqlAlchemyOaAuthorizationRepository:
                     subject_ids=affected_subject_ids,
                 )
                 event["details"]["revoked_session_count"] = revoked_session_count
-                _insert_event(session, event)
-                session.commit()
-                return _result(
+                result = _result(
                     planned,
                     event,
                     revoked_session_count=revoked_session_count,
                     affected_subject_ids=affected_subject_ids,
                 )
+                _attach_replay_receipt(event, context=context, result=result)
+                _insert_event(session, event)
+                session.commit()
+                return result
             except Exception:
                 session.rollback()
                 raise
@@ -398,11 +442,53 @@ class SqlAlchemyOaAuthorizationRepository:
         except SQLAlchemyError as exc:
             raise _repository_unavailable() from exc
 
+    def administration_snapshot(
+        self, *, tenant_id: str, limit: int = 200
+    ) -> dict[str, list[dict[str, Any]]]:
+        tenant = _normalize_ref(tenant_id, field_name="tenant_id")
+        normalized_limit = _administration_limit(limit)
+        try:
+            with self._session_factory() as session:
+                params = {"tenant_id": tenant, "limit": normalized_limit}
+                return {
+                    "roles": _select_rows(
+                        session,
+                        "SELECT * FROM oa_roles WHERE tenant_id = :tenant_id "
+                        "ORDER BY role_id LIMIT :limit",
+                        params,
+                        json_columns=("scopes", "metadata"),
+                    ),
+                    "groups": _select_rows(
+                        session,
+                        "SELECT * FROM oa_groups WHERE tenant_id = :tenant_id "
+                        "ORDER BY group_id LIMIT :limit",
+                        params,
+                        json_columns=("metadata",),
+                    ),
+                    "group_members": _select_rows(
+                        session,
+                        "SELECT * FROM oa_group_members WHERE tenant_id = :tenant_id "
+                        "ORDER BY group_id, subject_id LIMIT :limit",
+                        params,
+                    ),
+                    "group_roles": _select_rows(
+                        session,
+                        "SELECT * FROM oa_group_roles WHERE tenant_id = :tenant_id "
+                        "ORDER BY group_id, role_id LIMIT :limit",
+                        params,
+                    ),
+                }
+        except SQLAlchemyError as exc:
+            raise _repository_unavailable() from exc
+
 
 def build_authorization_repository_for_runtime(
     runtime: ServicePersistenceRuntime,
 ) -> OaAuthorizationRepository:
-    if runtime.mode == PERSISTENCE_MODE_POSTGRES and runtime.api_session_factory is not None:
+    if (
+        runtime.mode == PERSISTENCE_MODE_POSTGRES
+        and runtime.api_session_factory is not None
+    ):
         return SqlAlchemyOaAuthorizationRepository(runtime.api_session_factory)
     return InMemoryOaAuthorizationRepository()
 
@@ -429,9 +515,11 @@ def _select_record(
 ) -> dict[str, Any] | None:
     where = " AND ".join(f"{key} = :{key}" for key in config.keys)
     params = {key: str(payload.get(key) or "").strip().lower() for key in config.keys}
-    row = session.execute(
-        text(f"SELECT * FROM {config.table} WHERE {where}"), params
-    ).mappings().first()
+    row = (
+        session.execute(text(f"SELECT * FROM {config.table} WHERE {where}"), params)
+        .mappings()
+        .first()
+    )
     return _decode_row(row, config.json_columns) if row is not None else None
 
 
@@ -444,10 +532,14 @@ def _insert_record(
     params = _record_params(config, record)
     columns = ", ".join(config.columns)
     values = ", ".join(
-        _json_expression(session, column) if column in config.json_columns else f":{column}"
+        _json_expression(session, column)
+        if column in config.json_columns
+        else f":{column}"
         for column in config.columns
     )
-    session.execute(text(f"INSERT INTO {config.table} ({columns}) VALUES ({values})"), params)
+    session.execute(
+        text(f"INSERT INTO {config.table} ({columns}) VALUES ({values})"), params
+    )
 
 
 def _update_record(
@@ -460,7 +552,11 @@ def _update_record(
     params["expected_revision"] = int(record["previous_revision"])
     assignments = ", ".join(
         f"{column} = "
-        + (_json_expression(session, column) if column in config.json_columns else f":{column}")
+        + (
+            _json_expression(session, column)
+            if column in config.json_columns
+            else f":{column}"
+        )
         for column in config.mutable
     )
     where = " AND ".join(f"{key} = :{key}" for key in config.keys)
@@ -480,7 +576,9 @@ def _record_params(config: _EntityConfig, record: Mapping[str, Any]) -> dict[str
     if "subject_ref_type" in params:
         params["subject_ref_type"] = "oa.user"
     for column in config.json_columns:
-        params[column] = json.dumps(params[column], sort_keys=True, separators=(",", ":"))
+        params[column] = json.dumps(
+            params[column], sort_keys=True, separators=(",", ":")
+        )
     return params
 
 
@@ -508,8 +606,9 @@ def _build_event(
     context: Mapping[str, Any],
 ) -> dict[str, Any]:
     entity_parts = [str(record[key]) for key in config.keys if key != "tenant_id"]
+    receipt = _replay_identity(context)
     return {
-        "event_id": str(uuid4()),
+        "event_id": receipt[0] if receipt is not None else str(uuid4()),
         "event_schema_version": OA_AUTHORIZATION_EVENT_SCHEMA_VERSION,
         "tenant_id": str(record["tenant_id"]),
         "event_type": f"{config.entity_type}_UPSERTED",
@@ -524,6 +623,86 @@ def _build_event(
         "details": {"status": str(record["status"])},
         "occurred_at": _utc_now(),
     }
+
+
+def _replay_identity(context: Mapping[str, Any]) -> tuple[str, str, str] | None:
+    command_id = context.get("command_id")
+    if command_id is None:
+        return None
+    normalized_command_id = _context_text(context, "command_id")
+    payload_hash = _context_text(context, "payload_hash")
+    return (
+        str(uuid5(NAMESPACE_URL, f"nex-oa:authorization:{normalized_command_id}")),
+        normalized_command_id,
+        payload_hash,
+    )
+
+
+def _attach_replay_receipt(
+    event: dict[str, Any],
+    *,
+    context: Mapping[str, Any],
+    result: Mapping[str, Any],
+) -> None:
+    receipt = _replay_identity(context)
+    if receipt is None:
+        return
+    _, command_id, payload_hash = receipt
+    event["details"].update(
+        {
+            "command_id": command_id,
+            "payload_hash": payload_hash,
+            "replay_result": deepcopy(dict(result)),
+        }
+    )
+
+
+def _memory_replay(
+    events: list[dict[str, Any]], context: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    receipt = _replay_identity(context)
+    if receipt is None:
+        return None
+    event_id, _, payload_hash = receipt
+    event = next((item for item in events if item.get("event_id") == event_id), None)
+    return _replay_result(event, payload_hash=payload_hash)
+
+
+def _sql_replay(session: Session, context: Mapping[str, Any]) -> dict[str, Any] | None:
+    receipt = _replay_identity(context)
+    if receipt is None:
+        return None
+    event_id, _, payload_hash = receipt
+    row = (
+        session.execute(
+            text("SELECT details FROM oa_authz_events WHERE event_id = :event_id"),
+            {"event_id": event_id},
+        )
+        .mappings()
+        .first()
+    )
+    event = None if row is None else {"details": _decode_json(row["details"])}
+    return _replay_result(event, payload_hash=payload_hash)
+
+
+def _replay_result(
+    event: Mapping[str, Any] | None, *, payload_hash: str
+) -> dict[str, Any] | None:
+    if event is None:
+        return None
+    details = event.get("details")
+    if not isinstance(details, Mapping):
+        raise _repository_unavailable()
+    if details.get("payload_hash") != payload_hash:
+        raise OaAuthorizationError(
+            status_code=409,
+            error_code="oa.authorization_command_conflict",
+            detail="authorization command identity was reused with different semantics.",
+        )
+    result = details.get("replay_result")
+    if not isinstance(result, Mapping):
+        raise _repository_unavailable()
+    return deepcopy(dict(result))
 
 
 def _select_affected_subject_ids(
@@ -596,7 +775,7 @@ def _result(
     affected_subject_ids: tuple[str, ...],
 ) -> dict[str, Any]:
     return {
-        "record": deepcopy(dict(record)),
+        "record": _wire_value(dict(record)),
         "event": _wire_event(event),
         "affected_subject_ids": list(affected_subject_ids),
         "revoked_session_count": revoked_session_count,
@@ -607,9 +786,21 @@ def _wire_event(event: Mapping[str, Any]) -> dict[str, Any]:
     result = deepcopy(dict(event))
     occurred_at = result.get("occurred_at")
     if isinstance(occurred_at, datetime):
-        normalized = occurred_at if occurred_at.tzinfo else occurred_at.replace(tzinfo=UTC)
-        result["occurred_at"] = normalized.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        normalized = (
+            occurred_at if occurred_at.tzinfo else occurred_at.replace(tzinfo=UTC)
+        )
+        result["occurred_at"] = (
+            normalized.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        )
     return result
+
+
+def _wire_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _wire_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_wire_value(item) for item in value]
+    return deepcopy(value)
 
 
 def _select_rows(
@@ -625,7 +816,9 @@ def _select_rows(
     ]
 
 
-def _decode_row(row: Mapping[str, Any], json_columns: tuple[str, ...]) -> dict[str, Any]:
+def _decode_row(
+    row: Mapping[str, Any], json_columns: tuple[str, ...]
+) -> dict[str, Any]:
     result = dict(row)
     for column in json_columns:
         value = result.get(column)
@@ -634,15 +827,46 @@ def _decode_row(row: Mapping[str, Any], json_columns: tuple[str, ...]) -> dict[s
     return result
 
 
+def _decode_json(value: Any) -> Any:
+    return json.loads(value) if isinstance(value, str) else deepcopy(value)
+
+
 def _json_expression(session: Session, parameter: str) -> str:
-    return f"CAST(:{parameter} AS JSONB)" if session.bind.dialect.name == "postgresql" else f":{parameter}"
+    return (
+        f"CAST(:{parameter} AS JSONB)"
+        if session.bind.dialect.name == "postgresql"
+        else f":{parameter}"
+    )
 
 
 def _tenant_records(records: Any, tenant_id: str) -> list[dict[str, Any]]:
     return [deepcopy(item) for item in records if item["tenant_id"] == tenant_id]
 
 
+def _sorted_tenant_records(records: Any, tenant_id: str) -> list[dict[str, Any]]:
+    return sorted(
+        _tenant_records(records, tenant_id),
+        key=lambda item: (
+            str(item.get("role_id", "")),
+            str(item.get("group_id", "")),
+            str(item.get("subject_id", "")),
+        ),
+    )
+
+
 def _event_limit(value: object) -> int:
+    if isinstance(value, bool):
+        raise _limit_error()
+    try:
+        limit = int(value)
+    except (TypeError, ValueError) as exc:
+        raise _limit_error() from exc
+    if limit < 1 or limit > 500 or str(value) != str(limit):
+        raise _limit_error()
+    return limit
+
+
+def _administration_limit(value: object) -> int:
     if isinstance(value, bool):
         raise _limit_error()
     try:

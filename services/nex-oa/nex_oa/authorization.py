@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import re
 from typing import Any
 
 from nex_oa.subjects import normalize_registry_id
-
 
 OA_AUTHORIZATION_SCHEMA_VERSION = "oa_authorization.v1"
 OA_ROLE_SCHEMA_VERSION = "oa_role.v1"
@@ -23,7 +22,7 @@ OA_AUTHORIZATION_TABLES = (
 )
 
 _AUTHZ_ID_PATTERN = re.compile(r"^[a-z][a-z0-9._-]{1,63}$")
-_SCOPE_PATTERN = re.compile(r"^[a-z][a-z0-9._-]{0,63}:[a-z][a-z0-9._-]{0,63}$")
+_SCOPE_PATTERN = re.compile(r"^[a-z][a-z0-9._-]{0,63}(?::[a-z][a-z0-9._-]{0,63})+$")
 _PRIVATE_KEY_PARTS = (
     "password",
     "secret",
@@ -34,7 +33,7 @@ _PRIVATE_KEY_PARTS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass
 class OaAuthorizationError(Exception):
     status_code: int
     error_code: str
@@ -74,7 +73,9 @@ def plan_group_upsert(
     current: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     tenant_id = normalize_registry_id(payload.get("tenant_id"), field_name="tenant_id")
-    group_id = normalize_authorization_id(payload.get("group_id"), field_name="group_id")
+    group_id = normalize_authorization_id(
+        payload.get("group_id"), field_name="group_id"
+    )
     revision = _next_revision(payload.get("expected_revision"), current=current)
     _assert_same_identity(current, tenant_id=tenant_id, key="group_id", value=group_id)
     return {
@@ -97,11 +98,17 @@ def plan_group_member_upsert(
     current: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     tenant_id = normalize_registry_id(payload.get("tenant_id"), field_name="tenant_id")
-    group_id = normalize_authorization_id(payload.get("group_id"), field_name="group_id")
-    subject_id = normalize_registry_id(payload.get("subject_id"), field_name="subject_id")
+    group_id = normalize_authorization_id(
+        payload.get("group_id"), field_name="group_id"
+    )
+    subject_id = normalize_registry_id(
+        payload.get("subject_id"), field_name="subject_id"
+    )
     revision = _next_revision(payload.get("expected_revision"), current=current)
     _assert_same_identity(current, tenant_id=tenant_id, key="group_id", value=group_id)
-    _assert_same_identity(current, tenant_id=tenant_id, key="subject_id", value=subject_id)
+    _assert_same_identity(
+        current, tenant_id=tenant_id, key="subject_id", value=subject_id
+    )
     return {
         "authorization_schema_version": OA_AUTHORIZATION_SCHEMA_VERSION,
         "group_member_schema_version": OA_GROUP_MEMBER_SCHEMA_VERSION,
@@ -120,7 +127,9 @@ def plan_group_role_upsert(
     current: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     tenant_id = normalize_registry_id(payload.get("tenant_id"), field_name="tenant_id")
-    group_id = normalize_authorization_id(payload.get("group_id"), field_name="group_id")
+    group_id = normalize_authorization_id(
+        payload.get("group_id"), field_name="group_id"
+    )
     role_id = normalize_authorization_id(payload.get("role_id"), field_name="role_id")
     revision = _next_revision(payload.get("expected_revision"), current=current)
     _assert_same_identity(current, tenant_id=tenant_id, key="group_id", value=group_id)
@@ -167,7 +176,9 @@ def normalize_authorization_scopes(value: object) -> tuple[str, ...]:
             raise _invalid("scopes", "each scope must be a string.")
         scope = item.strip().lower()
         if not _SCOPE_PATTERN.fullmatch(scope):
-            raise _invalid("scopes", "each scope must use the resource:action form.")
+            raise _invalid(
+                "scopes", "each scope must use a colon-separated authority form."
+            )
         normalized.add(scope)
     if not normalized:
         raise _invalid("scopes", "at least one scope is required.")
@@ -210,7 +221,9 @@ def _revision(value: object, *, default: int) -> int:
     if value is None:
         return default
     if isinstance(value, bool):
-        raise _invalid("expected_revision", "expected_revision must be a non-negative integer.")
+        raise _invalid(
+            "expected_revision", "expected_revision must be a non-negative integer."
+        )
     try:
         revision = int(value)
     except (TypeError, ValueError) as exc:
@@ -219,7 +232,9 @@ def _revision(value: object, *, default: int) -> int:
             "expected_revision must be a non-negative integer.",
         ) from exc
     if revision < 0 or str(value) != str(revision):
-        raise _invalid("expected_revision", "expected_revision must be a non-negative integer.")
+        raise _invalid(
+            "expected_revision", "expected_revision must be a non-negative integer."
+        )
     return revision
 
 
@@ -255,7 +270,9 @@ def _optional_text(value: object, *, maximum: int) -> str | None:
         raise _invalid("description", "description must be a string.")
     normalized = value.strip()
     if len(normalized) > maximum:
-        raise _invalid("description", f"description must contain at most {maximum} characters.")
+        raise _invalid(
+            "description", f"description must contain at most {maximum} characters."
+        )
     return normalized or None
 
 
