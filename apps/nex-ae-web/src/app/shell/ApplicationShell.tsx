@@ -12,6 +12,9 @@ import {
   ReceiptText,
   Gauge,
   Inbox,
+  Settings,
+  Building2,
+  UsersRound,
   LogOut,
   Menu,
   type LucideIcon,
@@ -43,6 +46,9 @@ const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.freeze({
   documents: Files,
   artifacts: Archive,
   operations: Gauge,
+  administration: Settings,
+  "platform-administration": Building2,
+  "tenant-administration": UsersRound,
 });
 
 export function ApplicationShell() {

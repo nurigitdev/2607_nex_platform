@@ -1,0 +1,22 @@
+.page { display: grid; gap: var(--nex-space-5); min-width: 0; }
+.pageHeader { display: grid; gap: var(--nex-space-1); }
+.pageHeader span { color: var(--nex-text-secondary); font: var(--nex-text-caption); font-weight: var(--nex-weight-bold); text-transform: uppercase; }
+.pageHeader h1, .panel h2 { margin: 0; letter-spacing: 0; }
+.pageHeader h1 { font: var(--nex-text-display); }
+.pageHeader p, .panel p, .privacy { margin: 0; color: var(--nex-text-secondary); }
+.headingRow { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--nex-space-4); }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nex-space-5); }
+.stack, .panel { display: grid; gap: var(--nex-space-4); }
+.panel { align-content: start; padding-block: var(--nex-space-4); border-top: 1px solid var(--nex-border-default); }
+.revisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nex-space-3); }
+.authorities, .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--nex-space-3); margin: 0; }
+.authorities div, .metrics div { display: grid; gap: var(--nex-space-1); }
+.authorities dt, .metrics dt { color: var(--nex-text-secondary); font: var(--nex-text-label); }
+.authorities dd, .metrics dd { margin: 0; font-weight: 650; }
+.capabilities { display: grid; gap: var(--nex-space-2); margin: 0; padding: 0; list-style: none; }
+.capabilities li { display: flex; justify-content: space-between; gap: var(--nex-space-3); padding-block: var(--nex-space-2); border-bottom: 1px solid var(--nex-border-default); }
+.success, .error { padding: var(--nex-space-3); border-left: 3px solid; background: var(--nex-bg-subtle); }
+.success { border-color: var(--nex-success-solid); }
+.error { border-color: var(--nex-danger-solid); color: var(--nex-danger-fg); }
+.privacy { font: var(--nex-text-label); }
+@media (max-width: 760px) { .columns, .revisions, .authorities, .metrics { grid-template-columns: 1fr; } .headingRow { align-items: stretch; flex-direction: column; } }

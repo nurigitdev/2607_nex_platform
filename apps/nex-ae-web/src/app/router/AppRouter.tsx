@@ -10,6 +10,10 @@ import { OperationsRuntimeRoute } from "../../features/operations/OperationsRunt
 import { ProposalPage } from "../../features/proposals/ProposalPage";
 import { ProjectPage } from "../../features/projects/ProjectPage";
 import { VoucherDraftPage } from "../../features/vouchers/VoucherDraftPage";
+import {
+  PlatformAdministrationRuntimeRoute,
+  TenantAdministrationRuntimeRoute,
+} from "../../features/administration/AdministrationRuntimeRoute";
 import { LoginPage } from "../auth/LoginPage";
 import { projectApplicationShell } from "../legacyAdapters/applicationShellAdapter";
 import { useOptionalInstalledRuntime } from "../providers/RuntimeProvider";
@@ -29,6 +33,8 @@ const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   retrieval: "검색",
   artifacts: "결과물",
   operations: "운영/진단",
+  "platform-administration": "Platform 관리",
+  "tenant-administration": "Tenant 관리",
 });
 
 function ProtectedShell() {
@@ -100,7 +106,9 @@ export function AppRouter() {
         <Route path="/retrieval" element={<DocumentRuntimeRoute initialTab="retrieval" />} />
         <Route path="/artifacts" element={<ArtifactRuntimeRoute />} />
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations"].includes(routeId)).map(routeId => (
+        <Route path="/platform-administration" element={<PlatformAdministrationRuntimeRoute />} />
+        <Route path="/tenant-administration" element={<TenantAdministrationRuntimeRoute />} />
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

@@ -1,0 +1,736 @@
+from __future__ import annotations
+
+import base64
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from typing import Any, Protocol
+from urllib.parse import quote
+
+import httpx
+from fastapi import FastAPI, Header, Query, Request
+from fastapi.responses import JSONResponse
+from nex_runtime import DEFAULT_USER_SCOPE, SERVICE_SPECS, problem_response
+from nex_runtime import request_id_from_headers, trace_id_from_headers
+
+from nex_ae_api.oa_session_client import OaUserSessionClient
+from nex_ae_api.route_auth import AeFacadeRouteAuthContext
+from nex_ae_api.route_auth import authorize_ae_facade_route_request
+from nex_ae_api.service_auth import AeOutboundServiceTokenError
+from nex_ae_api.service_auth import resolve_ae_outbound_service_token
+
+AE_ADMINISTRATION_CAPABILITIES_PATH = "/api/v1/administration/capabilities"
+AE_PLATFORM_TENANT_ADMIN_SCOPE = "platform.tenant:admin"
+AE_TENANT_IDENTITY_ADMIN_SCOPE = "tenant.identity:admin"
+AE_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant.authorization:admin"
+AE_TENANT_AUTHORIZATION_READ_SCOPE = "tenant.authorization:read"
+AE_TENANT_AUDIT_READ_SCOPE = "tenant.audit:read"
+AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant.operations:observe"
+AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform.operations:observe"
+AE_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform.operations:control"
+
+DEFAULT_OA_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-oa'].default_port}"
+DEFAULT_AG_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-ag'].default_port}"
+
+
+@dataclass(frozen=True)
+class AdministrationFacadeError(Exception):
+    status_code: int
+    error_code: str
+    detail: str
+    retryable: bool = False
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+class AdministrationAuthorityClient(Protocol):
+    def request(
+        self,
+        authority: str,
+        method: str,
+        path: str,
+        *,
+        actor_tenant_id: str,
+        actor_subject_id: str,
+        actor_roles: Sequence[str],
+        actor_scopes: Sequence[str],
+        session_digest: str,
+        request_id: str,
+        trace_id: str,
+        params: Sequence[tuple[str, str]] | None = None,
+        payload: Mapping[str, Any] | None = None,
+    ) -> tuple[Mapping[str, Any], int]: ...
+
+
+@dataclass(frozen=True)
+class HttpAdministrationAuthorityClient:
+    oa_base_url: str = DEFAULT_OA_BASE_URL
+    ag_base_url: str = DEFAULT_AG_BASE_URL
+    oa_service_token: str | None = None
+    ag_service_token: str | None = None
+    timeout_seconds: float = 20.0
+
+    def request(
+        self,
+        authority: str,
+        method: str,
+        path: str,
+        *,
+        actor_tenant_id: str,
+        actor_subject_id: str,
+        actor_roles: Sequence[str],
+        actor_scopes: Sequence[str],
+        session_digest: str,
+        request_id: str,
+        trace_id: str,
+        params: Sequence[tuple[str, str]] | None = None,
+        payload: Mapping[str, Any] | None = None,
+    ) -> tuple[Mapping[str, Any], int]:
+        audience, base_url, configured_token = self._authority(authority)
+        try:
+            token = resolve_ae_outbound_service_token(
+                configured_token,
+                audience=audience,
+            )
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "X-Request-ID": request_id,
+                "traceparent": f"00-{trace_id}-00f067aa0ba902b7-01",
+                "X-Service-ID": "nex-ae-api",
+            }
+            if authority == "oa":
+                headers.update(
+                    {
+                        "X-NeX-Actor-Tenant-Id": actor_tenant_id,
+                        "X-NeX-Actor-Subject-Id": actor_subject_id,
+                    }
+                )
+            else:
+                headers["X-NEX-Federated-Operator-Context"] = (
+                    _federated_operator_context(
+                        tenant_id=actor_tenant_id,
+                        subject_id=actor_subject_id,
+                        roles=actor_roles,
+                        scopes=actor_scopes,
+                        session_digest=session_digest,
+                    )
+                )
+            response = httpx.request(
+                method,
+                f"{base_url.rstrip('/')}{path}",
+                headers=headers,
+                params=list(params or ()),
+                json=dict(payload) if payload is not None else None,
+                timeout=self.timeout_seconds,
+            )
+        except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
+            raise AdministrationFacadeError(
+                503,
+                "ae.administration_authority_unavailable",
+                "Administration authority is temporarily unavailable.",
+                True,
+            ) from exc
+        body = _response_body(response)
+        if response.status_code >= 400:
+            raise AdministrationFacadeError(
+                response.status_code,
+                _safe_error_code(body.get("error_code")),
+                str(body.get("detail") or "Administration request was rejected."),
+                bool(body.get("retryable", response.status_code >= 500)),
+            )
+        return body, response.status_code
+
+    def _authority(self, authority: str) -> tuple[str, str, str | None]:
+        if authority == "oa":
+            return "nex-oa", self.oa_base_url, self.oa_service_token
+        if authority == "ag":
+            return "nex-ag", self.ag_base_url, self.ag_service_token
+        raise AdministrationFacadeError(
+            500,
+            "ae.administration_authority_invalid",
+            "Administration authority configuration is invalid.",
+        )
+
+
+def build_default_administration_authority_client(
+    environ: Mapping[str, str] | None = None,
+) -> HttpAdministrationAuthorityClient:
+    env = os.environ if environ is None else environ
+    return HttpAdministrationAuthorityClient(
+        oa_base_url=env.get("NEX_OA_BASE_URL", DEFAULT_OA_BASE_URL),
+        ag_base_url=env.get("NEX_AG_BASE_URL", DEFAULT_AG_BASE_URL),
+        oa_service_token=env.get("NEX_AE_TO_OA_SERVICE_TOKEN"),
+        ag_service_token=env.get("NEX_AE_TO_AG_SERVICE_TOKEN"),
+    )
+
+
+def register_administration_facade_routes(
+    app: FastAPI,
+    *,
+    authority_client: AdministrationAuthorityClient | None = None,
+    oa_session_client: OaUserSessionClient | None = None,
+    session_mode: str | None = None,
+) -> None:
+    client = authority_client or build_default_administration_authority_client()
+
+    @app.get(AE_ADMINISTRATION_CAPABILITIES_PATH, response_model=None)
+    def capabilities(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _browser_auth(
+            request,
+            authorization,
+            required_scope=DEFAULT_USER_SCOPE,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        context = auth.browser_context
+        assert context is not None
+        scopes = set(context.scopes)
+        return {
+            "projection_schema_version": "ae_administration_capabilities.v1",
+            "tenant_ref": {"type": "oa.tenant", "id": context.tenant_id},
+            "subject_ref": {"type": "oa.user", "id": context.user_id},
+            "capabilities": {
+                "platform_tenant_admin": AE_PLATFORM_TENANT_ADMIN_SCOPE in scopes,
+                "platform_observe": AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE in scopes,
+                "platform_control": AE_PLATFORM_OPERATIONS_CONTROL_SCOPE in scopes,
+                "tenant_identity_admin": AE_TENANT_IDENTITY_ADMIN_SCOPE in scopes,
+                "tenant_authorization_admin": (
+                    AE_TENANT_AUTHORIZATION_ADMIN_SCOPE in scopes
+                ),
+                "tenant_authorization_read": (
+                    AE_TENANT_AUTHORIZATION_READ_SCOPE in scopes
+                ),
+                "tenant_audit_read": AE_TENANT_AUDIT_READ_SCOPE in scopes,
+                "tenant_observe": AE_TENANT_OPERATIONS_OBSERVE_SCOPE in scopes,
+            },
+            "privacy": {
+                "raw_scope_list_included": False,
+                "service_token_included": False,
+            },
+        }
+
+    @app.post("/api/v1/administration/platform/tenants", response_model=None)
+    def provision_tenant(
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            authority="oa",
+            required_scope=AE_PLATFORM_TENANT_ADMIN_SCOPE,
+            method="POST",
+            path="/internal/v1/admin/tenants",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.patch(
+        "/api/v1/administration/platform/tenants/{tenant_id}/lifecycle",
+        response_model=None,
+    )
+    def transition_tenant(
+        tenant_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            authority="oa",
+            required_scope=AE_PLATFORM_TENANT_ADMIN_SCOPE,
+            method="PATCH",
+            path=f"/internal/v1/admin/tenants/{_path(tenant_id)}/lifecycle",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.post(
+        "/api/v1/administration/tenants/{tenant_id}/users", response_model=None
+    )
+    def create_user(
+        tenant_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_oa_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_IDENTITY_ADMIN_SCOPE,
+            method="POST",
+            suffix="users",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.patch(
+        "/api/v1/administration/tenants/{tenant_id}/users/{subject_id}",
+        response_model=None,
+    )
+    def update_user(
+        tenant_id: str,
+        subject_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_oa_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_IDENTITY_ADMIN_SCOPE,
+            method="PATCH",
+            suffix=f"users/{_path(subject_id)}",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.patch(
+        "/api/v1/administration/tenants/{tenant_id}/users/{subject_id}/lifecycle",
+        response_model=None,
+    )
+    def transition_user(
+        tenant_id: str,
+        subject_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_oa_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_IDENTITY_ADMIN_SCOPE,
+            method="PATCH",
+            suffix=f"users/{_path(subject_id)}/lifecycle",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/access-events",
+        response_model=None,
+    )
+    def access_events(
+        tenant_id: str,
+        request: Request,
+        subject_id: str | None = None,
+        event_type: str | None = None,
+        limit: int = Query(default=100, ge=1, le=200),
+        authorization: str | None = Header(default=None),
+    ):
+        params = [("limit", str(limit))]
+        if subject_id:
+            params.append(("subject_id", subject_id))
+        if event_type:
+            params.append(("event_type", event_type))
+        return _tenant_oa_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_AUDIT_READ_SCOPE,
+            method="GET",
+            suffix="access-events",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/authorization",
+        response_model=None,
+    )
+    def authorization_snapshot(
+        tenant_id: str,
+        request: Request,
+        limit: int = Query(default=200, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_authorization_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_AUTHORIZATION_READ_SCOPE,
+            method="GET",
+            suffix="",
+            params=[("limit", str(limit))],
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    def register_authorization_mutation(
+        path: str,
+        suffix: str,
+        operation_name: str,
+    ) -> None:
+        def mutation(
+            tenant_id: str,
+            payload: dict[str, Any],
+            request: Request,
+            authorization: str | None = Header(default=None),
+            role_id: str | None = None,
+            group_id: str | None = None,
+            subject_id: str | None = None,
+        ):
+            values = {
+                "role_id": role_id,
+                "group_id": group_id,
+                "subject_id": subject_id,
+            }
+            resolved = suffix.format(
+                **{key: _path(value or "") for key, value in values.items()}
+            )
+            return _tenant_authorization_forward(
+                request,
+                authorization,
+                client,
+                tenant_id=tenant_id,
+                required_scope=AE_TENANT_AUTHORIZATION_ADMIN_SCOPE,
+                method="PUT",
+                suffix=resolved,
+                payload=payload,
+                oa_session_client=oa_session_client,
+                session_mode=session_mode,
+            )
+
+        mutation.__name__ = operation_name
+        app.put(path, response_model=None)(mutation)
+
+    register_authorization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/roles/{role_id}",
+        "roles/{role_id}",
+        "upsert_administration_role",
+    )
+    register_authorization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}",
+        "groups/{group_id}",
+        "upsert_administration_group",
+    )
+    register_authorization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}/members/{subject_id}",
+        "groups/{group_id}/members/{subject_id}",
+        "upsert_administration_group_member",
+    )
+    register_authorization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}/roles/{role_id}",
+        "groups/{group_id}/roles/{role_id}",
+        "upsert_administration_group_role",
+    )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/subjects/"
+        "{subject_id}/effective-authorization",
+        response_model=None,
+    )
+    def effective_authorization(
+        tenant_id: str,
+        subject_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_authorization_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_AUTHORIZATION_READ_SCOPE,
+            method="GET",
+            suffix=f"subjects/{_path(subject_id)}/effective-authorization",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/authorization/events",
+        response_model=None,
+    )
+    def authorization_events(
+        tenant_id: str,
+        request: Request,
+        limit: int = Query(default=100, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_authorization_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_AUTHORIZATION_READ_SCOPE,
+            method="GET",
+            suffix="events",
+            params=[("limit", str(limit))],
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/observability",
+        response_model=None,
+    )
+    def tenant_observability(
+        tenant_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            authority="ag",
+            required_scope=AE_TENANT_OPERATIONS_OBSERVE_SCOPE,
+            method="GET",
+            path=f"/admin/v1/observability/tenants/{_path(tenant_id)}",
+            target_tenant_id=tenant_id,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+
+def _tenant_oa_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    tenant_id: str,
+    required_scope: str,
+    method: str,
+    suffix: str,
+    params: Sequence[tuple[str, str]] | None = None,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="oa",
+        required_scope=required_scope,
+        method=method,
+        path=f"/internal/v1/admin/tenants/{_path(tenant_id)}/{suffix}",
+        target_tenant_id=tenant_id,
+        params=params,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _tenant_authorization_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    tenant_id: str,
+    required_scope: str,
+    method: str,
+    suffix: str,
+    params: Sequence[tuple[str, str]] | None = None,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    tail = f"/{suffix}" if suffix else ""
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="oa",
+        required_scope=required_scope,
+        method=method,
+        path=(
+            f"/internal/v1/admin/tenants/{_path(tenant_id)}/authorization{tail}"
+        ),
+        target_tenant_id=tenant_id,
+        params=params,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    authority: str,
+    required_scope: str,
+    method: str,
+    path: str,
+    target_tenant_id: str | None = None,
+    params: Sequence[tuple[str, str]] | None = None,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    auth = _browser_auth(
+        request,
+        authorization,
+        required_scope=required_scope,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+    if isinstance(auth, JSONResponse):
+        return auth
+    context = auth.browser_context
+    assert context is not None
+    if target_tenant_id is not None and context.tenant_id != target_tenant_id:
+        return problem_response(
+            request,
+            status_code=403,
+            error_code="ae.administration_tenant_mismatch",
+            title="Administration request denied",
+            detail="Administration target Tenant does not match the admitted authority.",
+            retryable=False,
+        )
+    try:
+        body, status_code = client.request(
+            authority,
+            method,
+            path,
+            actor_tenant_id=context.tenant_id,
+            actor_subject_id=context.user_id,
+            actor_roles=context.roles,
+            actor_scopes=context.scopes,
+            session_digest=_session_digest(request, context.tenant_id, context.user_id),
+            request_id=request_id_from_headers(request),
+            trace_id=trace_id_from_headers(request),
+            params=params,
+            payload=payload,
+        )
+    except AdministrationFacadeError as exc:
+        return problem_response(
+            request,
+            status_code=exc.status_code,
+            error_code=exc.error_code,
+            title="Administration request failed",
+            detail=exc.detail,
+            retryable=exc.retryable,
+        )
+    return JSONResponse(dict(body), status_code=status_code)
+
+
+def _browser_auth(
+    request: Request,
+    authorization: str | None,
+    *,
+    required_scope: str,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+) -> AeFacadeRouteAuthContext | JSONResponse:
+    required = [DEFAULT_USER_SCOPE]
+    if required_scope != DEFAULT_USER_SCOPE:
+        required.append(required_scope)
+    auth = authorize_ae_facade_route_request(
+        request,
+        authorization,
+        required_user_scopes=tuple(required),
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+    if isinstance(auth, JSONResponse):
+        return auth
+    if auth.browser_context is None:
+        return problem_response(
+            request,
+            status_code=403,
+            error_code="ae.administration_browser_session_required",
+            title="Administration browser session required",
+            detail="Administration interaction requires an authenticated user.",
+            retryable=False,
+        )
+    return auth
+
+
+def _federated_operator_context(
+    *,
+    tenant_id: str,
+    subject_id: str,
+    roles: Sequence[str],
+    scopes: Sequence[str],
+    session_digest: str,
+) -> str:
+    payload = {
+        "tenant_id": tenant_id,
+        "subject_id": subject_id,
+        "roles": list(roles),
+        "scopes": list(scopes),
+        "auth_method": "federated_oidc",
+        "session_id_digest": session_digest,
+    }
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    ).decode("ascii")
+    return encoded.rstrip("=")
+
+
+def _session_digest(request: Request, tenant_id: str, subject_id: str) -> str:
+    session = request.cookies.get("nex_ae_session") or request.headers.get(
+        "authorization", ""
+    )
+    source = session or f"{tenant_id}:{subject_id}"
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+def _response_body(response: httpx.Response) -> Mapping[str, Any]:
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise AdministrationFacadeError(
+            502,
+            "ae.administration_response_invalid",
+            "Administration authority response is invalid.",
+            True,
+        ) from exc
+    if not isinstance(body, Mapping):
+        raise AdministrationFacadeError(
+            502,
+            "ae.administration_response_invalid",
+            "Administration authority response is invalid.",
+            True,
+        )
+    return body
+
+
+def _safe_error_code(value: object) -> str:
+    candidate = str(value or "ae.administration_request_failed")
+    return candidate if 0 < len(candidate) <= 128 else "ae.administration_request_failed"
+
+
+def _path(value: str) -> str:
+    return quote(value, safe="")
+
+
+__all__ = [
+    "AdministrationFacadeError",
+    "HttpAdministrationAuthorityClient",
+    "build_default_administration_authority_client",
+    "register_administration_facade_routes",
+]

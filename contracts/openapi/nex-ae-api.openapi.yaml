@@ -18,6 +18,7 @@ tags:
   - name: Runtime Policy
   - name: Approvals
   - name: Operations
+  - name: Administration
   - name: Work Sources
 paths:
   /health:
@@ -152,6 +153,212 @@ paths:
           description: Revoked safe OA browser session snapshot and cleared session cookie.
         "401":
           description: Browser user session is already missing, expired, or invalid.
+  /api/v1/administration/capabilities:
+    get:
+      operationId: getAeAdministrationCapabilities
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use]
+      responses:
+        "200": {description: Server-issued role-aware administration capabilities.}
+        "401": {description: Browser session is missing or invalid.}
+  /api/v1/administration/platform/tenants:
+    post:
+      operationId: provisionAeAdministrationTenant
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "platform.tenant:admin"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant and first Tenant Admin were provisioned by OA.}
+        "401": {description: Browser session is missing or invalid.}
+        "403": {description: Platform Tenant authority is missing.}
+  /api/v1/administration/platform/tenants/{tenant_id}/lifecycle:
+    patch:
+      operationId: transitionAeAdministrationTenantLifecycle
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "platform.tenant:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant lifecycle was transitioned by OA.}
+        "403": {description: Platform Tenant authority is missing.}
+  /api/v1/administration/tenants/{tenant_id}/users:
+    post:
+      operationId: createAeAdministrationTenantUser
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant user was created by OA.}
+        "403": {description: Tenant identity authority is missing or mismatched.}
+  /api/v1/administration/tenants/{tenant_id}/users/{subject_id}:
+    patch:
+      operationId: updateAeAdministrationTenantUser
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: subject_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant user profile was updated by OA.}
+        "403": {description: Tenant identity authority is missing or mismatched.}
+  /api/v1/administration/tenants/{tenant_id}/users/{subject_id}/lifecycle:
+    patch:
+      operationId: transitionAeAdministrationTenantUserLifecycle
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.identity:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: subject_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant user was suspended or reactivated without deletion.}
+        "403": {description: Tenant identity authority is missing or mismatched.}
+  /api/v1/administration/tenants/{tenant_id}/access-events:
+    get:
+      operationId: listAeAdministrationAccessEvents
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.audit:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: subject_id, in: query, required: false, schema: {type: string}}
+        - {name: event_type, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        "200": {description: Bounded privacy-safe Tenant access history.}
+        "403": {description: Tenant audit authority is missing or mismatched.}
+  /api/v1/administration/tenants/{tenant_id}/authorization:
+    get:
+      operationId: getAeAdministrationAuthorizationSnapshot
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        "200": {description: "Bounded Tenant role, group, and assignment snapshot."}
+        "403": {description: Tenant authorization read authority is missing.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/roles/{role_id}:
+    put:
+      operationId: upsertAeAdministrationRole
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: role_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant role was created or updated by OA.}
+        "403": {description: Scope delegation is not admitted.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}:
+    put:
+      operationId: upsertAeAdministrationGroup
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant group was created or updated by OA.}
+        "403": {description: Tenant authorization administration is missing.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}/members/{subject_id}:
+    put:
+      operationId: upsertAeAdministrationGroupMember
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {name: subject_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant group membership was updated by OA.}
+        "403": {description: Tenant authorization administration is missing.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/groups/{group_id}/roles/{role_id}:
+    put:
+      operationId: upsertAeAdministrationGroupRole
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {name: role_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Tenant group role assignment was updated by OA.}
+        "403": {description: Tenant authorization administration is missing.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/subjects/{subject_id}/effective-authorization:
+    get:
+      operationId: getAeAdministrationEffectiveAuthorization
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: subject_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Effective Tenant authorization preview.}
+        "403": {description: Tenant authorization read authority is missing.}
+  /api/v1/administration/tenants/{tenant_id}/authorization/events:
+    get:
+      operationId: listAeAdministrationAuthorizationEvents
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.authorization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200": {description: Immutable Tenant authorization change history.}
+        "403": {description: Tenant authorization read authority is missing.}
+  /api/v1/administration/tenants/{tenant_id}/observability:
+    get:
+      operationId: getAeAdministrationTenantObservability
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant.operations:observe"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Tenant-safe CX and MO service projection from AG.}
+        "403": {description: Tenant observation authority is missing or mismatched.}
   /api/v1/web/operations/summary:
     get:
       operationId: getAeWebOperationsSummary

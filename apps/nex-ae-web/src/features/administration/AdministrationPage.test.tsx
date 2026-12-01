@@ -1,0 +1,63 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AdministrationClientPort } from "../../app/api/administrationClientPort";
+import { PlatformAdministrationPage, TenantAdministrationPage } from "./AdministrationPage";
+
+function client(overrides: Partial<AdministrationClientPort> = {}): AdministrationClientPort {
+  return {
+    clientMode: "mock",
+    getCapabilities: vi.fn(async () => ({
+      tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false,
+      tenantIdentityAdmin: true, tenantAuthorizationAdmin: true, tenantAuthorizationRead: true,
+      tenantAuditRead: true, tenantObserve: true,
+    })),
+    provisionTenant: vi.fn(async () => ({})), transitionTenant: vi.fn(async () => ({})),
+    createUser: vi.fn(async () => ({})), transitionUser: vi.fn(async () => ({})),
+    getAuthorization: vi.fn(async () => ({ roles: [{ role_id: "finance", display_name: "회계", status: "ACTIVE" }], groups: [{ group_id: "reviewers", display_name: "검토자", status: "ACTIVE" }] })),
+    upsertRole: vi.fn(async () => ({})), upsertGroup: vi.fn(async () => ({})),
+    getAccessEvents: vi.fn(async () => [{ event_id: "event-1", occurred_at: "2026-12-01T02:00:00Z", subject_id: "EMP-1", event_type: "LOGIN_SUCCEEDED", outcome: "SUCCESS" }]),
+    getObservability: vi.fn(async () => ({ projection_schema_version: "ag_tenant_observability.v1", services: { "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 3, active_storage_bytes: 2048 }, index: { status: "READY", chunk_count: 8 } }, "nex-mo": { availability: "AVAILABLE", capabilities: [{ capability: "generation", availability: "AVAILABLE" }] } } })),
+    ...overrides,
+  };
+}
+
+describe("role-aware administration pages", () => {
+  it("renders Tenant administration workflows and privacy-safe status", async () => {
+    const source = client();
+    render(<TenantAdministrationPage client={source} />);
+    expect(await screen.findByRole("heading", { name: "Tenant 관리" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "사용자 계정" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Role과 Group" }));
+    expect(await screen.findByText("finance")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "접속 이력 1건" }));
+    expect(screen.getByText("LOGIN_SUCCEEDED")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "서비스 상태" }));
+    expect(screen.getByText("CX 저장·색인")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/endpoint|model_revision|service_token|object_ref/i);
+  });
+
+  it("creates a user and explains soft suspension", async () => {
+    const source = client();
+    const user = userEvent.setup();
+    render(<TenantAdministrationPage client={source} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    await user.type(screen.getAllByLabelText(/^사번/)[0], "EMP-2");
+    await user.type(screen.getByLabelText(/^이름/), "홍길동");
+    await user.type(screen.getByLabelText(/Credential Bootstrap Ref/), "credential:EMP-2");
+    await user.click(screen.getByRole("button", { name: "사용자 추가" }));
+    await waitFor(() => expect(source.createUser).toHaveBeenCalled());
+    expect(screen.getByText(/물리 삭제가 아니라 접근 정지/)).toBeInTheDocument();
+  });
+
+  it("renders Platform lifecycle controls only with Platform authority", async () => {
+    const admitted = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: false, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    const { rerender } = render(<PlatformAdministrationPage client={admitted} />);
+    expect(await screen.findByRole("heading", { name: "Platform 관리" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tenant 생성" })).toBeInTheDocument();
+    const denied = client({ getCapabilities: vi.fn(async () => ({ tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false, tenantIdentityAdmin: true, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    rerender(<PlatformAdministrationPage client={denied} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("접근할 권한이 없습니다");
+  });
+});

@@ -1,0 +1,188 @@
+export interface AdministrationCapabilities {
+  readonly tenantId: string;
+  readonly platformTenantAdmin: boolean;
+  readonly platformObserve: boolean;
+  readonly platformControl: boolean;
+  readonly tenantIdentityAdmin: boolean;
+  readonly tenantAuthorizationAdmin: boolean;
+  readonly tenantAuthorizationRead: boolean;
+  readonly tenantAuditRead: boolean;
+  readonly tenantObserve: boolean;
+}
+
+export interface AdministrationClientPort {
+  readonly clientMode: "mock" | "fetch";
+  readonly getCapabilities: () => Promise<AdministrationCapabilities>;
+  readonly provisionTenant: (payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly transitionTenant: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly createUser: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly transitionUser: (tenantId: string, subjectId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly getAuthorization: (tenantId: string) => Promise<Record<string, unknown>>;
+  readonly upsertRole: (tenantId: string, roleId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly upsertGroup: (tenantId: string, groupId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly getAccessEvents: (tenantId: string) => Promise<readonly Record<string, unknown>[]>;
+  readonly getObservability: (tenantId: string) => Promise<Record<string, unknown>>;
+}
+
+export class AdministrationClientError extends Error {
+  readonly status: string;
+  readonly statusCode: number | null;
+  readonly retryable: boolean;
+
+  constructor(message: string, status = "ADMINISTRATION_REQUEST_FAILED", statusCode: number | null = null, retryable = false) {
+    super(message);
+    this.name = "AdministrationClientError";
+    this.status = status;
+    this.statusCode = statusCode;
+    this.retryable = retryable;
+  }
+}
+
+export function createAdministrationClient({
+  mode,
+  baseUrl = "",
+  fetchImpl,
+}: {
+  readonly mode: "mock" | "fetch";
+  readonly baseUrl?: string;
+  readonly fetchImpl?: typeof globalThis.fetch;
+}): AdministrationClientPort {
+  if (mode === "mock") return createMockClient();
+  if (typeof fetchImpl !== "function") {
+    throw new AdministrationClientError("Fetch is unavailable.", "FETCH_UNAVAILABLE");
+  }
+  const request = async (
+    method: string,
+    path: string,
+    payload?: Readonly<Record<string, unknown>>,
+  ) => {
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${path}`, {
+        method,
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+    } catch {
+      throw new AdministrationClientError("관리 정보를 불러오지 못했습니다.", "NETWORK_ERROR", null, true);
+    }
+    const body = await readJson(response);
+    if (!response.ok) {
+      throw new AdministrationClientError(
+        response.status === 403 ? "관리 권한이 없거나 대상 Tenant가 일치하지 않습니다." : "관리 요청을 처리하지 못했습니다.",
+        safeCode(body.error_code),
+        response.status,
+        Boolean(body.retryable || response.status >= 500),
+      );
+    }
+    return body;
+  };
+  const fetchClient: AdministrationClientPort = {
+    clientMode: "fetch" as const,
+    async getCapabilities() {
+      return projectCapabilities(await request("GET", "/api/v1/administration/capabilities"));
+    },
+    provisionTenant: payload => request("POST", "/api/v1/administration/platform/tenants", payload),
+    transitionTenant: (tenantId, payload) => request("PATCH", `/api/v1/administration/platform/tenants/${segment(tenantId)}/lifecycle`, payload),
+    createUser: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/users`, payload),
+    transitionUser: (tenantId, subjectId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/users/${segment(subjectId)}/lifecycle`, payload),
+    getAuthorization: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/authorization`),
+    upsertRole: (tenantId, roleId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/roles/${segment(roleId)}`, payload),
+    upsertGroup: (tenantId, groupId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/groups/${segment(groupId)}`, payload),
+    async getAccessEvents(tenantId) {
+      const body = await request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/access-events`);
+      const events = Array.isArray(body.events) ? body.events : Array.isArray(body.items) ? body.items : [];
+      return Object.freeze(events.filter(isObject).map(item => Object.freeze({ ...item })));
+    },
+    getObservability: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/observability`),
+  };
+  return Object.freeze(fetchClient);
+}
+
+export function projectCapabilities(value: unknown): AdministrationCapabilities {
+  if (!isObject(value) || value.projection_schema_version !== "ae_administration_capabilities.v1" || !isObject(value.tenant_ref) || !isObject(value.capabilities)) {
+    throw new AdministrationClientError("관리 권한 응답이 올바르지 않습니다.", "ADMINISTRATION_CAPABILITIES_INVALID");
+  }
+  const capabilities = value.capabilities;
+  return Object.freeze({
+    tenantId: requiredText(value.tenant_ref.id, "tenant_ref.id"),
+    platformTenantAdmin: flag(capabilities.platform_tenant_admin),
+    platformObserve: flag(capabilities.platform_observe),
+    platformControl: flag(capabilities.platform_control),
+    tenantIdentityAdmin: flag(capabilities.tenant_identity_admin),
+    tenantAuthorizationAdmin: flag(capabilities.tenant_authorization_admin),
+    tenantAuthorizationRead: flag(capabilities.tenant_authorization_read),
+    tenantAuditRead: flag(capabilities.tenant_audit_read),
+    tenantObserve: flag(capabilities.tenant_observe),
+  });
+}
+
+function createMockClient(): AdministrationClientPort {
+  const empty = async () => Object.freeze({ response_schema_version: "mock.v1" });
+  return Object.freeze({
+    clientMode: "mock" as const,
+    async getCapabilities() {
+      return Object.freeze({
+        tenantId: "tenant-local",
+        platformTenantAdmin: false,
+        platformObserve: false,
+        platformControl: false,
+        tenantIdentityAdmin: true,
+        tenantAuthorizationAdmin: true,
+        tenantAuthorizationRead: true,
+        tenantAuditRead: true,
+        tenantObserve: true,
+      });
+    },
+    provisionTenant: empty,
+    transitionTenant: async () => empty(),
+    createUser: async () => empty(),
+    transitionUser: async () => empty(),
+    async getAuthorization() { return { roles: [], groups: [], group_members: [], group_roles: [] }; },
+    upsertRole: async () => empty(),
+    upsertGroup: async () => empty(),
+    async getAccessEvents() { return []; },
+    async getObservability() {
+      return {
+        projection_schema_version: "ag_tenant_observability.v1",
+        services: {
+          "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 0, active_storage_bytes: 0 }, index: { status: "EMPTY", indexed_document_count: 0, chunk_count: 0 } },
+          "nex-mo": { availability: "NOT_OBSERVED", capabilities: [] },
+        },
+      };
+    },
+  });
+}
+
+function segment(value: string) {
+  const normalized = requiredText(value, "identifier");
+  return encodeURIComponent(normalized);
+}
+
+function requiredText(value: unknown, field: string) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new AdministrationClientError(`${field} 값이 필요합니다.`, "ADMINISTRATION_RESPONSE_INVALID");
+  }
+  return value.trim();
+}
+
+function flag(value: unknown) { return value === true; }
+
+function safeCode(value: unknown) {
+  const candidate = typeof value === "string" ? value.trim() : "";
+  return /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/.test(candidate) ? candidate : "ADMINISTRATION_REQUEST_FAILED";
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+async function readJson(response: Response): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = await response.json();
+    return isObject(value) ? value : {};
+  } catch {
+    return {};
+  }
+}

@@ -7,13 +7,15 @@ import {
   admittedApplicationNavigation,
   allowedApplicationViews,
   buildApplicationShellSummary,
+  canAccessPlatformAdministration,
+  canAccessTenantAdministration,
   canAccessOperations,
   resolveApplicationShell,
   validateApplicationNavigation
 } from "../src/applicationShell.js";
 
-function session(status = "authenticated", roles = ["employee"]) {
-  return { status, roles };
+function session(status = "authenticated", roles = ["employee"], scopes = []) {
+  return { status, roles, scopes };
 }
 
 test("anonymous and expired sessions expose only the authentication shell", () => {
@@ -44,7 +46,7 @@ test("employee sessions default to workspace and cannot enter operations", () =>
 test("navigation taxonomy assigns every view to one visible or hidden owner", () => {
   assert.deepEqual(validateApplicationNavigation(), {
     navigation_schema_version: AE_WEB_NAVIGATION_SCHEMA_VERSION,
-    navigable_view_count: 9,
+    navigable_view_count: 11,
     hidden_view_count: 2
   });
   const employeeNavigation = admittedApplicationNavigation(session());
@@ -61,6 +63,23 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
   );
   assert.equal(employeeNavigation.some(item => item.id === "operations"), false);
   assert.equal(admittedApplicationNavigation(session("anonymous")).length, 0);
+});
+
+test("server-issued scopes independently admit Platform and Tenant administration", () => {
+  const platform = session("authenticated", ["employee"], ["platform.tenant:admin"]);
+  const tenant = session("authenticated", ["employee"], ["tenant.identity:admin"]);
+  assert.equal(canAccessPlatformAdministration(platform), true);
+  assert.equal(canAccessTenantAdministration(platform), false);
+  assert.equal(canAccessPlatformAdministration(tenant), false);
+  assert.equal(canAccessTenantAdministration(tenant), true);
+  assert.equal(allowedApplicationViews(platform).includes("platform-administration"), true);
+  assert.equal(allowedApplicationViews(tenant).includes("tenant-administration"), true);
+  assert.deepEqual(
+    admittedApplicationNavigation(tenant)
+      .find(item => item.id === "administration")
+      .children.map(item => item.view),
+    ["tenant-administration"]
+  );
 });
 
 test("admin and operator roles can enter the operations view case-insensitively", () => {

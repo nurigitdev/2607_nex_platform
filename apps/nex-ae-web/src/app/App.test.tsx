@@ -92,6 +92,29 @@ describe("modern application foundation", () => {
     expect(screen.getByRole("link", { name: "운영/진단" })).toBeTruthy();
   });
 
+  it("admits administration navigation from server-issued scopes", async () => {
+    const tenantAdmin = {
+      ...memberSession,
+      scopes: ["workspace:use", "tenant.identity:admin"],
+    };
+    window.history.pushState({}, "", "/workspace");
+    render(<App initialSession={tenantAdmin} />);
+
+    const group = await screen.findByRole("button", { name: "관리" });
+    await userEvent.click(group);
+    expect(screen.getByRole("link", { name: "Tenant 관리" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Platform 관리" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "운영/진단" })).toBeNull();
+  });
+
+  it("denies a direct administration URL when the session scope is absent", async () => {
+    window.history.pushState({}, "", "/tenant-administration");
+    render(<App initialSession={memberSession} />);
+
+    expect(await screen.findByRole("heading", { name: "작업 공간" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/workspace");
+  });
+
   it("returns an unknown authenticated route to the workspace", async () => {
     window.history.pushState({}, "", "/not-a-route");
     render(<App initialSession={memberSession} />);

@@ -15,6 +15,8 @@ export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
   "documents",
   "retrieval",
   "artifacts",
+  "platform-administration",
+  "tenant-administration",
   "operations"
 ]);
 
@@ -57,9 +59,11 @@ export const AE_WEB_NAVIGATION = deepFreeze([
   },
   {
     kind: "GROUP",
-    id: "operations",
-    label: "운영",
+    id: "administration",
+    label: "관리",
     children: [
+      { kind: "LINK", id: "platform-administration", label: "Platform 관리", view: "platform-administration" },
+      { kind: "LINK", id: "tenant-administration", label: "Tenant 관리", view: "tenant-administration" },
       { kind: "LINK", id: "operations", label: "운영/진단", view: "operations" }
     ]
   }
@@ -71,6 +75,18 @@ export const AE_WEB_HIDDEN_VIEW_OWNERS = Object.freeze({
 });
 
 const OPERATIONS_ROLES = new Set(["admin", "operator"]);
+const PLATFORM_ADMINISTRATION_SCOPES = new Set([
+  "platform.tenant:admin",
+  "platform.operations:observe",
+  "platform.operations:control"
+]);
+const TENANT_ADMINISTRATION_SCOPES = new Set([
+  "tenant.identity:admin",
+  "tenant.authorization:admin",
+  "tenant.authorization:read",
+  "tenant.audit:read",
+  "tenant.operations:observe"
+]);
 
 export function isAuthenticatedSession(sessionState) {
   return sessionState?.status === "authenticated";
@@ -78,16 +94,36 @@ export function isAuthenticatedSession(sessionState) {
 
 export function canAccessOperations(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return false;
-  return (sessionState.roles || []).some(role =>
+  return hasAnyScope(sessionState, new Set([
+    "platform.operations:observe",
+    "platform.operations:control"
+  ])) || (sessionState.roles || []).some(role =>
     OPERATIONS_ROLES.has(String(role).trim().toLowerCase())
   );
 }
 
+export function canAccessPlatformAdministration(sessionState) {
+  return isAuthenticatedSession(sessionState) &&
+    hasAnyScope(sessionState, PLATFORM_ADMINISTRATION_SCOPES);
+}
+
+export function canAccessTenantAdministration(sessionState) {
+  return isAuthenticatedSession(sessionState) &&
+    hasAnyScope(sessionState, TENANT_ADMINISTRATION_SCOPES);
+}
+
 export function allowedApplicationViews(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return [];
-  return AE_WEB_AUTHENTICATED_VIEWS.filter(
-    view => view !== "operations" || canAccessOperations(sessionState)
-  );
+  return AE_WEB_AUTHENTICATED_VIEWS.filter(view => {
+    if (view === "operations") return canAccessOperations(sessionState);
+    if (view === "platform-administration") {
+      return canAccessPlatformAdministration(sessionState);
+    }
+    if (view === "tenant-administration") {
+      return canAccessTenantAdministration(sessionState);
+    }
+    return true;
+  });
 }
 
 export function admittedApplicationNavigation(sessionState) {
@@ -174,6 +210,10 @@ function deepFreeze(items) {
       ? { ...item, children: deepFreeze(item.children) }
       : { ...item }
   )));
+}
+
+function hasAnyScope(sessionState, admittedScopes) {
+  return (sessionState.scopes || []).some(scope => admittedScopes.has(String(scope)));
 }
 
 validateApplicationNavigation();
