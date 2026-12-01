@@ -20,6 +20,10 @@ sys.path.insert(0, str(ROOT / "services" / "nex-ag"))
 
 from nex_ag.platform_alert_repository import SqlAlchemyPlatformAlertRepository
 from nex_ag.platform_alerting import AlertRecord
+from nex_ag.operational_authority import (
+    AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+    AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+)
 from nex_ag.platform_observability_operations import (
     PLATFORM_OBSERVABILITY_ALERTS_PATH,
     PLATFORM_OBSERVABILITY_DASHBOARD_PATH,
@@ -29,6 +33,7 @@ from nex_ag.platform_observability_operations import (
     register_platform_observability_routes,
 )
 from nex_runtime import (
+    DEFAULT_USER_SCOPE,
     InMemoryOperationalEventStore,
     SERVICE_SPECS,
     build_service_app,
@@ -173,6 +178,11 @@ def _headers() -> dict[str, str]:
         tenant_id="local-tenant",
         user_id="employee-0148",
         audience="nex-ag",
+        scopes=[
+            DEFAULT_USER_SCOPE,
+            AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+            AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+        ],
         roles=["admin"],
     ).access_token
     return {

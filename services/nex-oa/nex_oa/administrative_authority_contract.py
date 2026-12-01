@@ -350,8 +350,8 @@ LEGACY_ADMINISTRATIVE_SURFACES = (
     LegacyAdministrativeSurface(
         "AG_GENERIC_ADMIN_ROLE",
         "services/nex-ag/nex_ag/federated_operator_authorization.py",
-        'if "admin" not in context.roles:',
-        "read-only compatibility only after scope-aware route admission is active",
+        'legacy_admin_admitted = allow_legacy_admin_observe and "admin" in context.roles',
+        "read-only compatibility only when the route explicitly admits the legacy observer",
     ),
     LegacyAdministrativeSurface(
         "AE_GENERIC_OPERATIONS_ROLES",

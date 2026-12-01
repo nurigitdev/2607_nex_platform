@@ -68,7 +68,7 @@ export async function runModernOperationsPlaywrightSmoke({ evidenceDir = DEFAULT
     await page.getByRole("heading", { name: "사번 로그인" }).waitFor();
 
     await login(page, "OP-UXM-S17");
-    await page.getByRole("button", { name: "운영" }).click();
+    await page.getByRole("button", { name: "관리" }).click();
     await page.getByRole("link", { name: "운영/진단" }).click();
     await page.getByRole("heading", { name: "운영/진단" }).waitFor();
     await page.getByText("ae-web-operations-summary").waitFor();

@@ -56,7 +56,7 @@ test("full Web Acceptance v2 remains complete, fail-closed, and credential-safe"
   );
   assert.match(
     operationsSource,
-    /getByRole\("button", \{ name: "운영" \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "운영\/진단" \}\)\.click\(\)/,
+    /getByRole\("button", \{ name: "관리" \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "운영\/진단" \}\)\.click\(\)/,
   );
 
   const failed = buildFullWebAcceptanceV2Receipt([

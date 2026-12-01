@@ -632,9 +632,10 @@ def build_tenant_user_administration_repository_for_runtime(
 
 
 def _json_param(session: Session, value: Any) -> Any:
-    return (
-        value if session.get_bind().dialect.name == "postgresql" else json.dumps(value)
-    )
+    # Textual SQL does not carry a JSONB bind type, so psycopg cannot adapt a
+    # raw dict/list here. PostgreSQL and SQLite both accept the canonical JSON
+    # text representation used by the persisted columns.
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
 def _json_value(value: Any, default: Any) -> Any:
