@@ -6,20 +6,25 @@ from dataclasses import dataclass
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
-
 from nex_runtime import (
-    AdmittedServiceClaims,
     DEFAULT_SERVICE_SCOPE,
     DEFAULT_USER_SCOPE,
+    AdmittedServiceClaims,
     admit_service_token_from_request,
     issue_mock_service_token,
     problem_response,
     validate_user_authorization_header,
 )
+
 from nex_ag.federated_operator_authorization import (
     authorize_ag_federated_operator_context,
     federated_authorization_telemetry_from_request,
     federated_operator_context_header,
+)
+from nex_ag.operational_authority import (
+    authority_scope,
+    legacy_admin_observe_compatible,
+    operational_route_class,
 )
 
 AG_SERVICE_CLAIMS_STATE_KEY = "ag_service_claims"
@@ -107,6 +112,68 @@ def authorize_ag_service_or_admin_request(
             title="Authorization failed",
             detail=admin_error_detail,
             type_uri="https://nex-platform.local/problems/authorization-failed",
+        )
+    return service_result
+
+
+def authorize_ag_operational_request(
+    request: Request,
+    authorization: str | None,
+    *,
+    authority_class: str,
+    error_code: str = "AG_OPERATIONAL_AUTHORITY_REQUIRED",
+    error_detail: str = "Required AG operational authority is missing.",
+) -> JSONResponse | None:
+    required_scope = authority_scope(authority_class)
+    legacy_observe = legacy_admin_observe_compatible(authority_class)
+    encoded_context = federated_operator_context_header(request)
+    service_result = admit_service_token_from_request(
+        request,
+        authorization,
+        expected_audience="nex-ag",
+        required_scopes=(DEFAULT_SERVICE_SCOPE,),
+        route_class=(
+            "ADMIN"
+            if encoded_context is not None
+            else operational_route_class(authority_class)
+        ),
+    )
+    if isinstance(service_result, AdmittedServiceClaims):
+        setattr(request.state, AG_SERVICE_CLAIMS_STATE_KEY, service_result)
+        if encoded_context is not None:
+            return authorize_ag_federated_operator_context(
+                request,
+                service_claims=service_result,
+                encoded_context=encoded_context,
+                admin_error_code=error_code,
+                admin_error_detail=error_detail,
+                telemetry=federated_authorization_telemetry_from_request(request),
+                required_scope=required_scope,
+                required_role=None,
+                allow_legacy_admin_observe=legacy_observe,
+            )
+        return None
+    if _looks_like_service_authorization(authorization):
+        return service_result
+
+    user_result = validate_user_authorization_header(
+        authorization,
+        expected_audience="nex-ag",
+        required_scopes=(DEFAULT_USER_SCOPE,),
+    )
+    if user_result.ok and user_result.claims is not None:
+        claims = user_result.claims
+        if required_scope in claims.scopes:
+            return None
+        if legacy_observe and "admin" in claims.roles:
+            return None
+        return problem_response(
+            request,
+            status_code=403,
+            error_code=error_code,
+            title="Authorization failed",
+            detail=error_detail,
+            type_uri="https://nex-platform.local/problems/ag-operational-authority-required",
         )
     return service_result
 

@@ -5,10 +5,11 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
+from nex_ag.operational_authority import (
+    AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+    AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+    AG_TENANT_OPERATIONS_OBSERVE_SCOPE,
+)
 from nex_ag.platform_alert_repository import (
     PlatformAlertRepositoryError,
     SqlAlchemyPlatformAlertRepository,
@@ -28,14 +29,17 @@ from nex_ag.platform_observability_operations import (
 )
 from nex_ag.platform_slo import SloPolicy
 from nex_runtime import (
+    SERVICE_SPECS,
     InMemoryOperationalEventStore,
     ObservabilitySignal,
-    SERVICE_SPECS,
     build_service_app,
     issue_mock_service_token,
     issue_mock_user_token,
 )
 from run_s148_alert_persistence_restart import SQLITE_SCHEMA
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 NOW = datetime(2026, 10, 8, 3, 0, tzinfo=UTC)
 TRACE_ID = "a" * 32
@@ -102,12 +106,28 @@ def _admin_headers() -> dict[str, str]:
         tenant_id="local-tenant",
         user_id="employee-0001",
         audience="nex-ag",
+        scopes=[
+            "workspace:use",
+            AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+            AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+        ],
         roles=["admin"],
     ).access_token
     return {
         "Authorization": f"Bearer {token}",
         "traceparent": f"00-{TRACE_ID}-00f067aa0ba902b7-01",
     }
+
+
+def _scoped_user_headers(*scopes: str, roles: tuple[str, ...] = ()) -> dict[str, str]:
+    token = issue_mock_user_token(
+        tenant_id="local-tenant",
+        user_id="employee-scoped",
+        audience="nex-ag",
+        scopes=("workspace:use", *scopes),
+        roles=roles,
+    ).access_token
+    return {"Authorization": f"Bearer {token}"}
 
 
 def _client(repository, *, event_store=None) -> TestClient:
@@ -125,8 +145,13 @@ def _client(repository, *, event_store=None) -> TestClient:
 
 def test_repository_lists_alerts_with_bounded_filters(repository) -> None:
     _seed(repository)
-    assert [item.alert_id for item in repository.list_alerts()] == ["alert:a", "alert:b"]
-    assert [item.alert_id for item in repository.list_alerts(service_id="nex-cx")] == ["alert:a"]
+    assert [item.alert_id for item in repository.list_alerts()] == [
+        "alert:a",
+        "alert:b",
+    ]
+    assert [item.alert_id for item in repository.list_alerts(service_id="nex-cx")] == [
+        "alert:a"
+    ]
     assert len(repository.list_alerts(state="FIRING", limit=1)) == 1
     for kwargs in ({"state": "BAD"}, {"limit": 0}, {"limit": True}):
         with pytest.raises(PlatformAlertRepositoryError) as exc_info:
@@ -185,10 +210,12 @@ def test_operations_acknowledge_suppress_and_not_found(repository) -> None:
                 reason_code="MAINTENANCE_WINDOW",
                 changed_at="2026-10-08T03:00:00Z",
             )
-        assert getattr(exc_info.value, "error_code") == "alert.suppression_duration_invalid"
+        assert exc_info.value.error_code == "alert.suppression_duration_invalid"
     with pytest.raises(PlatformAlertRepositoryError) as exc_info:
         operations.acknowledge(
-            "alert:missing", operator_ref_hash=OPERATOR_HASH, changed_at="2026-10-08T03:00:00Z"
+            "alert:missing",
+            operator_ref_hash=OPERATOR_HASH,
+            changed_at="2026-10-08T03:00:00Z",
         )
     assert exc_info.value.error_code == "alert.not_found"
 
@@ -208,7 +235,13 @@ def test_protected_api_reads_dashboard_lists_and_slos(repository) -> None:
         headers=_admin_headers(),
     )
     slos = client.get(PLATFORM_OBSERVABILITY_SLO_PATH, headers=_admin_headers())
-    assert dashboard.status_code == alerts.status_code == notifications.status_code == slos.status_code == 200
+    assert (
+        dashboard.status_code
+        == alerts.status_code
+        == notifications.status_code
+        == slos.status_code
+        == 200
+    )
     assert dashboard.json()["request_trace_id"] == TRACE_ID
     assert len(alerts.json()["items"]) == 1
     assert len(notifications.json()["items"]) == 2
@@ -250,23 +283,37 @@ def test_api_auth_validation_conflict_and_not_found(repository) -> None:
         roles=["viewer"],
     ).access_token
     assert client.get(PLATFORM_OBSERVABILITY_DASHBOARD_PATH).status_code == 401
-    assert client.get(
-        PLATFORM_OBSERVABILITY_DASHBOARD_PATH,
-        headers={"Authorization": f"Bearer {viewer}"},
-    ).status_code == 403
-    service = issue_mock_service_token(service_id="nex-oa", audience="nex-ag").access_token
-    assert client.get(
-        PLATFORM_OBSERVABILITY_DASHBOARD_PATH,
-        headers={"Authorization": f"Bearer {service}"},
-    ).status_code == 200
-    assert client.get(
-        PLATFORM_OBSERVABILITY_ALERTS_PATH + "?state=BAD", headers=_admin_headers()
-    ).status_code == 422
-    assert client.post(
-        PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:missing/acknowledge",
-        headers=_admin_headers(),
-        json={"operator_ref_hash": OPERATOR_HASH},
-    ).status_code == 404
+    assert (
+        client.get(
+            PLATFORM_OBSERVABILITY_DASHBOARD_PATH,
+            headers={"Authorization": f"Bearer {viewer}"},
+        ).status_code
+        == 403
+    )
+    service = issue_mock_service_token(
+        service_id="nex-oa", audience="nex-ag"
+    ).access_token
+    assert (
+        client.get(
+            PLATFORM_OBSERVABILITY_DASHBOARD_PATH,
+            headers={"Authorization": f"Bearer {service}"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "?state=BAD", headers=_admin_headers()
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:missing/acknowledge",
+            headers=_admin_headers(),
+            json={"operator_ref_hash": OPERATOR_HASH},
+        ).status_code
+        == 404
+    )
     first = client.post(
         PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/acknowledge",
         headers=_admin_headers(),
@@ -278,6 +325,58 @@ def test_api_auth_validation_conflict_and_not_found(repository) -> None:
         json={"operator_ref_hash": OPERATOR_HASH},
     )
     assert first.status_code == 200 and second.status_code == 409
+
+
+def test_platform_observe_and_control_authority_are_not_interchangeable(
+    repository,
+) -> None:
+    _seed(repository)
+    client = _client(repository)
+    observer = _scoped_user_headers(AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE)
+    controller = _scoped_user_headers(AG_PLATFORM_OPERATIONS_CONTROL_SCOPE)
+    tenant_observer = _scoped_user_headers(AG_TENANT_OPERATIONS_OBSERVE_SCOPE)
+    legacy_admin = _scoped_user_headers(roles=("admin",))
+
+    assert (
+        client.get(PLATFORM_OBSERVABILITY_DASHBOARD_PATH, headers=observer).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/acknowledge",
+            headers=observer,
+            json={"operator_ref_hash": OPERATOR_HASH},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/acknowledge",
+            headers=controller,
+            json={"operator_ref_hash": OPERATOR_HASH},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            PLATFORM_OBSERVABILITY_DASHBOARD_PATH, headers=tenant_observer
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            PLATFORM_OBSERVABILITY_DASHBOARD_PATH, headers=legacy_admin
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:b/suppress",
+            headers=legacy_admin,
+            json={"duration_seconds": 300, "reason_code": "MAINTENANCE_WINDOW"},
+        ).status_code
+        == 403
+    )
 
 
 def test_api_redacts_persistence_failure() -> None:
@@ -297,15 +396,27 @@ def test_api_redacts_persistence_failure() -> None:
         ("get", PLATFORM_OBSERVABILITY_SLO_PATH, None),
         ("get", PLATFORM_OBSERVABILITY_ALERTS_PATH, None),
         ("get", PLATFORM_OBSERVABILITY_NOTIFICATIONS_PATH, None),
-        ("post", PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/acknowledge", {"operator_ref_hash": OPERATOR_HASH}),
-        ("post", PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/suppress", {"duration_seconds": 300, "reason_code": "MAINTENANCE_WINDOW"}),
+        (
+            "post",
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/acknowledge",
+            {"operator_ref_hash": OPERATOR_HASH},
+        ),
+        (
+            "post",
+            PLATFORM_OBSERVABILITY_ALERTS_PATH + "/alert:a/suppress",
+            {"duration_seconds": 300, "reason_code": "MAINTENANCE_WINDOW"},
+        ),
     ],
 )
 def test_each_observability_route_rejects_missing_auth(
     repository, method: str, path: str, payload
 ) -> None:
     client = _client(repository)
-    response = getattr(client, method)(path, json=payload) if payload else getattr(client, method)(path)
+    response = (
+        getattr(client, method)(path, json=payload)
+        if payload
+        else getattr(client, method)(path)
+    )
     assert response.status_code == 401
 
 
@@ -332,7 +443,9 @@ class _FailingOperations:
 def test_all_api_failures_are_redacted() -> None:
     app = build_service_app(SERVICE_SPECS["nex-ag"])
     register_platform_observability_routes(
-        app, operations=_FailingOperations(), clock=lambda: NOW  # type: ignore[arg-type]
+        app,
+        operations=_FailingOperations(),
+        clock=lambda: NOW,  # type: ignore[arg-type]
     )
     client = TestClient(app)
     cases = (
@@ -424,9 +537,12 @@ def test_factory_mode_and_time_validation(repository, monkeypatch) -> None:
     )
     assert built.notification_mode == "private_network"
     monkeypatch.setenv("NEX_NOTIFICATION_MODE", "internet_connected")
-    assert build_platform_observability_operations(
-        _Persistence(repository._session_factory)
-    ).notification_mode == "internet_connected"
+    assert (
+        build_platform_observability_operations(
+            _Persistence(repository._session_factory)
+        ).notification_mode
+        == "internet_connected"
+    )
     with pytest.raises(ValueError):
         PlatformObservabilityOperations(repository, notification_mode="automatic")
     for value in ("bad", "2026-10-08T03:00:00", None):
@@ -445,7 +561,9 @@ def test_memory_profile_repository_is_bounded_and_optimistic() -> None:
     assert repository.list_alerts(service_id="nex-cx", state="FIRING") == [alert]
     assert repository.list_alerts(service_id="nex-ag") == []
     assert repository.list_notifications() == []
-    changed = AlertRecord(**{**alert.__dict__, "state": "ACKNOWLEDGED", "state_revision": 2})
+    changed = AlertRecord(
+        **{**alert.__dict__, "state": "ACKNOWLEDGED", "state_revision": 2}
+    )
     assert repository.update_alert(changed, expected_state_revision=1) == changed
     with pytest.raises(PlatformAlertRepositoryError):
         repository.update_alert(changed, expected_state_revision=1)

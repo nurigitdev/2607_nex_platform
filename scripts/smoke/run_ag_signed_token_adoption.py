@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
-from typing import Any, Mapping
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Header, Request
 from fastapi.testclient import TestClient
@@ -15,12 +16,12 @@ sys.path.insert(0, str(ROOT / "services/_shared"))
 sys.path.insert(0, str(ROOT / "services/nex-ag"))
 sys.path.insert(0, str(ROOT / "services/nex-oa"))
 
-from nex_ag.service_auth import authorize_ag_service_request  # noqa: E402
+from nex_ag.service_auth import authorize_ag_service_request
 from nex_oa.token_signing import (
     InMemoryOaRsaSigningProvider,
     encode_signed_jwt,
-)  # noqa: E402
-from nex_runtime import (  # noqa: E402
+)
+from nex_runtime import (
     BoundedJwksCache,
     ServiceTokenAdmissionRuntime,
     SignedServiceTokenVerifier,
@@ -43,7 +44,10 @@ DUAL_ADMIN_MODULES = {
     "federated_operator_operations.py",
     "mvp_acceptance_api.py",
     "operator_reviews.py",
+}
+OPERATIONAL_AUTHORITY_MODULES = {
     "platform_observability_operations.py",
+    "readiness.py",
 }
 
 
@@ -124,6 +128,11 @@ def run_ag_signed_token_adoption(root: Path = ROOT) -> dict[str, Any]:
         if "authorize_ag_service_or_admin_request" in source
         and name != "service_auth.py"
     }
+    operational_authority_modules = {
+        name
+        for name, source in sources.items()
+        if "authorize_ag_operational_request" in source and name != "service_auth.py"
+    }
     serialized = json.dumps(
         {"signed": signed_response.json(), "mock": mock_response.json()},
         sort_keys=True,
@@ -142,6 +151,9 @@ def run_ag_signed_token_adoption(root: Path = ROOT) -> dict[str, Any]:
             outbound_modules == OUTBOUND_CLIENT_MODULES
         ),
         "admin_user_paths_use_dual_guard": dual_admin_modules == DUAL_ADMIN_MODULES,
+        "operational_paths_use_scoped_guard": (
+            operational_authority_modules == OPERATIONAL_AUTHORITY_MODULES
+        ),
         "raw_tokens_not_projected": token not in serialized and mock not in serialized,
         "dgx_provider_not_required": True,
         "database_not_required": True,
@@ -157,6 +169,7 @@ def run_ag_signed_token_adoption(root: Path = ROOT) -> dict[str, Any]:
         "legacy_validator_file_count": len(legacy_validator_files),
         "outbound_client_count": len(outbound_modules),
         "dual_admin_module_count": len(dual_admin_modules),
+        "operational_authority_module_count": len(operational_authority_modules),
         "next_slice": "1279",
     }
 
@@ -167,6 +180,7 @@ def summary_line(evidence: Mapping[str, Any]) -> str:
         f"{'pass' if evidence.get('status') == 'PASS' else 'fail'} "
         f"outbound={evidence.get('outbound_client_count', 0)} "
         f"admin={evidence.get('dual_admin_module_count', 0)} "
+        f"operational={evidence.get('operational_authority_module_count', 0)} "
         f"next={evidence.get('next_slice', 'blocked')}"
     )
 

@@ -3,24 +3,34 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from fastapi.testclient import TestClient
-
 import nex_ag.readiness as ag_readiness
+import pytest
+from fastapi.testclient import TestClient
+from nex_ag.operational_authority import (
+    AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+    AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+    AG_TENANT_OPERATIONS_OBSERVE_SCOPE,
+)
 from nex_ag.readiness import (
     HttpProviderTelemetryClient,
     HttpServiceStatusClient,
     build_provider_readiness_projection,
     build_readiness_projection,
     normalize_provider_telemetry_projection,
-    provider_telemetry_unavailable_projection,
     normalize_service_projection,
     provider_readiness_status,
+    provider_telemetry_unavailable_projection,
     register_readiness_routes,
     service_unavailable_projection,
     summarize_provider_telemetry,
     summarize_services,
 )
-from nex_runtime import SERVICE_SPECS, build_service_app, issue_mock_service_token
+from nex_runtime import (
+    SERVICE_SPECS,
+    build_service_app,
+    issue_mock_service_token,
+    issue_mock_user_token,
+)
 
 
 class FakeStatusClient:
@@ -45,6 +55,17 @@ class FakeProviderTelemetryClient:
 
 def auth_headers() -> dict[str, str]:
     issued = issue_mock_service_token(service_id="nex-oa", audience="nex-ag")
+    return {"Authorization": f"Bearer {issued.access_token}"}
+
+
+def user_auth_headers(*scopes: str, roles: tuple[str, ...] = ()) -> dict[str, str]:
+    issued = issue_mock_user_token(
+        tenant_id="tenant-one",
+        user_id="operator-1",
+        audience="nex-ag",
+        scopes=("workspace:use", *scopes),
+        roles=roles,
+    )
     return {"Authorization": f"Bearer {issued.access_token}"}
 
 
@@ -169,8 +190,7 @@ def test_summarize_services_counts_statuses() -> None:
 
 def test_build_readiness_projection_sorts_services() -> None:
     statuses = {
-        service_id: ready_projection(service_id)
-        for service_id in ["nex-cx", "nex-oa"]
+        service_id: ready_projection(service_id) for service_id in ["nex-cx", "nex-oa"]
     }
     client = FakeStatusClient(statuses)
 
@@ -191,7 +211,9 @@ def test_build_readiness_projection_sorts_services() -> None:
 
 def test_readiness_endpoint_requires_service_claim() -> None:
     app = build_service_app(SERVICE_SPECS["nex-ag"])
-    register_readiness_routes(app, status_client=FakeStatusClient({}), service_endpoints={})
+    register_readiness_routes(
+        app, status_client=FakeStatusClient({}), service_endpoints={}
+    )
 
     response = TestClient(app).get("/admin/v1/readiness/services")
 
@@ -221,6 +243,31 @@ def test_readiness_endpoint_returns_projection() -> None:
     assert payload["projection_schema_version"] == "ag_readiness_projection.v1"
     assert payload["trace_id"] == "4bf92f3577b34da6a3ce929d0e0e4736"
     assert payload["summary"]["ready"] == 1
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected_status"),
+    [
+        (user_auth_headers(AG_PLATFORM_OPERATIONS_OBSERVE_SCOPE), 200),
+        (user_auth_headers(roles=("admin",)), 200),
+        (user_auth_headers(AG_PLATFORM_OPERATIONS_CONTROL_SCOPE), 403),
+        (user_auth_headers(AG_TENANT_OPERATIONS_OBSERVE_SCOPE), 403),
+    ],
+)
+def test_readiness_endpoint_enforces_platform_observe_authority(
+    headers: dict[str, str],
+    expected_status: int,
+) -> None:
+    app = build_service_app(SERVICE_SPECS["nex-ag"])
+    register_readiness_routes(
+        app,
+        status_client=FakeStatusClient({"nex-cx": ready_projection("nex-cx")}),
+        service_endpoints={"nex-cx": "http://cx.test"},
+    )
+
+    response = TestClient(app).get("/admin/v1/readiness/services", headers=headers)
+
+    assert response.status_code == expected_status
 
 
 def test_provider_telemetry_projection_marks_ready_and_summarizes_safely() -> None:
@@ -279,30 +326,41 @@ def test_provider_telemetry_projection_handles_malformed_payloads_and_items() ->
     )
 
     assert unavailable["observed_status"] == "UNAVAILABLE"
-    assert unavailable["failures"][0]["error_code"] == "MO_PROVIDER_TELEMETRY_UNAVAILABLE"
+    assert (
+        unavailable["failures"][0]["error_code"] == "MO_PROVIDER_TELEMETRY_UNAVAILABLE"
+    )
     assert malformed["observed_status"] == "DEGRADED"
     assert malformed["failures"][0]["error_code"] == "PROVIDER_TELEMETRY_ITEM_INVALID"
 
 
 def test_provider_readiness_status_policy_edges() -> None:
-    assert provider_readiness_status(provider_mode="mock", providers=[], failures=[]) == (
-        "NOT_READY"
+    assert provider_readiness_status(
+        provider_mode="mock", providers=[], failures=[]
+    ) == ("NOT_READY")
+    assert (
+        provider_readiness_status(
+            provider_mode="mock",
+            providers=[{"configured": False, "failure_count": 0, "degraded_count": 0}],
+            failures=[],
+        )
+        == "READY"
     )
-    assert provider_readiness_status(
-        provider_mode="mock",
-        providers=[{"configured": False, "failure_count": 0, "degraded_count": 0}],
-        failures=[],
-    ) == "READY"
-    assert provider_readiness_status(
-        provider_mode="live",
-        providers=[{"configured": False, "failure_count": 0, "degraded_count": 0}],
-        failures=[],
-    ) == "NOT_READY"
-    assert provider_readiness_status(
-        provider_mode="live",
-        providers=[{"configured": True, "failure_count": 1, "degraded_count": 0}],
-        failures=[],
-    ) == "DEGRADED"
+    assert (
+        provider_readiness_status(
+            provider_mode="live",
+            providers=[{"configured": False, "failure_count": 0, "degraded_count": 0}],
+            failures=[],
+        )
+        == "NOT_READY"
+    )
+    assert (
+        provider_readiness_status(
+            provider_mode="live",
+            providers=[{"configured": True, "failure_count": 1, "degraded_count": 0}],
+            failures=[],
+        )
+        == "DEGRADED"
+    )
 
 
 def test_summarize_provider_telemetry_counts_rows() -> None:

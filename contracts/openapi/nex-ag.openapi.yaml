@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX AG API
-  version: 0.0.0-slice1481
+  version: 0.0.0-w80-ca00m5
 tags:
   - name: Platform
   - name: Readiness
@@ -84,11 +84,37 @@ paths:
       operationId: getAgReadinessProjection
       tags:
         - Readiness
+      security:
+        - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
           description: Read-only service readiness projection.
         "401":
           description: Service claim is missing or invalid.
+        "403":
+          description: Platform observation authority is missing.
+  /admin/v1/readiness/providers:
+    get:
+      operationId: getAgProviderReadinessProjection
+      tags:
+        - Readiness
+      security:
+        - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
+      responses:
+        "200":
+          description: Read-only provider capability readiness projection.
+        "401":
+          description: Service or user authentication is missing or invalid.
+        "403":
+          description: Platform observation authority is missing.
   /admin/v1/generation-audit/generations/{cx_generation_id}:
     get:
       operationId: getAgGenerationAuditProjection
@@ -3384,6 +3410,10 @@ paths:
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
           description: Metadata-only cross-service SLO, alert, and delivery operations projection.
@@ -3392,7 +3422,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformObservabilityDashboard"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform observation authority is missing.}
         "503": {description: Platform observability persistence is unavailable.}
   /admin/v1/observability/slos:
     get:
@@ -3400,6 +3430,10 @@ paths:
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
       responses:
         "200":
           description: Current service SLO evaluations, including explicit no-data state.
@@ -3408,13 +3442,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformSloEvaluationList"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform observation authority is missing.}
   /admin/v1/observability/alerts:
     get:
       operationId: listAgPlatformAlerts
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
       parameters:
         - $ref: "#/components/parameters/serviceId"
         - name: state
@@ -3435,7 +3473,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformAlertList"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform observation authority is missing.}
         "422": {description: Alert filter is invalid.}
         "503": {description: Platform alert persistence is unavailable.}
   /admin/v1/observability/notifications:
@@ -3444,6 +3482,10 @@ paths:
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:observe]
+      x-nex-legacy-admin-observe-compatible: true
       parameters:
         - name: alert_id
           in: query
@@ -3467,7 +3509,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformNotificationList"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform observation authority is missing.}
         "422": {description: Notification filter is invalid.}
         "503": {description: Notification persistence is unavailable.}
   /admin/v1/observability/alerts/{alert_id}/acknowledge:
@@ -3476,6 +3518,10 @@ paths:
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_CONTROL
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:control]
+      x-nex-legacy-admin-observe-compatible: false
       parameters:
         - $ref: "#/components/parameters/platformAlertId"
       requestBody:
@@ -3492,7 +3538,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformAlertMutationResponse"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform control authority is missing.}
         "404": {description: Alert was not found.}
         "409": {description: Alert state or optimistic revision conflicts.}
         "422": {description: Acknowledgement payload is invalid.}
@@ -3503,6 +3549,10 @@ paths:
       tags: [Operations]
       security:
         - serviceBearer: []
+      x-nex-authority-class: PLATFORM_OPERATIONS_CONTROL
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [platform.operations:control]
+      x-nex-legacy-admin-observe-compatible: false
       parameters:
         - $ref: "#/components/parameters/platformAlertId"
       requestBody:
@@ -3519,7 +3569,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgPlatformAlertMutationResponse"
         "401": {description: Service or administrator authentication failed.}
-        "403": {description: Administrator role is required for a user token.}
+        "403": {description: Platform control authority is missing.}
         "404": {description: Alert was not found.}
         "409": {description: Alert state or optimistic revision conflicts.}
         "422": {description: Suppression payload is invalid.}

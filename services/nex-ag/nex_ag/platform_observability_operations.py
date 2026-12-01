@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
-import os
 from typing import Any, Protocol
 
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
+from nex_runtime import OperationalEventEmitter, problem_response, trace_id_from_headers
 
+from nex_ag.operational_authority import AG_PLATFORM_CONTROL, AG_PLATFORM_OBSERVE
 from nex_ag.platform_alert_repository import (
     NOTIFICATION_STATES,
     PlatformAlertRepositoryError,
@@ -21,8 +23,7 @@ from nex_ag.platform_alerting import (
     suppress_alert,
 )
 from nex_ag.platform_slo import SloPolicy, default_platform_slo_policies, evaluate_slo
-from nex_ag.service_auth import authorize_ag_service_or_admin_request
-from nex_runtime import OperationalEventEmitter, problem_response, trace_id_from_headers
+from nex_ag.service_auth import authorize_ag_operational_request
 
 PLATFORM_OBSERVABILITY_DASHBOARD_PATH = "/admin/v1/observability/dashboard"
 PLATFORM_OBSERVABILITY_SLO_PATH = "/admin/v1/observability/slos"
@@ -57,7 +58,9 @@ class InMemoryPlatformAlertOperationsRepository:
         limit: int = 100,
     ) -> list[AlertRecord]:
         if state is not None and state not in ALERT_STATES:
-            raise PlatformAlertRepositoryError("alert.filter_invalid", "alert state filter is invalid")
+            raise PlatformAlertRepositoryError(
+                "alert.filter_invalid", "alert state filter is invalid"
+            )
         _bounded_limit(limit, "alert.filter_invalid")
         items = [
             item
@@ -65,19 +68,24 @@ class InMemoryPlatformAlertOperationsRepository:
             if (service_id is None or item.service_id == service_id)
             and (state is None or item.state == state)
         ]
-        return sorted(items, key=lambda item: (item.last_observed_at, item.alert_id), reverse=True)[:limit]
+        return sorted(
+            items, key=lambda item: (item.last_observed_at, item.alert_id), reverse=True
+        )[:limit]
 
     def list_notifications(
         self, *, alert_id: str | None = None, state: str | None = None, limit: int = 100
     ) -> list[Any]:
         if state is not None and state not in NOTIFICATION_STATES:
             raise PlatformAlertRepositoryError(
-                "alert.notification_filter_invalid", "notification state filter is invalid"
+                "alert.notification_filter_invalid",
+                "notification state filter is invalid",
             )
         _bounded_limit(limit, "alert.notification_filter_invalid")
         return []
 
-    def update_alert(self, alert: AlertRecord, *, expected_state_revision: int) -> AlertRecord:
+    def update_alert(
+        self, alert: AlertRecord, *, expected_state_revision: int
+    ) -> AlertRecord:
         current = self.alerts.get(alert.alert_id)
         if current is None or current.state_revision != expected_state_revision:
             raise PlatformAlertRepositoryError(
@@ -162,7 +170,9 @@ class PlatformObservabilityOperations:
         alert_counts = _counts(alerts, "state")
         notification_counts = _counts(notifications, "delivery_state")
         unhealthy = sum(
-            1 for item in evaluations if item["status"] in {"AT_RISK", "BREACHED", "NO_DATA"}
+            1
+            for item in evaluations
+            if item["status"] in {"AT_RISK", "BREACHED", "NO_DATA"}
         )
         active_alerts = sum(
             alert_counts.get(state, 0)
@@ -175,7 +185,9 @@ class PlatformObservabilityOperations:
         return {
             "schema_version": PLATFORM_OBSERVABILITY_SCHEMA_VERSION,
             "observed_at": _wire_timestamp(_timestamp(observed_at)),
-            "status": "DEGRADED" if unhealthy or active_alerts or delivery_issues else "HEALTHY",
+            "status": "DEGRADED"
+            if unhealthy or active_alerts or delivery_issues
+            else "HEALTHY",
             "notification_mode": self.notification_mode,
             "external_activation": (
                 "LOCAL_ONLY"
@@ -217,7 +229,11 @@ class PlatformObservabilityOperations:
         reason_code: str,
         changed_at: str,
     ) -> dict[str, Any]:
-        if not isinstance(duration_seconds, int) or isinstance(duration_seconds, bool) or not 60 <= duration_seconds <= 86_400:
+        if (
+            not isinstance(duration_seconds, int)
+            or isinstance(duration_seconds, bool)
+            or not 60 <= duration_seconds <= 86_400
+        ):
             raise PlatformAlertError(
                 "alert.suppression_duration_invalid",
                 "suppression duration must be between 60 and 86400 seconds",
@@ -226,7 +242,9 @@ class PlatformObservabilityOperations:
         changed = _timestamp(changed_at)
         suppressed = suppress_alert(
             current,
-            suppression_until=_wire_timestamp(changed + timedelta(seconds=duration_seconds)),
+            suppression_until=_wire_timestamp(
+                changed + timedelta(seconds=duration_seconds)
+            ),
             reason_code=reason_code,
             changed_at=_wire_timestamp(changed),
         )
@@ -277,18 +295,22 @@ def register_platform_observability_routes(
     )
 
     @app.get(PLATFORM_OBSERVABILITY_DASHBOARD_PATH, response_model=None)
-    def get_dashboard(request: Request, authorization: str | None = Header(default=None)):
-        if problem := _authorize(request, authorization):
+    def get_dashboard(
+        request: Request, authorization: str | None = Header(default=None)
+    ):
+        if problem := _authorize(request, authorization, AG_PLATFORM_OBSERVE):
             return problem
         try:
-            payload = operations.build_dashboard(observed_at=_wire_timestamp(selected_clock()))
+            payload = operations.build_dashboard(
+                observed_at=_wire_timestamp(selected_clock())
+            )
             return {**payload, "request_trace_id": trace_id_from_headers(request)}
         except Exception as exc:
             return _problem(request, exc)
 
     @app.get(PLATFORM_OBSERVABILITY_SLO_PATH, response_model=None)
     def get_slos(request: Request, authorization: str | None = Header(default=None)):
-        if problem := _authorize(request, authorization):
+        if problem := _authorize(request, authorization, AG_PLATFORM_OBSERVE):
             return problem
         try:
             return {
@@ -308,7 +330,7 @@ def register_platform_observability_routes(
         state: str | None = Query(default=None),
         limit: int = Query(default=100),
     ):
-        if problem := _authorize(request, authorization):
+        if problem := _authorize(request, authorization, AG_PLATFORM_OBSERVE):
             return problem
         try:
             return {
@@ -328,7 +350,7 @@ def register_platform_observability_routes(
         state: str | None = Query(default=None),
         limit: int = Query(default=100),
     ):
-        if problem := _authorize(request, authorization):
+        if problem := _authorize(request, authorization, AG_PLATFORM_OBSERVE):
             return problem
         try:
             return {
@@ -340,14 +362,17 @@ def register_platform_observability_routes(
         except Exception as exc:
             return _problem(request, exc)
 
-    @app.post(PLATFORM_OBSERVABILITY_ALERTS_PATH + "/{alert_id}/acknowledge", response_model=None)
+    @app.post(
+        PLATFORM_OBSERVABILITY_ALERTS_PATH + "/{alert_id}/acknowledge",
+        response_model=None,
+    )
     def post_acknowledge(
         alert_id: str,
         payload: Mapping[str, Any],
         request: Request,
         authorization: str | None = Header(default=None),
     ):
-        if problem := _authorize(request, authorization):
+        if problem := _authorize(request, authorization, AG_PLATFORM_CONTROL):
             return problem
         try:
             changed_at = _wire_timestamp(selected_clock())
@@ -367,14 +392,16 @@ def register_platform_observability_routes(
         except Exception as exc:
             return _problem(request, exc)
 
-    @app.post(PLATFORM_OBSERVABILITY_ALERTS_PATH + "/{alert_id}/suppress", response_model=None)
+    @app.post(
+        PLATFORM_OBSERVABILITY_ALERTS_PATH + "/{alert_id}/suppress", response_model=None
+    )
     def post_suppress(
         alert_id: str,
         payload: Mapping[str, Any],
         request: Request,
         authorization: str | None = Header(default=None),
     ):
-        if problem := _authorize(request, authorization):
+        if problem := _authorize(request, authorization, AG_PLATFORM_CONTROL):
             return problem
         try:
             changed_at = _wire_timestamp(selected_clock())
@@ -417,12 +444,15 @@ def _audit(
     )
 
 
-def _authorize(request: Request, authorization: str | None) -> JSONResponse | None:
-    return authorize_ag_service_or_admin_request(
+def _authorize(
+    request: Request, authorization: str | None, authority_class: str
+) -> JSONResponse | None:
+    return authorize_ag_operational_request(
         request,
         authorization,
-        admin_error_code="AG_PLATFORM_OBSERVABILITY_ADMIN_ROLE_REQUIRED",
-        admin_error_detail="Platform observability operations require an admin user role.",
+        authority_class=authority_class,
+        error_code="AG_PLATFORM_OPERATION_AUTHORITY_REQUIRED",
+        error_detail="Platform observation or control authority is required.",
     )
 
 
@@ -437,7 +467,10 @@ def _problem(request: Request, exc: Exception) -> JSONResponse:
         "alert.suppression_state_invalid",
     }:
         status_code = 409
-    elif error_code == "alert.persistence_unavailable" or error_code == "observability.unavailable":
+    elif (
+        error_code == "alert.persistence_unavailable"
+        or error_code == "observability.unavailable"
+    ):
         status_code = 503
         detail = "platform observability is unavailable"
     else:

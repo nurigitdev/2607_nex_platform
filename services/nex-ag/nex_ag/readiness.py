@@ -8,26 +8,24 @@ from typing import Any, Protocol
 import httpx
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
-
 from nex_runtime import (
     SERVICE_SPECS,
-    problem_response,
     trace_id_from_headers,
 )
+
+from nex_ag.operational_authority import AG_PLATFORM_OBSERVE
 from nex_ag.service_auth import (
-    authorize_ag_service_request,
+    authorize_ag_operational_request,
     resolve_ag_outbound_service_token,
 )
 
 
 class ServiceStatusClient(Protocol):
-    def fetch_status(self, service_id: str, base_url: str) -> dict[str, Any]:
-        ...
+    def fetch_status(self, service_id: str, base_url: str) -> dict[str, Any]: ...
 
 
 class ProviderTelemetryClient(Protocol):
-    def fetch_provider_telemetry(self, mo_base_url: str) -> dict[str, Any]:
-        ...
+    def fetch_provider_telemetry(self, mo_base_url: str) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -240,7 +238,11 @@ def normalize_provider_telemetry_projection(
             mo_base_url,
             "MO provider telemetry payload did not include a data list.",
         )
-    provider_mode = _string_value(meta, "provider_mode", "unknown") if isinstance(meta, dict) else "unknown"
+    provider_mode = (
+        _string_value(meta, "provider_mode", "unknown")
+        if isinstance(meta, dict)
+        else "unknown"
+    )
 
     providers: list[dict[str, Any]] = []
     failures: list[dict[str, Any]] = []
@@ -438,7 +440,13 @@ def _authorize_ag_request(
     request: Request,
     authorization: str | None,
 ) -> JSONResponse | None:
-    return authorize_ag_service_request(request, authorization)
+    return authorize_ag_operational_request(
+        request,
+        authorization,
+        authority_class=AG_PLATFORM_OBSERVE,
+        error_code="AG_PLATFORM_OBSERVE_AUTHORITY_REQUIRED",
+        error_detail="Platform observation authority is required.",
+    )
 
 
 def _utc_now() -> str:

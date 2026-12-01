@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from nex_runtime import DEFAULT_USER_SCOPE, AdmittedServiceClaims, problem_response
 
 from nex_ag.federated_operator_context import (
     AG_FEDERATED_OPERATOR_CONTEXT_HEADER,
@@ -14,12 +15,8 @@ from nex_ag.federated_operator_context import (
     adopt_ag_federated_operator_context,
     decode_ag_federated_operator_context_header,
 )
-from nex_runtime import AdmittedServiceClaims, DEFAULT_USER_SCOPE, problem_response
 
-
-AG_FEDERATED_AUTHORIZATION_AUDIT_STATE_KEY = (
-    "ag_federated_operator_authorization_audit"
-)
+AG_FEDERATED_AUTHORIZATION_AUDIT_STATE_KEY = "ag_federated_operator_authorization_audit"
 AG_FEDERATED_AUTHORIZATION_TELEMETRY_STATE_KEY = (
     "ag_federated_operator_authorization_telemetry"
 )
@@ -42,7 +39,7 @@ class AgFederatedAuthorizationAudit:
     subject_id: str | None
     auth_method: str | None
     session_id_digest: str | None
-    required_role: str = "admin"
+    required_role: str | None = "admin"
     required_scope: str = DEFAULT_USER_SCOPE
     raw_context_included: bool = False
     external_identity_included: bool = False
@@ -86,6 +83,9 @@ def authorize_ag_federated_operator_context(
     admin_error_code: str,
     admin_error_detail: str,
     telemetry: AgFederatedAuthorizationTelemetry | None = None,
+    required_scope: str = DEFAULT_USER_SCOPE,
+    required_role: str | None = "admin",
+    allow_legacy_admin_observe: bool = False,
 ) -> JSONResponse | None:
     if service_claims.service_id != AG_FEDERATED_OPERATOR_CALLER:
         _record_audit(
@@ -93,6 +93,8 @@ def authorize_ag_federated_operator_context(
             outcome="DENIED",
             reason_code="AG_FEDERATED_OPERATOR_CALLER_FORBIDDEN",
             caller_service_id=service_claims.service_id,
+            required_role=required_role,
+            required_scope=required_scope,
         )
         _record_telemetry(telemetry, "denied_caller")
         return _problem(
@@ -109,6 +111,8 @@ def authorize_ag_federated_operator_context(
             outcome="DENIED",
             reason_code="AG_FEDERATED_OPERATOR_CONTEXT_INVALID",
             caller_service_id=service_claims.service_id,
+            required_role=required_role,
+            required_scope=required_scope,
         )
         _record_telemetry(telemetry, "denied_context")
         return _problem(
@@ -124,6 +128,8 @@ def authorize_ag_federated_operator_context(
             caller_service_id=service_claims.service_id,
             outcome="DENIED",
             reason_code="AG_FEDERATED_OPERATOR_SCOPE_REQUIRED",
+            required_role=required_role,
+            required_scope=required_scope,
         )
         _record_telemetry(telemetry, "denied_scope")
         return _problem(
@@ -132,13 +138,34 @@ def authorize_ag_federated_operator_context(
             error_code="AG_FEDERATED_OPERATOR_SCOPE_REQUIRED",
             detail="Federated operator context lacks the required scope.",
         )
-    if "admin" not in context.roles:
+    has_required_scope = required_scope in context.scopes
+    legacy_admin_admitted = allow_legacy_admin_observe and "admin" in context.roles
+    if not has_required_scope and not legacy_admin_admitted:
         _record_context_audit(
             request,
             context=context,
             caller_service_id=service_claims.service_id,
             outcome="DENIED",
             reason_code=admin_error_code,
+            required_role=required_role,
+            required_scope=required_scope,
+        )
+        _record_telemetry(telemetry, "denied_scope")
+        return _problem(
+            request,
+            status_code=403,
+            error_code=admin_error_code,
+            detail=admin_error_detail,
+        )
+    if required_role is not None and required_role not in context.roles:
+        _record_context_audit(
+            request,
+            context=context,
+            caller_service_id=service_claims.service_id,
+            outcome="DENIED",
+            reason_code=admin_error_code,
+            required_role=required_role,
+            required_scope=required_scope,
         )
         _record_telemetry(telemetry, "denied_role")
         return _problem(
@@ -154,6 +181,8 @@ def authorize_ag_federated_operator_context(
         caller_service_id=service_claims.service_id,
         outcome="AUTHORIZED",
         reason_code="AG_FEDERATED_OPERATOR_AUTHORIZED",
+        required_role=required_role,
+        required_scope=required_scope,
     )
     _record_telemetry(telemetry, "authorized")
     return None
@@ -182,7 +211,9 @@ def federated_authorization_telemetry_from_request(
         AG_FEDERATED_AUTHORIZATION_TELEMETRY_STATE_KEY,
         None,
     )
-    return telemetry if isinstance(telemetry, AgFederatedAuthorizationTelemetry) else None
+    return (
+        telemetry if isinstance(telemetry, AgFederatedAuthorizationTelemetry) else None
+    )
 
 
 def _record_context_audit(
@@ -192,6 +223,8 @@ def _record_context_audit(
     caller_service_id: str,
     outcome: str,
     reason_code: str,
+    required_role: str | None = "admin",
+    required_scope: str = DEFAULT_USER_SCOPE,
 ) -> None:
     _record_audit(
         request,
@@ -202,6 +235,8 @@ def _record_context_audit(
         subject_id=context.subject_id,
         auth_method=context.auth_method,
         session_id_digest=context.session_id_digest,
+        required_role=required_role,
+        required_scope=required_scope,
     )
 
 
@@ -215,6 +250,8 @@ def _record_audit(
     subject_id: str | None = None,
     auth_method: str | None = None,
     session_id_digest: str | None = None,
+    required_role: str | None = "admin",
+    required_scope: str = DEFAULT_USER_SCOPE,
 ) -> None:
     setattr(
         request.state,
@@ -227,6 +264,8 @@ def _record_audit(
             subject_id=subject_id,
             auth_method=auth_method,
             session_id_digest=session_id_digest,
+            required_role=required_role,
+            required_scope=required_scope,
         ),
     )
 
