@@ -154,6 +154,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "authorization:read",
             "identity:bootstrap:write",
             "identity:lifecycle:write",
+            "platform.tenant:admin",
         ),
     ),
     CanonicalTrustGrant(

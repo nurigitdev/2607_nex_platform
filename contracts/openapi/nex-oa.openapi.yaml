@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX OA API
-  version: 0.0.0-w40-ca01-s06
+  version: 0.0.0-w80-ca00m2
 tags:
   - name: Platform
   - name: Auth
@@ -10,6 +10,7 @@ tags:
   - name: Authorization
   - name: Service Principals
   - name: Signed Tokens
+  - name: Tenant Administration
 paths:
   /health:
     get:
@@ -47,6 +48,91 @@ paths:
           description: Service claim is valid for this service.
         "401":
           description: Service claim is missing or invalid.
+  /internal/v1/admin/platform-grants/bootstrap:
+    post:
+      operationId: bootstrapOaPlatformAdministrator
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, identity:bootstrap:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformAdminBootstrapRequest"
+      responses:
+        "200":
+          description: First or replayed Platform Administrator grant set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformAdminGrantResponse"
+        "400": {description: Bootstrap command is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Installation bootstrap authority is missing.}
+        "404": {description: Active bootstrap subject or membership was not found.}
+        "409": {description: Bootstrap command conflicts with prior semantics.}
+        "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants:
+    post:
+      operationId: provisionOaTenantAndFirstAdministrator
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, platform.tenant:admin]
+      parameters:
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantProvisionRequest"
+      responses:
+        "200":
+          description: Tenant and its first Tenant Administrator were provisioned atomically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantProvisionResponse"
+        "400": {description: Tenant provision command is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Platform Tenant administration authority is missing.}
+        "409": {description: Tenant or command identity conflicts.}
+        "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/lifecycle:
+    patch:
+      operationId: transitionOaTenantLifecycle
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, platform.tenant:admin]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantLifecycleTransitionRequest"
+      responses:
+        "200":
+          description: Tenant lifecycle was transitioned with optimistic concurrency.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantLifecycleTransitionResponse"
+        "400": {description: Tenant lifecycle transition is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Platform Tenant administration authority is missing.}
+        "404": {description: Tenant was not found.}
+        "409":
+          description: Lifecycle revision, transition, or anti-lockout rule conflicts.
+        "503": {description: OA administration persistence is unavailable.}
   /internal/v1/auth/federated-login:
     post:
       operationId: createOaFederatedLogin
@@ -1051,6 +1137,22 @@ paths:
         "503": {description: Service credential persistence is unavailable.}
 components:
   parameters:
+    ActorTenantId:
+      name: X-NeX-Actor-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    ActorSubjectId:
+      name: X-NeX-Actor-Subject-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
     TenantId:
       name: tenant_id
       in: path
@@ -1105,6 +1207,203 @@ components:
       scheme: bearer
       bearerFormat: RS256 at+jwt
   schemas:
+    PlatformAdminBootstrapRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, subject_tenant_id, subject_id]
+      properties:
+        command_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        subject_tenant_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        subject_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+    PlatformAdminGrantResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - command_id
+        - subject_tenant_id
+        - subject_id
+        - grants
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version:
+          const: oa_tenant_administration.v1
+        operation:
+          const: PLATFORM_ADMIN_GRANT
+        command_id:
+          type: string
+        subject_tenant_id:
+          type: string
+        subject_id:
+          type: string
+        grants:
+          type: array
+          minItems: 1
+          items:
+            type: object
+        request_id:
+          type: string
+        trace_id:
+          type: string
+    TenantProvisionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - tenant_id
+        - display_name
+        - first_admin_subject_id
+        - first_admin_display_name
+        - credential_bootstrap_ref
+      properties:
+        command_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        tenant_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        first_admin_subject_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        first_admin_display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        credential_bootstrap_ref:
+          type: string
+          minLength: 1
+          maxLength: 128
+        metadata:
+          type: object
+    TenantProvisionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - command_id
+        - tenant
+        - first_admin
+        - credential_bootstrap_ref
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version:
+          const: oa_tenant_administration.v1
+        operation:
+          const: TENANT_PROVISION
+        command_id:
+          type: string
+        tenant:
+          $ref: "#/components/schemas/TenantLifecycleProjection"
+        first_admin:
+          type: object
+          additionalProperties: false
+          required: [subject_id, subject_status, membership_status, role, scopes]
+          properties:
+            subject_id: {type: string}
+            subject_status: {const: ACTIVE}
+            membership_status: {const: ACTIVE}
+            role: {const: tenant_admin}
+            scopes:
+              type: array
+              items: {type: string}
+        credential_bootstrap_ref:
+          type: string
+        request_id:
+          type: string
+        trace_id:
+          type: string
+    TenantLifecycleTransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, target_state, expected_revision, reason_code]
+      properties:
+        command_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        target_state:
+          type: string
+          enum: [ACTIVE, SUSPENDED, RETIRED]
+        expected_revision:
+          type: integer
+          minimum: 1
+        reason_code:
+          type: string
+          minLength: 1
+          maxLength: 128
+    TenantLifecycleTransitionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - command_id
+        - tenant
+        - reason_code
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version:
+          const: oa_tenant_administration.v1
+        operation:
+          const: TENANT_TRANSITION
+        command_id:
+          type: string
+        tenant:
+          $ref: "#/components/schemas/TenantLifecycleProjection"
+        reason_code:
+          type: string
+        request_id:
+          type: string
+        trace_id:
+          type: string
+    TenantLifecycleProjection:
+      type: object
+      required:
+        - tenant_id
+        - display_name
+        - lifecycle_state
+        - lifecycle_revision
+      properties:
+        tenant_id:
+          type: string
+        display_name:
+          type: string
+        lifecycle_state:
+          type: string
+          enum: [PROVISIONING, ACTIVE, SUSPENDED, RETIRED]
+        lifecycle_revision:
+          type: integer
+          minimum: 1
+        activated_at:
+          type: [string, "null"]
+          format: date-time
+        suspended_at:
+          type: [string, "null"]
+          format: date-time
+        retired_at:
+          type: [string, "null"]
+          format: date-time
     ApproverCandidateList:
       type: object
       additionalProperties: false

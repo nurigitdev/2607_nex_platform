@@ -92,6 +92,13 @@ from nex_oa.subjects import (
     build_subject_registry_for_runtime,
     register_subject_registry_routes,
 )
+from nex_oa.tenant_administration import (
+    OaTenantAdministrationService,
+    register_tenant_administration_routes,
+)
+from nex_oa.tenant_administration_repository import (
+    build_tenant_administration_repository_for_runtime,
+)
 from nex_oa.token_exchange_service import (
     OaClientCredentialTokenExchangeService,
     service_token_exchange_profile_for_environment,
@@ -127,6 +134,15 @@ SUBJECT_VERIFIER = OaHumanSubjectVerifier(
 )
 AUTHORIZATION_REPOSITORY = build_authorization_repository_for_runtime(
     SERVICE_PERSISTENCE
+)
+TENANT_ADMINISTRATION_REPOSITORY = build_tenant_administration_repository_for_runtime(
+    SERVICE_PERSISTENCE,
+    subject_registry=SUBJECT_REGISTRY,
+    membership_registry=TENANT_MEMBERSHIP_REGISTRY,
+    authorization_repository=AUTHORIZATION_REPOSITORY,
+)
+TENANT_ADMINISTRATION_SERVICE = OaTenantAdministrationService(
+    TENANT_ADMINISTRATION_REPOSITORY
 )
 AUTHORIZATION_RESOLVER = OaEffectiveAuthorizationResolver(
     repository=AUTHORIZATION_REPOSITORY
@@ -243,6 +259,7 @@ register_identity_membership_routes(app, registry=TENANT_MEMBERSHIP_REGISTRY)
 register_employee_batch_resolution_routes(app, resolver=EMPLOYEE_BATCH_RESOLVER)
 register_subject_verification_routes(app, verifier=SUBJECT_VERIFIER)
 register_authorization_routes(app, service=AUTHORIZATION_SERVICE)
+register_tenant_administration_routes(app, service=TENANT_ADMINISTRATION_SERVICE)
 register_project_entitlement_routes(app, service=PROJECT_AUTHORIZATION_SERVICE)
 register_project_entitlement_sync_routes(
     app,
