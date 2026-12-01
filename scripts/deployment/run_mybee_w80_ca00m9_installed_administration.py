@@ -193,6 +193,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     browser_env = {
         **runtime_env,
         "NEX_MYBEE_W80_CA00M9_WEB_URL": "https://ae.nex-staging.test:8443",
+        "NEX_MYBEE_W80_CA00M9_BROWSER_HOST_RESOLVER_RULES": env.get(
+            "NEX_MYBEE_W80_CA00M9_BROWSER_HOST_RESOLVER_RULES",
+            "MAP ae.nex-staging.test 127.0.0.1",
+        ),
         "NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR": str(screenshot_dir),
         "NEX_MYBEE_W80_CA00M9_TENANT_ID": tenant_id,
         "NEX_MYBEE_W80_CA00M9_PLATFORM_EMPLOYEE_ID": platform_employee_id,
@@ -208,6 +212,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     state: dict[str, Any] = {}
 
     def live_hook(**values: Any) -> Mapping[str, Any]:
+        installed_runtime_env = values["runtime_env"]
         urls = dict(values["urls"])
         _seed_platform_administrator(
             urls["nex-oa"],
@@ -238,10 +243,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             display_name="Installed Tenant Administrator",
         )
 
-        runtime_env["NEX_AE_WEB_TENANT_ID"] = tenant_id
+        installed_runtime_env["NEX_AE_WEB_TENANT_ID"] = tenant_id
         browser_env["NEX_AE_WEB_TENANT_ID"] = tenant_id
         installed._compose(
-            runtime_env,
+            installed_runtime_env,
             root=root,
             arguments=(
                 "up",

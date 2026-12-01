@@ -192,7 +192,10 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "NEX_AG_TO_AE_SERVICE_TOKEN", "nex-ag", "nex-ae-api", ("service:call",)
     ),
     CanonicalTrustGrant(
-        "NEX_AG_TO_CX_SERVICE_TOKEN", "nex-ag", "nex-cx", ("service:call",)
+        "NEX_AG_TO_CX_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-cx",
+        ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
         "NEX_AG_TO_MO_SERVICE_TOKEN", "nex-ag", "nex-mo", ("service:call",)

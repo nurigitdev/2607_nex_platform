@@ -60,6 +60,25 @@ async function fetchJson(page, path, options = {}) {
   }, { path, options });
 }
 
+async function waitForLoginAudit(page, tenantId) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const response = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${encodeURIComponent(tenantId)}/access-events`,
+    );
+    const events = Array.isArray(response.body?.events) ? response.body.events : [];
+    if (
+      response.status === 200
+      && events.some(event => String(event?.event_type ?? "").startsWith("LOGIN_"))
+    ) {
+      return events;
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error("LoginAuditUnavailable");
+}
+
 async function platformPhase(page, screenshots) {
   await login(page, required("NEX_MYBEE_W80_CA00M9_PLATFORM_EMPLOYEE_ID"), required("NEX_MYBEE_W80_CA00M9_PLATFORM_PASSWORD"));
   await openAdministration(page, "Platform 관리", "Platform 관리");
@@ -98,7 +117,7 @@ async function tenantPhase(page, screenshots) {
   await openAdministration(page, "Tenant 관리", "Tenant 관리");
   const platformMenuHidden = await page.getByRole("link", { name: "Platform 관리" }).count() === 0;
 
-  await page.getAllByLabelText(/^사번/).first().fill(userId);
+  await page.getByLabel(/^사번/).first().fill(userId);
   await page.getByLabel(/^이름/).fill("Installed Accounting Approver");
   await page.getByLabel("권한 프로필").selectOption("ACCOUNTING_APPROVER");
   await page.getByLabel("Credential Bootstrap Ref").fill(`oa.invitation:${tenantId}:${userId}`);
@@ -132,8 +151,48 @@ async function tenantPhase(page, screenshots) {
   screenshots.push(await capture(page, required("NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR"), "02-tenant-users-and-authorization.png"));
 
   await page.getByRole("tab", { name: /접속 이력/ }).click();
-  await page.getByText(/LOGIN_/).first().waitFor();
-  screenshots.push(await capture(page, required("NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR"), "03-tenant-access-audit.png"));
+  const accessEvents = await waitForLoginAudit(page, tenantId);
+  const capabilitiesResponse = page.waitForResponse(response =>
+    response.url().includes("/api/v1/administration/capabilities")
+    && response.request().method() === "GET",
+  );
+  const authorizationResponse = page.waitForResponse(response =>
+    response.url().includes(`/api/v1/administration/tenants/${tenantId}/authorization`)
+    && response.request().method() === "GET",
+  );
+  const refreshResponse = page.waitForResponse(response =>
+    response.url().includes(`/api/v1/administration/tenants/${tenantId}/access-events`)
+    && response.request().method() === "GET",
+  );
+  const observabilityResponse = page.waitForResponse(response =>
+    response.url().includes(`/api/v1/administration/tenants/${tenantId}/observability`)
+    && response.request().method() === "GET",
+  );
+  await page.getByRole("button", { name: "새로고침" }).click();
+  const [refreshedCapabilities, refreshedAuthorization, refreshedAccess, refreshedObservability] = await Promise.all([
+    capabilitiesResponse,
+    authorizationResponse,
+    refreshResponse,
+    observabilityResponse,
+  ]);
+  const refreshedPayload = await refreshedAccess.json();
+  const refreshedEvents = Array.isArray(refreshedPayload?.events) ? refreshedPayload.events : [];
+  const observabilityPayload = await refreshedObservability.json();
+  const observabilityError = String(observabilityPayload?.error_code ?? "none");
+  await page.waitForTimeout(1_000);
+  await capture(page, required("NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR"), "03-tenant-access-audit.png");
+  const accessTab = page.getByRole("tab", { name: /접속 이력/ });
+  const accessTabLabel = String(await accessTab.getAttribute("aria-label") ?? "");
+  if (!/^접속 이력 [1-9][0-9]*건$/.test(accessTabLabel)) {
+    throw new Error(
+      `LoginAuditProjectionUnavailable:cap-${refreshedCapabilities.status()}:auth-${refreshedAuthorization.status()}:access-${refreshedAccess.status()}:observe-${refreshedObservability.status()}-${observabilityError}:api-${refreshedEvents.length}:tab-${accessTabLabel}`,
+    );
+  }
+  await accessTab.click();
+  const accessTable = page.getByRole("table", { name: "접속 이력" });
+  await accessTable.waitFor();
+  await accessTable.getByText(/LOGIN_/).first().waitFor();
+  screenshots.push(resolve(required("NEX_MYBEE_W80_CA00M9_SCREENSHOT_DIR"), "03-tenant-access-audit.png"));
   await page.getByRole("tab", { name: "서비스 상태" }).click();
   await page.getByRole("heading", { name: "CX 저장·색인" }).waitFor();
   await page.getByRole("heading", { name: "MO Capability" }).waitFor();
@@ -157,6 +216,7 @@ async function tenantPhase(page, screenshots) {
     platform_direct_route_denied: directRouteDenied,
     cross_tenant_status: crossTenant.status,
     private_provider_detail_hidden: !body.includes("private-provider") && !body.includes("model_revision"),
+    access_event_count: accessEvents.length,
   };
 }
 
@@ -172,7 +232,7 @@ async function ordinaryPhase(page, screenshots) {
 async function suspendPhase(page, screenshots) {
   await login(page, required("NEX_MYBEE_W80_CA00M9_TENANT_ADMIN_EMPLOYEE_ID"), required("NEX_MYBEE_W80_CA00M9_TENANT_ADMIN_PASSWORD"));
   await openAdministration(page, "Tenant 관리", "Tenant 관리");
-  await page.getAllByLabelText(/^사번/).nth(1).fill(required("NEX_MYBEE_W80_CA00M9_USER_EMPLOYEE_ID"));
+  await page.getByLabel(/^사번/).nth(1).fill(required("NEX_MYBEE_W80_CA00M9_USER_EMPLOYEE_ID"));
   await page.getByLabel("변경 상태").selectOption("SUSPENDED");
   await page.getByLabel("변경 사유 코드").fill("INSTALLED_ACCEPTANCE");
   await page.getByRole("button", { name: "상태 변경" }).click();
@@ -206,7 +266,12 @@ export async function run() {
   await mkdir(screenshotDir, { recursive: true, mode: 0o700 });
   await chmod(screenshotDir, 0o700);
   const executablePath = String(process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? "").trim();
-  const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  const resolverRules = String(process.env.NEX_MYBEE_W80_CA00M9_BROWSER_HOST_RESOLVER_RULES ?? "").trim();
+  const browser = await chromium.launch({
+    headless: true,
+    ...(executablePath ? { executablePath } : {}),
+    ...(resolverRules ? { args: [`--host-resolver-rules=${resolverRules}`] } : {}),
+  });
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 1050 } });
   const page = await context.newPage();
   const screenshots = [];

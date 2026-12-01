@@ -518,6 +518,18 @@ def test_canonical_principal_provisioning_covers_wa_and_replays() -> None:
         )
 
 
+def test_canonical_ag_to_cx_grant_admits_tenant_safe_operations_read() -> None:
+    grant = next(
+        item
+        for item in trust.CANONICAL_PLATFORM_TRUST_GRANTS
+        if item.environment_name == "NEX_AG_TO_CX_SERVICE_TOKEN"
+    )
+
+    assert grant.owner == "nex-ag"
+    assert grant.audience == "nex-cx"
+    assert grant.scopes == ("service:call", "operations:read")
+
+
 def test_canonical_principal_provisioning_updates_and_rejects_secret_rebind() -> None:
     service = OaServicePrincipalService(InMemoryOaServicePrincipalRepository())
     specs = canonical_service_principal_specs()
