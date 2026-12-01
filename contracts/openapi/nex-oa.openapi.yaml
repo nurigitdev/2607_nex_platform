@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX OA API
-  version: 0.0.0-w80-ca00m2
+  version: 0.0.0-w80-ca00m3
 tags:
   - name: Platform
   - name: Auth
@@ -133,6 +133,130 @@ paths:
         "409":
           description: Lifecycle revision, transition, or anti-lockout rule conflicts.
         "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/users:
+    post:
+      operationId: createOaTenantUser
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantUserCreateRequest"
+      responses:
+        "200":
+          description: Tenant user was created without implicit business grants.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantUserAdministrationResponse"
+        "400": {description: User command is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant identity administration authority is missing.}
+        "404": {description: Active Tenant was not found.}
+        "409": {description: User or command identity conflicts.}
+        "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/users/{subject_id}:
+    patch:
+      operationId: updateOaTenantUser
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/SubjectId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantUserUpdateRequest"
+      responses:
+        "200":
+          description: Tenant user profile was revision-safely updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantUserAdministrationResponse"
+        "400": {description: User update is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant identity administration authority is missing.}
+        "404": {description: Tenant user was not found.}
+        "409": {description: User revision or command identity conflicts.}
+        "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/users/{subject_id}/lifecycle:
+    patch:
+      operationId: transitionOaTenantUserLifecycle
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, tenant.identity:admin]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/SubjectId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantUserLifecycleRequest"
+      responses:
+        "200":
+          description: User was suspended or reactivated without physical deletion.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantUserAdministrationResponse"
+        "400": {description: User lifecycle transition is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant identity administration authority is missing.}
+        "404": {description: Tenant user was not found.}
+        "409":
+          description: Revision, self-action, or anti-lockout rule conflicts.
+        "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/access-events:
+    get:
+      operationId: listOaTenantAccessEvents
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, tenant.audit:read]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+        - name: subject_id
+          in: query
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: event_type
+          in: query
+          schema: {$ref: "#/components/schemas/AuthEventType"}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        "200":
+          description: Tenant-bounded privacy-safe access event projection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantAccessEventListResponse"
+        "400": {description: Access event query is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant audit read authority is missing.}
+        "503": {description: OA audit persistence is unavailable.}
   /internal/v1/auth/federated-login:
     post:
       operationId: createOaFederatedLogin
@@ -157,6 +281,29 @@ paths:
         "401": {description: OIDC provider or token verification failed.}
         "403": {description: External identity is not linked to an active OA subject.}
         "503": {description: OIDC trust documents or OA persistence are unavailable.}
+  /internal/v1/auth/user-sessions/{session_id}/logout:
+    post:
+      operationId: logoutOaUserSession
+      tags: [Auth]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        "200":
+          description: User logout revoked the session and emitted typed access events.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Session write scope is missing.}
+        "404": {description: Session was not found.}
+        "503": {description: OA session persistence is unavailable.}
   /internal/v1/auth/user-login:
     post:
       operationId: createOaCredentialUserLogin
@@ -1207,6 +1354,102 @@ components:
       scheme: bearer
       bearerFormat: RS256 at+jwt
   schemas:
+    TenantUserCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, subject_id, display_name, credential_bootstrap_ref]
+      properties:
+        command_id: {type: string, minLength: 1, maxLength: 128}
+        subject_id: {type: string, minLength: 1, maxLength: 128}
+        display_name: {type: string, minLength: 1, maxLength: 120}
+        credential_bootstrap_ref: {type: string, minLength: 1, maxLength: 128}
+        metadata: {type: object}
+    TenantUserUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, expected_revision]
+      anyOf:
+        - required: [display_name]
+        - required: [metadata]
+      properties:
+        command_id: {type: string, minLength: 1, maxLength: 128}
+        expected_revision: {type: integer, minimum: 1}
+        display_name: {type: string, minLength: 1, maxLength: 120}
+        metadata: {type: object}
+    TenantUserLifecycleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - target_state
+        - expected_subject_revision
+        - expected_membership_revision
+        - reason_code
+      properties:
+        command_id: {type: string, minLength: 1, maxLength: 128}
+        target_state: {type: string, enum: [ACTIVE, SUSPENDED]}
+        expected_subject_revision: {type: integer, minimum: 1}
+        expected_membership_revision: {type: integer, minimum: 1}
+        reason_code: {type: string, minLength: 1, maxLength: 128}
+    TenantUserAdministrationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - command_id
+        - tenant_id
+        - user
+        - revoked_session_count
+        - disabled_group_count
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version: {const: oa_tenant_user_administration.v1}
+        operation: {type: string, enum: [USER_CREATE, USER_UPDATE, USER_TRANSITION]}
+        command_id: {type: string}
+        tenant_id: {type: string}
+        user:
+          type: object
+          additionalProperties: false
+          required:
+            - subject_id
+            - display_name
+            - lifecycle_state
+            - subject_revision
+            - membership_revision
+          properties:
+            subject_id: {type: string}
+            display_name: {type: string}
+            lifecycle_state: {type: string, enum: [ACTIVE, SUSPENDED]}
+            subject_revision: {type: integer, minimum: 1}
+            membership_revision: {type: integer, minimum: 1}
+        revoked_session_count: {type: integer, minimum: 0}
+        disabled_group_count: {type: integer, minimum: 0}
+        request_id: {type: string}
+        trace_id: {type: string}
+    TenantAccessEventListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - tenant_id
+        - events
+        - count
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version: {const: oa_tenant_user_administration.v1}
+        operation: {const: ACCESS_EVENT_LIST}
+        tenant_id: {type: string}
+        events:
+          type: array
+          maxItems: 200
+          items: {type: object}
+        count: {type: integer, minimum: 0, maximum: 200}
+        request_id: {type: string}
+        trace_id: {type: string}
     PlatformAdminBootstrapRequest:
       type: object
       additionalProperties: false
@@ -1886,6 +2129,12 @@ components:
         - SESSION_ISSUED
         - SESSION_INTROSPECTED
         - SESSION_REVOKED
+        - LOGOUT_SUCCEEDED
+        - SESSION_EXPIRED_IDLE
+        - SESSION_EXPIRED_ABSOLUTE
+        - SESSION_REVOKED_USER_LOGOUT
+        - SESSION_REVOKED_ADMIN
+        - SESSION_REVOKED_CREDENTIAL_CHANGE
         - TOKEN_VALIDATION_FAILED
         - SERVICE_AUTH_FAILED
     AuthEventListResponse:

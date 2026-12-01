@@ -368,7 +368,7 @@ def test_canonical_openapi_admits_tenant_administration_operations() -> None:
     openapi = (ROOT / "contracts/openapi/nex-oa.openapi.yaml").read_text(
         encoding="utf-8"
     )
-    assert "version: 0.0.0-w80-ca00m2" in openapi
+    assert "version: 0.0.0-w80-ca00m3" in openapi
     assert "/internal/v1/admin/platform-grants/bootstrap:" in openapi
     assert "/internal/v1/admin/tenants:" in openapi
     assert "/internal/v1/admin/tenants/{tenant_id}/lifecycle:" in openapi

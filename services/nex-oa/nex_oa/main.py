@@ -99,6 +99,13 @@ from nex_oa.tenant_administration import (
 from nex_oa.tenant_administration_repository import (
     build_tenant_administration_repository_for_runtime,
 )
+from nex_oa.tenant_user_administration import (
+    OaTenantUserAdministrationService,
+    register_tenant_user_administration_routes,
+)
+from nex_oa.tenant_user_administration_repository import (
+    build_tenant_user_administration_repository_for_runtime,
+)
 from nex_oa.token_exchange_service import (
     OaClientCredentialTokenExchangeService,
     service_token_exchange_profile_for_environment,
@@ -156,6 +163,21 @@ USER_SESSION_REGISTRY = build_oa_session_registry_for_runtime(
     authorization_resolver=AUTHORIZATION_RESOLVER,
 )
 bind_authorization_session_registry(AUTHORIZATION_REPOSITORY, USER_SESSION_REGISTRY)
+TENANT_USER_ADMINISTRATION_REPOSITORY = (
+    build_tenant_user_administration_repository_for_runtime(
+        SERVICE_PERSISTENCE,
+        subject_registry=SUBJECT_REGISTRY,
+        membership_registry=TENANT_MEMBERSHIP_REGISTRY,
+        credential_registry=LOCAL_CREDENTIAL_REGISTRY,
+        session_registry=USER_SESSION_REGISTRY,
+        authorization_repository=AUTHORIZATION_REPOSITORY,
+        auth_event_repository=AUTH_EVENT_REPOSITORY,
+    )
+)
+TENANT_USER_ADMINISTRATION_SERVICE = OaTenantUserAdministrationService(
+    repository=TENANT_USER_ADMINISTRATION_REPOSITORY,
+    auth_event_repository=AUTH_EVENT_REPOSITORY,
+)
 AUTHORIZATION_SERVICE = OaAuthorizationService(
     repository=AUTHORIZATION_REPOSITORY,
     resolver=AUTHORIZATION_RESOLVER,
@@ -260,6 +282,9 @@ register_employee_batch_resolution_routes(app, resolver=EMPLOYEE_BATCH_RESOLVER)
 register_subject_verification_routes(app, verifier=SUBJECT_VERIFIER)
 register_authorization_routes(app, service=AUTHORIZATION_SERVICE)
 register_tenant_administration_routes(app, service=TENANT_ADMINISTRATION_SERVICE)
+register_tenant_user_administration_routes(
+    app, service=TENANT_USER_ADMINISTRATION_SERVICE
+)
 register_project_entitlement_routes(app, service=PROJECT_AUTHORIZATION_SERVICE)
 register_project_entitlement_sync_routes(
     app,

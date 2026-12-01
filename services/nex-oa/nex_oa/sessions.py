@@ -1,15 +1,24 @@
 from __future__ import annotations
 
 import json
-from secrets import token_urlsafe
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
 from typing import Any, Protocol
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
+from nex_runtime import (
+    PERSISTENCE_MODE_POSTGRES,
+    ServicePersistenceRuntime,
+    UserClaims,
+    issue_mock_user_token,
+    problem_response,
+    request_id_from_headers,
+    trace_id_from_headers,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -20,7 +29,6 @@ from nex_oa.auth_events import (
     record_auth_event_safely,
 )
 from nex_oa.memberships import (
-    OA_TENANT_MEMBERSHIP_SNAPSHOT_SCHEMA_VERSION,
     OaMembershipError,
     OaTenantMembershipRegistry,
 )
@@ -34,17 +42,6 @@ from nex_oa.subjects import (
     normalize_registry_id,
     payload_has_private_identity_data,
 )
-from nex_runtime import (
-    DEFAULT_USER_SCOPE,
-    PERSISTENCE_MODE_POSTGRES,
-    ServicePersistenceRuntime,
-    UserClaims,
-    issue_mock_user_token,
-    problem_response,
-    request_id_from_headers,
-    trace_id_from_headers,
-)
-
 
 OA_USER_SESSION_SCHEMA_VERSION = "oa_user_session.v1"
 OA_SESSION_ISSUE_SCHEMA_VERSION = "oa_session_issue.v1"
@@ -329,9 +326,10 @@ class SqlAlchemyOaSessionRegistry:
         session: Session,
         session_id: str,
     ) -> dict[str, Any] | None:
-        row = session.execute(
-            text(
-                """
+        row = (
+            session.execute(
+                text(
+                    """
                 SELECT
                     session_id,
                     session_schema_version,
@@ -356,9 +354,12 @@ class SqlAlchemyOaSessionRegistry:
                 FROM oa_user_sessions
                 WHERE session_id = :session_id
                 """
-            ),
-            {"session_id": session_id},
-        ).mappings().first()
+                ),
+                {"session_id": session_id},
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             return None
         return _session_from_row(row)
@@ -403,8 +404,8 @@ class SqlAlchemyOaSessionRegistry:
                 session_id=session_id,
                 already_revoked=False,
             )
-        revoked_record, already_revoked, update_required = (
-            build_revoked_session_record(record)
+        revoked_record, already_revoked, update_required = build_revoked_session_record(
+            record
         )
         if update_required:
             session.execute(
@@ -527,6 +528,17 @@ def register_user_session_routes(
             },
             outcome="SUCCEEDED" if response.get("active") else "BLOCKED",
         )
+        expiry_event_type = _expiry_event_type(response.get("inactive_reason"))
+        if expiry_event_type is not None:
+            _record_session_result(
+                auth_event_repository,
+                event_type=expiry_event_type,
+                response=response,
+                request=request,
+                authorization=authorization,
+                details={"inactive_reason": response.get("inactive_reason")},
+                outcome="BLOCKED",
+            )
         return _attach_request_context(response, request)
 
     @app.post(
@@ -564,6 +576,55 @@ def register_user_session_routes(
                 "already_revoked": response.get("already_revoked"),
                 "inactive_reason": response.get("inactive_reason"),
             },
+            outcome="SUCCEEDED" if response.get("revoked") else "BLOCKED",
+        )
+        return _attach_request_context(response, request)
+
+    @app.post(
+        "/internal/v1/auth/user-sessions/{session_id}/logout",
+        response_model=None,
+    )
+    def logout_user_session(
+        session_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        auth_problem = _authorize_oa_session_request(request, authorization)
+        if auth_problem is not None:
+            return auth_problem
+        try:
+            response = registry.revoke_session(session_id)
+        except OaSessionError as exc:
+            _record_session_failure(
+                auth_event_repository,
+                event_type="SESSION_REVOKED_USER_LOGOUT",
+                exc=exc,
+                payload={},
+                request=request,
+                authorization=authorization,
+            )
+            return _session_problem_response(request, exc)
+        details = {
+            "revoked": response.get("revoked"),
+            "already_revoked": response.get("already_revoked"),
+            "inactive_reason": response.get("inactive_reason"),
+        }
+        _record_session_result(
+            auth_event_repository,
+            event_type="SESSION_REVOKED_USER_LOGOUT",
+            response=response,
+            request=request,
+            authorization=authorization,
+            details=details,
+            outcome="SUCCEEDED" if response.get("revoked") else "BLOCKED",
+        )
+        _record_session_result(
+            auth_event_repository,
+            event_type="LOGOUT_SUCCEEDED",
+            response=response,
+            request=request,
+            authorization=authorization,
+            details=details,
             outcome="SUCCEEDED" if response.get("revoked") else "BLOCKED",
         )
         return _attach_request_context(response, request)
@@ -615,6 +676,14 @@ def _record_session_result(
     )
 
 
+def _expiry_event_type(inactive_reason: object) -> str | None:
+    if inactive_reason == "idle_expired":
+        return "SESSION_EXPIRED_IDLE"
+    if inactive_reason == "expired":
+        return "SESSION_EXPIRED_ABSOLUTE"
+    return None
+
+
 def _record_session_failure(
     repository: OaAuthEventRepository | None,
     *,
@@ -648,7 +717,10 @@ def normalize_session_issue_request(payload: Mapping[str, Any]) -> dict[str, Any
         field_name="tenant_id",
     )
     subject_id = _normalize_ref_id(
-        payload.get("subject_id", payload.get("owner_user_id", payload.get("user_id", DEFAULT_SUBJECT_ID))),
+        payload.get(
+            "subject_id",
+            payload.get("owner_user_id", payload.get("user_id", DEFAULT_SUBJECT_ID)),
+        ),
         field_name="subject_id",
     )
     return {
@@ -662,7 +734,9 @@ def normalize_session_issue_request(payload: Mapping[str, Any]) -> dict[str, Any
     }
 
 
-def normalize_session_introspection_request(payload: Mapping[str, Any]) -> dict[str, Any]:
+def normalize_session_introspection_request(
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
     _reject_unsupported_or_sensitive_session_fields(
         payload,
         allowed_fields=SESSION_INTROSPECTION_FIELDS,
@@ -670,7 +744,9 @@ def normalize_session_introspection_request(payload: Mapping[str, Any]) -> dict[
         request_name="Session introspection",
     )
     return {
-        "session_id": _non_empty_text(payload.get("session_id"), field_name="session_id"),
+        "session_id": _non_empty_text(
+            payload.get("session_id"), field_name="session_id"
+        ),
     }
 
 
@@ -713,7 +789,9 @@ def build_session_record(
 def build_browser_session_snapshot(record: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "browser_session_schema_version": OA_BROWSER_SESSION_SCHEMA_VERSION,
-        "session_id": _non_empty_text(record.get("session_id"), field_name="session_id"),
+        "session_id": _non_empty_text(
+            record.get("session_id"), field_name="session_id"
+        ),
         "status": normalize_session_status(record.get("status")),
         "issuer": "nex-oa",
         "audience": "nex-ae-api",
@@ -728,10 +806,14 @@ def build_browser_session_snapshot(record: Mapping[str, Any]) -> dict[str, Any]:
             expected_type=OA_USER_REF_TYPE,
             id_field_name="subject_id",
         ),
-        "scopes": list(_non_empty_string_list(record.get("scopes"), field_name="scopes")),
+        "scopes": list(
+            _non_empty_string_list(record.get("scopes"), field_name="scopes")
+        ),
         "roles": list(_string_list(record.get("roles"), field_name="roles")),
         "issued_at": _non_empty_text(record.get("issued_at"), field_name="issued_at"),
-        "expires_at": _non_empty_text(record.get("expires_at"), field_name="expires_at"),
+        "expires_at": _non_empty_text(
+            record.get("expires_at"), field_name="expires_at"
+        ),
         "auth_time": _non_empty_text(record.get("auth_time"), field_name="auth_time"),
         "metadata": safe_session_metadata(),
     }
@@ -799,7 +881,9 @@ def build_session_introspection_response(
 ) -> dict[str, Any]:
     session = build_browser_session_snapshot(record) if record is not None else None
     inactive_reason = (
-        _inactive_reason_for_session_record(record) if record is not None else "not_found"
+        _inactive_reason_for_session_record(record)
+        if record is not None
+        else "not_found"
     )
     return {
         "session_introspection_schema_version": (
@@ -889,8 +973,6 @@ def _inactive_reason_for_session_record(
     status = normalize_session_status(session.get("status"))
     if status == "REVOKED":
         return "revoked"
-    if status == "EXPIRED":
-        return "expired"
     expires_at = _wire_timestamp_to_utc(session.get("expires_at"))
     if expires_at <= datetime.now(UTC):
         return "expired"
@@ -899,6 +981,8 @@ def _inactive_reason_for_session_record(
     )
     if idle_expires_at <= datetime.now(UTC):
         return "idle_expired"
+    if status == "EXPIRED":
+        return "expired"
     return None
 
 
@@ -940,14 +1024,17 @@ def _inactive_reason_for_session_record_at(
     status = normalize_session_status(session.get("status"))
     if status == "REVOKED":
         return "revoked"
-    if status == "EXPIRED":
-        return "expired"
     if _wire_timestamp_to_utc(session.get("expires_at")) <= now:
         return "expired"
-    if _wire_timestamp_to_utc(
-        session.get("idle_expires_at", session.get("expires_at"))
-    ) <= now:
+    if (
+        _wire_timestamp_to_utc(
+            session.get("idle_expires_at", session.get("expires_at"))
+        )
+        <= now
+    ):
         return "idle_expired"
+    if status == "EXPIRED":
+        return "expired"
     return None
 
 
@@ -1213,7 +1300,9 @@ def _non_empty_text(value: object, *, field_name: str) -> str:
     return normalized
 
 
-def _attach_request_context(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+def _attach_request_context(
+    payload: dict[str, Any], request: Request
+) -> dict[str, Any]:
     return {
         **payload,
         "trace_id": trace_id_from_headers(request),
@@ -1280,9 +1369,7 @@ def _timestamp_to_wire(value: Any) -> str:
 
 def _wire_timestamp_to_utc(value: object) -> datetime:
     text_value = _non_empty_text(value, field_name="expires_at")
-    normalized = (
-        f"{text_value[:-1]}+00:00" if text_value.endswith("Z") else text_value
-    )
+    normalized = f"{text_value[:-1]}+00:00" if text_value.endswith("Z") else text_value
     observed = datetime.fromisoformat(normalized)
     if observed.tzinfo is None:
         observed = observed.replace(tzinfo=UTC)

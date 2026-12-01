@@ -1,21 +1,16 @@
 from __future__ import annotations
 
+import json
+import logging
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-import json
-import logging
 from typing import Any, Protocol
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, sessionmaker
-
-from nex_oa.subjects import SubjectRegistryError, normalize_registry_id
 from nex_runtime import (
     DEFAULT_SERVICE_SCOPE,
     PERSISTENCE_MODE_POSTGRES,
@@ -25,6 +20,11 @@ from nex_runtime import (
     trace_id_from_headers,
     validate_authorization_header,
 )
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
+
+from nex_oa.subjects import SubjectRegistryError, normalize_registry_id
 
 LOGGER = logging.getLogger(__name__)
 OA_AUTH_EVENT_SCHEMA_VERSION = "oa_auth_event.v1"
@@ -41,6 +41,12 @@ AUTH_EVENT_TYPES = frozenset(
         "SESSION_ISSUED",
         "SESSION_INTROSPECTED",
         "SESSION_REVOKED",
+        "LOGOUT_SUCCEEDED",
+        "SESSION_EXPIRED_IDLE",
+        "SESSION_EXPIRED_ABSOLUTE",
+        "SESSION_REVOKED_USER_LOGOUT",
+        "SESSION_REVOKED_ADMIN",
+        "SESSION_REVOKED_CREDENTIAL_CHANGE",
         "TOKEN_VALIDATION_FAILED",
         "SERVICE_AUTH_FAILED",
     }
@@ -58,6 +64,7 @@ SAFE_DETAIL_FIELDS = frozenset(
         "provider_id",
         "revoked",
         "revoked_session_count",
+        "reason_code",
     }
 )
 
