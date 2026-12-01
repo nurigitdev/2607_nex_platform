@@ -88,7 +88,7 @@ def _federated_headers(*scopes: str, roles: tuple[str, ...] = ()) -> dict[str, s
 
 def test_route_taxonomy_separates_observation_and_control() -> None:
     keys = {(item.method, item.path) for item in AG_OPERATIONAL_ROUTE_POLICIES}
-    assert len(keys) == len(AG_OPERATIONAL_ROUTE_POLICIES) == 8
+    assert len(keys) == len(AG_OPERATIONAL_ROUTE_POLICIES) == 9
     assert (
         operational_route_policy(
             "post", "/admin/v1/observability/alerts/{alert_id}/acknowledge"
@@ -156,7 +156,7 @@ def test_federated_operator_requires_matching_scope_with_observe_compatibility()
 
 def test_openapi_freezes_operational_authority_classes_and_scopes() -> None:
     contract = yaml.safe_load(OPENAPI_PATH.read_text(encoding="utf-8"))
-    assert contract["info"]["version"] == "0.0.0-w80-ca00m5"
+    assert contract["info"]["version"] == "0.0.0-w80-ca00m6"
 
     paths = contract["paths"]
     observe_paths = (

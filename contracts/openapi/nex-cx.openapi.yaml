@@ -464,6 +464,27 @@ paths:
           description: Readiness query parameters are invalid.
         "503":
           description: Worker heartbeat persistence is unavailable.
+  /internal/v1/tenant-observability/{tenant_id}:
+    get:
+      operationId: getCxTenantObservability
+      tags:
+        - Operations
+      security:
+        - serviceBearer: []
+      x-nex-caller-service: nex-ag
+      x-nex-service-required-scopes: [service:call, operations:read]
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "200":
+          description: Tenant-attributed storage, index, and processing usage without owner-private payloads.
+        "401": {description: Service authentication failed.}
+        "403": {description: Caller service is not NeX-AG.}
+        "422": {description: Tenant reference is invalid.}
+        "503": {description: CX Tenant usage source is unavailable.}
   /internal/v1/workers/reconciliation-plan:
     get:
       operationId: getCxWorkerReconciliationPlan

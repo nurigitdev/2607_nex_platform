@@ -123,6 +123,11 @@ from nex_cx.trace_projection import (
     SqlAlchemyCxTraceProjectionSource,
     register_cx_trace_projection_routes,
 )
+from nex_cx.tenant_observability import (
+    InMemoryCxTenantObservabilitySource,
+    SqlAlchemyCxTenantObservabilitySource,
+    register_cx_tenant_observability_routes,
+)
 from nex_cx.vector_index_operations import register_vector_index_operations_routes
 from nex_cx.vector_index_repository import (
     SqlAlchemyVectorIndexRepository,
@@ -263,6 +268,15 @@ def build_cx_worker_lease_store(
     return None
 
 
+def build_cx_tenant_observability_source(runtime: ServicePersistenceRuntime):
+    if (
+        runtime.mode == PERSISTENCE_MODE_POSTGRES
+        and runtime.api_session_factory is not None
+    ):
+        return SqlAlchemyCxTenantObservabilitySource(runtime.api_session_factory)
+    return InMemoryCxTenantObservabilitySource()
+
+
 def build_cx_trace_projection_source(runtime: ServicePersistenceRuntime):
     if (
         runtime.mode == PERSISTENCE_MODE_POSTGRES
@@ -366,6 +380,9 @@ CX_GENERATION_READ_MODEL = build_cx_generation_read_model(CX_GENERATION_RUNTIME)
 CX_GENERATION_REQUEST_STORE = build_generation_request_store()
 CX_WORKER_LEASE_STORE = build_cx_worker_lease_store(SERVICE_PERSISTENCE)
 CX_TRACE_PROJECTION_SOURCE = build_cx_trace_projection_source(SERVICE_PERSISTENCE)
+CX_TENANT_OBSERVABILITY_SOURCE = build_cx_tenant_observability_source(
+    SERVICE_PERSISTENCE
+)
 (
     CX_PRIVATE_SUMMARY_TEXT_STORE,
     CX_SUMMARY_VECTOR_STORE,
@@ -420,9 +437,7 @@ CX_MVP_RUNTIME = build_cx_mvp_runtime_composition(
 CX_GENERATION_RETRIEVAL_STORE = select_cx_generation_retrieval_store(CX_MVP_RUNTIME)
 app.state.cx_mvp_runtime = CX_MVP_RUNTIME
 app.state.cx_answer_support_policy_cutover = CX_ANSWER_SUPPORT_POLICY_CUTOVER
-app.state.cx_answer_support_steady_state_policy = (
-    CX_ANSWER_SUPPORT_STEADY_STATE_POLICY
-)
+app.state.cx_answer_support_steady_state_policy = CX_ANSWER_SUPPORT_STEADY_STATE_POLICY
 app.state.cx_answer_support_steady_state_operations_source = (
     CX_ANSWER_SUPPORT_STEADY_STATE_OPERATIONS_SOURCE
 )
@@ -517,6 +532,10 @@ register_worker_operations_routes(
     },
 )
 register_cx_trace_projection_routes(app, source=CX_TRACE_PROJECTION_SOURCE)
+register_cx_tenant_observability_routes(
+    app,
+    source=CX_TENANT_OBSERVABILITY_SOURCE,
+)
 register_limited_shadow_operations_routes(
     app,
     source=CX_ANSWER_SUPPORT_OPERATIONS_SOURCE,

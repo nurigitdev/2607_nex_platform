@@ -37,6 +37,7 @@ OUTBOUND_CLIENT_MODULES = {
     "job_control.py",
     "readiness.py",
     "service_log_retention.py",
+    "tenant_observability.py",
 }
 DUAL_ADMIN_MODULES = {
     "audit_evidence_api.py",
@@ -48,6 +49,7 @@ DUAL_ADMIN_MODULES = {
 OPERATIONAL_AUTHORITY_MODULES = {
     "platform_observability_operations.py",
     "readiness.py",
+    "tenant_observability.py",
 }
 
 

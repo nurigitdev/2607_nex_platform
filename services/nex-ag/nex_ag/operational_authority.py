@@ -72,6 +72,15 @@ AG_OPERATIONAL_ROUTE_POLICIES = (
         AG_PLATFORM_OPERATIONS_CONTROL_SCOPE,
         True,
     ),
+    AgOperationalRoutePolicy(
+        "GET",
+        "/admin/v1/observability/tenants/{tenant_id}",
+        AG_TENANT_OBSERVE,
+        AG_TENANT_OPERATIONS_OBSERVE_SCOPE,
+        False,
+        tenant_binding_required=True,
+        legacy_admin_observe_compatible=True,
+    ),
 )
 
 _POLICY_BY_KEY = {

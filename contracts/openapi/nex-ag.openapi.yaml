@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX AG API
-  version: 0.0.0-w80-ca00m5
+  version: 0.0.0-w80-ca00m6
 tags:
   - name: Platform
   - name: Readiness
@@ -3424,6 +3424,28 @@ paths:
         "401": {description: Service or administrator authentication failed.}
         "403": {description: Platform observation authority is missing.}
         "503": {description: Platform observability persistence is unavailable.}
+  /admin/v1/observability/tenants/{tenant_id}:
+    get:
+      operationId: getAgTenantSafeObservability
+      tags: [Operations]
+      security:
+        - serviceBearer: []
+      x-nex-authority-class: TENANT_OPERATIONS_OBSERVE
+      x-nex-service-required-scopes: [service:call]
+      x-nex-human-required-scopes: [tenant.operations:observe]
+      x-nex-tenant-binding-required: true
+      x-nex-legacy-admin-observe-compatible: true
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "200":
+          description: Tenant-attributed CX usage and coarse shared MO capability availability.
+        "401": {description: Authentication failed.}
+        "403": {description: Tenant observation authority is missing or mismatched.}
+        "503": {description: An authoritative source projection is unavailable.}
   /admin/v1/observability/slos:
     get:
       operationId: listAgPlatformSloEvaluations

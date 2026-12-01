@@ -21,6 +21,9 @@ from nex_ag.federated_operator_authorization import (
     federated_authorization_telemetry_from_request,
     federated_operator_context_header,
 )
+from nex_ag.federated_operator_context import (
+    ag_federated_operator_context_from_request,
+)
 from nex_ag.operational_authority import (
     authority_scope,
     legacy_admin_observe_compatible,
@@ -123,6 +126,7 @@ def authorize_ag_operational_request(
     authority_class: str,
     error_code: str = "AG_OPERATIONAL_AUTHORITY_REQUIRED",
     error_detail: str = "Required AG operational authority is missing.",
+    target_tenant_id: str | None = None,
 ) -> JSONResponse | None:
     required_scope = authority_scope(authority_class)
     legacy_observe = legacy_admin_observe_compatible(authority_class)
@@ -141,7 +145,7 @@ def authorize_ag_operational_request(
     if isinstance(service_result, AdmittedServiceClaims):
         setattr(request.state, AG_SERVICE_CLAIMS_STATE_KEY, service_result)
         if encoded_context is not None:
-            return authorize_ag_federated_operator_context(
+            denied = authorize_ag_federated_operator_context(
                 request,
                 service_claims=service_result,
                 encoded_context=encoded_context,
@@ -152,6 +156,14 @@ def authorize_ag_operational_request(
                 required_role=None,
                 allow_legacy_admin_observe=legacy_observe,
             )
+            if denied is not None:
+                return denied
+            context = ag_federated_operator_context_from_request(request)
+            if target_tenant_id is not None and (
+                context is None or context.tenant_id != target_tenant_id
+            ):
+                return _tenant_mismatch(request, error_code, error_detail)
+            return None
         return None
     if _looks_like_service_authorization(authorization):
         return service_result
@@ -164,8 +176,12 @@ def authorize_ag_operational_request(
     if user_result.ok and user_result.claims is not None:
         claims = user_result.claims
         if required_scope in claims.scopes:
+            if target_tenant_id is not None and claims.tenant_id != target_tenant_id:
+                return _tenant_mismatch(request, error_code, error_detail)
             return None
         if legacy_observe and "admin" in claims.roles:
+            if target_tenant_id is not None and claims.tenant_id != target_tenant_id:
+                return _tenant_mismatch(request, error_code, error_detail)
             return None
         return problem_response(
             request,
@@ -176,6 +192,21 @@ def authorize_ag_operational_request(
             type_uri="https://nex-platform.local/problems/ag-operational-authority-required",
         )
     return service_result
+
+
+def _tenant_mismatch(
+    request: Request,
+    error_code: str,
+    error_detail: str,
+) -> JSONResponse:
+    return problem_response(
+        request,
+        status_code=403,
+        error_code=error_code,
+        title="Authorization failed",
+        detail=error_detail,
+        type_uri="https://nex-platform.local/problems/ag-operational-tenant-mismatch",
+    )
 
 
 def resolve_ag_outbound_service_token(

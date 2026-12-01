@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import run_cx_contract_api_drift_audit as runner
 from nex_cx.contract_api_drift_audit import (
     _index_entries,
     _load_mapping,
@@ -9,7 +10,6 @@ from nex_cx.contract_api_drift_audit import (
     _runtime_operations,
     build_cx_contract_api_drift_audit,
 )
-import run_cx_contract_api_drift_audit as runner
 
 
 def test_repository_contract_api_audit_confirms_known_drift() -> None:
@@ -20,7 +20,7 @@ def test_repository_contract_api_audit_confirms_known_drift() -> None:
     assert all(result["checks"].values())
     assert result["summary"] == {
         "runtime_operation_count": 40,
-        "openapi_operation_count": 62,
+        "openapi_operation_count": 63,
         "runtime_openapi_covered_count": 40,
         "missing_openapi_operation_count": 0,
         "shared_openapi_operation_count": 5,

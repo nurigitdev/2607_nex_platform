@@ -65,6 +65,7 @@ from nex_ag.platform_observability_operations import (
     register_platform_observability_routes,
 )
 from nex_ag.readiness import register_readiness_routes
+from nex_ag.tenant_observability import register_ag_tenant_observability_routes
 from nex_ag.remediation_execution_operations import (
     build_remediation_execution_operations_projection,
     build_remediation_execution_operation_stores,
@@ -105,8 +106,8 @@ RETRIEVAL_PACKAGE_OPERATION_STORES = build_retrieval_package_operation_stores(
 CX_PROCESSING_RUN_OPERATION_STORES = build_cx_processing_run_operation_stores(
     runtime=OPERATIONS_SOURCE_RUNTIME
 )
-REMEDIATION_EXECUTION_OPERATION_STORES = (
-    build_remediation_execution_operation_stores(runtime=OPERATIONS_SOURCE_RUNTIME)
+REMEDIATION_EXECUTION_OPERATION_STORES = build_remediation_execution_operation_stores(
+    runtime=OPERATIONS_SOURCE_RUNTIME
 )
 GENERATION_REMEDIATION_TASK_STORE = default_generation_remediation_task_store(app)
 GENERATION_REMEDIATION_TASK_STORES = {
@@ -122,14 +123,13 @@ OPERATOR_REVIEW_ESCALATION_DISPATCH_STORE = (
 OPERATOR_REVIEW_LIVENESS_ACK_STATE_STORE = (
     default_operator_review_liveness_ack_state_store(app)
 )
-AUDIT_RETENTION_STORES = build_ag_audit_retention_runtime_stores(
-    SERVICE_PERSISTENCE
-)
+AUDIT_RETENTION_STORES = build_ag_audit_retention_runtime_stores(SERVICE_PERSISTENCE)
 CROSS_SERVICE_TRACE_AGGREGATOR = build_default_cross_service_trace_aggregator()
 PLATFORM_OBSERVABILITY_OPERATIONS = build_platform_observability_operations(
     SERVICE_PERSISTENCE
 )
 register_readiness_routes(app)
+register_ag_tenant_observability_routes(app)
 register_platform_observability_routes(
     app,
     operations=PLATFORM_OBSERVABILITY_OPERATIONS,
@@ -222,9 +222,7 @@ register_unified_operation_routes(
     operator_review_escalation_dispatch_store=(
         OPERATOR_REVIEW_ESCALATION_DISPATCH_STORE
     ),
-    operator_review_liveness_ack_state_store=(
-        OPERATOR_REVIEW_LIVENESS_ACK_STATE_STORE
-    ),
+    operator_review_liveness_ack_state_store=(OPERATOR_REVIEW_LIVENESS_ACK_STATE_STORE),
     registry=OPERATIONS_SOURCE_REGISTRY,
     runtime=OPERATIONS_SOURCE_RUNTIME,
 )
