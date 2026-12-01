@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 
+from nex_cx.retrieval_answer_support_provider_revision_admission import (
+    REVISION_ADMISSION_PATH_ENV,
+    load_provider_revision_admission,
+)
 
 RELOCATION_SCHEMA_VERSION = "cx_answer_support_provider_relocation.v1"
 RELOCATION_PATH_ENV = "NEX_CX_ANSWER_SUPPORT_PROVIDER_RELOCATION_PATH"
@@ -39,17 +44,44 @@ class AnswerSupportProviderRelocationError(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class RuntimeProviderBindingOverride:
+    binding: Mapping[str, str]
+    authorization_scope: str
+    authorization_hash: str
+    threshold: float | None = None
+    runtime_profile_hash: str | None = None
+
+
 def resolve_runtime_provider_binding(
     environ: Mapping[str, str],
     *,
     activation_bundle: Mapping[str, Any],
-) -> dict[str, str] | None:
+) -> RuntimeProviderBindingOverride | None:
+    revision_path = str(environ.get(REVISION_ADMISSION_PATH_ENV, "")).strip()
+    if revision_path:
+        admission = load_provider_revision_admission(
+            Path(revision_path),
+            activation_bundle=activation_bundle,
+        )
+        return RuntimeProviderBindingOverride(
+            binding=admission["target_provider_binding"],
+            authorization_scope=admission["scope"],
+            authorization_hash=admission["admission_hash"],
+            threshold=admission["calibration_evaluation"]["threshold"],
+            runtime_profile_hash=admission["runtime_profile_hash"],
+        )
     path = str(environ.get(RELOCATION_PATH_ENV, "")).strip()
     if not path:
         return None
-    return load_provider_relocation(
+    relocation = load_provider_relocation(
         Path(path), activation_bundle=activation_bundle
-    )["target_provider_binding"]
+    )
+    return RuntimeProviderBindingOverride(
+        binding=relocation["target_provider_binding"],
+        authorization_scope=relocation["scope"],
+        authorization_hash=relocation["amendment_hash"],
+    )
 
 
 def load_provider_relocation(

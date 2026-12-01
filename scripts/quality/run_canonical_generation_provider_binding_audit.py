@@ -2,15 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
-import json
 from pathlib import Path
-import sys
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import yaml
-
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "_shared"))
@@ -18,26 +18,29 @@ sys.path.insert(0, str(ROOT / "services" / "nex-cx"))
 sys.path.insert(0, str(ROOT / "services" / "nex-mo"))
 sys.path.insert(0, str(ROOT / "scripts" / "smoke"))
 
-from nex_cx.retrieval_answer_support_controlled_activation import (  # noqa: E402
+from nex_cx.retrieval_answer_support_controlled_activation import (
     DEFAULT_ACTIVATION_BUNDLE_PATH,
     load_controlled_activation_bundle,
 )
-from nex_cx.retrieval_answer_support_provider_relocation import (  # noqa: E402
+from nex_cx.retrieval_answer_support_provider_relocation import (
     AnswerSupportProviderRelocationError,
     load_provider_relocation,
 )
-from nex_mo.provider_catalog import build_model_profile_catalog  # noqa: E402
-from nex_mo.remote_provider import (  # noqa: E402
+from nex_cx.retrieval_answer_support_provider_revision_admission import (
+    AnswerSupportProviderRevisionAdmissionError,
+    load_provider_revision_admission,
+)
+from nex_mo.provider_catalog import build_model_profile_catalog
+from nex_mo.remote_provider import (
     build_remote_generation_execution_config,
 )
-from nex_runtime.canonical_generation_binding import (  # noqa: E402
+from nex_runtime.canonical_generation_binding import (
     CANONICAL_GENERATION_BINDING,
 )
-from nex_runtime.semantic_hashes import semantic_sha256_hash_ref  # noqa: E402
-from run_protected_dgx_live_profile import (  # noqa: E402
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
+from run_protected_dgx_live_profile import (
     protected_dgx_vllm_profile_defaults,
 )
-
 
 SCHEMA_VERSION = "canonical_generation_provider_binding_audit.v1"
 SLICE = "GB2-CA00-S20S"
@@ -83,19 +86,19 @@ ENV_EXPECTATIONS = {
     "NEX_CX_ANSWER_SUPPORT_PROVIDER_RELOCATION_PATH": (
         "services/nex-cx/nex_cx/data/answer_support_provider_relocation.v1.json"
     ),
+    "NEX_CX_ANSWER_SUPPORT_PROVIDER_REVISION_ADMISSION_PATH": (
+        "services/nex-cx/nex_cx/data/answer_support_provider_revision_admission.v1.json"
+    ),
 }
 COMPOSE_MO_EXPECTATIONS = {
     "NEX_MO_VLLM_MODEL": "${NEX_MO_VLLM_MODEL:-Qwen3.8-Flash-Next}",
     "NEX_MO_VLLM_MODEL_REVISION": (
-        "${NEX_MO_VLLM_MODEL_REVISION:-"
-        "hf:fc694b54fb0174e0913e6adf86691ef85a4ead47}"
+        "${NEX_MO_VLLM_MODEL_REVISION:-hf:fc694b54fb0174e0913e6adf86691ef85a4ead47}"
     ),
     "NEX_MO_VLLM_DEPLOYMENT_ID": (
         "${NEX_MO_VLLM_DEPLOYMENT_ID:-dgx-qwen3-8-flash-next-9111}"
     ),
-    "NEX_MO_VLLM_TIMEOUT_SECONDS": (
-        "${NEX_MO_VLLM_TIMEOUT_SECONDS:-125}"
-    ),
+    "NEX_MO_VLLM_TIMEOUT_SECONDS": ("${NEX_MO_VLLM_TIMEOUT_SECONDS:-125}"),
     "NEX_MO_LIVE_EXPECTED_GENERATION_MODELS": (
         "${NEX_MO_LIVE_EXPECTED_GENERATION_MODELS:-Qwen3.8-Flash-Next}"
     ),
@@ -105,15 +108,11 @@ COMPOSE_MO_EXPECTATIONS = {
     "NEX_MO_GENERATION_MODEL_NAME": (
         "${NEX_MO_GENERATION_MODEL_NAME:-Qwen3.8-Flash-Next}"
     ),
-    "NEX_MO_GENERATION_MODEL_PRECISION": (
-        "${NEX_MO_GENERATION_MODEL_PRECISION:-BF16}"
-    ),
+    "NEX_MO_GENERATION_MODEL_PRECISION": ("${NEX_MO_GENERATION_MODEL_PRECISION:-BF16}"),
     "NEX_MO_GENERATION_REASONING_MODE": (
         "${NEX_MO_GENERATION_REASONING_MODE:-disabled}"
     ),
-    "NEX_MO_RUNTIME_GENERATION_PORT": (
-        "${NEX_MO_RUNTIME_GENERATION_PORT:-9111}"
-    ),
+    "NEX_MO_RUNTIME_GENERATION_PORT": ("${NEX_MO_RUNTIME_GENERATION_PORT:-9111}"),
 }
 COMPOSE_AE_TIMEOUT_EXPECTATIONS = {
     "NEX_AE_MO_GENERATION_BUDGET_SECONDS": (
@@ -139,6 +138,10 @@ COMPOSE_CX_TIMEOUT_EXPECTATIONS = {
 }
 COMPOSE_RELOCATION_PATH = (
     "/app/services/nex-cx/nex_cx/data/answer_support_provider_relocation.v1.json"
+)
+COMPOSE_REVISION_ADMISSION_PATH = (
+    "/app/services/nex-cx/nex_cx/data/"
+    "answer_support_provider_revision_admission.v1.json"
 )
 
 
@@ -193,6 +196,11 @@ def audit_canonical_generation_provider_binding(
         == COMPOSE_RELOCATION_PATH
     )
     _record(checks, issues, "compose_relocation_admitted")
+    checks["compose_revision_admission_exact"] = (
+        cx_environment.get("NEX_CX_ANSWER_SUPPORT_PROVIDER_REVISION_ADMISSION_PATH")
+        == COMPOSE_REVISION_ADMISSION_PATH
+    )
+    _record(checks, issues, "compose_revision_admission_exact")
 
     profiles = build_model_profile_catalog({})
     selected = [
@@ -245,8 +253,7 @@ def audit_canonical_generation_provider_binding(
     live_defaults = protected_dgx_vllm_profile_defaults()
     checks["protected_live_profile_exact"] = all(
         (
-            live_defaults.get("NEX_MO_VLLM_MODEL")
-            == EXPECTED_BINDING["model_name"],
+            live_defaults.get("NEX_MO_VLLM_MODEL") == EXPECTED_BINDING["model_name"],
             live_defaults.get("NEX_MO_VLLM_MODEL_REVISION")
             == EXPECTED_BINDING["model_revision"],
             live_defaults.get("NEX_MO_VLLM_DEPLOYMENT_ID")
@@ -297,6 +304,40 @@ def audit_canonical_generation_provider_binding(
         checks["answer_support_calibration_remains_historical"] = False
     _record(checks, issues, "answer_support_calibration_remains_historical")
 
+    try:
+        activation = load_controlled_activation_bundle(DEFAULT_ACTIVATION_BUNDLE_PATH)
+        admission = load_provider_revision_admission(
+            root / "services/nex-cx/nex_cx/data/"
+            "answer_support_provider_revision_admission.v1.json",
+            activation_bundle=activation,
+        )
+        target = admission["target_provider_binding"]
+        holdout = admission["holdout_evaluation"]
+        calibration = admission["calibration_evaluation"]
+        checks["answer_support_revision_admitted"] = all(
+            (
+                target["provider_alias"] == EXPECTED_BINDING["alias"],
+                target["model_revision"] == EXPECTED_BINDING["model_revision"],
+                target["deployment_id"] == EXPECTED_BINDING["deployment_id"],
+                calibration["threshold"] == 0.64046875,
+                holdout["threshold"] == calibration["threshold"],
+                holdout["status"] == "HOLDOUT_ADMITTED",
+                holdout["metrics"]["false_ready_rate"] == 0.0,
+                holdout["metrics"]["ready_recall"] >= 0.8,
+                holdout["package_auc"] >= 0.8,
+            )
+        )
+    except (
+        AnswerSupportProviderRevisionAdmissionError,
+        KeyError,
+        OSError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        issues.append(f"answer_support_revision_invalid:{exc.__class__.__name__}")
+        checks["answer_support_revision_admitted"] = False
+    _record(checks, issues, "answer_support_revision_admitted")
+
     return {
         "schema_version": SCHEMA_VERSION,
         "slice": SLICE,
@@ -308,7 +349,7 @@ def audit_canonical_generation_provider_binding(
             "qwen3_8_flash_next": "CANONICAL_GENERAL_GENERATION",
             "qwen3_5_9b": "EXPLICIT_ROLLBACK_AND_HISTORICAL_CALIBRATION",
             "qwen3_5_4b": "LEGACY_ONLY",
-            "answer_support_new_revision": "DEFERRED_RECALIBRATION_FAIL_CLOSED",
+            "answer_support_new_revision": "REVISION_SPECIFIC_HOLDOUT_ADMITTED",
         },
         "recorded_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "secret_included": False,

@@ -17,6 +17,9 @@ from nex_cx.retrieval_answer_support_collection import (
     normalize_answer_support_generation_result,
     validate_answer_support_request_profile,
 )
+from nex_cx.retrieval_answer_support_provider_relocation import (
+    RuntimeProviderBindingOverride,
+)
 from nex_cx.retrieval_answer_support_runtime_readiness import (
     ACTIVATION_STATUS,
     READINESS_DECISION,
@@ -28,7 +31,6 @@ from nex_cx.retrieval_answer_support_signal import (
     build_answer_support_request,
     validate_answer_support_signal_design,
 )
-
 
 ANSWER_SUPPORT_SHADOW_OUTCOME_SCHEMA_VERSION = (
     "cx_answer_support_shadow_outcome.v1"
@@ -72,7 +74,9 @@ class AnswerSupportShadowRuntime:
     request_profile: Mapping[str, Any]
     generation_client: AnswerSupportGenerationClient
     outcome_sink: AnswerSupportShadowOutcomeSink
-    runtime_provider_binding: Mapping[str, Any] | None = None
+    runtime_provider_binding: (
+        RuntimeProviderBindingOverride | Mapping[str, Any] | None
+    ) = None
 
     def observe(
         self,
@@ -132,7 +136,10 @@ class AnswerSupportShadowRuntime:
         access_context: CxAccessContext,
         started: float,
     ) -> dict[str, Any]:
-        profile = configuration["candidate_profile"]
+        profile = _runtime_candidate_profile(
+            configuration["candidate_profile"],
+            self.runtime_provider_binding,
+        )
         expected_binding = _runtime_provider_binding(
             profile["provider_binding"],
             self.runtime_provider_binding,
@@ -445,20 +452,50 @@ def _finish_outcome(outcome: dict[str, Any]) -> dict[str, Any]:
 
 def _runtime_provider_binding(
     calibrated_binding: Mapping[str, Any],
-    override: Mapping[str, Any] | None,
+    override: RuntimeProviderBindingOverride | Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     calibrated = dict(calibrated_binding)
     if override is None:
         return calibrated
-    runtime = dict(override)
+    if isinstance(override, RuntimeProviderBindingOverride):
+        runtime = dict(override.binding)
+        authorization_scope = override.authorization_scope
+    else:
+        runtime = dict(override)
+        authorization_scope = "ENDPOINT_RELOCATION_ONLY"
     if set(runtime) != set(calibrated):
         raise ValueError("runtime provider binding fields do not match calibration")
-    stable_fields = set(calibrated) - {"deployment_id"}
+    mutable_fields = {"deployment_id"}
+    if authorization_scope == "MODEL_REVISION_CALIBRATION_ONLY":
+        mutable_fields.add("model_revision")
+    elif authorization_scope != "ENDPOINT_RELOCATION_ONLY":
+        raise ValueError("runtime provider binding authorization scope is invalid")
+    stable_fields = set(calibrated) - mutable_fields
     if any(runtime.get(field) != calibrated.get(field) for field in stable_fields):
         raise ValueError("runtime provider binding changed calibrated semantics")
     if not str(runtime.get("deployment_id", "")).strip():
         raise ValueError("runtime provider deployment_id is required")
     return runtime
+
+
+def _runtime_candidate_profile(
+    calibrated_profile: Mapping[str, Any],
+    override: RuntimeProviderBindingOverride | Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    profile = dict(calibrated_profile)
+    if not isinstance(override, RuntimeProviderBindingOverride):
+        return profile
+    if override.authorization_scope == "ENDPOINT_RELOCATION_ONLY":
+        if override.threshold is not None or override.runtime_profile_hash is not None:
+            raise ValueError("endpoint relocation cannot change the runtime profile")
+        return profile
+    if override.authorization_scope != "MODEL_REVISION_CALIBRATION_ONLY":
+        raise ValueError("runtime provider binding authorization scope is invalid")
+    if override.threshold is None or override.runtime_profile_hash is None:
+        raise ValueError("provider revision runtime profile admission is incomplete")
+    profile["threshold"] = _score(override.threshold)
+    profile["profile_hash"] = validate_hash_ref(override.runtime_profile_hash)
+    return profile
 
 
 def _safe_usage(value: object) -> dict[str, int] | None:

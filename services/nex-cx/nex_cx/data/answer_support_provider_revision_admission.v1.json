@@ -1,0 +1,102 @@
+{
+  "admission_hash": "sha256:0c40e9121de80125a4e5a729a4e1b5d2c4fb6984a71613b628f375a26dfc90f3",
+  "admission_schema_version": "cx_answer_support_provider_revision_admission.v1",
+  "calibration_evaluation": {
+    "candidate_count": 640,
+    "checks": {
+      "balanced_accuracy_within_limit": true,
+      "candidate_count_complete": true,
+      "fixed_profile_preserved": true,
+      "holdout_remained_sealed": true,
+      "package_count_complete": true,
+      "ready_f1_within_limit": true,
+      "threshold_constraints_satisfied": true,
+      "threshold_selected_from_calibration": true
+    },
+    "dataset_id": "s136-retrieval-package-confidence-public-v4",
+    "dataset_sha256": "sha256:594209203d25b0a87e6fd136b6794bdc30058a5eb45b7e2c8ff27523bd7f1757",
+    "evaluation_hash": "sha256:d459e66dd39a6d58197be07f60f9ce5ea5c8229117e9aabcf12af86a1c7fc801",
+    "evaluation_schema_version": "cx_answer_support_provider_revision_evaluation.v1",
+    "metrics": {
+      "balanced_accuracy": 1.0,
+      "false_ready_rate": 0.0,
+      "ready_f1": 1.0,
+      "ready_recall": 1.0
+    },
+    "package_count": 160,
+    "partition": "CALIBRATION",
+    "profile_hash": "sha256:495bbc63c50affddd70e90c97fc27655c94c5eeabf890a5f13f5c2df5f90a31e",
+    "profile_id": "answer-support-contradiction-aware-v2",
+    "source_collection_hash": "sha256:2ef316848a3c3f503856de53e52c80ff9ec94162e59afee966504cb1f8ef530a",
+    "status": "PASS",
+    "target_collection_hash": "sha256:431b9a8ae62a65cc5ace60a1c4c0fb506cb57d1fd3f335a0107196c60742f98c",
+    "threshold": 0.64046875
+  },
+  "decided_at": "2026-12-02T00:00:00Z",
+  "holdout_accessed": true,
+  "holdout_evaluation": {
+    "candidate_count": 160,
+    "checks": {
+      "false_ready_rate_within_limit": true,
+      "fixed_threshold_evaluated": true,
+      "package_auc_within_limit": true,
+      "profile_selection_not_performed": true,
+      "ready_recall_within_limit": true,
+      "runtime_activation_prohibited": true,
+      "threshold_selection_not_performed": true
+    },
+    "collection_hash": "sha256:abe6203737334b4044bef809dc36441913c3a12135a48a8e894b98f9754b6949",
+    "dataset_id": "w80-ca00m9ba-qwen38-answer-support-revision-holdout-v2",
+    "dataset_sha256": "sha256:f4d8b94956e9a57cc721961a0558698bc231dd0241007e23f4552b8337010b4f",
+    "evaluation_hash": "sha256:bf1ab0b0e8d43f0e4e37c5427592442a225e6ff09617ce239c4a8327b0bcfb11",
+    "holdout_schema_version": "cx_answer_support_provider_revision_holdout.v1",
+    "metrics": {
+      "balanced_accuracy": 0.9,
+      "false_ready_rate": 0.0,
+      "ready_f1": 0.88888889,
+      "ready_recall": 0.8
+    },
+    "package_auc": 0.98,
+    "package_count": 40,
+    "partition": "HOLDOUT",
+    "profile_hash": "sha256:495bbc63c50affddd70e90c97fc27655c94c5eeabf890a5f13f5c2df5f90a31e",
+    "profile_id": "answer-support-contradiction-aware-v2",
+    "provider_binding": {
+      "deployment_id": "dgx-qwen3-8-flash-next-9111",
+      "model_revision": "hf:fc694b54fb0174e0913e6adf86691ef85a4ead47",
+      "provider_alias": "general-llm-default",
+      "provider_type": "vllm",
+      "request_profile_id": "s136-answer-support-generation-json-v1",
+      "score_semantics_id": "bounded-ordinal-answer-support-v1"
+    },
+    "receipt_hash": "sha256:30f5502a105e45600915dd7e3da1925a10bf620522e6dc799f105c90b9495b5b",
+    "source_calibration_evaluation_hash": "sha256:d459e66dd39a6d58197be07f60f9ce5ea5c8229117e9aabcf12af86a1c7fc801",
+    "status": "HOLDOUT_ADMITTED",
+    "threshold": 0.64046875
+  },
+  "model_artifact_changed": true,
+  "operator_decision": "QWEN3_8_ANSWER_SUPPORT_REVISION_ADMISSION_APPROVED",
+  "request_profile_changed": false,
+  "runtime_profile_hash": "sha256:f9984b09062ad564072040f1edbfb86a0df9192bad47236341e527819764a26c",
+  "scope": "MODEL_REVISION_CALIBRATION_ONLY",
+  "score_semantics_changed": false,
+  "source_activation_bundle_hash": "sha256:6d5c631c9e18418ae2787d4053d06cdf87cc49a3cbc67aea6258b11f29893a06",
+  "source_provider_binding": {
+    "deployment_id": "dgx-qwen3-5-9b-9116",
+    "model_revision": "hf:c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "provider_alias": "general-llm-default",
+    "provider_type": "vllm",
+    "request_profile_id": "s136-answer-support-generation-json-v1",
+    "score_semantics_id": "bounded-ordinal-answer-support-v1"
+  },
+  "status": "APPROVED",
+  "target_provider_binding": {
+    "deployment_id": "dgx-qwen3-8-flash-next-9111",
+    "model_revision": "hf:fc694b54fb0174e0913e6adf86691ef85a4ead47",
+    "provider_alias": "general-llm-default",
+    "provider_type": "vllm",
+    "request_profile_id": "s136-answer-support-generation-json-v1",
+    "score_semantics_id": "bounded-ordinal-answer-support-v1"
+  },
+  "threshold_reuse_authorized": false
+}

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 import run_canonical_generation_provider_binding_audit as audit
 
@@ -18,10 +18,10 @@ def test_repository_canonical_generation_binding_audit_passes() -> None:
         "qwen3_8_flash_next": "CANONICAL_GENERAL_GENERATION",
         "qwen3_5_9b": "EXPLICIT_ROLLBACK_AND_HISTORICAL_CALIBRATION",
         "qwen3_5_4b": "LEGACY_ONLY",
-        "answer_support_new_revision": "DEFERRED_RECALIBRATION_FAIL_CLOSED",
+        "answer_support_new_revision": "REVISION_SPECIFIC_HOLDOUT_ADMITTED",
     }
     assert audit.summary_line(result) == (
-        "canonical_generation_provider_binding=pass checks=12/12 "
+        "canonical_generation_provider_binding=pass checks=14/14 "
         "model=Qwen3.8-Flash-Next port=9111"
     )
 
@@ -44,7 +44,7 @@ def test_audit_rejects_environment_default_regression(tmp_path: Path) -> None:
     assert result["checks"]["legacy_models_are_not_environment_default"] is False
 
 
-def test_audit_rejects_compose_or_relocation_drift(tmp_path: Path) -> None:
+def test_audit_rejects_compose_or_answer_support_drift(tmp_path: Path) -> None:
     root = _copy_audit_inputs(tmp_path)
     compose_path = root / "deployment/compose/canonical-platform.override.yaml"
     compose_path.write_text(
@@ -55,8 +55,7 @@ def test_audit_rejects_compose_or_relocation_drift(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     relocation_path = (
-        root
-        / "services/nex-cx/nex_cx/data/answer_support_provider_relocation.v1.json"
+        root / "services/nex-cx/nex_cx/data/answer_support_provider_relocation.v1.json"
     )
     relocation = json.loads(relocation_path.read_text(encoding="utf-8"))
     relocation["target_provider_binding"]["deployment_id"] = "drift"
@@ -67,9 +66,23 @@ def test_audit_rejects_compose_or_relocation_drift(tmp_path: Path) -> None:
     assert result["status"] == "FAIL"
     assert result["checks"]["compose_generation_defaults_exact"] is False
     assert result["checks"]["answer_support_calibration_remains_historical"] is False
-    assert "check_failed:answer_support_calibration_remains_historical" in result[
-        "issues"
-    ]
+    assert (
+        "check_failed:answer_support_calibration_remains_historical" in result["issues"]
+    )
+
+    admission_path = (
+        root / "services/nex-cx/nex_cx/data/"
+        "answer_support_provider_revision_admission.v1.json"
+    )
+    admission = json.loads(admission_path.read_text(encoding="utf-8"))
+    admission["target_provider_binding"]["deployment_id"] = "drift"
+    admission_path.write_text(json.dumps(admission), encoding="utf-8")
+
+    result = audit.audit_canonical_generation_provider_binding(root)
+
+    assert result["status"] == "FAIL"
+    assert result["checks"]["answer_support_revision_admitted"] is False
+    assert "check_failed:answer_support_revision_admitted" in result["issues"]
 
 
 def test_audit_rejects_canonical_generation_timeout_budget_drift(
@@ -111,7 +124,9 @@ def test_audit_rejects_canonical_generation_timeout_budget_drift(
     assert result["checks"]["compose_generation_client_budgets_exact"] is False
 
 
-def test_main_writes_report_and_returns_failure(monkeypatch, tmp_path: Path, capsys) -> None:
+def test_main_writes_report_and_returns_failure(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
     report = tmp_path / "binding.json"
     monkeypatch.setattr(
         audit,
@@ -148,15 +163,20 @@ def test_audit_io_helpers_fail_closed(tmp_path: Path) -> None:
     assert audit._service_environment({}, "nex-mo") == {}
     assert audit._service_environment({"services": []}, "nex-mo") == {}
     assert audit._service_environment({"services": {"nex-mo": []}}, "nex-mo") == {}
-    assert audit._service_environment(
-        {"services": {"nex-mo": {"environment": []}}}, "nex-mo"
-    ) == {}
+    assert (
+        audit._service_environment(
+            {"services": {"nex-mo": {"environment": []}}}, "nex-mo"
+        )
+        == {}
+    )
     assert audit.summary_line({"status": "FAIL", "checks": []}).endswith(
         "checks=0/0 model=Qwen3.8-Flash-Next port=9111"
     )
 
 
-def test_main_handles_unexpected_audit_failure(monkeypatch, tmp_path: Path, capsys) -> None:
+def test_main_handles_unexpected_audit_failure(
+    monkeypatch, tmp_path: Path, capsys
+) -> None:
     report = tmp_path / "failure.json"
 
     def fail() -> dict:
@@ -176,6 +196,7 @@ def _copy_audit_inputs(tmp_path: Path) -> Path:
         ".env.example",
         "deployment/compose/canonical-platform.override.yaml",
         "services/nex-cx/nex_cx/data/answer_support_provider_relocation.v1.json",
+        "services/nex-cx/nex_cx/data/answer_support_provider_revision_admission.v1.json",
     )
     for relative in relative_paths:
         source = audit.ROOT / relative

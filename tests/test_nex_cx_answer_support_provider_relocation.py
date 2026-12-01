@@ -1,19 +1,18 @@
 from __future__ import annotations
 
-from copy import deepcopy
 import json
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 import nex_cx.retrieval_answer_support_provider_relocation as relocation_module
+import pytest
 from nex_cx.retrieval_answer_support_controlled_activation import (
     load_controlled_activation_bundle,
 )
 from nex_cx.retrieval_answer_support_provider_relocation import (
-    AnswerSupportProviderRelocationError,
     RELOCATION_PATH_ENV,
+    AnswerSupportProviderRelocationError,
     load_provider_relocation,
     resolve_runtime_provider_binding,
     validate_provider_relocation,
@@ -23,7 +22,6 @@ from nex_cx.retrieval_answer_support_shadow_runtime import (
 )
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
-
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTIVATION_PATH = (
@@ -61,7 +59,7 @@ def test_historical_relocation_preserves_calibration_and_admits_its_canonical_de
     assert resolve_runtime_provider_binding(
         {RELOCATION_PATH_ENV: str(RELOCATION_PATH)},
         activation_bundle=activation,
-    ) == target
+    ).binding == target
     assert resolve_runtime_provider_binding({}, activation_bundle=activation) is None
 
 
@@ -103,13 +101,19 @@ def test_runtime_binding_override_only_allows_deployment_relocation(
     calibrated = activation["readiness_manifest"]["candidate_profile"][
         "provider_binding"
     ]
-    target = load_provider_relocation(
+    relocation = load_provider_relocation(
         RELOCATION_PATH,
         activation_bundle=activation,
-    )["target_provider_binding"]
+    )
+    target = relocation["target_provider_binding"]
 
     assert _runtime_provider_binding(calibrated, None) == calibrated
-    assert _runtime_provider_binding(calibrated, target) == target
+    override = relocation_module.RuntimeProviderBindingOverride(
+        binding=target,
+        authorization_scope="ENDPOINT_RELOCATION_ONLY",
+        authorization_hash=relocation["amendment_hash"],
+    )
+    assert _runtime_provider_binding(calibrated, override) == target
     invalid = dict(target, request_profile_id="changed")
     with pytest.raises(ValueError, match="calibrated semantics"):
         _runtime_provider_binding(calibrated, invalid)

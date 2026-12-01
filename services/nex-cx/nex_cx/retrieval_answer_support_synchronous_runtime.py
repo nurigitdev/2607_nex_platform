@@ -9,6 +9,9 @@ from typing import Any, Protocol
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 
 from nex_cx.access_context import CxAccessContext
+from nex_cx.retrieval_answer_support_provider_relocation import (
+    RuntimeProviderBindingOverride,
+)
 from nex_cx.retrieval_answer_support_shadow_runtime import (
     AnswerSupportGenerationClient,
     AnswerSupportShadowOutcomeSink,
@@ -309,7 +312,9 @@ def build_bounded_synchronous_answer_support_runtime(
     generation_client: AnswerSupportGenerationClient,
     progress_sink: AnswerSupportProgressSink,
     outcome_sink: AnswerSupportShadowOutcomeSink,
-    runtime_provider_binding: Mapping[str, Any] | None = None,
+    runtime_provider_binding: (
+        RuntimeProviderBindingOverride | Mapping[str, Any] | None
+    ) = None,
     clock: Callable[[], float] = monotonic,
 ) -> BoundedSynchronousAnswerSupportRuntime:
     normalized_policy = validate_synchronous_runtime_policy(policy)

@@ -1,0 +1,386 @@
+{
+  "dataset_schema_version": "cx_answer_support_revision_holdout_supplement.v1",
+  "dataset_id": "w80-ca00m9ba-qwen38-answer-support-revision-holdout-v1",
+  "scenarios": [
+    {
+      "scenario_id": "runtime-revision-admission",
+      "domain": "AI_RUNTIME",
+      "language_profile": "KOREAN",
+      "ready_query": "새 generation model revision을 answer-support runtime에 활성화하려면 무엇이 필요한가?",
+      "ready_candidates": [
+        "새 model revision은 고정된 request profile로 CALIBRATION과 one-shot HOLDOUT을 통과하고 별도 operator admission을 받아야 한다.",
+        "threshold는 CALIBRATION에서만 선택하며 HOLDOUT에서는 고정값으로 평가하고 재선택하지 않는다.",
+        "API key 교체만으로는 answer-support calibration을 다시 수행할 필요가 없다.",
+        "GPU 팬 속도는 데이터센터 냉각 정책에 따라 조정한다."
+      ],
+      "low_query": "revision admission 승인자가 휴가 중일 때 자동 승인까지 허용되는 시간은 몇 시간인가?",
+      "low_candidates": [
+        "revision admission은 operator decision을 요구하지만 승인자 부재 시 자동 승인 시간은 정의하지 않는다.",
+        "HOLDOUT은 threshold 재선택 없이 한 번만 실행한다.",
+        "승인자가 없으면 정확히 24시간 뒤 자동 승인된다.",
+        "휴가 일정은 인사 시스템에서 조회한다."
+      ]
+    },
+    {
+      "scenario_id": "runtime-provider-timeout",
+      "domain": "AI_RUNTIME",
+      "language_profile": "KOREAN_ENGLISH_MIXED",
+      "ready_query": "provider timeout이 발생한 answer-support 요청은 어떻게 처리해야 하는가?",
+      "ready_candidates": [
+        "Provider timeout으로 완전한 응답을 얻지 못하면 해당 평가를 fail-closed로 처리하고 runtime READY를 발행하지 않는다.",
+        "One-shot HOLDOUT 도중 timeout이 발생하면 receipt를 INCONCLUSIVE terminal 상태로 보존한다.",
+        "Timeout 값을 늘리는 것은 모델 score semantics와 별개의 운영 설정이다.",
+        "HTTP keep-alive는 연결 재사용을 위한 기능이다."
+      ],
+      "low_query": "timeout 이후 provider 재시도 간격의 정확한 밀리초 값은 얼마인가?",
+      "low_candidates": [
+        "정책은 one-shot HOLDOUT에서 provider retry를 금지하지만 일반 runtime 재시도 간격의 숫자는 제시하지 않는다.",
+        "Timeout은 READY 판정을 중단해야 한다.",
+        "모든 timeout은 250밀리초 뒤 세 번 재시도한다.",
+        "네트워크 케이블 규격은 전송 속도에 영향을 줄 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "runtime-structured-output",
+      "domain": "AI_RUNTIME",
+      "language_profile": "ENGLISH",
+      "ready_query": "What must happen when an answer-support provider omits a candidate from its JSON result?",
+      "ready_candidates": [
+        "The response must be rejected because the normalized result requires exactly one item for every requested candidate.",
+        "Missing, duplicated, or unknown candidate identifiers make the provider evidence incomplete and fail closed.",
+        "A valid JSON object can still be semantically invalid when required candidates are absent.",
+        "JSON indentation does not change the meaning of an object."
+      ],
+      "low_query": "Which exact indentation width must the provider use for its JSON response?",
+      "low_candidates": [
+        "The contract requires a JSON object with exact fields but does not prescribe an indentation width.",
+        "Candidate identifiers must be preserved exactly.",
+        "The provider must always indent JSON using four spaces.",
+        "Text editors can display tab characters at different widths."
+      ]
+    },
+    {
+      "scenario_id": "runtime-capability-readiness",
+      "domain": "AI_RUNTIME",
+      "language_profile": "KOREAN",
+      "ready_query": "generation capability만 필요한 요청의 readiness는 어떻게 판단해야 하는가?",
+      "ready_candidates": [
+        "요청이 generation capability만 사용하면 generation provider의 admitted binding과 health만 readiness 필수 조건으로 평가한다.",
+        "사용하지 않는 embedding 또는 reranker provider 장애는 generation-only route를 자동으로 차단해서는 안 된다.",
+        "전체 서비스 진단 화면에서는 다른 provider 상태도 별도로 표시할 수 있다.",
+        "모델 파일은 여러 디렉토리에 저장될 수 있다."
+      ],
+      "low_query": "generation-only 요청에서 embedding provider를 몇 초마다 점검해야 하는가?",
+      "low_candidates": [
+        "Capability-scoped readiness는 사용하지 않는 provider를 필수 조건에서 제외하지만 점검 주기의 숫자는 정의하지 않는다.",
+        "Generation binding은 별도로 검증해야 한다.",
+        "Embedding provider는 항상 5초마다 점검해야 한다.",
+        "초 단위 타이머는 운영체제 스케줄러의 영향을 받는다."
+      ]
+    },
+    {
+      "scenario_id": "finance-voucher-sod",
+      "domain": "FINANCE",
+      "language_profile": "KOREAN",
+      "ready_query": "전표 작성자와 회계 승인자가 같을 때 기본 처리는 무엇인가?",
+      "ready_candidates": [
+        "일반 규칙에서는 전표 작성자와 회계 승인자를 분리하며 동일 principal의 자기 승인을 거부한다.",
+        "회계 승인 시점에는 최신 OA authority와 SoD 조건을 다시 검증해야 한다.",
+        "예외 승인은 별도 정책과 증적이 있을 때만 허용될 수 있다.",
+        "전표 화면의 금액은 통화별 소수 자릿수로 표시한다."
+      ],
+      "low_query": "자기 승인 예외를 허용하는 최대 금액은 정확히 얼마인가?",
+      "low_candidates": [
+        "기본 계약은 자기 승인을 금지하지만 예외 허용 최대 금액은 정의하지 않는다.",
+        "승인자는 최신 권한을 가져야 한다.",
+        "백만원 이하는 작성자가 직접 승인할 수 있다.",
+        "금액 입력란은 오른쪽 정렬이 읽기 쉽다."
+      ]
+    },
+    {
+      "scenario_id": "finance-accounting-period",
+      "domain": "FINANCE",
+      "language_profile": "KOREAN",
+      "ready_query": "CLOSED 회계기간에 전표 posting 요청이 들어오면 어떻게 해야 하는가?",
+      "ready_candidates": [
+        "CLOSED 회계기간에는 신규 posting을 거부하고 원장 변경 없이 fail-closed 결과를 반환한다.",
+        "Posting 직전에 회계기간 상태를 authoritative source에서 다시 확인해야 한다.",
+        "CLOSING 상태의 허용 작업은 별도 closing policy를 따라야 한다.",
+        "월 이름은 언어 설정에 따라 다르게 표시될 수 있다."
+      ],
+      "low_query": "CLOSED 기간을 자동으로 다시 OPEN하는 배치 실행 시각은 언제인가?",
+      "low_candidates": [
+        "CLOSED 기간은 자동 재개 대상이 아니며 배치 실행 시각도 정의되어 있지 않다.",
+        "기간 상태는 posting 전에 재검증한다.",
+        "매월 1일 오전 2시에 CLOSED 기간을 OPEN한다.",
+        "달력 서비스는 공휴일을 제공할 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "finance-fx-lineage",
+      "domain": "FINANCE",
+      "language_profile": "KOREAN_ENGLISH_MIXED",
+      "ready_query": "외화 전표에 사용한 FX rate의 추적성을 어떻게 보존해야 하는가?",
+      "ready_candidates": [
+        "전표는 승인된 RateSnapshot 식별자와 source lineage를 보존해 적용 환율의 출처와 기준일을 추적할 수 있어야 한다.",
+        "외부 market observation과 tenant의 채택·승인된 환율 정책은 서로 다른 경계로 관리한다.",
+        "동일 관측값을 여러 tenant가 채택하더라도 tenant 승인 증적은 각각 유지한다.",
+        "환율 화면은 통화 코드를 함께 표시하는 것이 좋다."
+      ],
+      "low_query": "SMBS 환율 수집 작업의 고정 실행 IP 주소는 무엇인가?",
+      "low_candidates": [
+        "환율 source와 history 계약은 정의되어 있지만 수집 작업의 고정 IP 주소는 제공하지 않는다.",
+        "RateSnapshot은 source lineage를 보존해야 한다.",
+        "수집 작업은 항상 10.0.0.17에서 실행된다.",
+        "IP 주소는 네트워크 인터페이스에 할당된다."
+      ]
+    },
+    {
+      "scenario_id": "finance-allocation-authority",
+      "domain": "FINANCE",
+      "language_profile": "KOREAN",
+      "ready_query": "Project 비용 배부를 실행하기 전에 어떤 권한을 확인해야 하는가?",
+      "ready_candidates": [
+        "독립 allocation WorkIntent에 대해 최신 OA finance:allocation:execute 권한과 EOS Project authority를 확인해야 한다.",
+        "배부 실행은 Journal 작성·승인 lineage와 분리된 회계 업무 authority를 사용한다.",
+        "승인된 AllocationPlan과 SourcePool 범위를 결정적으로 해석해야 한다.",
+        "배부 결과 화면은 Project별 금액을 표시할 수 있다."
+      ],
+      "low_query": "배부 실행자의 권한을 캐시할 수 있는 최대 시간은 몇 분인가?",
+      "low_candidates": [
+        "실행 시 최신 authority 검증이 필요하지만 권한 캐시의 최대 분 수는 정의하지 않는다.",
+        "AllocationPlan은 authoritative EOS 결과여야 한다.",
+        "권한은 30분 동안 캐시해도 된다.",
+        "캐시 적중률은 성능 지표로 사용할 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "project-code-lifecycle",
+      "domain": "PROJECT",
+      "language_profile": "KOREAN",
+      "ready_query": "Project 신청코드와 승인 후 등록코드는 어떻게 구분되는가?",
+      "ready_candidates": [
+        "신청 시 tenant 4자리, R, 연도 2자리, 일련번호 4자리의 신청코드를 발급한다.",
+        "승인되어 ACTIVE가 되면 R 대신 목적유형 문자를 사용하는 등록코드를 발급하며 사용자는 이 Project code로 소통한다.",
+        "내부 관계에는 UUID를 사용할 수 있지만 화면과 업무 계약에는 Project code를 노출한다.",
+        "Project 목록은 이름순으로 정렬할 수 있다."
+      ],
+      "low_query": "Project 신청코드의 일련번호가 소진되면 자동으로 사용하는 다섯 번째 문자는 무엇인가?",
+      "low_candidates": [
+        "신청코드는 네 자리 일련번호를 사용하지만 소진 후 확장 문자는 정의하지 않는다.",
+        "일련번호는 tenant와 연도 경계에서 관리한다.",
+        "소진되면 자동으로 X 문자를 추가한다.",
+        "문자열 길이는 데이터베이스 column 크기의 영향을 받는다."
+      ]
+    },
+    {
+      "scenario_id": "project-member-authority",
+      "domain": "PROJECT",
+      "language_profile": "KOREAN",
+      "ready_query": "Project가 ACTIVE가 될 때 Member 권한은 어떻게 반영해야 하는가?",
+      "ready_candidates": [
+        "EOS의 승인된 Project membership을 outbox로 발행하고 OA가 Project code 기반 entitlement로 동기화해야 한다.",
+        "신청자와 Project Manager는 서로 다른 principal일 수 있으므로 역할을 분리해 저장한다.",
+        "Member 제거·Project 비활성화 시 entitlement도 재조정하거나 회수해야 한다.",
+        "Project 아이콘 색상은 사용자 설정으로 바꿀 수 있다."
+      ],
+      "low_query": "Project Member에게 자동 부여되는 개인 저장용량은 몇 GB인가?",
+      "low_candidates": [
+        "Project entitlement 계약은 업무 권한을 다루지만 개인 저장용량의 숫자는 정의하지 않는다.",
+        "Membership 변경은 OA와 동기화해야 한다.",
+        "모든 Member에게 20GB가 자동 부여된다.",
+        "저장장치 용량은 바이트 단위로 측정한다."
+      ]
+    },
+    {
+      "scenario_id": "project-pnl-projection",
+      "domain": "PROJECT",
+      "language_profile": "KOREAN_ENGLISH_MIXED",
+      "ready_query": "Project P&L projection은 원본 GL과 어떤 관계를 가져야 하는가?",
+      "ready_candidates": [
+        "Project P&L projection은 immutable posted GL과 allocation batch lineage를 추적하며 원본 원장을 직접 수정하지 않는다.",
+        "Direct attribution과 배부 결과를 구분하고 watermark 기반으로 영향받은 Project만 재구축할 수 있어야 한다.",
+        "Payroll privacy가 필요한 비용은 허용된 집계 수준으로만 노출한다.",
+        "차트 색상은 손익의 양수와 음수를 구분할 수 있다."
+      ],
+      "low_query": "P&L projection을 매일 삭제하고 전체 재생성하는 정확한 시각은 언제인가?",
+      "low_candidates": [
+        "Watermark rebuild를 지원하지만 매일 삭제 후 전체 재생성하는 고정 시각은 정의하지 않는다.",
+        "Projection은 GL lineage를 보존해야 한다.",
+        "매일 03시 15분에 모든 projection을 삭제한다.",
+        "대시보드는 최근 조회 시각을 표시할 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "project-closing-state",
+      "domain": "PROJECT",
+      "language_profile": "KOREAN",
+      "ready_query": "Project가 CLOSING 상태일 때 Project Agent는 어떻게 동작하는가?",
+      "ready_candidates": [
+        "CLOSING에서는 Project Agent가 즉시 중지되지 않고 비용 산정, 산출물 요약 등 종료 정리 작업을 수행할 수 있다.",
+        "CLOSING에서 ACTIVE로 되돌릴 수 있지만 CLOSED가 되면 다른 상태로 전이할 수 없다.",
+        "CLOSED 진입 시 Project Agent 동작을 중지한다.",
+        "Project 종료 화면에는 완료일을 표시할 수 있다."
+      ],
+      "low_query": "CLOSING 상태에서 Agent가 자동 종료되기까지 정확히 며칠이 걸리는가?",
+      "low_candidates": [
+        "CLOSING의 동작과 전이는 정의하지만 자동 종료까지의 고정 일수는 정의하지 않는다.",
+        "종료 정리 작업이 끝난 뒤 CLOSED 전이가 가능하다.",
+        "CLOSING 진입 후 정확히 7일이면 자동 종료된다.",
+        "달력 일수와 영업일은 서로 다를 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "identity-tenant-admin",
+      "domain": "IDENTITY_AUTHORIZATION",
+      "language_profile": "KOREAN",
+      "ready_query": "Tenant Admin이 관리할 수 있는 범위는 어디까지인가?",
+      "ready_candidates": [
+        "Tenant Admin은 자신의 tenant 안에서 사용자, Role, Group과 권한 위임을 관리할 수 있다.",
+        "Platform 전체 제어와 다른 tenant 데이터 접근은 허용되지 않으며 관측 정보도 tenant-safe projection만 제공한다.",
+        "일반 사용자 삭제는 DB row 삭제가 아니라 계정 정지로 처리한다.",
+        "관리 화면은 검색 필터를 제공할 수 있다."
+      ],
+      "low_query": "Tenant Admin이 다른 tenant를 조회할 수 있는 월간 허용 횟수는 몇 회인가?",
+      "low_candidates": [
+        "Cross-tenant 접근은 횟수 제한이 아니라 fail-closed 거부 대상이며 월간 허용 횟수는 없다.",
+        "Tenant-safe projection만 조회할 수 있다.",
+        "월 3회까지 다른 tenant 조회가 허용된다.",
+        "월간 보고서는 달력 월을 기준으로 만들 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "identity-session-revocation",
+      "domain": "IDENTITY_AUTHORIZATION",
+      "language_profile": "KOREAN",
+      "ready_query": "사용자가 정지되거나 권한이 변경되면 기존 session은 어떻게 해야 하는가?",
+      "ready_candidates": [
+        "사용자 정지 또는 authority 변경 시 기존 session을 즉시 무효화하고 다음 요청부터 최신 권한을 적용해야 한다.",
+        "로그인에서 browser가 관리자 scope를 임의로 지정하지 않고 OA가 effective authorization을 계산한다.",
+        "명시적 scope 요청은 허용된 권한의 부분집합으로만 제한한다.",
+        "로그인 화면은 사번 입력을 받을 수 있다."
+      ],
+      "low_query": "권한 변경 후 기존 session을 유지할 수 있는 grace period는 몇 초인가?",
+      "low_candidates": [
+        "계약은 즉시 무효화를 요구하므로 별도의 grace period 초 수를 정의하지 않는다.",
+        "최신 effective authorization을 서버에서 계산한다.",
+        "기존 session은 300초 동안 유지할 수 있다.",
+        "브라우저 cookie에는 만료 시간이 포함될 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "identity-service-token",
+      "domain": "IDENTITY_AUTHORIZATION",
+      "language_profile": "ENGLISH",
+      "ready_query": "How should an installed service authenticate a protected cross-service request?",
+      "ready_candidates": [
+        "The caller should use an OA-issued signed service token bound to the service principal, audience, and allowed scopes.",
+        "The receiving service must verify signature, issuer, audience, expiry, and required authorization before accepting the request.",
+        "Token bootstrap and later rotation should avoid embedding a permanent secret in the image.",
+        "Container images can be identified by immutable digests."
+      ],
+      "low_query": "What exact filename must every service use to store its token?",
+      "low_candidates": [
+        "The trust contract defines token verification but does not mandate one token filename for every service.",
+        "Tokens must be protected from unauthorized disclosure.",
+        "Every service must use /tmp/service-token.txt.",
+        "File permissions are represented by operating-system metadata."
+      ]
+    },
+    {
+      "scenario_id": "identity-cross-tenant",
+      "domain": "IDENTITY_AUTHORIZATION",
+      "language_profile": "ENGLISH",
+      "ready_query": "What is the required behavior when a tenant-scoped token requests another tenant's resource?",
+      "ready_candidates": [
+        "The request must be denied before data disclosure because tenant identity and resource ownership do not match.",
+        "Audit evidence should record the denied attempt without exposing the target tenant's private content.",
+        "A platform administrator route requires its own explicit platform authority rather than tenant authority escalation.",
+        "Tenant names may be localized for display."
+      ],
+      "low_query": "How many cross-tenant reads are allowed before the account is locked?",
+      "low_candidates": [
+        "The authorization boundary denies each unauthorized cross-tenant read and does not define an allowed count.",
+        "Denied attempts can be audited.",
+        "The first two cross-tenant reads are allowed and the third locks the account.",
+        "Account lock notifications can be delivered by email."
+      ]
+    },
+    {
+      "scenario_id": "operations-incident-notification",
+      "domain": "GOVERNANCE_OPERATIONS",
+      "language_profile": "KOREAN",
+      "ready_query": "외부 incident endpoint가 없는 내부망 환경에서 alert를 어떻게 처리해야 하는가?",
+      "ready_candidates": [
+        "내부망에서는 local 운영 화면과 durable alert 상태를 유지하고 external notification은 명시적으로 비활성 또는 mock route로 처리한다.",
+        "인터넷 연결 환경에서는 승인된 외부 notification adapter를 별도 설정으로 활성화할 수 있다.",
+        "외부 전송 실패가 내부 alert 증적을 삭제해서는 안 된다.",
+        "알림 아이콘은 심각도에 따라 다르게 표시할 수 있다."
+      ],
+      "low_query": "내부망 alert를 외부로 전송하는 고정 전화번호는 무엇인가?",
+      "low_candidates": [
+        "내부망 정책은 외부 endpoint를 요구하지 않으며 고정 전화번호도 정의하지 않는다.",
+        "Local alert 상태는 보존해야 한다.",
+        "모든 내부망 alert는 010-0000-0000으로 전송한다.",
+        "전화번호 형식은 국가별로 다르다."
+      ]
+    },
+    {
+      "scenario_id": "operations-backup-restore",
+      "domain": "GOVERNANCE_OPERATIONS",
+      "language_profile": "KOREAN",
+      "ready_query": "Single-host PostgreSQL 복구 검증에서 무엇을 확인해야 하는가?",
+      "ready_candidates": [
+        "Backup 무결성, 대상 DB identity, migration head, tenant 데이터와 restart-safe 상태 복원을 실제 restore rehearsal로 확인해야 한다.",
+        "복구 후 서비스별 connection과 권한 경계를 다시 검증해야 한다.",
+        "운영 DB에 직접 덮어쓰기 전에 격리된 복구 대상으로 검증한다.",
+        "백업 파일 이름에는 날짜를 포함할 수 있다."
+      ],
+      "low_query": "백업 파일을 영구 보관할 정확한 디렉토리 이름은 무엇인가?",
+      "low_candidates": [
+        "복구 계약은 보존과 검증을 요구하지만 모든 환경에 공통인 영구 디렉토리 이름은 정의하지 않는다.",
+        "Restore rehearsal은 격리된 대상에서 수행해야 한다.",
+        "모든 백업은 반드시 /backup/forever에 저장한다.",
+        "디렉토리는 계층형 파일 경로를 구성한다."
+      ]
+    },
+    {
+      "scenario_id": "operations-object-integrity",
+      "domain": "GOVERNANCE_OPERATIONS",
+      "language_profile": "KOREAN_ENGLISH_MIXED",
+      "ready_query": "RustFS private object를 읽을 때 tenant 경계를 어떻게 검증해야 하는가?",
+      "ready_candidates": [
+        "Object reference의 tenant, owner, content hash와 size를 authoritative metadata와 대조한 뒤 허용된 principal에게만 반환한다.",
+        "Cross-tenant object reference와 hash mismatch는 fail-closed로 거부해야 한다.",
+        "PostgreSQL에는 opaque storage reference와 integrity metadata를 보존할 수 있다.",
+        "Object key의 화면 표시 이름은 별도로 관리할 수 있다."
+      ],
+      "low_query": "RustFS object key에 허용되는 한글 글자 수의 정확한 최대값은 얼마인가?",
+      "low_candidates": [
+        "Storage integrity 계약은 tenant와 hash 검증을 정의하지만 한글 글자 수 최대값은 제시하지 않는다.",
+        "Object reference는 opaque하게 다뤄야 한다.",
+        "Object key에는 한글 32자까지만 허용된다.",
+        "UTF-8 문자는 서로 다른 바이트 길이를 가질 수 있다."
+      ]
+    },
+    {
+      "scenario_id": "operations-restart-replay",
+      "domain": "GOVERNANCE_OPERATIONS",
+      "language_profile": "ENGLISH",
+      "ready_query": "What must a durable worker do when it restarts after publishing an event but before receiving the ACK?",
+      "ready_candidates": [
+        "It must replay the durable outbox item with the same idempotency identity and avoid creating a second business mutation.",
+        "The consumer should recognize duplicate delivery and return or record the existing outcome.",
+        "The ACK state and business commit state must remain distinguishable during recovery.",
+        "A process supervisor can display the worker restart count."
+      ],
+      "low_query": "How many seconds after restart must every worker wait before replaying an event?",
+      "low_candidates": [
+        "The recovery contract requires durable replay but does not define one universal wait duration for every worker.",
+        "Replay must preserve the idempotency identity.",
+        "Every worker must wait exactly 12 seconds before replay.",
+        "Backoff timers can include jitter to reduce contention."
+      ]
+    }
+  ]
+}

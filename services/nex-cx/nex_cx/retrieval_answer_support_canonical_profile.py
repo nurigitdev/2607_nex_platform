@@ -13,6 +13,9 @@ CANONICAL_PROFILE_FREEZE_SCHEMA_VERSION = (
 )
 CANONICAL_PROFILE_POLICY_ID = "cx_answer_support_contradiction_aware_ready_v2"
 CANONICAL_PROFILE_ID = "answer-support-contradiction-aware-v2"
+CANONICAL_PROFILE_HASH = (
+    "sha256:495bbc63c50affddd70e90c97fc27655c94c5eeabf890a5f13f5c2df5f90a31e"
+)
 LINEAGE_PROFILE_ID = "answer-support-contradiction-aware-v1"
 P_K_DECISION = "DISTINCT_PROFILES_FRESH_DESIGN_REQUIRED"
 
@@ -51,6 +54,44 @@ _DESIGN_FIELDS = {
     "evidence_plan",
     "safety",
 }
+
+
+def canonical_answer_support_scoring_profile() -> dict[str, Any]:
+    profile: dict[str, Any] = {
+        "profile_id": CANONICAL_PROFILE_ID,
+        "lineage_profile_id": LINEAGE_PROFILE_ID,
+        "feature_fields": list(FEATURE_FIELDS),
+        "weights": dict(FEATURE_WEIGHTS),
+        "missing_feature_behavior": "FAIL_CLOSED_NOT_READY",
+        "threshold": None,
+    }
+    profile["profile_hash"] = semantic_sha256_hash_ref(
+        {
+            "policy_id": CANONICAL_PROFILE_POLICY_ID,
+            "ready_semantics": {
+                "decision_unit": "RETRIEVAL_PACKAGE",
+                "meaning": "ANSWER_SUPPORT_SUFFICIENT_AND_CONTRADICTION_BOUNDED",
+                "required_signals": list(REQUIRED_SIGNALS),
+                "score_semantics": (
+                    "WEIGHTED_BOUNDED_ORDINAL_NOT_CALIBRATED_PROBABILITY"
+                ),
+            },
+            "feature_transforms": {
+                "inverse_maximum_contradiction_score": (
+                    "1 - maximum_contradiction_score"
+                ),
+                "normalized_support_contradiction_margin": (
+                    "(support_contradiction_margin + 1) / 2"
+                ),
+            },
+            "profile": {
+                key: value for key, value in profile.items() if key != "profile_hash"
+            },
+        }
+    )
+    if profile["profile_hash"] != CANONICAL_PROFILE_HASH:
+        raise RuntimeError("Canonical answer-support scoring profile drifted.")
+    return profile
 
 
 def validate_canonical_answer_support_profile_design(
