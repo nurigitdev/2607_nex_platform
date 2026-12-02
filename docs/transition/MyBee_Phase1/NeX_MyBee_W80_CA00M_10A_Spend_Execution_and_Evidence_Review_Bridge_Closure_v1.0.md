@@ -147,12 +147,12 @@ Pre-installed verification:
   `94.52%`; contract, ownership, transition, golden, and dependency audits
   `PASS`.
 
-Protected installed acceptance on exact head `45ea8f94948d`:
+Protected installed acceptance on exact implementation head `15fdc045d7dc`:
 
 - canonical OCI release set: `9` images, `9` manifests, `9` non-root images,
   `12` background-process checks, complete release set `PASS`;
 - AE verified-product overlay image:
-  `sha256:76ac217585823b17a26ea67a8d206c66a88168dec64e4866ae03dc6ac3e0add6`;
+  `sha256:928d59cd360571acdc53876762aec73ae67851a22df2a6ec6e837358b5f6f994`;
 - actual OA, AG, AE, CX, MO, WC, EOS, and WA test PostgreSQL: `8` databases,
   `226` current migrations;
 - actual provider: `Qwen3.8-Flash-Next`, immutable revision
@@ -161,8 +161,8 @@ Protected installed acceptance on exact head `45ea8f94948d`:
   SpendExecution and one immutable evidence object in `EVIDENCE_READY`;
 - exactly one VoucherCandidate, one immutable PostedJournal, one acknowledged
   Workspace result, and three distinct approval principals;
-- post-restart database cardinality, lineage, access-history identity, and IA
-  result projection all restored;
+- post-restart database cardinality, lineage, access-history identity, IA
+  result projection, and the visible `전표 등록 결과` surface all restored;
 - post-restart pending AE RuntimeJobs, WC deliveries, and EOS outbox rows: `0`;
 - authenticated Playwright evidence: `15` screenshots under
   `reports/mybee/w80-ca00m10-tenant-to-journal`;

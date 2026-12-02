@@ -56,9 +56,9 @@ Authoritative master-data seed is limited to pre-request test preparation.
 - AE Web TypeScript typecheck: `PASS`.
 - NeX-AE-API Slice Gate: `7302 passed`, `57` protected skips; statement
   `96.40%`, branch `94.52%`; all contract and ownership audits passed.
-- Exact-head `45ea8f94948d` canonical OCI release set: `9/9` images and
-  manifests, `9/9` non-root, `12` background-process checks, complete release
-  set `PASS`.
+- Exact implementation head `15fdc045d7dc` canonical OCI release set: `9/9`
+  images and manifests, `9/9` non-root, `12` background-process checks,
+  complete release set `PASS`.
 - Actual test PostgreSQL: `8` service databases and `226` current migrations.
 - Actual Qwen3.8 provider, OpenBao, RustFS, Docker Compose, authenticated
   Playwright, restart, replay, and cross-Tenant denial: `PASS`.
@@ -66,6 +66,8 @@ Authoritative master-data seed is limited to pre-request test preparation.
   EVIDENCE_READY SpendExecution, one immutable evidence object, one voucher,
   one immutable Journal, one acknowledged IA result; all lineage checks
   `PASS`.
+- Post-restart Workspace visibly rendered the recovered `전표 등록 결과`
+  card with Journal number, amount, Project, accounts, and approval state.
 - Post-restart pending AE RuntimeJobs, WC delivery rows, and EOS outbox rows:
   `0`; cleanup `zero_residue=true`.
 - Screen evidence: `15` captures under
