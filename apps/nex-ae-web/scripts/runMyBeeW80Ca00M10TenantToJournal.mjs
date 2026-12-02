@@ -80,6 +80,19 @@ export function hasActiveLeadershipAssignment(assignments, positionId, subjectId
   );
 }
 
+export function accessHistoryIdentityChecks(items, expectedAccounts, expectedNames) {
+  const events = Array.isArray(items) ? items : [];
+  const identities = new Set(events.map(item => item?.subject_identity?.account_id));
+  const names = new Set(events.map(item => item?.subject_identity?.display_name));
+  return {
+    accounts_present: expectedAccounts.every(value => identities.has(value)),
+    names_present: expectedNames.every(value => names.has(value)),
+    timestamps_present: events.every(item =>
+      typeof item.occurred_at === "string" || typeof item.created_at === "string"
+    )
+  };
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -473,6 +486,7 @@ async function postRestartPhase(browser) {
   const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
   const interactionId = required("NEX_MYBEE_W80_CA00M10_INTERACTION_ID");
   const screenshots = [];
+  let identityChecks = null;
   const admin = await authenticatedPage(
     browser,
     required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
@@ -486,17 +500,15 @@ async function postRestartPhase(browser) {
       `/ae-api/api/v1/administration/tenants/${tenantId}/access-events`
     );
     const items = Array.isArray(events.body?.events) ? events.body.events : [];
-    const identities = new Set(items.map(item => item?.subject_identity?.account_id));
-    const named = new Set(items.map(item => item?.subject_identity?.display_name));
     const expectedAccounts = [
       required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
       ...users.map(item => item.subject_id)
     ];
-    const identityChecks = {
-      accounts_present: expectedAccounts.every(value => identities.has(value)),
-      names_present: users.every(value => named.has(value.display_name)),
-      timestamps_present: items.every(item => typeof item.occurred_at === "string" || typeof item.created_at === "string")
-    };
+    identityChecks = accessHistoryIdentityChecks(
+      items,
+      expectedAccounts,
+      users.map(item => item.display_name)
+    );
     if (!Object.values(identityChecks).every(Boolean)) {
       throw new Error("AccessHistoryIdentityIncomplete");
     }

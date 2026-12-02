@@ -2,11 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  accessHistoryIdentityChecks,
   activeLeadershipPosition,
   effectiveAuthorizationScopes,
   hasActiveLeadershipAssignment,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
+
+test("post-restart access history checks remain available to the final receipt", () => {
+  const checks = accessHistoryIdentityChecks(
+    [
+      {
+        subject_identity: { account_id: "tenant-admin", display_name: "Tenant Admin" },
+        occurred_at: "2026-12-02T09:00:00+09:00"
+      },
+      {
+        subject_identity: { account_id: "requester", display_name: "Requester" },
+        created_at: "2026-12-02T09:01:00+09:00"
+      }
+    ],
+    ["tenant-admin", "requester"],
+    ["Tenant Admin", "Requester"]
+  );
+
+  assert.deepEqual(checks, {
+    accounts_present: true,
+    names_present: true,
+    timestamps_present: true
+  });
+  assert.equal(
+    accessHistoryIdentityChecks([], ["tenant-admin"], ["Tenant Admin"]).accounts_present,
+    false
+  );
+});
 
 test("effective authorization reads the admitted OA response envelope", () => {
   assert.deepEqual(
