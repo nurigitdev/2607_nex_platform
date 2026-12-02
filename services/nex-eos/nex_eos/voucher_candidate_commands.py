@@ -261,8 +261,10 @@ class EosCreateVoucherCandidateService:
                 "voucher_no": candidate.get("voucher_no"),
                 "spend_execution_id": candidate.get("spend_execution_id"),
                 "spend_execution_hash": candidate.get("spend_execution_hash"),
-                "bound_execution_amount": candidate.get(
-                    "bound_execution_amount"
+                "bound_execution_amount": (
+                    format(candidate["bound_execution_amount"], ".4f")
+                    if candidate.get("bound_execution_amount") is not None
+                    else None
                 ),
                 "evidence_set_hash": candidate.get("evidence_set_hash"),
                 "project_id": command.project_id,
@@ -339,7 +341,13 @@ class EosCreateVoucherCandidateService:
                 "type": "eos.spend_execution",
                 "id": result["spend_execution_id"],
                 "hash": result["spend_execution_hash"],
-                "bound_amount": format(result["bound_execution_amount"], ".4f"),
+                "bound_amount": format(
+                    _money(
+                        "bound_execution_amount",
+                        result["bound_execution_amount"],
+                    ),
+                    ".4f",
+                ),
                 "evidence_set_hash": result["evidence_set_hash"],
             }
         return response

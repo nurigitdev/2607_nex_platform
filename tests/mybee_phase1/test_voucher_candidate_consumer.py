@@ -921,6 +921,37 @@ def test_http_transport_maps_provider_failures(
     assert error.value.status_code == status
 
 
+def test_http_transport_preserves_provider_problem_detail(monkeypatch) -> None:
+    failure = HTTPError(
+        "http://eos",
+        400,
+        "invalid",
+        {},
+        BytesIO(
+            b'{"error_code":"EOS_TRANSACTION_REQUEST_INVALID",'
+            b'"detail":"business result must contain valid JSON values",'
+            b'"retryable":false}'
+        ),
+    )
+
+    def fail(*_args, **_kwargs):
+        raise failure
+
+    monkeypatch.setattr(consumer_module, "urlopen", fail)
+    transport = HttpVoucherCandidateProviderTransport(
+        eos_base_url="http://eos", service_token="token"
+    )
+    with pytest.raises(VoucherCandidateConsumerError) as error:
+        transport.send(
+            VoucherCandidateProviderRequest(
+                "POST", "/candidate", "TEST", TENANT, "employee-1004", {}
+            )
+        )
+
+    assert error.value.code == "EOS_TRANSACTION_REQUEST_INVALID"
+    assert error.value.detail == "business result must contain valid JSON values"
+
+
 def test_http_error_with_non_json_body_uses_safe_default(monkeypatch) -> None:
     failure = HTTPError("http://eos", 503, "unavailable", {}, BytesIO(b"not-json"))
 

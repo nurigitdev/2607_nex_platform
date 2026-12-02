@@ -339,9 +339,12 @@ class HttpVoucherCandidateProviderTransport:
                 return _json_object(response.read())
         except HTTPError as exc:
             problem = _optional_json_object(exc.read())
+            detail = problem.get("detail")
+            if not isinstance(detail, str) or not detail.strip():
+                detail = "EOS rejected the VoucherCandidate request"
             raise VoucherCandidateConsumerError(
                 str(problem.get("error_code", "EOS_VOUCHER_CANDIDATE_REJECTED")),
-                "EOS rejected the VoucherCandidate request",
+                detail,
                 status_code=exc.code,
                 retryable=bool(problem.get("retryable", exc.code >= 500)),
             ) from exc

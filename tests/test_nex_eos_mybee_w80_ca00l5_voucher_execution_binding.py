@@ -12,10 +12,13 @@ from nex_eos import (
     EOS_SPEND_EVIDENCE_TABLE,
     EOS_SPEND_EXECUTION_TABLE,
     BusinessNumberProfileInput,
+    EosCreateVoucherCandidateService,
     EosBusinessNumberService,
+    EosVoucherAuthorizationClient,
     EosVoucherCandidateError,
     ParsedVoucherCandidateCreateCommand,
     SqlAlchemyEosVoucherCandidateRepository,
+    SqlAlchemyEosBusinessTransactionCoordinator,
     VoucherCandidateInput,
     VoucherCandidateLineInput,
     VoucherCandidateRevisionInput,
@@ -27,6 +30,9 @@ from run_migrations import load_migrations
 from sqlalchemy import delete, select, update
 from test_nex_eos_mybee_voucher_candidate import (
     ATTACHMENT_HASH,
+    AuthorizationSource,
+    BUSINESS_OPERATION_ID,
+    CALLER,
     COMPANY_ID,
     CREDIT_ID,
     DEBIT_ID,
@@ -37,6 +43,7 @@ from test_nex_eos_mybee_voucher_candidate import (
     PROJECT_CODE,
     PROJECT_ID,
     TENANT,
+    _payload,
     _runtime,
 )
 
@@ -187,6 +194,61 @@ def _candidate(
         bound_execution_amount=Decimal(amount),
         evidence_set_hash=evidence_set_hash,
     )
+
+
+def test_spend_bound_command_serializes_transaction_result_before_commit(runtime) -> None:
+    sessions, repository, evidence = runtime
+    authorization = AuthorizationSource()
+    ids = iter(
+        (
+            "c5000000-0000-4000-8100-000000000001",
+            "c5000000-0000-4000-8100-000000000002",
+        )
+    )
+    service = EosCreateVoucherCandidateService(
+        coordinator=SqlAlchemyEosBusinessTransactionCoordinator(
+            sessions,
+            clock=lambda: NOW,
+        ),
+        candidates=repository,
+        authorizer=EosVoucherAuthorizationClient(
+            authorization,
+            required_scope="finance:voucher-candidate:create",
+            clock=lambda: NOW,
+        ),
+        id_factory=lambda: next(ids),
+        clock=lambda: NOW,
+    )
+    evidence_set_hash = spend_evidence_set_hash(EXECUTION_ID, (evidence,))
+    payload = _payload(
+        schema_version="eos_voucher_candidate_create.v3",
+        business_operation_id="c5000000-0000-4000-8100-000000000003",
+        idempotency_key="w80-ca00m10a-spend-bound-candidate",
+        spend_execution={
+            "type": "eos.spend_execution",
+            "id": EXECUTION_ID,
+            "hash": SPEND_HASH,
+            "bound_amount": "10000.0000",
+            "evidence_set_hash": evidence_set_hash,
+        },
+    )
+    payload["candidate"]["lines"][0]["evidence_hash"] = EVIDENCE_HASH
+    payload["candidate"]["lines"][1]["evidence_hash"] = EVIDENCE_HASH
+    payload["payload_hash"] = voucher_candidate_payload_hash(payload)
+
+    created = service.execute(payload, caller=CALLER)
+    replayed = service.execute(payload, caller=CALLER)
+
+    assert created["business_operation_id"] != BUSINESS_OPERATION_ID
+    assert created["spend_execution_ref"] == {
+        "type": "eos.spend_execution",
+        "id": EXECUTION_ID,
+        "hash": SPEND_HASH,
+        "bound_amount": "10000.0000",
+        "evidence_set_hash": evidence_set_hash,
+    }
+    assert replayed["idempotency_disposition"] == "REPLAYED"
+    assert replayed["spend_execution_ref"] == created["spend_execution_ref"]
 
 
 def test_strict_policy_requires_number_service_and_spend_binding(runtime) -> None:
