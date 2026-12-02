@@ -42,7 +42,43 @@ def test_dynamic_baseline_has_distinct_principals_and_canonical_project_codes() 
     assert baseline["transactions"][0]["amount"] == "15000000.00"
 
 
-def test_two_business_approvers_bind_to_distinct_approval_positions() -> None:
+def test_business_and_accounting_approvers_bind_to_distinct_positions() -> None:
+    baseline, second_business = acceptance._dynamic_baseline("T903")
+    users = (
+        {
+            **baseline["principals"]["business_approver"],
+            "authority_profile": "BUSINESS_APPROVER",
+        },
+        {
+            **second_business,
+            "authority_profile": "BUSINESS_APPROVER",
+        },
+        {
+            **baseline["principals"]["accounting_approver"],
+            "authority_profile": "ACCOUNTING_APPROVER",
+        },
+    )
+
+    bindings = acceptance._approval_position_bindings(tenant_id="T903", users=users)
+
+    assert [value["position_type"] for value in bindings] == [
+        "TEAM_LEAD",
+        "CEO",
+        "GROUP_LEAD",
+    ]
+    assert len({value["subject_id"] for value in bindings}) == 3
+
+
+def test_approval_position_binding_rejects_incomplete_approver_set() -> None:
+    try:
+        acceptance._approval_position_bindings(tenant_id="T903", users=())
+    except acceptance.TenantToJournalJourneyError as exc:
+        assert str(exc) == "M10 requires exactly two business approvers"
+    else:
+        raise AssertionError("incomplete approver set must fail closed")
+
+
+def test_approval_position_binding_requires_accounting_approver() -> None:
     baseline, second_business = acceptance._dynamic_baseline("T903")
     users = (
         {
@@ -55,19 +91,12 @@ def test_two_business_approvers_bind_to_distinct_approval_positions() -> None:
         },
     )
 
-    bindings = acceptance._approval_position_bindings(tenant_id="T903", users=users)
-
-    assert [value["position_type"] for value in bindings] == ["TEAM_LEAD", "CEO"]
-    assert len({value["subject_id"] for value in bindings}) == 2
-
-
-def test_approval_position_binding_rejects_incomplete_approver_set() -> None:
     try:
-        acceptance._approval_position_bindings(tenant_id="T903", users=())
+        acceptance._approval_position_bindings(tenant_id="T903", users=users)
     except acceptance.TenantToJournalJourneyError as exc:
-        assert str(exc) == "M10 requires exactly two business approvers"
+        assert str(exc) == "M10 requires exactly one accounting approver"
     else:
-        raise AssertionError("incomplete approver set must fail closed")
+        raise AssertionError("missing accounting approver must fail closed")
 
 
 def test_journal_scenario_requires_two_stages_and_excludes_allocation() -> None:

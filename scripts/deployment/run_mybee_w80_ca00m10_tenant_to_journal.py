@@ -643,7 +643,16 @@ def _approval_position_bindings(
     ]
     if len(business) != 2:
         raise TenantToJournalJourneyError("M10 requires exactly two business approvers")
-    return tuple(
+    accounting = [
+        value
+        for value in users
+        if value.get("authority_profile") == "ACCOUNTING_APPROVER"
+    ]
+    if len(accounting) != 1:
+        raise TenantToJournalJourneyError(
+            "M10 requires exactly one accounting approver"
+        )
+    business_bindings = tuple(
         {
             "tenant_id": str(tenant_id),
             "subject_id": str(value["subject_id"]),
@@ -651,6 +660,12 @@ def _approval_position_bindings(
         }
         for value, position_type in zip(business, ("TEAM_LEAD", "CEO"), strict=True)
     )
+    accounting_binding = {
+        "tenant_id": str(tenant_id),
+        "subject_id": str(accounting[0]["subject_id"]),
+        "position_type": "GROUP_LEAD",
+    }
+    return (*business_bindings, accounting_binding)
 
 
 def _extend_project_and_approval_authority(
