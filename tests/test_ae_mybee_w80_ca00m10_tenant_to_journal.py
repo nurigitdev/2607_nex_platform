@@ -108,6 +108,9 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "SqlAlchemyOaTenantMembershipRegistry" in inspect.getsource(
         acceptance._bind_approver_position_authority
     )
+    assert "_runtime_database_failure_summary" in execute_source
+    assert "_wc_database_progress_summary" in execute_source
+    assert "_eos_approval_authority_summary" in execute_source
 
 
 def test_summary_reports_protected_facts_without_credentials() -> None:

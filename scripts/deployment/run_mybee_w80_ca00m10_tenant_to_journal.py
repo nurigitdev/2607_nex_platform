@@ -319,6 +319,29 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         )
 
         journal = _run_browser(browser_env, phase="journal")
+        if journal.get("status") != "PASS":
+            diagnostics = {
+                "ae_runtime": m1_acceptance._runtime_database_failure_summary(
+                    urls["nex-ae-api"], tenant_id=tenant_id
+                ),
+                "wc_delivery": m1_acceptance._wc_database_progress_summary(
+                    urls["nex-wc"], tenant_id=tenant_id
+                ),
+                "eos_approval": m1_acceptance._eos_approval_authority_summary(
+                    urls["nex-wc"],
+                    urls["nex-eos"],
+                    tenant_id=tenant_id,
+                ),
+            }
+            installed._write_report(
+                DEFAULT_BROWSER_REPORT,
+                {**journal, "runtime_diagnostics": diagnostics},
+            )
+            raise TenantToJournalJourneyError(
+                "M10 journal Playwright failed: "
+                f"{journal.get('failure_code', 'UNKNOWN')}; "
+                f"diagnostics={json.dumps(diagnostics, sort_keys=True)}"
+            )
         _require_pass(journal, "journal")
         scenario_result = journal.get("scenarios", [{}])[0]
         interaction_id = str(scenario_result.get("interaction_id") or "")
