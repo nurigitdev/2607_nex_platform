@@ -31,9 +31,9 @@ describe("spend execution client", () => {
     });
 
     const receipt = await client.recordEvidence({
-      proposalId: "proposal-1",
-      envelopeId: "envelope-1",
-      executionId: "execution-1",
+      proposalId: "81000000-0000-4000-8000-000000000001",
+      envelopeId: "81000000-0000-4000-8000-000000000002",
+      executionId: "81000000-0000-4000-8000-000000000003",
       executionDate: "2026-12-02",
       sourceType: "CORPORATE_CARD",
       sourceRef: "card-1",
@@ -59,8 +59,12 @@ describe("spend execution client", () => {
       expect.stringContaining("/lock"),
       "/ae-api/api/v1/spend-executions:record-evidence",
     ]);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1].body))).toMatchObject({
+      conversation_id: "81000000-0000-4000-8000-000000000001",
+      interaction_id: "81000000-0000-4000-8000-000000000003",
+    });
     expect(JSON.parse(String(fetchImpl.mock.calls[4][1].body))).toMatchObject({
-      proposal_id: "proposal-1",
+      proposal_id: "81000000-0000-4000-8000-000000000001",
       evidence: {
         object_ref: "ae-voucher-object://receipt-1",
         content_sha256: "a".repeat(64),

@@ -83,7 +83,7 @@ export function createSpendExecutionClient({
         method: "POST",
         body: JSON.stringify({
           attachment_batch_id: batchId,
-          conversation_id: null,
+          conversation_id: input.proposalId,
           interaction_id: input.executionId,
         }),
       });
