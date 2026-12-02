@@ -2,7 +2,7 @@
 
 ## Status
 
-IMPLEMENTED / BLOCKED BY W80-CA00M.10A PRODUCT BRIDGE CLOSURE
+CLOSED / PROTECTED INSTALLED GOLDEN JOURNEY PASS
 
 ## Boundary
 
@@ -17,12 +17,14 @@ scenario behavior to product runtime code:
    membership, and SoD are admitted before the public request;
 4. the requester submits one natural-language IA request, reviews the generated
    proposal, selects a two-stage approval line, and explicitly submits it;
-5. the two business approvers decide sequentially before a VoucherCandidate
-   DRAFT may exist;
-6. the requester reviews and submits the voucher, and the accounting approver
+5. the two business approvers decide sequentially before any SpendExecution or
+   VoucherCandidate DRAFT may exist;
+6. the requester explicitly records the approved spend, submits one protected
+   evidence object, and reaches `EVIDENCE_READY` before voucher creation;
+7. the requester reviews and submits the voucher, and the accounting approver
    separately approves BUSINESS_FORMAL and NSL_WRITE gates;
-7. EOS posts one immutable Journal and AE publishes the terminal IA result;
-8. restart, replay, cross-Tenant denial, access-history identity, and zero
+8. EOS posts one immutable Journal and AE publishes the terminal IA result;
+9. restart, replay, cross-Tenant denial, access-history identity, and zero
    residue are checked.
 
 The journey reuses the canonical installed runtime, the M9 administration
@@ -44,20 +46,30 @@ Authoritative master-data seed is limited to pre-request test preparation.
   runner.
 - Added source residue guards and top-level `test_ae_*` ownership so the M10
   tests remain part of every AE Slice Gate.
+- Integrated the productized W80-CA00M.10A SpendExecution and evidence-review
+  bridge through the existing generalized wait/event and RuntimeJob resume
+  mechanics. No M10-specific product branch, new queue, or new table was added.
 
 ## Verification
 
-- Focused Python: `18 passed` across M10, G7, and M9.
-- Focused Node: `8 passed` across generalized G7 and M10 checks.
+- Focused post-restart acceptance: Python `15 passed`, Node `5 passed`.
 - AE Web TypeScript typecheck: `PASS`.
-- NeX-AE-API Slice Gate: `7248 passed`, `57` protected skips; statement
-  `96.39%`, branch `94.52%`; contract validation and ownership audit passed.
-- The first installed attempt correctly failed before business mutation because
-  the previously built EOS image did not match the current migration inventory;
-  isolated schemas were removed with `zero_residue=true`.
-
-The exact-head canonical release-set rebuild and protected installed journey
-receipt will replace this in-progress status before closure.
+- NeX-AE-API Slice Gate: `7302 passed`, `57` protected skips; statement
+  `96.40%`, branch `94.52%`; all contract and ownership audits passed.
+- Exact-head `45ea8f94948d` canonical OCI release set: `9/9` images and
+  manifests, `9/9` non-root, `12` background-process checks, complete release
+  set `PASS`.
+- Actual test PostgreSQL: `8` service databases and `226` current migrations.
+- Actual Qwen3.8 provider, OpenBao, RustFS, Docker Compose, authenticated
+  Playwright, restart, replay, and cross-Tenant denial: `PASS`.
+- Product facts after execution and restart: one approved proposal, one
+  EVIDENCE_READY SpendExecution, one immutable evidence object, one voucher,
+  one immutable Journal, one acknowledged IA result; all lineage checks
+  `PASS`.
+- Post-restart pending AE RuntimeJobs, WC delivery rows, and EOS outbox rows:
+  `0`; cleanup `zero_residue=true`.
+- Screen evidence: `15` captures under
+  `reports/mybee/w80-ca00m10-tenant-to-journal`.
 
 ## Corrective Boundary
 
@@ -66,6 +78,8 @@ and then failed closed with `EOS_VOUCHER_SPEND_BINDING_REQUIRED`. This exposed
 an implementation drift from W80-CA00L: Product Preparation still attempted a
 direct approved-proposal-to-VoucherCandidate transition.
 
-W80-CA00M.10A now owns the productized SpendExecution and evidence review
-bridge. The parent journey resumes only after an explicit EVIDENCE_READY
-receipt can produce one spend-bound VoucherCandidate without fixture data.
+W80-CA00M.10A owns the productized SpendExecution and evidence-review bridge.
+The exact-head protected journey proved that only an explicit
+`EVIDENCE_READY` receipt produces the spend-bound VoucherCandidate and that the
+same lineage survives service restart without fixture data or duplicate
+business mutation.

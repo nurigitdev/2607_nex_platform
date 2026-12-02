@@ -81,8 +81,10 @@ voucher path.
   approval events keep their current event payload shape.
 - Legacy direct proposal-to-voucher checkpoints remain historical replay data;
   new installed execution cannot create them.
-- No database migration is planned because generalized Product event payloads
-  and existing SpendExecution/Evidence tables are sufficient.
+- No new table or queue is introduced. Migration
+  `2520_ae_spend_evidence_review_resume` only extends the existing generalized
+  wait/event and Product checkpoint CHECK constraints with the admitted spend
+  review state and event values.
 
 ## 5. Acceptance
 
@@ -111,7 +113,7 @@ The amendment closes only when all of the following pass:
 
 ## 7. As-Built Status
 
-Status: `IMPLEMENTED / PROTECTED INSTALLED ACCEPTANCE PENDING`
+Status: `CLOSED / PROTECTED INSTALLED ACCEPTANCE PASS`
 
 - Added a typed EOS SpendExecution consumer and spend-bound
   VoucherCandidate v3 contract while preserving v2 replay compatibility.
@@ -127,6 +129,12 @@ Status: `IMPLEMENTED / PROTECTED INSTALLED ACCEPTANCE PENDING`
   waiting for the voucher draft and verifies exact replay and lineage.
 - Added no database table, queue, fixture fallback, Tenant-specific branch, or
   M10 product-runtime value.
+- Extended the strict D04 Journal receipt contract with the paired,
+  validated SpendExecution identity and terminal state while preserving
+  fail-closed handling for partial or unknown result extensions.
+- Reconciled the resume activation lock, transaction result serialization,
+  spend-bound voucher receipt, and accounting authority boundaries found by
+  repeated installed execution.
 
 Pre-installed verification:
 
@@ -135,9 +143,29 @@ Pre-installed verification:
 - focused Node/Vitest: `18 passed`;
 - AE Web TypeScript typecheck: `PASS`;
 - EOS actual PostgreSQL protected smoke: `PASS`, zero residue;
-- AE Slice Gate: `7285 passed`, `57 skipped`; statement `96.40%`, branch
-  `94.53%`; contract, ownership, transition, and dependency audits `PASS`.
+- AE Slice Gate: `7302 passed`, `57 skipped`; statement `96.40%`, branch
+  `94.52%`; contract, ownership, transition, golden, and dependency audits
+  `PASS`.
 
-The exact-head OCI release-set build and parent M10 PostgreSQL/RustFS/
-Playwright/live-provider journey remain the final closure evidence.
+Protected installed acceptance on exact head `45ea8f94948d`:
+
+- canonical OCI release set: `9` images, `9` manifests, `9` non-root images,
+  `12` background-process checks, complete release set `PASS`;
+- AE verified-product overlay image:
+  `sha256:76ac217585823b17a26ea67a8d206c66a88168dec64e4866ae03dc6ac3e0add6`;
+- actual OA, AG, AE, CX, MO, WC, EOS, and WA test PostgreSQL: `8` databases,
+  `226` current migrations;
+- actual provider: `Qwen3.8-Flash-Next`, immutable revision
+  `hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`;
+- sequential business approval: `2` stages, followed by one explicit
+  SpendExecution and one immutable evidence object in `EVIDENCE_READY`;
+- exactly one VoucherCandidate, one immutable PostedJournal, one acknowledged
+  Workspace result, and three distinct approval principals;
+- post-restart database cardinality, lineage, access-history identity, and IA
+  result projection all restored;
+- post-restart pending AE RuntimeJobs, WC deliveries, and EOS outbox rows: `0`;
+- authenticated Playwright evidence: `15` screenshots under
+  `reports/mybee/w80-ca00m10-tenant-to-journal`;
+- cross-Tenant denial, exact replay, restart recovery, and zero residue:
+  `PASS`.
 
