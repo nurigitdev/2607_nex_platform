@@ -64,6 +64,22 @@ export function effectiveAuthorizationScopes(body) {
   return Array.isArray(scopes) ? scopes : null;
 }
 
+export function activeLeadershipPosition(positions, orgUnitId, positionType) {
+  return (Array.isArray(positions) ? positions : []).find(position =>
+    position?.org_unit_id === orgUnitId &&
+    position?.position_type === positionType &&
+    position?.status !== "INACTIVE"
+  ) ?? null;
+}
+
+export function hasActiveLeadershipAssignment(assignments, positionId, subjectId) {
+  return (Array.isArray(assignments) ? assignments : []).some(assignment =>
+    assignment?.position_id === positionId &&
+    (assignment?.principal_id ?? assignment?.principal_ref?.id) === subjectId &&
+    assignment?.status !== "INACTIVE"
+  );
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -300,6 +316,9 @@ async function organizationPhase(browser) {
     const initial = await fetchJson(page, base);
     if (initial.status !== 200) throw new Error("OrganizationSnapshotUnavailable");
     const units = Array.isArray(initial.body?.org_units) ? initial.body.org_units : [];
+    const positions = Array.isArray(initial.body?.positions) ? initial.body.positions : [];
+    const assignments = Array.isArray(initial.body?.position_assignments)
+      ? initial.body.position_assignments : [];
     const businessUnit = units.find(item => item.org_unit_code === "M1-BUSINESS");
     const financeUnit = units.find(item => item.org_unit_code === "M1-FINANCE");
     if (!businessUnit || !financeUnit) throw new Error("OrganizationSeedUnitsMissing");
@@ -320,41 +339,79 @@ async function organizationPhase(browser) {
       if (membership.status !== 201) throw new Error("OrganizationMembershipFailed");
     }
 
-    const secondBusiness = users.filter(item => item.authority_profile === "BUSINESS_APPROVER")[1];
-    const positionId = crypto.randomUUID();
-    const position = await fetchJson(page, `${base}/positions`, {
-      method: "POST",
-      body: JSON.stringify({
-        position_id: positionId,
-        position_type: "CEO",
-        org_unit_id: businessUnit.org_unit_id
-      })
-    });
-    const assignment = await fetchJson(page, `${base}/position-assignments`, {
-      method: "POST",
-      body: JSON.stringify({
-        position_assignment_id: crypto.randomUUID(),
-        position_id: positionId,
-        principal_ref: { type: "oa.user", id: secondBusiness.subject_id },
-        effective_from: new Date().toISOString()
-      })
-    });
-    if (position.status !== 201 || assignment.status !== 201) {
-      throw new Error("OrganizationLeadershipAssignmentFailed");
+    const businessApprovers = users.filter(item => item.authority_profile === "BUSINESS_APPROVER");
+    const leadership = [];
+    for (const [index, positionType] of ["TEAM_LEAD", "CEO"].entries()) {
+      const principal = businessApprovers[index];
+      if (!principal) throw new Error("OrganizationLeadershipPrincipalMissing");
+      let position = activeLeadershipPosition(
+        positions,
+        businessUnit.org_unit_id,
+        positionType
+      );
+      let positionCreated = false;
+      if (!position) {
+        const positionId = crypto.randomUUID();
+        const created = await fetchJson(page, `${base}/positions`, {
+          method: "POST",
+          body: JSON.stringify({
+            position_id: positionId,
+            position_type: positionType,
+            org_unit_id: businessUnit.org_unit_id
+          })
+        });
+        if (created.status !== 201) throw new Error("OrganizationLeadershipPositionFailed");
+        position = { position_id: positionId, position_type: positionType };
+        positions.push(position);
+        positionCreated = true;
+      }
+      let assignmentCreated = false;
+      if (!hasActiveLeadershipAssignment(
+        assignments,
+        position.position_id,
+        principal.subject_id
+      )) {
+        const assignmentId = crypto.randomUUID();
+        const assigned = await fetchJson(page, `${base}/position-assignments`, {
+          method: "POST",
+          body: JSON.stringify({
+            position_assignment_id: assignmentId,
+            position_id: position.position_id,
+            principal_ref: { type: "oa.user", id: principal.subject_id },
+            effective_from: new Date().toISOString()
+          })
+        });
+        if (assigned.status !== 201) throw new Error("OrganizationLeadershipAssignmentFailed");
+        assignments.push({
+          position_assignment_id: assignmentId,
+          position_id: position.position_id,
+          principal_id: principal.subject_id,
+          status: "ACTIVE"
+        });
+        assignmentCreated = true;
+      }
+      leadership.push({
+        subject_id: principal.subject_id,
+        position_type: positionType,
+        position_created: positionCreated,
+        assignment_created: assignmentCreated
+      });
     }
 
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
     await page.getByRole("tab", { name: "조직도" }).click();
     await page.getByRole("table", { name: "Tenant 조직도" }).waitFor();
-    await page.getByRole("table", { name: "리더 직책 담당자" })
-      .getByText(secondBusiness.subject_id, { exact: true }).waitFor();
+    const leadershipTable = page.getByRole("table", { name: "리더 직책 담당자" });
+    for (const item of leadership) {
+      await leadershipTable.getByText(item.subject_id, { exact: true }).waitFor();
+    }
     const screenshot = await capture(page, "03-organization-and-leadership.png");
     const finalSnapshot = await fetchJson(page, base);
     return {
       status: "PASS",
       membership_count: finalSnapshot.body?.memberships?.length ?? 0,
       position_assignment_count: finalSnapshot.body?.position_assignments?.length ?? 0,
-      leadership_principal: secondBusiness.subject_id,
+      leadership,
       screenshots: [screenshot]
     };
   } finally {
@@ -370,6 +427,7 @@ export function singleJourneyChecks(results) {
     two_distinct_business_stages: result.business_stage_count === 2 &&
       result.business_decisions?.length === 2,
     approved_envelope_materialized: result.approved_envelope_present === true,
+    spend_evidence_ready_before_voucher: result.spend_evidence_ready === true,
     voucher_materialized: result.voucher_created === true,
     immutable_journal_completed: result.terminal_status === "SUCCEEDED",
     all_replays_idempotent: result.decision_replay_statuses?.every(status => status === 200) === true,

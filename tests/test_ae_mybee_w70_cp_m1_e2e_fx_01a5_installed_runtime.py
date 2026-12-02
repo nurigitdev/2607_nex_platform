@@ -115,16 +115,20 @@ def test_verified_product_release_profile_is_fail_closed_and_ready(
             "status": "READY",
             "provider_service_id": "nex-eos",
             "adapter_id": "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION",
-            "adapter_version": "1.2.0",
+            "adapter_version": "1.3.0",
             "adapter_source_identity": (
                 "mybee:m1-preparation:"
-                    "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.2.0:"
-                    "sha256:7f0f6406f519885c23c5f9b372d5a11f4ce5bd080e27ff2daf545a5e78716253"
+                "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.3.0:"
+                "sha256:67a4b2eea662889e5a0de73f9ed130aa136b6d30502df1332d7d9e017678edfc"
             ),
             "operations": [
                 "BUSINESS.PROPOSAL.CREATE",
                 "BUSINESS.PROPOSAL.GET",
                 "BUSINESS.DOCUMENT_APPROVED.GET",
+                "FINANCE.SPEND_EXECUTION.CREATE",
+                "FINANCE.SPEND_EXECUTION.GET",
+                "FINANCE.SPEND_EXECUTION.RECORD",
+                "FINANCE.SPEND_EXECUTION.ATTACH_EVIDENCE",
                 "FINANCE.ACCOUNTING_APPROVAL.REQUEST",
                 "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
                 "FINANCE.VOUCHER_CANDIDATE.VALIDATE",
@@ -135,7 +139,7 @@ def test_verified_product_release_profile_is_fail_closed_and_ready(
             "content_included": False,
             "secret_included": False,
             "readiness_hash": (
-                    "sha256:96d9480649b0a9a51b374b205cafd47662c334d7caae845231eb709e80a9b9a6"
+                "sha256:b48aab1996bff6ff63e350e8cf6a50a01715fe8998e995618a7af872f89bd413"
             ),
         },
         "allocation_plan_resolution": {
@@ -144,15 +148,15 @@ def test_verified_product_release_profile_is_fail_closed_and_ready(
             "provider_service_id": "nex-eos",
             "operation": "FINANCE.COST_ALLOCATION_PLAN.RESOLVE",
             "authority_schema": "mybee.approved_allocation_plan_authority.v1",
-                "independent_authority_schema": (
-                    "mybee.approved_allocation_plan_authority.v2"
-                ),
+            "independent_authority_schema": (
+                "mybee.approved_allocation_plan_authority.v2"
+            ),
             "timeout_seconds": 15.0,
             "business_defaults_included": False,
             "content_included": False,
             "secret_included": False,
             "readiness_hash": (
-                    "sha256:6663da1077b049e103c2ae566a248287e40ea051309657b7d2654b1b9f570c87"
+                "sha256:6663da1077b049e103c2ae566a248287e40ea051309657b7d2654b1b9f570c87"
             ),
         },
         "accounting_allocation": {
@@ -500,7 +504,9 @@ def test_installed_runtime_preserves_bounded_d12_tool_failure(
     assert "private" not in str(captured.value)
 
 
-def test_installed_runtime_read_stage_preserves_typed_error_and_bounds_unknown() -> None:
+def test_installed_runtime_read_stage_preserves_typed_error_and_bounds_unknown() -> (
+    None
+):
     typed = EosProjectWorkCodeReadError(
         "ae.nsl_eos_project_work_code.timeout",
         "private timeout detail",
@@ -525,10 +531,7 @@ def test_installed_runtime_read_stage_preserves_typed_error_and_bounds_unknown()
             lambda: (_ for _ in ()).throw(RuntimeError("private context detail")),
         )
 
-    assert (
-        captured.value.error_code
-        == "ae.product_m1_read_context_resolution_failed"
-    )
+    assert captured.value.error_code == "ae.product_m1_read_context_resolution_failed"
     assert captured.value.retryable is False
     assert "private" not in str(captured.value)
 
@@ -914,7 +917,9 @@ def test_journal_authorization_requires_evidence_and_fresh_scope() -> None:
                 if subject_id == "employee-101"
                 else ["finance:journal:approve"]
             ),
-            "revision_hash": HASH if subject_id == "employee-101" else "sha256:" + "b" * 64,
+            "revision_hash": (
+                HASH if subject_id == "employee-101" else "sha256:" + "b" * 64
+            ),
         }
 
     allowed = installed._JournalAuthorizationSource(

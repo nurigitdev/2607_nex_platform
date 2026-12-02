@@ -311,6 +311,34 @@ class _ReviewPreparationAdapter(_PreparationAdapter):
         )
 
 
+class _SpendReviewPreparationAdapter(_ReviewPreparationAdapter):
+    def continue_after_business_approval(self, **values):
+        self.calls.append(("BUSINESS", values["envelope_id"]))
+        return _preparation(
+            "WAITING_SPEND_EVIDENCE",
+            values["business_context_hash"],
+            {
+                "approved_document_envelope_id": values["envelope_id"],
+                "spend_evidence_review_ref": (
+                    f"eos.approved-document:{values['envelope_id']}"
+                ),
+            },
+        )
+
+    def continue_after_spend_evidence(self, **values):
+        receipt = values["spend_execution"]
+        self.calls.append(("SPEND_EVIDENCE", receipt["execution_id"]))
+        return _preparation(
+            "WAITING_VOUCHER_REVIEW",
+            values["business_context_hash"],
+            {
+                "candidate_id": CANDIDATE_ID,
+                "spend_execution_id": receipt["execution_id"],
+                "voucher_review_ref": f"eos.voucher-candidate:{CANDIDATE_ID}",
+            },
+        )
+
+
 def _preparation(stage: str, context_hash: str, references: dict) -> dict:
     value = {
         "schema_version": "nex.mybee.m1-transaction-preparation.v1",
@@ -478,7 +506,13 @@ def _planning_proposal(registration, work_intent, context):
 
 
 def _notify(
-    coordinator, checkpoint, *, event_id, evidence_ref, authority_state="APPROVED"
+    coordinator,
+    checkpoint,
+    *,
+    event_id,
+    evidence_ref,
+    authority_state="APPROVED",
+    authority_receipt=None,
 ):
     return coordinator.accept_approval_notification(
         tenant_id=TENANT,
@@ -488,6 +522,7 @@ def _notify(
         authority_evidence_ref=evidence_ref,
         received_at=NOW_TEXT,
         authority_state=authority_state,
+        authority_receipt=authority_receipt,
     )
 
 
@@ -632,6 +667,71 @@ def test_6a_review_aware_coordinator_stops_and_resumes_at_four_boundaries() -> N
     ]
 
 
+def test_10a_spend_evidence_receipt_is_persisted_before_voucher_resume() -> None:
+    coordinator, adapter, source, checkpoints, waits = _coordinator(
+        adapter=_SpendReviewPreparationAdapter()
+    )
+    work_intent, context, snapshot, execution = _inputs()
+    values = {
+        "work_intent": work_intent,
+        "agent_context": context,
+        "capability_snapshot": snapshot,
+        "execution": execution,
+    }
+    current = coordinator.begin(**values)
+    for event_id, evidence_ref in (
+        ("proposal-submitted-10a", "eos.business-proposal:proposal-100"),
+        ("business-approved-10a", ENVELOPE_ID),
+    ):
+        _notify(
+            coordinator,
+            current["checkpoint"],
+            event_id=event_id,
+            evidence_ref=evidence_ref,
+        )
+        current = coordinator.resume_approval(
+            event_id=event_id,
+            runtime_job_id=_match(waits, event_id=event_id),
+            **values,
+        )
+
+    assert current["checkpoint"]["stage"] == "WAITING_SPEND_EVIDENCE"
+    assert current["wait"]["product_binding"]["authority_kind"] == (
+        "REQUESTER_SPEND_EVIDENCE_REVIEW"
+    )
+    spend_receipt = {
+        "schema_version": "eos_spend_execution.v1",
+        "execution_id": "41000000-0000-4000-8000-000000000077",
+        "state": "EVIDENCE_READY",
+    }
+    _notify(
+        coordinator,
+        current["checkpoint"],
+        event_id="spend-evidence-submitted-10a",
+        evidence_ref="product-review:spend-evidence",
+        authority_receipt=spend_receipt,
+    )
+    context_record = waits.load_product_event_context(
+        tenant_id=TENANT,
+        event_id="spend-evidence-submitted-10a",
+    )
+    assert context_record["event"]["event_payload"]["authority_receipt"] == (
+        spend_receipt
+    )
+    current = coordinator.resume_approval(
+        event_id="spend-evidence-submitted-10a",
+        runtime_job_id=_match(waits, event_id="spend-evidence-submitted-10a"),
+        **values,
+    )
+
+    assert current["checkpoint"]["stage"] == "WAITING_VOUCHER_REVIEW"
+    assert adapter.calls[-1] == (
+        "SPEND_EVIDENCE",
+        "41000000-0000-4000-8000-000000000077",
+    )
+    assert source.calls[-1] == "WAITING_SPEND_EVIDENCE"
+
+
 def test_6b_accounting_rejection_appends_correction_wait_and_resumes_latest() -> None:
     coordinator, adapter, source, checkpoints, waits = _coordinator(
         adapter=_ReviewPreparationAdapter()
@@ -682,14 +782,13 @@ def test_6b_accounting_rejection_appends_correction_wait_and_resumes_latest() ->
 
     assert correction["checkpoint"]["stage"] == "WAITING_VOUCHER_REVIEW"
     assert correction["checkpoint"]["checkpoint_version"] == 5
-    assert correction["checkpoint"]["checkpoint_id"] != current["checkpoint"][
-        "checkpoint_id"
-    ]
+    assert (
+        correction["checkpoint"]["checkpoint_id"]
+        != current["checkpoint"]["checkpoint_id"]
+    )
     assert correction["wait"]["wait"]["wait_id"] != rejected_wait_id
     assert waits.waits[rejected_wait_id]["state"] == "RESUME_QUEUED"
-    assert waits.waits[correction["wait"]["wait"]["wait_id"]]["state"] == (
-        "PENDING"
-    )
+    assert waits.waits[correction["wait"]["wait"]["wait_id"]]["state"] == ("PENDING")
     references = m1_preparation_projection(correction["checkpoint"])["references"]
     assert references["accounting_correction_cycle"] == 1
     assert references["correction_active_selection"] == "LATEST_CHECKPOINT_ONLY"
@@ -729,9 +828,12 @@ def test_6b_accounting_rejection_appends_correction_wait_and_resumes_latest() ->
     assert ready["ready"] is True
     assert ready["checkpoint"]["stage"] == "READY_FOR_D04"
     assert ready["checkpoint"]["checkpoint_version"] == 7
-    assert m1_preparation_projection(ready["checkpoint"])["references"][
-        "accounting_correction_cycle"
-    ] == 1
+    assert (
+        m1_preparation_projection(ready["checkpoint"])["references"][
+            "accounting_correction_cycle"
+        ]
+        == 1
+    )
     assert len(checkpoints.records) == 7
     assert len(waits.waits) == 6
     assert source.calls[-3:] == [

@@ -45,9 +45,7 @@ DEFAULT_RESTART_REPORT = (
 DEFAULT_COMPOSE_DIAGNOSTIC_REPORT = (
     ROOT / "reports/deployment/mybee-w80-ca00g7-compose-diagnostics.json"
 )
-DEFAULT_COMPOSE_LOG_DIR = (
-    ROOT / "reports/deployment/mybee-w80-ca00g7-compose-log-tail"
-)
+DEFAULT_COMPOSE_LOG_DIR = ROOT / "reports/deployment/mybee-w80-ca00g7-compose-log-tail"
 PLAYWRIGHT_RUNNER = (
     ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00G7ProtectedMatrix.mjs"
 )
@@ -104,6 +102,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "FINAL_REJECTION",
         "decision_replay_statuses",
         "ACCOUNTING_DOCUMENT_REVIEW",
+        "SPEND_EXECUTION_EVIDENCE_READY",
+        "successful_routes_recorded_spend_evidence",
         "voucher_shaped_accounting_projection_visible",
     )
     missing = [marker for marker in required_markers if marker not in source]
@@ -246,6 +246,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             == state["database"]["proposal_count"],
             "voucher_count_stable": current["voucher_count"]
             == state["database"]["voucher_count"],
+            "spend_execution_count_stable": current["spend_execution_count"]
+            == state["database"]["spend_execution_count"],
+            "spend_evidence_count_stable": current["spend_evidence_count"]
+            == state["database"]["spend_evidence_count"],
             "journal_count_stable": current["journal_count"]
             == state["database"]["journal_count"],
             "one_pending_wait_per_authority": current[
@@ -396,9 +400,7 @@ def _run_browser(
     child = {
         **env,
         "NEX_MYBEE_W80_CA00G7_WEB_URL": "https://ae.nex-staging.test:8443",
-        "NEX_MYBEE_W80_CA00G7_TENANT_ID": str(
-            baseline["tenant"]["tenant_id"]
-        ),
+        "NEX_MYBEE_W80_CA00G7_TENANT_ID": str(baseline["tenant"]["tenant_id"]),
         "NEX_MYBEE_W80_CA00G7_SCENARIOS_JSON": json.dumps(
             list(scenarios), ensure_ascii=False
         ),
@@ -412,18 +414,14 @@ def _run_browser(
         "NEX_MYBEE_W80_CA00G7_BUSINESS_EMPLOYEE_ID": str(
             principals["business_approver"]["employee_id"]
         ),
-        "NEX_MYBEE_W80_CA00G7_BUSINESS_PASSWORD": passwords[
-            "business_approver"
-        ],
+        "NEX_MYBEE_W80_CA00G7_BUSINESS_PASSWORD": passwords["business_approver"],
         "NEX_MYBEE_W80_CA00G7_BUSINESS_SUBJECT_ID": str(
             principals["business_approver"]["subject_id"]
         ),
         "NEX_MYBEE_W80_CA00G7_ACCOUNTING_EMPLOYEE_ID": str(
             principals["accounting_approver"]["employee_id"]
         ),
-        "NEX_MYBEE_W80_CA00G7_ACCOUNTING_PASSWORD": passwords[
-            "accounting_approver"
-        ],
+        "NEX_MYBEE_W80_CA00G7_ACCOUNTING_PASSWORD": passwords["accounting_approver"],
         "NEX_MYBEE_W80_CA00G7_SCREENSHOT_DIR": str(screenshot_dir),
         "NEX_MYBEE_M1_GOLDEN_TIMEOUT_MS": "90000",
         "NEX_MYBEE_M1_GOLDEN_SEMANTIC_SUBMIT_TIMEOUT_MS": "180000",
@@ -451,9 +449,7 @@ def _run_browser(
     return dict(result)
 
 
-def _database_projection(
-    urls: Mapping[str, str], *, tenant_id: str
-) -> dict[str, int]:
+def _database_projection(urls: Mapping[str, str], *, tenant_id: str) -> dict[str, int]:
     eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
     ae = create_engine(sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool)
     try:
@@ -466,7 +462,11 @@ def _database_projection(
                     "(SELECT count(*) FROM eos_business_proposal WHERE tenant_id=:tenant AND state='REJECTED'), "
                     "(SELECT count(*) FROM eos_voucher_candidate WHERE tenant_id=:tenant), "
                     "(SELECT count(*) FROM eos_voucher_candidate_revision WHERE tenant_id=:tenant), "
-                    "(SELECT count(*) FROM eos_journal_header WHERE tenant_id=:tenant)"
+                    "(SELECT count(*) FROM eos_journal_header WHERE tenant_id=:tenant), "
+                    "(SELECT count(*) FROM eos_spend_execution WHERE tenant_id=:tenant), "
+                    "(SELECT count(*) FROM eos_spend_evidence WHERE tenant_id=:tenant), "
+                    "(SELECT count(*) FROM eos_voucher_candidate WHERE tenant_id=:tenant "
+                    "AND spend_execution_id IS NOT NULL)"
                 ),
                 {"tenant": tenant_id},
             ).one()
@@ -494,6 +494,9 @@ def _database_projection(
             "voucher_count": int(row[3]),
             "voucher_revision_count": int(row[4]),
             "journal_count": int(row[5]),
+            "spend_execution_count": int(row[6]),
+            "spend_evidence_count": int(row[7]),
+            "spend_bound_voucher_count": int(row[8]),
             "duplicate_pending_authority_count": int(pending),
             "product_checkpoint_count": int(checkpoints),
         }
@@ -511,15 +514,16 @@ def _database_checks(
         "four_approved_proposals": database["approved_proposal_count"] == 4,
         "two_rejected_proposals": database["rejected_proposal_count"] == 2,
         "four_voucher_candidates": database["voucher_count"] == 4,
+        "four_evidence_ready_spend_executions": database["spend_execution_count"] == 4,
+        "four_immutable_spend_evidence_items": database["spend_evidence_count"] == 4,
+        "all_vouchers_bound_to_spend_execution": database["spend_bound_voucher_count"]
+        == 4,
         "append_only_voucher_revisions": expected_voucher_revisions >= 0
         and database["voucher_revision_count"] == expected_voucher_revisions,
         "two_immutable_journals": database["journal_count"] == 2,
-        "no_duplicate_pending_authority": database[
-            "duplicate_pending_authority_count"
-        ]
+        "no_duplicate_pending_authority": database["duplicate_pending_authority_count"]
         == 0,
-        "append_only_product_checkpoints": database["product_checkpoint_count"]
-        >= 24,
+        "append_only_product_checkpoints": database["product_checkpoint_count"] >= 24,
         "playwright_matrix_passed": browser.get("status") == "PASS",
         "voucher_shaped_accounting_projection_visible": (
             _browser_accounting_projection_ok(browser)
@@ -539,9 +543,7 @@ def _browser_accounting_projection_ok(browser: Mapping[str, Any]) -> bool:
         if scenario.get("outcome") not in protected_outcomes:
             continue
         documents = scenario.get("accounting_documents")
-        if not isinstance(documents, Sequence) or isinstance(
-            documents, (str, bytes)
-        ):
+        if not isinstance(documents, Sequence) or isinstance(documents, (str, bytes)):
             return False
         admitted = [item for item in documents if isinstance(item, Mapping)]
         if len(admitted) != len(documents) or len(admitted) < 2:

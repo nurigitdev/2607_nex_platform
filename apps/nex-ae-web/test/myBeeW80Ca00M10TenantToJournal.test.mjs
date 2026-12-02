@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  activeLeadershipPosition,
   effectiveAuthorizationScopes,
+  hasActiveLeadershipAssignment,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
 
@@ -15,11 +17,49 @@ test("effective authorization reads the admitted OA response envelope", () => {
   assert.equal(effectiveAuthorizationScopes({ authorization: { scopes: "invalid" } }), null);
 });
 
+test("organization leadership admission reuses active product master data", () => {
+  const positions = [
+    {
+      position_id: "position-team-lead",
+      org_unit_id: "unit-business",
+      position_type: "TEAM_LEAD",
+      status: "ACTIVE"
+    },
+    {
+      position_id: "position-inactive",
+      org_unit_id: "unit-business",
+      position_type: "CEO",
+      status: "INACTIVE"
+    }
+  ];
+  const assignments = [
+    {
+      position_id: "position-team-lead",
+      principal_id: "approver-one",
+      status: "ACTIVE"
+    }
+  ];
+  assert.equal(
+    activeLeadershipPosition(positions, "unit-business", "TEAM_LEAD")?.position_id,
+    "position-team-lead"
+  );
+  assert.equal(activeLeadershipPosition(positions, "unit-business", "CEO"), null);
+  assert.equal(
+    hasActiveLeadershipAssignment(assignments, "position-team-lead", "approver-one"),
+    true
+  );
+  assert.equal(
+    hasActiveLeadershipAssignment(assignments, "position-team-lead", "approver-two"),
+    false
+  );
+});
+
 function result(overrides = {}) {
   return {
     business_stage_count: 2,
     business_decisions: [{}, {}],
     approved_envelope_present: true,
+    spend_evidence_ready: true,
     voucher_created: true,
     terminal_status: "SUCCEEDED",
     decision_replay_statuses: [200, 200, 200, 200, 200],
@@ -48,6 +88,11 @@ test("single installed journey requires two business stages and immutable journa
   assert.equal(
     singleJourneyChecks([result({ terminal_status: "FAILED" })])
       .immutable_journal_completed,
+    false
+  );
+  assert.equal(
+    singleJourneyChecks([result({ spend_evidence_ready: false })])
+      .spend_evidence_ready_before_voucher,
     false
   );
 });

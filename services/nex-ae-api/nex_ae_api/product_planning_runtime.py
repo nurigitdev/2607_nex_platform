@@ -668,7 +668,11 @@ class InstalledProductRequesterReviewAdmission:
     """Match an authoritative browser submission to an existing Product wait."""
 
     _KINDS = frozenset(
-        {"REQUESTER_PROPOSAL_REVIEW", "REQUESTER_VOUCHER_REVIEW"}
+        {
+            "REQUESTER_PROPOSAL_REVIEW",
+            "REQUESTER_SPEND_EVIDENCE_REVIEW",
+            "REQUESTER_VOUCHER_REVIEW",
+        }
     )
 
     def __init__(
@@ -709,9 +713,7 @@ class InstalledProductRequesterReviewAdmission:
                 "receipt": dict(receipt),
             }
         )
-        notification_ref = (
-            f"product-review:{normalized_kind.lower()}:{receipt_hash}"
-        )
+        notification_ref = f"product-review:{normalized_kind.lower()}:{receipt_hash}"
         event_id = f"product-review:{receipt_hash.removeprefix('sha256:')}"
         load_event = getattr(self._wait_events, "load_product_event_context", None)
         existing = (
@@ -734,9 +736,7 @@ class InstalledProductRequesterReviewAdmission:
             self._runtimes.resolve_identity(
                 coordinator_id=binding["coordinator_id"],
                 coordinator_version=binding["coordinator_version"],
-                coordinator_registration_hash=binding[
-                    "coordinator_registration_hash"
-                ],
+                coordinator_registration_hash=binding["coordinator_registration_hash"],
             )
             resumed = _invoke_product_boundary(
                 self._resume.reconcile,
@@ -777,15 +777,15 @@ class InstalledProductRequesterReviewAdmission:
             context["wait"].get("state") != "PENDING"
             or binding.get("authority_kind") != normalized_kind
         ):
-            raise _conflict("Requester review Product wait is not pending or compatible.")
+            raise _conflict(
+                "Requester review Product wait is not pending or compatible."
+            )
         if checkpoint.get("requester_ref") != normalized_requester:
             raise _conflict("Requester review owner differs from the Product wait.")
         runtime = self._runtimes.resolve_identity(
             coordinator_id=binding["coordinator_id"],
             coordinator_version=binding["coordinator_version"],
-            coordinator_registration_hash=binding[
-                "coordinator_registration_hash"
-            ],
+            coordinator_registration_hash=binding["coordinator_registration_hash"],
         )
         received_at = _datetime_timestamp(self._clock())
         accepted = _invoke_product_boundary(
@@ -796,6 +796,11 @@ class InstalledProductRequesterReviewAdmission:
             notification_ref=notification_ref,
             authority_evidence_ref=notification_ref,
             authority_state="APPROVED",
+            authority_receipt=(
+                receipt
+                if normalized_kind == "REQUESTER_SPEND_EVIDENCE_REVIEW"
+                else None
+            ),
             received_at=received_at,
         )
         resumed = _invoke_product_boundary(

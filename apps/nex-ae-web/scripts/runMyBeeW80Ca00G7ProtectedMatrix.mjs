@@ -127,6 +127,8 @@ export function protectedMatrixChecks(results) {
       [1, 2, 3].every(count => results.some(item => item.business_stage_count === count)),
     successful_routes_materialized_exact_envelopes:
       successes.every(item => item.approved_envelope_present === true),
+    successful_routes_recorded_spend_evidence:
+      successes.every(item => item.spend_evidence_ready === true),
     middle_rejection_is_terminal:
       byOutcome.get("MIDDLE_REJECTION")?.rejected_stage === 2,
     final_rejection_is_terminal:
@@ -366,7 +368,10 @@ async function executeScenario({
     observeWorkspace: true
   });
   if (admitted.status !== 202 || !admitted.payload?.interaction_id) {
-    throw new Error("ProtectedMatrixAdmissionFailed");
+    const errorCode = String(
+      admitted.payload?.error_code ?? admitted.payload?.code ?? "unknown"
+    ).replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96);
+    throw new Error(`ProtectedMatrixAdmissionFailed:${admitted.status}:${errorCode}`);
   }
   const interactionId = admitted.payload.interaction_id;
   const proposal = await waitForNewItem(
@@ -434,6 +439,7 @@ async function executeScenario({
       decisionReplayStatuses,
       captures,
       approvedEnvelopePresent: false,
+      spendEvidenceReady: false,
       voucherCreated: afterVouchers.some(item => !knownVouchers.has(item.candidate_id)),
       rejectedStage: rejectAt,
       proposalRevision: rejected.current_revision_no,
@@ -448,6 +454,16 @@ async function executeScenario({
     "APPROVED",
     resultTimeout
   );
+  const spendReview = await reviewSpendEvidence({
+    page: requester,
+    webUrl: environ[ENV.webUrl],
+    proposal: approved,
+    scenario,
+    captures,
+    actionTimeout,
+    resultTimeout,
+    interactionId
+  });
   const voucher = await waitForNewItem(
     requester,
     voucherItems,
@@ -471,6 +487,7 @@ async function executeScenario({
       decisionReplayStatuses,
       captures,
       approvedEnvelopePresent: Boolean(approved.approved_envelope_id),
+      spendEvidenceReady: spendReview.state === "EVIDENCE_READY",
       voucherCreated: true,
       rejectedStage: null,
       proposalRevision: approved.current_revision_no,
@@ -560,12 +577,99 @@ async function executeScenario({
     decisionReplayStatuses,
     captures,
     approvedEnvelopePresent: Boolean(approved.approved_envelope_id),
+    spendEvidenceReady: spendReview.state === "EVIDENCE_READY",
     voucherCreated: true,
     rejectedStage: null,
     proposalRevision: approved.current_revision_no,
     terminalStatus: result.result?.status || "UNKNOWN",
     correctionCycle
   });
+}
+
+async function reviewSpendEvidence({
+  page,
+  webUrl,
+  proposal,
+  scenario,
+  captures,
+  actionTimeout,
+  resultTimeout,
+  interactionId
+}) {
+  await gotoRoute(page, webUrl, "/proposals", actionTimeout);
+  const revision = proposal.current_revision;
+  const list = page.getByLabel("품의서 목록");
+  await list.getByRole("button").filter({ hasText: revision.title }).click();
+  await page.getByRole("heading", { name: "비용 집행 및 증빙 검토", exact: true })
+    .waitFor({ timeout: actionTimeout });
+
+  const allocations = splitSpendAmount(
+    revision.requested_amount,
+    revision.original_currency,
+    revision.project_codes.length
+  );
+  for (let index = 0; index < revision.project_codes.length; index += 1) {
+    await page.getByLabel(revision.project_codes[index], { exact: true })
+      .fill(allocations[index]);
+  }
+  await page.getByLabel("집행 참조", { exact: true })
+    .fill(`protected-${scenario.scenarioId}`);
+  await page.getByLabel("증빙 문서번호", { exact: true })
+    .fill(`receipt-${scenario.scenarioId}`);
+  await page.getByLabel("증빙 파일", { exact: true }).setInputFiles({
+    name: `receipt-${scenario.scenarioId}.txt`,
+    mimeType: "text/plain",
+    buffer: Buffer.from(`protected spend evidence ${scenario.scenarioId}\n`, "utf8")
+  });
+
+  const responsePromise = page.waitForResponse(response =>
+    response.request().method() === "POST" &&
+    new URL(response.url()).pathname.endsWith("/spend-executions:record-evidence"),
+  { timeout: resultTimeout });
+  await page.getByRole("button", { name: "비용 집행 및 증빙 제출", exact: true }).click();
+  const response = await responsePromise;
+  const payload = await response.json();
+  if (
+    response.status() !== 200 ||
+    payload?.spend_execution?.state !== "EVIDENCE_READY" ||
+    payload?.product_resume?.matched !== true
+  ) {
+    throw new Error("SpendEvidenceAdmissionFailed");
+  }
+  await page.getByText(/비용 집행과 증빙 검토를 완료했습니다/)
+    .waitFor({ timeout: actionTimeout });
+  await captures.capture(page, "spend-evidence-ready", {
+    expectedState: "SPEND_EXECUTION_EVIDENCE_READY",
+    assertion: "approved-proposal-spend-and-evidence-visible",
+    interactionId
+  });
+  return { state: "EVIDENCE_READY", execution_id: payload.spend_execution.execution_id };
+}
+
+export function splitSpendAmount(value, currency, count) {
+  if (!Number.isInteger(count) || count < 1) throw new Error("SpendAllocationCountInvalid");
+  const precision = ["KRW", "JPY", "VND"].includes(String(currency).toUpperCase()) ? 0 : 2;
+  const match = String(value).trim().match(/^(\d+)(?:\.(\d+))?$/);
+  if (!match) throw new Error("SpendAllocationAmountInvalid");
+  const fraction = match[2] ?? "";
+  if (fraction.slice(precision).replaceAll("0", "")) {
+    throw new Error("SpendAllocationPrecisionInvalid");
+  }
+  const units = BigInt(match[1]) * (10n ** BigInt(precision)) +
+    BigInt((fraction.slice(0, precision) || "").padEnd(precision, "0") || "0");
+  const divisor = BigInt(count);
+  const base = units / divisor;
+  const remainder = units % divisor;
+  if (base < 1n) throw new Error("SpendAllocationAmountTooSmall");
+  return Array.from({ length: count }, (_, index) =>
+    moneyFromMinorUnits(base + (BigInt(index) < remainder ? 1n : 0n), precision)
+  );
+}
+
+function moneyFromMinorUnits(value, precision) {
+  if (precision === 0) return value.toString();
+  const digits = value.toString().padStart(precision + 1, "0");
+  return `${digits.slice(0, -precision)}.${digits.slice(-precision)}`;
 }
 
 async function reviewAndSubmitProposal({
@@ -982,6 +1086,7 @@ function publicScenario({
   decisionReplayStatuses,
   captures,
   approvedEnvelopePresent,
+  spendEvidenceReady,
   voucherCreated,
   rejectedStage,
   proposalRevision,
@@ -1002,6 +1107,7 @@ function publicScenario({
       .map(item => ({ ...item.accounting_document })),
     decision_replay_statuses: decisionReplayStatuses,
     approved_envelope_present: approvedEnvelopePresent,
+    spend_evidence_ready: spendEvidenceReady,
     voucher_created: voucherCreated,
     rejected_stage: rejectedStage,
     proposal_revision: proposalRevision,

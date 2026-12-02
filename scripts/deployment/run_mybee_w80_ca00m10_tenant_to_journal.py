@@ -37,10 +37,13 @@ import run_mybee_w80_ca00m9_installed_administration as administration
 from nex_eos import (
     ApprovalPolicyInput,
     ApprovalPolicyStageInput,
+    BusinessNumberProfileInput,
+    EosBusinessNumberService,
     ProjectMembershipInput,
     SqlAlchemyEosApprovalPolicyRepository,
     SqlAlchemyEosProjectMembershipRepository,
 )
+from nex_oa.memberships import SqlAlchemyOaTenantMembershipRegistry
 from nex_eos.project_entitlement_state import (
     append_authoritative_project_entitlement_snapshot,
 )
@@ -50,9 +53,7 @@ from nex_runtime.database import sqlalchemy_database_url
 
 EXECUTION_ENV = "NEX_MYBEE_W80_CA00M10_LIVE"
 SCHEMA_VERSION = "mybee_w80_ca00m10_tenant_to_journal.v1"
-DEFAULT_REPORT = (
-    ROOT / "reports/deployment/mybee-w80-ca00m10-tenant-to-journal.json"
-)
+DEFAULT_REPORT = ROOT / "reports/deployment/mybee-w80-ca00m10-tenant-to-journal.json"
 DEFAULT_BROWSER_REPORT = (
     ROOT / "reports/deployment/mybee-w80-ca00m10-browser-evidence.json"
 )
@@ -112,6 +113,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "BUSINESS_APPROVER",
         "ACCOUNTING_APPROVER",
         "expectedScenarioCount: 1",
+        "spend_evidence_ready_before_voucher",
         "post-restart",
         "AccessHistoryIdentityIncomplete",
     )
@@ -150,6 +152,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
 
 
 def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
+    _require_generation_provider_environment(env)
     tenant_id = "T" + secrets.token_hex(2).upper()[:3]
     baseline, second_business = _dynamic_baseline(tenant_id)
     passwords = {
@@ -292,6 +295,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         master = _seed_business_master(urls["nex-eos"], baseline)
         organization = _run_browser(browser_env, phase="organization")
         _require_pass(organization, "organization")
+        approval_authority = _bind_approver_position_authority(
+            urls["nex-oa"], tenant_id=tenant_id, users=users
+        )
         initial_synchronization = _wait_for_installed_authority(
             urls,
             tenant_id=tenant_id,
@@ -343,6 +349,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "tenant_users": tenant_users,
             "organization": organization,
             "master_data": master,
+            "approval_position_authority": approval_authority,
             "authority_extension": authority,
             "initial_authority_synchronization": initial_synchronization,
             "authority_synchronization": synchronized,
@@ -371,8 +378,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "lineage_stable": database["lineage"] == state["database"]["lineage"],
             "cardinality_stable": database["counts"] == state["database"]["counts"],
             "database_checks_pass": all(database["checks"].values()),
-            "workspace_result_restored": recovered.get("result_status")
-            == "SUCCEEDED",
+            "workspace_result_restored": recovered.get("result_status") == "SUCCEEDED",
             "access_history_restored": all(
                 recovered.get("access_history", {}).values()
             ),
@@ -450,6 +456,15 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     return result
 
 
+def _require_generation_provider_environment(env: Mapping[str, str]) -> None:
+    required = ("NEX_MO_VLLM_API_KEY",)
+    missing = [name for name in required if not str(env.get(name) or "").strip()]
+    if missing:
+        raise TenantToJournalJourneyError(
+            "M10 protected generation configuration is missing: " + ",".join(missing)
+        )
+
+
 def _dynamic_baseline(tenant_id: str) -> tuple[dict[str, Any], dict[str, str]]:
     baseline = copy.deepcopy(support.load_acceptance_baseline())
     baseline["tenant"] = {
@@ -521,11 +536,97 @@ def _journal_scenario(baseline: Mapping[str, Any]) -> dict[str, Any]:
 def _seed_business_master(
     eos_database_url: str, baseline: Mapping[str, Any]
 ) -> dict[str, Any]:
-    engine = create_engine(sqlalchemy_database_url(eos_database_url), poolclass=NullPool)
+    engine = create_engine(
+        sqlalchemy_database_url(eos_database_url), poolclass=NullPool
+    )
     try:
-        return support._seed_eos(engine, baseline)
+        seeded = dict(support._seed_eos(engine, baseline))
+        company = baseline["company"]
+        profile = EosBusinessNumberService(
+            sessionmaker(engine, expire_on_commit=False)
+        ).register_profile(
+            BusinessNumberProfileInput(
+                tenant_id=str(baseline["tenant"]["tenant_id"]),
+                company_id=str(company["company_id"]),
+                tenant_code=str(baseline["tenant"]["tenant_id"]),
+                entity_code=str(company["company_code"]),
+                business_timezone=str(company.get("business_timezone") or "Asia/Seoul"),
+            )
+        )
+        return {**seeded, "business_number_profile": profile}
     finally:
         engine.dispose()
+
+
+def _bind_approver_position_authority(
+    oa_database_url: str,
+    *,
+    tenant_id: str,
+    users: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    engine = create_engine(sqlalchemy_database_url(oa_database_url), poolclass=NullPool)
+    registry = SqlAlchemyOaTenantMembershipRegistry(
+        sessionmaker(engine, expire_on_commit=False)
+    )
+    bindings = _approval_position_bindings(tenant_id=tenant_id, users=users)
+    updated: list[dict[str, Any]] = []
+    try:
+        for binding in bindings:
+            snapshot = registry.get_membership(
+                tenant_id=binding["tenant_id"],
+                subject_id=binding["subject_id"],
+            )
+            if snapshot is None:
+                raise TenantToJournalJourneyError(
+                    "M10 approver OA membership is unavailable"
+                )
+            membership = snapshot["membership"]
+            revised = registry.replace_authority(
+                tenant_id=binding["tenant_id"],
+                subject_id=binding["subject_id"],
+                payload={
+                    "expected_revision": int(membership["revision"]),
+                    "roles": sorted(
+                        {
+                            *(str(item) for item in membership["roles"]),
+                            binding["position_type"],
+                        }
+                    ),
+                    "scopes": list(membership["scopes"]),
+                },
+            )
+            updated.append(
+                {
+                    "subject_id": binding["subject_id"],
+                    "position_type": binding["position_type"],
+                    "revision": int(revised["membership"]["revision"]),
+                }
+            )
+        return {"binding_count": len(updated), "bindings": updated}
+    finally:
+        engine.dispose()
+
+
+def _approval_position_bindings(
+    *,
+    tenant_id: str,
+    users: Sequence[Mapping[str, Any]],
+) -> tuple[dict[str, str], ...]:
+    business = [
+        value
+        for value in users
+        if value.get("authority_profile") == "BUSINESS_APPROVER"
+    ]
+    if len(business) != 2:
+        raise TenantToJournalJourneyError("M10 requires exactly two business approvers")
+    return tuple(
+        {
+            "tenant_id": str(tenant_id),
+            "subject_id": str(value["subject_id"]),
+            "position_type": position_type,
+        }
+        for value, position_type in zip(business, ("TEAM_LEAD", "CEO"), strict=True)
+    )
 
 
 def _extend_project_and_approval_authority(
@@ -533,7 +634,9 @@ def _extend_project_and_approval_authority(
     baseline: Mapping[str, Any],
     second_business: Mapping[str, str],
 ) -> dict[str, Any]:
-    engine = create_engine(sqlalchemy_database_url(eos_database_url), poolclass=NullPool)
+    engine = create_engine(
+        sqlalchemy_database_url(eos_database_url), poolclass=NullPool
+    )
     factory = sessionmaker(engine, expire_on_commit=False)
     tenant_id = str(baseline["tenant"]["tenant_id"])
     requester = str(baseline["principals"]["requester"]["subject_id"])
@@ -657,8 +760,7 @@ def _wait_for_installed_authority(
                 latest["pending_outbox"] == 0
                 and latest["project_agents"] == expected_project_count
                 and latest["project_grants"] == expected_primary_grant_count
-                and latest["entitlement_events"]
-                >= expected_entitlement_event_count
+                and latest["entitlement_events"] >= expected_entitlement_event_count
             ):
                 return latest
             time.sleep(0.5)
@@ -678,34 +780,67 @@ def _database_evidence(
     expected_project_code: str,
 ) -> dict[str, Any]:
     eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
-    ae = create_engine(
-        sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool
-    )
+    ae = create_engine(sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool)
     try:
         with eos.connect() as connection:
-            proposal = connection.execute(
-                text(
-                    "SELECT proposal_id::text, state, approved_envelope_id::text "
-                    "FROM eos_business_proposal WHERE tenant_id=:tenant"
-                ),
-                {"tenant": tenant_id},
-            ).mappings().all()
-            voucher = connection.execute(
-                text(
-                    "SELECT candidate_id::text, state, document_envelope_id::text, "
-                    "project_code, current_revision_no FROM eos_voucher_candidate "
-                    "WHERE tenant_id=:tenant"
-                ),
-                {"tenant": tenant_id},
-            ).mappings().all()
-            journal = connection.execute(
-                text(
-                    "SELECT journal_id::text, journal_no, candidate_id::text, "
-                    "source_document_id::text, state FROM eos_journal_header "
-                    "WHERE tenant_id=:tenant"
-                ),
-                {"tenant": tenant_id},
-            ).mappings().all()
+            proposal = (
+                connection.execute(
+                    text(
+                        "SELECT proposal_id::text, state, approved_envelope_id::text "
+                        "FROM eos_business_proposal WHERE tenant_id=:tenant"
+                    ),
+                    {"tenant": tenant_id},
+                )
+                .mappings()
+                .all()
+            )
+            voucher = (
+                connection.execute(
+                    text(
+                        "SELECT candidate_id::text, state, document_envelope_id::text, "
+                        "project_code, current_revision_no, spend_execution_id::text, "
+                        "spend_execution_hash FROM eos_voucher_candidate "
+                        "WHERE tenant_id=:tenant"
+                    ),
+                    {"tenant": tenant_id},
+                )
+                .mappings()
+                .all()
+            )
+            spend_execution = (
+                connection.execute(
+                    text(
+                        "SELECT execution_id::text, state, envelope_id::text, "
+                        "semantic_hash FROM eos_spend_execution WHERE tenant_id=:tenant"
+                    ),
+                    {"tenant": tenant_id},
+                )
+                .mappings()
+                .all()
+            )
+            spend_evidence = (
+                connection.execute(
+                    text(
+                        "SELECT evidence_id::text, execution_id::text, object_ref, "
+                        "content_sha256 FROM eos_spend_evidence WHERE tenant_id=:tenant"
+                    ),
+                    {"tenant": tenant_id},
+                )
+                .mappings()
+                .all()
+            )
+            journal = (
+                connection.execute(
+                    text(
+                        "SELECT journal_id::text, journal_no, candidate_id::text, "
+                        "source_document_id::text, state FROM eos_journal_header "
+                        "WHERE tenant_id=:tenant"
+                    ),
+                    {"tenant": tenant_id},
+                )
+                .mappings()
+                .all()
+            )
             decision_principals = {
                 str(row[0])
                 for row in connection.execute(
@@ -746,10 +881,12 @@ def _database_evidence(
             )
         proposal_row = dict(proposal[0]) if len(proposal) == 1 else {}
         voucher_row = dict(voucher[0]) if len(voucher) == 1 else {}
+        spend_row = dict(spend_execution[0]) if len(spend_execution) == 1 else {}
         journal_row = dict(journal[0]) if len(journal) == 1 else {}
         lineage = {
             "proposal_id": proposal_row.get("proposal_id"),
             "approved_envelope_id": proposal_row.get("approved_envelope_id"),
+            "spend_execution_id": spend_row.get("execution_id"),
             "candidate_id": voucher_row.get("candidate_id"),
             "journal_id": journal_row.get("journal_id"),
             "journal_no": journal_row.get("journal_no"),
@@ -758,19 +895,27 @@ def _database_evidence(
             "one_approved_proposal": len(proposal) == 1
             and proposal_row.get("state") == "APPROVED",
             "one_voucher_candidate": len(voucher) == 1,
+            "one_evidence_ready_spend_execution": len(spend_execution) == 1
+            and spend_row.get("state")
+            in {"EVIDENCE_READY", "VOUCHER_LINKED", "POSTED"},
+            "one_immutable_spend_evidence": len(spend_evidence) == 1
+            and bool(spend_evidence[0].get("object_ref"))
+            and bool(spend_evidence[0].get("content_sha256")),
             "one_immutable_posted_journal": len(journal) == 1
             and journal_row.get("state") == "POSTED",
             "project_attribution_preserved": voucher_row.get("project_code")
             == expected_project_code,
-            "proposal_voucher_envelope_linked": proposal_row.get(
-                "approved_envelope_id"
-            )
+            "proposal_voucher_envelope_linked": proposal_row.get("approved_envelope_id")
             == voucher_row.get("document_envelope_id"),
+            "proposal_spend_envelope_linked": proposal_row.get("approved_envelope_id")
+            == spend_row.get("envelope_id"),
+            "spend_voucher_authority_linked": spend_row.get("execution_id")
+            == voucher_row.get("spend_execution_id")
+            and spend_row.get("semantic_hash")
+            == voucher_row.get("spend_execution_hash"),
             "voucher_journal_candidate_linked": voucher_row.get("candidate_id")
             == journal_row.get("candidate_id"),
-            "proposal_journal_document_linked": proposal_row.get(
-                "approved_envelope_id"
-            )
+            "proposal_journal_document_linked": proposal_row.get("approved_envelope_id")
             == journal_row.get("source_document_id"),
             "three_distinct_approval_principals_observed": len(decision_principals)
             >= 3,
@@ -781,6 +926,8 @@ def _database_evidence(
             "schema_version": "mybee_w80_ca00m10_database_evidence.v1",
             "counts": {
                 "proposal": len(proposal),
+                "spend_execution": len(spend_execution),
+                "spend_evidence": len(spend_evidence),
                 "voucher": len(voucher),
                 "journal": len(journal),
                 "succeeded_result": result_count,
@@ -814,6 +961,7 @@ def _run_browser(env: Mapping[str, str], *, phase: str) -> dict[str, Any]:
             f"M10 {phase} Playwright output is invalid"
         ) from exc
     if completed.returncode != 0 or result.get("status") != "PASS":
+        installed._write_report(DEFAULT_BROWSER_REPORT, result)
         raise TenantToJournalJourneyError(
             f"M10 {phase} Playwright failed: "
             f"{result.get('failure_code', 'unknown')}"

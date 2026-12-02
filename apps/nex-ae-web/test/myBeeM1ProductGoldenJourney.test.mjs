@@ -202,6 +202,18 @@ test("M1 product journey refreshes the inbox when no completed approval is selec
   assert.deepEqual(calls, ["navigation", "heading", "refresh"]);
 });
 
+test("M1 product journey expands hierarchical electronic approval navigation", async () => {
+  const calls = [];
+  const page = approvalInboxPage({
+    calls,
+    nextReviewVisible: false,
+    approvalLinkVisible: false
+  });
+
+  assert.equal(await prepareApprovalInbox(page, 60_000), "REFRESH");
+  assert.deepEqual(calls, ["expand-electronic-approval", "navigation", "heading", "refresh"]);
+});
+
 test("M1 product runtime config keeps authenticated fetch approval mode", () => {
   const config = myBeeM1RuntimeConfig();
   assert.equal(config.client_mode, "fetch");
@@ -368,11 +380,21 @@ test("M1 product journey fails closed when one approver inbox is unavailable", a
   );
 });
 
-function approvalInboxPage({ calls, nextReviewVisible }) {
+function approvalInboxPage({ calls, nextReviewVisible, approvalLinkVisible = true }) {
   return {
     getByRole(role, options) {
       if (role === "link" && options.name === "승인함") {
-        return { click: async () => calls.push("navigation") };
+        return {
+          isVisible: async () => approvalLinkVisible,
+          click: async () => calls.push("navigation")
+        };
+      }
+      if (role === "button" && options.name === "전자결재") {
+        return {
+          count: async () => 1,
+          getAttribute: async () => "false",
+          click: async () => calls.push("expand-electronic-approval")
+        };
       }
       if (role === "heading" && options.name === "승인함") {
         return { waitFor: async () => calls.push("heading") };

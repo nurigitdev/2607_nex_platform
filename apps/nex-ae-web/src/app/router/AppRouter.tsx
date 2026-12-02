@@ -68,7 +68,10 @@ function ApprovalRoute() {
 
 function ProposalRoute() {
   const runtime = useOptionalInstalledRuntime();
-  return <ProposalPage client={runtime?.clients.businessProposal ?? null} />;
+  return <ProposalPage
+    client={runtime?.clients.businessProposal ?? null}
+    spendExecutionClient={runtime?.clients.spendExecution ?? null}
+  />;
 }
 
 function ElectronicApprovalRoute() {

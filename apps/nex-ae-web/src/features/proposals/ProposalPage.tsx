@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileCheck2, RefreshCw, Save } from "lucide-react";
+import { FileCheck2, ReceiptText, RefreshCw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type {
@@ -9,9 +9,14 @@ import type {
   BusinessProposalState,
   ProposalRevisionCommand,
 } from "../../app/api/businessProposalClientPort";
+import type { SpendExecutionClientPort } from "../../app/api/spendExecutionClientPort";
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
 import { MoneyInput } from "../../shared/money/MoneyInput";
-import { formatMoney } from "../../shared/money/moneyPolicy";
+import {
+  canonicalizeStoredMoney,
+  formatMoney,
+  sumMoneyValues,
+} from "../../shared/money/moneyPolicy";
 import { BusinessJourney } from "../business/BusinessJourney";
 import styles from "./ProposalPage.module.css";
 
@@ -24,7 +29,10 @@ const FILTERS: readonly { value: BusinessProposalState | "ALL"; label: string }[
   { value: "WITHDRAWN", label: "회수" },
 ];
 
-export function ProposalPage({ client }: { readonly client: BusinessProposalClientPort | null }) {
+export function ProposalPage({ client, spendExecutionClient = null }: {
+  readonly client: BusinessProposalClientPort | null;
+  readonly spendExecutionClient?: SpendExecutionClientPort | null;
+}) {
   const [filter, setFilter] = useState<BusinessProposalState | "ALL">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const proposals = useQuery({
@@ -75,6 +83,7 @@ export function ProposalPage({ client }: { readonly client: BusinessProposalClie
               <ProposalEditor
                 key={selectedId}
                 client={client}
+                spendExecutionClient={spendExecutionClient}
                 proposal={items.find(item => item.proposal_id === selectedId)!}
                 onChanged={() => proposals.refetch().then(() => undefined)}
               />
@@ -102,8 +111,9 @@ function ProposalList({ items, selectedId, onSelect }: {
   </aside>;
 }
 
-function ProposalEditor({ client, proposal, onChanged }: {
+function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
   readonly client: BusinessProposalClientPort;
+  readonly spendExecutionClient: SpendExecutionClientPort | null;
   readonly proposal: BusinessProposal;
   readonly onChanged: () => Promise<void>;
 }) {
@@ -121,12 +131,41 @@ function ProposalEditor({ client, proposal, onChanged }: {
   const [pending, setPending] = useState<"save" | "preview" | "submit" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [spendPending, setSpendPending] = useState(false);
+  const [spendMessage, setSpendMessage] = useState<string | null>(null);
+  const [spendFile, setSpendFile] = useState<File | null>(null);
+  const [spendForm, setSpendForm] = useState(() => ({
+    executionDate: new Date().toISOString().slice(0, 10),
+    sourceType: "CORPORATE_CARD",
+    sourceRef: "",
+    evidenceType: "CARD_RECEIPT",
+    externalDocumentNo: "",
+    allocations: Object.fromEntries(revision.project_ids.map((id, index) => [
+      id,
+      revision.project_ids.length === 1 && index === 0 ? revision.requested_amount : "",
+    ])),
+  }));
   const editable = proposal.state === "DRAFT";
   const selections = useMemo(() => preview?.required_stages.map(stage => ({
     stage_order: stage.stage_order,
     subject_id: approvers[stage.stage_order] ?? "",
   })) ?? [], [preview, approvers]);
   const allSelected = selections.length > 0 && selections.every(item => item.subject_id);
+  const allocationValues = revision.project_ids.map(id => spendForm.allocations[id] ?? "");
+  const allocationTotal = sumMoneyValues(allocationValues, revision.original_currency);
+  const approvedAmount = canonicalizeStoredMoney(
+    revision.requested_amount,
+    revision.original_currency,
+  );
+  const spendReady = proposal.state === "APPROVED"
+    && proposal.approved_envelope_id !== null
+    && spendExecutionClient !== null
+    && spendFile !== null
+    && allocationValues.every(value => {
+      const normalized = canonicalizeStoredMoney(value, revision.original_currency);
+      return normalized !== null && Number(normalized) > 0;
+    })
+    && allocationTotal === approvedAmount;
 
   function updateForm(next: typeof form) {
     setForm(next);
@@ -166,6 +205,37 @@ function ProposalEditor({ client, proposal, onChanged }: {
       await onChanged();
     } catch (error) { setMessage(errorMessage(error)); }
     finally { setPending(null); }
+  }
+
+  async function recordSpendEvidence() {
+    if (!spendReady || !proposal.approved_envelope_id || !spendFile || !spendExecutionClient) return;
+    setSpendPending(true); setSpendMessage(null);
+    try {
+      const receipt = await spendExecutionClient.recordEvidence({
+        proposalId: proposal.proposal_id,
+        envelopeId: proposal.approved_envelope_id,
+        executionId: crypto.randomUUID(),
+        executionDate: spendForm.executionDate,
+        sourceType: spendForm.sourceType,
+        sourceRef: spendForm.sourceRef.trim() || null,
+        allocations: revision.project_ids.map((projectId, index) => ({
+          projectId,
+          projectCode: revision.project_codes[index],
+          allocatedAmount: spendForm.allocations[projectId],
+        })),
+        evidenceId: crypto.randomUUID(),
+        evidenceType: spendForm.evidenceType,
+        sourceIdentity: null,
+        externalDocumentNo: spendForm.externalDocumentNo.trim() || null,
+        issueDate: spendForm.executionDate,
+        file: spendFile,
+      });
+      setSpendMessage(
+        `비용 집행과 증빙 검토를 완료했습니다${receipt.spendExecutionNo ? ` · ${receipt.spendExecutionNo}` : ""}. 전표 초안을 준비합니다.`,
+      );
+      await onChanged();
+    } catch (error) { setSpendMessage(errorMessage(error)); }
+    finally { setSpendPending(false); }
   }
 
   return <article className={styles.editor}>
@@ -209,6 +279,40 @@ function ProposalEditor({ client, proposal, onChanged }: {
       <div className={styles.full}><Textarea label="목적" required rows={3} value={form.purpose} disabled={!editable} onChange={event => updateForm({ ...form, purpose: event.target.value })} /></div>
       <div className={styles.full}><Textarea label="업무 필요성" required rows={5} value={form.businessJustification} disabled={!editable} onChange={event => updateForm({ ...form, businessJustification: event.target.value })} /></div>
     </div>
+    {proposal.state === "APPROVED" ? <section className={styles.spendReview} aria-labelledby="spend-review-title">
+      <div className={styles.spendReviewHeader}>
+        <div><h3 id="spend-review-title">비용 집행 및 증빙 검토</h3><p>승인된 품의 범위에서 실제 집행금액과 증빙을 확인합니다.</p></div>
+        <strong>{formatMoney(revision.requested_amount, revision.original_currency)}</strong>
+      </div>
+      {!spendExecutionClient ? <p className={styles.spendWarning} role="alert">비용 집행 서비스를 연결할 수 없습니다.</p> : <>
+        <div className={styles.spendGrid}>
+          <Input label="집행일" type="date" required value={spendForm.executionDate} onChange={event => setSpendForm({ ...spendForm, executionDate: event.target.value })} />
+          <Select label="집행 수단" value={spendForm.sourceType} onChange={event => setSpendForm({ ...spendForm, sourceType: event.target.value })}>
+            <option value="CORPORATE_CARD">법인카드</option><option value="BANK_TRANSFER">계좌이체</option><option value="CASH">현금</option><option value="OTHER">기타</option>
+          </Select>
+          <Select label="증빙 유형" value={spendForm.evidenceType} onChange={event => setSpendForm({ ...spendForm, evidenceType: event.target.value })}>
+            <option value="CARD_RECEIPT">카드 영수증</option><option value="RECEIPT">영수증</option><option value="TAX_INVOICE">세금계산서</option><option value="CONTRACT">계약서</option><option value="OTHER">기타</option>
+          </Select>
+          <Input label="집행 참조" value={spendForm.sourceRef} onChange={event => setSpendForm({ ...spendForm, sourceRef: event.target.value })} />
+          <Input label="증빙 문서번호" value={spendForm.externalDocumentNo} onChange={event => setSpendForm({ ...spendForm, externalDocumentNo: event.target.value })} />
+        </div>
+        <fieldset className={styles.allocations}>
+          <legend>Project별 집행금액</legend>
+          {revision.project_ids.map((projectId, index) => <MoneyInput
+            key={projectId}
+            label={revision.project_codes[index]}
+            required
+            value={spendForm.allocations[projectId] ?? ""}
+            currencyCode={revision.original_currency}
+            onValueChange={value => setSpendForm({ ...spendForm, allocations: { ...spendForm.allocations, [projectId]: value } })}
+          />)}
+          <p className={allocationTotal === approvedAmount ? styles.allocationValid : styles.spendWarning}>배분 합계 {allocationTotal === null ? "확인 필요" : formatMoney(allocationTotal, revision.original_currency)}</p>
+        </fieldset>
+        <label className={styles.fileInput}>증빙 파일<input aria-label="증빙 파일" type="file" required onChange={event => setSpendFile(event.target.files?.[0] ?? null)} /></label>
+        <div className={styles.spendActions}><Button leadingIcon={<ReceiptText aria-hidden="true" size={16} />} loading={spendPending} disabled={!spendReady} onClick={() => void recordSpendEvidence()}>비용 집행 및 증빙 제출</Button></div>
+      </>}
+      {spendMessage ? <p className={styles.message} role="status">{spendMessage}</p> : null}
+    </section> : null}
     {editable ? <div className={styles.actions}>
       <Button variant="secondary" leadingIcon={<Save aria-hidden="true" size={16} />} loading={pending === "save"} onClick={() => void save()}>revision 저장</Button>
     </div> : null}

@@ -32,6 +32,7 @@ import { createWorkspaceClient, type WorkspaceClientPort } from "./workspaceClie
 import { createOperationsClient, type OperationsClientPort } from "./operationsClientPort";
 import { createProjectClient, type ProjectClientPort } from "./projectClientPort";
 import { createAdministrationClient, type AdministrationClientPort } from "./administrationClientPort";
+import { createSpendExecutionClient, type SpendExecutionClientPort } from "./spendExecutionClientPort";
 
 interface ClientGatewayOptions {
   readonly mode: LegacyClientMode;
@@ -50,6 +51,7 @@ export interface LegacyClientGateway {
   readonly operations: OperationsClientPort;
   readonly project: ProjectClientPort;
   readonly administration: AdministrationClientPort;
+  readonly spendExecution: SpendExecutionClientPort;
   readonly artifact: unknown;
   readonly documentDetail: unknown;
   readonly upload: unknown;
@@ -89,6 +91,7 @@ export function createLegacyClientGateway({
     operations: createOperationsClient({ mode, baseUrl, fetchImpl }),
     project: createProjectClient({ mode, baseUrl, fetchImpl }),
     administration: createAdministrationClient({ mode, baseUrl, fetchImpl }),
+    spendExecution: createSpendExecutionClient({ mode, baseUrl, fetchImpl }),
     artifact: registry.artifactClient,
     documentDetail: registry.documentDetailClient,
     upload: registry.uploadClient,
@@ -105,7 +108,7 @@ export function createLegacyClientGateway({
       schemaVersion: summary.client_registry_schema_version,
       clientMode: summary.client_mode,
       baseUrl: summary.base_url,
-      clients: Object.freeze({ workspace: mode, document_library: mode, project: mode, administration: mode, ...summary.clients }),
+      clients: Object.freeze({ workspace: mode, document_library: mode, project: mode, administration: mode, spend_execution: mode, ...summary.clients }),
       metadata: Object.freeze({ ...summary.metadata }),
     }),
   });

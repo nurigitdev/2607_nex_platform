@@ -8,6 +8,7 @@ import type {
   BusinessProposalApprovalPreview,
   BusinessProposalClientPort,
 } from "../../app/api/businessProposalClientPort";
+import type { SpendExecutionClientPort } from "../../app/api/spendExecutionClientPort";
 import { ProposalPage } from "./ProposalPage";
 
 afterEach(cleanup);
@@ -78,13 +79,49 @@ describe("proposal review workspace", () => {
     )).toBeInTheDocument();
     expect(screen.getByText("계약 금액과 첨부 견적을 다시 확인해 주세요.")).toBeInTheDocument();
   });
+
+  it("requires explicit spend allocation and evidence review after approval", async () => {
+    const user = userEvent.setup();
+    const recordEvidence = vi.fn(async () => ({
+      executionId: "d6000000-0000-4000-8000-000000000031",
+      state: "EVIDENCE_READY" as const,
+      spendExecutionNo: "VO00E260000000000000001",
+      productResumeMatched: true,
+    }));
+    renderPage(
+      client({ list: async () => [APPROVED_PROPOSAL] }),
+      { clientMode: "fetch", recordEvidence },
+    );
+
+    expect(await screen.findByRole("heading", { name: "비용 집행 및 증빙 검토" })).toBeInTheDocument();
+    expect(screen.getByText("배분 합계 KRW 1,000,000")).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "비용 집행 및 증빙 제출" });
+    expect(submit).toBeDisabled();
+    await user.upload(
+      screen.getByLabelText("증빙 파일"),
+      new File(["receipt"], "receipt.txt", { type: "text/plain" }),
+    );
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+
+    await waitFor(() => expect(recordEvidence).toHaveBeenCalledTimes(1));
+    expect(recordEvidence.mock.calls[0][0].allocations).toEqual([{
+      projectId: PROPOSAL.current_revision.project_ids[0],
+      projectCode: "VO00D260001",
+      allocatedAmount: "1000000.0000",
+    }]);
+    expect(await screen.findByText(/비용 집행과 증빙 검토를 완료했습니다/)).toBeInTheDocument();
+  });
 });
 
 const ASYNC_RENDER_OPTIONS = { timeout: 5_000 } as const;
 
-function renderPage(source: BusinessProposalClientPort) {
+function renderPage(
+  source: BusinessProposalClientPort,
+  spendExecutionClient: SpendExecutionClientPort | null = null,
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={queryClient}><ProposalPage client={source} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={queryClient}><ProposalPage client={source} spendExecutionClient={spendExecutionClient} /></QueryClientProvider>);
 }
 
 function client(overrides: Partial<BusinessProposalClientPort> = {}): BusinessProposalClientPort {
@@ -141,6 +178,12 @@ const PROPOSAL: BusinessProposal = {
     attachment_manifest: [],
     content_hash: "sha256:" + "a".repeat(64),
   },
+};
+
+const APPROVED_PROPOSAL: BusinessProposal = {
+  ...PROPOSAL,
+  state: "APPROVED",
+  approved_envelope_id: "d7000000-0000-4000-8000-000000000031",
 };
 
 const PREVIEW: BusinessProposalApprovalPreview = {

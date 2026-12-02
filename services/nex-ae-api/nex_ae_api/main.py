@@ -100,6 +100,7 @@ from nex_ae_api.runtime_policy_api import register_runtime_policy_routes
 from nex_ae_api.semantic_candidate_admission import (
     attach_semantic_candidate_admission,
 )
+from nex_ae_api.spend_execution_facade import register_spend_execution_facade_routes
 from nex_ae_api.trace_projection import (
     InMemoryAeTraceProjectionSource,
     SqlAlchemyAeTraceProjectionSource,
@@ -158,6 +159,7 @@ register_approval_facade_routes(app)
 register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)
 register_business_voucher_facade_routes(app)
+register_spend_execution_facade_routes(app)
 register_project_facade_routes(app)
 register_workspace_routes(app)
 register_upload_routes(app)

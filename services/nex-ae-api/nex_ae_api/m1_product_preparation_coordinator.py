@@ -43,6 +43,9 @@ M1_PRODUCT_PREPARATION_WAIT_CONTRACT = (
 M1_PRODUCT_PREPARATION_NOTIFICATION_SCHEMA_VERSION = (
     "ae.product_preparation_notification.v2"
 )
+M1_PRODUCT_PREPARATION_RECEIPT_NOTIFICATION_SCHEMA_VERSION = (
+    "ae.product_preparation_notification.v3"
+)
 _PREPARATION_REF_KIND = "M1_PREPARATION_CHECKPOINT"
 _PROPOSAL_REF_KIND = "PRODUCT_PLANNING_PROPOSAL"
 _FALLBACK_REF_KIND = "PRODUCT_PLANNING_FALLBACK"
@@ -56,6 +59,11 @@ _STAGES = {
         "BUSINESS_FORMAL",
         "BUSINESS_APPROVAL_CHANGED",
         "business_approval_case_id",
+    ),
+    "WAITING_SPEND_EVIDENCE": (
+        "REQUESTER_SPEND_EVIDENCE_REVIEW",
+        "SPEND_EVIDENCE_SUBMITTED",
+        "spend_evidence_review_ref",
     ),
     "WAITING_VOUCHER_REVIEW": (
         "REQUESTER_VOUCHER_REVIEW",
@@ -210,6 +218,7 @@ class InstalledM1ProductPlanningCoordinator:
         authority_evidence_ref: str,
         received_at: str,
         authority_state: str = "APPROVED",
+        authority_receipt: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         checkpoint = self._checkpoints.get(
             tenant_id=tenant_id, checkpoint_id=checkpoint_id
@@ -232,14 +241,22 @@ class InstalledM1ProductPlanningCoordinator:
             != checkpoint["checkpoint_hash"]
         ):
             raise _conflict("M1 preparation wait lineage is unavailable.")
-        payload = {
-            "schema_version": M1_PRODUCT_PREPARATION_NOTIFICATION_SCHEMA_VERSION,
+        payload: dict[str, Any] = {
+            "schema_version": (
+                M1_PRODUCT_PREPARATION_RECEIPT_NOTIFICATION_SCHEMA_VERSION
+                if authority_receipt is not None
+                else M1_PRODUCT_PREPARATION_NOTIFICATION_SCHEMA_VERSION
+            ),
             "notification_ref": _text(notification_ref, "notification_ref", 512),
             "authority_evidence_ref": _text(
                 authority_evidence_ref, "authority_evidence_ref", 512
             ),
             "authority_state": _authority_state(authority_state),
         }
+        if authority_receipt is not None:
+            if not isinstance(authority_receipt, Mapping) or not authority_receipt:
+                raise _invalid("M1 authority receipt is invalid.")
+            payload["authority_receipt"] = dict(authority_receipt)
         event = seal_product_preparation_event(
             {
                 "tenant_id": tenant_id,
@@ -314,6 +331,7 @@ class InstalledM1ProductPlanningCoordinator:
         if authority_state == "REJECTED":
             if previous["stage"] in {
                 "WAITING_PROPOSAL_REVIEW",
+                "WAITING_SPEND_EVIDENCE",
                 "WAITING_VOUCHER_REVIEW",
             }:
                 raise _conflict("Requester review submission cannot be rejected.")
@@ -326,22 +344,26 @@ class InstalledM1ProductPlanningCoordinator:
                     checkpoint=previous,
                 )
                 references = preparation["references"]
-                advanced = self._preparation.adapter.continue_after_accounting_rejection(
-                    business_request_context=work_intent["business_request_context"],
-                    business_context_hash=work_intent["business_context_hash"],
-                    authority=authority,
-                    parent_execution_id=lineage["agent_execution_id"],
-                    candidate_id=_text(
-                        references.get("candidate_id"), "candidate_id", 512
-                    ),
-                    accounting_approval_case_id=_text(
-                        references.get("accounting_approval_case_id"),
-                        "accounting_approval_case_id",
-                        512,
-                    ),
-                    previous_correction_cycle=references.get(
-                        "accounting_correction_cycle", 0
-                    ),
+                advanced = (
+                    self._preparation.adapter.continue_after_accounting_rejection(
+                        business_request_context=work_intent[
+                            "business_request_context"
+                        ],
+                        business_context_hash=work_intent["business_context_hash"],
+                        authority=authority,
+                        parent_execution_id=lineage["agent_execution_id"],
+                        candidate_id=_text(
+                            references.get("candidate_id"), "candidate_id", 512
+                        ),
+                        accounting_approval_case_id=_text(
+                            references.get("accounting_approval_case_id"),
+                            "accounting_approval_case_id",
+                            512,
+                        ),
+                        previous_correction_cycle=references.get(
+                            "accounting_correction_cycle", 0
+                        ),
+                    )
                 )
                 checkpoint = self._persist_checkpoint(
                     lineage=lineage,
@@ -387,6 +409,17 @@ class InstalledM1ProductPlanningCoordinator:
                 authority=authority,
                 parent_execution_id=lineage["agent_execution_id"],
                 envelope_id=_approved_document_envelope_ref(evidence_ref),
+            )
+        elif previous["stage"] == "WAITING_SPEND_EVIDENCE":
+            authority_receipt = payload.get("authority_receipt")
+            if not isinstance(authority_receipt, Mapping):
+                raise _conflict("Spend evidence receipt is unavailable.")
+            advanced = self._preparation.adapter.continue_after_spend_evidence(
+                business_request_context=work_intent["business_request_context"],
+                business_context_hash=work_intent["business_context_hash"],
+                authority=authority,
+                parent_execution_id=lineage["agent_execution_id"],
+                spend_execution=authority_receipt,
             )
         elif previous["stage"] == "WAITING_VOUCHER_REVIEW":
             candidate_id = _text(
@@ -554,9 +587,11 @@ class InstalledM1ProductPlanningCoordinator:
                 "stage_kind": (
                     "WAITING"
                     if stage in _STAGES
-                    else "READY"
-                    if stage == self.registration.ready_state
-                    else "TERMINAL"
+                    else (
+                        "READY"
+                        if stage == self.registration.ready_state
+                        else "TERMINAL"
+                    )
                 ),
                 "authority_refs": authority_refs,
                 "idempotency_key": (
@@ -754,6 +789,7 @@ class InstalledM1ProductPlanningCoordinator:
             "authority_evidence_ref",
         }
         current_fields = legacy_fields | {"authority_state"}
+        receipt_fields = current_fields | {"authority_receipt"}
         legacy = (
             set(payload) == legacy_fields
             and payload.get("schema_version")
@@ -764,11 +800,18 @@ class InstalledM1ProductPlanningCoordinator:
             and payload.get("schema_version")
             == M1_PRODUCT_PREPARATION_NOTIFICATION_SCHEMA_VERSION
         )
+        receipt = (
+            set(payload) == receipt_fields
+            and payload.get("schema_version")
+            == M1_PRODUCT_PREPARATION_RECEIPT_NOTIFICATION_SCHEMA_VERSION
+            and isinstance(payload.get("authority_receipt"), Mapping)
+            and bool(payload["authority_receipt"])
+        )
         if (
-            not (legacy or current)
+            not (legacy or current or receipt)
             or payload["notification_ref"] != event_binding["notification_ref"]
             or (
-                current
+                (current or receipt)
                 and payload.get("authority_state") not in {"APPROVED", "REJECTED"}
             )
         ):

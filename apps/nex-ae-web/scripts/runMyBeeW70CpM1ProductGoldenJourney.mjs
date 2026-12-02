@@ -716,7 +716,20 @@ async function decideGateInUi(page, gate, timeout, comment) {
 }
 
 export async function prepareApprovalInbox(page, timeout) {
-  await page.getByRole("link", { name: UI.approvalLink, exact: true }).click();
+  const approvalLink = page.getByRole("link", { name: UI.approvalLink, exact: true });
+  if (typeof approvalLink.isVisible === "function" && !(await approvalLink.isVisible())) {
+    const approvalNavigation = page.getByRole("button", {
+      name: "전자결재",
+      exact: true
+    });
+    if (typeof approvalNavigation.count !== "function" || (await approvalNavigation.count()) > 0) {
+      if (typeof approvalNavigation.getAttribute !== "function" ||
+          (await approvalNavigation.getAttribute("aria-expanded")) !== "true") {
+        await approvalNavigation.click();
+      }
+    }
+  }
+  await approvalLink.click();
   await page.getByRole("heading", { name: UI.approvalHeading, exact: true }).waitFor({ timeout });
   const nextReview = page.getByRole("button", { name: UI.nextReviewButton, exact: true });
   if ((await nextReview.count()) > 0 && (await nextReview.isVisible())) {

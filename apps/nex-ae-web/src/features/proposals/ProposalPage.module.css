@@ -37,5 +37,20 @@
 .confirm p { margin: 0; }
 .confirm div { display: flex; gap: var(--nex-space-2); }
 .message { background: var(--nex-accent-subtle); border-radius: var(--nex-radius-sm); margin: 0; padding: var(--nex-space-3); }
+.spendReview { border-top: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); padding-top: var(--nex-space-5); }
+.spendReviewHeader { align-items: end; display: flex; gap: var(--nex-space-4); justify-content: space-between; }
+.spendReviewHeader h3 { font: var(--nex-text-subtitle); margin: 0; }
+.spendReviewHeader p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: var(--nex-space-1) 0 0; }
+.spendReviewHeader strong { font-variant-numeric: tabular-nums; text-align: right; }
+.spendGrid { display: grid; gap: var(--nex-space-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.allocations { border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-md); display: grid; gap: var(--nex-space-3); margin: 0; padding: var(--nex-space-4); }
+.allocations legend { font: var(--nex-text-label); padding: 0 var(--nex-space-1); }
+.allocations p { font-variant-numeric: tabular-nums; margin: 0; text-align: right; }
+.allocationValid { color: var(--nex-accent-text); }
+.spendWarning { color: var(--nex-danger-fg); font: var(--nex-text-caption); margin: 0; }
+.fileInput { display: grid; font: var(--nex-text-label); gap: var(--nex-space-2); }
+.fileInput input { border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-sm); color: var(--nex-text-primary); min-height: 40px; padding: var(--nex-space-2); }
+.spendActions { display: flex; justify-content: flex-end; }
 @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .list { border-bottom: 1px solid var(--nex-border-default); border-right: 0; } .formGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .formGrid { grid-template-columns: 1fr; } .full { grid-column: auto; } .editorHeader, .approvalLine > div:first-child, .confirm { align-items: stretch; gap: var(--nex-space-3); flex-direction: column; } }
+@media (max-width: 900px) { .spendGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .formGrid, .spendGrid { grid-template-columns: 1fr; } .full { grid-column: auto; } .editorHeader, .approvalLine > div:first-child, .confirm, .spendReviewHeader { align-items: stretch; gap: var(--nex-space-3); flex-direction: column; } }

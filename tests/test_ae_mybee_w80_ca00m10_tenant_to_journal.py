@@ -29,9 +29,9 @@ def test_source_admission_requires_installed_live_dependencies() -> None:
 
 def test_dynamic_baseline_has_distinct_principals_and_canonical_project_codes() -> None:
     baseline, second_business = acceptance._dynamic_baseline("T901")
-    principals = {
-        value["subject_id"] for value in baseline["principals"].values()
-    } | {second_business["subject_id"]}
+    principals = {value["subject_id"] for value in baseline["principals"].values()} | {
+        second_business["subject_id"]
+    }
 
     assert len(principals) == 4
     assert all(len(project["project_code"]) == 11 for project in baseline["projects"])
@@ -42,6 +42,34 @@ def test_dynamic_baseline_has_distinct_principals_and_canonical_project_codes() 
     assert baseline["transactions"][0]["amount"] == "15000000.00"
 
 
+def test_two_business_approvers_bind_to_distinct_approval_positions() -> None:
+    baseline, second_business = acceptance._dynamic_baseline("T903")
+    users = (
+        {
+            **baseline["principals"]["business_approver"],
+            "authority_profile": "BUSINESS_APPROVER",
+        },
+        {
+            **second_business,
+            "authority_profile": "BUSINESS_APPROVER",
+        },
+    )
+
+    bindings = acceptance._approval_position_bindings(tenant_id="T903", users=users)
+
+    assert [value["position_type"] for value in bindings] == ["TEAM_LEAD", "CEO"]
+    assert len({value["subject_id"] for value in bindings}) == 2
+
+
+def test_approval_position_binding_rejects_incomplete_approver_set() -> None:
+    try:
+        acceptance._approval_position_bindings(tenant_id="T903", users=())
+    except acceptance.TenantToJournalJourneyError as exc:
+        assert str(exc) == "M10 requires exactly two business approvers"
+    else:
+        raise AssertionError("incomplete approver set must fail closed")
+
+
 def test_journal_scenario_requires_two_stages_and_excludes_allocation() -> None:
     baseline, _ = acceptance._dynamic_baseline("T902")
     scenario = acceptance._journal_scenario(baseline)
@@ -50,6 +78,14 @@ def test_journal_scenario_requires_two_stages_and_excludes_allocation() -> None:
     assert scenario["outcome"] == "JOURNAL_SUCCESS"
     assert baseline["projects"][0]["project_code"] in scenario["prompt"]
     assert "원가 배부는 수행하지 마" in scenario["prompt"]
+
+
+def test_business_number_profile_uses_installed_company_identity() -> None:
+    source = inspect.getsource(acceptance._seed_business_master)
+
+    assert 'tenant_code=str(baseline["tenant"]["tenant_id"])' in source
+    assert 'entity_code=str(company["company_code"])' in source
+    assert 'company.get("business_timezone") or "Asia/Seoul"' in source
 
 
 def test_runtime_composition_uses_public_journey_and_no_transition_injection() -> None:
@@ -65,6 +101,12 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "UPDATE ae_agent_execution" not in execute_source
     assert "append_authoritative_project_entitlement_snapshot" in inspect.getsource(
         acceptance._extend_project_and_approval_authority
+    )
+    assert "EosBusinessNumberService" in inspect.getsource(
+        acceptance._seed_business_master
+    )
+    assert "SqlAlchemyOaTenantMembershipRegistry" in inspect.getsource(
+        acceptance._bind_approver_position_authority
     )
 
 
@@ -91,9 +133,7 @@ def test_failed_execution_receipt_preserves_cleanup_fact(monkeypatch) -> None:
         acceptance,
         "_execute",
         lambda _env, *, root: (_ for _ in ()).throw(
-            acceptance.TenantToJournalJourneyError(
-                "phase failed; zero_residue=True"
-            )
+            acceptance.TenantToJournalJourneyError("phase failed; zero_residue=True")
         ),
     )
 
@@ -104,3 +144,21 @@ def test_failed_execution_receipt_preserves_cleanup_fact(monkeypatch) -> None:
 
     assert result["status"] == "FAIL"
     assert result["zero_residue"] is True
+
+
+def test_execute_requires_protected_generation_credential_before_compose() -> None:
+    result = acceptance.run_tenant_to_journal_journey(
+        {acceptance.EXECUTION_ENV: "1"},
+        execute=True,
+    )
+
+    assert result["status"] == "FAIL"
+    assert result["issues"] == [
+        "M10 protected generation configuration is missing: NEX_MO_VLLM_API_KEY"
+    ]
+
+
+def test_generation_provider_environment_admits_protected_credential() -> None:
+    acceptance._require_generation_provider_environment(
+        {"NEX_MO_VLLM_API_KEY": "protected-value"}
+    )

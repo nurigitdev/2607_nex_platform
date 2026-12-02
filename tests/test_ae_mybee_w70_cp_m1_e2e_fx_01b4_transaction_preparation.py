@@ -45,6 +45,7 @@ EXECUTION_ID = "41000000-0000-4000-8000-000000000008"
 ENVELOPE_ID = "41000000-0000-4000-8000-000000000009"
 CANDIDATE_ID = "41000000-0000-4000-8000-000000000010"
 EVIDENCE_ID = "41000000-0000-4000-8000-000000000011"
+SPEND_EXECUTION_ID = "41000000-0000-4000-8000-000000000012"
 NOW = datetime(2026, 11, 16, 1, 0, tzinfo=UTC)
 HASH_A = "sha256:" + "a" * 64
 HASH_B = "sha256:" + "b" * 64
@@ -349,6 +350,38 @@ def _review_adapter():
     return adapter, business, vouchers
 
 
+def _spend_projection() -> dict:
+    return {
+        "schema_version": "eos_spend_execution.v1",
+        "tenant_id": TENANT,
+        "execution_id": SPEND_EXECUTION_ID,
+        "company_id": COMPANY_ID,
+        "envelope_id": ENVELOPE_ID,
+        "recorder_subject_id": SUBJECT,
+        "state": "EVIDENCE_READY",
+        "original_currency": "USD",
+        "executed_amount": "2450.0000",
+        "semantic_hash": HASH_B,
+        "approved_document_hash": HASH_A,
+        "project_set_hash": HASH_C,
+        "allocations": [
+            {
+                "project_id": PROJECT_A_ID,
+                "project_code": "VO00D260101",
+                "allocated_amount": "2450.0000",
+            }
+        ],
+        "evidence": [
+            {
+                "evidence_id": EVIDENCE_ID,
+                "evidence_hash": HASH_C,
+                "evidence_amount": "2450.0000",
+                "evidence_currency": "USD",
+            }
+        ],
+    }
+
+
 def test_6a_review_aware_adapter_stops_at_both_requester_boundaries() -> None:
     adapter, business, vouchers = _review_adapter()
     context = _context()
@@ -387,15 +420,30 @@ def test_6a_review_aware_adapter_stops_at_both_requester_boundaries() -> None:
         state="APPROVED",
         approved_envelope_id=ENVELOPE_ID,
     )
-    voucher_wait = adapter.continue_after_business_approval(
+    spend_wait = adapter.continue_after_business_approval(
         business_request_context=context,
         business_context_hash=context["context_hash"],
         authority=authority,
         parent_execution_id=EXECUTION_ID,
         envelope_id=ENVELOPE_ID,
     )
+    assert spend_wait["stage"] == "WAITING_SPEND_EVIDENCE"
+    assert spend_wait["references"]["spend_evidence_review_ref"] == (
+        f"eos.approved-document:{ENVELOPE_ID}"
+    )
+    assert vouchers.drafts == []
+
+    voucher_wait = adapter.continue_after_spend_evidence(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+        spend_execution=_spend_projection(),
+    )
     assert voucher_wait["stage"] == "WAITING_VOUCHER_REVIEW"
     assert len(vouchers.drafts) == 1
+    assert vouchers.drafts[0].spend_execution["id"] == SPEND_EXECUTION_ID
+    assert all(line.evidence_hash == HASH_C for line in vouchers.drafts[0].lines)
 
     accounting_wait = adapter.continue_after_voucher_review(
         business_request_context=context,
@@ -453,9 +501,7 @@ def test_6b_accounting_return_reenters_only_from_latest_candidate_revision() -> 
 
     assert correction["stage"] == "WAITING_VOUCHER_REVIEW"
     assert correction["references"]["accounting_correction_cycle"] == 1
-    assert correction["references"]["correction_history_mode"] == (
-        "APPEND_ONLY_AUDIT"
-    )
+    assert correction["references"]["correction_history_mode"] == ("APPEND_ONLY_AUDIT")
     assert correction["references"]["correction_active_selection"] == (
         "LATEST_CHECKPOINT_ONLY"
     )

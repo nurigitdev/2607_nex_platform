@@ -24,6 +24,10 @@ from ..domain.documents import (
     build_business_proposal_form,
 )
 from ..integrations.nex_business_approval_client import NexBusinessApprovalClient
+from ..integrations.nex_spend_execution_client import (
+    NexSpendExecutionClient,
+    spend_execution_voucher_binding,
+)
 from ..integrations.nex_voucher_candidate_client import (
     NexVoucherCandidateClient,
     VoucherCandidateLine,
@@ -47,6 +51,10 @@ _REQUIRED_OPERATIONS = (
     "BUSINESS.PROPOSAL.CREATE",
     "BUSINESS.PROPOSAL.GET",
     "BUSINESS.DOCUMENT_APPROVED.GET",
+    "FINANCE.SPEND_EXECUTION.CREATE",
+    "FINANCE.SPEND_EXECUTION.GET",
+    "FINANCE.SPEND_EXECUTION.RECORD",
+    "FINANCE.SPEND_EXECUTION.ATTACH_EVIDENCE",
     "FINANCE.ACCOUNTING_APPROVAL.REQUEST",
     "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
     "FINANCE.VOUCHER_CANDIDATE.VALIDATE",
@@ -170,6 +178,7 @@ class M1TransactionPreparationAdapter:
     registration: M1PreparationRegistration
     business_approvals: NexBusinessApprovalClient = field(repr=False)
     voucher_candidates: NexVoucherCandidateClient = field(repr=False)
+    spend_executions: NexSpendExecutionClient | None = field(default=None, repr=False)
     review_boundaries_enabled: bool = False
 
     def begin_proposal(
@@ -322,24 +331,8 @@ class M1TransactionPreparationAdapter:
                 proposal=proposal_projection,
                 envelope_id=envelope_id,
             )
-            draft = _draft_from_approved_proposal(
-                context,
-                authority,
-                envelope=envelope,
-                proposal=proposal_projection,
-                identities=identities,
-                registration=self.registration,
-            )
-            created = self.voucher_candidates.create(
-                draft,
-                business_operation_id=identities["candidate_operation_id"],
-                idempotency_key=identities["candidate_idempotency_key"],
-                trace_id=parent_execution_id,
-                correlation_id=parent_execution_id,
-                causation_id=identities["proposal_case_id"],
-            )
             return _checkpoint(
-                stage="WAITING_VOUCHER_REVIEW",
+                stage="WAITING_SPEND_EVIDENCE",
                 context=context,
                 authority=admitted_authority,
                 identities=identities,
@@ -348,12 +341,8 @@ class M1TransactionPreparationAdapter:
                     "business_approval_proof_id": envelope[
                         "business_approval_proof_id"
                     ],
-                    "candidate_id": created["candidate_ref"]["id"],
-                    "candidate_version": 1,
-                    "candidate_revision": created["revision_ref"]["revision_no"],
-                    "candidate_hash": created["revision_ref"]["hash"],
-                    "voucher_review_ref": (
-                        f"eos.voucher-candidate:{created['candidate_ref']['id']}"
+                    "spend_evidence_review_ref": (
+                        f"eos.approved-document:{envelope['envelope_id']}"
                     ),
                 },
                 adapter=self.registration,
@@ -409,6 +398,102 @@ class M1TransactionPreparationAdapter:
                 "accounting_approval_work_item_id": review["wc_publication"][
                     "work_item"
                 ]["approval_work_item_id"],
+            },
+            adapter=self.registration,
+        )
+
+    def continue_after_spend_evidence(
+        self,
+        *,
+        business_request_context: Mapping[str, Any],
+        business_context_hash: str,
+        authority: M1PreparationAuthority,
+        parent_execution_id: str,
+        spend_execution: Mapping[str, Any],
+    ) -> Mapping[str, Any]:
+        if not self.review_boundaries_enabled:
+            raise _invalid("Spend evidence review is not enabled.")
+        context = _context(business_request_context, business_context_hash)
+        admitted_authority = _authority(
+            authority,
+            context=context,
+            registration=self.registration,
+        )
+        identities = _identities(
+            tenant_id=authority.tenant_id,
+            context_hash=context["context_hash"],
+            parent_execution_id=parent_execution_id,
+        )
+        proposal = self.business_approvals.get_proposal(
+            tenant_id=authority.tenant_id,
+            subject_id=authority.requester_subject_id,
+            proposal_id=identities["proposal_id"],
+            expected_states={"APPROVED"},
+        )
+        references = spend_execution_voucher_binding(
+            spend_execution,
+            project_id=authority.primary_project_id,
+        )
+        envelope_id = str(spend_execution.get("envelope_id") or "")
+        envelope = self.business_approvals.get_approved_document_for_proposal(
+            proposal=proposal,
+            envelope_id=envelope_id,
+        )
+        if (
+            spend_execution.get("tenant_id") != authority.tenant_id
+            or spend_execution.get("company_id") != authority.company_id
+            or spend_execution.get("recorder_subject_id")
+            != authority.requester_subject_id
+            or spend_execution.get("original_currency") != envelope["approved_currency"]
+            or spend_execution.get("approved_document_hash") != envelope["payload_hash"]
+        ):
+            raise _conflict(
+                "SpendExecution authority differs from the approved proposal."
+            )
+        evidence = tuple(
+            sorted(
+                spend_execution.get("evidence", ()),
+                key=lambda item: item["evidence_id"],
+            )
+        )
+        if not evidence:
+            raise _conflict("SpendExecution evidence is unavailable.")
+        draft = _draft_from_approved_proposal(
+            context,
+            authority,
+            envelope=envelope,
+            proposal=proposal,
+            identities=identities,
+            registration=self.registration,
+            spend_execution=references,
+            evidence_hash=evidence[0]["evidence_hash"],
+        )
+        created = self.voucher_candidates.create(
+            draft,
+            business_operation_id=identities["candidate_operation_id"],
+            idempotency_key=identities["candidate_idempotency_key"],
+            trace_id=parent_execution_id,
+            correlation_id=parent_execution_id,
+            causation_id=str(spend_execution["execution_id"]),
+        )
+        return _checkpoint(
+            stage="WAITING_VOUCHER_REVIEW",
+            context=context,
+            authority=admitted_authority,
+            identities=identities,
+            references={
+                "approved_document_envelope_id": envelope["envelope_id"],
+                "business_approval_proof_id": envelope["business_approval_proof_id"],
+                "spend_execution_id": spend_execution["execution_id"],
+                "spend_execution_hash": spend_execution["semantic_hash"],
+                "spend_evidence_set_hash": references["evidence_set_hash"],
+                "candidate_id": created["candidate_ref"]["id"],
+                "candidate_version": 1,
+                "candidate_revision": created["revision_ref"]["revision_no"],
+                "candidate_hash": created["revision_ref"]["hash"],
+                "voucher_review_ref": (
+                    f"eos.voucher-candidate:{created['candidate_ref']['id']}"
+                ),
             },
             adapter=self.registration,
         )
@@ -522,9 +607,7 @@ class M1TransactionPreparationAdapter:
                 "accounting_return_event_hash": returned["event_hash"],
                 "accounting_correction_cycle": correction_cycle,
                 "correction_history_mode": ACCOUNTING_CORRECTION_HISTORY_MODE,
-                "correction_active_selection": (
-                    ACCOUNTING_CORRECTION_ACTIVE_SELECTION
-                ),
+                "correction_active_selection": (ACCOUNTING_CORRECTION_ACTIVE_SELECTION),
                 "correction_archive_policy": ACCOUNTING_CORRECTION_ARCHIVE_POLICY,
             },
             adapter=self.registration,
@@ -591,9 +674,7 @@ class M1TransactionPreparationAdapter:
             "posting_admission_hash": admission["admission_hash"],
             "posting_admission_expires_at": admission["expires_at"],
         }
-        _add_correction_policy(
-            references, _correction_cycle(previous_correction_cycle)
-        )
+        _add_correction_policy(references, _correction_cycle(previous_correction_cycle))
         return _checkpoint(
             stage="READY_FOR_D04",
             context=context,
@@ -621,8 +702,7 @@ def _latest_review_event(
         and item.get("transition_kind") == transition_kind
         and item.get("candidate_revision") == current_revision
         and (
-            approval_case_id is None
-            or item.get("approval_case_id") == approval_case_id
+            approval_case_id is None or item.get("approval_case_id") == approval_case_id
         )
     ]
     if not candidates:
@@ -693,15 +773,19 @@ def load_m1_transaction_preparation_registration(
         "source_record_line_ref",
     }:
         raise _invalid("M1 transaction preparation allocation policy is invalid.")
-    if allocation_policy.get("source_kind") not in {
-        "PAYROLL",
-        "PURCHASE",
-        "SERVICE",
-        "SHARED_EXPENSE",
-        "REVENUE",
-        "FX_GAIN_LOSS",
-        "OTHER",
-    } or allocation_policy.get("allocation_mode") != "MANAGEMENT_ALLOCATION":
+    if (
+        allocation_policy.get("source_kind")
+        not in {
+            "PAYROLL",
+            "PURCHASE",
+            "SERVICE",
+            "SHARED_EXPENSE",
+            "REVENUE",
+            "FX_GAIN_LOSS",
+            "OTHER",
+        }
+        or allocation_policy.get("allocation_mode") != "MANAGEMENT_ALLOCATION"
+    ):
         raise _invalid("M1 transaction allocation policy is unsupported.")
     return M1PreparationRegistration(
         adapter_id=str(value["adapter_id"]),
@@ -892,11 +976,19 @@ def _draft_from_approved_proposal(
     proposal,
     identities,
     registration,
+    spend_execution=None,
+    evidence_hash=None,
 ):
     revision = proposal.get("current_revision")
     if not isinstance(revision, Mapping):
         raise _conflict("Approved proposal revision is unavailable.")
-    amount = Decimal(str(envelope["approved_amount"]))
+    amount = (
+        Decimal(str(spend_execution["bound_amount"]))
+        if spend_execution is not None
+        else Decimal(str(envelope["approved_amount"]))
+    )
+    debit_evidence_hash = evidence_hash or authority.debit_account_evidence_hash
+    credit_evidence_hash = evidence_hash or authority.credit_account_evidence_hash
     return build_voucher_candidate_draft(
         tenant_id=authority.tenant_id,
         company_id=authority.company_id,
@@ -918,7 +1010,7 @@ def _draft_from_approved_proposal(
                 credit_original=Decimal(0),
                 source_record_line_ref=registration.allocation_source_record_line_ref,
                 description=str(revision["purpose"]),
-                evidence_hash=authority.debit_account_evidence_hash,
+                evidence_hash=debit_evidence_hash,
             ),
             VoucherCandidateLine(
                 account_id=authority.credit_account_id,
@@ -926,9 +1018,10 @@ def _draft_from_approved_proposal(
                 credit_original=amount,
                 source_record_line_ref="m1-payable-line",
                 description=str(context["transaction"]["counterparty_selector"]),
-                evidence_hash=authority.credit_account_evidence_hash,
+                evidence_hash=credit_evidence_hash,
             ),
         ),
+        spend_execution=spend_execution,
     )
 
 

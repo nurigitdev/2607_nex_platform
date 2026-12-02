@@ -7,7 +7,8 @@ import {
   parseProtectedScenarios,
   protectedMatrixChecks,
   readPendingApprovalGatesOrNull,
-  runProtectedMatrix
+  runProtectedMatrix,
+  splitSpendAmount
 } from "../scripts/runMyBeeW80Ca00G7ProtectedMatrix.mjs";
 
 test("only transient browser fetch failures are retryable", () => {
@@ -91,12 +92,21 @@ test("generic journey mode admits one scenario and distinct stage principals", (
   );
 });
 
+test("spend allocation is deterministic and preserves currency minor units", () => {
+  assert.deepEqual(splitSpendAmount("10000.0000", "KRW", 3), ["3334", "3333", "3333"]);
+  assert.deepEqual(splitSpendAmount("10.01", "USD", 2), ["5.01", "5.00"]);
+  assert.deepEqual(splitSpendAmount("600", "JPY", 1), ["600"]);
+  assert.throws(() => splitSpendAmount("0.01", "USD", 2), /SpendAllocationAmountTooSmall/);
+  assert.throws(() => splitSpendAmount("1.001", "USD", 1), /SpendAllocationPrecisionInvalid/);
+});
+
 test("matrix checks require tier routes, terminal rejections, correction, replay, and screens", () => {
   const results = scenarios.map((scenario, index) => ({
     scenario_id: scenario.scenario_id,
     outcome: scenario.outcome,
     business_stage_count: scenario.expected_business_stages,
     approved_envelope_present: !scenario.outcome.endsWith("REJECTION"),
+    spend_evidence_ready: !scenario.outcome.endsWith("REJECTION"),
     voucher_created: !scenario.outcome.endsWith("REJECTION"),
     rejected_stage: scenario.outcome === "MIDDLE_REJECTION" ? 2
       : scenario.outcome === "FINAL_REJECTION" ? 3 : null,

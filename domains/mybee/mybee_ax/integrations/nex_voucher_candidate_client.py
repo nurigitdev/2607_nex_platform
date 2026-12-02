@@ -137,6 +137,7 @@ class VoucherCandidateDraft:
     transaction_currency: str
     recognition_date: date
     lines: tuple[VoucherCandidateLine, ...]
+    spend_execution: Mapping[str, Any] | None = None
 
     @property
     def original_amount(self) -> Decimal:
@@ -367,6 +368,7 @@ def build_voucher_candidate_draft(
     transaction_currency: str,
     recognition_date: date,
     lines: Sequence[VoucherCandidateLine],
+    spend_execution: Mapping[str, Any] | None = None,
 ) -> VoucherCandidateDraft:
     admitted_tenant = _scoped_id("tenant_id", tenant_id, 128)
     if not isinstance(approved_document, Mapping):
@@ -428,6 +430,11 @@ def build_voucher_candidate_draft(
         transaction_currency=normalized_currency,
         recognition_date=recognition_date,
         lines=normalized_lines,
+        spend_execution=(
+            MappingProxyType(_spend_binding(spend_execution))
+            if spend_execution is not None
+            else None
+        ),
     )
 
 
@@ -723,7 +730,10 @@ def admit_candidate_create_result(
     draft: VoucherCandidateDraft,
     request: VoucherCandidateProviderRequest,
 ) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or set(value) != _CREATE_RESULT_FIELDS:
+    expected_fields = set(_CREATE_RESULT_FIELDS)
+    if draft.spend_execution is not None:
+        expected_fields.add("spend_execution_ref")
+    if not isinstance(value, Mapping) or set(value) != expected_fields:
         raise _invalid("MYBEE_CANDIDATE_CREATE_RESULT_INVALID", "result fields drifted")
     result = dict(value)
     if (
@@ -741,6 +751,23 @@ def admit_candidate_create_result(
             "EOS create receipt does not bind the submitted Candidate",
         )
     binding = _candidate_result_binding(result, draft)
+    if draft.spend_execution is not None:
+        observed_spend = result.get("spend_execution_ref")
+        expected_spend = draft.spend_execution
+        if (
+            not isinstance(observed_spend, Mapping)
+            or observed_spend.get("type") != "eos.spend_execution"
+            or observed_spend.get("id") != expected_spend.get("id")
+            or observed_spend.get("hash") != expected_spend.get("hash")
+            or str(observed_spend.get("bound_amount"))
+            != str(expected_spend.get("bound_amount"))
+            or observed_spend.get("evidence_set_hash")
+            != expected_spend.get("evidence_set_hash")
+        ):
+            raise _conflict(
+                "MYBEE_CANDIDATE_SPEND_BINDING_MISMATCH",
+                "EOS create receipt does not bind the admitted SpendExecution",
+            )
     _entity_ref("outbox_event_ref", result["outbox_event_ref"], "eos.outbox_event")
     _timestamp("committed_at", result["committed_at"])
     if binding["candidate_id"] == binding["revision_id"]:
@@ -855,8 +882,12 @@ def admit_candidate_review_projection(
 
 def _candidate_business_payload(draft: VoucherCandidateDraft) -> dict[str, Any]:
     document = draft.approved_document
-    return {
-        "schema_version": "eos_voucher_candidate_create.v2",
+    payload = {
+        "schema_version": (
+            "eos_voucher_candidate_create.v3"
+            if draft.spend_execution is not None
+            else "eos_voucher_candidate_create.v2"
+        ),
         "tenant_id": draft.tenant_id,
         "company_id": draft.company_id,
         "preparer_subject_id": draft.preparer_subject_id,
@@ -892,14 +923,51 @@ def _candidate_business_payload(draft: VoucherCandidateDraft) -> dict[str, Any]:
             ],
         },
     }
+    if draft.spend_execution is not None:
+        payload["spend_execution"] = dict(draft.spend_execution)
+    return payload
+
+
+def _spend_binding(value: Mapping[str, Any]) -> dict[str, Any]:
+    fields = {"type", "id", "hash", "bound_amount", "evidence_set_hash"}
+    if not isinstance(value, Mapping) or set(value) != fields:
+        raise _invalid(
+            "MYBEE_CANDIDATE_SPEND_BINDING_INVALID", "spend binding fields drifted"
+        )
+    return {
+        "type": "eos.spend_execution",
+        "id": _uuid("spend_execution.id", value["id"]),
+        "hash": _hash_ref("spend_execution.hash", value["hash"]),
+        "bound_amount": _money_text(
+            _positive_decimal("spend_execution.bound_amount", value["bound_amount"])
+        ),
+        "evidence_set_hash": _hash_ref(
+            "spend_execution.evidence_set_hash", value["evidence_set_hash"]
+        ),
+    }
 
 
 def _candidate_result_binding(
     result: Mapping[str, Any], draft: VoucherCandidateDraft
 ) -> dict[str, Any]:
-    candidate = _entity_ref(
-        "candidate_ref", result.get("candidate_ref"), "eos.voucher_candidate"
-    )
+    raw_candidate = result.get("candidate_ref")
+    expected_candidate_fields = {"type", "id"}
+    if draft.spend_execution is not None:
+        expected_candidate_fields.add("number")
+    if (
+        not isinstance(raw_candidate, Mapping)
+        or set(raw_candidate) != expected_candidate_fields
+        or raw_candidate.get("type") != "eos.voucher_candidate"
+    ):
+        raise _conflict(
+            "MYBEE_CANDIDATE_CREATE_BINDING_MISMATCH", "candidate ref drifted"
+        )
+    candidate = {
+        "type": "eos.voucher_candidate",
+        "id": _uuid("candidate_ref.id", raw_candidate["id"]),
+    }
+    if draft.spend_execution is not None:
+        _text("candidate_ref.number", raw_candidate["number"], 24)
     revision = result.get("revision_ref")
     project = result.get("project_ref")
     if (

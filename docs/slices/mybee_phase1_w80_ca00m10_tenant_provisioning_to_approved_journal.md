@@ -2,7 +2,7 @@
 
 ## Status
 
-IMPLEMENTED / PROTECTED INSTALLED LIVE ACCEPTANCE IN PROGRESS
+IMPLEMENTED / BLOCKED BY W80-CA00M.10A PRODUCT BRIDGE CLOSURE
 
 ## Boundary
 
@@ -58,3 +58,14 @@ Authoritative master-data seed is limited to pre-request test preparation.
 
 The exact-head canonical release-set rebuild and protected installed journey
 receipt will replace this in-progress status before closure.
+
+## Corrective Boundary
+
+The protected installed execution reached both sequential business approvals
+and then failed closed with `EOS_VOUCHER_SPEND_BINDING_REQUIRED`. This exposed
+an implementation drift from W80-CA00L: Product Preparation still attempted a
+direct approved-proposal-to-VoucherCandidate transition.
+
+W80-CA00M.10A now owns the productized SpendExecution and evidence review
+bridge. The parent journey resumes only after an explicit EVIDENCE_READY
+receipt can produce one spend-bound VoucherCandidate without fixture data.

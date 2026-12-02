@@ -3,20 +3,20 @@
   "activation_state": "ACTIVE",
   "authority_resolver": {
     "implementation_ref": "nex_ae_api.m1_preparation_authority_source:HttpM1PreparationAuthoritySource",
-    "preparation_adapter_source_identity": "mybee:m1-preparation:MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.2.0:sha256:7f0f6406f519885c23c5f9b372d5a11f4ce5bd080e27ff2daf545a5e78716253",
+    "preparation_adapter_source_identity": "mybee:m1-preparation:MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.3.0:sha256:67a4b2eea662889e5a0de73f9ed130aa136b6d30502df1332d7d9e017678edfc",
     "source_identity": "nex-ae:m1-preparation-authority:http-eos-oa:v1"
   },
   "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
-  "content_hash": "sha256:bdaf59ca75719851af4722d7d18f3625c8aabe997f641c5195b60ff933187826",
+  "content_hash": "sha256:7d01d657ed1ed4ad4787202f42a4460d80d22116abbdbdb4b0cc69c83f09ee0a",
   "content_included": false,
   "coordinator_registration": {
     "coordinator_id": "MYBEE.M1.TRANSACTION_PREPARATION",
     "coordinator_version": "1.3.0",
     "planning_policy_hash": "sha256:e078944dabf8ef652e9e77aeb0998ac6fc9876b6e0af3b658bd092545e978b2f",
-    "registration_hash": "sha256:3d3ad5de17388c89503cbe17a957ab3a95a9e1ac9f1050d6853e47b3055059b3"
+    "registration_hash": "sha256:0eae04058a9a726dc50fbd7352fcc9da00eef6b4e2924f8035ffb581d18c5d99"
   },
   "coordinator_registry": {
-    "registry_hash": "sha256:bc4cd2a6261e7c05956b27119dc95d54e94ff148713e193365a376d861447556",
+    "registry_hash": "sha256:e81a112aaac3cec31c46bc1eab279337ac5681b73af032e985ce4029ad64f608",
     "registry_id": "ae-product-coordinators-mybee-m1",
     "registry_version": 5
   },
@@ -303,7 +303,7 @@
     "registry_version": 7
   },
   "rollback_receipt": {
-    "receipt_hash": "sha256:02c482d4304d318d6a26f7e04e5f2676eadf5b71cbb684ec0f10490e21a039ef",
+    "receipt_hash": "sha256:6048fb5ab5315e3a19b5664a680946125660cca82cfeb84ecfbf18d685680dea",
     "receipt_ref": "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v6.json"
   },
   "runtime_assignment_handlers": [

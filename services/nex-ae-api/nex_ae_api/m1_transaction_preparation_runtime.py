@@ -7,8 +7,10 @@ from urllib.parse import urlsplit
 
 from mybee_ax.integrations import (
     HttpBusinessApprovalProviderTransport,
+    HttpSpendExecutionProviderTransport,
     HttpVoucherCandidateProviderTransport,
     NexBusinessApprovalClient,
+    NexSpendExecutionClient,
     NexVoucherCandidateClient,
 )
 from mybee_ax.orchestration import (
@@ -74,10 +76,18 @@ def build_installed_m1_transaction_preparation(
                 timeout_seconds=timeout_seconds,
             )
         )
+        spend_executions = NexSpendExecutionClient(
+            HttpSpendExecutionProviderTransport(
+                eos_base_url=eos_base_url,
+                service_token=service_token,
+                timeout_seconds=timeout_seconds,
+            )
+        )
         adapter = M1TransactionPreparationAdapter(
             registration=load_m1_transaction_preparation_registration(),
             business_approvals=business_approvals,
             voucher_candidates=voucher_candidates,
+            spend_executions=spend_executions,
             review_boundaries_enabled=True,
         )
     except Exception as exc:

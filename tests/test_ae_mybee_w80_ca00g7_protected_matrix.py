@@ -42,7 +42,9 @@ def test_scenario_matrix_is_tiered_but_contains_no_allocation_request() -> None:
         "ACCOUNTING_CORRECTION",
     }
     assert all("배부는 수행하지 마" in item["prompt"] for item in matrix)
-    assert all("KRW" in item["prompt"] and "USD" not in item["prompt"] for item in matrix)
+    assert all(
+        "KRW" in item["prompt"] and "USD" not in item["prompt"] for item in matrix
+    )
 
 
 def test_database_gate_requires_exact_matrix_cardinality() -> None:
@@ -53,6 +55,9 @@ def test_database_gate_requires_exact_matrix_cardinality() -> None:
         "voucher_count": 4,
         "voucher_revision_count": 7,
         "journal_count": 2,
+        "spend_execution_count": 4,
+        "spend_evidence_count": 4,
+        "spend_bound_voucher_count": 4,
         "duplicate_pending_authority_count": 0,
         "product_checkpoint_count": 24,
     }
@@ -116,17 +121,22 @@ def test_database_gate_requires_exact_matrix_cardinality() -> None:
     assert all(checks.values())
 
     drift = dict(database, journal_count=3)
-    assert acceptance._database_checks(drift, browser)[
-        "two_immutable_journals"
-    ] is False
+    assert (
+        acceptance._database_checks(drift, browser)["two_immutable_journals"] is False
+    )
 
     revision_drift = dict(database, voucher_revision_count=8)
-    assert acceptance._database_checks(revision_drift, browser)[
-        "append_only_voucher_revisions"
-    ] is False
+    assert (
+        acceptance._database_checks(revision_drift, browser)[
+            "append_only_voucher_revisions"
+        ]
+        is False
+    )
 
 
-def test_browser_gate_requires_authoritative_voucher_projection_for_both_domains() -> None:
+def test_browser_gate_requires_authoritative_voucher_projection_for_both_domains() -> (
+    None
+):
     def documents(revision: int = 3):
         identity = f"T001D260001:Candidate rev. {revision}"
         return [
@@ -244,9 +254,16 @@ def test_expected_voucher_revision_count_is_derived_from_journey_outcomes() -> N
 
     assert acceptance._expected_voucher_revision_count(browser) == 7
     assert acceptance._expected_voucher_revision_count({}) == -1
-    assert acceptance._expected_voucher_revision_count(
-        {"scenarios": [{"outcome": "ACCOUNTING_CORRECTION", "correction_cycle": True}]}
-    ) == -1
+    assert (
+        acceptance._expected_voucher_revision_count(
+            {
+                "scenarios": [
+                    {"outcome": "ACCOUNTING_CORRECTION", "correction_cycle": True}
+                ]
+            }
+        )
+        == -1
+    )
 
 
 def test_summary_reads_nested_live_acceptance_facts() -> None:
@@ -276,7 +293,9 @@ def test_authority_seed_propagates_all_business_approval_position_types(
         def dispose(self) -> None:
             return None
 
-    monkeypatch.setattr(support, "create_engine", lambda *_args, **_kwargs: FakeEngine())
+    monkeypatch.setattr(
+        support, "create_engine", lambda *_args, **_kwargs: FakeEngine()
+    )
     monkeypatch.setattr(
         support,
         "_seed_oa",
