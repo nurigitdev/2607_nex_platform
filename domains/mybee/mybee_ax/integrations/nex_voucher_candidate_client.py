@@ -734,13 +734,15 @@ def admit_candidate_create_result(
     request: VoucherCandidateProviderRequest,
 ) -> Mapping[str, Any]:
     expected_fields = set(_CREATE_RESULT_FIELDS)
+    expected_schema_version = "eos_voucher_candidate_create_result.v2"
     if draft.spend_execution is not None:
         expected_fields.add("spend_execution_ref")
+        expected_schema_version = "eos_voucher_candidate_create_result.v3"
     if not isinstance(value, Mapping) or set(value) != expected_fields:
         raise _invalid("MYBEE_CANDIDATE_CREATE_RESULT_INVALID", "result fields drifted")
     result = dict(value)
     if (
-        result["schema_version"] != "eos_voucher_candidate_create_result.v2"
+        result["schema_version"] != expected_schema_version
         or result["commit_state"] != "COMMITTED"
         or result["idempotency_disposition"] not in {"CREATED", "REPLAYED"}
         or result["tenant_id"] != draft.tenant_id

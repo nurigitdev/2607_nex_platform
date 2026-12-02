@@ -181,6 +181,16 @@ def _create_result(request=None, **overrides):
     return value
 
 
+def _spend_execution():
+    return {
+        "type": "eos.spend_execution",
+        "id": str(uuid.uuid5(uuid.NAMESPACE_URL, "mybee:test:spend-execution")),
+        "hash": HASH_D,
+        "bound_amount": "10000.0000",
+        "evidence_set_hash": HASH_E,
+    }
+
+
 def _validation(**overrides):
     value = {
         "schema_version": "eos_voucher_candidate_validation.v1",
@@ -661,6 +671,27 @@ def test_create_result_drift_fails_closed(mutator, expected_code) -> None:
         admit_candidate_create_result(result, draft=draft, request=request)
     assert error.value.code == expected_code
     assert error.value.error_code == error.value.code
+
+
+def test_spend_bound_create_result_v3_is_admitted() -> None:
+    spend_execution = _spend_execution()
+    draft = _draft(spend_execution=spend_execution)
+    request = _create_request(draft)
+    result = _create_result(
+        request,
+        schema_version="eos_voucher_candidate_create_result.v3",
+        candidate_ref={
+            "type": "eos.voucher_candidate",
+            "id": CANDIDATE_ID,
+            "number": "VO00-M10C-VC-2026-000001",
+        },
+        spend_execution_ref=spend_execution,
+    )
+
+    admitted = admit_candidate_create_result(result, draft=draft, request=request)
+
+    assert admitted["schema_version"] == "eos_voucher_candidate_create_result.v3"
+    assert admitted["spend_execution_ref"] == spend_execution
 
 
 @pytest.mark.parametrize(

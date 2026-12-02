@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -13,6 +14,11 @@ from mybee_ax.integrations.nex_spend_execution_client import (
     SpendExecutionConsumerError,
     spend_evidence_set_hash,
     spend_execution_voucher_binding,
+)
+from mybee_ax.integrations.nex_voucher_candidate_client import (
+    VoucherCandidateDraft,
+    VoucherCandidateProviderRequest,
+    admit_candidate_create_result,
 )
 from nex_ae_api.product_planning_runtime import ProductPlanningRuntimeError
 from nex_ae_api.spend_execution_facade import (
@@ -230,6 +236,80 @@ def test_spend_bridge_records_authoritative_execution_and_resumes_product_wait()
     assert review.calls[0]["authority_kind"] == ("REQUESTER_SPEND_EVIDENCE_REVIEW")
     assert review.calls[0]["authority_ref"] == (f"eos.approved-document:{ENVELOPE_ID}")
     assert review.calls[0]["receipt"]["execution_id"] == EXECUTION_ID
+
+
+def test_spend_bound_voucher_receipt_requires_and_admits_v3_contract() -> None:
+    spend_execution = {
+        "type": "eos.spend_execution",
+        "id": EXECUTION_ID,
+        "hash": HASH_A,
+        "bound_amount": "120000.0000",
+        "evidence_set_hash": HASH_C,
+    }
+    draft = VoucherCandidateDraft(
+        tenant_id=TENANT,
+        company_id=COMPANY_ID,
+        preparer_subject_id=SUBJECT,
+        project_id=PROJECT_ID,
+        project_code="VO00D260101",
+        approved_document={"envelope_id": ENVELOPE_ID},
+        source_kind="EXPENSE_CLAIM",
+        source_record_ref="mybee.proposal:test",
+        business_work_code="FL0004011",
+        transaction_currency="KRW",
+        recognition_date=date(2026, 12, 2),
+        lines=(),
+        spend_execution=spend_execution,
+    )
+    request = VoucherCandidateProviderRequest(
+        method="POST",
+        path="/internal/v2/finance/voucher-candidates",
+        operation_id="FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+        tenant_id=TENANT,
+        subject_id=SUBJECT,
+        payload={
+            "business_operation_id": "81000000-0000-4000-8000-000000000010",
+            "idempotency_key": "spend-bound-voucher-test",
+            "payload_hash": HASH_B,
+        },
+    )
+    result = {
+        "schema_version": "eos_voucher_candidate_create_result.v3",
+        "tenant_id": TENANT,
+        "business_operation_id": request.payload["business_operation_id"],
+        "idempotency_key": request.payload["idempotency_key"],
+        "payload_hash": request.payload["payload_hash"],
+        "commit_state": "COMMITTED",
+        "idempotency_disposition": "CREATED",
+        "candidate_ref": {
+            "type": "eos.voucher_candidate",
+            "id": "81000000-0000-4000-8000-000000000011",
+            "number": "VO00-M10C-VC-2026-000001",
+        },
+        "revision_ref": {
+            "type": "eos.voucher_candidate_revision",
+            "id": "81000000-0000-4000-8000-000000000012",
+            "revision_no": 1,
+            "hash": HASH_C,
+        },
+        "project_ref": {
+            "type": "eos.project",
+            "id": PROJECT_ID,
+            "code": "VO00D260101",
+        },
+        "document_envelope_id": ENVELOPE_ID,
+        "committed_at": "2026-12-02T03:00:00Z",
+        "outbox_event_ref": {
+            "type": "eos.outbox_event",
+            "id": "81000000-0000-4000-8000-000000000013",
+        },
+        "spend_execution_ref": spend_execution,
+    }
+
+    admitted = admit_candidate_create_result(result, draft=draft, request=request)
+
+    assert admitted["schema_version"] == "eos_voucher_candidate_create_result.v3"
+    assert admitted["spend_execution_ref"] == spend_execution
 
 
 def test_spend_bridge_rejects_unauthenticated_drift_and_provider_failure() -> None:
