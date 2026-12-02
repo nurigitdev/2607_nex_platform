@@ -2,8 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  effectiveAuthorizationScopes,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
+
+test("effective authorization reads the admitted OA response envelope", () => {
+  assert.deepEqual(
+    effectiveAuthorizationScopes({ authorization: { scopes: ["approval:decide"] } }),
+    ["approval:decide"]
+  );
+  assert.equal(effectiveAuthorizationScopes({ scopes: ["legacy:shape"] }), null);
+  assert.equal(effectiveAuthorizationScopes({ authorization: { scopes: "invalid" } }), null);
+});
 
 function result(overrides = {}) {
   return {

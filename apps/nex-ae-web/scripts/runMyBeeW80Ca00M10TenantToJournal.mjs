@@ -59,6 +59,11 @@ async function fetchJson(page, path, options = {}) {
   }, { requestPath: path, requestOptions: options });
 }
 
+export function effectiveAuthorizationScopes(body) {
+  const scopes = body?.authorization?.scopes;
+  return Array.isArray(scopes) ? scopes : null;
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -231,10 +236,11 @@ async function tenantUsersPhase(browser) {
         page,
         `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/subjects/${encodeURIComponent(user.subject_id)}/effective-authorization`
       );
-      if (response.status !== 200 || !Array.isArray(response.body?.scopes)) {
-        throw new Error("EffectiveAuthorizationUnavailable");
+      const scopes = effectiveAuthorizationScopes(response.body);
+      if (response.status !== 200 || scopes === null) {
+        throw new Error(`EffectiveAuthorizationUnavailable:${response.status}`);
       }
-      authority[user.authority_profile + ":" + user.subject_id] = response.body.scopes;
+      authority[user.authority_profile + ":" + user.subject_id] = scopes;
     }
     const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
     const business = users.filter(item => item.authority_profile === "BUSINESS_APPROVER");
@@ -251,6 +257,14 @@ async function tenantUsersPhase(browser) {
     };
     if (!Object.values(sod).every(Boolean)) throw new Error("TenantSoDAdmissionFailed");
     await page.getByRole("tab", { name: "Role과 Group" }).click();
+    const refreshedAuthorization = page.waitForResponse(response =>
+      response.url().includes(`/api/v1/administration/tenants/${tenantId}/authorization`) &&
+      response.request().method() === "GET"
+    );
+    await page.getByRole("button", { name: "새로고침" }).click();
+    if ((await refreshedAuthorization).status() !== 200) {
+      throw new Error("TenantAuthorizationRefreshFailed");
+    }
     await page.getByText(roleId, { exact: true }).waitFor();
     await page.getByText(groupId, { exact: true }).waitFor();
     const screenshot = await capture(page, "02-users-role-group-sod.png");
@@ -332,7 +346,8 @@ async function organizationPhase(browser) {
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
     await page.getByRole("tab", { name: "조직도" }).click();
     await page.getByRole("table", { name: "Tenant 조직도" }).waitFor();
-    await page.getByText(secondBusiness.subject_id, { exact: true }).waitFor();
+    await page.getByRole("table", { name: "리더 직책 담당자" })
+      .getByText(secondBusiness.subject_id, { exact: true }).waitFor();
     const screenshot = await capture(page, "03-organization-and-leadership.png");
     const finalSnapshot = await fetchJson(page, base);
     return {

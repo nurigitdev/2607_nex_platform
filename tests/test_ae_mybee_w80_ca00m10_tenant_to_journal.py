@@ -63,6 +63,9 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "READY_FOR_D04" not in execute_source
     assert "UPDATE ae_runtime_job" not in execute_source
     assert "UPDATE ae_agent_execution" not in execute_source
+    assert "append_authoritative_project_entitlement_snapshot" in inspect.getsource(
+        acceptance._extend_project_and_approval_authority
+    )
 
 
 def test_summary_reports_protected_facts_without_credentials() -> None:
@@ -81,3 +84,23 @@ def test_summary_reports_protected_facts_without_credentials() -> None:
         "mybee_w80_ca00m10_tenant_to_journal=pass "
         "postgres=true provider=true playwright=true screens=11 zero_residue=true"
     )
+
+
+def test_failed_execution_receipt_preserves_cleanup_fact(monkeypatch) -> None:
+    monkeypatch.setattr(
+        acceptance,
+        "_execute",
+        lambda _env, *, root: (_ for _ in ()).throw(
+            acceptance.TenantToJournalJourneyError(
+                "phase failed; zero_residue=True"
+            )
+        ),
+    )
+
+    result = acceptance.run_tenant_to_journal_journey(
+        {acceptance.EXECUTION_ENV: "1"},
+        execute=True,
+    )
+
+    assert result["status"] == "FAIL"
+    assert result["zero_residue"] is True

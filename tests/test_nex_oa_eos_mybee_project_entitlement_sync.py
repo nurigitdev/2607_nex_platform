@@ -564,6 +564,50 @@ def test_publisher_ack_marks_in_sync_and_terminal_failure_is_replayable() -> Non
 
 
 @pytest.mark.parametrize(
+    "authorization_version, authorization_sync_state",
+    [(2, "PENDING"), (1, "IN_SYNC")],
+)
+def test_publisher_consumes_superseded_or_replayed_authorization_ack(
+    authorization_version: int, authorization_sync_state: str
+) -> None:
+    engine, sessions = _sqlite_runtime()
+    with sessions.begin() as session:
+        session.execute(
+            EOS_PROJECT_TABLE.update().values(
+                authorization_version=authorization_version,
+                authorization_sync_state=authorization_sync_state,
+            )
+        )
+
+    class Applied:
+        def publish(self, event):
+            return EosOutboxPublishReceipt(
+                event.event_id,
+                event.event_payload_hash,
+                f"oa.project-entitlement:{event.event_id}",
+            )
+
+    result = SqlAlchemyEosOutboxPublisher(
+        sessions, clock=lambda: NOW
+    ).publish_next(Applied())
+
+    assert result is not None
+    assert result.delivery_state == "PUBLISHED"
+    with sessions() as session:
+        project = session.execute(
+            select(
+                EOS_PROJECT_TABLE.c.authorization_version,
+                EOS_PROJECT_TABLE.c.authorization_sync_state,
+            )
+        ).mappings().one()
+    assert project == {
+        "authorization_version": authorization_version,
+        "authorization_sync_state": authorization_sync_state,
+    }
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
     "kwargs",
     [
         {"base_url": "", "service_token": "signed"},

@@ -331,6 +331,27 @@ def _record_project_authorization_sync(session: Session, event: EosOutboxEvent) 
         .values(authorization_sync_state="IN_SYNC")
     )
     if int(result.rowcount or 0) != 1:
+        current = (
+            session.execute(
+                select(
+                    EOS_PROJECT_TABLE.c.authorization_version,
+                    EOS_PROJECT_TABLE.c.authorization_sync_state,
+                ).where(
+                    EOS_PROJECT_TABLE.c.tenant_id == event.tenant_id,
+                    EOS_PROJECT_TABLE.c.project_id == project_id,
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if current is not None and (
+            int(current["authorization_version"]) > source_version
+            or (
+                int(current["authorization_version"]) == source_version
+                and current["authorization_sync_state"] == "IN_SYNC"
+            )
+        ):
+            return
         raise EosOutboxPublicationError(
             "EOS_PROJECT_AUTHORIZATION_SYNC_CONFLICT",
             "Project state changed before OA authorization acknowledgement.",

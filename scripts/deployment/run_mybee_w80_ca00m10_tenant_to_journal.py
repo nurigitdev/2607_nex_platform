@@ -41,7 +41,9 @@ from nex_eos import (
     SqlAlchemyEosApprovalPolicyRepository,
     SqlAlchemyEosProjectMembershipRepository,
 )
-from nex_eos.project_entitlement_events import append_project_entitlement_snapshot
+from nex_eos.project_entitlement_state import (
+    append_authoritative_project_entitlement_snapshot,
+)
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.current_platform_installation import CURRENT_JOURNEY_WORKERS
 from nex_runtime.database import sqlalchemy_database_url
@@ -81,11 +83,13 @@ def run_tenant_to_journal_journey(
     try:
         return {**source, **_execute(env, root=root), "executed": True}
     except Exception as exc:  # noqa: BLE001 - protected receipt records failure
+        issue = str(exc)
         return {
             **source,
             "status": "FAIL",
             "executed": True,
-            "issues": [str(exc)],
+            "issues": [issue],
+            "zero_residue": "zero_residue=True" in issue,
             "secret_included": False,
             "raw_prompt_included": False,
         }
@@ -288,6 +292,14 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         master = _seed_business_master(urls["nex-eos"], baseline)
         organization = _run_browser(browser_env, phase="organization")
         _require_pass(organization, "organization")
+        initial_synchronization = _wait_for_installed_authority(
+            urls,
+            tenant_id=tenant_id,
+            primary_project_code=str(baseline["projects"][0]["project_code"]),
+            expected_project_count=len(baseline["projects"]),
+            expected_primary_grant_count=3,
+            expected_entitlement_event_count=len(baseline["projects"]),
+        )
         authority = _extend_project_and_approval_authority(
             urls["nex-eos"], baseline, second_business
         )
@@ -296,6 +308,8 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             tenant_id=tenant_id,
             primary_project_code=str(baseline["projects"][0]["project_code"]),
             expected_project_count=len(baseline["projects"]),
+            expected_primary_grant_count=4,
+            expected_entitlement_event_count=len(baseline["projects"]) * 2,
         )
 
         journal = _run_browser(browser_env, phase="journal")
@@ -330,6 +344,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "organization": organization,
             "master_data": master,
             "authority_extension": authority,
+            "initial_authority_synchronization": initial_synchronization,
             "authority_synchronization": synchronized,
             "journal": journal,
             "database": database,
@@ -558,38 +573,12 @@ def _extend_project_and_approval_authority(
                 transaction_type="DOCUMENT_SIGNOFF",
             )
         )
-        members = (
-            {
-                "subject_id": requester,
-                "project_role": "OWNER",
-            },
-            {
-                "subject_id": str(
-                    baseline["principals"]["business_approver"]["subject_id"]
-                ),
-                "project_role": "MEMBER",
-            },
-            {
-                "subject_id": str(second_business["subject_id"]),
-                "project_role": "MEMBER",
-            },
-            {
-                "subject_id": str(
-                    baseline["principals"]["accounting_approver"]["subject_id"]
-                ),
-                "project_role": "MEMBER",
-            },
-        )
         with factory.begin() as session:
             for project in baseline["projects"]:
-                append_project_entitlement_snapshot(
+                append_authoritative_project_entitlement_snapshot(
                     session,
                     tenant_id=tenant_id,
                     project_id=str(project["project_id"]),
-                    project_code=str(project["project_code"]),
-                    project_status="ACTIVE",
-                    source_version=2,
-                    members=members,
                     correlation_id=f"m10-entitlement-{project['project_code']}",
                     causation_id=f"m10-project-{project['project_code']}",
                     occurred_at=datetime(2026, 11, 18, 1, 30, tzinfo=UTC),
@@ -610,6 +599,8 @@ def _wait_for_installed_authority(
     tenant_id: str,
     primary_project_code: str,
     expected_project_count: int,
+    expected_primary_grant_count: int,
+    expected_entitlement_event_count: int,
     timeout_seconds: float = 120.0,
 ) -> dict[str, int]:
     engines = {
@@ -665,8 +656,9 @@ def _wait_for_installed_authority(
             if (
                 latest["pending_outbox"] == 0
                 and latest["project_agents"] == expected_project_count
-                and latest["project_grants"] == 4
-                and latest["entitlement_events"] >= expected_project_count * 2
+                and latest["project_grants"] == expected_primary_grant_count
+                and latest["entitlement_events"]
+                >= expected_entitlement_event_count
             ):
                 return latest
             time.sleep(0.5)
