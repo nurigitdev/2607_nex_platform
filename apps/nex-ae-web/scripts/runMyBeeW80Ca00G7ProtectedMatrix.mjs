@@ -609,8 +609,10 @@ async function reviewSpendEvidence({
     revision.project_codes.length
   );
   for (let index = 0; index < revision.project_codes.length; index += 1) {
-    await page.getByLabel(revision.project_codes[index], { exact: true })
-      .fill(allocations[index]);
+    const allocationInput = page.getByLabel(revision.project_codes[index], { exact: true });
+    if (!moneyInputMatches(await allocationInput.inputValue(), allocations[index])) {
+      await allocationInput.fill(allocations[index]);
+    }
   }
   await page.getByLabel("집행 참조", { exact: true })
     .fill(`protected-${scenario.scenarioId}`);
@@ -644,6 +646,17 @@ async function reviewSpendEvidence({
     interactionId
   });
   return { state: "EVIDENCE_READY", execution_id: payload.spend_execution.execution_id };
+}
+
+export function moneyInputMatches(observed, expected) {
+  const normalizedObserved = String(observed ?? "").replaceAll(",", "").trim();
+  const normalizedExpected = String(expected ?? "").replaceAll(",", "").trim();
+  if (!normalizedObserved || !normalizedExpected) return false;
+  const observedNumber = Number(normalizedObserved);
+  const expectedNumber = Number(normalizedExpected);
+  return Number.isFinite(observedNumber) &&
+    Number.isFinite(expectedNumber) &&
+    observedNumber === expectedNumber;
 }
 
 export function splitSpendAmount(value, currency, count) {

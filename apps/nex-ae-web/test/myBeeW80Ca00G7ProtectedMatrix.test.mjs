@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   isTransientBrowserFetch,
+  moneyInputMatches,
   parseBusinessApprovers,
   parseProtectedScenarios,
   protectedMatrixChecks,
@@ -98,6 +99,13 @@ test("spend allocation is deterministic and preserves currency minor units", () 
   assert.deepEqual(splitSpendAmount("600", "JPY", 1), ["600"]);
   assert.throws(() => splitSpendAmount("0.01", "USD", 2), /SpendAllocationAmountTooSmall/);
   assert.throws(() => splitSpendAmount("1.001", "USD", 1), /SpendAllocationPrecisionInvalid/);
+});
+
+test("pre-populated money input is not appended during spend review", () => {
+  assert.equal(moneyInputMatches("15,000,000", "15000000"), true);
+  assert.equal(moneyInputMatches("5.00", "5.0000"), true);
+  assert.equal(moneyInputMatches("", "15000000"), false);
+  assert.equal(moneyInputMatches("1,500,000,015,000,000", "15000000"), false);
 });
 
 test("matrix checks require tier routes, terminal rejections, correction, replay, and screens", () => {
