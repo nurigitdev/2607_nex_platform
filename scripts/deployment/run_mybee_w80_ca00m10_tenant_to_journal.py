@@ -321,9 +321,20 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         try:
             journal = _run_browser(browser_env, phase="journal")
         except TenantToJournalJourneyError as exc:
+            ae_logs, ae_log_returncode = m1_acceptance._collect_ae_runtime_logs(
+                installed_runtime_env,
+                root=root,
+            )
             diagnostics = {
                 "ae_runtime": m1_acceptance._runtime_database_failure_summary(
                     urls["nex-ae-api"], tenant_id=tenant_id
+                ),
+                "ae_step_results": _runtime_step_result_failure_summary(
+                    urls["nex-ae-api"], tenant_id=tenant_id
+                ),
+                "ae_runtime_log": m1_acceptance._wc_delivery_failure_summary(
+                    ae_logs,
+                    returncode=ae_log_returncode,
                 ),
                 "wc_delivery": m1_acceptance._wc_database_progress_summary(
                     urls["nex-wc"], tenant_id=tenant_id
@@ -332,6 +343,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                     urls["nex-wc"],
                     urls["nex-eos"],
                     tenant_id=tenant_id,
+                ),
+                "eos_posting": _eos_posting_failure_summary(
+                    urls["nex-eos"], tenant_id=tenant_id
                 ),
             }
             failed = json.loads(DEFAULT_BROWSER_REPORT.read_text(encoding="utf-8"))
@@ -387,6 +401,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "secret_included": False,
             "raw_prompt_included": False,
         }
+
 
     def post_restart_hook(**values: Any) -> Mapping[str, Any]:
         urls = dict(values["urls"])
@@ -478,6 +493,116 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     )
     installed._assert_redacted(result, set(passwords.values()))
     return result
+
+
+def _runtime_step_result_failure_summary(
+    database_url: str,
+    *,
+    tenant_id: str,
+) -> str:
+    engine = create_engine(sqlalchemy_database_url(database_url), poolclass=NullPool)
+    try:
+        with engine.connect() as connection:
+            steps = connection.execute(
+                text(
+                    "SELECT execution.agent_type, step.compiled_step_key, "
+                    "step.state, step.error_ref FROM ae_executable_step AS step "
+                    "JOIN ae_agent_execution AS execution "
+                    "ON execution.tenant_id = step.tenant_id "
+                    "AND execution.agent_execution_id::text = "
+                    "step.agent_execution_id::text "
+                    "WHERE step.tenant_id = :tenant "
+                    "ORDER BY execution.created_at, step.step_index"
+                ),
+                {"tenant": tenant_id},
+            ).all()
+            results = connection.execute(
+                text(
+                    "SELECT execution.agent_type, result.compiled_step_key, "
+                    "result.status, result.error_ref, "
+                    "result.result_payload ->> 'failure_code', "
+                    "result.result_payload ->> 'commit_state', "
+                    "result.result_payload ->> 'verification_status' "
+                    "FROM ae_step_result AS result "
+                    "JOIN ae_agent_execution AS execution "
+                    "ON execution.tenant_id = result.tenant_id "
+                    "AND execution.agent_execution_id = result.agent_execution_id "
+                    "WHERE result.tenant_id = :tenant "
+                    "ORDER BY execution.created_at, result.completed_at"
+                ),
+                {"tenant": tenant_id},
+            ).all()
+            agent_results = connection.execute(
+                text(
+                    "SELECT execution.agent_type, result.status "
+                    "FROM ae_agent_result AS result "
+                    "JOIN ae_agent_execution AS execution "
+                    "ON execution.tenant_id = result.tenant_id "
+                    "AND execution.agent_execution_id = result.agent_execution_id "
+                    "WHERE result.tenant_id = :tenant "
+                    "ORDER BY result.created_at"
+                ),
+                {"tenant": tenant_id},
+            ).all()
+    except Exception:  # noqa: BLE001 - diagnostics must remain non-blocking
+        return "unavailable"
+    finally:
+        engine.dispose()
+    return ",".join(
+        (
+            "steps=" + _bounded_diagnostic_rows(steps),
+            "results=" + _bounded_diagnostic_rows(results),
+            "agent_results=" + _bounded_diagnostic_rows(agent_results),
+        )
+    )
+
+
+def _eos_posting_failure_summary(database_url: str, *, tenant_id: str) -> str:
+    engine = create_engine(sqlalchemy_database_url(database_url), poolclass=NullPool)
+    try:
+        with engine.connect() as connection:
+            operations = connection.execute(
+                text(
+                    "SELECT operation, commit_state FROM eos_business_operation "
+                    "WHERE tenant_id = :tenant ORDER BY created_at DESC LIMIT 4"
+                ),
+                {"tenant": tenant_id},
+            ).all()
+            candidate = connection.execute(
+                text(
+                    "SELECT state FROM eos_voucher_candidate "
+                    "WHERE tenant_id = :tenant ORDER BY updated_at DESC LIMIT 1"
+                ),
+                {"tenant": tenant_id},
+            ).first()
+            journal_count = connection.execute(
+                text(
+                    "SELECT COUNT(*) FROM eos_journal_header WHERE tenant_id = :tenant"
+                ),
+                {"tenant": tenant_id},
+            ).scalar_one()
+    except Exception:  # noqa: BLE001 - diagnostics must remain non-blocking
+        return "unavailable"
+    finally:
+        engine.dispose()
+    candidate_rows = () if candidate is None else (candidate,)
+    return ",".join(
+        (
+            "operations=" + _bounded_diagnostic_rows(operations),
+            "candidate=" + _bounded_diagnostic_rows(candidate_rows),
+            f"journals={int(journal_count)}",
+        )
+    )
+
+
+def _bounded_diagnostic_rows(rows: Sequence[Sequence[object]]) -> str:
+    admitted = tuple(rows)[:24]
+    if not admitted:
+        return "none"
+    return "|".join(
+        ":".join(m1_acceptance._diagnostic_token(value) for value in row)
+        for row in admitted
+    )
 
 
 def _require_generation_provider_environment(env: Mapping[str, str]) -> None:

@@ -71,6 +71,12 @@ _BUSINESS_RESULT_FIELDS = frozenset(
         "posted_at",
     }
 )
+_SPEND_BUSINESS_RESULT_FIELDS = frozenset(
+    {
+        "spend_execution_id",
+        "spend_execution_state",
+    }
+)
 _OUTBOX_FIELDS = frozenset(
     {
         "outbox_id",
@@ -310,10 +316,18 @@ def map_eos_journal_execution_response(
         business = _validate_success_response(
             response.payload, command, candidate_id, response.status_code
         )
+        spend_evidence_refs = (
+            (
+                "eos.spend_execution:"
+                f"{business['spend_execution_id']}:"
+                f"{business['spend_execution_state']}"
+            ),
+        ) if "spend_execution_id" in business else ()
         evidence_refs = (
             f"eos.business_operation:{command['business_operation_id']}",
             f"eos.posted_journal:{business['journal_id']}:{business['journal_hash']}",
             f"eos.outbox_event:{response.payload['outbox']['event_id']}",
+            *spend_evidence_refs,
         )
         value = _result_value_envelope(
             request,
@@ -377,7 +391,11 @@ def _validate_success_response(
         raise _untrustworthy("EOS Journal replay disposition is inconsistent", status_code)
     business = payload.get("result")
     outbox = payload.get("outbox")
-    if not isinstance(business, Mapping) or set(business) != _BUSINESS_RESULT_FIELDS:
+    business_fields = set(business) if isinstance(business, Mapping) else set()
+    if business_fields not in {
+        _BUSINESS_RESULT_FIELDS,
+        _BUSINESS_RESULT_FIELDS | _SPEND_BUSINESS_RESULT_FIELDS,
+    }:
         raise _untrustworthy("EOS Journal business result is invalid", status_code)
     if not isinstance(outbox, Mapping) or set(outbox) != _OUTBOX_FIELDS:
         raise _untrustworthy("EOS Journal outbox result is invalid", status_code)
@@ -410,6 +428,17 @@ def _validate_success_response(
         "consumption_id",
     ):
         _uuid_response(field_name, business.get(field_name), status_code)
+    if "spend_execution_id" in business:
+        _uuid_response(
+            "spend_execution_id", business.get("spend_execution_id"), status_code
+        )
+        if business.get("spend_execution_state") not in {
+            "VOUCHER_LINKED",
+            "POSTED",
+        }:
+            raise _untrustworthy(
+                "EOS Journal SpendExecution state is invalid", status_code
+            )
     if (
         outbox.get("event_type") != "FINANCE.JOURNAL_POSTED.v1"
         or outbox.get("delivery_state") != "PENDING"

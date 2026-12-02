@@ -194,3 +194,77 @@ def test_generation_provider_environment_admits_protected_credential() -> None:
     acceptance._require_generation_provider_environment(
         {"NEX_MO_VLLM_API_KEY": "protected-value"}
     )
+
+
+def test_failure_diagnostics_preserve_typed_runtime_and_posting_state(
+    monkeypatch,
+) -> None:
+    class Result:
+        def __init__(self, rows=(), *, scalar=None) -> None:
+            self._rows = tuple(rows)
+            self._scalar = scalar
+
+        def all(self):
+            return list(self._rows)
+
+        def first(self):
+            return self._rows[0] if self._rows else None
+
+        def scalar_one(self):
+            return self._scalar
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, statement, _params):
+            source = str(statement)
+            if "FROM ae_executable_step" in source:
+                return Result((("PA", "E01", "SUCCEEDED", None),))
+            if "FROM ae_step_result" in source:
+                return Result(
+                    (("PA", "E01", "FAILED", "EOS_POSTING_REJECTED", None, None, None),)
+                )
+            if "FROM ae_agent_result" in source:
+                return Result((("PA", "FAILED"),))
+            if "FROM eos_business_operation" in source:
+                return Result((("FINANCE.VOUCHER.POST", "NOT_COMMITTED"),))
+            if "FROM eos_voucher_candidate" in source:
+                return Result((("READY_FOR_REVIEW",),))
+            if "FROM eos_journal_header" in source:
+                return Result(scalar=0)
+            raise AssertionError(source)
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+        def dispose(self):
+            return None
+
+    monkeypatch.setattr(acceptance, "create_engine", lambda *_args, **_kwargs: Engine())
+
+    assert acceptance._runtime_step_result_failure_summary(
+        "postgresql://unused", tenant_id="T903"
+    ) == (
+        "steps=PA:E01:SUCCEEDED:none,"
+        "results=PA:E01:FAILED:EOS_POSTING_REJECTED:none:none:none,"
+        "agent_results=PA:FAILED"
+    )
+    assert acceptance._eos_posting_failure_summary(
+        "postgresql://unused", tenant_id="T903"
+    ) == (
+        "operations=FINANCE.VOUCHER.POST:NOT_COMMITTED,"
+        "candidate=READY_FOR_REVIEW,journals=0"
+    )
+
+
+def test_bounded_failure_diagnostics_reject_unstructured_values() -> None:
+    rows = (("PA", "secret value"),) * 30
+
+    summary = acceptance._bounded_diagnostic_rows(rows)
+
+    assert summary.count("PA:invalid") == 24

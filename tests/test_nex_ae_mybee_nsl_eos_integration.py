@@ -53,6 +53,7 @@ PERIOD_ID = "70000000-0000-4000-8000-000000000802"
 CONSUMPTION_ID = "80000000-0000-4000-8000-000000000802"
 OUTBOX_ID = "90000000-0000-4000-8000-000000000802"
 EVENT_ID = "a0000000-0000-4000-8000-000000000802"
+SPEND_EXECUTION_ID = "b0000000-0000-4000-8000-000000000802"
 IDEMPOTENCY_KEY = "idem:w70-s8-02"
 TENANT_ID = "VO00"
 PROJECT_CODE = "VO00D260001"
@@ -467,6 +468,60 @@ def test_journal_execution_commits_exact_lineage_and_replay_without_reposting() 
     body = json.loads(calls[0].content)
     assert "candidate_id" not in body
     assert body["correlation_id"] == "correlation-w70-s8-02"
+
+
+def test_journal_execution_admits_spend_bound_receipt_and_evidence_lineage() -> None:
+    payload = _post_result(
+        result={
+            "spend_execution_id": SPEND_EXECUTION_ID,
+            "spend_execution_state": "POSTED",
+        }
+    )
+
+    committed = map_eos_journal_execution_response(
+        EosJournalExecutionResponse(201, payload),
+        _write_request(),
+        public_api=_public_api(),
+        result_type=RESULT_TYPE,
+        result_classification=Classification.CONFIDENTIAL,
+    )
+
+    assert isinstance(committed, WriteCommitted)
+    assert (
+        f"eos.spend_execution:{SPEND_EXECUTION_ID}:POSTED"
+        in committed.result.evidence_refs
+    )
+
+
+@pytest.mark.parametrize(
+    "result_change",
+    [
+        {"spend_execution_id": SPEND_EXECUTION_ID},
+        {"spend_execution_state": "POSTED"},
+        {
+            "spend_execution_id": "bad",
+            "spend_execution_state": "POSTED",
+        },
+        {
+            "spend_execution_id": SPEND_EXECUTION_ID,
+            "spend_execution_state": "EVIDENCE_READY",
+        },
+        {"unexpected_extension": "value"},
+    ],
+)
+def test_journal_execution_spend_receipt_extension_is_fail_closed(
+    result_change: dict[str, object],
+) -> None:
+    payload = _post_result(result=result_change)
+
+    with pytest.raises(EosJournalExecutionError):
+        map_eos_journal_execution_response(
+            EosJournalExecutionResponse(201, payload),
+            _write_request(),
+            public_api=_public_api(),
+            result_type=RESULT_TYPE,
+            result_classification=Classification.CONFIDENTIAL,
+        )
 
 
 @pytest.mark.parametrize(
