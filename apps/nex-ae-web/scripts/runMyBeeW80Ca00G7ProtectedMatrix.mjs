@@ -618,11 +618,8 @@ async function reviewSpendEvidence({
     .fill(`protected-${scenario.scenarioId}`);
   await page.getByLabel("증빙 문서번호", { exact: true })
     .fill(`receipt-${scenario.scenarioId}`);
-  await page.getByLabel("증빙 파일", { exact: true }).setInputFiles({
-    name: `receipt-${scenario.scenarioId}.txt`,
-    mimeType: "text/plain",
-    buffer: Buffer.from(`protected spend evidence ${scenario.scenarioId}\n`, "utf8")
-  });
+  await page.getByLabel("증빙 파일", { exact: true })
+    .setInputFiles(protectedSpendEvidenceFile(scenario.scenarioId));
 
   const responsePromise = page.waitForResponse(response =>
     response.request().method() === "POST" &&
@@ -657,6 +654,17 @@ export function moneyInputMatches(observed, expected) {
   return Number.isFinite(observedNumber) &&
     Number.isFinite(expectedNumber) &&
     observedNumber === expectedNumber;
+}
+
+export function protectedSpendEvidenceFile(scenarioId) {
+  return {
+    name: `receipt-${scenarioId}.pdf`,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% protected ${scenarioId}\n%%EOF\n`,
+      "utf8"
+    )
+  };
 }
 
 export function splitSpendAmount(value, currency, count) {

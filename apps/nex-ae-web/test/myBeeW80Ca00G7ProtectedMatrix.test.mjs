@@ -6,6 +6,7 @@ import {
   moneyInputMatches,
   parseBusinessApprovers,
   parseProtectedScenarios,
+  protectedSpendEvidenceFile,
   protectedMatrixChecks,
   readPendingApprovalGatesOrNull,
   runProtectedMatrix,
@@ -106,6 +107,13 @@ test("pre-populated money input is not appended during spend review", () => {
   assert.equal(moneyInputMatches("5.00", "5.0000"), true);
   assert.equal(moneyInputMatches("", "15000000"), false);
   assert.equal(moneyInputMatches("1,500,000,015,000,000", "15000000"), false);
+});
+
+test("protected spend evidence uses an admitted private attachment media type", () => {
+  const evidence = protectedSpendEvidenceFile("journal-success");
+  assert.equal(evidence.name, "receipt-journal-success.pdf");
+  assert.equal(evidence.mimeType, "application/pdf");
+  assert.equal(evidence.buffer.subarray(0, 8).toString("utf8"), "%PDF-1.4");
 });
 
 test("matrix checks require tier routes, terminal rejections, correction, replay, and screens", () => {
