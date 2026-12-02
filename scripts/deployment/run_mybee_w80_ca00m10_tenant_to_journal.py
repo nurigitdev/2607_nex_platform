@@ -1009,7 +1009,12 @@ def _database_evidence(
                 str(row[0])
                 for row in connection.execute(
                     text(
-                        "SELECT decided_by_id FROM eos_approval_decision "
+                        "SELECT decided_by_id AS subject_id "
+                        "FROM eos_approval_decision "
+                        "WHERE tenant_id=:tenant AND decision='APPROVE' "
+                        "UNION ALL "
+                        "SELECT decided_by AS subject_id "
+                        "FROM eos_scoped_approval_decision "
                         "WHERE tenant_id=:tenant AND decision='APPROVE'"
                     ),
                     {"tenant": tenant_id},

@@ -142,6 +142,14 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "_eos_approval_authority_summary" in execute_source
 
 
+def test_database_evidence_combines_business_and_accounting_decision_sors() -> None:
+    source = inspect.getsource(acceptance._database_evidence)
+
+    assert "FROM eos_approval_decision" in source
+    assert "FROM eos_scoped_approval_decision" in source
+    assert "UNION ALL" in source
+
+
 def test_summary_reports_protected_facts_without_credentials() -> None:
     summary = acceptance.summary_line(
         {
