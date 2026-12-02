@@ -5,6 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
+import nex_ae_api.spend_execution_facade as facade
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,11 +14,10 @@ from mybee_ax.integrations.nex_spend_execution_client import (
     spend_evidence_set_hash,
     spend_execution_voucher_binding,
 )
+from nex_ae_api.product_planning_runtime import ProductPlanningRuntimeError
 from nex_ae_api.spend_execution_facade import (
     register_spend_execution_facade_routes,
 )
-import nex_ae_api.spend_execution_facade as facade
-from nex_ae_api.product_planning_runtime import ProductPlanningRuntimeError
 from nex_runtime import issue_mock_user_token
 
 TENANT = "VO00"
@@ -132,12 +132,15 @@ class FakeSpendExecutions:
 @dataclass
 class FakeReviewAdmission:
     error: Exception | None = None
+    unmatched_attempts: int = 0
     calls: list[dict[str, Any]] = field(default_factory=list)
 
     def ingest(self, **values):
         self.calls.append(values)
         if self.error is not None:
             raise self.error
+        if len(self.calls) <= self.unmatched_attempts:
+            return {"matched": False}
         return {"matched": True, "resume_runtime_job_id": "resume-job-1"}
 
 
@@ -179,18 +182,25 @@ def _payload() -> dict[str, Any]:
 
 
 def _client(
-    *, spend: FakeSpendExecutions | None = None
+    *,
+    spend: FakeSpendExecutions | None = None,
+    review: FakeReviewAdmission | None = None,
+    review_admission_attempts: int = 61,
+    sleeper=lambda _seconds: None,
 ) -> tuple[TestClient, FakeSpendExecutions, FakeReviewAdmission]:
     app = FastAPI()
     selected = spend or FakeSpendExecutions()
-    review = FakeReviewAdmission()
+    selected_review = review or FakeReviewAdmission()
     register_spend_execution_facade_routes(
         app,
         business_approvals=FakeApprovals(),
         spend_executions=selected,
+        review_admission_attempts=review_admission_attempts,
+        review_admission_interval_seconds=0,
+        sleeper=sleeper,
     )
-    app.state.ae_product_review_events = review
-    return TestClient(app), selected, review
+    app.state.ae_product_review_events = selected_review
+    return TestClient(app), selected, selected_review
 
 
 def test_spend_bridge_records_authoritative_execution_and_resumes_product_wait() -> (
@@ -314,6 +324,46 @@ def test_spend_bridge_maps_product_resume_failure() -> None:
 
     assert response.status_code == 409
     assert response.json()["error_code"] == "ae.product_planning_runtime_conflict"
+
+
+def test_spend_bridge_waits_for_product_review_registration() -> None:
+    sleeps: list[float] = []
+    client, _spend, review = _client(
+        review=FakeReviewAdmission(unmatched_attempts=2),
+        review_admission_attempts=3,
+        sleeper=sleeps.append,
+    )
+
+    response = client.post(
+        "/api/v1/spend-executions:record-evidence",
+        headers=_headers(),
+        json=_payload(),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["product_resume"]["matched"] is True
+    assert len(review.calls) == 3
+    assert sleeps == [0, 0]
+
+
+def test_spend_bridge_fails_closed_when_product_review_wait_stays_pending() -> None:
+    client, _spend, review = _client(
+        review=FakeReviewAdmission(unmatched_attempts=3),
+        review_admission_attempts=3,
+    )
+
+    response = client.post(
+        "/api/v1/spend-executions:record-evidence",
+        headers=_headers(),
+        json=_payload(),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error_code"] == (
+        "ae.spend_execution_review_wait_pending"
+    )
+    assert response.json()["retryable"] is True
+    assert len(review.calls) == 3
 
 
 def test_spend_bridge_requires_browser_context(monkeypatch: pytest.MonkeyPatch) -> None:

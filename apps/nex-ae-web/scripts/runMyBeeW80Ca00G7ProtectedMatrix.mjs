@@ -633,7 +633,12 @@ async function reviewSpendEvidence({
     payload?.spend_execution?.state !== "EVIDENCE_READY" ||
     payload?.product_resume?.matched !== true
   ) {
-    throw new Error("SpendEvidenceAdmissionFailed");
+    throw new Error(
+      `SpendEvidenceAdmissionFailed:${response.status()}:`
+      + `${payload?.spend_execution?.state ?? "UNKNOWN"}:`
+      + `${String(payload?.product_resume?.matched ?? "UNKNOWN")}:`
+      + `${payload?.error_code ?? "NO_ERROR_CODE"}`,
+    );
   }
   await page.getByText(/비용 집행과 증빙 검토를 완료했습니다/)
     .waitFor({ timeout: actionTimeout });

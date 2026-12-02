@@ -134,6 +134,7 @@ export function createSpendExecutionClient({
       const spend = object(response.spend_execution);
       const resume = object(response.product_resume);
       if (spend.state !== "EVIDENCE_READY") throw invalidResponse();
+      if (resume.matched !== true) throw invalidResponse();
       return Object.freeze({
         executionId: text(spend.execution_id),
         state: "EVIDENCE_READY" as const,

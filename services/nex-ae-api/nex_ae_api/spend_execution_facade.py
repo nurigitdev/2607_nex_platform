@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -45,9 +46,14 @@ def register_spend_execution_facade_routes(
     spend_executions: NexSpendExecutionClient | None = None,
     oa_session_client: OaUserSessionClient | None = None,
     session_mode: str | None = None,
+    review_admission_attempts: int = 61,
+    review_admission_interval_seconds: float = 0.25,
+    sleeper: Callable[[float], None] = time.sleep,
 ) -> None:
     if (business_approvals is None) != (spend_executions is None):
         raise ValueError("Spend facade clients must be supplied together.")
+    if review_admission_attempts < 1 or review_admission_interval_seconds < 0:
+        raise ValueError("Spend review admission retry policy is invalid.")
 
     @app.post("/api/v1/spend-executions:record-evidence", response_model=None)
     def record_spend_execution_evidence(
@@ -135,12 +141,15 @@ def register_spend_execution_facade_routes(
             admission = getattr(request.app.state, "ae_product_review_events", None)
             if admission is None:
                 raise _unavailable("Product review admission is unavailable.")
-            resume = admission.ingest(
+            resume = _admit_product_review(
+                admission=admission,
                 tenant_id=browser.tenant_id,
                 requester_ref=browser.user_id,
-                authority_kind=SPEND_REVIEW_AUTHORITY_KIND,
                 authority_ref=f"eos.approved-document:{envelope_id}",
                 receipt=authority_receipt,
+                attempts=review_admission_attempts,
+                interval_seconds=review_admission_interval_seconds,
+                sleeper=sleeper,
             )
         except (
             BusinessApprovalConsumerError,
@@ -187,6 +196,37 @@ def _clients() -> tuple[NexBusinessApprovalClient, NexSpendExecutionClient]:
                 timeout_seconds=20,
             )
         ),
+    )
+
+
+def _admit_product_review(
+    *,
+    admission: Any,
+    tenant_id: str,
+    requester_ref: str,
+    authority_ref: str,
+    receipt: Mapping[str, Any],
+    attempts: int,
+    interval_seconds: float,
+    sleeper: Callable[[float], None],
+) -> dict[str, Any]:
+    for attempt in range(attempts):
+        result = admission.ingest(
+            tenant_id=tenant_id,
+            requester_ref=requester_ref,
+            authority_kind=SPEND_REVIEW_AUTHORITY_KIND,
+            authority_ref=authority_ref,
+            receipt=receipt,
+        )
+        if result.get("matched") is True:
+            return dict(result)
+        if attempt + 1 < attempts:
+            sleeper(interval_seconds)
+    raise SpendExecutionConsumerError(
+        "ae.spend_execution_review_wait_pending",
+        "Product spend-evidence review wait is not ready.",
+        status_code=409,
+        retryable=True,
     )
 
 
