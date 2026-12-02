@@ -26,6 +26,8 @@ AE_PLATFORM_TENANT_ADMIN_SCOPE = "platform:tenant:admin"
 AE_TENANT_IDENTITY_ADMIN_SCOPE = "tenant:identity:admin"
 AE_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant:authorization:admin"
 AE_TENANT_AUTHORIZATION_READ_SCOPE = "tenant:authorization:read"
+AE_TENANT_ORGANIZATION_READ_SCOPE = "tenant:organization:read"
+AE_TENANT_ORGANIZATION_ADMIN_SCOPE = "tenant:organization:admin"
 AE_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
 AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant:operations:observe"
 AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform:operations:observe"
@@ -33,6 +35,7 @@ AE_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform:operations:control"
 
 DEFAULT_OA_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-oa'].default_port}"
 DEFAULT_AG_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-ag'].default_port}"
+DEFAULT_EOS_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}"
 
 
 @dataclass(frozen=True)
@@ -69,8 +72,10 @@ class AdministrationAuthorityClient(Protocol):
 class HttpAdministrationAuthorityClient:
     oa_base_url: str = DEFAULT_OA_BASE_URL
     ag_base_url: str = DEFAULT_AG_BASE_URL
+    eos_base_url: str = DEFAULT_EOS_BASE_URL
     oa_service_token: str | None = None
     ag_service_token: str | None = None
+    eos_service_token: str | None = None
     timeout_seconds: float = 20.0
 
     def request(
@@ -150,6 +155,8 @@ class HttpAdministrationAuthorityClient:
             return "nex-oa", self.oa_base_url, self.oa_service_token
         if authority == "ag":
             return "nex-ag", self.ag_base_url, self.ag_service_token
+        if authority == "eos":
+            return "nex-eos", self.eos_base_url, self.eos_service_token
         raise AdministrationFacadeError(
             500,
             "ae.administration_authority_invalid",
@@ -164,8 +171,10 @@ def build_default_administration_authority_client(
     return HttpAdministrationAuthorityClient(
         oa_base_url=env.get("NEX_OA_BASE_URL", DEFAULT_OA_BASE_URL),
         ag_base_url=env.get("NEX_AG_BASE_URL", DEFAULT_AG_BASE_URL),
+        eos_base_url=env.get("NEX_EOS_BASE_URL", DEFAULT_EOS_BASE_URL),
         oa_service_token=env.get("NEX_AE_TO_OA_SERVICE_TOKEN"),
         ag_service_token=env.get("NEX_AE_TO_AG_SERVICE_TOKEN"),
+        eos_service_token=env.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
     )
 
 
@@ -209,6 +218,12 @@ def register_administration_facade_routes(
                 ),
                 "tenant_authorization_read": (
                     AE_TENANT_AUTHORIZATION_READ_SCOPE in scopes
+                ),
+                "tenant_organization_read": (
+                    AE_TENANT_ORGANIZATION_READ_SCOPE in scopes
+                ),
+                "tenant_organization_admin": (
+                    AE_TENANT_ORGANIZATION_ADMIN_SCOPE in scopes
                 ),
                 "tenant_audit_read": AE_TENANT_AUDIT_READ_SCOPE in scopes,
                 "tenant_observe": AE_TENANT_OPERATIONS_OBSERVE_SCOPE in scopes,
@@ -383,6 +398,111 @@ def register_administration_facade_routes(
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/organization",
+        response_model=None,
+    )
+    def organization_snapshot(
+        tenant_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_eos_organization_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_ORGANIZATION_READ_SCOPE,
+            method="GET",
+            suffix="",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    def register_organization_mutation(
+        path: str,
+        method: str,
+        suffix: str,
+        operation_name: str,
+    ) -> None:
+        def mutation(
+            tenant_id: str,
+            payload: dict[str, Any],
+            request: Request,
+            authorization: str | None = Header(default=None),
+            org_unit_id: str | None = None,
+            org_membership_id: str | None = None,
+            position_assignment_id: str | None = None,
+        ):
+            values = {
+                "org_unit_id": org_unit_id,
+                "org_membership_id": org_membership_id,
+                "position_assignment_id": position_assignment_id,
+            }
+            resolved = suffix.format(
+                **{key: _path(value or "") for key, value in values.items()}
+            )
+            return _tenant_eos_organization_forward(
+                request,
+                authorization,
+                client,
+                tenant_id=tenant_id,
+                required_scope=AE_TENANT_ORGANIZATION_ADMIN_SCOPE,
+                method=method,
+                suffix=resolved,
+                payload=payload,
+                oa_session_client=oa_session_client,
+                session_mode=session_mode,
+            )
+
+        mutation.__name__ = operation_name
+        app.add_api_route(path, mutation, methods=[method], response_model=None)
+
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/units",
+        "POST",
+        "units",
+        "create_administration_org_unit",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/units/{org_unit_id}",
+        "PATCH",
+        "units/{org_unit_id}",
+        "revise_administration_org_unit",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/positions",
+        "POST",
+        "positions",
+        "create_administration_position",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/memberships",
+        "POST",
+        "memberships",
+        "create_administration_org_membership",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/memberships/"
+        "{org_membership_id}/lifecycle",
+        "PATCH",
+        "memberships/{org_membership_id}/lifecycle",
+        "transition_administration_org_membership",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/position-assignments",
+        "POST",
+        "position-assignments",
+        "create_administration_position_assignment",
+    )
+    register_organization_mutation(
+        "/api/v1/administration/tenants/{tenant_id}/organization/"
+        "position-assignments/{position_assignment_id}/lifecycle",
+        "PATCH",
+        "position-assignments/{position_assignment_id}/lifecycle",
+        "transition_administration_position_assignment",
+    )
 
     def register_authorization_mutation(
         path: str,
@@ -569,6 +689,37 @@ def _tenant_authorization_forward(
         ),
         target_tenant_id=tenant_id,
         params=params,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _tenant_eos_organization_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    tenant_id: str,
+    required_scope: str,
+    method: str,
+    suffix: str,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    tail = f"/{suffix}" if suffix else ""
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="eos",
+        required_scope=required_scope,
+        method=method,
+        path=(
+            f"/internal/v1/admin/tenants/{_path(tenant_id)}/organization{tail}"
+        ),
+        target_tenant_id=tenant_id,
         payload=payload,
         oa_session_client=oa_session_client,
         session_mode=session_mode,

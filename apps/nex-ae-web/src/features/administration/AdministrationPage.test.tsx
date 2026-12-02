@@ -11,12 +11,17 @@ function client(overrides: Partial<AdministrationClientPort> = {}): Administrati
     getCapabilities: vi.fn(async () => ({
       tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false,
       tenantIdentityAdmin: true, tenantAuthorizationAdmin: true, tenantAuthorizationRead: true,
+      tenantOrganizationRead: true, tenantOrganizationAdmin: true,
       tenantAuditRead: true, tenantObserve: true,
     })),
     provisionTenant: vi.fn(async () => ({})), transitionTenant: vi.fn(async () => ({})),
     createUser: vi.fn(async () => ({})), transitionUser: vi.fn(async () => ({})),
     getAuthorization: vi.fn(async () => ({ roles: [{ role_id: "finance", display_name: "회계", status: "ACTIVE" }], groups: [{ group_id: "reviewers", display_name: "검토자", status: "ACTIVE" }] })),
     upsertRole: vi.fn(async () => ({})), upsertGroup: vi.fn(async () => ({})),
+    getOrganization: vi.fn(async () => ({ org_units: [{ org_unit_id: "unit-company", org_unit_code: "VO00", name: "VO00 회사", org_unit_type: "COMPANY", parent_org_unit_id: null, status: "ACTIVE", version: 1 }, { org_unit_id: "unit-fin", org_unit_code: "FIN", name: "재무팀", org_unit_type: "TEAM", parent_org_unit_id: "unit-company", status: "ACTIVE", version: 1 }], positions: [], memberships: [{ org_membership_id: "membership-1", org_unit_id: "unit-fin", principal_id: "EMP-1", membership_kind: "PRIMARY", status: "ACTIVE", version: 1 }], position_assignments: [] })),
+    createOrgUnit: vi.fn(async () => ({})), reviseOrgUnit: vi.fn(async () => ({})), createPosition: vi.fn(async () => ({})),
+    assignOrganizationMembership: vi.fn(async () => ({})), transitionOrganizationMembership: vi.fn(async () => ({})),
+    assignPosition: vi.fn(async () => ({})), transitionPositionAssignment: vi.fn(async () => ({})),
     getAccessEvents: vi.fn(async () => [{ event_id: "event-1", occurred_at: "2026-12-01T02:00:00Z", subject_ref: { type: "oa.user", id: "EMP-1" }, subject_identity: { account_id: "EMP-1", display_name: "홍길동" }, event_type: "LOGIN_SUCCEEDED", outcome: "SUCCESS" }]),
     getObservability: vi.fn(async () => ({ projection_schema_version: "ag_tenant_observability.v1", services: { "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 3, active_storage_bytes: 2048 }, index: { status: "READY", chunk_count: 8 } }, "nex-mo": { availability: "AVAILABLE", capabilities: [{ capability: "generation", availability: "AVAILABLE" }] } } })),
     ...overrides,
@@ -31,6 +36,10 @@ describe("role-aware administration pages", () => {
     expect(screen.getByRole("tab", { name: "사용자 계정" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Role과 Group" }));
     expect(await screen.findByText("finance")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "조직도" }));
+    expect(screen.getByText("VO00 회사")).toBeInTheDocument();
+    expect(screen.getAllByText("재무팀").length).toBeGreaterThan(0);
+    expect(screen.getByText("EMP-1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "접속 이력 1건" }));
     expect(screen.getByText("LOGIN_SUCCEEDED")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "계정" })).toBeInTheDocument();
@@ -74,17 +83,17 @@ describe("role-aware administration pages", () => {
   });
 
   it("renders Platform lifecycle controls only with Platform authority", async () => {
-    const admitted = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: false, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    const admitted = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: false, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantOrganizationRead: false, tenantOrganizationAdmin: false, tenantAuditRead: false, tenantObserve: false })) });
     const { rerender } = render(<PlatformAdministrationPage client={admitted} />);
     expect(await screen.findByRole("heading", { name: "Platform 관리" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tenant 생성" })).toBeInTheDocument();
-    const denied = client({ getCapabilities: vi.fn(async () => ({ tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false, tenantIdentityAdmin: true, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    const denied = client({ getCapabilities: vi.fn(async () => ({ tenantId: "VO00", platformTenantAdmin: false, platformObserve: false, platformControl: false, tenantIdentityAdmin: true, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantOrganizationRead: false, tenantOrganizationAdmin: false, tenantAuditRead: false, tenantObserve: false })) });
     rerender(<PlatformAdministrationPage client={denied} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("접근할 권한이 없습니다");
   });
 
   it("submits the first Tenant administrator bootstrap reference", async () => {
-    const source = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: true, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantAuditRead: false, tenantObserve: false })) });
+    const source = client({ getCapabilities: vi.fn(async () => ({ tenantId: "PLAT", platformTenantAdmin: true, platformObserve: true, platformControl: true, tenantIdentityAdmin: false, tenantAuthorizationAdmin: false, tenantAuthorizationRead: false, tenantOrganizationRead: false, tenantOrganizationAdmin: false, tenantAuditRead: false, tenantObserve: false })) });
     const user = userEvent.setup();
     render(<PlatformAdministrationPage client={source} />);
     await screen.findByRole("heading", { name: "Platform 관리" });

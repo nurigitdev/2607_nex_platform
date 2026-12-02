@@ -474,6 +474,8 @@ from .material_consumptions import (
     SqlAlchemyEosMaterialConsumptionRepository,
 )
 from .organization import (
+    EOS_ORG_MEMBERSHIP_KINDS,
+    EOS_ORG_MEMBERSHIP_TABLE,
     EOS_ORG_UNIT_TABLE,
     EOS_ORG_UNIT_TYPES,
     EOS_ORGANIZATION_STATUSES,
@@ -481,6 +483,7 @@ from .organization import (
     EOS_POSITION_TABLE,
     EOS_POSITION_TYPES,
     EosOrganizationError,
+    OrganizationMembershipInput,
     OrgUnitInput,
     PositionAssignmentInput,
     PositionInput,
@@ -1016,6 +1019,8 @@ __all__ = (
     "EOS_NVT_PROJECT_TABLE",
     "EOS_OBJECT_READY_STATUS",
     "EOS_ORGANIZATION_STATUSES",
+    "EOS_ORG_MEMBERSHIP_KINDS",
+    "EOS_ORG_MEMBERSHIP_TABLE",
     "EOS_ORG_UNIT_TABLE",
     "EOS_ORG_UNIT_TYPES",
     "EOS_OUTBOX_TABLE",
@@ -1391,6 +1396,7 @@ __all__ = (
     "NvtProjectInput",
     "NvtProjectUpdate",
     "ObjectRefResolver",
+    "OrganizationMembershipInput",
     "OrgUnitInput",
     "ParsedVoucherCandidateCreateCommand",
     "ParsedVoucherCandidateRevisionCommand",

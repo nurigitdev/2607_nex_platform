@@ -6,6 +6,8 @@ export interface AdministrationCapabilities {
   readonly tenantIdentityAdmin: boolean;
   readonly tenantAuthorizationAdmin: boolean;
   readonly tenantAuthorizationRead: boolean;
+  readonly tenantOrganizationRead: boolean;
+  readonly tenantOrganizationAdmin: boolean;
   readonly tenantAuditRead: boolean;
   readonly tenantObserve: boolean;
 }
@@ -20,6 +22,14 @@ export interface AdministrationClientPort {
   readonly getAuthorization: (tenantId: string) => Promise<Record<string, unknown>>;
   readonly upsertRole: (tenantId: string, roleId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly upsertGroup: (tenantId: string, groupId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly getOrganization: (tenantId: string) => Promise<Record<string, unknown>>;
+  readonly createOrgUnit: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly reviseOrgUnit: (tenantId: string, orgUnitId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly createPosition: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly assignOrganizationMembership: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly transitionOrganizationMembership: (tenantId: string, membershipId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly assignPosition: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly transitionPositionAssignment: (tenantId: string, assignmentId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly getAccessEvents: (tenantId: string) => Promise<readonly Record<string, unknown>[]>;
   readonly getObservability: (tenantId: string) => Promise<Record<string, unknown>>;
 }
@@ -90,6 +100,14 @@ export function createAdministrationClient({
     getAuthorization: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/authorization`),
     upsertRole: (tenantId, roleId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/roles/${segment(roleId)}`, payload),
     upsertGroup: (tenantId, groupId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/groups/${segment(groupId)}`, payload),
+    getOrganization: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/organization`),
+    createOrgUnit: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/organization/units`, payload),
+    reviseOrgUnit: (tenantId, orgUnitId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/organization/units/${segment(orgUnitId)}`, payload),
+    createPosition: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/organization/positions`, payload),
+    assignOrganizationMembership: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/organization/memberships`, payload),
+    transitionOrganizationMembership: (tenantId, membershipId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/organization/memberships/${segment(membershipId)}/lifecycle`, payload),
+    assignPosition: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/organization/position-assignments`, payload),
+    transitionPositionAssignment: (tenantId, assignmentId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/organization/position-assignments/${segment(assignmentId)}/lifecycle`, payload),
     async getAccessEvents(tenantId) {
       const body = await request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/access-events`);
       const events = Array.isArray(body.events) ? body.events : Array.isArray(body.items) ? body.items : [];
@@ -113,6 +131,8 @@ export function projectCapabilities(value: unknown): AdministrationCapabilities 
     tenantIdentityAdmin: flag(capabilities.tenant_identity_admin),
     tenantAuthorizationAdmin: flag(capabilities.tenant_authorization_admin),
     tenantAuthorizationRead: flag(capabilities.tenant_authorization_read),
+    tenantOrganizationRead: flag(capabilities.tenant_organization_read),
+    tenantOrganizationAdmin: flag(capabilities.tenant_organization_admin),
     tenantAuditRead: flag(capabilities.tenant_audit_read),
     tenantObserve: flag(capabilities.tenant_observe),
   });
@@ -131,6 +151,8 @@ function createMockClient(): AdministrationClientPort {
         tenantIdentityAdmin: true,
         tenantAuthorizationAdmin: true,
         tenantAuthorizationRead: true,
+        tenantOrganizationRead: true,
+        tenantOrganizationAdmin: true,
         tenantAuditRead: true,
         tenantObserve: true,
       });
@@ -142,6 +164,14 @@ function createMockClient(): AdministrationClientPort {
     async getAuthorization() { return { roles: [], groups: [], group_members: [], group_roles: [] }; },
     upsertRole: async () => empty(),
     upsertGroup: async () => empty(),
+    async getOrganization() { return { org_units: [], positions: [], memberships: [], position_assignments: [] }; },
+    createOrgUnit: async () => empty(),
+    reviseOrgUnit: async () => empty(),
+    createPosition: async () => empty(),
+    assignOrganizationMembership: async () => empty(),
+    transitionOrganizationMembership: async () => empty(),
+    assignPosition: async () => empty(),
+    transitionPositionAssignment: async () => empty(),
     async getAccessEvents() { return []; },
     async getObservability() {
       return {

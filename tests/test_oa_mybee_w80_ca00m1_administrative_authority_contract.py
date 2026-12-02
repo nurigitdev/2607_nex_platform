@@ -26,7 +26,7 @@ def test_contract_freezes_actor_scope_and_control_observation_boundaries() -> No
     actors = {item.actor_code: item for item in ADMINISTRATIVE_ACTORS}
     scopes = {item.scope: item for item in ADMINISTRATIVE_SCOPES}
 
-    assert ADMINISTRATIVE_AUTHORITY_CONTRACT_VERSION == "oa_administrative_authority.v1"
+    assert ADMINISTRATIVE_AUTHORITY_CONTRACT_VERSION == "oa_administrative_authority.v1.1"
     assert actors["PLATFORM_ADMIN"].shared_deployment_control_allowed is True
     assert actors["TENANT_ADMIN"].tenant_binding_required is True
     assert actors["TENANT_ADMIN"].shared_deployment_control_allowed is False
@@ -36,6 +36,8 @@ def test_contract_freezes_actor_scope_and_control_observation_boundaries() -> No
     assert scopes["platform:operations:control"].authority_kind == "CONTROL"
     assert scopes["tenant:operations:observe"].authority_kind == "OBSERVE"
     assert scopes["tenant:operations:observe"].tenant_binding_required is True
+    assert scopes["tenant:organization:read"].authority_kind == "OBSERVE"
+    assert scopes["tenant:organization:admin"].authority_kind == "ADMIN"
     assert administrative_authority_contract_digest().startswith("sha256:")
     assert (
         administrative_authority_contract_digest()
@@ -52,6 +54,7 @@ def test_route_classes_are_service_owned_scope_bound_and_never_browser_direct() 
     )
     assert routes["TENANT_OPERATIONS_OBSERVE"].tenant_binding_required is True
     assert routes["TENANT_IDENTITY_ADMIN"].owner_service == "nex-oa"
+    assert routes["TENANT_ORGANIZATION_ADMIN"].owner_service == "nex-eos"
     assert all(not item.browser_direct_allowed for item in routes.values())
 
 

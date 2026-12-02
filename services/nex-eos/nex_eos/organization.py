@@ -31,6 +31,7 @@ EOS_POSITION_TYPES = frozenset(
     {"PART_LEAD", "TEAM_LEAD", "GROUP_LEAD", "CEO", "CHAIRMAN"}
 )
 EOS_ORGANIZATION_STATUSES = frozenset({"ACTIVE", "INACTIVE"})
+EOS_ORG_MEMBERSHIP_KINDS = frozenset({"PRIMARY", "SECONDARY"})
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -99,6 +100,59 @@ EOS_POSITION_ASSIGNMENT_TABLE = Table(
         name="fk_eos_pos_assignment_position",
     ),
 )
+EOS_ORG_MEMBERSHIP_TABLE = Table(
+    "eos_org_membership",
+    EOS_METADATA,
+    Column("tenant_id", String(128), primary_key=True),
+    Column("org_membership_id", Uuid(as_uuid=False), primary_key=True),
+    Column("org_unit_id", Uuid(as_uuid=False), nullable=False),
+    Column("principal_ref_type", String(32), nullable=False),
+    Column("principal_id", String(128), nullable=False),
+    Column("membership_kind", String(16), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("effective_from", DateTime(timezone=True), nullable=False),
+    Column("effective_until", DateTime(timezone=True), nullable=True),
+    Column("version", Integer, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(
+        ("tenant_id", "org_unit_id"),
+        ("eos_org_unit.tenant_id", "eos_org_unit.org_unit_id"),
+        name="fk_eos_org_membership_unit",
+    ),
+)
+Index(
+    "ux_eos_org_membership_primary",
+    EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.principal_ref_type,
+    EOS_ORG_MEMBERSHIP_TABLE.c.principal_id,
+    unique=True,
+    sqlite_where=and_(
+        EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+        EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind == "PRIMARY",
+    ),
+    postgresql_where=and_(
+        EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+        EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind == "PRIMARY",
+    ),
+)
+Index(
+    "ux_eos_org_membership_active",
+    EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.org_unit_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.principal_ref_type,
+    EOS_ORG_MEMBERSHIP_TABLE.c.principal_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind,
+    unique=True,
+    sqlite_where=EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+    postgresql_where=EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+)
+Index(
+    "ix_eos_org_membership_unit",
+    EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.org_unit_id,
+    EOS_ORG_MEMBERSHIP_TABLE.c.status,
+)
 Index(
     "ux_eos_pos_assignment_active",
     EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id,
@@ -159,6 +213,19 @@ class PositionAssignmentInput:
     version: int = 1
 
 
+@dataclass(frozen=True)
+class OrganizationMembershipInput:
+    tenant_id: str
+    org_membership_id: str
+    org_unit_id: str
+    principal_ref: dict[str, str]
+    effective_from: datetime
+    effective_until: datetime | None = None
+    membership_kind: str = "PRIMARY"
+    status: str = "ACTIVE"
+    version: int = 1
+
+
 class SqlAlchemyEosOrganizationRepository:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
@@ -181,7 +248,7 @@ class SqlAlchemyEosOrganizationRepository:
     def create_position(self, value: PositionInput) -> dict[str, Any]:
         record = _position_record(value)
         with self._transaction() as transaction:
-            _require_reference(
+            _require_active_reference(
                 transaction.db,
                 EOS_ORG_UNIT_TABLE,
                 tenant_id=record["tenant_id"],
@@ -195,7 +262,7 @@ class SqlAlchemyEosOrganizationRepository:
     def assign_position(self, value: PositionAssignmentInput) -> dict[str, Any]:
         record = _assignment_record(value)
         with self._transaction() as transaction:
-            _require_reference(
+            _require_active_reference(
                 transaction.db,
                 EOS_POSITION_TABLE,
                 tenant_id=record["tenant_id"],
@@ -223,6 +290,237 @@ class SqlAlchemyEosOrganizationRepository:
                     )
             self._insert(transaction.db, EOS_POSITION_ASSIGNMENT_TABLE, record)
         return dict(record)
+
+    def assign_membership(
+        self, value: OrganizationMembershipInput
+    ) -> dict[str, Any]:
+        record = _membership_record(value)
+        with self._transaction() as transaction:
+            _require_active_reference(
+                transaction.db,
+                EOS_ORG_UNIT_TABLE,
+                tenant_id=record["tenant_id"],
+                id_column="org_unit_id",
+                reference_id=record["org_unit_id"],
+                error_code="EOS_ORG_UNIT_NOT_FOUND",
+            )
+            self._insert(transaction.db, EOS_ORG_MEMBERSHIP_TABLE, record)
+        return dict(record)
+
+    def organization_snapshot(self, *, tenant_id: str) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        try:
+            with self._session_factory() as session:
+                units = session.execute(
+                    select(EOS_ORG_UNIT_TABLE)
+                    .where(EOS_ORG_UNIT_TABLE.c.tenant_id == tenant)
+                    .order_by(
+                        EOS_ORG_UNIT_TABLE.c.parent_org_unit_id,
+                        EOS_ORG_UNIT_TABLE.c.org_unit_code,
+                    )
+                ).mappings().all()
+                positions = session.execute(
+                    select(EOS_POSITION_TABLE)
+                    .where(EOS_POSITION_TABLE.c.tenant_id == tenant)
+                    .order_by(
+                        EOS_POSITION_TABLE.c.org_unit_id,
+                        EOS_POSITION_TABLE.c.position_type,
+                    )
+                ).mappings().all()
+                memberships = session.execute(
+                    select(EOS_ORG_MEMBERSHIP_TABLE)
+                    .where(EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant)
+                    .order_by(
+                        EOS_ORG_MEMBERSHIP_TABLE.c.org_unit_id,
+                        EOS_ORG_MEMBERSHIP_TABLE.c.principal_id,
+                    )
+                ).mappings().all()
+                assignments = session.execute(
+                    select(EOS_POSITION_ASSIGNMENT_TABLE)
+                    .where(EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id == tenant)
+                    .order_by(
+                        EOS_POSITION_ASSIGNMENT_TABLE.c.position_id,
+                        EOS_POSITION_ASSIGNMENT_TABLE.c.principal_id,
+                    )
+                ).mappings().all()
+        except SQLAlchemyError as exc:
+            raise EosOrganizationError(
+                "EOS_ORGANIZATION_QUERY_FAILED",
+                "Organization query is unavailable",
+                status_code=503,
+            ) from exc
+        return {
+            "tenant_id": tenant,
+            "org_units": [_wire(row) for row in units],
+            "positions": [_wire(row) for row in positions],
+            "memberships": [_wire(row) for row in memberships],
+            "position_assignments": [_wire(row) for row in assignments],
+        }
+
+    def revise_org_unit(
+        self,
+        *,
+        tenant_id: str,
+        org_unit_id: str,
+        expected_version: int,
+        name: str | None = None,
+        parent_org_unit_id: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        unit_id = _uuid("org_unit_id", org_unit_id)
+        expected = _version(expected_version)
+        with self._transaction() as transaction:
+            current = transaction.db.execute(
+                select(EOS_ORG_UNIT_TABLE).where(
+                    EOS_ORG_UNIT_TABLE.c.tenant_id == tenant,
+                    EOS_ORG_UNIT_TABLE.c.org_unit_id == unit_id,
+                )
+            ).mappings().one_or_none()
+            if current is None:
+                raise EosOrganizationError(
+                    "EOS_ORG_UNIT_NOT_FOUND",
+                    "Organization unit was not found in tenant scope",
+                    status_code=404,
+                )
+            if int(current["version"]) != expected:
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_VERSION_CONFLICT",
+                    "Organization unit revision is stale",
+                    status_code=409,
+                )
+            values: dict[str, Any] = {
+                "version": expected + 1,
+                "updated_at": datetime.now(UTC),
+            }
+            if name is not None:
+                values["name"] = _text("name", name, 256)
+            if parent_org_unit_id is not None:
+                parent_id = _uuid("parent_org_unit_id", parent_org_unit_id)
+                _require_active_reference(
+                    transaction.db,
+                    EOS_ORG_UNIT_TABLE,
+                    tenant_id=tenant,
+                    id_column="org_unit_id",
+                    reference_id=parent_id,
+                    error_code="EOS_ORG_PARENT_NOT_FOUND",
+                )
+                _require_acyclic_parent(transaction.db, tenant, unit_id, parent_id)
+                values["parent_org_unit_id"] = parent_id
+            if status is not None:
+                next_status = _choice(
+                    "status", status, EOS_ORGANIZATION_STATUSES
+                )
+                if next_status == "INACTIVE":
+                    _require_unit_can_deactivate(transaction.db, tenant, unit_id)
+                values["status"] = next_status
+            transaction.db.execute(
+                EOS_ORG_UNIT_TABLE.update()
+                .where(
+                    EOS_ORG_UNIT_TABLE.c.tenant_id == tenant,
+                    EOS_ORG_UNIT_TABLE.c.org_unit_id == unit_id,
+                    EOS_ORG_UNIT_TABLE.c.version == expected,
+                )
+                .values(**values)
+            )
+            updated = transaction.db.execute(
+                select(EOS_ORG_UNIT_TABLE).where(
+                    EOS_ORG_UNIT_TABLE.c.tenant_id == tenant,
+                    EOS_ORG_UNIT_TABLE.c.org_unit_id == unit_id,
+                )
+            ).mappings().one()
+        return _wire(updated)
+
+    def transition_membership(
+        self,
+        *,
+        tenant_id: str,
+        org_membership_id: str,
+        expected_version: int,
+        status: str,
+    ) -> dict[str, Any]:
+        return self._transition_record(
+            table=EOS_ORG_MEMBERSHIP_TABLE,
+            id_column="org_membership_id",
+            tenant_id=tenant_id,
+            record_id=org_membership_id,
+            expected_version=expected_version,
+            status=status,
+            not_found_code="EOS_ORG_MEMBERSHIP_NOT_FOUND",
+        )
+
+    def transition_position_assignment(
+        self,
+        *,
+        tenant_id: str,
+        position_assignment_id: str,
+        expected_version: int,
+        status: str,
+    ) -> dict[str, Any]:
+        return self._transition_record(
+            table=EOS_POSITION_ASSIGNMENT_TABLE,
+            id_column="position_assignment_id",
+            tenant_id=tenant_id,
+            record_id=position_assignment_id,
+            expected_version=expected_version,
+            status=status,
+            not_found_code="EOS_POSITION_ASSIGNMENT_NOT_FOUND",
+        )
+
+    def _transition_record(
+        self,
+        *,
+        table: Table,
+        id_column: str,
+        tenant_id: str,
+        record_id: str,
+        expected_version: int,
+        status: str,
+        not_found_code: str,
+    ) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        item_id = _uuid(id_column, record_id)
+        expected = _version(expected_version)
+        next_status = _choice("status", status, EOS_ORGANIZATION_STATUSES)
+        with self._transaction() as transaction:
+            current = transaction.db.execute(
+                select(table).where(
+                    table.c.tenant_id == tenant,
+                    table.c[id_column] == item_id,
+                )
+            ).mappings().one_or_none()
+            if current is None:
+                raise EosOrganizationError(
+                    not_found_code,
+                    "Organization assignment was not found in tenant scope",
+                    status_code=404,
+                )
+            if int(current["version"]) != expected:
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_VERSION_CONFLICT",
+                    "Organization assignment revision is stale",
+                    status_code=409,
+                )
+            transaction.db.execute(
+                table.update()
+                .where(
+                    table.c.tenant_id == tenant,
+                    table.c[id_column] == item_id,
+                    table.c.version == expected,
+                )
+                .values(
+                    status=next_status,
+                    version=expected + 1,
+                    updated_at=datetime.now(UTC),
+                )
+            )
+            updated = transaction.db.execute(
+                select(table).where(
+                    table.c.tenant_id == tenant,
+                    table.c[id_column] == item_id,
+                )
+            ).mappings().one()
+        return _wire(updated)
 
     def effective_assignment(
         self,
@@ -406,6 +704,30 @@ def _assignment_record(value: PositionAssignmentInput) -> dict[str, Any]:
     }
 
 
+def _membership_record(value: OrganizationMembershipInput) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    start, end = _period(value.effective_from, value.effective_until)
+    ref_type, principal_id = _principal_ref(value.principal_ref)
+    return {
+        "tenant_id": _scoped_id("tenant_id", value.tenant_id),
+        "org_membership_id": _uuid(
+            "org_membership_id", value.org_membership_id
+        ),
+        "org_unit_id": _uuid("org_unit_id", value.org_unit_id),
+        "principal_ref_type": ref_type,
+        "principal_id": principal_id,
+        "membership_kind": _choice(
+            "membership_kind", value.membership_kind, EOS_ORG_MEMBERSHIP_KINDS
+        ),
+        "status": _choice("status", value.status, EOS_ORGANIZATION_STATUSES),
+        "effective_from": start,
+        "effective_until": end,
+        "version": _version(value.version),
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
 def _require_reference(
     session: Session,
     table: Table,
@@ -427,6 +749,97 @@ def _require_reference(
             "Referenced organization record was not found in tenant scope",
             status_code=422,
         )
+
+
+def _require_active_reference(
+    session: Session,
+    table: Table,
+    *,
+    tenant_id: str,
+    id_column: str,
+    reference_id: str,
+    error_code: str,
+) -> None:
+    found = session.execute(
+        select(table.c[id_column]).where(
+            table.c.tenant_id == tenant_id,
+            table.c[id_column] == reference_id,
+            table.c.status == "ACTIVE",
+        )
+    ).scalar_one_or_none()
+    if found is None:
+        raise EosOrganizationError(
+            error_code,
+            "Referenced active organization record was not found in tenant scope",
+            status_code=422,
+        )
+
+
+def _require_acyclic_parent(
+    session: Session, tenant_id: str, org_unit_id: str, parent_org_unit_id: str
+) -> None:
+    if org_unit_id == parent_org_unit_id:
+        raise _invalid("parent_org_unit_id", "must not reference itself")
+    visited = {org_unit_id}
+    candidate: str | None = parent_org_unit_id
+    while candidate is not None:
+        if candidate in visited:
+            raise _invalid("parent_org_unit_id", "would create an organization cycle")
+        visited.add(candidate)
+        candidate = session.execute(
+            select(EOS_ORG_UNIT_TABLE.c.parent_org_unit_id).where(
+                EOS_ORG_UNIT_TABLE.c.tenant_id == tenant_id,
+                EOS_ORG_UNIT_TABLE.c.org_unit_id == candidate,
+            )
+        ).scalar_one_or_none()
+
+
+def _require_unit_can_deactivate(
+    session: Session, tenant_id: str, org_unit_id: str
+) -> None:
+    active_child = session.execute(
+        select(EOS_ORG_UNIT_TABLE.c.org_unit_id)
+        .where(
+            EOS_ORG_UNIT_TABLE.c.tenant_id == tenant_id,
+            EOS_ORG_UNIT_TABLE.c.parent_org_unit_id == org_unit_id,
+            EOS_ORG_UNIT_TABLE.c.status == "ACTIVE",
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    active_membership = session.execute(
+        select(EOS_ORG_MEMBERSHIP_TABLE.c.org_membership_id)
+        .where(
+            EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant_id,
+            EOS_ORG_MEMBERSHIP_TABLE.c.org_unit_id == org_unit_id,
+            EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    active_position = session.execute(
+        select(EOS_POSITION_TABLE.c.position_id)
+        .where(
+            EOS_POSITION_TABLE.c.tenant_id == tenant_id,
+            EOS_POSITION_TABLE.c.org_unit_id == org_unit_id,
+            EOS_POSITION_TABLE.c.status == "ACTIVE",
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    if any((active_child, active_membership, active_position)):
+        raise EosOrganizationError(
+            "EOS_ORG_UNIT_NOT_EMPTY",
+            "Active children, memberships, or positions must be closed first",
+            status_code=409,
+        )
+
+
+def _wire(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    if isinstance(value, dict):
+        return {key: _wire(item) for key, item in value.items()}
+    if hasattr(value, "items"):
+        return {key: _wire(item) for key, item in value.items()}
+    return value
 
 
 def _principal_ref(value: object) -> tuple[str, str]:

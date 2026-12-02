@@ -2433,6 +2433,133 @@ paths:
           description: Tenant, Voucher, or requester identity is invalid.
         "503":
           description: OA authorization or EOS query persistence is unavailable.
+  /internal/v1/admin/tenants/{tenant_id}/organization:
+    get:
+      operationId: getTenantOrganizationAdministrationSnapshot
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "Tenant-scoped organization tree, memberships, positions, and leadership assignments."}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: "AE caller, Tenant binding, or organization read authority is denied."}
+        "503": {description: EOS organization persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/units:
+    post:
+      operationId: createTenantOrganizationUnit
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Organization unit created.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Organization code or identity conflicts.}
+        "422": {description: Organization hierarchy input is invalid.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/units/{org_unit_id}:
+    patch:
+      operationId: reviseTenantOrganizationUnit
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: org_unit_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Organization unit revision applied.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: "Revision is stale, cyclic, or the unit is not empty."}
+        "422": {description: Organization revision is invalid.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/positions:
+    post:
+      operationId: createTenantOrganizationPosition
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Leadership position created for an active organization unit.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Position already exists.}
+        "422": {description: Position input is invalid.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/memberships:
+    post:
+      operationId: assignTenantOrganizationMembership
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Effective primary or secondary user membership assigned.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Active membership conflicts with existing state.}
+        "422": {description: Membership input is invalid.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/memberships/{org_membership_id}/lifecycle:
+    patch:
+      operationId: transitionTenantOrganizationMembership
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: org_membership_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Membership lifecycle transitioned without physical deletion.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Membership revision is stale.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/position-assignments:
+    post:
+      operationId: assignTenantOrganizationPosition
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Effective OA user assignment created for a leadership position.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Leadership position already has an active assignee.}
+  /internal/v1/admin/tenants/{tenant_id}/organization/position-assignments/{position_assignment_id}/lifecycle:
+    patch:
+      operationId: transitionTenantOrganizationPositionAssignment
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: position_assignment_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Leadership assignment lifecycle transitioned without physical deletion.}
+        "403": {description: Tenant organization administration is denied.}
+        "409": {description: Leadership assignment revision is stale.}
   /internal/v1/organization/approver-resolutions:
     post:
       operationId: resolveEosApprover

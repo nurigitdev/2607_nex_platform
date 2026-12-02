@@ -16,6 +16,8 @@ const CAPABILITIES = {
     tenant_identity_admin: true,
     tenant_authorization_admin: true,
     tenant_authorization_read: true,
+    tenant_organization_read: true,
+    tenant_organization_admin: true,
     tenant_audit_read: true,
     tenant_observe: true,
   },
@@ -31,6 +33,8 @@ describe("administration client", () => {
       tenantIdentityAdmin: true,
       tenantAuthorizationAdmin: true,
       tenantAuthorizationRead: true,
+      tenantOrganizationRead: true,
+      tenantOrganizationAdmin: true,
       tenantAuditRead: true,
       tenantObserve: true,
     });
@@ -46,10 +50,12 @@ describe("administration client", () => {
     await client.getCapabilities();
     await client.createUser("VO00", { command_id: "one" });
     await client.transitionUser("VO00", "EMP 1", { command_id: "two" });
+    await client.getOrganization("VO00");
 
     expect(fetchImpl.mock.calls[0][0]).toBe("/ae-api/api/v1/administration/capabilities");
     expect(fetchImpl.mock.calls[1][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users");
     expect(fetchImpl.mock.calls[2][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users/EMP%201/lifecycle");
+    expect(fetchImpl.mock.calls[3][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/organization");
     expect(fetchImpl.mock.calls[0][1]).toMatchObject({ credentials: "include" });
   });
 

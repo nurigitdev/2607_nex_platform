@@ -19,4 +19,5 @@
 .success { border-color: var(--nex-success-solid); }
 .error { border-color: var(--nex-danger-solid); color: var(--nex-danger-fg); }
 .privacy { font: var(--nex-text-label); }
+.orgName { display: inline-block; }
 @media (max-width: 760px) { .columns, .revisions, .authorities, .metrics { grid-template-columns: 1fr; } .headingRow { align-items: stretch; flex-direction: column; } }

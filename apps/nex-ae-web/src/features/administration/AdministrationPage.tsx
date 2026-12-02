@@ -85,6 +85,7 @@ export function TenantAdministrationPage({ client }: { readonly client: Administ
   const [authorization, setAuthorization] = useState<Record<string, unknown> | null>(null);
   const [accessEvents, setAccessEvents] = useState<readonly Record<string, unknown>[]>([]);
   const [observability, setObservability] = useState<Record<string, unknown> | null>(null);
+  const [organization, setOrganization] = useState<Record<string, unknown> | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,17 +95,18 @@ export function TenantAdministrationPage({ client }: { readonly client: Administ
     try {
       const next = await client.getCapabilities();
       setCapabilities(next);
-      const [auth, events, status] = await Promise.all([
+      const [auth, events, status, org] = await Promise.all([
         next.tenantAuthorizationRead ? client.getAuthorization(next.tenantId) : Promise.resolve(null),
         next.tenantAuditRead ? client.getAccessEvents(next.tenantId) : Promise.resolve([]),
         next.tenantObserve ? client.getObservability(next.tenantId) : Promise.resolve(null),
+        next.tenantOrganizationRead ? client.getOrganization(next.tenantId) : Promise.resolve(null),
       ]);
-      setAuthorization(auth); setAccessEvents(events); setObservability(status);
+      setAuthorization(auth); setAccessEvents(events); setObservability(status); setOrganization(org);
     } catch (cause) { setError(errorMessage(cause)); }
   }
   useEffect(() => { void refresh(); }, [client]);
   if (!client || !capabilities) return <AdministrationLoading error={error} />;
-  const visible = capabilities.tenantIdentityAdmin || capabilities.tenantAuthorizationAdmin || capabilities.tenantAuthorizationRead || capabilities.tenantAuditRead || capabilities.tenantObserve;
+  const visible = capabilities.tenantIdentityAdmin || capabilities.tenantAuthorizationAdmin || capabilities.tenantAuthorizationRead || capabilities.tenantOrganizationRead || capabilities.tenantAuditRead || capabilities.tenantObserve;
   if (!visible) return <AdministrationDenied />;
 
   const action = async (operation: () => Promise<unknown>, success: string) => {
@@ -114,6 +116,7 @@ export function TenantAdministrationPage({ client }: { readonly client: Administ
   const items = [
     capabilities.tenantIdentityAdmin ? { id: "accounts", label: "사용자 계정", content: <AccountAdministration tenantId={capabilities.tenantId} client={client} onAction={action} /> } : null,
     capabilities.tenantAuthorizationRead || capabilities.tenantAuthorizationAdmin ? { id: "permissions", label: "Role과 Group", content: <AuthorizationAdministration tenantId={capabilities.tenantId} client={client} capabilities={capabilities} snapshot={authorization} onAction={action} /> } : null,
+    capabilities.tenantOrganizationRead ? { id: "organization", label: "조직도", content: <OrganizationAdministration tenantId={capabilities.tenantId} client={client} canAdmin={capabilities.tenantOrganizationAdmin} snapshot={organization} onAction={action} /> } : null,
     capabilities.tenantAuditRead ? { id: "access", label: "접속 이력", count: accessEvents.length, content: <AccessHistory events={accessEvents} /> } : null,
     capabilities.tenantObserve ? { id: "status", label: "서비스 상태", content: <TenantServiceStatus projection={observability} /> } : null,
   ].filter((item): item is NonNullable<typeof item> => item !== null);
@@ -165,6 +168,57 @@ function AuthorizationAdministration({ tenantId, client, capabilities, snapshot,
   </div>;
 }
 
+function OrganizationAdministration({ tenantId, client, canAdmin, snapshot, onAction }: { readonly tenantId: string; readonly client: AdministrationClientPort; readonly canAdmin: boolean; readonly snapshot: Record<string, unknown> | null; readonly onAction: (operation: () => Promise<unknown>, success: string) => Promise<void> }) {
+  const units = orderedUnits(records(snapshot?.org_units));
+  const positions = records(snapshot?.positions);
+  const memberships = records(snapshot?.memberships);
+  const assignments = records(snapshot?.position_assignments);
+  const unitById = new Map(units.map(unit => [value(unit.org_unit_id), unit]));
+  const positionById = new Map(positions.map(position => [value(position.position_id), position]));
+  const activeUnits = units.filter(unit => value(unit.status) === "ACTIVE");
+  const activePositions = positions.filter(position => value(position.status) === "ACTIVE");
+
+  async function createUnit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const values = new FormData(event.currentTarget);
+    await onAction(() => client.createOrgUnit(tenantId, { org_unit_id: crypto.randomUUID(), org_unit_code: text(values, "org_unit_code"), name: text(values, "name"), org_unit_type: text(values, "org_unit_type"), parent_org_unit_id: text(values, "parent_org_unit_id") || null, effective_from: new Date().toISOString() }), "조직 단위를 추가했습니다.");
+  }
+  async function createMembership(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const values = new FormData(event.currentTarget);
+    await onAction(() => client.assignOrganizationMembership(tenantId, { org_membership_id: crypto.randomUUID(), org_unit_id: text(values, "org_unit_id"), principal_ref: { type: "oa.user", id: text(values, "principal_id") }, membership_kind: text(values, "membership_kind"), effective_from: new Date().toISOString() }), "사용자 소속을 배치했습니다.");
+  }
+  async function createPosition(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const values = new FormData(event.currentTarget);
+    await onAction(() => client.createPosition(tenantId, { position_id: crypto.randomUUID(), org_unit_id: text(values, "org_unit_id"), position_type: text(values, "position_type") }), "조직 리더 직책을 추가했습니다.");
+  }
+  async function assignPosition(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const values = new FormData(event.currentTarget);
+    await onAction(() => client.assignPosition(tenantId, { position_assignment_id: crypto.randomUUID(), position_id: text(values, "position_id"), principal_ref: { type: "oa.user", id: text(values, "principal_id") }, effective_from: new Date().toISOString() }), "리더 직책 담당자를 배치했습니다.");
+  }
+
+  if (!snapshot) return <EmptyState title="조직 정보를 불러올 수 없습니다" description="EOS 조직 저장소 상태를 확인한 후 새로고침해 주세요." />;
+  return <div className={styles.stack}>
+    <section className={styles.panel}>
+      <h2>조직도</h2>
+      {units.length === 0 ? <EmptyState title="등록된 조직이 없습니다" description="회사 조직부터 추가해 주세요." /> : <DataTable caption="Tenant 조직도" rows={units} rowKey={row => value(row.org_unit_id)} columns={[
+        { key: "code", header: "조직 코드", cell: row => value(row.org_unit_code) },
+        { key: "name", header: "조직", cell: row => <span className={styles.orgName} style={{ paddingInlineStart: `${unitDepth(row, unitById) * 20}px` }}>{value(row.name)}</span> },
+        { key: "type", header: "유형", cell: row => organizationTypeLabel(value(row.org_unit_type)) },
+        { key: "status", header: "상태", cell: row => <StatusPill tone={value(row.status) === "ACTIVE" ? "success" : "neutral"}>{value(row.status) === "ACTIVE" ? "활성" : "비활성"}</StatusPill> },
+      ]} />}
+    </section>
+    <div className={styles.columns}>
+      <section className={styles.panel}><h2>사용자 소속</h2><DataTable caption="조직 소속" rows={memberships} rowKey={row => value(row.org_membership_id)} columns={[{ key: "user", header: "계정", cell: row => value(row.principal_id) }, { key: "unit", header: "조직", cell: row => value(unitById.get(value(row.org_unit_id))?.name) }, { key: "kind", header: "구분", cell: row => value(row.membership_kind) === "PRIMARY" ? "주 소속" : "겸직" }, { key: "status", header: "상태", cell: row => value(row.status) === "ACTIVE" ? "활성" : "비활성" }]} /></section>
+      <section className={styles.panel}><h2>리더 직책</h2><DataTable caption="리더 직책 담당자" rows={assignments} rowKey={row => value(row.position_assignment_id)} columns={[{ key: "position", header: "직책", cell: row => positionLabel(value(positionById.get(value(row.position_id))?.position_type)) }, { key: "unit", header: "조직", cell: row => value(unitById.get(value(positionById.get(value(row.position_id))?.org_unit_id))?.name) }, { key: "user", header: "계정", cell: row => value(row.principal_id) }, { key: "status", header: "상태", cell: row => value(row.status) === "ACTIVE" ? "활성" : "비활성" }]} /></section>
+    </div>
+    {canAdmin ? <div className={styles.columns}>
+      <form className={styles.panel} onSubmit={event => void createUnit(event)}><h2>조직 추가</h2><Input name="org_unit_code" label="조직 코드" required /><Input name="name" label="조직 이름" required /><Select name="org_unit_type" label="조직 유형" defaultValue="TEAM" required><option value="COMPANY">회사</option><option value="GROUP">그룹</option><option value="TEAM">팀</option><option value="PART">파트</option></Select><Select name="parent_org_unit_id" label="상위 조직" defaultValue=""><option value="">상위 조직 없음</option>{activeUnits.map(unit => <option key={value(unit.org_unit_id)} value={value(unit.org_unit_id)}>{value(unit.org_unit_code)} · {value(unit.name)}</option>)}</Select><Button type="submit">조직 추가</Button></form>
+      <form className={styles.panel} onSubmit={event => void createMembership(event)}><h2>사용자 소속 배치</h2><Input name="principal_id" label="사용자 계정" required /><Select name="org_unit_id" label="소속 조직" required defaultValue=""><option value="" disabled>조직 선택</option>{activeUnits.map(unit => <option key={value(unit.org_unit_id)} value={value(unit.org_unit_id)}>{value(unit.org_unit_code)} · {value(unit.name)}</option>)}</Select><Select name="membership_kind" label="소속 구분" defaultValue="PRIMARY" required><option value="PRIMARY">주 소속</option><option value="SECONDARY">겸직</option></Select><Button type="submit">소속 배치</Button></form>
+      <form className={styles.panel} onSubmit={event => void createPosition(event)}><h2>리더 직책 추가</h2><Select name="org_unit_id" label="대상 조직" required defaultValue=""><option value="" disabled>조직 선택</option>{activeUnits.map(unit => <option key={value(unit.org_unit_id)} value={value(unit.org_unit_id)}>{value(unit.org_unit_code)} · {value(unit.name)}</option>)}</Select><Select name="position_type" label="직책" defaultValue="TEAM_LEAD" required><option value="PART_LEAD">파트장</option><option value="TEAM_LEAD">팀장</option><option value="GROUP_LEAD">그룹장</option><option value="CEO">대표이사</option><option value="CHAIRMAN">회장</option></Select><Button type="submit">직책 추가</Button></form>
+      <form className={styles.panel} onSubmit={event => void assignPosition(event)}><h2>리더 담당자 배치</h2><Select name="position_id" label="리더 직책" required defaultValue=""><option value="" disabled>직책 선택</option>{activePositions.map(position => { const unit = unitById.get(value(position.org_unit_id)); return <option key={value(position.position_id)} value={value(position.position_id)}>{value(unit?.name)} · {positionLabel(value(position.position_type))}</option>; })}</Select><Input name="principal_id" label="사용자 계정" required /><Button type="submit">담당자 배치</Button></form>
+    </div> : <p className={styles.privacy}>조직 조회 권한만 있습니다. 변경은 Tenant 조직 관리자에게 요청하세요.</p>}
+  </div>;
+}
+
 function AccessHistory({ events }: { readonly events: readonly Record<string, unknown>[] }) {
   if (events.length === 0) return <EmptyState title="접속 이력이 없습니다" description="로그인, 로그아웃, 만료 및 관리자 강제종료 이력이 표시됩니다." />;
   return <section className={styles.panel}><h2>최근 접속 이력</h2><DataTable caption="접속 이력" rows={events} rowKey={row => String(row.event_id ?? `${accessAccount(row)}:${value(row.occurred_at ?? row.created_at)}:${value(row.event_type)}`)} columns={[{ key: "time", header: "시간", cell: row => formatAuditDateTime(row.occurred_at ?? row.created_at) }, { key: "account", header: "계정", cell: accessAccount }, { key: "name", header: "이름", cell: row => value(object(row.subject_identity).display_name) }, { key: "event", header: "이벤트", cell: row => value(row.event_type) }, { key: "outcome", header: "결과", cell: row => value(row.outcome) }]} /></section>;
@@ -187,6 +241,10 @@ async function runAction(operation: () => Promise<unknown>, success: string, mes
 function text(values: FormData, name: string) { return String(values.get(name) ?? "").trim(); }
 function number(values: FormData, name: string) { return Number(text(values, name)); }
 function records(value: unknown): readonly Record<string, unknown>[] { return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : []; }
+function orderedUnits(units: readonly Record<string, unknown>[]) { const byParent = new Map<string, Record<string, unknown>[]>(); for (const unit of units) { const parent = value(unit.parent_org_unit_id); const key = parent === "-" ? "" : parent; byParent.set(key, [...(byParent.get(key) ?? []), unit]); } for (const children of byParent.values()) children.sort((left, right) => value(left.org_unit_code).localeCompare(value(right.org_unit_code))); const result: Record<string, unknown>[] = []; const visit = (parent: string) => { for (const unit of byParent.get(parent) ?? []) { result.push(unit); visit(value(unit.org_unit_id)); } }; visit(""); return result.length === units.length ? result : [...units]; }
+function unitDepth(unit: Record<string, unknown>, byId: ReadonlyMap<string, Record<string, unknown>>) { let depth = 0; let parent = value(unit.parent_org_unit_id); const visited = new Set<string>(); while (parent !== "-" && byId.has(parent) && !visited.has(parent)) { visited.add(parent); depth += 1; parent = value(byId.get(parent)?.parent_org_unit_id); } return depth; }
+function organizationTypeLabel(type: string) { return ({ COMPANY: "회사", GROUP: "그룹", TEAM: "팀", PART: "파트" } as Record<string, string>)[type] ?? type; }
+function positionLabel(type: string) { return ({ PART_LEAD: "파트장", TEAM_LEAD: "팀장", GROUP_LEAD: "그룹장", CEO: "대표이사", CHAIRMAN: "회장" } as Record<string, string>)[type] ?? type; }
 function object(value: unknown): Record<string, unknown> { return Boolean(value) && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function value(item: unknown) { return typeof item === "string" || typeof item === "number" ? String(item) : "-"; }
 function errorMessage(cause: unknown) { return cause instanceof Error ? cause.message : "관리 요청을 처리하지 못했습니다."; }

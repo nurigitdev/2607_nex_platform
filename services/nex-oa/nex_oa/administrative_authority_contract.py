@@ -8,7 +8,7 @@ from typing import Any
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
-ADMINISTRATIVE_AUTHORITY_CONTRACT_VERSION = "oa_administrative_authority.v1"
+ADMINISTRATIVE_AUTHORITY_CONTRACT_VERSION = "oa_administrative_authority.v1.1"
 ADMINISTRATIVE_DOMAINS = frozenset({"PLATFORM", "TENANT", "NONE"})
 AUTHORITY_KINDS = frozenset({"OBSERVE", "CONTROL", "ADMIN"})
 STORAGE_ACTIONS = frozenset({"REUSE", "ALTER", "ADD"})
@@ -19,6 +19,7 @@ KNOWN_SERVICES = frozenset(
         "nex-ae-api",
         "nex-cx",
         "nex-mo",
+        "nex-eos",
     }
 )
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,95}$")
@@ -156,6 +157,20 @@ ADMINISTRATIVE_SCOPES = (
         ("PLATFORM_ADMIN", "TENANT_ADMIN"),
     ),
     AdministrativeScope(
+        "tenant:organization:read",
+        "TENANT",
+        "OBSERVE",
+        True,
+        ("PLATFORM_ADMIN", "TENANT_ADMIN"),
+    ),
+    AdministrativeScope(
+        "tenant:organization:admin",
+        "TENANT",
+        "ADMIN",
+        True,
+        ("PLATFORM_ADMIN", "TENANT_ADMIN"),
+    ),
+    AdministrativeScope(
         "tenant:audit:read",
         "TENANT",
         "OBSERVE",
@@ -201,12 +216,15 @@ ADMINISTRATIVE_ACTORS = (
             "tenant:identity:admin",
             "tenant:authorization:read",
             "tenant:authorization:admin",
+            "tenant:organization:read",
+            "tenant:organization:admin",
             "tenant:audit:read",
             "tenant:operations:observe",
         ),
         (
             "tenant:identity:read",
             "tenant:authorization:read",
+            "tenant:organization:read",
             "tenant:audit:read",
             "tenant:operations:observe",
         ),
@@ -251,6 +269,20 @@ ADMINISTRATIVE_ROUTE_CLASSES = (
         "nex-oa",
         "ADMIN",
         "tenant:authorization:admin",
+        True,
+    ),
+    AdministrativeRouteClass(
+        "TENANT_ORGANIZATION_OBSERVE",
+        "nex-eos",
+        "OBSERVE",
+        "tenant:organization:read",
+        True,
+    ),
+    AdministrativeRouteClass(
+        "TENANT_ORGANIZATION_ADMIN",
+        "nex-eos",
+        "ADMIN",
+        "tenant:organization:admin",
         True,
     ),
     AdministrativeRouteClass(
