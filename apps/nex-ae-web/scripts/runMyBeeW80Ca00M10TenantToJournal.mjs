@@ -1,0 +1,500 @@
+#!/usr/bin/env node
+import { chmod, mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { chromium } from "@playwright/test";
+
+import {
+  login,
+  readResult
+} from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
+import {
+  runProtectedMatrix
+} from "./runMyBeeW80Ca00G7ProtectedMatrix.mjs";
+
+const PHASES = new Set([
+  "platform",
+  "tenant-users",
+  "organization",
+  "journal",
+  "post-restart"
+]);
+
+function required(name) {
+  const value = String(process.env[name] ?? "").trim();
+  if (!value) throw new Error(`MissingEnvironment:${name}`);
+  return value;
+}
+
+function jsonValue(name) {
+  try {
+    return JSON.parse(required(name));
+  } catch {
+    throw new Error(`InvalidEnvironment:${name}`);
+  }
+}
+
+async function capture(page, name) {
+  const target = resolve(required("NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR"), name);
+  await page.screenshot({ path: target, fullPage: true });
+  await chmod(target, 0o600);
+  return target;
+}
+
+async function fetchJson(page, path, options = {}) {
+  return page.evaluate(async ({ requestPath, requestOptions }) => {
+    const response = await fetch(requestPath, {
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(requestOptions.headers ?? {})
+      },
+      ...requestOptions
+    });
+    let body = {};
+    try { body = await response.json(); } catch { body = {}; }
+    return { status: response.status, body };
+  }, { requestPath: path, requestOptions: options });
+}
+
+async function authenticatedPage(browser, employeeId, password) {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1440, height: 1050 }
+  });
+  const page = await context.newPage();
+  await page.goto(required("NEX_MYBEE_W80_CA00M10_WEB_URL"), {
+    waitUntil: "domcontentloaded",
+    timeout: 60_000
+  });
+  await login(page, {
+    tenantId: required("NEX_MYBEE_W80_CA00M10_TENANT_ID"),
+    employeeId,
+    password,
+    timeout: 60_000
+  });
+  return { context, page };
+}
+
+async function openAdministration(page, linkName, headingName) {
+  await page.getByRole("button", { name: "관리" }).click();
+  await page.getByRole("link", { name: linkName }).click();
+  await page.getByRole("heading", { name: headingName }).waitFor();
+}
+
+async function platformPhase(browser) {
+  const screenshots = [];
+  const { context, page } = await authenticatedPage(
+    browser,
+    required("NEX_MYBEE_W80_CA00M10_PLATFORM_EMPLOYEE_ID"),
+    required("NEX_MYBEE_W80_CA00M10_PLATFORM_PASSWORD")
+  );
+  try {
+    await openAdministration(page, "Platform 관리", "Platform 관리");
+    const tenantId = required("NEX_MYBEE_W80_CA00M10_TENANT_ID");
+    const tenantAdmin = required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID");
+    await page.getByLabel("Tenant ID").first().fill(tenantId);
+    await page.getByLabel("Tenant 이름").fill("W80 CA00M10 Installed Tenant");
+    await page.getByLabel("최초 관리자 사번").fill(tenantAdmin);
+    await page.getByLabel("최초 관리자 이름").fill("M10 Tenant Administrator");
+    await page.getByLabel("최초 관리자 Credential Bootstrap Ref")
+      .fill(`oa.invitation:${tenantId}:${tenantAdmin}`);
+    const responsePromise = page.waitForResponse(response =>
+      response.url().includes("/api/v1/administration/platform/tenants") &&
+      response.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Tenant 생성" }).click();
+    const response = await responsePromise;
+    await page.getByRole("status")
+      .filter({ hasText: "Tenant와 최초 관리자를 생성했습니다." }).waitFor();
+    const requestBody = response.request().postDataJSON();
+    const replay = await fetchJson(
+      page,
+      "/ae-api/api/v1/administration/platform/tenants",
+      { method: "POST", body: JSON.stringify(requestBody) }
+    );
+    screenshots.push(await capture(page, "01-platform-tenant-created.png"));
+    return {
+      status: "PASS",
+      creation_status: response.status(),
+      replay_status: replay.status,
+      replay_same_tenant: replay.body?.tenant?.tenant_id === tenantId,
+      screenshots
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function tenantUsersPhase(browser) {
+  const tenantId = required("NEX_MYBEE_W80_CA00M10_TENANT_ID");
+  const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
+  if (!Array.isArray(users) || users.length !== 4) {
+    throw new Error("TenantUserSetInvalid");
+  }
+  const { context, page } = await authenticatedPage(
+    browser,
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_PASSWORD")
+  );
+  try {
+    await openAdministration(page, "Tenant 관리", "Tenant 관리");
+    const created = [];
+    for (const user of users) {
+      const response = await fetchJson(
+        page,
+        `/ae-api/api/v1/administration/tenants/${encodeURIComponent(tenantId)}/users`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            command_id: crypto.randomUUID(),
+            subject_id: user.subject_id,
+            display_name: user.display_name,
+            credential_bootstrap_ref: `oa.invitation:${tenantId}:${user.employee_id}`,
+            authority_profile: user.authority_profile,
+            metadata: { employee_id: user.employee_id }
+          })
+        }
+      );
+      if (![200, 201].includes(response.status)) {
+        throw new Error(`TenantUserCreateStatus${response.status}`);
+      }
+      created.push({ subject_id: user.subject_id, status: response.status });
+    }
+
+    const roleId = "installed-tenant-auditor";
+    const groupId = "installed-approval-participants";
+    const role = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/roles/${roleId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          display_name: "Installed Tenant Auditor",
+          status: "ACTIVE",
+          scopes: ["tenant:audit:read"],
+          metadata: {}
+        })
+      }
+    );
+    const group = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          display_name: "Installed Approval Participants",
+          status: "ACTIVE",
+          metadata: {}
+        })
+      }
+    );
+    if (role.status !== 200 || group.status !== 200) {
+      throw new Error("TenantRoleGroupCreateFailed");
+    }
+    for (const user of users.slice(1)) {
+      const member = await fetchJson(
+        page,
+        `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}/members/${encodeURIComponent(user.subject_id)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            command_id: crypto.randomUUID(),
+            status: "ACTIVE",
+            expected_revision: 0
+          })
+        }
+      );
+      if (member.status !== 200) throw new Error("TenantGroupMemberFailed");
+    }
+    const groupRole = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}/roles/${roleId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          status: "ACTIVE",
+          expected_revision: 0
+        })
+      }
+    );
+    if (groupRole.status !== 200) throw new Error("TenantGroupRoleFailed");
+
+    const authority = {};
+    for (const user of users) {
+      const response = await fetchJson(
+        page,
+        `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/subjects/${encodeURIComponent(user.subject_id)}/effective-authorization`
+      );
+      if (response.status !== 200 || !Array.isArray(response.body?.scopes)) {
+        throw new Error("EffectiveAuthorizationUnavailable");
+      }
+      authority[user.authority_profile + ":" + user.subject_id] = response.body.scopes;
+    }
+    const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
+    const business = users.filter(item => item.authority_profile === "BUSINESS_APPROVER");
+    const accounting = users.find(item => item.authority_profile === "ACCOUNTING_APPROVER");
+    const requesterScopes = authority[`ORDINARY_USER:${requester?.subject_id}`] ?? [];
+    const businessScopes = business.map(item => authority[`BUSINESS_APPROVER:${item.subject_id}`] ?? []);
+    const accountingScopes = authority[`ACCOUNTING_APPROVER:${accounting?.subject_id}`] ?? [];
+    const sod = {
+      distinct_principals: new Set(users.map(item => item.subject_id)).size === 4,
+      requester_cannot_decide: !requesterScopes.includes("approval:decide"),
+      business_can_decide: business.length === 2 && businessScopes.every(scopes => scopes.includes("approval:decide")),
+      business_cannot_post: businessScopes.every(scopes => !scopes.includes("finance:journal:approve")),
+      accounting_can_post: accountingScopes.includes("finance:journal:approve")
+    };
+    if (!Object.values(sod).every(Boolean)) throw new Error("TenantSoDAdmissionFailed");
+    await page.getByRole("tab", { name: "Role과 Group" }).click();
+    await page.getByText(roleId, { exact: true }).waitFor();
+    await page.getByText(groupId, { exact: true }).waitFor();
+    const screenshot = await capture(page, "02-users-role-group-sod.png");
+    const crossTenant = await fetchJson(
+      page,
+      "/ae-api/api/v1/administration/tenants/OTHER/authorization"
+    );
+    return {
+      status: "PASS",
+      created,
+      role_status: role.status,
+      group_status: group.status,
+      group_role_status: groupRole.status,
+      sod,
+      cross_tenant_status: crossTenant.status,
+      screenshots: [screenshot]
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function organizationPhase(browser) {
+  const tenantId = required("NEX_MYBEE_W80_CA00M10_TENANT_ID");
+  const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
+  const { context, page } = await authenticatedPage(
+    browser,
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_PASSWORD")
+  );
+  try {
+    const base = `/ae-api/api/v1/administration/tenants/${tenantId}/organization`;
+    const initial = await fetchJson(page, base);
+    if (initial.status !== 200) throw new Error("OrganizationSnapshotUnavailable");
+    const units = Array.isArray(initial.body?.org_units) ? initial.body.org_units : [];
+    const businessUnit = units.find(item => item.org_unit_code === "M1-BUSINESS");
+    const financeUnit = units.find(item => item.org_unit_code === "M1-FINANCE");
+    if (!businessUnit || !financeUnit) throw new Error("OrganizationSeedUnitsMissing");
+
+    for (const user of users) {
+      const target = user.authority_profile === "ACCOUNTING_APPROVER"
+        ? financeUnit : businessUnit;
+      const membership = await fetchJson(page, `${base}/memberships`, {
+        method: "POST",
+        body: JSON.stringify({
+          org_membership_id: crypto.randomUUID(),
+          org_unit_id: target.org_unit_id,
+          principal_ref: { type: "oa.user", id: user.subject_id },
+          membership_kind: "PRIMARY",
+          effective_from: new Date().toISOString()
+        })
+      });
+      if (membership.status !== 201) throw new Error("OrganizationMembershipFailed");
+    }
+
+    const secondBusiness = users.filter(item => item.authority_profile === "BUSINESS_APPROVER")[1];
+    const positionId = crypto.randomUUID();
+    const position = await fetchJson(page, `${base}/positions`, {
+      method: "POST",
+      body: JSON.stringify({
+        position_id: positionId,
+        position_type: "CEO",
+        org_unit_id: businessUnit.org_unit_id
+      })
+    });
+    const assignment = await fetchJson(page, `${base}/position-assignments`, {
+      method: "POST",
+      body: JSON.stringify({
+        position_assignment_id: crypto.randomUUID(),
+        position_id: positionId,
+        principal_ref: { type: "oa.user", id: secondBusiness.subject_id },
+        effective_from: new Date().toISOString()
+      })
+    });
+    if (position.status !== 201 || assignment.status !== 201) {
+      throw new Error("OrganizationLeadershipAssignmentFailed");
+    }
+
+    await openAdministration(page, "Tenant 관리", "Tenant 관리");
+    await page.getByRole("tab", { name: "조직도" }).click();
+    await page.getByRole("table", { name: "Tenant 조직도" }).waitFor();
+    await page.getByText(secondBusiness.subject_id, { exact: true }).waitFor();
+    const screenshot = await capture(page, "03-organization-and-leadership.png");
+    const finalSnapshot = await fetchJson(page, base);
+    return {
+      status: "PASS",
+      membership_count: finalSnapshot.body?.memberships?.length ?? 0,
+      position_assignment_count: finalSnapshot.body?.position_assignments?.length ?? 0,
+      leadership_principal: secondBusiness.subject_id,
+      screenshots: [screenshot]
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+export function singleJourneyChecks(results) {
+  const result = results[0] ?? {};
+  const finalPair = (result.accounting_documents ?? []).slice(-2);
+  return {
+    exactly_one_journey: results.length === 1,
+    two_distinct_business_stages: result.business_stage_count === 2 &&
+      result.business_decisions?.length === 2,
+    approved_envelope_materialized: result.approved_envelope_present === true,
+    voucher_materialized: result.voucher_created === true,
+    immutable_journal_completed: result.terminal_status === "SUCCEEDED",
+    all_replays_idempotent: result.decision_replay_statuses?.every(status => status === 200) === true,
+    accounting_lineage_visible: finalPair.length === 2 &&
+      finalPair.map(item => item.approval_domain).join(",") === "BUSINESS_FORMAL,NSL_WRITE" &&
+      new Set(finalPair.map(item => item.document_identity)).size === 1,
+    screen_evidence_present: result.screen_capture_count > 0
+  };
+}
+
+async function journalPhase() {
+  const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
+  const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
+  const business = users.filter(item => item.authority_profile === "BUSINESS_APPROVER");
+  const accounting = users.find(item => item.authority_profile === "ACCOUNTING_APPROVER");
+  const mapped = {
+    ...process.env,
+    NEX_MYBEE_W80_CA00G7_WEB_URL: required("NEX_MYBEE_W80_CA00M10_WEB_URL"),
+    NEX_MYBEE_W80_CA00G7_TENANT_ID: required("NEX_MYBEE_W80_CA00M10_TENANT_ID"),
+    NEX_MYBEE_W80_CA00G7_SCENARIOS_JSON: required("NEX_MYBEE_W80_CA00M10_SCENARIO_JSON"),
+    NEX_MYBEE_W80_CA00G7_REQUESTER_EMPLOYEE_ID: requester.employee_id,
+    NEX_MYBEE_W80_CA00G7_REQUESTER_PASSWORD: requester.password,
+    NEX_MYBEE_W80_CA00G7_REQUESTER_SUBJECT_ID: requester.subject_id,
+    NEX_MYBEE_W80_CA00G7_BUSINESS_EMPLOYEE_ID: business[0].employee_id,
+    NEX_MYBEE_W80_CA00G7_BUSINESS_PASSWORD: business[0].password,
+    NEX_MYBEE_W80_CA00G7_BUSINESS_SUBJECT_ID: business[0].subject_id,
+    NEX_MYBEE_W80_CA00G7_BUSINESS_APPROVERS_JSON: JSON.stringify(business),
+    NEX_MYBEE_W80_CA00G7_ACCOUNTING_EMPLOYEE_ID: accounting.employee_id,
+    NEX_MYBEE_W80_CA00G7_ACCOUNTING_PASSWORD: accounting.password,
+    NEX_MYBEE_W80_CA00G7_SCREENSHOT_DIR: required("NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR")
+  };
+  return runProtectedMatrix({
+    environ: mapped,
+    expectedScenarioCount: 1,
+    checkResults: singleJourneyChecks,
+    schemaVersion: "mybee_w80_ca00m10_tenant_to_journal.v1",
+    screenPrefix: "w80-ca00m10"
+  });
+}
+
+async function postRestartPhase(browser) {
+  const tenantId = required("NEX_MYBEE_W80_CA00M10_TENANT_ID");
+  const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
+  const interactionId = required("NEX_MYBEE_W80_CA00M10_INTERACTION_ID");
+  const screenshots = [];
+  const admin = await authenticatedPage(
+    browser,
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
+    required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_PASSWORD")
+  );
+  try {
+    await openAdministration(admin.page, "Tenant 관리", "Tenant 관리");
+    await admin.page.getByRole("tab", { name: /접속 이력/ }).click();
+    const events = await fetchJson(
+      admin.page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/access-events`
+    );
+    const items = Array.isArray(events.body?.events) ? events.body.events : [];
+    const identities = new Set(items.map(item => item?.subject_identity?.account_id));
+    const named = new Set(items.map(item => item?.subject_identity?.display_name));
+    const expectedAccounts = [
+      required("NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID"),
+      ...users.map(item => item.subject_id)
+    ];
+    const identityChecks = {
+      accounts_present: expectedAccounts.every(value => identities.has(value)),
+      names_present: users.every(value => named.has(value.display_name)),
+      timestamps_present: items.every(item => typeof item.occurred_at === "string" || typeof item.created_at === "string")
+    };
+    if (!Object.values(identityChecks).every(Boolean)) {
+      throw new Error("AccessHistoryIdentityIncomplete");
+    }
+    await admin.page.getByText(/LOGIN_/).first().waitFor();
+    screenshots.push(await capture(admin.page, "10-post-restart-access-history.png"));
+  } finally {
+    await admin.context.close();
+  }
+
+  const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
+  const owner = await authenticatedPage(browser, requester.employee_id, requester.password);
+  try {
+    const result = await readResult(owner.page, interactionId);
+    if (result?.terminal !== true || result?.result?.status !== "SUCCEEDED") {
+      throw new Error("PostRestartAgentResultUnavailable");
+    }
+    await owner.page.goto(
+      `${required("NEX_MYBEE_W80_CA00M10_WEB_URL")}/workspace?interaction_id=${encodeURIComponent(interactionId)}`,
+      { waitUntil: "domcontentloaded", timeout: 60_000 }
+    );
+    await owner.page.getByRole("button", { name: "로그아웃", exact: true }).waitFor();
+    screenshots.push(await capture(owner.page, "11-post-restart-workspace-result.png"));
+    return {
+      status: "PASS",
+      interaction_id: interactionId,
+      result_status: result.result.status,
+      access_history: identityChecks,
+      screenshots
+    };
+  } finally {
+    await owner.context.close();
+  }
+}
+
+export async function run() {
+  const phase = required("NEX_MYBEE_W80_CA00M10_PHASE");
+  if (!PHASES.has(phase)) throw new Error("InvalidPhase");
+  const screenshotDir = required("NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR");
+  await mkdir(screenshotDir, { recursive: true, mode: 0o700 });
+  await chmod(screenshotDir, 0o700);
+  if (phase === "journal") return journalPhase();
+
+  const executablePath = String(process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? "").trim();
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--host-resolver-rules=MAP ae.nex-staging.test 127.0.0.1"],
+    ...(executablePath ? { executablePath } : {})
+  });
+  try {
+    return phase === "platform" ? await platformPhase(browser)
+      : phase === "tenant-users" ? await tenantUsersPhase(browser)
+      : phase === "organization" ? await organizationPhase(browser)
+      : await postRestartPhase(browser);
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    console.log(JSON.stringify(await run()));
+  } catch (error) {
+    console.log(JSON.stringify({
+      schema_version: "mybee_w80_ca00m10_playwright.v1",
+      status: "FAIL",
+      failure_code: error instanceof Error
+        ? error.message.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 160)
+        : "UnknownError",
+      secret_included: false,
+      raw_prompt_included: false
+    }));
+    process.exitCode = 1;
+  }
+}

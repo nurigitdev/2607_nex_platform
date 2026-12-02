@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   isTransientBrowserFetch,
+  parseBusinessApprovers,
   parseProtectedScenarios,
   protectedMatrixChecks,
   readPendingApprovalGatesOrNull,
@@ -65,6 +66,28 @@ test("scenario contract admits exactly the six protected journeys", () => {
   assert.throws(
     () => parseProtectedScenarios(JSON.stringify([...scenarios.slice(0, 5), scenarios[0]])),
     /ScenarioInvalid6/
+  );
+});
+
+test("generic journey mode admits one scenario and distinct stage principals", () => {
+  const parsed = parseProtectedScenarios(JSON.stringify([scenarios[1]]), 1);
+  const approvers = parseBusinessApprovers(JSON.stringify([
+    { employee_id: "8201", subject_id: "employee-8201", password: "one" },
+    { employee_id: "8202", subject_id: "employee-8202", password: "two" }
+  ]));
+
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].expectedStages, 2);
+  assert.deepEqual(approvers.map(item => item.subjectId), [
+    "employee-8201",
+    "employee-8202"
+  ]);
+  assert.throws(
+    () => parseBusinessApprovers(JSON.stringify([
+      { employee_id: "8201", subject_id: "employee-8201", password: "one" },
+      { employee_id: "8201", subject_id: "employee-8202", password: "two" }
+    ])),
+    /BusinessApproversInvalid/
   );
 });
 

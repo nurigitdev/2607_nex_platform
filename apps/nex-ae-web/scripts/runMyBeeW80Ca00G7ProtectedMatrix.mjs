@@ -37,16 +37,20 @@ const ENV = Object.freeze({
   screenshotDir: "NEX_MYBEE_W80_CA00G7_SCREENSHOT_DIR"
 });
 
+const BUSINESS_APPROVERS_ENV =
+  "NEX_MYBEE_W80_CA00G7_BUSINESS_APPROVERS_JSON";
+
 const pageCredentials = new WeakMap();
 
-export function parseProtectedScenarios(raw) {
+export function parseProtectedScenarios(raw, expectedCount = 6) {
   let values;
   try {
     values = JSON.parse(raw || "");
   } catch {
     throw new Error("ProtectedMatrixScenariosInvalid");
   }
-  if (!Array.isArray(values) || values.length !== 6) {
+  if (!Number.isInteger(expectedCount) || expectedCount < 1 ||
+      !Array.isArray(values) || values.length !== expectedCount) {
     throw new Error("ProtectedMatrixScenarioCountInvalid");
   }
   const ids = new Set();
@@ -80,6 +84,33 @@ export function parseProtectedScenarios(raw) {
       expectedStages,
       outcome
     });
+  });
+}
+
+export function parseBusinessApprovers(raw, fallback) {
+  if (!raw) return [Object.freeze({ ...fallback })];
+  let values;
+  try {
+    values = JSON.parse(raw);
+  } catch {
+    throw new Error("ProtectedMatrixBusinessApproversInvalid");
+  }
+  if (!Array.isArray(values) || values.length < 1 || values.length > 3) {
+    throw new Error("ProtectedMatrixBusinessApproversInvalid");
+  }
+  const employees = new Set();
+  const subjects = new Set();
+  return values.map(item => {
+    const employeeId = String(item?.employee_id || "").trim();
+    const subjectId = String(item?.subject_id || "").trim();
+    const password = String(item?.password || "");
+    if (!employeeId || !subjectId || !password || employees.has(employeeId) ||
+        subjects.has(subjectId)) {
+      throw new Error("ProtectedMatrixBusinessApproversInvalid");
+    }
+    employees.add(employeeId);
+    subjects.add(subjectId);
+    return Object.freeze({ employeeId, subjectId, password });
   });
 }
 
@@ -132,15 +163,31 @@ export function protectedMatrixChecks(results) {
 
 export async function runProtectedMatrix({
   environ = process.env,
-  importPlaywright = () => import("playwright")
+  importPlaywright = () => import("playwright"),
+  expectedScenarioCount = 6,
+  checkResults = protectedMatrixChecks,
+  schemaVersion = W80_CA00G7_SCHEMA_VERSION,
+  screenPrefix = "w80-ca00g7"
 } = {}) {
   const required = Object.values(ENV);
   const missing = required.filter(name => !environ[name]);
   if (missing.length) return failure("ProtectedMatrixRequiredEnvMissing", { missing_count: missing.length });
 
   let scenarios;
+  let businessApproverSpecs;
   try {
-    scenarios = parseProtectedScenarios(environ[ENV.scenarios]);
+    scenarios = parseProtectedScenarios(
+      environ[ENV.scenarios],
+      expectedScenarioCount
+    );
+    businessApproverSpecs = parseBusinessApprovers(
+      environ[BUSINESS_APPROVERS_ENV],
+      {
+        employeeId: environ[ENV.businessEmployeeId],
+        subjectId: environ[ENV.businessSubjectId],
+        password: environ[ENV.businessPassword]
+      }
+    );
   } catch (error) {
     return failure(safeCode(error));
   }
@@ -164,15 +211,21 @@ export async function runProtectedMatrix({
       environ[ENV.requesterPassword],
       actionTimeout
     );
-    const business = await newAuthenticatedPage(
-      browser,
-      contexts,
-      responses,
-      environ,
-      environ[ENV.businessEmployeeId],
-      environ[ENV.businessPassword],
-      actionTimeout
-    );
+    const businessApprovers = [];
+    for (const spec of businessApproverSpecs) {
+      businessApprovers.push({
+        ...spec,
+        page: await newAuthenticatedPage(
+          browser,
+          contexts,
+          responses,
+          environ,
+          spec.employeeId,
+          spec.password,
+          actionTimeout
+        )
+      });
+    }
     const accounting = await newAuthenticatedPage(
       browser,
       contexts,
@@ -190,18 +243,19 @@ export async function runProtectedMatrix({
       results.push(await executeScenario({
         scenario,
         requester,
-        business,
+        businessApprovers,
         accounting,
         environ,
         actionTimeout,
         semanticSubmitTimeout,
-        resultTimeout
+        resultTimeout,
+        screenPrefix
       }));
     }
-    const checks = protectedMatrixChecks(results);
+    const checks = checkResults(results);
     await logout(requester, actionTimeout);
     const evidence = {
-      smoke_schema_version: W80_CA00G7_SCHEMA_VERSION,
+      smoke_schema_version: schemaVersion,
       status: Object.values(checks).every(Boolean) ? "PASS" : "FAIL",
       scenario_count: results.length,
       scenarios: results,
@@ -210,7 +264,7 @@ export async function runProtectedMatrix({
       raw_prompt_included: false,
       private_payload_included: false
     };
-    assertRedacted(evidence, environ, scenarios);
+    assertRedacted(evidence, environ, scenarios, businessApproverSpecs);
     return evidence;
   } catch (error) {
     let failurePageText = "";
@@ -233,6 +287,7 @@ export async function runProtectedMatrix({
       error,
       environ,
       scenarios,
+      businessApproverSpecs,
       failurePageText
     );
     const evidence = failure(safeCode(error), {
@@ -242,7 +297,7 @@ export async function runProtectedMatrix({
       failure_screenshot_written: failureScreenshotWritten,
       recent_api_responses: responses.slice(-10)
     });
-    assertRedacted(evidence, environ, scenarios);
+    assertRedacted(evidence, environ, scenarios, businessApproverSpecs);
     return evidence;
   } finally {
     for (const context of contexts.reverse()) await context.close();
@@ -250,7 +305,13 @@ export async function runProtectedMatrix({
   }
 }
 
-function writeRestrictedFailureLog(error, environ, scenarios, pageText = "") {
+function writeRestrictedFailureLog(
+  error,
+  environ,
+  scenarios,
+  businessApproverSpecs = [],
+  pageText = ""
+) {
   try {
     const directory = environ[ENV.screenshotDir];
     if (!directory) return false;
@@ -264,6 +325,9 @@ function writeRestrictedFailureLog(error, environ, scenarios, pageText = "") {
     ]) {
       const value = environ[name];
       if (value) detail = detail.replaceAll(value, "[REDACTED]");
+    }
+    for (const spec of businessApproverSpecs) {
+      if (spec.password) detail = detail.replaceAll(spec.password, "[REDACTED]");
     }
     for (const scenario of scenarios) {
       if (scenario.prompt) detail = detail.replaceAll(scenario.prompt, "[PROMPT]");
@@ -280,14 +344,21 @@ function writeRestrictedFailureLog(error, environ, scenarios, pageText = "") {
 async function executeScenario({
   scenario,
   requester,
-  business,
+  businessApprovers,
   accounting,
   environ,
   actionTimeout,
   semanticSubmitTimeout,
-  resultTimeout
+  resultTimeout,
+  screenPrefix
 }) {
-  const captures = screenCapture(environ[ENV.screenshotDir], `w80-ca00g7-${scenario.scenarioId}`);
+  if (businessApprovers.length < scenario.expectedStages) {
+    throw new Error("ApprovalStagePrincipalCountMismatch");
+  }
+  const captures = screenCapture(
+    environ[ENV.screenshotDir],
+    `${screenPrefix}-${scenario.scenarioId}`
+  );
   const knownProposals = new Set((await proposalItems(requester)).map(item => item.proposal_id));
   const knownVouchers = new Set((await voucherItems(requester)).map(item => item.candidate_id));
   await gotoRoute(requester, environ[ENV.webUrl], "/workspace", actionTimeout);
@@ -311,7 +382,9 @@ async function executeScenario({
     webUrl: environ[ENV.webUrl],
     proposal,
     scenario,
-    businessSubjectId: environ[ENV.businessSubjectId],
+    businessSubjectIds: businessApprovers
+      .slice(0, scenario.expectedStages)
+      .map(item => item.subjectId),
     captures,
     actionTimeout
   });
@@ -325,7 +398,7 @@ async function executeScenario({
   for (let stageOrder = 1; stageOrder <= scenario.expectedStages; stageOrder += 1) {
     const decision = rejectAt === stageOrder ? "REJECT" : "APPROVE";
     const decided = await decideNextGate({
-      page: business,
+      page: businessApprovers[stageOrder - 1].page,
       role: "BUSINESS_APPROVER",
       decision,
       captures,
@@ -500,7 +573,7 @@ async function reviewAndSubmitProposal({
   webUrl,
   proposal,
   scenario,
-  businessSubjectId,
+  businessSubjectIds,
   captures,
   actionTimeout
 }) {
@@ -521,7 +594,7 @@ async function reviewAndSubmitProposal({
   await selects.nth(scenario.expectedStages - 1).waitFor({ timeout: actionTimeout });
   if (await selects.count() !== scenario.expectedStages) throw new Error("ApprovalStageCountMismatch");
   for (let index = 0; index < scenario.expectedStages; index += 1) {
-    await selects.nth(index).selectOption(businessSubjectId);
+    await selects.nth(index).selectOption(businessSubjectIds[index]);
   }
   await page.getByRole("button", { name: "상신", exact: true }).click();
   const submitRequest = await clickAndCaptureRequest(
@@ -956,7 +1029,12 @@ function safeCode(error) {
     : "ProtectedMatrixFailed";
 }
 
-function assertRedacted(evidence, environ, scenarios = []) {
+function assertRedacted(
+  evidence,
+  environ,
+  scenarios = [],
+  businessApproverSpecs = []
+) {
   const serialized = JSON.stringify(evidence);
   for (const name of [
     ENV.requesterPassword,
@@ -969,6 +1047,11 @@ function assertRedacted(evidence, environ, scenarios = []) {
   for (const scenario of scenarios) {
     if (scenario.prompt && serialized.includes(scenario.prompt)) {
       throw new Error("ProtectedMatrixPromptLeak");
+    }
+  }
+  for (const spec of businessApproverSpecs) {
+    if (spec.password && serialized.includes(spec.password)) {
+      throw new Error("ProtectedMatrixSecretLeak");
     }
   }
 }

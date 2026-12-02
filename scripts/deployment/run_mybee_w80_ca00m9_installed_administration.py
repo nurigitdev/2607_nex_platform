@@ -394,7 +394,14 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
 
 def _prepare_test_database_isolation(
     env: Mapping[str, str],
+    *,
+    schema_prefix: str = "w80_ca00m9",
+    evidence_schema_version: str = "mybee_w80_ca00m9_test_database_set.v1",
 ) -> tuple[dict[str, str], dict[str, Any]]:
+    if not schema_prefix.replace("_", "").isalnum():
+        raise InstalledAdministrationJourneyError(
+            "test database schema prefix is invalid"
+        )
     runtime_env = dict(env)
     suffix = secrets.token_hex(6)
     handles: list[dict[str, str]] = []
@@ -416,7 +423,9 @@ def _prepare_test_database_isolation(
                 raise InstalledAdministrationJourneyError(
                     f"{service_id} test database identity configuration drifted"
                 )
-            schema_name = f"w80_ca00m9_{service_id.replace('-', '_')}_{suffix}"
+            schema_name = (
+                f"{schema_prefix}_{service_id.replace('-', '_')}_{suffix}"
+            )
             with psycopg.connect(
                 psycopg_database_url(database_url), autocommit=True
             ) as connection:
@@ -470,7 +479,7 @@ def _prepare_test_database_isolation(
         "targets": tuple(targets),
         "handles": tuple(handles),
         "evidence": {
-            "schema_version": "mybee_w80_ca00m9_test_database_set.v1",
+            "schema_version": evidence_schema_version,
             "profile": "test",
             "database_count": len(targets),
             "migration_count": sum(item["migration_count"] for item in migrations),

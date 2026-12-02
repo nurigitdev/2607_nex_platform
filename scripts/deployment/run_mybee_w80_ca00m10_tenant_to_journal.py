@@ -1,0 +1,868 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from uuid import NAMESPACE_URL, uuid5
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
+
+ROOT = Path(__file__).resolve().parents[2]
+for relative in (
+    "services/_shared",
+    "services/nex-ae-api",
+    "services/nex-eos",
+    "services/nex-oa",
+    "scripts/deployment",
+):
+    sys.path.insert(0, str(ROOT / relative))
+
+import mybee_m1_product_acceptance_support as support
+import run_canonical_platform_installed_acceptance as installed
+import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
+import run_mybee_w80_ca00m9_installed_administration as administration
+from nex_eos import (
+    ApprovalPolicyInput,
+    ApprovalPolicyStageInput,
+    ProjectMembershipInput,
+    SqlAlchemyEosApprovalPolicyRepository,
+    SqlAlchemyEosProjectMembershipRepository,
+)
+from nex_eos.project_entitlement_events import append_project_entitlement_snapshot
+from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
+from nex_runtime.current_platform_installation import CURRENT_JOURNEY_WORKERS
+from nex_runtime.database import sqlalchemy_database_url
+
+EXECUTION_ENV = "NEX_MYBEE_W80_CA00M10_LIVE"
+SCHEMA_VERSION = "mybee_w80_ca00m10_tenant_to_journal.v1"
+DEFAULT_REPORT = (
+    ROOT / "reports/deployment/mybee-w80-ca00m10-tenant-to-journal.json"
+)
+DEFAULT_BROWSER_REPORT = (
+    ROOT / "reports/deployment/mybee-w80-ca00m10-browser-evidence.json"
+)
+DEFAULT_RESTART_REPORT = (
+    ROOT / "reports/deployment/mybee-w80-ca00m10-restart-evidence.json"
+)
+SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00m10-tenant-to-journal"
+PLAYWRIGHT_RUNNER = (
+    ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00M10TenantToJournal.mjs"
+)
+PROCESS_TIMEOUT_SECONDS = 5_400
+
+
+class TenantToJournalJourneyError(RuntimeError):
+    pass
+
+
+def run_tenant_to_journal_journey(
+    environ: Mapping[str, str] | None = None,
+    *,
+    execute: bool = False,
+    root: Path = ROOT,
+) -> dict[str, Any]:
+    env = dict(os.environ if environ is None else environ)
+    source = _source_admission(root)
+    if not execute or env.get(EXECUTION_ENV) != "1":
+        return {**source, "status": "SOURCE_ADMITTED", "executed": False}
+    try:
+        return {**source, **_execute(env, root=root), "executed": True}
+    except Exception as exc:  # noqa: BLE001 - protected receipt records failure
+        return {
+            **source,
+            "status": "FAIL",
+            "executed": True,
+            "issues": [str(exc)],
+            "secret_included": False,
+            "raw_prompt_included": False,
+        }
+
+
+def _source_admission(root: Path) -> dict[str, Any]:
+    installed_source = installed._source_admission(root)
+    if not PLAYWRIGHT_RUNNER.is_file():
+        raise TenantToJournalJourneyError("M10 Playwright runner is missing")
+    package = json.loads(
+        (root / "apps/nex-ae-web/package.json").read_text(encoding="utf-8")
+    )
+    command = "smoke:mybee-w80-ca00m10-tenant-to-journal"
+    if command not in package.get("scripts", {}):
+        raise TenantToJournalJourneyError("M10 Playwright command is not registered")
+    source = PLAYWRIGHT_RUNNER.read_text(encoding="utf-8")
+    required_markers = (
+        "tenant-users",
+        "organization",
+        "BUSINESS_APPROVER",
+        "ACCOUNTING_APPROVER",
+        "expectedScenarioCount: 1",
+        "post-restart",
+        "AccessHistoryIdentityIncomplete",
+    )
+    missing = [marker for marker in required_markers if marker not in source]
+    if missing:
+        raise TenantToJournalJourneyError("M10 Playwright contract markers are missing")
+    product_roots = (root / "services/nex-ae-api", root / "domains/mybee")
+    forbidden = ("W80-CA00M10", "w80-ca00m10")
+    residue = sorted(
+        str(path.relative_to(root))
+        for product_root in product_roots
+        for path in product_root.rglob("*.py")
+        if any(value in path.read_text(encoding="utf-8") for value in forbidden)
+    )
+    if residue:
+        raise TenantToJournalJourneyError("M10 identity leaked into product runtime")
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "slice": "W80-CA00M.10",
+        "source_admitted": True,
+        "installed_prerequisite": installed_source["source_admitted"],
+        "actual_test_postgres_required": True,
+        "actual_compose_required": True,
+        "actual_openbao_required": True,
+        "actual_rustfs_required": True,
+        "actual_remote_generation_required": True,
+        "actual_playwright_required": True,
+        "restart_replay_required": True,
+        "cross_tenant_denial_required": True,
+        "zero_residue_required": True,
+        "journey_count": 1,
+        "scenario_product_residue": residue,
+        "secret_included": False,
+        "raw_prompt_included": False,
+    }
+
+
+def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
+    tenant_id = "T" + secrets.token_hex(2).upper()[:3]
+    baseline, second_business = _dynamic_baseline(tenant_id)
+    passwords = {
+        "platform": secrets.token_urlsafe(28),
+        "tenant_admin": secrets.token_urlsafe(28),
+        "requester": secrets.token_urlsafe(28),
+        "business_1": secrets.token_urlsafe(28),
+        "business_2": secrets.token_urlsafe(28),
+        "accounting": secrets.token_urlsafe(28),
+    }
+    users = (
+        {
+            **baseline["principals"]["requester"],
+            "authority_profile": "ORDINARY_USER",
+            "password": passwords["requester"],
+        },
+        {
+            **baseline["principals"]["business_approver"],
+            "authority_profile": "BUSINESS_APPROVER",
+            "password": passwords["business_1"],
+        },
+        {
+            **second_business,
+            "authority_profile": "BUSINESS_APPROVER",
+            "password": passwords["business_2"],
+        },
+        {
+            **baseline["principals"]["accounting_approver"],
+            "authority_profile": "ACCOUNTING_APPROVER",
+            "password": passwords["accounting"],
+        },
+    )
+    scenario = _journal_scenario(baseline)
+    session_id = (
+        "mybee-w80-ca00m10-"
+        + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        + "-"
+        + secrets.token_hex(4)
+    )
+    runtime_env = {
+        **env,
+        "NEX_AE_WEB_TENANT_ID": "platform-home",
+        "NEX_DIAGNOSTIC_EVIDENCE_MODE": "LIVE_JOURNEY",
+        "NEX_DIAGNOSTIC_EVIDENCE_SESSION_ID": session_id,
+        "NEX_DIAGNOSTIC_EVIDENCE_INCLUDE_RAW": "true",
+        "NEX_DIAGNOSTIC_EVIDENCE_RETENTION_DAYS": "7",
+        "NEX_CANONICAL_PLATFORM_SEMANTIC_CALIBRATION_POLICIES_JSON": (
+            m1_acceptance._semantic_calibration_json(
+                model_ref=CANONICAL_GENERATION_BINDING.model_revision
+            )
+        ),
+    }
+    runtime_env, isolation = administration._prepare_test_database_isolation(
+        runtime_env,
+        schema_prefix="w80_ca00m10",
+        evidence_schema_version="mybee_w80_ca00m10_test_database_set.v1",
+    )
+    screenshot_dir = Path(
+        env.get("NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR") or SCREENSHOT_DIR
+    )
+    screenshot_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for existing in screenshot_dir.glob("*"):
+        if existing.is_file():
+            existing.unlink()
+    browser_env = {
+        **runtime_env,
+        "NEX_MYBEE_W80_CA00M10_WEB_URL": "https://ae.nex-staging.test:8443",
+        "NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR": str(screenshot_dir),
+        "NEX_MYBEE_W80_CA00M10_TENANT_ID": tenant_id,
+        "NEX_MYBEE_W80_CA00M10_PLATFORM_EMPLOYEE_ID": "M10-PLATFORM",
+        "NEX_MYBEE_W80_CA00M10_PLATFORM_PASSWORD": passwords["platform"],
+        "NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID": "M10-ADMIN",
+        "NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_PASSWORD": passwords["tenant_admin"],
+        "NEX_MYBEE_W80_CA00M10_USERS_JSON": json.dumps(users),
+        "NEX_MYBEE_W80_CA00M10_SCENARIO_JSON": json.dumps([scenario]),
+        "NEX_MYBEE_M1_GOLDEN_TIMEOUT_MS": "90000",
+        "NEX_MYBEE_M1_GOLDEN_SEMANTIC_SUBMIT_TIMEOUT_MS": "180000",
+        "NEX_MYBEE_M1_GOLDEN_RESULT_TIMEOUT_MS": "900000",
+        "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE": env.get(
+            "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome"
+        ),
+    }
+    state: dict[str, Any] = {}
+
+    def live_hook(**values: Any) -> Mapping[str, Any]:
+        urls = dict(values["urls"])
+        installed_runtime_env = values["runtime_env"]
+        administration._seed_platform_administrator(
+            urls["nex-oa"],
+            tenant_id="platform-home",
+            subject_id="M10-PLATFORM",
+            employee_id="M10-PLATFORM",
+            password=passwords["platform"],
+        )
+        platform = _run_browser(browser_env, phase="platform")
+        _require_pass(platform, "platform")
+        if platform.get("replay_same_tenant") is not True:
+            raise TenantToJournalJourneyError("Tenant command replay drifted")
+
+        administration._seed_existing_subject_credential(
+            urls["nex-oa"],
+            tenant_id=tenant_id,
+            subject_id="M10-ADMIN",
+            employee_id="M10-ADMIN",
+            password=passwords["tenant_admin"],
+            display_name="M10 Tenant Administrator",
+        )
+        installed_runtime_env["NEX_AE_WEB_TENANT_ID"] = tenant_id
+        browser_env["NEX_AE_WEB_TENANT_ID"] = tenant_id
+        installed._compose(
+            installed_runtime_env,
+            root=root,
+            arguments=(
+                "up",
+                "-d",
+                "--force-recreate",
+                "--wait",
+                "--wait-timeout",
+                "120",
+                "nex-ae-web",
+            ),
+        )
+
+        tenant_users = _run_browser(browser_env, phase="tenant-users")
+        _require_pass(tenant_users, "tenant-users")
+        if tenant_users.get("cross_tenant_status") != 403 or not all(
+            tenant_users.get("sod", {}).values()
+        ):
+            raise TenantToJournalJourneyError("Tenant user SoD admission failed")
+        for user in users:
+            administration._seed_existing_subject_credential(
+                urls["nex-oa"],
+                tenant_id=tenant_id,
+                subject_id=str(user["subject_id"]),
+                employee_id=str(user["employee_id"]),
+                password=str(user["password"]),
+                display_name=str(user["display_name"]),
+            )
+
+        master = _seed_business_master(urls["nex-eos"], baseline)
+        organization = _run_browser(browser_env, phase="organization")
+        _require_pass(organization, "organization")
+        authority = _extend_project_and_approval_authority(
+            urls["nex-eos"], baseline, second_business
+        )
+        synchronized = _wait_for_installed_authority(
+            urls,
+            tenant_id=tenant_id,
+            primary_project_code=str(baseline["projects"][0]["project_code"]),
+            expected_project_count=len(baseline["projects"]),
+        )
+
+        journal = _run_browser(browser_env, phase="journal")
+        _require_pass(journal, "journal")
+        scenario_result = journal.get("scenarios", [{}])[0]
+        interaction_id = str(scenario_result.get("interaction_id") or "")
+        if not interaction_id:
+            raise TenantToJournalJourneyError("Journal interaction identity missing")
+        browser_env["NEX_MYBEE_W80_CA00M10_INTERACTION_ID"] = interaction_id
+        database = _database_evidence(
+            urls,
+            tenant_id=tenant_id,
+            interaction_id=interaction_id,
+            expected_project_code=str(baseline["projects"][0]["project_code"]),
+        )
+        if not all(database["checks"].values()):
+            raise TenantToJournalJourneyError(
+                "Tenant-to-Journal database invariants failed: "
+                + ",".join(
+                    key for key, passed in database["checks"].items() if not passed
+                )
+            )
+        state.update(
+            interaction_id=interaction_id,
+            database=database,
+        )
+        installed._write_report(DEFAULT_BROWSER_REPORT, journal)
+        return {
+            "status": "PASS",
+            "platform": platform,
+            "tenant_users": tenant_users,
+            "organization": organization,
+            "master_data": master,
+            "authority_extension": authority,
+            "authority_synchronization": synchronized,
+            "journal": journal,
+            "database": database,
+            "actual_postgres": True,
+            "actual_remote_generation": True,
+            "actual_playwright": True,
+            "provider_model_ref": CANONICAL_GENERATION_BINDING.model_name,
+            "provider_model_revision": CANONICAL_GENERATION_BINDING.model_revision,
+            "secret_included": False,
+            "raw_prompt_included": False,
+        }
+
+    def post_restart_hook(**values: Any) -> Mapping[str, Any]:
+        urls = dict(values["urls"])
+        recovered = _run_browser(browser_env, phase="post-restart")
+        _require_pass(recovered, "post-restart")
+        database = _database_evidence(
+            urls,
+            tenant_id=tenant_id,
+            interaction_id=str(state["interaction_id"]),
+            expected_project_code=str(baseline["projects"][0]["project_code"]),
+        )
+        checks = {
+            "lineage_stable": database["lineage"] == state["database"]["lineage"],
+            "cardinality_stable": database["counts"] == state["database"]["counts"],
+            "database_checks_pass": all(database["checks"].values()),
+            "workspace_result_restored": recovered.get("result_status")
+            == "SUCCEEDED",
+            "access_history_restored": all(
+                recovered.get("access_history", {}).values()
+            ),
+        }
+        if not all(checks.values()):
+            raise TenantToJournalJourneyError("post-restart M10 invariants failed")
+        receipt = {
+            "status": "PASS",
+            "checks": checks,
+            "browser": recovered,
+            "database": database,
+            "secret_included": False,
+        }
+        installed._write_report(DEFAULT_RESTART_REPORT, receipt)
+        return receipt
+
+    execution_error: Exception | None = None
+    result: dict[str, Any] | None = None
+    try:
+        result = dict(
+            installed.execute_canonical_platform_acceptance(
+                runtime_env,
+                root=root,
+                image_report_path=installed.DEFAULT_IMAGE_REPORT,
+                ae_image_report_path=installed.DEFAULT_AE_IMAGE_REPORT,
+                additional_services=(
+                    "nex-ag",
+                    "nex-cx",
+                    "nex-mo",
+                    "nex-wa",
+                    "nex-wa-evidence-consumer",
+                    "nex-ae-web",
+                ),
+                live_hook=live_hook,
+                restart_services=(
+                    "nex-oa",
+                    "nex-ae-api",
+                    "nex-wc",
+                    "nex-eos",
+                    "nex-wa",
+                    "nex-ag",
+                    "nex-ae-web",
+                    *CURRENT_JOURNEY_WORKERS,
+                    "nex-wa-evidence-consumer",
+                ),
+                post_restart_hook=post_restart_hook,
+                worker_inventory=CURRENT_JOURNEY_WORKERS,
+                database_targets=isolation["targets"],
+                database_profile="test",
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 - cleanup must always run
+        execution_error = exc
+    cleanup = administration._drop_isolated_schemas(isolation["handles"])
+    if execution_error is not None:
+        raise TenantToJournalJourneyError(
+            f"{execution_error}; zero_residue={cleanup['zero_residue']}"
+        ) from execution_error
+    if result is None or not cleanup["zero_residue"]:
+        raise TenantToJournalJourneyError("M10 cleanup did not converge")
+    result.update(
+        status="PASS",
+        actual_test_postgres=True,
+        actual_playwright=True,
+        actual_remote_generation=True,
+        database_isolation={**isolation["evidence"], "cleanup": cleanup},
+        zero_residue=True,
+        screenshot_directory=str(screenshot_dir.relative_to(root)),
+        screenshot_count=len(tuple(screenshot_dir.glob("*.png"))),
+        provider_contacted=True,
+        secret_included=False,
+        raw_prompt_included=False,
+    )
+    installed._assert_redacted(result, set(passwords.values()))
+    return result
+
+
+def _dynamic_baseline(tenant_id: str) -> tuple[dict[str, Any], dict[str, str]]:
+    baseline = copy.deepcopy(support.load_acceptance_baseline())
+    baseline["tenant"] = {
+        "tenant_id": tenant_id,
+        "display_name": "W80 CA00M10 Installed Tenant",
+    }
+    baseline["company"] = {
+        **baseline["company"],
+        "company_id": str(uuid5(NAMESPACE_URL, f"{tenant_id}:company")),
+        "company_code": "M10C",
+        "name": "M10 Installed Company",
+    }
+    principals = {
+        "requester": {
+            "employee_id": "M10-REQUESTER",
+            "subject_id": "M10-REQUESTER",
+            "display_name": "M10 Requester",
+        },
+        "business_approver": {
+            "employee_id": "M10-BUSINESS-1",
+            "subject_id": "M10-BUSINESS-1",
+            "display_name": "M10 Business Approver 1",
+        },
+        "accounting_approver": {
+            "employee_id": "M10-ACCOUNTING",
+            "subject_id": "M10-ACCOUNTING",
+            "display_name": "M10 Accounting Approver",
+        },
+    }
+    second_business = {
+        "employee_id": "M10-BUSINESS-2",
+        "subject_id": "M10-BUSINESS-2",
+        "display_name": "M10 Business Approver 2",
+    }
+    baseline["principals"] = principals
+    for index, project in enumerate(baseline["projects"], start=1):
+        project.update(
+            project_id=str(uuid5(NAMESPACE_URL, f"{tenant_id}:project:{index}")),
+            project_code=f"{tenant_id}D26000{index}",
+            project_request_code=f"{tenant_id}R26000{index}",
+            name=f"M10 Installed Project {index}",
+        )
+    baseline["transactions"][0].update(
+        amount="15000000.00",
+        currency="KRW",
+        counterparty="M10-SUPPLIER",
+        document_subject="M10 외부 용역비 품의",
+    )
+    return baseline, second_business
+
+
+def _journal_scenario(baseline: Mapping[str, Any]) -> dict[str, Any]:
+    transaction = baseline["transactions"][0]
+    return {
+        "scenario_id": "tenant-journal",
+        "expected_business_stages": 2,
+        "outcome": "JOURNAL_SUCCESS",
+        "prompt": (
+            f"회사 코드 {baseline['company']['company_code']} 기준으로 "
+            f"{baseline['recognition_date']} 공급사 {transaction['counterparty']}의 "
+            f"KRW {transaction['amount']} 외부 용역비를 Project "
+            f"{baseline['projects'][0]['project_code']}의 품의서와 전표로 처리해줘. "
+            f"품의 제목은 {transaction['document_subject']}이고 Project 원가 배부는 "
+            "수행하지 마."
+        ),
+    }
+
+
+def _seed_business_master(
+    eos_database_url: str, baseline: Mapping[str, Any]
+) -> dict[str, Any]:
+    engine = create_engine(sqlalchemy_database_url(eos_database_url), poolclass=NullPool)
+    try:
+        return support._seed_eos(engine, baseline)
+    finally:
+        engine.dispose()
+
+
+def _extend_project_and_approval_authority(
+    eos_database_url: str,
+    baseline: Mapping[str, Any],
+    second_business: Mapping[str, str],
+) -> dict[str, Any]:
+    engine = create_engine(sqlalchemy_database_url(eos_database_url), poolclass=NullPool)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    tenant_id = str(baseline["tenant"]["tenant_id"])
+    requester = str(baseline["principals"]["requester"]["subject_id"])
+    try:
+        memberships = SqlAlchemyEosProjectMembershipRepository(factory)
+        for index, project in enumerate(baseline["projects"], start=1):
+            memberships.add_membership(
+                ProjectMembershipInput(
+                    tenant_id=tenant_id,
+                    project_membership_id=str(
+                        uuid5(NAMESPACE_URL, f"{tenant_id}:member:business2:{index}")
+                    ),
+                    project_id=str(project["project_id"]),
+                    subject_id=str(second_business["subject_id"]),
+                    member_role="MEMBER",
+                    created_by_subject_id=requester,
+                    valid_from=datetime(2026, 11, 18, 1, 0, tzinfo=UTC),
+                )
+            )
+        policies = SqlAlchemyEosApprovalPolicyRepository(factory)
+        policy = policies.create_policy(
+            ApprovalPolicyInput(
+                tenant_id=tenant_id,
+                approval_policy_id=str(
+                    uuid5(NAMESPACE_URL, f"{tenant_id}:m10:two-stage-policy")
+                ),
+                policy_key="mybee.w80.ca00m10.two-stage",
+                name="M10 two-stage business approval",
+                approval_domain="BUSINESS_FORMAL",
+                effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+                stages=(
+                    ApprovalPolicyStageInput("TEAM_LEAD"),
+                    ApprovalPolicyStageInput("CEO"),
+                ),
+                minimum_amount=Decimal("14000000.00"),
+                maximum_amount=Decimal("16000000.00"),
+                transaction_type="DOCUMENT_SIGNOFF",
+            )
+        )
+        members = (
+            {
+                "subject_id": requester,
+                "project_role": "OWNER",
+            },
+            {
+                "subject_id": str(
+                    baseline["principals"]["business_approver"]["subject_id"]
+                ),
+                "project_role": "MEMBER",
+            },
+            {
+                "subject_id": str(second_business["subject_id"]),
+                "project_role": "MEMBER",
+            },
+            {
+                "subject_id": str(
+                    baseline["principals"]["accounting_approver"]["subject_id"]
+                ),
+                "project_role": "MEMBER",
+            },
+        )
+        with factory.begin() as session:
+            for project in baseline["projects"]:
+                append_project_entitlement_snapshot(
+                    session,
+                    tenant_id=tenant_id,
+                    project_id=str(project["project_id"]),
+                    project_code=str(project["project_code"]),
+                    project_status="ACTIVE",
+                    source_version=2,
+                    members=members,
+                    correlation_id=f"m10-entitlement-{project['project_code']}",
+                    causation_id=f"m10-project-{project['project_code']}",
+                    occurred_at=datetime(2026, 11, 18, 1, 30, tzinfo=UTC),
+                )
+        return {
+            "project_membership_count": len(baseline["projects"]),
+            "entitlement_snapshot_count": len(baseline["projects"]),
+            "approval_policy_id": policy["approval_policy_id"],
+            "approval_stage_count": len(policy["stages"]),
+        }
+    finally:
+        engine.dispose()
+
+
+def _wait_for_installed_authority(
+    urls: Mapping[str, str],
+    *,
+    tenant_id: str,
+    primary_project_code: str,
+    expected_project_count: int,
+    timeout_seconds: float = 120.0,
+) -> dict[str, int]:
+    engines = {
+        service: create_engine(
+            sqlalchemy_database_url(urls[service]), poolclass=NullPool
+        )
+        for service in ("nex-oa", "nex-ae-api", "nex-eos")
+    }
+    latest: dict[str, int] = {}
+    try:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            with engines["nex-eos"].connect() as connection:
+                latest["pending_outbox"] = int(
+                    connection.execute(
+                        text(
+                            "SELECT count(*) FROM eos_outbox WHERE tenant_id=:tenant "
+                            "AND delivery_state <> 'PUBLISHED'"
+                        ),
+                        {"tenant": tenant_id},
+                    ).scalar_one()
+                )
+            with engines["nex-ae-api"].connect() as connection:
+                latest["project_agents"] = int(
+                    connection.execute(
+                        text(
+                            "SELECT count(*) FROM ae_project_agent_sync "
+                            "WHERE tenant_id=:tenant AND project_state='ACTIVE'"
+                        ),
+                        {"tenant": tenant_id},
+                    ).scalar_one()
+                )
+            with engines["nex-oa"].connect() as connection:
+                latest["project_grants"] = int(
+                    connection.execute(
+                        text(
+                            "SELECT count(*) FROM oa_project_grant "
+                            "WHERE tenant_id=:tenant AND project_code=:project "
+                            "AND grant_status='ACTIVE'"
+                        ),
+                        {"tenant": tenant_id, "project": primary_project_code},
+                    ).scalar_one()
+                )
+                latest["entitlement_events"] = int(
+                    connection.execute(
+                        text(
+                            "SELECT count(*) FROM oa_project_entitlement_inbox "
+                            "WHERE tenant_id=:tenant"
+                        ),
+                        {"tenant": tenant_id},
+                    ).scalar_one()
+                )
+            if (
+                latest["pending_outbox"] == 0
+                and latest["project_agents"] == expected_project_count
+                and latest["project_grants"] == 4
+                and latest["entitlement_events"] >= expected_project_count * 2
+            ):
+                return latest
+            time.sleep(0.5)
+        raise TenantToJournalJourneyError(
+            f"M10 authority synchronization timed out: {latest}"
+        )
+    finally:
+        for engine in engines.values():
+            engine.dispose()
+
+
+def _database_evidence(
+    urls: Mapping[str, str],
+    *,
+    tenant_id: str,
+    interaction_id: str,
+    expected_project_code: str,
+) -> dict[str, Any]:
+    eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
+    ae = create_engine(
+        sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool
+    )
+    try:
+        with eos.connect() as connection:
+            proposal = connection.execute(
+                text(
+                    "SELECT proposal_id::text, state, approved_envelope_id::text "
+                    "FROM eos_business_proposal WHERE tenant_id=:tenant"
+                ),
+                {"tenant": tenant_id},
+            ).mappings().all()
+            voucher = connection.execute(
+                text(
+                    "SELECT candidate_id::text, state, document_envelope_id::text, "
+                    "project_code, current_revision_no FROM eos_voucher_candidate "
+                    "WHERE tenant_id=:tenant"
+                ),
+                {"tenant": tenant_id},
+            ).mappings().all()
+            journal = connection.execute(
+                text(
+                    "SELECT journal_id::text, journal_no, candidate_id::text, "
+                    "source_document_id::text, state FROM eos_journal_header "
+                    "WHERE tenant_id=:tenant"
+                ),
+                {"tenant": tenant_id},
+            ).mappings().all()
+            decision_principals = {
+                str(row[0])
+                for row in connection.execute(
+                    text(
+                        "SELECT decided_by_id FROM eos_approval_decision "
+                        "WHERE tenant_id=:tenant AND decision='APPROVE'"
+                    ),
+                    {"tenant": tenant_id},
+                ).all()
+            }
+        with ae.connect() as connection:
+            result_count = int(
+                connection.execute(
+                    text(
+                        "SELECT count(DISTINCT r.result_id) FROM ae_agent_result r "
+                        "JOIN ae_agent_context c ON c.tenant_id=r.tenant_id "
+                        "AND c.agent_execution_id=r.agent_execution_id "
+                        "WHERE r.tenant_id=:tenant AND r.status='SUCCEEDED' "
+                        "AND c.interaction_id=:interaction"
+                    ),
+                    {"tenant": tenant_id, "interaction": interaction_id},
+                ).scalar_one()
+            )
+            workspace_delivery_count = int(
+                connection.execute(
+                    text(
+                        "SELECT count(DISTINCT d.delivery_id) FROM ae_result_delivery d "
+                        "JOIN ae_agent_result r ON r.tenant_id=d.tenant_id "
+                        "AND r.result_id=d.result_id "
+                        "JOIN ae_agent_context c ON c.tenant_id=r.tenant_id "
+                        "AND c.agent_execution_id=r.agent_execution_id "
+                        "WHERE d.tenant_id=:tenant AND c.interaction_id=:interaction "
+                        "AND d.target_type='WORKSPACE_RESULT' "
+                        "AND d.state='ACKNOWLEDGED'"
+                    ),
+                    {"tenant": tenant_id, "interaction": interaction_id},
+                ).scalar_one()
+            )
+        proposal_row = dict(proposal[0]) if len(proposal) == 1 else {}
+        voucher_row = dict(voucher[0]) if len(voucher) == 1 else {}
+        journal_row = dict(journal[0]) if len(journal) == 1 else {}
+        lineage = {
+            "proposal_id": proposal_row.get("proposal_id"),
+            "approved_envelope_id": proposal_row.get("approved_envelope_id"),
+            "candidate_id": voucher_row.get("candidate_id"),
+            "journal_id": journal_row.get("journal_id"),
+            "journal_no": journal_row.get("journal_no"),
+        }
+        checks = {
+            "one_approved_proposal": len(proposal) == 1
+            and proposal_row.get("state") == "APPROVED",
+            "one_voucher_candidate": len(voucher) == 1,
+            "one_immutable_posted_journal": len(journal) == 1
+            and journal_row.get("state") == "POSTED",
+            "project_attribution_preserved": voucher_row.get("project_code")
+            == expected_project_code,
+            "proposal_voucher_envelope_linked": proposal_row.get(
+                "approved_envelope_id"
+            )
+            == voucher_row.get("document_envelope_id"),
+            "voucher_journal_candidate_linked": voucher_row.get("candidate_id")
+            == journal_row.get("candidate_id"),
+            "proposal_journal_document_linked": proposal_row.get(
+                "approved_envelope_id"
+            )
+            == journal_row.get("source_document_id"),
+            "three_distinct_approval_principals_observed": len(decision_principals)
+            >= 3,
+            "ia_result_published": result_count >= 1,
+            "workspace_delivery_acknowledged": workspace_delivery_count >= 1,
+        }
+        return {
+            "schema_version": "mybee_w80_ca00m10_database_evidence.v1",
+            "counts": {
+                "proposal": len(proposal),
+                "voucher": len(voucher),
+                "journal": len(journal),
+                "succeeded_result": result_count,
+                "workspace_delivery": workspace_delivery_count,
+            },
+            "lineage": lineage,
+            "decision_principal_count": len(decision_principals),
+            "checks": checks,
+        }
+    finally:
+        eos.dispose()
+        ae.dispose()
+
+
+def _run_browser(env: Mapping[str, str], *, phase: str) -> dict[str, Any]:
+    timeout = PROCESS_TIMEOUT_SECONDS if phase == "journal" else 300
+    completed = subprocess.run(
+        ("node", str(PLAYWRIGHT_RUNNER)),
+        cwd=ROOT / "apps/nex-ae-web",
+        env={**env, "NEX_MYBEE_W80_CA00M10_PHASE": phase},
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    lines = [line for line in completed.stdout.splitlines() if line.strip()]
+    try:
+        result = json.loads(lines[-1])
+    except (IndexError, json.JSONDecodeError) as exc:
+        raise TenantToJournalJourneyError(
+            f"M10 {phase} Playwright output is invalid"
+        ) from exc
+    if completed.returncode != 0 or result.get("status") != "PASS":
+        raise TenantToJournalJourneyError(
+            f"M10 {phase} Playwright failed: "
+            f"{result.get('failure_code', 'unknown')}"
+        )
+    return dict(result)
+
+
+def _require_pass(result: Mapping[str, Any], phase: str) -> None:
+    if result.get("status") != "PASS":
+        raise TenantToJournalJourneyError(f"M10 {phase} receipt is invalid")
+
+
+def summary_line(result: Mapping[str, Any]) -> str:
+    return (
+        "mybee_w80_ca00m10_tenant_to_journal="
+        f"{str(result.get('status', 'FAIL')).lower()} "
+        f"postgres={str(bool(result.get('actual_test_postgres', result.get('actual_postgres')))).lower()} "
+        f"provider={str(bool(result.get('provider_contacted'))).lower()} "
+        f"playwright={str(bool(result.get('actual_playwright'))).lower()} "
+        f"screens={int(result.get('screenshot_count', 0))} "
+        f"zero_residue={str(bool(result.get('zero_residue'))).lower()}"
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run W80-CA00M.10 installed Tenant-to-Journal journey"
+    )
+    parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
+    parser.add_argument("--summary", action="store_true")
+    args = parser.parse_args(argv)
+    result = run_tenant_to_journal_journey(execute=args.execute)
+    installed._write_report(args.report, result)
+    print(
+        summary_line(result)
+        if args.summary
+        else json.dumps(result, indent=2, sort_keys=True)
+    )
+    return 0 if result.get("status") in {"PASS", "SOURCE_ADMITTED"} else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
