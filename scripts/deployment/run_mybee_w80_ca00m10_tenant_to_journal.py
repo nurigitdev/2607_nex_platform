@@ -417,7 +417,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "lineage_stable": database["lineage"] == state["database"]["lineage"],
             "cardinality_stable": database["counts"] == state["database"]["counts"],
             "database_checks_pass": all(database["checks"].values()),
-            "workspace_result_restored": recovered.get("result_status") == "SUCCEEDED",
+            "workspace_result_restored": (
+                recovered.get("result_status") == "SUCCEEDED"
+                and recovered.get("result_surface_visible") is True
+            ),
             "access_history_restored": all(
                 recovered.get("access_history", {}).values()
             ),

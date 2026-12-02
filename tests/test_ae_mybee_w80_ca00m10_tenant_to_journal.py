@@ -140,6 +140,9 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "_runtime_database_failure_summary" in execute_source
     assert "_wc_database_progress_summary" in execute_source
     assert "_eos_approval_authority_summary" in execute_source
+    assert 'data-ux-region="primary-result"' in playwright_source
+    assert 'name: "전표 등록 결과"' in playwright_source
+    assert "result_surface_visible: true" in playwright_source
 
 
 def test_database_evidence_combines_business_and_accounting_decision_sors() -> None:

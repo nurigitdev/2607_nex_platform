@@ -529,12 +529,19 @@ async function postRestartPhase(browser) {
       `${required("NEX_MYBEE_W80_CA00M10_WEB_URL")}/workspace?interaction_id=${encodeURIComponent(interactionId)}`,
       { waitUntil: "domcontentloaded", timeout: 60_000 }
     );
+    const resultSurface = owner.page.locator('[data-ux-region="primary-result"]');
+    await resultSurface.getByRole("heading", { name: "전표 등록 결과", exact: true })
+      .waitFor({ timeout: 60_000 });
+    await resultSurface.getByText("완료", { exact: true }).waitFor({ timeout: 60_000 });
+    await owner.page.getByText("보관된 Agent 업무 처리 결과를 복구했습니다.", { exact: true })
+      .waitFor({ timeout: 60_000 });
     await owner.page.getByRole("button", { name: "로그아웃", exact: true }).waitFor();
     screenshots.push(await capture(owner.page, "11-post-restart-workspace-result.png"));
     return {
       status: "PASS",
       interaction_id: interactionId,
       result_status: result.result.status,
+      result_surface_visible: true,
       access_history: identityChecks,
       screenshots
     };
