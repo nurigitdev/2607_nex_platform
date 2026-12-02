@@ -318,8 +318,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             expected_entitlement_event_count=len(baseline["projects"]) * 2,
         )
 
-        journal = _run_browser(browser_env, phase="journal")
-        if journal.get("status") != "PASS":
+        try:
+            journal = _run_browser(browser_env, phase="journal")
+        except TenantToJournalJourneyError as exc:
             diagnostics = {
                 "ae_runtime": m1_acceptance._runtime_database_failure_summary(
                     urls["nex-ae-api"], tenant_id=tenant_id
@@ -333,15 +334,15 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                     tenant_id=tenant_id,
                 ),
             }
+            failed = json.loads(DEFAULT_BROWSER_REPORT.read_text(encoding="utf-8"))
             installed._write_report(
                 DEFAULT_BROWSER_REPORT,
-                {**journal, "runtime_diagnostics": diagnostics},
+                {**failed, "runtime_diagnostics": diagnostics},
             )
             raise TenantToJournalJourneyError(
-                "M10 journal Playwright failed: "
-                f"{journal.get('failure_code', 'UNKNOWN')}; "
+                f"{exc}; "
                 f"diagnostics={json.dumps(diagnostics, sort_keys=True)}"
-            )
+            ) from exc
         _require_pass(journal, "journal")
         scenario_result = journal.get("scenarios", [{}])[0]
         interaction_id = str(scenario_result.get("interaction_id") or "")
