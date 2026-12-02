@@ -243,8 +243,10 @@ def test_7f_generic_business_receipt_remains_outside_product_resume() -> None:
 def test_7f_fails_closed_for_missing_or_drifted_product_wait() -> None:
     missing, *_ = _admission(_document_receipt(), context=None)
     missing._wait_contexts.context = None
-    with pytest.raises(ApprovalDecisionEventError, match="No Product wait"):
+    with pytest.raises(ApprovalDecisionEventError, match="No Product wait") as exc:
         missing.ingest(_delivery())
+    assert exc.value.status_code == 503
+    assert exc.value.retryable is True
 
     drifted_context = _wait_context()
     drifted_context["product_binding"]["authority_ref"] = "another-case"

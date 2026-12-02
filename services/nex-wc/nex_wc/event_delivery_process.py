@@ -244,13 +244,27 @@ class InstalledWcEventDeliveryProcess:
                 client=self.approval_client,
             )
         except ApprovalEventDeliveryError as exc:
-            raise WcEventDeliveryProcessError(
-                "WC approval event delivery failed: "
-                f"{_approval_delivery_failure_code(exc)}"
-            ) from exc
+            if not exc.retryable:
+                raise WcEventDeliveryProcessError(
+                    "WC approval event delivery failed: "
+                    f"{_approval_delivery_failure_code(exc)}"
+                ) from exc
+            approval = {"pending_count": 1, "delivered_count": 0}
+            if self.service_log is not None:
+                self.service_log.safe_emit(
+                    severity="WARNING",
+                    message="WC approval event delivery deferred.",
+                    attributes={
+                        "error_code": _approval_delivery_failure_code(exc),
+                        "retryable": True,
+                    },
+                )
         claimed = int(execution.job is not None)
-        failed = int(execution.status == "FAILED")
-        work = bool(enqueued or claimed or approval["delivered_count"])
+        approval_failed = int(
+            bool(approval["pending_count"]) and not approval["delivered_count"]
+        )
+        failed = int(execution.status == "FAILED") + approval_failed
+        work = bool(enqueued or claimed or approval["pending_count"])
         return {
             "status": "WORK" if work else "IDLE",
             "enqueued_count": len(enqueued),

@@ -369,7 +369,7 @@ def test_run_once_reuses_all_delivery_paths(monkeypatch) -> None:
 
 def test_run_once_preserves_retry_and_wraps_approval_failure(monkeypatch) -> None:
     installed = _installed()
-    ticks = iter((100.0, 100.25, 101.0, 101.5))
+    ticks = iter((100.0, 100.25, 101.0, 101.5, 102.0, 102.5))
     monkeypatch.setattr(process.time, "monotonic", lambda: next(ticks))
     monkeypatch.setattr(process, "enqueue_pending_handoffs", lambda **_kwargs: [])
     monkeypatch.setattr(process, "enqueue_pending_result_events", lambda **_kwargs: [])
@@ -398,6 +398,27 @@ def test_run_once_preserves_retry_and_wraps_approval_failure(monkeypatch) -> Non
         lambda **_kwargs: (_ for _ in ()).throw(
             process.ApprovalEventDeliveryError(
                 "HTTP 409 (ae.product_approval_wait_drifted: bounded detail)"
+            )
+        ),
+    )
+    deferred = installed.run_once()
+    assert deferred["failed_count"] == 2
+    assert deferred["approval_delivered_count"] == 0
+    assert installed.service_log.events[-1] == {
+        "severity": "WARNING",
+        "message": "WC approval event delivery deferred.",
+        "attributes": {
+            "error_code": "ae.product_approval_wait_drifted",
+            "retryable": True,
+        },
+    }
+    monkeypatch.setattr(
+        process,
+        "deliver_pending_approval_events",
+        lambda **_kwargs: (_ for _ in ()).throw(
+            process.ApprovalEventDeliveryError(
+                "HTTP 409 (ae.product_approval_wait_drifted: bounded detail)",
+                retryable=False,
             )
         ),
     )

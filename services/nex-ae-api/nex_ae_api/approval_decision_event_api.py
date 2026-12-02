@@ -272,7 +272,8 @@ class EosProductApprovalReceiptAdmission:
             raise ApprovalDecisionEventError(
                 "ae.product_approval_wait_not_found",
                 "No Product wait matches the EOS approval authority receipt.",
-                status_code=409,
+                status_code=503,
+                retryable=True,
             )
         binding = _mapping(context.get("product_binding"), "product_binding")
         checkpoint = _mapping(context.get("checkpoint"), "checkpoint")
