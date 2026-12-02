@@ -63,7 +63,7 @@ def test_activation_and_rollback_locks_match_current_source_inventory() -> None:
     activation, rollback = committed
     assert activation["activation_state"] == "ACTIVE"
     assert activation["migration_inventory"]["head"] == (
-        "2519_ae_product_wait_active_authority"
+        "2520_ae_spend_evidence_review_resume"
     )
     assert activation["runtime_assignment_handlers"] == [
         "EXECUTABLE_STEP",

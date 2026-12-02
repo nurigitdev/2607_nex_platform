@@ -7,7 +7,7 @@
     "source_identity": "nex-ae:m1-preparation-authority:http-eos-oa:v1"
   },
   "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
-  "content_hash": "sha256:7d01d657ed1ed4ad4787202f42a4460d80d22116abbdbdb4b0cc69c83f09ee0a",
+  "content_hash": "sha256:3094698b0523da39e8bb14274960e73c615a79033123d9b29e0a4067234c3949",
   "content_included": false,
   "coordinator_registration": {
     "coordinator_id": "MYBEE.M1.TRANSACTION_PREPARATION",
@@ -22,7 +22,7 @@
   },
   "materializer_source_identity": "nex-ae:m1-plan-materializer:ae.m1_plan_materialization.v1",
   "migration_inventory": {
-    "count": 66,
+    "count": 67,
     "entries": [
       {
         "name": "0021_prompt_analytics_foundation.sql",
@@ -287,10 +287,14 @@
       {
         "name": "2519_ae_product_wait_active_authority.sql",
         "sha256": "sha256:636f7c001d62457efbb58f058ad984404665fde732f959ee77fda7a0223317fc"
+      },
+      {
+        "name": "2520_ae_spend_evidence_review_resume.sql",
+        "sha256": "sha256:bcac631431b466e7167607cb333b81ea6bf1afc2876bcee02c2edfc681a6363f"
       }
     ],
-    "head": "2519_ae_product_wait_active_authority",
-    "inventory_hash": "sha256:346fd134024e08f450cf4b82aea6f6eaffac027b9fc9cfc7d613fcaeb3cc5135",
+    "head": "2520_ae_spend_evidence_review_resume",
+    "inventory_hash": "sha256:84bfeabb0f7310b43d3782844d4ce9d357186de1dab19faf2d32e40ef6ffddf7",
     "service_id": "nex-ae-api"
   },
   "process_identities": [
@@ -303,7 +307,7 @@
     "registry_version": 7
   },
   "rollback_receipt": {
-    "receipt_hash": "sha256:6048fb5ab5315e3a19b5664a680946125660cca82cfeb84ecfbf18d685680dea",
+    "receipt_hash": "sha256:0636173e633fd3d2cd1fdb03dd823612385b81db609d4e8cd985325f111a46b7",
     "receipt_ref": "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v6.json"
   },
   "runtime_assignment_handlers": [
