@@ -208,9 +208,12 @@ describe("Approval Inbox React surface", () => {
   });
 
   it("renders an authoritative voucher-shaped accounting document", async () => {
+    const user = userEvent.setup();
     const base = mockClient();
+    const correctAccountingAccounts = vi.fn(base.correctAccountingAccounts);
     const getApprovalProjection = vi.fn(async (gateId: string) => ({
       ...(await base.getApprovalProjection(gateId)),
+      summary: JSON.stringify({ protected_request: "must-not-render" }),
       accounting_document: {
         schema_version: "ae_accounting_document_projection.v1" as const,
         status: "AVAILABLE" as const,
@@ -231,13 +234,52 @@ describe("Approval Inbox React surface", () => {
         lineage: { candidate_id: "84000000-0000-4000-8000-000000000053", candidate_revision: 3, candidate_hash: `sha256:${"b".repeat(64)}`, approval_case_id: "case-1" },
       },
     }));
-    renderPage({ ...base, getApprovalProjection });
+    const view = renderPage({ ...base, getApprovalProjection, correctAccountingAccounts });
 
     expect(await screen.findByRole("heading", { name: "전표 검토" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("외주인건비");
     expect(screen.getByRole("table")).toHaveTextContent("미지급금");
+    expect(screen.getByRole("table")).toHaveTextContent("차변");
+    expect(screen.getByRole("table")).not.toHaveTextContent("KRW 125,000");
     expect(screen.getByText(/Candidate rev\. 3/)).toHaveTextContent("차대변 일치");
     expect(screen.getByText("T001D260001")).toBeInTheDocument();
+    expect(screen.getByText("2026/11/27")).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain("protected_request");
+
+    const account = screen.getByLabelText("1번 계정과목 코드");
+    await user.clear(account);
+    await user.type(account, "520200");
+    await user.type(screen.getByLabelText(/교정 및 반려 사유/), "계정과목 분류를 정정합니다.");
+    await user.click(screen.getByRole("button", { name: "계정과목 교정" }));
+    await user.click(screen.getByRole("button", { name: "교정 후 반려" }));
+    expect(await screen.findByText("계정과목 교정이 기록되었습니다")).toBeInTheDocument();
+    expect(correctAccountingAccounts).toHaveBeenCalledWith(
+      "42000000-0000-4000-8000-000000000001",
+      expect.objectContaining({
+        decision_comment: "계정과목 분류를 정정합니다.",
+        account_replacements: [{ line_no: 1, account_code: "520200" }],
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /^승인$/ })).toBeNull();
+  });
+
+  it("replaces raw JSON inbox summaries with a bounded user-facing label", async () => {
+    const base = mockClient();
+    const listApprovalGates = vi.fn(async () => {
+      const inbox = await base.listApprovalGates({ limit: 50 });
+      return {
+        ...inbox,
+        gates: inbox.gates.map((gate, index) => index === 0
+          ? { ...gate, summary: JSON.stringify({ tool_id: "FINANCE.POST", raw_payload: "hidden" }) }
+          : gate),
+      };
+    });
+    const view = renderPage({ ...base, listApprovalGates });
+
+    expect(await screen.findByRole("heading", { name: "보호된 WRITE 승인" })).toBeInTheDocument();
+    expect(screen.getByText("보호된 업무 실행 요청입니다.")).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain("raw_payload");
+    expect(view.container.textContent).not.toContain("FINANCE.POST");
   });
 
   it("shows a bounded diagnostic when the accounting join is unavailable", async () => {

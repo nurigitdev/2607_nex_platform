@@ -20,6 +20,8 @@ export interface MoneyInputProps {
   readonly allowNegative?: boolean;
   readonly required?: boolean;
   readonly disabled?: boolean;
+  readonly showHint?: boolean;
+  readonly showCurrencyInLabel?: boolean;
 }
 
 export function MoneyInput({
@@ -31,6 +33,8 @@ export function MoneyInput({
   allowNegative = false,
   required = false,
   disabled = false,
+  showHint = true,
+  showCurrencyInLabel = true,
 }: MoneyInputProps) {
   const currency = currencyCode.toUpperCase();
   const externalValue = canonicalizeStoredMoney(value, currency) ?? value;
@@ -53,7 +57,7 @@ export function MoneyInput({
 
   return <div className={`${styles.field} ${onCurrencyChange ? "" : styles.fixed}`}>
     <Input
-      label={onCurrencyChange ? label : `${label} (${currency})`}
+      label={onCurrencyChange || !showCurrencyInLabel ? label : `${label} (${currency})`}
       aria-label={label}
       value={visibleValue}
       inputMode="decimal"
@@ -61,7 +65,7 @@ export function MoneyInput({
       className={styles.amount}
       required={required}
       disabled={disabled}
-      hint={hint}
+      hint={showHint ? hint : undefined}
       error={validation.error ?? undefined}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}

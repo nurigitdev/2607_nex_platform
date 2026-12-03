@@ -16,6 +16,14 @@ test("full Web Acceptance v2 remains complete, fail-closed, and credential-safe"
     new URL("../scripts/runModernApprovalPlaywrightSmoke.mjs", import.meta.url),
     "utf8",
   );
+  const securitySource = await readFile(
+    new URL("../scripts/runModernSecurityBoundaryPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
+  const workspaceSource = await readFile(
+    new URL("../scripts/runModernWorkspaceExecutionPlaywrightSmoke.mjs", import.meta.url),
+    "utf8",
+  );
   const documentSource = await readFile(
     new URL("../scripts/runModernDocumentPlaywrightSmoke.mjs", import.meta.url),
     "utf8",
@@ -42,6 +50,16 @@ test("full Web Acceptance v2 remains complete, fail-closed, and credential-safe"
   assert.equal(receipt.screenshotCount, 12);
   assert.equal(formatSummary(receipt), "full_web_acceptance_v2=pass journeys=6 checks=6 screenshots=12");
   assert.doesNotMatch(source, /NEX_(?:OA|WC|EOS|CX|MO)_.*(?:TOKEN|PASSWORD)/);
+  for (const journeySource of [
+    securitySource,
+    workspaceSource,
+    approvalSource,
+    documentSource,
+    artifactSource,
+    operationsSource,
+  ]) {
+    assert.match(journeySource, /input\.requested_scopes \?\? \["workspace:use"\]/);
+  }
   assert.match(
     approvalSource,
     /getByRole\("button", \{ name: "전자결재" \}\)\.click\(\)[\s\S]*getByRole\("link", \{ name: "승인함" \}\)\.click\(\)/,

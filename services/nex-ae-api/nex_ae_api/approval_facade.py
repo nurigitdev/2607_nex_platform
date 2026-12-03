@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 from fastapi import FastAPI, Header, Query, Request
@@ -17,7 +18,7 @@ from nex_runtime import (
     request_id_from_headers,
     trace_id_from_headers,
 )
-from nex_runtime.semantic_hashes import validate_hash_ref
+from nex_runtime.semantic_hashes import nsl_write_payload_hash_ref, validate_hash_ref
 
 from nex_ae_api.approval_projection import (
     ApprovalProjectionError,
@@ -94,6 +95,25 @@ class EosAccountingDisplayClient(Protocol):
         request_id: str,
         trace_id: str,
     ) -> Mapping[str, Any]: ...
+
+    def get_candidate_review(
+        self,
+        candidate_id: str,
+        *,
+        tenant_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> Mapping[str, Any]: ...
+
+    def correct_candidate_accounts(
+        self,
+        candidate_id: str,
+        payload: Mapping[str, Any],
+        *,
+        tenant_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> tuple[Mapping[str, Any], int]: ...
 
 
 @dataclass(frozen=True)
@@ -272,21 +292,47 @@ class HttpEosAccountingDisplayClient:
             **context,
         )
 
+    def get_candidate_review(self, candidate_id: str, **context) -> Mapping[str, Any]:
+        return self._request(
+            f"/internal/v2/finance/voucher-candidates/{candidate_id}/review",
+            validate_document=False,
+            **context,
+        )
+
+    def correct_candidate_accounts(
+        self,
+        candidate_id: str,
+        payload: Mapping[str, Any],
+        **context,
+    ) -> tuple[Mapping[str, Any], int]:
+        body = self._request(
+            f"/internal/v2/finance/voucher-candidates/{candidate_id}/account-corrections",
+            method="POST",
+            payload=payload,
+            validate_document=False,
+            **context,
+        )
+        return body, 201 if body.get("idempotency_disposition") == "CREATED" else 200
+
     def _request(
         self,
         path: str,
         *,
+        method: str = "GET",
         tenant_id: str,
         request_id: str,
         trace_id: str,
         params: Mapping[str, Any] | None = None,
+        payload: Mapping[str, Any] | None = None,
+        validate_document: bool = True,
     ) -> Mapping[str, Any]:
         try:
             token = resolve_ae_outbound_service_token(
                 self.service_token,
                 audience="nex-eos",
             )
-            response = httpx.get(
+            response = httpx.request(
+                method,
                 f"{self.base_url.rstrip('/')}{path}",
                 headers={
                     "Authorization": f"Bearer {token}",
@@ -297,6 +343,7 @@ class HttpEosAccountingDisplayClient:
                     "X-Service-ID": "nex-ae-api",
                 },
                 params=params,
+                json=dict(payload) if payload is not None else None,
                 timeout=self.timeout_seconds,
             )
         except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
@@ -321,7 +368,8 @@ class HttpEosAccountingDisplayClient:
                 "EOS accounting display response is invalid.",
                 True,
             )
-        _require_safe_accounting_document(body)
+        if validate_document:
+            _require_safe_accounting_document(body)
         return dict(body)
 
 
@@ -503,6 +551,103 @@ def register_approval_facade_routes(
         except ApprovalFacadeError as exc:
             return _approval_problem(request, exc)
 
+    @app.post(
+        "/api/v1/approval-gates/{approval_work_item_id}/account-corrections",
+        response_model=None,
+    )
+    def reject_and_correct_accounting_accounts(
+        approval_work_item_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _browser_approval_context(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        try:
+            correction = _account_correction_request(payload)
+            context = {
+                "tenant_id": auth.browser_context.tenant_id,
+                "request_id": request_id_from_headers(request),
+                "trace_id": trace_id_from_headers(request),
+            }
+            detail = client.get_gate(
+                approval_work_item_id,
+                subject_id=auth.browser_context.user_id,
+                **context,
+            )
+            accounting_ref = _accounting_reference(detail)
+            if accounting_ref is None or accounting_ref["kind"] == "INVALID":
+                raise ApprovalFacadeError(
+                    409,
+                    "ae.accounting_correction_target_invalid",
+                    "Approval gate is not bound to an accounting Candidate.",
+                )
+            if accounting_ref["kind"] == "CASE":
+                document = accounting_client.get_case_display(
+                    accounting_ref["case_id"], **context
+                )
+            else:
+                document = accounting_client.get_candidate_display(
+                    accounting_ref["candidate_id"],
+                    expected_revision=accounting_ref["candidate_revision"],
+                    expected_hash=accounting_ref["candidate_hash"],
+                    **context,
+                )
+            _require_safe_accounting_document(document)
+            decision, _ = client.decide_gate(
+                approval_work_item_id,
+                {
+                    "schema_version": "wc_approval_decision_request.v1",
+                    "decision": "REJECT",
+                    "decision_comment": correction["decision_comment"],
+                    "correlation_id": correction["correlation_id"],
+                    "causation_id": correction["causation_id"],
+                },
+                subject_id=auth.browser_context.user_id,
+                **context,
+            )
+            review = accounting_client.get_candidate_review(
+                str(document["candidate_id"]), **context
+            )
+            return_event = _matching_accounting_return_event(
+                review,
+                candidate_id=str(document["candidate_id"]),
+                candidate_revision=int(document["candidate_revision"]),
+                candidate_hash=str(document["candidate_hash"]),
+                actor_subject_id=auth.browser_context.user_id,
+                reason=correction["decision_comment"],
+            )
+            command = _account_correction_command(
+                tenant_id=auth.browser_context.tenant_id,
+                subject_id=auth.browser_context.user_id,
+                approval_work_item_id=approval_work_item_id,
+                document=document,
+                return_event=return_event,
+                replacements=correction["account_replacements"],
+                trace_id=context["trace_id"],
+            )
+            result, status_code = accounting_client.correct_candidate_accounts(
+                str(document["candidate_id"]), command, **context
+            )
+            return JSONResponse(
+                {
+                    "schema_version": "ae_accounting_account_correction_result.v1",
+                    "approval_decision": dict(decision),
+                    "candidate_ref": result["candidate_ref"],
+                    "revision_ref": result["revision_ref"],
+                    "next_action": result["next_action"],
+                },
+                status_code=status_code,
+            )
+        except ApprovalFacadeError as exc:
+            return _approval_problem(request, exc)
+
 
 def _browser_approval_context(
     request: Request,
@@ -576,6 +721,195 @@ def _decision_request(payload: object) -> dict[str, Any]:
                 f"Approval decision {field} is invalid.",
             )
     return dict(payload)
+
+
+def _account_correction_request(payload: object) -> dict[str, Any]:
+    fields = {
+        "schema_version",
+        "decision_comment",
+        "account_replacements",
+        "correlation_id",
+        "causation_id",
+    }
+    if not isinstance(payload, Mapping) or set(payload) != fields:
+        raise ApprovalFacadeError(
+            422,
+            "ae.accounting_account_correction_invalid",
+            "Accounting account-correction request fields are invalid.",
+        )
+    if payload.get("schema_version") != "ae_accounting_account_correction.v1":
+        raise ApprovalFacadeError(
+            422,
+            "ae.accounting_account_correction_invalid",
+            "Accounting account-correction schema_version is invalid.",
+        )
+    comment = payload.get("decision_comment")
+    if not isinstance(comment, str) or not comment.strip() or len(comment) > 2000:
+        raise ApprovalFacadeError(
+            422,
+            "ae.accounting_account_correction_invalid",
+            "A bounded accounting rejection reason is required.",
+        )
+    raw_replacements = payload.get("account_replacements")
+    if not isinstance(raw_replacements, list) or not 1 <= len(raw_replacements) <= 1000:
+        raise ApprovalFacadeError(
+            422,
+            "ae.accounting_account_correction_invalid",
+            "At least one account replacement is required.",
+        )
+    replacements = []
+    seen: set[int] = set()
+    for raw in raw_replacements:
+        if not isinstance(raw, Mapping) or set(raw) != {"line_no", "account_code"}:
+            raise ApprovalFacadeError(
+                422,
+                "ae.accounting_account_correction_invalid",
+                "Account replacement fields are invalid.",
+            )
+        line_no = raw.get("line_no")
+        account_code = raw.get("account_code")
+        if (
+            isinstance(line_no, bool)
+            or not isinstance(line_no, int)
+            or line_no < 1
+            or line_no in seen
+            or not isinstance(account_code, str)
+            or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", account_code.strip())
+            is None
+        ):
+            raise ApprovalFacadeError(
+                422,
+                "ae.accounting_account_correction_invalid",
+                "Account replacement values are invalid.",
+            )
+        seen.add(line_no)
+        replacements.append(
+            {"line_no": line_no, "account_code": account_code.strip()}
+        )
+    for field in ("correlation_id", "causation_id"):
+        value = payload.get(field)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ApprovalFacadeError(
+                422,
+                "ae.accounting_account_correction_invalid",
+                f"Accounting account-correction {field} is invalid.",
+            )
+    return {
+        "decision_comment": comment.strip(),
+        "account_replacements": replacements,
+        "correlation_id": payload.get("correlation_id"),
+        "causation_id": payload.get("causation_id"),
+    }
+
+
+def _matching_accounting_return_event(
+    review: Mapping[str, Any],
+    *,
+    candidate_id: str,
+    candidate_revision: int,
+    candidate_hash: str,
+    actor_subject_id: str,
+    reason: str,
+) -> Mapping[str, Any]:
+    events = review.get("events")
+    if not isinstance(events, list):
+        raise ApprovalFacadeError(
+            502,
+            "ae.accounting_return_event_invalid",
+            "EOS Candidate review response is invalid.",
+            True,
+        )
+    matching = [
+        event
+        for event in events
+        if isinstance(event, Mapping)
+        and event.get("candidate_id") == candidate_id
+        and event.get("candidate_revision") == candidate_revision
+        and event.get("candidate_hash") == candidate_hash
+        and event.get("transition_kind") == "RETURN"
+        and event.get("to_state") == "RETURNED_FOR_CORRECTION"
+        and event.get("actor_subject_id") == actor_subject_id
+        and event.get("reason") == reason
+    ]
+    if len(matching) != 1:
+        raise ApprovalFacadeError(
+            409,
+            "ae.accounting_return_event_unavailable",
+            "The exact accounting rejection receipt is unavailable.",
+            True,
+        )
+    event = matching[0]
+    try:
+        UUID(str(event.get("event_id")))
+        resulting_version = int(event.get("resulting_version"))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ApprovalFacadeError(
+            502,
+            "ae.accounting_return_event_invalid",
+            "EOS accounting rejection receipt is invalid.",
+            True,
+        ) from exc
+    if resulting_version < 1:
+        raise ApprovalFacadeError(
+            502,
+            "ae.accounting_return_event_invalid",
+            "EOS accounting rejection receipt version is invalid.",
+            True,
+        )
+    return event
+
+
+def _account_correction_command(
+    *,
+    tenant_id: str,
+    subject_id: str,
+    approval_work_item_id: str,
+    document: Mapping[str, Any],
+    return_event: Mapping[str, Any],
+    replacements: list[dict[str, Any]],
+    trace_id: str,
+) -> dict[str, Any]:
+    operation_id = str(
+        uuid5(
+            NAMESPACE_URL,
+            "https://nex-platform.local/ae/accounting-account-correction/"
+            f"{tenant_id}/{approval_work_item_id}",
+        )
+    )
+    command = {
+        "schema_version": "eos_accounting_account_correction.v1",
+        "tenant_id": tenant_id,
+        "business_operation_id": operation_id,
+        "idempotency_key": f"ae-account-correction:{approval_work_item_id}",
+        "payload_hash": "sha256:" + "0" * 64,
+        "actor_subject_id": subject_id,
+        "candidate_ref": {
+            "type": "eos.voucher_candidate",
+            "id": str(document["candidate_id"]),
+            "expected_version": int(return_event["resulting_version"]),
+            "expected_revision_no": int(document["candidate_revision"]),
+            "expected_hash": str(document["candidate_hash"]),
+        },
+        "return_event_ref": {
+            "type": "eos.candidate_review_event",
+            "id": str(return_event["event_id"]),
+        },
+        "account_replacements": replacements,
+        "trace": {
+            "trace_id": trace_id,
+            "correlation_id": approval_work_item_id,
+            "causation_id": approval_work_item_id,
+        },
+    }
+    command["payload_hash"] = nsl_write_payload_hash_ref(
+        {
+            key: value
+            for key, value in command.items()
+            if key
+            not in {"business_operation_id", "idempotency_key", "payload_hash", "trace"}
+        }
+    )
+    return command
 
 
 def _approval_problem(request: Request, exc: ApprovalFacadeError) -> JSONResponse:

@@ -18,7 +18,6 @@ from nex_ae_api.approval_projection import (
 )
 from nex_runtime import issue_mock_user_token
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = (
     ROOT
@@ -146,6 +145,105 @@ def test_projection_admits_only_the_existing_formal_project_identity() -> None:
     assert projection["amount"]["status"] == "OPEN"
     assert projection["risk"]["status"] == "OPEN"
     assert projection["line_items"]["items"] == []
+
+
+def _accounting_document() -> dict[str, Any]:
+    return {
+        "schema_version": "eos_accounting_document_projection.v1",
+        "project_code": "VO00D260001",
+        "company_id": "company-s08",
+        "approved_document_ref": "proposal-s08",
+        "recognition_date": "2026-11-08",
+        "currency": "KRW",
+        "requester_subject_id": "employee-s08",
+        "lines": [
+            {
+                "line_no": 1,
+                "account_code": "510100",
+                "account_name": "외주비",
+                "description": None,
+                "debit": "125000.00",
+                "credit": "0.00",
+                "currency": "KRW",
+            },
+            {
+                "line_no": 2,
+                "account_code": "210100",
+                "account_name": "미지급금",
+                "description": "거래처 지급",
+                "debit": "0.00",
+                "credit": "125000.00",
+                "currency": "KRW",
+            },
+        ],
+        "totals": {
+            "debit": "125000.00",
+            "credit": "125000.00",
+            "difference": "0.00",
+            "balanced": True,
+        },
+        "candidate_id": "82000000-0000-4000-8000-000000000009",
+        "candidate_revision": 1,
+        "candidate_hash": "sha256:" + "a" * 64,
+        "approval_case_id": None,
+    }
+
+
+def test_projection_admits_canonical_accounting_document_and_structured_summary() -> None:
+    projection = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(summary='{"kind":"accounting"}'),
+        accounting_document=_accounting_document(),
+    )
+
+    assert projection["summary"] == "전표의 계정과목과 차대변 금액을 검토해 주세요."
+    assert projection["accounting_document"]["status"] == "AVAILABLE"
+    assert projection["accounting_document"]["totals"]["balanced"] is True
+
+    generic = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(summary='{"kind":"generic"}'),
+    )
+    assert generic["summary"] == "보호된 업무 실행 요청입니다."
+
+    unavailable = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(),
+        accounting_diagnostic_code="ACCOUNTING_DOCUMENT_UNAVAILABLE",
+    )
+    assert unavailable["accounting_document"]["status"] == "UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "mutator",
+    (
+        lambda value: value.__setitem__("schema_version", "old"),
+        lambda value: value.__setitem__("lines", []),
+        lambda value: value.__setitem__("lines", ["bad"]),
+        lambda value: value["lines"][0].__setitem__("line_no", 0),
+        lambda value: value["lines"][0].__setitem__("account_name", "service_token"),
+        lambda value: value["totals"].__setitem__("balanced", "yes"),
+        lambda value: value.__setitem__("candidate_revision", 0),
+    ),
+)
+def test_projection_rejects_malformed_or_unsafe_accounting_document(mutator) -> None:
+    document = _accounting_document()
+    mutator(document)
+
+    with pytest.raises(ApprovalProjectionError):
+        build_user_approval_projection(
+            tenant_id="tenant-s08",
+            detail=_detail(),
+            accounting_document=document,
+        )
+
+
+def test_projection_rejects_control_characters_in_plain_summary() -> None:
+    with pytest.raises(ApprovalProjectionError):
+        build_user_approval_projection(
+            tenant_id="tenant-s08",
+            detail=_detail(summary="승인 요청\u0001"),
+        )
 
 
 def test_schema_admits_only_explicit_authoritative_business_values() -> None:

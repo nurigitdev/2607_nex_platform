@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
-
 
 APPROVAL_PROJECTION_SCHEMA_VERSION = "ae_user_approval_projection.v1"
 _SOURCE_SCHEMA_VERSION = "wc_approval_gate_detail.v1"
@@ -64,7 +64,13 @@ def build_user_approval_projection(
         "approval_domain": approval_domain,
         "state": state,
         "title": _safe_display_text(gate.get("title"), "title"),
-        "summary": _safe_display_text(gate.get("summary"), "summary"),
+        "summary": _user_facing_summary(
+            gate.get("summary"),
+            approval_domain=approval_domain,
+            accounting_document_available=(
+                accounting_document is not None or accounting_diagnostic_code is not None
+            ),
+        ),
         "expires_at": _optional_datetime(gate.get("expires_at"), "expires_at"),
         "approval_provider_type": _optional_text(
             gate.get("approval_provider_type")
@@ -230,6 +236,34 @@ def _safe_display_text(value: object, field: str) -> str:
     normalized = admitted.lower()
     if any(marker in normalized for marker in _PROTECTED_DISPLAY_MARKERS):
         raise ApprovalProjectionError(f"Approval {field} is not display-safe.")
+    return admitted
+
+
+def _user_facing_summary(
+    value: object,
+    *,
+    approval_domain: str,
+    accounting_document_available: bool,
+) -> str:
+    if accounting_document_available:
+        return "전표의 계정과목과 차대변 금액을 검토해 주세요."
+    admitted = _required_text(value, "summary")
+    try:
+        structured = json.loads(admitted)
+    except (TypeError, ValueError):
+        structured = None
+    if isinstance(structured, (Mapping, list)):
+        normalized = admitted.lower()
+        if any(marker in normalized for marker in _PROTECTED_DISPLAY_MARKERS):
+            raise ApprovalProjectionError("Approval summary is not display-safe.")
+        return {
+            "NSL_WRITE": "보호된 업무 실행 요청입니다.",
+            "AGENT_FORMAL": "Agent 공식 작업 요청입니다.",
+            "BUSINESS_FORMAL": "업무 결재 요청입니다.",
+        }[approval_domain]
+    admitted = _safe_display_text(admitted, "summary")
+    if len(admitted) > 500 or any(ord(character) < 32 for character in admitted):
+        raise ApprovalProjectionError("Approval summary is not display-safe.")
     return admitted
 
 

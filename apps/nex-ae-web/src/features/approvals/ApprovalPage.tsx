@@ -3,7 +3,6 @@ import { Paperclip, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type {
-  AccountingDocumentProjection,
   ApprovalClientPort,
   ApprovalGate,
   ApprovalGateDetail,
@@ -18,8 +17,9 @@ import {
 } from "../../design-system/components";
 import { isApprovalGateExpired } from "../../approvalClient.js";
 import { mapApprovalState } from "../../ux/workState";
-import { formatMoney } from "../../shared/money/moneyPolicy";
+import { CanonicalVoucherDocument } from "../../shared/accounting/CanonicalVoucherDocument";
 import { ApprovalDecisionPanel } from "./ApprovalDecisionPanel";
+import { AccountingAccountCorrectionPanel } from "./AccountingAccountCorrectionPanel";
 import { ApprovalEvidence, approvalRiskLabel } from "./ApprovalEvidence";
 import styles from "./ApprovalPage.module.css";
 
@@ -211,7 +211,7 @@ function ApprovalList({
                   <StatusPill tone={state.tone}>{state.label}</StatusPill>
                 </span>
                 <strong>{gate.title}</strong>
-                <span className={styles.summary}>{gate.summary}</span>
+                <span className={styles.summary}>{userFacingSummary(gate.summary, gate.approval_domain)}</span>
                 <span className={styles.itemMeta}>
                   {gate.attachment_manifest ? (
                     <><Paperclip aria-hidden="true" size={14} /> 첨부 {gate.attachment_manifest.attachment_count}개</>
@@ -292,6 +292,7 @@ function ApprovalDetailContent({
   readonly now: () => Date;
   readonly onDecisionComplete: () => Promise<void>;
 }) {
+  const [accountCorrectionCompleted, setAccountCorrectionCompleted] = useState(false);
   const gate = detail.gate;
   const state = approvalStateForGate(gate, now());
   const project =
@@ -310,7 +311,11 @@ function ApprovalDetailContent({
         </div>
         <StatusPill tone={state.tone}>{state.label}</StatusPill>
       </header>
-      <p className={styles.businessSummary}>{projection.summary}</p>
+      {!projection.accounting_document ? (
+        <p className={styles.businessSummary}>
+          {userFacingSummary(projection.summary, projection.approval_domain)}
+        </p>
+      ) : null}
 
       <dl className={styles.facts}>
         <div><dt>요청자</dt><dd>{requester}</dd></div>
@@ -322,7 +327,7 @@ function ApprovalDetailContent({
       </dl>
 
       {projection.accounting_document ? (
-        <AccountingDocument document={projection.accounting_document} />
+        <CanonicalVoucherDocument document={projection.accounting_document} />
       ) : null}
       {gate.formal_approval ? <FormalProgress progress={gate.formal_approval} /> : null}
       <ApprovalEvidence
@@ -330,12 +335,24 @@ function ApprovalDetailContent({
         manifest={gate.attachment_manifest}
         resolveResourceRoute={client.resolveResourceRoute}
       />
-      <ApprovalDecisionPanel
-        client={client}
-        gateId={gate.gate_id}
-        actionable={state.outcome === "pending"}
-        onNext={onDecisionComplete}
-      />
+      {projection.accounting_document ? (
+        <AccountingAccountCorrectionPanel
+          client={client}
+          gateId={gate.gate_id}
+          document={projection.accounting_document}
+          actionable={state.outcome === "pending"}
+          onCorrected={() => setAccountCorrectionCompleted(true)}
+          onNext={onDecisionComplete}
+        />
+      ) : null}
+      {!accountCorrectionCompleted ? (
+        <ApprovalDecisionPanel
+          client={client}
+          gateId={gate.gate_id}
+          actionable={state.outcome === "pending"}
+          onNext={onDecisionComplete}
+        />
+      ) : null}
 
       <details className={styles.technicalDetails}>
         <summary>기술 상세</summary>
@@ -347,84 +364,6 @@ function ApprovalDetailContent({
         </dl>
       </details>
     </article>
-  );
-}
-
-function AccountingDocument({
-  document,
-}: {
-  readonly document: AccountingDocumentProjection;
-}) {
-  if (
-    document.status !== "AVAILABLE" ||
-    document.header === null ||
-    document.totals === null ||
-    document.lineage === null
-  ) {
-    return (
-      <section className={styles.section} aria-labelledby="accounting-document-title">
-        <div className={styles.sectionHeading}>
-          <h3 id="accounting-document-title">전표 검토</h3>
-        </div>
-        <p className={styles.accountingUnavailable} role="status">
-          권위 있는 전표 원문을 확인할 수 없습니다. 새로고침 후 다시 시도해 주세요.
-        </p>
-      </section>
-    );
-  }
-  return (
-    <section className={styles.section} aria-labelledby="accounting-document-title">
-      <div className={styles.sectionHeading}>
-        <h3 id="accounting-document-title">전표 검토</h3>
-        <span>
-          Candidate rev. {document.lineage.candidate_revision} · {document.totals.balanced ? "차대변 일치" : "차대변 불일치"}
-        </span>
-      </div>
-      <dl className={styles.accountingHeader}>
-        <div><dt>Project</dt><dd>{document.header.project_code}</dd></div>
-        <div><dt>인식일</dt><dd>{document.header.recognition_date}</dd></div>
-        <div><dt>통화</dt><dd>{document.header.currency}</dd></div>
-        <div><dt>작성자</dt><dd>{document.header.requester_subject_id}</dd></div>
-      </dl>
-      <div className={styles.accountingTableWrap}>
-        <table className={styles.accountingTable}>
-          <thead>
-            <tr>
-              <th scope="col">번호</th>
-              <th scope="col">계정과목</th>
-              <th scope="col">적요</th>
-              <th scope="col">차변</th>
-              <th scope="col">대변</th>
-            </tr>
-          </thead>
-          <tbody>
-            {document.lines.map(line => (
-              <tr key={line.line_no}>
-                <td>{line.line_no}</td>
-                <td><strong>{line.account_name}</strong><small>{line.account_code}</small></td>
-                <td>{line.description ?? "-"}</td>
-                <td>{formatMoney(line.debit, line.currency)}</td>
-                <td>{formatMoney(line.credit, line.currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th colSpan={3} scope="row">합계</th>
-              <td>{formatMoney(document.totals.debit, document.header.currency)}</td>
-              <td>{formatMoney(document.totals.credit, document.header.currency)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <details className={styles.documentLineage}>
-        <summary>전표 계보</summary>
-        <dl>
-          <div><dt>승인 근거</dt><dd>{document.header.approved_document_ref}</dd></div>
-          <div><dt>Candidate</dt><dd>{document.lineage.candidate_id}</dd></div>
-        </dl>
-      </details>
-    </section>
   );
 }
 
@@ -465,4 +404,16 @@ function formatDateTime(value: string) {
   return Number.isNaN(date.valueOf())
     ? "정보 미제공"
     : new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function userFacingSummary(value: string, domain: ApprovalGate["approval_domain"]) {
+  const normalized = value.trim();
+  if (normalized.startsWith("{") || normalized.startsWith("[")) {
+    return {
+      NSL_WRITE: "보호된 업무 실행 요청입니다.",
+      AGENT_FORMAL: "Agent 공식 작업 요청입니다.",
+      BUSINESS_FORMAL: "업무 결재 요청입니다.",
+    }[domain];
+  }
+  return normalized.length <= 500 ? normalized : "승인 요청의 상세 내용을 확인해 주세요.";
 }

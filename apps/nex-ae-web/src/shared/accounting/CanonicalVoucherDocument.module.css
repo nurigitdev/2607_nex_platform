@@ -1,0 +1,24 @@
+.section { display: grid; gap: var(--nex-space-4); }
+.section h3 { font: var(--nex-text-subtitle); margin: 0; }
+.heading { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }
+.heading span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.unavailable { background: var(--nex-warning-bg); border: 1px solid var(--nex-warning-border); border-radius: var(--nex-radius-sm); color: var(--nex-text-secondary); margin: 0; padding: var(--nex-space-3); }
+.header { display: grid; gap: var(--nex-space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.header div { display: grid; gap: var(--nex-space-1); min-width: 0; }
+.header dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.header dd { font: var(--nex-text-body); margin: 0; overflow-wrap: anywhere; }
+.tableWrap { overflow-x: auto; }
+.table { border-collapse: collapse; min-width: 760px; width: 100%; }
+.table th, .table td { border-bottom: 1px solid var(--nex-border-default); font: var(--nex-text-body); padding: var(--nex-space-2) var(--nex-space-3); text-align: left; vertical-align: top; }
+.table th { color: var(--nex-text-secondary); font: var(--nex-text-label); }
+.table td:nth-child(5), .table td:nth-child(6), .table tfoot td { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.table td strong, .table td small { display: block; }
+.table td small { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin-top: var(--nex-space-1); }
+.table tfoot th, .table tfoot td { border-bottom: 0; font-weight: var(--nex-weight-semibold); }
+.totalLabel { color: var(--nex-text-secondary); display: block; font: var(--nex-text-caption); margin-bottom: var(--nex-space-1); }
+.lineage summary { color: var(--nex-text-secondary); cursor: pointer; font: var(--nex-text-label); }
+.lineage dl { display: grid; gap: var(--nex-space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: var(--nex-space-3) 0 0; }
+.lineage dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.lineage dd { margin: var(--nex-space-1) 0 0; overflow-wrap: anywhere; }
+@media (max-width: 880px) { .header { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .heading { align-items: flex-start; flex-direction: column; } .header, .lineage dl { grid-template-columns: 1fr; } }

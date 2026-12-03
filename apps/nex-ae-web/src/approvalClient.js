@@ -69,6 +69,10 @@ export function approvalProjectionRoute(gateId) {
   return `${approvalGateRoute(gateId)}/user-projection`;
 }
 
+export function approvalAccountCorrectionRoute(gateId) {
+  return `${approvalGateRoute(gateId)}/account-corrections`;
+}
+
 export function buildApprovalDecisionRequest({
   decision,
   decisionComment = null,
@@ -130,6 +134,16 @@ export function createFetchApprovalClient({ baseUrl = "", fetchImpl } = {}) {
         body: JSON.stringify(normalizeDecisionRequest(requestPayload))
       });
       return normalizeApprovalDecision(payload, { clientMode: "fetch", route });
+    },
+    async correctAccountingAccounts(gateId, requestPayload) {
+      const route = approvalAccountCorrectionRoute(gateId);
+      const payload = await fetchJson(request, `${normalizedBaseUrl}${route}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(normalizeAccountCorrectionRequest(requestPayload))
+      });
+      return normalizeAccountCorrectionResult(payload);
     }
   };
 }
@@ -272,6 +286,36 @@ export function createMockApprovalClient({
       });
       return structuredClone(decision);
     },
+    async correctAccountingAccounts(gateId, requestPayload) {
+      const admittedId = requiredGateId(gateId);
+      const request = normalizeAccountCorrectionRequest(requestPayload);
+      const decision = await this.submitApprovalDecision(
+        admittedId,
+        buildApprovalDecisionRequest({
+          decision: "REJECT",
+          decisionComment: request.decision_comment,
+          correlationId: request.correlation_id,
+          causationId: request.causation_id
+        })
+      );
+      return normalizeAccountCorrectionResult({
+        schema_version: "ae_accounting_account_correction_result.v1",
+        approval_decision: decision,
+        candidate_ref: {
+          type: "eos.voucher_candidate",
+          id: "43000000-0000-4000-8000-000000000001",
+          state: "DRAFT",
+          version: 2
+        },
+        revision_ref: {
+          type: "eos.voucher_candidate_revision",
+          id: "43000000-0000-4000-8000-000000000002",
+          revision_no: 2,
+          hash: `sha256:${"b".repeat(64)}`
+        },
+        next_action: "REQUESTER_RESUBMISSION_REQUIRED"
+      });
+    },
     getDecisionCallCount() {
       return decisionCallCount;
     }
@@ -354,6 +398,70 @@ export function normalizeApprovalDecision(payload, { clientMode, route } = {}) {
     client_mode: clientMode || "unknown",
     route: route || approvalDecisionRoute(payload.approval_work_item_id)
   };
+}
+
+function normalizeAccountCorrectionRequest(payload) {
+  if (
+    !isObject(payload) ||
+    payload.schema_version !== "ae_accounting_account_correction.v1" ||
+    !Array.isArray(payload.account_replacements) ||
+    payload.account_replacements.length < 1
+  ) {
+    throw new ApprovalClientError("Accounting account correction is invalid.", {
+      status: "ACCOUNTING_ACCOUNT_CORRECTION_INVALID"
+    });
+  }
+  const reason = requiredText(payload.decision_comment, "decision_comment");
+  if (reason.length > 2000) {
+    throw new ApprovalClientError("Accounting rejection reason is too long.", {
+      status: "ACCOUNTING_ACCOUNT_CORRECTION_INVALID"
+    });
+  }
+  const seen = new Set();
+  const replacements = payload.account_replacements.map(item => {
+    if (
+      !isObject(item) ||
+      !Number.isInteger(item.line_no) ||
+      item.line_no < 1 ||
+      seen.has(item.line_no) ||
+      !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(item.account_code)
+    ) {
+      throw new ApprovalClientError("Account replacement is invalid.", {
+        status: "ACCOUNTING_ACCOUNT_CORRECTION_INVALID"
+      });
+    }
+    seen.add(item.line_no);
+    return { line_no: item.line_no, account_code: item.account_code };
+  });
+  return {
+    schema_version: "ae_accounting_account_correction.v1",
+    decision_comment: reason,
+    account_replacements: replacements,
+    correlation_id: optionalText(payload.correlation_id),
+    causation_id: optionalText(payload.causation_id)
+  };
+}
+
+function normalizeAccountCorrectionResult(payload) {
+  if (
+    !isObject(payload) ||
+    payload.schema_version !== "ae_accounting_account_correction_result.v1" ||
+    payload.next_action !== "REQUESTER_RESUBMISSION_REQUIRED" ||
+    !isObject(payload.approval_decision) ||
+    payload.approval_decision.decision !== "REJECT" ||
+    !isObject(payload.candidate_ref) ||
+    payload.candidate_ref.type !== "eos.voucher_candidate" ||
+    payload.candidate_ref.state !== "DRAFT" ||
+    !isObject(payload.revision_ref) ||
+    payload.revision_ref.type !== "eos.voucher_candidate_revision" ||
+    !HASH_REF.test(payload.revision_ref.hash)
+  ) {
+    throw new ApprovalClientError("Accounting account correction response is invalid.", {
+      status: "ACCOUNTING_ACCOUNT_CORRECTION_RESPONSE_INVALID"
+    });
+  }
+  assertApprovalPayloadSafe(payload);
+  return structuredClone(payload);
 }
 
 export function normalizeUserApprovalProjection(

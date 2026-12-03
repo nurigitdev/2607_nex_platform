@@ -60,6 +60,13 @@
 .evidenceActions a { align-items: center; border-radius: var(--nex-radius-sm); color: var(--nex-accent-text); display: inline-flex; font: var(--nex-text-label); gap: var(--nex-space-1); min-height: 32px; padding: 0 var(--nex-space-2); text-decoration: none; }
 .evidenceActions a:hover { background: var(--nex-accent-subtle); }
 .decisionPanel { border-top: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); padding-top: var(--nex-space-4); }
+.accountCorrection { border-top: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); padding-top: var(--nex-space-4); }
+.accountCorrection h3, .correctionResult h3 { font: var(--nex-text-body); font-weight: var(--nex-weight-semibold); margin: 0; }
+.accountCorrection p, .correctionResult p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: var(--nex-space-1) 0 0; }
+.accountCorrectionGrid { display: grid; gap: var(--nex-space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.accountCorrectionLine { display: grid; gap: var(--nex-space-1); min-width: 0; }
+.accountCorrectionLine > span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.correctionResult { align-items: center; background: var(--nex-success-bg); border: 1px solid var(--nex-success-border); border-radius: var(--nex-radius-sm); display: flex; gap: var(--nex-space-4); justify-content: space-between; padding: var(--nex-space-4); }
 .decisionPanel h3, .decisionResult h3 { font: var(--nex-text-body); font-weight: var(--nex-weight-semibold); margin: 0; }
 .decisionPanel p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: var(--nex-space-1) 0 0; }
 .decisionActions { display: flex; gap: var(--nex-space-2); justify-content: flex-end; }
@@ -80,7 +87,7 @@
 @media (max-width: 560px) {
   .pageHeader { align-items: flex-start; }
   .detailPane { padding: var(--nex-space-4); }
-  .facts, .accountingHeader, .documentLineage dl, .technicalDetails dl { grid-template-columns: 1fr; }
-  .evidenceList li, .decisionResult { align-items: stretch; flex-direction: column; }
+  .facts, .accountingHeader, .documentLineage dl, .technicalDetails dl, .accountCorrectionGrid { grid-template-columns: 1fr; }
+  .evidenceList li, .decisionResult, .correctionResult { align-items: stretch; flex-direction: column; }
   .evidenceActions { justify-content: flex-end; }
 }

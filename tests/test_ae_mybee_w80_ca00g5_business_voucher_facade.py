@@ -90,6 +90,18 @@ def test_facade_derives_owner_scope_and_forwards_full_review_surface() -> None:
     assert source.calls[-1]["path"].endswith(":submit-for-accounting")
 
 
+def test_facade_forwards_single_voucher_read() -> None:
+    client, source = _client()
+
+    response = client.get(
+        "/api/v1/business-voucher-drafts/candidate-1", headers=_headers()
+    )
+
+    assert response.status_code == 200
+    assert source.calls[-1]["method"] == "GET"
+    assert source.calls[-1]["path"].endswith("/candidate-1")
+
+
 def test_facade_rejects_unauthenticated_and_maps_eos_failure() -> None:
     client, source = _client(
         FakeEosClient(
@@ -277,3 +289,90 @@ def test_http_client_uses_service_trust_and_rejects_invalid_body(monkeypatch) ->
             trace_id="a" * 32,
         )
     assert invalid.value.status_code == 502
+
+
+def test_http_client_maps_transport_http_and_non_object_responses(monkeypatch) -> None:
+    client = HttpEosBusinessVoucherClient(
+        base_url="https://eos.example", service_token="token"
+    )
+    kwargs = {
+        "tenant_id": "VO00",
+        "subject_id": "employee-8101",
+        "request_id": "request-g5",
+        "trace_id": "a" * 32,
+    }
+    assert str(BusinessVoucherFacadeError(409, "conflict", "detail")) == "detail"
+
+    monkeypatch.setattr(
+        business_voucher_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            httpx.ConnectError("offline")
+        ),
+    )
+    with pytest.raises(BusinessVoucherFacadeError) as unavailable:
+        client.request("GET", "/internal/v2/business-voucher-drafts", **kwargs)
+    assert unavailable.value.status_code == 503
+
+    monkeypatch.setattr(
+        business_voucher_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: httpx.Response(
+            409, json={"error_code": "EOS_CONFLICT", "detail": "conflict"}
+        ),
+    )
+    with pytest.raises(BusinessVoucherFacadeError) as conflict:
+        client.request("GET", "/internal/v2/business-voucher-drafts", **kwargs)
+    assert conflict.value.error_code == "EOS_CONFLICT"
+
+    monkeypatch.setattr(
+        business_voucher_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: httpx.Response(200, json=[]),
+    )
+    with pytest.raises(BusinessVoucherFacadeError) as invalid:
+        client.request("GET", "/internal/v2/business-voucher-drafts", **kwargs)
+    assert invalid.value.status_code == 502
+
+
+@pytest.mark.parametrize(
+    "body",
+    (
+        {
+            "company_id": "31000000-0000-4000-8000-000000000001",
+            "effective_on": "2026-11-27",
+            "accounts": ["bad"],
+        },
+        {
+            "company_id": "31000000-0000-4000-8000-000000000001",
+            "effective_on": "2026-11-27",
+            "accounts": [{"allowed_currencies": "KRW", "is_postable_leaf": True}],
+        },
+        {
+            "company_id": "31000000-0000-4000-8000-000000000001",
+            "effective_on": "2026-11-27",
+            "accounts": [
+                {
+                    "allowed_currencies": ["KRW"],
+                    "is_postable_leaf": True,
+                    "account_code": "",
+                    "name": "외주비",
+                }
+            ],
+        },
+    ),
+)
+def test_account_catalog_rejects_malformed_account_entries(body) -> None:
+    client, _source = _client(FakeEosClient(body=body))
+
+    response = client.get(
+        "/api/v1/business-account-catalog",
+        headers=_headers(),
+        params={
+            "company_id": "31000000-0000-4000-8000-000000000001",
+            "effective_on": "2026-11-27",
+            "transaction_currency": "KRW",
+        },
+    )
+
+    assert response.status_code == 502

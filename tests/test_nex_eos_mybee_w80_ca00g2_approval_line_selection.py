@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import copy
+import json
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from urllib.error import URLError
 
+import nex_eos.business_proposal_approval as approval_module
 import pytest
 from nex_eos import (
     ApprovalLineSelectionInput,
     EosBusinessProposalApprovalError,
     EosBusinessProposalApprovalService,
 )
+from nex_eos.business_proposal_approval import HttpOaApprovalCandidateAuthoritySource
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 TENANT = "VO00"
@@ -145,13 +149,45 @@ class Candidates:
         ]
 
 
-def _runtime(*, proposal=None, company=None, fx=None, policies=None, candidates=None):
+class RequesterAuthority:
+    def __init__(self, *, roles=(), status="ACTIVE", failure=None, revision=7):
+        self.roles = list(roles)
+        self.status = status
+        self.failure = failure
+        self.revision = revision
+        self.calls = []
+
+    def get_requester_authority(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.failure:
+            raise self.failure
+        value = {
+            "schema_version": "oa_requester_leadership_authority.v1",
+            "tenant_id": kwargs["tenant_id"],
+            "subject_id": kwargs["subject_id"],
+            "membership_revision": self.revision,
+            "status": self.status,
+            "roles": self.roles,
+        }
+        return {**value, "authority_hash": semantic_sha256_hash_ref(value)}
+
+
+def _runtime(
+    *,
+    proposal=None,
+    company=None,
+    fx=None,
+    policies=None,
+    candidates=None,
+    requester_authority=None,
+):
     return EosBusinessProposalApprovalService(
         proposal or Proposals(),
         company or Companies(),
         fx or FxRates(),
         policies or Policies(),
         candidates or Candidates(),
+        requester_authority=requester_authority,
     )
 
 
@@ -163,6 +199,134 @@ def _preview(runtime=None, **kwargs):
         effective_at=NOW,
         **kwargs,
     )
+
+
+class _HttpResponse:
+    def __init__(self, payload):
+        self._payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self):
+        return json.dumps(self._payload).encode("utf-8")
+
+
+def test_http_oa_authority_source_admits_candidates_and_requester(monkeypatch):
+    payloads = iter(
+        (
+            {
+                "items": [
+                    {
+                        "subject_id": "approver-team",
+                        "position_type": "TEAM_LEAD",
+                    }
+                ]
+            },
+            {
+                "membership": {
+                    "revision": 9,
+                    "status": "ACTIVE",
+                    "roles": ["TEAM_LEAD", "employee"],
+                }
+            },
+        )
+    )
+    calls = []
+
+    def fake_urlopen(request, *, timeout):
+        calls.append((request.full_url, timeout, request.headers))
+        return _HttpResponse(next(payloads))
+
+    monkeypatch.setattr(approval_module, "urlopen", fake_urlopen)
+    source = HttpOaApprovalCandidateAuthoritySource(
+        base_url="http://nex-oa/", service_token=" service-token ", timeout_seconds=3
+    )
+
+    candidates = source.list_eligible_candidates(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        project_ids=(PROJECT_A,),
+        position_type="TEAM_LEAD",
+        effective_at=NOW,
+    )
+    authority = source.get_requester_authority(
+        tenant_id=TENANT, subject_id=REQUESTER
+    )
+
+    assert candidates[0]["subject_id"] == "approver-team"
+    assert authority["roles"] == ["TEAM_LEAD", "employee"]
+    assert authority["authority_hash"] == semantic_sha256_hash_ref(
+        {key: value for key, value in authority.items() if key != "authority_hash"}
+    )
+    assert len(calls) == 2
+    assert all(call[1] == 3 for call in calls)
+    assert all(call[2]["Authorization"] == "Bearer service-token" for call in calls)
+
+
+def test_http_oa_authority_source_fails_closed_for_token_transport_and_shapes(
+    monkeypatch,
+):
+    source = HttpOaApprovalCandidateAuthoritySource(
+        base_url="http://nex-oa", service_token=""
+    )
+    with pytest.raises(RuntimeError, match="service token"):
+        source.list_eligible_candidates(
+            tenant_id=TENANT,
+            company_id=COMPANY,
+            project_ids=(),
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+    with pytest.raises(RuntimeError, match="service token"):
+        source.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
+
+    admitted = HttpOaApprovalCandidateAuthoritySource(
+        base_url="http://nex-oa", service_token="token"
+    )
+    monkeypatch.setattr(
+        approval_module,
+        "urlopen",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(URLError("offline")),
+    )
+    with pytest.raises(RuntimeError, match="candidate request failed"):
+        admitted.list_eligible_candidates(
+            tenant_id=TENANT,
+            company_id=COMPANY,
+            project_ids=(),
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+    with pytest.raises(RuntimeError, match="requester authority request failed"):
+        admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
+
+    malformed = iter(
+        (
+            {"items": {}},
+            {"membership": []},
+            {"membership": {"roles": "TEAM_LEAD"}},
+        )
+    )
+    monkeypatch.setattr(
+        approval_module,
+        "urlopen",
+        lambda *_args, **_kwargs: _HttpResponse(next(malformed)),
+    )
+    with pytest.raises(TypeError, match="candidate response"):
+        admitted.list_eligible_candidates(
+            tenant_id=TENANT,
+            company_id=COMPANY,
+            project_ids=(),
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+    with pytest.raises(TypeError, match="authority response"):
+        admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
+    with pytest.raises(TypeError, match="roles"):
+        admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
 
 
 def test_identity_currency_preview_and_exact_line_selection_are_deterministic():
@@ -210,6 +374,113 @@ def test_fx_normalization_and_three_stage_route_use_authoritative_inputs():
         "GROUP_LEAD",
         "CEO",
     ]
+
+
+@pytest.mark.parametrize(
+    ("roles", "expected_requester", "expected_route"),
+    [
+        (("employee",), None, ("PART_LEAD", "TEAM_LEAD", "GROUP_LEAD", "CEO")),
+        (("PART_LEAD",), "PART_LEAD", ("TEAM_LEAD", "GROUP_LEAD", "CEO")),
+        (("TEAM_LEAD",), "TEAM_LEAD", ("GROUP_LEAD", "CEO")),
+        (("GROUP_LEAD",), "GROUP_LEAD", ("CEO",)),
+        (("PART_LEAD", "TEAM_LEAD"), "TEAM_LEAD", ("GROUP_LEAD", "CEO")),
+    ],
+)
+def test_requester_relative_route_starts_above_fresh_oa_leadership(
+    roles, expected_requester, expected_route
+):
+    authority = RequesterAuthority(roles=roles)
+    runtime = _runtime(
+        policies=Policies(
+            [_policy(stages=("PART_LEAD", "TEAM_LEAD", "GROUP_LEAD", "CEO"))]
+        ),
+        requester_authority=authority,
+    )
+
+    preview = _preview(runtime)
+
+    assert tuple(
+        stage["position_type"] for stage in preview["required_stages"]
+    ) == expected_route
+    assert preview["requester_authority"]["requester_position_type"] == (
+        expected_requester
+    )
+    assert preview["requester_authority"]["executable_route"] == list(
+        expected_route
+    )
+    assert authority.calls == [
+        {"tenant_id": TENANT, "subject_id": REQUESTER}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("authority", "expected"),
+    [
+        (RequesterAuthority(status="SUSPENDED"), "DENIED"),
+        (RequesterAuthority(roles=("CEO",)), "DENIED"),
+        (RequesterAuthority(failure=RuntimeError("offline")), "UNAVAILABLE"),
+    ],
+)
+def test_requester_relative_route_fails_closed(authority, expected):
+    runtime = _runtime(
+        policies=Policies(
+            [_policy(stages=("PART_LEAD", "TEAM_LEAD", "GROUP_LEAD", "CEO"))]
+        ),
+        requester_authority=authority,
+    )
+
+    with pytest.raises(EosBusinessProposalApprovalError) as caught:
+        _preview(runtime)
+
+    assert expected in caught.value.error_code
+
+
+def test_requester_relative_route_preserves_typed_errors_and_rejects_bad_evidence():
+    typed = EosBusinessProposalApprovalError(
+        "UPSTREAM_TYPED", "typed", status_code=503, retryable=True
+    )
+    with pytest.raises(EosBusinessProposalApprovalError) as caught:
+        _preview(
+            _runtime(
+                policies=Policies([_policy(stages=("TEAM_LEAD",))]),
+                requester_authority=RequesterAuthority(failure=typed),
+            )
+        )
+    assert caught.value is typed
+
+    for roles, revision in (("TEAM_LEAD", 7), (("employee",), "bad"), (("employee",), 0)):
+        authority = RequesterAuthority()
+        authority.get_requester_authority = lambda roles=roles, revision=revision, **_kwargs: {
+            "status": "ACTIVE",
+            "roles": roles,
+            "membership_revision": revision,
+            "authority_hash": _hash("requester"),
+        }
+        with pytest.raises(EosBusinessProposalApprovalError) as malformed:
+            _preview(
+                _runtime(
+                    policies=Policies([_policy(stages=("TEAM_LEAD",))]),
+                    requester_authority=authority,
+                )
+            )
+        assert malformed.value.error_code.endswith(("UNAVAILABLE", "INVALID"))
+
+
+@pytest.mark.parametrize(
+    "stages",
+    [
+        ("TEAM_LEAD", "PART_LEAD"),
+        ("TEAM_LEAD", "TEAM_LEAD"),
+        ("CEO", "CHAIRMAN"),
+    ],
+)
+def test_business_proposal_route_rejects_noncanonical_or_above_ceo(stages):
+    runtime = _runtime(policies=Policies([_policy(stages=stages)]))
+
+    with pytest.raises(EosBusinessProposalApprovalError) as caught:
+        _preview(runtime)
+
+    assert caught.value.error_code == "BUSINESS_PROPOSAL_APPROVAL_INVALID"
 
 
 def test_project_set_requires_one_policy_semantics_and_passes_scope_to_oa():
@@ -279,6 +550,26 @@ def test_candidate_filter_excludes_requester_inactive_duplicate_and_wrong_role()
     assert [
         item["subject_id"] for item in preview["required_stages"][0]["candidates"]
     ] == ["approver-valid"]
+
+
+def test_candidate_filter_rejects_blank_display_name():
+    with pytest.raises(EosBusinessProposalApprovalError) as caught:
+        _preview(
+            _runtime(
+                candidates=Candidates(
+                    values=[
+                        {
+                            "subject_id": "approver-valid",
+                            "display_name": "",
+                            "position_type": "TEAM_LEAD",
+                            "authority_hash": _hash("valid"),
+                            "active": True,
+                        }
+                    ]
+                )
+            )
+        )
+    assert caught.value.error_code == "BUSINESS_PROPOSAL_APPROVAL_INVALID"
 
 
 def test_preview_changes_when_oa_candidate_evidence_changes():

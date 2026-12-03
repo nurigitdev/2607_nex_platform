@@ -104,6 +104,21 @@ def test_facade_forwards_filters_and_all_three_submission_commands() -> None:
     ]
 
 
+def test_facade_forwards_get_and_patch_commands() -> None:
+    client, source = _client()
+
+    assert client.get(
+        "/api/v1/business-proposals/proposal-g3", headers=_headers()
+    ).status_code == 200
+    assert client.patch(
+        "/api/v1/business-proposals/proposal-g3",
+        headers=_headers(),
+        json={"expected_revision": 1},
+    ).status_code == 200
+
+    assert [call["method"] for call in source.calls] == ["GET", "PATCH"]
+
+
 def test_submit_admits_owner_scoped_product_review_event_and_maps_ack_loss() -> None:
     review = FakeReviewAdmission()
     client, _source = _client(review_admission=review)
@@ -197,6 +212,50 @@ def test_http_client_uses_signed_service_trust_and_rejects_bad_response(
             request_id="request-g3",
             trace_id="a" * 32,
         )
+    assert invalid.value.status_code == 502
+
+
+def test_http_client_maps_transport_http_and_non_object_responses(monkeypatch) -> None:
+    client = HttpEosBusinessProposalClient(
+        base_url="https://eos.example", service_token="token"
+    )
+    kwargs = {
+        "tenant_id": "VO00",
+        "subject_id": "employee-8101",
+        "request_id": "request-g3",
+        "trace_id": "a" * 32,
+    }
+    assert str(BusinessProposalFacadeError(409, "conflict", "detail")) == "detail"
+
+    monkeypatch.setattr(
+        business_proposal_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            httpx.ConnectError("offline")
+        ),
+    )
+    with pytest.raises(BusinessProposalFacadeError) as unavailable:
+        client.request("GET", "/internal/v2/business-proposals", **kwargs)
+    assert unavailable.value.status_code == 503
+
+    monkeypatch.setattr(
+        business_proposal_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: httpx.Response(
+            409, json={"error_code": "EOS_CONFLICT", "detail": "conflict"}
+        ),
+    )
+    with pytest.raises(BusinessProposalFacadeError) as conflict:
+        client.request("GET", "/internal/v2/business-proposals", **kwargs)
+    assert conflict.value.error_code == "EOS_CONFLICT"
+
+    monkeypatch.setattr(
+        business_proposal_facade.httpx,
+        "request",
+        lambda *_args, **_kwargs: httpx.Response(200, json=[]),
+    )
+    with pytest.raises(BusinessProposalFacadeError) as invalid:
+        client.request("GET", "/internal/v2/business-proposals", **kwargs)
     assert invalid.value.status_code == 502
 
 

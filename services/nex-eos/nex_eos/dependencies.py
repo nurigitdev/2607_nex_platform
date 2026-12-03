@@ -11,6 +11,7 @@ from .account_catalog import (
     EosAccountCatalogService,
     SqlAlchemyEosAccountCatalogRepository,
 )
+from .accounting_account_corrections import EosAccountingAccountCorrectionService
 from .accounting_approval import (
     EosAccountingApprovalService,
     SqlAlchemyAccountingReviewContextRepository,
@@ -273,6 +274,9 @@ class EosDependencies:
     voucher_candidates: SqlAlchemyEosVoucherCandidateRepository | None
     voucher_candidate_command_service: EosCreateVoucherCandidateService | None
     voucher_candidate_revision_service: EosReviseVoucherCandidateService | None
+    accounting_account_correction_service: (
+        EosAccountingAccountCorrectionService | None
+    )
     candidate_validation_service: EosCandidateValidationService | None
     candidate_review_repository: SqlAlchemyEosCandidateReviewRepository | None
     business_voucher_draft_service: EosBusinessVoucherDraftService | None
@@ -463,19 +467,25 @@ def build_eos_dependencies(
         if oa_token
         else None
     )
+    approval_candidate_authority = (
+        HttpOaApprovalCandidateAuthoritySource(
+            base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
+            service_token=oa_token,
+            timeout_seconds=float(
+                environ.get("NEX_EOS_OA_CANDIDATE_TIMEOUT_SECONDS", "10")
+            ),
+        )
+        if oa_token
+        else None
+    )
     business_proposal_approval = (
         EosBusinessProposalApprovalService(
             business_proposals,
             legal_entities,
             SqlAlchemyEosFxRateRepository(database_runtime.session_factory),
             approval_policies,
-            HttpOaApprovalCandidateAuthoritySource(
-                base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
-                service_token=oa_token,
-                timeout_seconds=float(
-                    environ.get("NEX_EOS_OA_CANDIDATE_TIMEOUT_SECONDS", "10")
-                ),
-            ),
+            approval_candidate_authority,
+            requester_authority=approval_candidate_authority,
         )
         if database_runtime is not None
         and business_proposals is not None
@@ -619,13 +629,7 @@ def build_eos_dependencies(
             documents=electronic_approval_documents,
             catalog=electronic_approval_catalog,
             policies=approval_policies,
-            candidates=HttpOaApprovalCandidateAuthoritySource(
-                base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
-                service_token=oa_token,
-                timeout_seconds=float(
-                    environ.get("NEX_EOS_OA_CANDIDATE_TIMEOUT_SECONDS", "10")
-                ),
-            ),
+            candidates=approval_candidate_authority,
             scoped_approvals=scoped_approval_service,
             projects=projects,
         )
@@ -1087,6 +1091,25 @@ def build_eos_dependencies(
         and authorization_source is not None
         else None
     )
+    accounting_account_correction_service = (
+        EosAccountingAccountCorrectionService(
+            coordinator=business_transactions,
+            candidates=voucher_candidates,
+            reviews=candidate_review_repository,
+            accounts=accounts,
+            authorizer=EosVoucherAuthorizationClient(
+                authorization_source,
+                required_scope="finance:journal:approve",
+                project_authorizer=project_authorizer,
+            ),
+        )
+        if business_transactions is not None
+        and voucher_candidates is not None
+        and candidate_review_repository is not None
+        and accounts is not None
+        and authorization_source is not None
+        else None
+    )
     business_voucher_draft_service = (
         EosBusinessVoucherDraftService(
             coordinator=business_transactions,
@@ -1201,6 +1224,9 @@ def build_eos_dependencies(
         voucher_candidates=voucher_candidates,
         voucher_candidate_command_service=voucher_candidate_command_service,
         voucher_candidate_revision_service=voucher_candidate_revision_service,
+        accounting_account_correction_service=(
+            accounting_account_correction_service
+        ),
         candidate_validation_service=candidate_validation_service,
         candidate_review_repository=candidate_review_repository,
         business_voucher_draft_service=business_voucher_draft_service,

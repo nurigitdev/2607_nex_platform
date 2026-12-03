@@ -249,7 +249,7 @@ function activeSession(input) {
     token_use: "user",
     tenant_ref: { type: "oa.tenant", id: input.tenant_id },
     subject_ref: { type: "oa.user", id: "subject-uxm-s14" },
-    scopes: input.requested_scopes,
+    scopes: input.requested_scopes ?? ["workspace:use"],
     roles: ["employee"],
     issued_at: "2026-11-08T00:00:00Z",
     expires_at: "2026-11-08T01:00:00Z",

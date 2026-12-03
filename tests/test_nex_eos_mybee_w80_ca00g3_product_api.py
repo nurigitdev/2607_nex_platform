@@ -15,6 +15,7 @@ from nex_eos import (
     EOS_METADATA,
     BusinessProposalRevisionInput,
     BusinessProposalSubmissionInput,
+    EosBusinessProposalApprovalError,
     EosBusinessProposalError,
     SqlAlchemyEosBusinessProposalRepository,
 )
@@ -225,6 +226,30 @@ def _headers() -> dict[str, str]:
     }
 
 
+def _revision_payload(**overrides) -> dict[str, Any]:
+    payload = {
+        "proposal_id": PROPOSAL_ID,
+        "revision_id": str(uuid.uuid4()),
+        "company_id": COMPANY_ID,
+        "document_type": "EXPENSE_PROPOSAL",
+        "work_code": "FL0004001",
+        "title": "외부 용역비 사용 품의",
+        "purpose": "외부 용역비 집행",
+        "business_justification": "납기 준수",
+        "transaction_type": "EXTERNAL_LABOR",
+        "requested_amount": "1000000",
+        "original_currency": "KRW",
+        "valid_from": NOW.isoformat(),
+        "valid_until": None,
+        "scope_type": "PROJECT",
+        "project_ids": [PROJECT_ID],
+        "project_codes": ["VO00D260001"],
+        "attachment_manifest": [],
+    }
+    payload.update(overrides)
+    return payload
+
+
 def test_product_api_exposes_owner_scoped_lifecycle_and_submit_binding() -> None:
     client, repository = _api_client()
     listed = client.get(
@@ -246,6 +271,126 @@ def test_product_api_exposes_owner_scoped_lifecycle_and_submit_binding() -> None
     assert submitted.status_code == 200
     assert repository.submitted is not None
     assert repository.submitted.approval_line_hash == "sha256:" + "d" * 64
+
+
+def test_product_api_covers_create_revise_get_preview_and_select_commands() -> None:
+    client, _ = _api_client()
+
+    created = client.post(
+        "/internal/v2/business-proposals",
+        headers=_headers(),
+        json=_revision_payload(),
+    )
+    revised = client.patch(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}",
+        headers=_headers(),
+        json=_revision_payload(expected_version=1, expected_revision=1),
+    )
+    fetched = client.get(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}", headers=_headers()
+    )
+    preview = client.post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+        headers=_headers(),
+        json={"effective_at": NOW.isoformat(), "risk_level": "LOW"},
+    )
+    selected = client.post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:select-approval-line",
+        headers=_headers(),
+        json={
+            "effective_at": NOW.isoformat(),
+            "preview_hash": "sha256:" + "b" * 64,
+            "revision_no": 1,
+            "selected_approvers": [],
+        },
+    )
+
+    assert created.status_code == 201
+    assert revised.status_code == 200
+    assert fetched.status_code == 200
+    assert preview.status_code == 200
+    assert selected.status_code == 200
+
+
+def test_product_api_maps_not_found_dependency_and_typed_failures() -> None:
+    client, repository = _api_client()
+    repository.result = None  # type: ignore[assignment]
+    assert client.get(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}", headers=_headers()
+    ).status_code == 404
+    assert client.get(
+        "/internal/v2/business-proposals/by-number/missing", headers=_headers()
+    ).status_code == 404
+
+    client, repository = _api_client()
+    repository.get = lambda **_kwargs: (_ for _ in ()).throw(ValueError("bad"))
+    assert client.get(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}", headers=_headers()
+    ).status_code == 422
+    repository.get = lambda **_kwargs: (_ for _ in ()).throw(
+        EosBusinessProposalError(
+            "BUSINESS_PROPOSAL_CONFLICT", "conflict", status_code=409
+        )
+    )
+    assert client.get(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}", headers=_headers()
+    ).status_code == 409
+
+    service = client.app.state.eos_business_proposal_approval
+    service.preview = lambda **_kwargs: (_ for _ in ()).throw(
+        EosBusinessProposalApprovalError(
+            "BUSINESS_PROPOSAL_APPROVAL_DENIED", "denied", status_code=403
+        )
+    )
+    denied = client.post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+        headers=_headers(),
+        json={"effective_at": NOW.isoformat()},
+    )
+    assert denied.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    (
+        (
+            "post",
+            f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+            {"effective_at": None},
+        ),
+        (
+            "post",
+            f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+            {"effective_at": "not-time"},
+        ),
+        (
+            "post",
+            f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+            {"effective_at": "2026-11-26T09:00:00"},
+        ),
+        (
+            "patch",
+            f"/internal/v2/business-proposals/{PROPOSAL_ID}",
+            _revision_payload(expected_version=0, expected_revision=1),
+        ),
+        (
+            "post",
+            "/internal/v2/business-proposals",
+            _revision_payload(project_ids="bad"),
+        ),
+        (
+            "post",
+            "/internal/v2/business-proposals",
+            _revision_payload(attachment_manifest="bad"),
+        ),
+    ),
+)
+def test_product_api_rejects_invalid_scalar_and_collection_shapes(
+    method, path, payload
+) -> None:
+    client, _ = _api_client()
+    response = getattr(client, method)(path, headers=_headers(), json=payload)
+    assert response.status_code == 422
 
 
 def test_product_api_resolves_an_owner_scoped_immutable_proposal_number() -> None:
@@ -316,6 +461,64 @@ def test_product_api_fails_closed_for_missing_trust_and_dependencies() -> None:
         "/internal/v2/business-proposals", headers=_headers()
     )
     assert unavailable.status_code == 503
+
+    submit_body = {
+        "effective_at": NOW.isoformat(),
+        "expected_version": 1,
+        "expected_revision": 1,
+        "preview_hash": "sha256:" + "b" * 64,
+        "selected_approvers": [],
+    }
+    assert client.post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:submit",
+        headers={
+            "X-NeX-Tenant-Id": TENANT,
+            "X-NeX-Subject-Id": REQUESTER,
+        },
+        json=submit_body,
+    ).status_code == 401
+    assert TestClient(app).post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:submit",
+        headers=_headers(),
+        json=submit_body,
+    ).status_code == 503
+    assert TestClient(app).post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+        headers={
+            "X-NeX-Tenant-Id": TENANT,
+            "X-NeX-Subject-Id": REQUESTER,
+        },
+        json={"effective_at": NOW.isoformat()},
+    ).status_code == 401
+    assert TestClient(app).post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:preview-approval",
+        headers=_headers(),
+        json={"effective_at": NOW.isoformat()},
+    ).status_code == 503
+
+
+def test_product_api_submit_maps_typed_domain_failure() -> None:
+    client, _ = _api_client()
+    service = client.app.state.eos_business_proposal_approval
+    service.preview = lambda **_kwargs: (_ for _ in ()).throw(
+        EosBusinessProposalApprovalError(
+            "BUSINESS_PROPOSAL_APPROVAL_DENIED", "denied", status_code=403
+        )
+    )
+
+    response = client.post(
+        f"/internal/v2/business-proposals/{PROPOSAL_ID}:submit",
+        headers=_headers(),
+        json={
+            "effective_at": NOW.isoformat(),
+            "expected_version": 1,
+            "expected_revision": 1,
+            "preview_hash": "sha256:" + "b" * 64,
+            "selected_approvers": [],
+        },
+    )
+
+    assert response.status_code == 403
 
 
 def test_product_api_openapi_contract_covers_the_review_workspace_commands() -> None:

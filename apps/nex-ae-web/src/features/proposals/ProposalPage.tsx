@@ -11,6 +11,7 @@ import type {
 } from "../../app/api/businessProposalClientPort";
 import type { SpendExecutionClientPort } from "../../app/api/spendExecutionClientPort";
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
+import { DateOnlyInput } from "../../shared/date/DateOnlyInput";
 import { MoneyInput } from "../../shared/money/MoneyInput";
 import {
   canonicalizeStoredMoney,
@@ -273,9 +274,11 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
       <p>{proposal.rejection_reason ?? "반려 사유를 확인할 수 없습니다."}</p>
     </section> : null}
     <div className={styles.formGrid}>
-      <Input label="제목" required value={form.title} disabled={!editable} onChange={event => updateForm({ ...form, title: event.target.value })} />
-      <MoneyInput label="금액" required value={form.requestedAmount} currencyCode={form.originalCurrency} disabled={!editable} onValueChange={requestedAmount => updateForm({ ...form, requestedAmount })} onCurrencyChange={originalCurrency => updateForm({ ...form, originalCurrency })} />
-      <Input label="유효 종료일" type="date" value={form.validUntil} disabled={!editable} onChange={event => updateForm({ ...form, validUntil: event.target.value })} />
+      <div className={styles.full}><Input label="제목" required value={form.title} disabled={!editable} onChange={event => updateForm({ ...form, title: event.target.value })} /></div>
+      <div className={styles.termsRow}>
+        <MoneyInput label="금액" required value={form.requestedAmount} currencyCode={form.originalCurrency} disabled={!editable} showHint={false} onValueChange={requestedAmount => updateForm({ ...form, requestedAmount })} onCurrencyChange={originalCurrency => updateForm({ ...form, originalCurrency })} />
+        <DateOnlyInput label="유효 종료일" value={form.validUntil} disabled={!editable} onValueChange={validUntil => updateForm({ ...form, validUntil })} />
+      </div>
       <div className={styles.full}><Textarea label="목적" required rows={3} value={form.purpose} disabled={!editable} onChange={event => updateForm({ ...form, purpose: event.target.value })} /></div>
       <div className={styles.full}><Textarea label="업무 필요성" required rows={5} value={form.businessJustification} disabled={!editable} onChange={event => updateForm({ ...form, businessJustification: event.target.value })} /></div>
     </div>
@@ -286,7 +289,7 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
       </div>
       {!spendExecutionClient ? <p className={styles.spendWarning} role="alert">비용 집행 서비스를 연결할 수 없습니다.</p> : <>
         <div className={styles.spendGrid}>
-          <Input label="집행일" type="date" required value={spendForm.executionDate} onChange={event => setSpendForm({ ...spendForm, executionDate: event.target.value })} />
+          <DateOnlyInput label="집행일" required value={spendForm.executionDate} onValueChange={executionDate => setSpendForm({ ...spendForm, executionDate })} />
           <Select label="집행 수단" value={spendForm.sourceType} onChange={event => setSpendForm({ ...spendForm, sourceType: event.target.value })}>
             <option value="CORPORATE_CARD">법인카드</option><option value="BANK_TRANSFER">계좌이체</option><option value="CASH">현금</option><option value="OTHER">기타</option>
           </Select>
@@ -304,6 +307,7 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
             required
             value={spendForm.allocations[projectId] ?? ""}
             currencyCode={revision.original_currency}
+            showHint={false}
             onValueChange={value => setSpendForm({ ...spendForm, allocations: { ...spendForm.allocations, [projectId]: value } })}
           />)}
           <p className={allocationTotal === approvedAmount ? styles.allocationValid : styles.spendWarning}>배분 합계 {allocationTotal === null ? "확인 필요" : formatMoney(allocationTotal, revision.original_currency)}</p>

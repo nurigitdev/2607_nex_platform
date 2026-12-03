@@ -161,6 +161,39 @@ export interface ApprovalDecisionResult {
   readonly decided_at: string;
 }
 
+export interface AccountingAccountCorrectionRequest {
+  readonly schema_version: "ae_accounting_account_correction.v1";
+  readonly decision_comment: string;
+  readonly account_replacements: readonly {
+    readonly line_no: number;
+    readonly account_code: string;
+  }[];
+  readonly correlation_id: string | null;
+  readonly causation_id: string | null;
+}
+
+export interface AccountingAccountCorrectionResult {
+  readonly schema_version: "ae_accounting_account_correction_result.v1";
+  readonly approval_decision: {
+    readonly approval_work_item_id: string;
+    readonly decision: "REJECT";
+    readonly decision_comment: string;
+  };
+  readonly candidate_ref: {
+    readonly type: "eos.voucher_candidate";
+    readonly id: string;
+    readonly state: "DRAFT";
+    readonly version: number;
+  };
+  readonly revision_ref: {
+    readonly type: "eos.voucher_candidate_revision";
+    readonly id: string;
+    readonly revision_no: number;
+    readonly hash: string;
+  };
+  readonly next_action: "REQUESTER_RESUBMISSION_REQUIRED";
+}
+
 export interface ApprovalClientPort {
   readonly clientMode: "mock" | "fetch";
   readonly resolveResourceRoute: (route: string) => string;
@@ -171,4 +204,8 @@ export interface ApprovalClientPort {
     gateId: string,
     request: ApprovalDecisionRequest,
   ) => Promise<ApprovalDecisionResult>;
+  readonly correctAccountingAccounts: (
+    gateId: string,
+    request: AccountingAccountCorrectionRequest,
+  ) => Promise<AccountingAccountCorrectionResult>;
 }

@@ -45,6 +45,10 @@ MyBee office-work AX Service Phase-1 program.
 38. `NeX_MyBee_W80_CA00H_Proposal_Voucher_Review_Usability_and_Accounting_Presentation_Boundary_v1.0.md`
 39. `NeX_MyBee_W80_CA00I_Parallel_Owner_Service_Quality_Gate_and_Serial_Protected_Acceptance_Boundary_v1.0.md`
 40. `NeX_MyBee_W80_CA00J_Electronic_Approval_Document_Catalog_Traditional_Draft_Entry_and_Multi_Currency_Presentation_Boundary_v1.0.md`
+41. `NeX_MyBee_W80_CA00K_Hierarchical_Application_Navigation_and_Owner_Scoped_Project_Entry_Boundary_v1.0.md`
+42. `NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`
+43. `NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`
+44. `NeX_MyBee_W80_CA00N_Organizational_Approval_Ladder_and_Canonical_Voucher_Review_Presentation_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -223,6 +227,20 @@ W80-CA00K is now closed. Its final protected acceptance used actual EOS, OA,
 and AE PostgreSQL databases, authenticated desktop/mobile Playwright evidence,
 and an exact-head Repository Full Gate. The final As-Built evidence index is
 [`mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md`](../../slices/mybee_phase1_w80_ca00k5_postgresql_playwright_repository_protected_closure.md).
+
+W80-CA00N is the post-installed-journey organizational approval and canonical
+accounting-review amendment. It derives the executable business approval route
+from the EOS amount/risk policy and the requester's fresh OA leadership level,
+keeps CEO as the ordinary maximum, and forbids self approval. It also fixes
+Korean business-date presentation, one shared voucher-shaped document across
+Workspace/editor/approval views, an append-only account-only checker correction
+contract, and removal of raw JSON from the approval experience. International
+terminology localization is deliberately deferred and stable wire identities
+remain language-neutral.
+
+W80-CA00N is now closed. The implementation and protected PostgreSQL,
+Playwright, coverage, and Repository Gate evidence are indexed in
+[`mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md`](../../slices/mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md).
 
 W80-CA00L is the post-CA00K Project-scoped expense-lineage amendment and must
 be read before implementing business-document or accounting number formats. It

@@ -18,6 +18,12 @@ from .approval_policies import ApprovalPolicySelection
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _MONEY_QUANTUM = Decimal("0.01")
+_BUSINESS_APPROVAL_LADDER = (
+    "PART_LEAD",
+    "TEAM_LEAD",
+    "GROUP_LEAD",
+    "CEO",
+)
 
 
 class BusinessProposalSource(Protocol):
@@ -73,6 +79,15 @@ class ApprovalCandidateAuthoritySource(Protocol):
     ) -> Sequence[Mapping[str, Any]]: ...
 
 
+class ApprovalRequesterAuthoritySource(Protocol):
+    def get_requester_authority(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+    ) -> Mapping[str, Any]: ...
+
+
 class HttpOaApprovalCandidateAuthoritySource:
     def __init__(
         self,
@@ -118,6 +133,57 @@ class HttpOaApprovalCandidateAuthoritySource:
             raise TypeError("OA approver candidate response is malformed")
         return payload["items"]
 
+    def get_requester_authority(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+    ) -> Mapping[str, Any]:
+        if not self._service_token:
+            raise RuntimeError("OA service token is not configured")
+        request = Request(
+            f"{self._base_url}/internal/v1/identity/memberships/tenants/"
+            f"{quote(tenant_id, safe='')}/subjects/{quote(subject_id, safe='')}",
+            method="GET",
+            headers={
+                "Authorization": f"Bearer {self._service_token}",
+                "Accept": "application/json",
+                "Cache-Control": "no-store, max-age=0",
+                "Pragma": "no-cache",
+            },
+        )
+        try:
+            with urlopen(request, timeout=self._timeout_seconds) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (
+            HTTPError,
+            URLError,
+            TimeoutError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise RuntimeError("OA requester authority request failed") from exc
+        if not isinstance(payload, Mapping) or not isinstance(
+            payload.get("membership"), Mapping
+        ):
+            raise TypeError("OA requester authority response is malformed")
+        membership = payload["membership"]
+        roles = membership.get("roles")
+        if not isinstance(roles, list):
+            raise TypeError("OA requester authority roles are malformed")
+        authority = {
+            "schema_version": "oa_requester_leadership_authority.v1",
+            "tenant_id": tenant_id,
+            "subject_id": subject_id,
+            "membership_revision": membership.get("revision"),
+            "status": membership.get("status"),
+            "roles": sorted(str(item) for item in roles),
+        }
+        return {
+            **authority,
+            "authority_hash": semantic_sha256_hash_ref(authority),
+        }
+
 
 class EosBusinessProposalApprovalError(RuntimeError):
     def __init__(
@@ -151,12 +217,14 @@ class EosBusinessProposalApprovalService:
         fx_rates: FxRateSource,
         policies: ApprovalPolicySource,
         candidates: ApprovalCandidateAuthoritySource,
+        requester_authority: ApprovalRequesterAuthoritySource | None = None,
     ) -> None:
         self._proposals = proposals
         self._companies = companies
         self._fx_rates = fx_rates
         self._policies = policies
         self._candidates = candidates
+        self._requester_authority = requester_authority
 
     def preview(
         self,
@@ -206,6 +274,11 @@ class EosBusinessProposalApprovalService:
             effective_at=at,
         )
         stages = _stages(policy)
+        stages, requester_authority = self._requester_relative_stages(
+            tenant_id=tenant,
+            requester_subject_id=requester,
+            stages=stages,
+        )
         candidate_stages: list[dict[str, Any]] = []
         project_ids = tuple(str(item) for item in revision["project_ids"])
         for stage in stages:
@@ -240,6 +313,7 @@ class EosBusinessProposalApprovalService:
             "approval_policy_hash": _hash_ref(
                 "approval_policy_hash", policy.get("policy_hash")
             ),
+            "requester_authority": requester_authority,
             "candidate_evidence_hash": candidate_evidence_hash,
             "effective_at": _wire_instant(at),
         }
@@ -326,6 +400,79 @@ class EosBusinessProposalApprovalService:
             "approvers": admitted,
         }
         return {**semantics, "approval_line_hash": semantic_sha256_hash_ref(semantics)}
+
+    def _requester_relative_stages(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+        stages: Sequence[Mapping[str, Any]],
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        if self._requester_authority is None:
+            return [dict(stage) for stage in stages], {
+                "schema_version": "eos_requester_relative_approval_route.v1",
+                "resolution": "COMPATIBILITY_UNAVAILABLE",
+                "requester_position_type": None,
+                "authority_hash": None,
+            }
+        try:
+            authority = self._requester_authority.get_requester_authority(
+                tenant_id=tenant_id,
+                subject_id=requester_subject_id,
+            )
+        except Exception as exc:
+            if isinstance(exc, EosBusinessProposalApprovalError):
+                raise
+            raise _unavailable("OA requester leadership authority is unavailable") from exc
+        if authority.get("status") != "ACTIVE":
+            raise _denied("Requester membership is not active")
+        roles = authority.get("roles")
+        if not isinstance(roles, Sequence) or isinstance(roles, (str, bytes)):
+            raise _unavailable("OA requester leadership authority is malformed")
+        leadership = sorted(
+            {
+                str(role)
+                for role in roles
+                if str(role) in _BUSINESS_APPROVAL_LADDER
+            },
+            key=_BUSINESS_APPROVAL_LADDER.index,
+        )
+        requester_position = leadership[-1] if leadership else None
+        retained = [dict(stage) for stage in stages]
+        if requester_position is not None:
+            requester_rank = _BUSINESS_APPROVAL_LADDER.index(requester_position)
+            retained = [
+                dict(stage)
+                for stage in stages
+                if _BUSINESS_APPROVAL_LADDER.index(str(stage["position_type"]))
+                > requester_rank
+            ]
+        if not retained:
+            raise _denied(
+                "Approval policy does not provide an authority above the requester"
+            )
+        normalized = [
+            {**stage, "stage_order": order}
+            for order, stage in enumerate(retained, start=1)
+        ]
+        evidence = {
+            "schema_version": "eos_requester_relative_approval_route.v1",
+            "resolution": "OA_MEMBERSHIP",
+            "requester_position_type": requester_position,
+            "membership_revision": _positive_int(
+                "requester_authority.membership_revision",
+                authority.get("membership_revision"),
+            ),
+            "authority_hash": _hash_ref(
+                "requester_authority.authority_hash",
+                authority.get("authority_hash"),
+            ),
+            "policy_route": [str(stage["position_type"]) for stage in stages],
+            "executable_route": [
+                str(stage["position_type"]) for stage in normalized
+            ],
+        }
+        return normalized, evidence
 
     def _normalize_amount(
         self,
@@ -491,6 +638,7 @@ def _stages(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(raw, list) or not raw or len(raw) > 5:
         raise _invalid("Approval policy stages are unavailable")
     stages: list[dict[str, Any]] = []
+    positions: list[int] = []
     for expected, value in enumerate(raw, start=1):
         if (
             not isinstance(value, Mapping)
@@ -499,16 +647,20 @@ def _stages(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
             raise _invalid("Approval policy stages must be contiguous and ordered")
         if int(value.get("quorum_count", 0)) != 1:
             raise _invalid("Business proposal stages require quorum_count=1")
+        position_type = _scoped_id("position_type", value.get("position_type"))
+        if position_type not in _BUSINESS_APPROVAL_LADDER:
+            raise _invalid("Business proposal approval stages must end at CEO")
+        positions.append(_BUSINESS_APPROVAL_LADDER.index(position_type))
         stages.append(
             {
                 "stage_order": expected,
-                "position_type": _scoped_id(
-                    "position_type", value.get("position_type")
-                ),
+                "position_type": position_type,
                 "quorum_count": 1,
                 "separation_policy": str(value.get("separation_policy")),
             }
         )
+    if positions != sorted(set(positions)):
+        raise _invalid("Approval policy stages must follow the leadership ladder")
     return stages
 
 

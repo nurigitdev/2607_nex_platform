@@ -20,8 +20,9 @@
 .editorHeader { align-items: flex-start; border-bottom: 1px solid var(--nex-border-default); display: flex; justify-content: space-between; padding-bottom: var(--nex-space-4); }
 .editorHeader span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .editorHeader h2 { font: var(--nex-text-subtitle); margin: var(--nex-space-1) 0 0; }
-.formGrid { display: grid; gap: var(--nex-space-4); grid-template-columns: 2fr 1fr 1fr 1fr; }
+.formGrid { display: grid; gap: var(--nex-space-4); grid-template-columns: minmax(0, 1fr); }
 .full { grid-column: 1 / -1; }
+.termsRow { align-items: start; display: grid; gap: var(--nex-space-4); grid-template-columns: minmax(320px, 2fr) minmax(180px, 1fr); }
 .actions { display: flex; gap: var(--nex-space-2); justify-content: flex-end; }
 .approvalLine { border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-md); display: grid; gap: var(--nex-space-3); padding: var(--nex-space-4); }
 .approvalLine > div:first-child { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }
@@ -51,6 +52,6 @@
 .fileInput { display: grid; font: var(--nex-text-label); gap: var(--nex-space-2); }
 .fileInput input { border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-sm); color: var(--nex-text-primary); min-height: 40px; padding: var(--nex-space-2); }
 .spendActions { display: flex; justify-content: flex-end; }
-@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .list { border-bottom: 1px solid var(--nex-border-default); border-right: 0; } .formGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .list { border-bottom: 1px solid var(--nex-border-default); border-right: 0; } }
 @media (max-width: 900px) { .spendGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .formGrid, .spendGrid { grid-template-columns: 1fr; } .full { grid-column: auto; } .editorHeader, .approvalLine > div:first-child, .confirm, .spendReviewHeader { align-items: stretch; gap: var(--nex-space-3); flex-direction: column; } }
+@media (max-width: 560px) { .formGrid, .termsRow, .spendGrid { grid-template-columns: 1fr; } .full { grid-column: auto; } .editorHeader, .approvalLine > div:first-child, .confirm, .spendReviewHeader { align-items: stretch; gap: var(--nex-space-3); flex-direction: column; } }

@@ -13,8 +13,9 @@ import type {
   BusinessVoucherLine,
 } from "../../app/api/businessVoucherClientPort";
 import { Button, EmptyState, Input, Select } from "../../design-system/components";
+import { DateOnlyInput } from "../../shared/date/DateOnlyInput";
 import { MoneyInput } from "../../shared/money/MoneyInput";
-import { formatMoney, sumMoneyValues } from "../../shared/money/moneyPolicy";
+import { formatMoney, formatMoneyNumber, sumMoneyValues } from "../../shared/money/moneyPolicy";
 import { BusinessJourney } from "../business/BusinessJourney";
 import styles from "./VoucherDraftPage.module.css";
 
@@ -126,19 +127,22 @@ function DraftEditor({ accountCatalogClient, client, draft, onChanged }: {
   return <article className={styles.editor}>
     <div className={styles.editorHeader}><div><span>{stateLabel(draft.state)} · revision {draft.current_revision_no}</span><h2>{draft.project_code}</h2></div><strong className={styles.money}>{draft.approved_document ? `${formatMoney(draft.approved_document.remaining_amount, draft.transaction_currency)} 잔여` : "-"}</strong></div>
     <BusinessJourney value={draft.journey} />
-    <Input label="회계 인식일" type="date" value={recognitionDate} disabled={!editable} onChange={event => setRecognitionDate(event.target.value)} />
+    <div className={styles.documentMeta}>
+      <DateOnlyInput label="회계 인식일" value={recognitionDate} disabled={!editable} onValueChange={setRecognitionDate} />
+      <dl><div><dt>통화</dt><dd>{draft.transaction_currency}</dd></div></dl>
+    </div>
     <div className={styles.lineTable} role="table" aria-label="전표 라인">
       <div className={styles.lineHeader} role="row"><span>계정과목</span><span>적요</span><span>차변</span><span>대변</span></div>
       {lines.map((line, index) => <div className={styles.line} role="row" key={line.line_no}>
         <AccountSelector label={`${line.line_no}번 계정과목`} value={line.account_code} currentName={line.account_name} accounts={accountOptions} disabled={!editable || catalog.isPending} onChange={value => updateLine(index, "account_code", value)} />
         <Input label={`${line.line_no}번 적요`} value={line.description ?? ""} disabled={!editable} onChange={event => updateLine(index, "description", event.target.value)} />
-        <MoneyInput label={`${line.line_no}번 차변`} value={line.debit_original} currencyCode={draft.transaction_currency} disabled={!editable} onValueChange={value => updateLine(index, "debit_original", value)} />
-        <MoneyInput label={`${line.line_no}번 대변`} value={line.credit_original} currencyCode={draft.transaction_currency} disabled={!editable} onValueChange={value => updateLine(index, "credit_original", value)} />
+        <MoneyInput label={`${line.line_no}번 차변`} value={line.debit_original} currencyCode={draft.transaction_currency} disabled={!editable} showHint={false} showCurrencyInLabel={false} onValueChange={value => updateLine(index, "debit_original", value)} />
+        <MoneyInput label={`${line.line_no}번 대변`} value={line.credit_original} currencyCode={draft.transaction_currency} disabled={!editable} showHint={false} showCurrencyInLabel={false} onValueChange={value => updateLine(index, "credit_original", value)} />
       </div>)}
     </div>
     {editable && !accountCatalogClient ? <p className={styles.notice} role="alert">계정과목 서비스를 연결할 수 없습니다.</p> : null}
     {editable && catalog.isError ? <p className={styles.notice} role="alert">유효한 계정과목을 불러오지 못했습니다.</p> : null}
-    <div className={`${styles.balance} ${balanced ? styles.pass : styles.fail}`}><span>차변 {balance.debit === null ? "입력 오류" : formatMoney(balance.debit, draft.transaction_currency)}</span><span>대변 {balance.credit === null ? "입력 오류" : formatMoney(balance.credit, draft.transaction_currency)}</span><strong>{balanced ? "대차 일치" : "대차 불일치"}</strong></div>
+    <div className={`${styles.balance} ${balanced ? styles.pass : styles.fail}`}><span>차변 합계 {balance.debit === null ? "입력 오류" : formatMoneyNumber(balance.debit, draft.transaction_currency)}</span><span>대변 합계 {balance.credit === null ? "입력 오류" : formatMoneyNumber(balance.credit, draft.transaction_currency)}</span><strong>{balanced ? "대차 일치" : "대차 불일치"}</strong></div>
     {editable ? <div className={styles.actions}>
       <Button variant="secondary" leadingIcon={<Save aria-hidden="true" size={16} />} loading={pending === "save"} onClick={() => void run("save")}>revision 저장</Button>
       <Button variant="secondary" leadingIcon={<CheckCircle2 aria-hidden="true" size={16} />} loading={pending === "validate"} disabled={!balanced} onClick={() => void run("validate")}>검증</Button>
@@ -239,7 +243,7 @@ function CreateDraft({ accountCatalogClient, client, proposals, onCancel, onCrea
       <option value="">Project 선택</option>
       {projectCodes.map(code => <option key={code} value={code}>{code}</option>)}
     </Select> : proposal ? <p className={styles.notice} role="alert">승인된 Project Code가 없는 품의서는 전표로 전환할 수 없습니다.</p> : null}
-    <div className={styles.createGrid}><AccountSelector label="비용 계정과목" value={expenseAccount} accounts={accountOptions} disabled={catalog.isPending} onChange={setExpenseAccount} /><AccountSelector label="지급 계정과목" value={offsetAccount} accounts={accountOptions} disabled={catalog.isPending} onChange={setOffsetAccount} /><MoneyInput label="금액" value={amount} currencyCode={proposal?.current_revision.original_currency ?? "KRW"} onValueChange={setAmount} /><Input label="회계 인식일" type="date" value={recognitionDate} onChange={event => setRecognitionDate(event.target.value)} /><Input label="증빙 참조" value={sourceRef} onChange={event => setSourceRef(event.target.value)} /></div>
+    <div className={styles.createGrid}><AccountSelector label="비용 계정과목" value={expenseAccount} accounts={accountOptions} disabled={catalog.isPending} onChange={setExpenseAccount} /><AccountSelector label="지급 계정과목" value={offsetAccount} accounts={accountOptions} disabled={catalog.isPending} onChange={setOffsetAccount} /><MoneyInput label="금액" value={amount} currencyCode={proposal?.current_revision.original_currency ?? "KRW"} showHint={false} onValueChange={setAmount} /><DateOnlyInput label="회계 인식일" value={recognitionDate} onValueChange={setRecognitionDate} /><Input label="증빙 참조" value={sourceRef} onChange={event => setSourceRef(event.target.value)} /></div>
     {!accountCatalogClient ? <p className={styles.notice} role="alert">계정과목 서비스를 연결할 수 없습니다.</p> : null}
     {catalog.isError ? <p className={styles.notice} role="alert">유효한 계정과목을 불러오지 못했습니다.</p> : null}
     {proposal && typeof attachmentHash !== "string" ? <p className={styles.notice}>실제 지출 증빙이 있는 승인 품의서만 전표로 전환할 수 있습니다.</p> : null}

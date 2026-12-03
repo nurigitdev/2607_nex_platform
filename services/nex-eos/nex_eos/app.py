@@ -194,6 +194,9 @@ def create_eos_app(
     app.state.eos_voucher_candidate_revision_service = (
         dependencies.voucher_candidate_revision_service
     )
+    app.state.eos_accounting_account_correction_service = (
+        dependencies.accounting_account_correction_service
+    )
     app.state.eos_candidate_validation_service = (
         dependencies.candidate_validation_service
     )

@@ -128,7 +128,7 @@ async function login(page, employeeId) {
 function activeSession(input, role) {
   return {
     browser_session_schema_version: "oa_browser_session.v1", session_id: `session-uxm-s17-${role}`, status: "ACTIVE", issuer: "nex-oa", audience: "nex-ae-api", token_use: "user",
-    tenant_ref: { type: "oa.tenant", id: input.tenant_id }, subject_ref: { type: "oa.user", id: `subject-uxm-s17-${role}` }, scopes: input.requested_scopes, roles: [role],
+    tenant_ref: { type: "oa.tenant", id: input.tenant_id }, subject_ref: { type: "oa.user", id: `subject-uxm-s17-${role}` }, scopes: input.requested_scopes ?? ["workspace:use"], roles: [role],
     issued_at: "2026-11-09T00:00:00Z", expires_at: "2026-11-09T01:00:00Z",
     metadata: { raw_token_included: false, service_token_included: false, password_included: false, browser_payload_owner_authoritative: false, claim_owner_authoritative: true },
   };

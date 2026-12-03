@@ -964,8 +964,8 @@ def _candidate_result_binding(
         or set(raw_candidate) != expected_candidate_fields
         or raw_candidate.get("type") != "eos.voucher_candidate"
     ):
-        raise _conflict(
-            "MYBEE_CANDIDATE_CREATE_BINDING_MISMATCH", "candidate ref drifted"
+        raise _invalid(
+            "MYBEE_CANDIDATE_RESULT_INVALID", "candidate ref drifted"
         )
     candidate = {
         "type": "eos.voucher_candidate",

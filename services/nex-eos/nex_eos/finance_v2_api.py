@@ -10,6 +10,7 @@ from nex_runtime import (
     problem_response,
 )
 
+from .accounting_account_corrections import EosAccountingAccountCorrectionService
 from .accounting_posting_admission import (
     EosAccountingPostingAdmissionError,
     EosAccountingPostingAdmissionService,
@@ -278,6 +279,58 @@ def register_finance_v2_routes(app: FastAPI) -> None:
                 EosVoucherCandidateCommandError(
                     "EOS_VOUCHER_CANDIDATE_REVISION_UNAVAILABLE",
                     "VoucherCandidate revision dependencies are not configured.",
+                    status_code=503,
+                    retryable=True,
+                ),
+            )
+        try:
+            result = service.execute(
+                candidate_id,
+                payload,
+                caller=EosServiceCaller(
+                    subject=admitted.subject,
+                    audience=admitted.audience,
+                    scopes=admitted.scopes,
+                ),
+            )
+        except EosVoucherCandidateCommandError as exc:
+            return _problem(request, exc)
+        return JSONResponse(
+            result,
+            status_code=201 if result["idempotency_disposition"] == "CREATED" else 200,
+        )
+
+    @app.post(
+        "/internal/v2/finance/voucher-candidates/{candidate_id}/account-corrections",
+        response_model=None,
+        operation_id="FINANCE.VOUCHER_CANDIDATE.CORRECT_ACCOUNTS",
+    )
+    def correct_voucher_candidate_accounts(
+        candidate_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        admitted = admit_service_token_from_request(
+            request,
+            authorization,
+            expected_audience="nex-eos",
+            required_scopes=(DEFAULT_SERVICE_SCOPE,),
+            route_class="WRITE",
+        )
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        service: EosAccountingAccountCorrectionService | None = getattr(
+            request.app.state,
+            "eos_accounting_account_correction_service",
+            None,
+        )
+        if service is None:
+            return _problem(
+                request,
+                EosVoucherCandidateCommandError(
+                    "EOS_ACCOUNTING_ACCOUNT_CORRECTION_UNAVAILABLE",
+                    "Accounting account-correction dependencies are not configured.",
                     status_code=503,
                     retryable=True,
                 ),
