@@ -20,4 +20,7 @@
 .error { border-color: var(--nex-danger-solid); color: var(--nex-danger-fg); }
 .privacy { font: var(--nex-text-label); }
 .orgName { display: inline-block; }
+.tableHeading, .pagination { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }
+.tableHeading span, .pagination span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.pagination { justify-content: flex-end; }
 @media (max-width: 760px) { .columns, .revisions, .authorities, .metrics { grid-template-columns: 1fr; } .headingRow { align-items: stretch; flex-direction: column; } }

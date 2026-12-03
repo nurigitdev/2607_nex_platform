@@ -77,6 +77,12 @@
 .fields dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .fields dd { margin: 0; overflow-wrap: anywhere; }
 .money { font-variant-numeric: tabular-nums; text-align: right; }
+.voucherTableWrap { overflow-x: auto; }
+.voucherTable { border-collapse: collapse; min-width: 620px; width: 100%; }
+.voucherTable th, .voucherTable td { border-bottom: 1px solid var(--nex-border-default); font: var(--nex-text-body); padding: var(--nex-space-2) var(--nex-space-3); text-align: left; vertical-align: top; }
+.voucherTable th { color: var(--nex-text-secondary); font: var(--nex-text-label); }
+.voucherTable td:nth-child(4), .voucherTable td:nth-child(5), .voucherTable tfoot td { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.voucherTable tfoot th, .voucherTable tfoot td { border-bottom: 0; font-weight: var(--nex-weight-semibold); }
 .genericMessage,
 .supporting { color: var(--nex-text-secondary); margin: 0; }
 .warnings { color: var(--nex-warning-fg); margin: 0; padding-left: var(--nex-space-5); }

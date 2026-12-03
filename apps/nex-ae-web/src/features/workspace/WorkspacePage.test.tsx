@@ -187,8 +187,13 @@ describe("WorkspacePage", () => {
     expect(screen.getByRole("heading", { name: "전표 등록 결과" })).toBeInTheDocument();
     expect(screen.getByText("전표 등록과 검증이 완료되었습니다.")).toBeInTheDocument();
     expect(screen.getByText("V-2026-001")).toBeInTheDocument();
-    expect(screen.getByText("KRW 12,500")).toBeInTheDocument();
-    expect(screen.getByText("TRAVEL / CASH")).toBeInTheDocument();
+    expect(screen.getByText("KRW")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "등록된 전표" })).toHaveTextContent("TRAVEL");
+    expect(screen.getByRole("table", { name: "등록된 전표" })).toHaveTextContent("CASH");
+    expect(screen.getByRole("table", { name: "등록된 전표" })).toHaveTextContent("차변");
+    expect(screen.getByRole("table", { name: "등록된 전표" })).toHaveTextContent("대변");
+    expect(screen.getByRole("table", { name: "등록된 전표" })).toHaveTextContent("합계");
+    expect(screen.getAllByText("12,500").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("NVT")).toBeInTheDocument();
     expect(screen.getByText("승인 완료")).toBeInTheDocument();
     expect(screen.queryByText("operation-private-1")).not.toBeInTheDocument();

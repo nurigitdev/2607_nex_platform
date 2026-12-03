@@ -1188,7 +1188,7 @@ def _human_gate_view(work_item: Mapping[str, Any]) -> dict[str, Any]:
         "gate_id": item["approval_work_item_id"],
         "approval_domain": item["approval_domain"],
         "state": item["state"],
-        "title": item["title"],
+        "title": _user_facing_gate_title(item),
         "summary": item["display_safe_summary"],
         "action_ref": (f"/api/v1/approval-gates/{item['approval_work_item_id']}"),
         "approval_provider_type": item["approval_provider_type"],
@@ -1199,6 +1199,20 @@ def _human_gate_view(work_item: Mapping[str, Any]) -> dict[str, Any]:
     if item["approval_domain"] == "BUSINESS_FORMAL":
         view["formal_approval"] = _business_formal_gate_view(item)
     return view
+
+
+def _user_facing_gate_title(item: Mapping[str, Any]) -> str:
+    if item.get("approval_domain") != "BUSINESS_FORMAL":
+        return str(item["title"])
+    try:
+        summary = json.loads(str(item.get("display_safe_summary", "")))
+    except (TypeError, ValueError):
+        return "업무 결재"
+    purpose = summary.get("purpose") if isinstance(summary, Mapping) else None
+    return {
+        "DOCUMENT_SIGNOFF": "품의서 결재",
+        "ACCOUNTING_POSTING": "전표 회계 승인",
+    }.get(purpose, "업무 결재")
 
 
 def _business_formal_gate_view(item: Mapping[str, Any]) -> dict[str, Any]:

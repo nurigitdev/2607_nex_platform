@@ -135,10 +135,19 @@ function VoucherSummary({
         <strong>{presentation.voucherNumber}</strong>
       </div>
       <dl className={styles.fields}>
-        {presentation.fields.map(field => (
-          <div key={field.label}><dt>{field.label}</dt><dd className={field.label === "금액" ? styles.money : undefined}>{field.value}</dd></div>
-        ))}
+        <div><dt>Project</dt><dd>{presentation.projectCode}</dd></div>
+        <div><dt>통화</dt><dd>{presentation.currency}</dd></div>
+        <div><dt>승인</dt><dd>{presentation.approvalLabel}</dd></div>
       </dl>
+      <div className={styles.voucherTableWrap}>
+        <table className={styles.voucherTable} aria-label="등록된 전표">
+          <thead><tr><th scope="col">번호</th><th scope="col">구분</th><th scope="col">계정과목</th><th scope="col">차변</th><th scope="col">대변</th></tr></thead>
+          <tbody>{presentation.lines.map(line => <tr key={`${line.lineNo}:${line.accountCode}`}>
+            <td>{line.lineNo}</td><td>{line.side}</td><td><strong>{line.accountCode}</strong></td><td>{line.debit}</td><td>{line.credit}</td>
+          </tr>)}</tbody>
+          <tfoot><tr><th colSpan={3} scope="row">합계</th><td>{presentation.debitTotal}</td><td>{presentation.creditTotal}</td></tr></tfoot>
+        </table>
+      </div>
     </div>
   );
 }

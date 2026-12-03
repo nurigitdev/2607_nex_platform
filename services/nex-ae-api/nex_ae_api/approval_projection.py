@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
@@ -57,13 +58,28 @@ def build_user_approval_projection(
 
     project_id = _formal_project_id(gate, approval_domain)
     requested_at = _required_datetime(detail.get("created_at"), "created_at")
+    summary_fields = _summary_projection_fields(gate.get("summary"))
+    accounting_projection = (
+        _accounting_document_projection(accounting_document)
+        if accounting_document is not None
+        else None
+    )
+    projected_fields = _authority_projection_fields(
+        summary_fields=summary_fields,
+        accounting_document=accounting_projection,
+    )
     projection = {
         "schema_version": APPROVAL_PROJECTION_SCHEMA_VERSION,
         "tenant_id": admitted_tenant_id,
         "gate_id": _required_uuid(gate.get("gate_id"), "gate_id"),
         "approval_domain": approval_domain,
         "state": state,
-        "title": _safe_display_text(gate.get("title"), "title"),
+        "title": _user_facing_title(
+            gate.get("title"),
+            approval_domain=approval_domain,
+            summary_fields=summary_fields,
+            accounting_document_available=(accounting_projection is not None),
+        ),
         "summary": _user_facing_summary(
             gate.get("summary"),
             approval_domain=approval_domain,
@@ -80,8 +96,10 @@ def build_user_approval_projection(
             gate.get("business_operation_id")
         ),
         "requester": {
-            "status": "OPEN",
-            "display_name": None,
+            "status": (
+                "AVAILABLE" if projected_fields["requester"] is not None else "OPEN"
+            ),
+            "display_name": projected_fields["requester"],
         },
         "requested_at": {
             "status": "AVAILABLE",
@@ -90,21 +108,31 @@ def build_user_approval_projection(
         "project": {
             "id_status": "AVAILABLE" if project_id else "OPEN",
             "project_id": project_id,
-            "display_status": "OPEN",
-            "display_name": None,
+            "display_status": (
+                "AVAILABLE" if projected_fields["project"] is not None else "OPEN"
+            ),
+            "display_name": projected_fields["project"],
         },
         "amount": {
-            "status": "OPEN",
-            "value": None,
-            "currency": None,
+            "status": (
+                "AVAILABLE" if projected_fields["amount"] is not None else "OPEN"
+            ),
+            "value": projected_fields["amount"],
+            "currency": projected_fields["currency"],
         },
         "business_date": {
-            "status": "OPEN",
-            "value": None,
+            "status": (
+                "AVAILABLE"
+                if projected_fields["business_date"] is not None
+                else "OPEN"
+            ),
+            "value": projected_fields["business_date"],
         },
         "accounts": {
-            "status": "OPEN",
-            "items": [],
+            "status": (
+                "AVAILABLE" if projected_fields["accounts"] else "OPEN"
+            ),
+            "items": projected_fields["accounts"],
         },
         "risk": {
             "status": "OPEN",
@@ -112,8 +140,10 @@ def build_user_approval_projection(
             "explanation": None,
         },
         "line_items": {
-            "status": "OPEN",
-            "items": [],
+            "status": (
+                "AVAILABLE" if projected_fields["line_items"] else "OPEN"
+            ),
+            "items": projected_fields["line_items"],
         },
         "metadata": {
             "source_contract": _SOURCE_SCHEMA_VERSION,
@@ -121,10 +151,8 @@ def build_user_approval_projection(
             "protected_fields_included": False,
         },
     }
-    if accounting_document is not None:
-        projection["accounting_document"] = _accounting_document_projection(
-            accounting_document
-        )
+    if accounting_projection is not None:
+        projection["accounting_document"] = accounting_projection
     elif accounting_diagnostic_code is not None:
         projection["accounting_document"] = {
             "schema_version": "ae_accounting_document_projection.v1",
@@ -139,6 +167,166 @@ def build_user_approval_projection(
             "lineage": None,
         }
     return projection
+
+
+def _summary_projection_fields(value: object) -> Mapping[str, Any]:
+    admitted = _required_text(value, "summary")
+    try:
+        parsed = json.loads(admitted)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(parsed, Mapping):
+        return {}
+    normalized = admitted.lower()
+    if any(marker in normalized for marker in _PROTECTED_DISPLAY_MARKERS):
+        raise ApprovalProjectionError("Approval summary is not display-safe.")
+    return parsed
+
+
+def _authority_projection_fields(
+    *,
+    summary_fields: Mapping[str, Any],
+    accounting_document: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    requester = _optional_text(summary_fields.get("requester_subject_id"))
+    project = None
+    amount = None
+    currency = None
+    business_date = None
+    accounts: list[dict[str, Any]] = []
+    line_items: list[dict[str, Any]] = []
+
+    signoff = summary_fields.get("document_signoff")
+    if isinstance(signoff, Mapping):
+        project_codes = signoff.get("allowed_project_codes")
+        if isinstance(project_codes, list):
+            admitted_codes = [
+                code for code in (_optional_text(item) for item in project_codes) if code
+            ]
+            if admitted_codes:
+                project = ", ".join(admitted_codes)
+        amount = _optional_amount(signoff.get("approved_amount"))
+        currency = _optional_currency(signoff.get("approved_currency"))
+        business_date = _optional_date(signoff.get("valid_from"))
+
+    accounting_review = summary_fields.get("accounting_review")
+    if isinstance(accounting_review, Mapping):
+        amount = _optional_amount(accounting_review.get("functional_amount")) or amount
+        currency = (
+            _optional_currency(accounting_review.get("functional_currency"))
+            or currency
+        )
+        business_date = (
+            _optional_date(accounting_review.get("rate_reference_date"))
+            or business_date
+        )
+
+    if accounting_document is not None:
+        header = accounting_document.get("header")
+        totals = accounting_document.get("totals")
+        lines = accounting_document.get("lines")
+        if isinstance(header, Mapping):
+            requester = _optional_text(header.get("requester_subject_id")) or requester
+            project = _optional_text(header.get("project_code")) or project
+            currency = _optional_currency(header.get("currency")) or currency
+            business_date = _optional_date(header.get("recognition_date")) or business_date
+        if isinstance(totals, Mapping):
+            amount = _optional_amount(totals.get("debit")) or amount
+        if isinstance(lines, list):
+            for line in lines:
+                if not isinstance(line, Mapping):
+                    continue
+                account_code = _optional_text(line.get("account_code"))
+                account_name = _optional_text(line.get("account_name"))
+                if account_code:
+                    accounts.append(
+                        {"code": account_code, "display_name": account_name}
+                    )
+                debit = _optional_amount(line.get("debit"))
+                credit = _optional_amount(line.get("credit"))
+                line_amount = (
+                    debit
+                    if debit is not None and not _is_zero_amount(debit)
+                    else credit
+                )
+                if account_code and line_amount and currency:
+                    line_items.append(
+                        {
+                            "line_no": line.get("line_no"),
+                            "description": _optional_text(line.get("description")),
+                            "account_code": account_code,
+                            "amount": line_amount,
+                            "currency": currency,
+                        }
+                    )
+    return {
+        "requester": requester,
+        "project": project,
+        "amount": amount,
+        "currency": currency if amount is not None else None,
+        "business_date": business_date,
+        "accounts": accounts,
+        "line_items": line_items,
+    }
+
+
+def _user_facing_title(
+    value: object,
+    *,
+    approval_domain: str,
+    summary_fields: Mapping[str, Any],
+    accounting_document_available: bool,
+) -> str:
+    if accounting_document_available:
+        return "전표 회계 승인"
+    purpose = summary_fields.get("purpose")
+    if purpose == "DOCUMENT_SIGNOFF":
+        return "품의서 결재"
+    if purpose == "ACCOUNTING_POSTING":
+        return "전표 회계 승인"
+    if approval_domain == "NSL_WRITE" and summary_fields.get("accounting_document_ref"):
+        return "전표 등록 승인"
+    return _safe_display_text(value, "title")
+
+
+def _optional_amount(value: object) -> str | None:
+    if isinstance(value, bool):
+        return None
+    admitted = _optional_text(str(value)) if value is not None else None
+    if admitted is None:
+        return None
+    try:
+        number = Decimal(admitted)
+    except InvalidOperation:
+        return None
+    return admitted if number.is_finite() and number >= 0 else None
+
+
+def _is_zero_amount(value: str) -> bool:
+    try:
+        return Decimal(value).is_zero()
+    except InvalidOperation:
+        return False
+
+
+def _optional_currency(value: object) -> str | None:
+    admitted = _optional_text(value)
+    if admitted is None:
+        return None
+    normalized = admitted.upper()
+    return normalized if len(normalized) == 3 and normalized.isalpha() else None
+
+
+def _optional_date(value: object) -> str | None:
+    admitted = _optional_text(value)
+    if admitted is None:
+        return None
+    candidate = admitted[:10]
+    try:
+        datetime.fromisoformat(candidate)
+    except ValueError:
+        return None
+    return candidate
 
 
 def _accounting_document_projection(value: Mapping[str, Any]) -> dict[str, Any]:

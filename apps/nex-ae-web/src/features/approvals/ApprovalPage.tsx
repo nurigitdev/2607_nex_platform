@@ -18,6 +18,8 @@ import {
 import { isApprovalGateExpired } from "../../approvalClient.js";
 import { mapApprovalState } from "../../ux/workState";
 import { CanonicalVoucherDocument } from "../../shared/accounting/CanonicalVoucherDocument";
+import { formatKoreanDateOnly } from "../../shared/date/dateOnlyPolicy";
+import { formatMoney } from "../../shared/money/moneyPolicy";
 import { ApprovalDecisionPanel } from "./ApprovalDecisionPanel";
 import { AccountingAccountCorrectionPanel } from "./AccountingAccountCorrectionPanel";
 import { ApprovalEvidence, approvalRiskLabel } from "./ApprovalEvidence";
@@ -299,7 +301,7 @@ function ApprovalDetailContent({
     projection.project.display_name ?? projection.project.project_id ?? "정보 미제공";
   const requester = projection.requester.display_name ?? "정보 미제공";
   const amount = projection.amount.value
-    ? `${projection.amount.value} ${projection.amount.currency ?? ""}`.trim()
+    ? formatMoney(projection.amount.value, projection.amount.currency ?? "")
     : "정보 미제공";
 
   return (
@@ -322,7 +324,7 @@ function ApprovalDetailContent({
         <div><dt>Project</dt><dd>{project}</dd></div>
         <div><dt>금액</dt><dd>{amount}</dd></div>
         <div><dt>요청 시각</dt><dd>{formatDateTime(projection.requested_at.value)}</dd></div>
-        <div><dt>업무일</dt><dd>{projection.business_date.value ?? "정보 미제공"}</dd></div>
+        <div><dt>업무일</dt><dd>{formatBusinessDate(projection.business_date.value)}</dd></div>
         <div><dt>위험도</dt><dd>{approvalRiskLabel(projection.risk)}</dd></div>
       </dl>
 
@@ -401,9 +403,21 @@ function approvalStateForGate(gate: ApprovalGate, now: Date) {
 
 function formatDateTime(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? "정보 미제공"
-    : new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  if (Number.isNaN(date.valueOf())) return "정보 미제공";
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Seoul",
+  }).formatToParts(date).map(part => [part.type, part.value]));
+  return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+function formatBusinessDate(value: string | null | undefined) {
+  return formatKoreanDateOnly(value) || "정보 미제공";
 }
 
 function userFacingSummary(value: string, domain: ApprovalGate["approval_domain"]) {

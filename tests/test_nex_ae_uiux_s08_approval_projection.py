@@ -147,6 +147,43 @@ def test_projection_admits_only_the_existing_formal_project_identity() -> None:
     assert projection["line_items"]["items"] == []
 
 
+def test_projection_admits_display_safe_business_authority_fields() -> None:
+    summary = json.dumps(
+        {
+            "purpose": "DOCUMENT_SIGNOFF",
+            "requester_subject_id": "employee-s08",
+            "document_signoff": {
+                "approved_amount": "15000000.0000",
+                "approved_currency": "KRW",
+                "valid_from": "2026-11-18T00:00:00Z",
+                "allowed_project_codes": ["T001D260001"],
+            },
+        },
+        separators=(",", ":"),
+    )
+    projection = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(formal=True, summary=summary),
+    )
+
+    _validate_schema(projection)
+    assert projection["title"] == "품의서 결재"
+    assert projection["requester"] == {
+        "status": "AVAILABLE",
+        "display_name": "employee-s08",
+    }
+    assert projection["project"]["display_name"] == "T001D260001"
+    assert projection["amount"] == {
+        "status": "AVAILABLE",
+        "value": "15000000.0000",
+        "currency": "KRW",
+    }
+    assert projection["business_date"] == {
+        "status": "AVAILABLE",
+        "value": "2026-11-18",
+    }
+
+
 def _accounting_document() -> dict[str, Any]:
     return {
         "schema_version": "eos_accounting_document_projection.v1",
@@ -199,6 +236,20 @@ def test_projection_admits_canonical_accounting_document_and_structured_summary(
     assert projection["summary"] == "전표의 계정과목과 차대변 금액을 검토해 주세요."
     assert projection["accounting_document"]["status"] == "AVAILABLE"
     assert projection["accounting_document"]["totals"]["balanced"] is True
+    assert projection["title"] == "전표 회계 승인"
+    assert projection["requester"]["display_name"] == "employee-s08"
+    assert projection["project"]["display_name"] == "VO00D260001"
+    assert projection["amount"]["value"] == "125000.00"
+    assert projection["business_date"]["value"] == "2026-11-08"
+    assert [item["code"] for item in projection["accounts"]["items"]] == [
+        "510100",
+        "210100",
+    ]
+    assert projection["line_items"]["status"] == "AVAILABLE"
+    assert [item["amount"] for item in projection["line_items"]["items"]] == [
+        "125000.00",
+        "125000.00",
+    ]
 
     generic = build_user_approval_projection(
         tenant_id="tenant-s08",

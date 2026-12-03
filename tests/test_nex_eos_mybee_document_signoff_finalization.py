@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 import uuid
 from dataclasses import replace
@@ -629,6 +630,10 @@ def test_terminal_approval_materializes_exact_evidence_and_envelope_once():
     receipt = _create_case(scoped)
     item = receipt["wc_publication"]["work_item"]
     assert '"document_signoff":' in item["display_safe_summary"]
+    summary = json.loads(item["display_safe_summary"])
+    assert item["title"] == "품의서 결재"
+    assert summary["requester_subject_id"] == "employee-1004"
+    assert summary["document_signoff"]["allowed_project_codes"] == [PROJECT_CODE]
     assert item["target_role_ref"] == "TEAM_LEAD"
     assert item["target_project_scope_ref"] is None
     delivery = _delivery(item)

@@ -34,7 +34,7 @@
   z-index: var(--nex-z-toast);
 }
 
-.skipLink:focus { top: var(--nex-space-3); }
+.skipLink:focus-visible { top: var(--nex-space-3); }
 
 .sidebar {
   background: var(--nex-bg-surface);

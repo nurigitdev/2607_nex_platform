@@ -742,6 +742,7 @@ async function reviewAndSubmitProposal({
     body: saveRequest.payload
   });
   if (stale.status !== 409) throw new Error("ProposalStaleRevisionAccepted");
+  await assertProposalPresentation(page);
   await captures.capture(page, "proposal-submitted", {
     expectedState: "PROPOSAL_SUBMITTED",
     assertion: "reviewed-proposal-and-line-visible"
@@ -849,6 +850,12 @@ async function decideNextGate({
     await gateButton.waitFor({ timeout: actionTimeout });
     await gateButton.click();
     await page.getByRole("heading", { name: found.gate.title, exact: true }).waitFor({ timeout: actionTimeout });
+    await assertUserFacingApprovalProjection({
+      page,
+      gate: found.gate,
+      expectedDomain,
+      actionTimeout
+    });
     const accountingDocument = role === "ACCOUNTING_APPROVER"
       ? await inspectAccountingDocument({
         page,
@@ -889,6 +896,74 @@ async function decideNextGate({
     };
   } finally {
     page.off("request", observer);
+  }
+}
+
+async function assertProposalPresentation(page) {
+  const dateInput = page.getByLabel("유효 종료일", { exact: true });
+  const dateValue = await dateInput.inputValue();
+  if (!/^\d{4}\/\d{2}\/\d{2}$/.test(dateValue)) {
+    throw new Error("ProposalDatePresentationInvalid");
+  }
+  const controls = [
+    page.getByLabel("금액", { exact: true }),
+    page.getByLabel("통화", { exact: true }),
+    dateInput
+  ];
+  const boxes = [];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    if (!box || box.width < 80) throw new Error("ProposalTermsLayoutCollapsed");
+    boxes.push(box);
+  }
+  const ordered = [...boxes].sort((left, right) => left.x - right.x);
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index - 1].x + ordered[index - 1].width > ordered[index].x) {
+      throw new Error("ProposalTermsLayoutOverlapped");
+    }
+  }
+}
+
+async function assertUserFacingApprovalProjection({
+  page,
+  gate,
+  expectedDomain,
+  actionTimeout
+}) {
+  const response = await browserJson(
+    page,
+    `/ae-api/api/v1/approval-gates/${encodeURIComponent(gate.gate_id)}/user-projection`
+  );
+  if (response.status !== 200) {
+    throw new Error(`ApprovalProjectionStatus${response.status}`);
+  }
+  const projection = response.payload;
+  const article = page.locator('article[aria-labelledby="approval-detail-title"]');
+  const title = String(projection?.title || "");
+  const text = await article.innerText();
+  if (!title || /Approve|DOCUMENT_SIGNOFF|ACCOUNTING_POSTING|\{\s*"/.test(`${title}\n${text}`)) {
+    throw new Error("ApprovalInternalProjectionVisible");
+  }
+  if (expectedDomain === "BUSINESS_FORMAL") {
+    if (
+      projection?.requester?.status !== "AVAILABLE" ||
+      projection?.project?.display_status !== "AVAILABLE" ||
+      projection?.amount?.status !== "AVAILABLE"
+    ) {
+      throw new Error("BusinessApprovalAuthorityProjectionIncomplete");
+    }
+  }
+  const requestedAt = article.locator("dt", { hasText: "요청 시각" })
+    .locator("xpath=following-sibling::dd");
+  await requestedAt.waitFor({ timeout: actionTimeout });
+  if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/.test((await requestedAt.innerText()).trim())) {
+    throw new Error("ApprovalRequestedAtPresentationInvalid");
+  }
+  const businessDate = article.locator("dt", { hasText: "업무일" })
+    .locator("xpath=following-sibling::dd");
+  const businessDateText = (await businessDate.innerText()).trim();
+  if (businessDateText !== "정보 미제공" && !/^\d{4}\/\d{2}\/\d{2}$/.test(businessDateText)) {
+    throw new Error("ApprovalBusinessDatePresentationInvalid");
   }
 }
 

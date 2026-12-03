@@ -54,6 +54,7 @@ def test_business_formal_gate_projects_safe_eos_stage_progress() -> None:
 
     assert view["approval_domain"] == "BUSINESS_FORMAL"
     assert view["approval_provider_type"] == "EOS"
+    assert view["title"] == "업무 결재"
     assert view["formal_approval"] == {
         "schema_version": "business_formal_gate_view.p8.v1",
         "current_stage": 2,
@@ -130,3 +131,20 @@ def test_non_business_domain_does_not_receive_eos_projection() -> None:
     )
 
     assert "formal_approval" not in approvals._human_gate_view(item)
+
+
+@pytest.mark.parametrize(
+    ("purpose", "title"),
+    (
+        ("DOCUMENT_SIGNOFF", "품의서 결재"),
+        ("ACCOUNTING_POSTING", "전표 회계 승인"),
+    ),
+)
+def test_business_formal_gate_maps_internal_purpose_to_user_title(purpose, title) -> None:
+    item = _work_item(
+        display_safe_summary=json.dumps(
+            {"purpose": purpose, "stage_order": 1, "stage_count": 1}
+        )
+    )
+
+    assert approvals._human_gate_view(item)["title"] == title

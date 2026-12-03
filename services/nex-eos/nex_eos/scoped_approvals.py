@@ -1020,6 +1020,7 @@ def scoped_approval_work_item(
         "company_id": scoped_case["company_id"],
         "scope_type": scoped_case["scope_type"],
         "project_count": len(project_ids),
+        "requester_subject_id": scoped_case["requester_ref"]["id"],
         "subject_ref": scoped_case["subject_ref"],
         "subject_revision": scoped_case["subject_revision"],
         "stage_order": stage_order,
@@ -1066,6 +1067,10 @@ def scoped_approval_work_item(
                 "context_hash",
             )
         }
+        if document_signoff_context.get("allowed_project_codes"):
+            display_summary["document_signoff"]["allowed_project_codes"] = list(
+                document_signoff_context["allowed_project_codes"]
+            )
     created_at = scoped_case["created_at"]
     expires_at = scoped_case["expires_at"]
     return {
@@ -1079,7 +1084,7 @@ def scoped_approval_work_item(
         "approval_domain": "BUSINESS_FORMAL",
         "source_ref": source_ref,
         "semantic_hash": semantic_sha256_hash_ref(semantic),
-        "title": f"Approve {scoped_case['purpose']}: {scoped_case['subject_ref']}",
+        "title": _scoped_approval_display_title(scoped_case["purpose"]),
         "display_safe_summary": canonical_json(display_summary),
         "approval_provider_type": "EOS",
         "approval_target_ref": f"eos.scoped-approval-case:{scoped_case['case_id']}",
@@ -1101,6 +1106,13 @@ def scoped_approval_work_item(
         "expires_at": expires_at,
         "version": scoped_case["version"],
     }
+
+
+def _scoped_approval_display_title(purpose: str) -> str:
+    return {
+        "DOCUMENT_SIGNOFF": "품의서 결재",
+        "ACCOUNTING_POSTING": "전표 회계 승인",
+    }.get(purpose, "업무 결재")
 
 
 def _canonical_decimal_display(value: object) -> str:

@@ -264,3 +264,16 @@ bounded user projection.
 
 The final evidence index is
 [`mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md`](../../slices/mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md).
+
+## 11. Corrective Installed Projection Closure
+
+The original CA00N acceptance used current source for focused browser evidence,
+but the later W80-CA00M.10 installed journey reused an older OCI release set and
+exposed additional installed-projection gaps. W80-CA00N.6A therefore closes the
+EOS-to-WC-to-AE display summary, proposal field geometry, Korean date
+presentation, access-history pagination, canonical Workspace voucher table,
+and screenshot focus integrity without adding a migration or a second read
+model.
+
+The corrective contract and evidence index is
+[`mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md`](../../slices/mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md).

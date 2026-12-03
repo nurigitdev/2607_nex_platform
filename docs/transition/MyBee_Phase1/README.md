@@ -242,6 +242,14 @@ W80-CA00N is now closed. The implementation and protected PostgreSQL,
 Playwright, coverage, and Repository Gate evidence are indexed in
 [`mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md`](../../slices/mybee_phase1_w80_ca00n_organizational_approval_ladder_and_canonical_voucher_review_presentation_boundary.md).
 
+W80-CA00N.6A is the corrective installed-projection closure discovered by the
+later Tenant-to-Journal journey. It requires an exact-source OCI release set,
+restores typed requester/Project/amount authority in approval screens, fixes
+proposal geometry and Korean date presentation, bounds access-history pages,
+renders the Workspace voucher as debit/credit lines with totals, and rejects a
+visible skip link in captured evidence. Its evidence index is
+[`mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md`](../../slices/mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md).
+
 W80-CA00L is the post-CA00K Project-scoped expense-lineage amendment and must
 be read before implementing business-document or accounting number formats. It
 separates amount-bearing proposal approval, durable spend execution,

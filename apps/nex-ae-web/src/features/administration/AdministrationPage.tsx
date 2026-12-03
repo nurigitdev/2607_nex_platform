@@ -220,8 +220,23 @@ function OrganizationAdministration({ tenantId, client, canAdmin, snapshot, onAc
 }
 
 function AccessHistory({ events }: { readonly events: readonly Record<string, unknown>[] }) {
+  const pageSize = 25;
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(events.length / pageSize));
+  const admittedPage = Math.min(page, pageCount);
+  const start = (admittedPage - 1) * pageSize;
+  const visibleEvents = events.slice(start, start + pageSize);
+  useEffect(() => setPage(current => Math.min(current, pageCount)), [pageCount]);
   if (events.length === 0) return <EmptyState title="접속 이력이 없습니다" description="로그인, 로그아웃, 만료 및 관리자 강제종료 이력이 표시됩니다." />;
-  return <section className={styles.panel}><h2>최근 접속 이력</h2><DataTable caption="접속 이력" rows={events} rowKey={row => String(row.event_id ?? `${accessAccount(row)}:${value(row.occurred_at ?? row.created_at)}:${value(row.event_type)}`)} columns={[{ key: "time", header: "시간", cell: row => formatAuditDateTime(row.occurred_at ?? row.created_at) }, { key: "account", header: "계정", cell: accessAccount }, { key: "name", header: "이름", cell: row => value(object(row.subject_identity).display_name) }, { key: "event", header: "이벤트", cell: row => value(row.event_type) }, { key: "outcome", header: "결과", cell: row => value(row.outcome) }]} /></section>;
+  return <section className={styles.panel}>
+    <div className={styles.tableHeading}><h2>최근 접속 이력</h2><span>{start + 1}-{Math.min(start + pageSize, events.length)} / {events.length}건</span></div>
+    <DataTable caption="접속 이력" rows={visibleEvents} rowKey={row => String(row.event_id ?? `${accessAccount(row)}:${value(row.occurred_at ?? row.created_at)}:${value(row.event_type)}`)} columns={[{ key: "time", header: "시간", cell: row => formatAuditDateTime(row.occurred_at ?? row.created_at) }, { key: "account", header: "계정", cell: accessAccount }, { key: "name", header: "이름", cell: row => value(object(row.subject_identity).display_name) }, { key: "event", header: "이벤트", cell: row => value(row.event_type) }, { key: "outcome", header: "결과", cell: row => value(row.outcome) }]} />
+    <nav className={styles.pagination} aria-label="접속 이력 페이지">
+      <Button variant="secondary" size="sm" disabled={admittedPage === 1} onClick={() => setPage(current => Math.max(1, current - 1))}>이전</Button>
+      <span>{admittedPage} / {pageCount} 페이지</span>
+      <Button variant="secondary" size="sm" disabled={admittedPage === pageCount} onClick={() => setPage(current => Math.min(pageCount, current + 1))}>다음</Button>
+    </nav>
+  </section>;
 }
 
 function TenantServiceStatus({ projection }: { readonly projection: Record<string, unknown> | null }) {
@@ -255,7 +270,7 @@ function formatAuditDateTime(valueToFormat: unknown) {
   const date = new Date(valueToFormat);
   if (Number.isNaN(date.valueOf())) return "-";
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "Asia/Seoul" }).formatToParts(date).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+  return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 function label(status: string) { return ({ AVAILABLE: "사용 가능", DEGRADED: "주의", UNAVAILABLE: "사용 불가", NOT_OBSERVED: "미확인", READY: "준비됨", EMPTY: "비어 있음", PARTIAL: "일부 완료" } as Record<string, string>)[status] ?? status; }
 function tone(status: string): "success" | "warning" | "danger" | "neutral" { if (["AVAILABLE", "READY"].includes(status)) return "success"; if (["DEGRADED", "PARTIAL"].includes(status)) return "warning"; if (status === "UNAVAILABLE") return "danger"; return "neutral"; }

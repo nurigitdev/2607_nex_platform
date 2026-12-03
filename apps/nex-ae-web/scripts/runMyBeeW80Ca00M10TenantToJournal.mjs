@@ -37,6 +37,16 @@ function jsonValue(name) {
 
 async function capture(page, name) {
   const target = resolve(required("NEX_MYBEE_W80_CA00M10_SCREENSHOT_DIR"), name);
+  if (typeof page.evaluate === "function") {
+    await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+    });
+  }
+  const skipLink = page.getByRole?.("link", { name: "본문으로 건너뛰기", exact: true });
+  if (skipLink && await skipLink.count() > 0 && await skipLink.isVisible()) {
+    throw new Error("SkipLinkVisibleDuringCapture");
+  }
   await page.screenshot({ path: target, fullPage: true });
   await chmod(target, 0o600);
   return target;
@@ -513,6 +523,11 @@ async function postRestartPhase(browser) {
       throw new Error("AccessHistoryIdentityIncomplete");
     }
     await admin.page.getByText(/LOGIN_/).first().waitFor();
+    const accessTable = admin.page.getByRole("table", { name: "접속 이력" });
+    const accessRows = accessTable.locator("tbody tr");
+    if (await accessRows.count() > 25) throw new Error("AccessHistoryPageSizeExceeded");
+    await admin.page.getByRole("navigation", { name: "접속 이력 페이지" })
+      .waitFor({ timeout: 60_000 });
     screenshots.push(await capture(admin.page, "10-post-restart-access-history.png"));
   } finally {
     await admin.context.close();
@@ -533,6 +548,13 @@ async function postRestartPhase(browser) {
     await resultSurface.getByRole("heading", { name: "전표 등록 결과", exact: true })
       .waitFor({ timeout: 60_000 });
     await resultSurface.getByText("완료", { exact: true }).waitFor({ timeout: 60_000 });
+    const voucherTable = resultSurface.getByRole("table", { name: "등록된 전표" });
+    for (const heading of ["번호", "구분", "계정과목", "차변", "대변"]) {
+      await voucherTable.getByRole("columnheader", { name: heading, exact: true })
+        .waitFor({ timeout: 60_000 });
+    }
+    await voucherTable.getByRole("rowheader", { name: "합계", exact: true })
+      .waitFor({ timeout: 60_000 });
     await owner.page.getByText("보관된 Agent 업무 처리 결과를 복구했습니다.", { exact: true })
       .waitFor({ timeout: 60_000 });
     await owner.page.getByRole("button", { name: "로그아웃", exact: true }).waitFor();

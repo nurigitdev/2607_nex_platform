@@ -4,7 +4,7 @@ import type {
   VoucherBusinessSummary,
   WorkspaceResultProjection,
 } from "./BusinessResultCard";
-import { formatMoney } from "../../shared/money/moneyPolicy";
+import { formatMoneyNumber } from "../../shared/money/moneyPolicy";
 
 interface CommonBusinessResultPresentation {
   readonly successful: boolean;
@@ -18,10 +18,18 @@ interface CommonBusinessResultPresentation {
 export interface VoucherResultPresentation extends CommonBusinessResultPresentation {
   readonly kind: "voucher";
   readonly voucherNumber: string;
-  readonly fields: readonly {
-    readonly label: string;
-    readonly value: string;
+  readonly projectCode: string;
+  readonly currency: string;
+  readonly approvalLabel: string;
+  readonly lines: readonly {
+    readonly lineNo: number;
+    readonly side: "차변" | "대변" | "관련";
+    readonly accountCode: string;
+    readonly debit: string;
+    readonly credit: string;
   }[];
+  readonly debitTotal: string;
+  readonly creditTotal: string;
 }
 
 export interface ProjectAllocationResultPresentation extends CommonBusinessResultPresentation {
@@ -90,17 +98,18 @@ function presentVoucher(
     title: "전표 등록 결과",
     description: voucherDescription(summary),
     voucherNumber: summary.voucherNumber ?? "발급되지 않음",
-    fields: [
-      { label: "금액", value: formatMoney(summary.amount, summary.currency) },
-      { label: "프로젝트", value: summary.projectCode },
-      {
-        label: "계정",
-        value: summary.accountCodes.length > 0
-          ? summary.accountCodes.join(" / ")
-          : "확인 필요",
-      },
-      { label: "승인", value: approvalLabel(summary.approvalState) },
-    ],
+    projectCode: summary.projectCode,
+    currency: summary.currency,
+    approvalLabel: approvalLabel(summary.approvalState),
+    lines: summary.accountCodes.map((accountCode, index) => ({
+      lineNo: index + 1,
+      side: index === 0 ? "차변" : index === 1 ? "대변" : "관련",
+      accountCode,
+      debit: index === 0 ? formatMoneyNumber(summary.amount, summary.currency) : "-",
+      credit: index === 1 ? formatMoneyNumber(summary.amount, summary.currency) : "-",
+    })),
+    debitTotal: formatMoneyNumber(summary.amount, summary.currency),
+    creditTotal: formatMoneyNumber(summary.amount, summary.currency),
   };
 }
 

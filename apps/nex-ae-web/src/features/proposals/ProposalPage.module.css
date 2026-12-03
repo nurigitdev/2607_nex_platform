@@ -23,6 +23,7 @@
 .formGrid { display: grid; gap: var(--nex-space-4); grid-template-columns: minmax(0, 1fr); }
 .full { grid-column: 1 / -1; }
 .termsRow { align-items: start; display: grid; gap: var(--nex-space-4); grid-template-columns: minmax(320px, 2fr) minmax(180px, 1fr); }
+.termsRow > * { min-width: 0; }
 .actions { display: flex; gap: var(--nex-space-2); justify-content: flex-end; }
 .approvalLine { border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-md); display: grid; gap: var(--nex-space-3); padding: var(--nex-space-4); }
 .approvalLine > div:first-child { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }

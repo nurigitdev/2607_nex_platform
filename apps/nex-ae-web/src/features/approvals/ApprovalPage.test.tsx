@@ -65,6 +65,31 @@ describe("Approval Inbox React surface", () => {
     expect(screen.getByText("요청 역할: TEAM_LEAD")).toBeInTheDocument();
   });
 
+  it("renders admitted requester, Project, amount, and Korean dates", async () => {
+    const base = mockClient();
+    const getApprovalProjection = vi.fn(async (gateId: string) => ({
+      ...(await base.getApprovalProjection(gateId)),
+      title: "품의서 결재",
+      requester: { status: "AVAILABLE" as const, display_name: "M10-REQUESTER" },
+      project: {
+        id_status: "AVAILABLE" as const,
+        project_id: "project-p8-s42",
+        display_status: "AVAILABLE" as const,
+        display_name: "T8CBD260001",
+      },
+      amount: { status: "AVAILABLE" as const, value: "15000000.0000", currency: "KRW" },
+      business_date: { status: "AVAILABLE" as const, value: "2026-11-18" },
+    }));
+    renderPage({ ...base, getApprovalProjection });
+
+    expect(await screen.findByRole("heading", { name: "품의서 결재" })).toBeInTheDocument();
+    expect(screen.getByText("M10-REQUESTER")).toBeInTheDocument();
+    expect(screen.getByText("T8CBD260001")).toBeInTheDocument();
+    expect(screen.getByText("KRW 15,000,000")).toBeInTheDocument();
+    expect(screen.getByText("2026/11/18")).toBeInTheDocument();
+    expect(screen.getAllByText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/).length).toBeGreaterThan(0);
+  });
+
   it("refetches authoritative detail when the selected request is opened again", async () => {
     const user = userEvent.setup();
     const base = mockClient();

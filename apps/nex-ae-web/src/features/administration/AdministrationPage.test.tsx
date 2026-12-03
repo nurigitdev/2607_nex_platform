@@ -46,7 +46,7 @@ describe("role-aware administration pages", () => {
     expect(screen.getByRole("columnheader", { name: "이름" })).toBeInTheDocument();
     expect(screen.getByText("EMP-1")).toBeInTheDocument();
     expect(screen.getByText("홍길동")).toBeInTheDocument();
-    expect(screen.getByText("2026-12-01 11:00:00")).toBeInTheDocument();
+    expect(screen.getByText("2026/12/01 11:00:00")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "서비스 상태" }));
     expect(screen.getByText("CX 저장·색인")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/endpoint|model_revision|service_token|object_ref/i);
@@ -80,6 +80,28 @@ describe("role-aware administration pages", () => {
     const cells = within(account.closest("tr") as HTMLTableRowElement).getAllByRole("cell");
     expect(cells[0]).toHaveTextContent("-");
     expect(cells[2]).toHaveTextContent("-");
+  });
+
+  it("paginates long access history without dropping audit records", async () => {
+    const events = Array.from({ length: 30 }, (_, index) => ({
+      event_id: `event-${index + 1}`,
+      occurred_at: `2026-12-01T${String(index % 24).padStart(2, "0")}:00:00Z`,
+      subject_ref: { type: "oa.user", id: `EMP-${index + 1}` },
+      subject_identity: { account_id: `EMP-${index + 1}`, display_name: `사용자 ${index + 1}` },
+      event_type: "LOGIN_SUCCEEDED",
+      outcome: "SUCCESS",
+    }));
+    render(<TenantAdministrationPage client={client({ getAccessEvents: vi.fn(async () => events) })} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    await userEvent.click(screen.getByRole("tab", { name: "접속 이력 30건" }));
+
+    expect(screen.getByText("1-25 / 30건")).toBeInTheDocument();
+    expect(screen.getByText("EMP-1")).toBeInTheDocument();
+    expect(screen.queryByText("EMP-26")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "다음" }));
+    expect(screen.getByText("26-30 / 30건")).toBeInTheDocument();
+    expect(screen.getByText("EMP-26")).toBeInTheDocument();
+    expect(screen.queryByText("EMP-1")).toBeNull();
   });
 
   it("renders Platform lifecycle controls only with Platform authority", async () => {

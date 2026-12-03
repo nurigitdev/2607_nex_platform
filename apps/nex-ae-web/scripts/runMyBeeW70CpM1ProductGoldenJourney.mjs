@@ -876,6 +876,12 @@ export function screenCapture(directory, prefix) {
       if (!directory) return;
       await mkdir(directory, { recursive: true, mode: 0o700 });
       await chmod(directory, 0o700);
+      if (typeof page.evaluate === "function") {
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement) active.blur();
+        });
+      }
       index += 1;
       const file = `mybee-m1-${prefix}-${String(index).padStart(2, "0")}-${stage}.png`;
       const bytes = await page.screenshot({
