@@ -710,6 +710,10 @@ async function reviewAndSubmitProposal({
   await gotoRoute(page, webUrl, "/proposals", actionTimeout);
   const list = page.getByLabel("품의서 목록");
   await list.getByRole("button").filter({ hasText: proposal.current_revision.title }).click();
+  const validUntil = page.getByLabel("유효 종료일", { exact: true });
+  if (!(await validUntil.inputValue()).trim()) {
+    await validUntil.fill(futureKoreanDate(30));
+  }
   const justification = page.getByLabel(/^업무 필요성/);
   await justification.fill(`${await justification.inputValue()} · ${scenario.scenarioId}`);
   const saveRequest = await clickAndCaptureRequest(
@@ -748,6 +752,15 @@ async function reviewAndSubmitProposal({
     assertion: "reviewed-proposal-and-line-visible"
   });
   return { replay_status: replay.status };
+}
+
+export function futureKoreanDate(days, now = new Date()) {
+  const target = new Date(now.getTime());
+  target.setUTCDate(target.getUTCDate() + days);
+  const year = String(target.getUTCFullYear()).padStart(4, "0");
+  const month = String(target.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(target.getUTCDate()).padStart(2, "0");
+  return `${year}/${month}/${day}`;
 }
 
 async function reviewAndSubmitVoucher({

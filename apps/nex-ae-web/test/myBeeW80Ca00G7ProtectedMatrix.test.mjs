@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  futureKoreanDate,
   isTransientBrowserFetch,
   moneyInputMatches,
   parseBusinessApprovers,
@@ -12,6 +13,13 @@ import {
   runProtectedMatrix,
   splitSpendAmount
 } from "../scripts/runMyBeeW80Ca00G7ProtectedMatrix.mjs";
+
+test("proposal review derives a stable Korean future date", () => {
+  assert.equal(
+    futureKoreanDate(30, new Date("2026-12-03T23:59:00Z")),
+    "2027/01/02"
+  );
+});
 
 test("only transient browser fetch failures are retryable", () => {
   assert.equal(isTransientBrowserFetch(new TypeError("Failed to fetch")), true);
