@@ -201,6 +201,7 @@ def test_zero_file_batch_create_get_and_finalize(api_boundary) -> None:
     created = _create_batch(client)
     assert created.status_code == 201
     assert created.json()["owner_subject_ref"]["id"] == OWNER
+    assert created.json()["items"] == []
     observed = client.get(
         f"/api/v1/voucher-attachments/batches/{BATCH_ID}", headers=_headers()
     )
@@ -218,6 +219,7 @@ def test_file_upload_replay_progress_preview_download_and_remove(api_boundary) -
     _engine, _repository, objects, client = api_boundary
     assert _create_batch(client).status_code == 201
     uploaded = _upload(client)
+    assert uploaded.json()["attachment"]["attachment_batch_id"] == BATCH_ID
     assert uploaded.status_code == 201
     item = uploaded.json()["attachment"]
     assert item["state"] == "READY"

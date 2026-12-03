@@ -609,7 +609,10 @@ async function reviewSpendEvidence({
     revision.project_codes.length
   );
   for (let index = 0; index < revision.project_codes.length; index += 1) {
-    const allocationInput = page.getByLabel(revision.project_codes[index], { exact: true });
+    const allocationInput = page.getByRole("textbox", {
+      name: revision.project_codes[index],
+      exact: true
+    });
     if (!moneyInputMatches(await allocationInput.inputValue(), allocations[index])) {
       await allocationInput.fill(allocations[index]);
     }
@@ -714,8 +717,16 @@ async function reviewAndSubmitProposal({
   if (!(await validUntil.inputValue()).trim()) {
     await validUntil.fill(futureKoreanDate(30));
   }
-  const justification = page.getByLabel(/^업무 필요성/);
-  await justification.fill(`${await justification.inputValue()} · ${scenario.scenarioId}`);
+  const content = page.getByLabel(/^내용/);
+  await content.fill(`${await content.inputValue()} · ${scenario.scenarioId}`);
+  const attachmentInput = page.getByLabel("품의서 첨부파일", { exact: true });
+  await attachmentInput.setInputFiles({
+    name: `${scenario.scenarioId}-견적서.pdf`,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(`%PDF-1.4\nproposal evidence for ${scenario.scenarioId}\n`, "utf8")
+  });
+  await page.getByText(`${scenario.scenarioId}-견적서.pdf`, { exact: true })
+    .waitFor({ timeout: actionTimeout });
   const saveRequest = await clickAndCaptureRequest(
     page,
     () => page.getByRole("button", { name: "revision 저장", exact: true }).click(),

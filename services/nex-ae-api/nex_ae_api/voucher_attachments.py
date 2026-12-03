@@ -91,6 +91,11 @@ class SqlAlchemyVoucherAttachmentRepository:
                 if saved is None:
                     raise _unavailable()
                 _require_same_batch(saved, params)
+                saved["items"] = _list_items(
+                    session,
+                    tenant_id=batch["tenant_id"],
+                    attachment_batch_id=batch["attachment_batch_id"],
+                )
                 session.commit()
                 return saved
         except VoucherAttachmentPersistenceError:
@@ -644,6 +649,7 @@ def _item_record(row: Mapping[str, Any]) -> dict[str, Any]:
     if state not in _ITEM_STATES or scan_status not in _SCAN_STATES:
         raise _integrity()
     return {
+        "attachment_batch_id": str(row["attachment_batch_id"]),
         "attachment_id": str(row["attachment_id"]),
         "state": state,
         "display_name": str(row["display_name"]),
@@ -852,7 +858,7 @@ INSERT INTO ae_voucher_attachment (
 """
 
 _SELECT_ITEM_SQL = """
-SELECT attachment_id, state, display_name, media_type, size_bytes,
+SELECT attachment_batch_id, attachment_id, state, display_name, media_type, size_bytes,
        content_sha256, object_ref, object_version_ref, scan_status,
        evidence_ref, created_at, updated_at
 FROM ae_voucher_attachment
@@ -862,7 +868,7 @@ WHERE tenant_id = :tenant_id
 """
 
 _LIST_ITEMS_SQL = """
-SELECT attachment_id, state, display_name, media_type, size_bytes,
+SELECT attachment_batch_id, attachment_id, state, display_name, media_type, size_bytes,
        content_sha256, object_ref, object_version_ref, scan_status,
        evidence_ref, created_at, updated_at
 FROM ae_voucher_attachment
