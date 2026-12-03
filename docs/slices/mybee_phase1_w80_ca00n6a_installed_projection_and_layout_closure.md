@@ -1,6 +1,6 @@
 # W80-CA00N.6A: Installed Projection and Layout Closure
 
-**Status:** IMPLEMENTED; PROTECTED LIVE ACCEPTANCE PENDING
+**Status:** COMPLETE
 
 **Date:** 2026-12-03
 
@@ -66,5 +66,31 @@ Slice closes:
   branch 94.57%.
 - AE Web Slice Gate: 297 passed; statement 97.78%, branch 97.28%.
 
-Protected live evidence and final image/source identities are recorded after
-the exact-source installed journey completes.
+## Protected Installed Acceptance
+
+- Exact source revision:
+  `e5b810d13dd613012240b6d5c6da3129ea25669e`.
+- Canonical OCI release set: 9/9 images, 9/9 manifest digests, 9/9 non-root
+  users, and 12/12 background checks passed.
+- AE Web image:
+  `nex-platform-canonical/nex-ae-web:e5b810d13dd6`, digest
+  `sha256:8f68ccd4f7283a3fe9799301c89d09f53abbe5eb97d38f2917f410f744227a82`.
+- AE product runtime image:
+  `nex-platform-canonical/nex-ae-product-runtime:e5b810d13dd6`, digest
+  `sha256:e12282641b4554caa2bb07b0866cbfbe40f7876a456a24a226241f7ba7e5672d`.
+- Actual PostgreSQL, Qwen3.8-Flash-Next revision
+  `hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`, Docker Compose, and
+  authenticated Playwright journey passed.
+- The protected journey produced 15 screenshots, one immutable posted Journal,
+  one acknowledged Workspace result, stable restart cardinality/lineage, and
+  zero residue.
+- Business approval retained the `DOCUMENT_SIGNOFF` purpose even when an
+  accounting projection was available; the UI displayed the proposal-specific
+  review message and did not expose the unrelated voucher-unavailable panel.
+
+Evidence:
+
+- `reports/deployment/mybee-w80-ca00m10-tenant-to-journal.json`
+- `reports/deployment/canonical-platform-oci-image-build.json`
+- `reports/deployment/canonical-platform-ae-runtime-image.json`
+- `reports/mybee/w80-ca00m10-tenant-to-journal/`
