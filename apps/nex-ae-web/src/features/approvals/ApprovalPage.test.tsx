@@ -295,7 +295,11 @@ describe("Approval Inbox React surface", () => {
       return {
         ...inbox,
         gates: inbox.gates.map((gate, index) => index === 0
-          ? { ...gate, summary: JSON.stringify({ tool_id: "FINANCE.POST", raw_payload: "hidden" }) }
+          ? {
+              ...gate,
+              title: "Approve NSL WRITE: POST_JOURNAL",
+              summary: JSON.stringify({ tool_id: "FINANCE.POST", raw_payload: "hidden" }),
+            }
           : gate),
       };
     });
@@ -303,6 +307,8 @@ describe("Approval Inbox React surface", () => {
 
     expect(await screen.findByRole("heading", { name: "보호된 WRITE 승인" })).toBeInTheDocument();
     expect(screen.getByText("보호된 업무 실행 요청입니다.")).toBeInTheDocument();
+    expect(screen.getByText("보호된 업무 실행 승인")).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain("Approve NSL WRITE");
     expect(view.container.textContent).not.toContain("raw_payload");
     expect(view.container.textContent).not.toContain("FINANCE.POST");
   });

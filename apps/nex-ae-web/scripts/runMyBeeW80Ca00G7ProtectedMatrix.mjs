@@ -859,10 +859,9 @@ async function decideNextGate({
   try {
     await prepareApprovalInbox(page, actionTimeout);
     const gateButton = page.getByLabel("대기 중인 승인 요청")
-      .getByRole("button").filter({ hasText: found.gate.title });
+      .getByRole("button").first();
     await gateButton.waitFor({ timeout: actionTimeout });
     await gateButton.click();
-    await page.getByRole("heading", { name: found.gate.title, exact: true }).waitFor({ timeout: actionTimeout });
     await assertUserFacingApprovalProjection({
       page,
       gate: found.gate,
@@ -953,6 +952,8 @@ async function assertUserFacingApprovalProjection({
   const projection = response.payload;
   const article = page.locator('article[aria-labelledby="approval-detail-title"]');
   const title = String(projection?.title || "");
+  await article.getByRole("heading", { name: title, exact: true })
+    .waitFor({ timeout: actionTimeout });
   const text = await article.innerText();
   if (!title || /Approve|DOCUMENT_SIGNOFF|ACCOUNTING_POSTING|\{\s*"/.test(`${title}\n${text}`)) {
     throw new Error("ApprovalInternalProjectionVisible");

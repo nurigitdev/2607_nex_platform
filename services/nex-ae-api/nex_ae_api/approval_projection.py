@@ -284,8 +284,10 @@ def _user_facing_title(
         return "품의서 결재"
     if purpose == "ACCOUNTING_POSTING":
         return "전표 회계 승인"
-    if approval_domain == "NSL_WRITE" and summary_fields.get("accounting_document_ref"):
-        return "전표 등록 승인"
+    if approval_domain == "NSL_WRITE":
+        if summary_fields.get("accounting_document_ref"):
+            return "전표 등록 승인"
+        return "보호된 업무 실행 승인"
     return _safe_display_text(value, "title")
 
 

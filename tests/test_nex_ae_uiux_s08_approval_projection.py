@@ -255,6 +255,7 @@ def test_projection_admits_canonical_accounting_document_and_structured_summary(
         tenant_id="tenant-s08",
         detail=_detail(summary='{"kind":"generic"}'),
     )
+    assert generic["title"] == "보호된 업무 실행 승인"
     assert generic["summary"] == "보호된 업무 실행 요청입니다."
 
     unavailable = build_user_approval_projection(

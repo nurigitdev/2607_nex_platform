@@ -212,7 +212,7 @@ function ApprovalList({
                   <span>{DOMAIN_LABELS[gate.approval_domain]}</span>
                   <StatusPill tone={state.tone}>{state.label}</StatusPill>
                 </span>
-                <strong>{gate.title}</strong>
+                <strong>{userFacingGateTitle(gate)}</strong>
                 <span className={styles.summary}>{userFacingSummary(gate.summary, gate.approval_domain)}</span>
                 <span className={styles.itemMeta}>
                   {gate.attachment_manifest ? (
@@ -279,6 +279,16 @@ function ApprovalDetail({
       onDecisionComplete={onDecisionComplete}
     />
   );
+}
+
+function userFacingGateTitle(gate: ApprovalGate): string {
+  const title = gate.title.trim();
+  if (!/Approve|DOCUMENT_SIGNOFF|ACCOUNTING_POSTING|POST_JOURNAL|^\s*\{/.test(title)) {
+    return title;
+  }
+  if (gate.approval_domain === "NSL_WRITE") return "보호된 업무 실행 승인";
+  if (gate.approval_domain === "BUSINESS_FORMAL") return "업무 결재";
+  return "Agent 공식 작업 승인";
 }
 
 function ApprovalDetailContent({
