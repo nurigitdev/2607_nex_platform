@@ -90,6 +90,30 @@ describe("Approval Inbox React surface", () => {
     expect(screen.getAllByText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/).length).toBeGreaterThan(0);
   });
 
+  it("does not render an unavailable voucher panel for proposal signoff", async () => {
+    const base = mockClient();
+    const getApprovalProjection = vi.fn(async (gateId: string) => ({
+      ...(await base.getApprovalProjection(gateId)),
+      approval_domain: "BUSINESS_FORMAL" as const,
+      title: "품의서 결재",
+      summary: "업무 결재 요청입니다.",
+      accounting_document: {
+        schema_version: "ae_accounting_document_projection.v1" as const,
+        status: "UNAVAILABLE" as const,
+        diagnostic_code: "ACCOUNTING_DOCUMENT_UNAVAILABLE",
+        header: null,
+        lines: [],
+        totals: null,
+        lineage: null,
+      },
+    }));
+    renderPage({ ...base, getApprovalProjection });
+
+    expect(await screen.findByRole("heading", { name: "품의서 결재" })).toBeInTheDocument();
+    expect(screen.getByText("업무 결재 요청입니다.")).toBeInTheDocument();
+    expect(screen.queryByText(/권위 있는 전표 원문/)).toBeNull();
+  });
+
   it("refetches authoritative detail when the selected request is opened again", async () => {
     const user = userEvent.setup();
     const base = mockClient();

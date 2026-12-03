@@ -313,6 +313,9 @@ function ApprovalDetailContent({
   const amount = projection.amount.value
     ? formatMoney(projection.amount.value, projection.amount.currency ?? "")
     : "정보 미제공";
+  const accountingReview = projection.approval_domain === "NSL_WRITE"
+    || projection.title === "전표 회계 승인"
+    || projection.accounting_document?.status === "AVAILABLE";
 
   return (
     <article className={styles.detailPane} aria-labelledby="approval-detail-title">
@@ -323,7 +326,7 @@ function ApprovalDetailContent({
         </div>
         <StatusPill tone={state.tone}>{state.label}</StatusPill>
       </header>
-      {!projection.accounting_document ? (
+      {!accountingReview ? (
         <p className={styles.businessSummary}>
           {userFacingSummary(projection.summary, projection.approval_domain)}
         </p>
@@ -338,7 +341,7 @@ function ApprovalDetailContent({
         <div><dt>위험도</dt><dd>{approvalRiskLabel(projection.risk)}</dd></div>
       </dl>
 
-      {projection.accounting_document ? (
+      {accountingReview && projection.accounting_document ? (
         <CanonicalVoucherDocument document={projection.accounting_document} />
       ) : null}
       {gate.formal_approval ? <FormalProgress progress={gate.formal_approval} /> : null}
@@ -347,7 +350,7 @@ function ApprovalDetailContent({
         manifest={gate.attachment_manifest}
         resolveResourceRoute={client.resolveResourceRoute}
       />
-      {projection.accounting_document ? (
+      {accountingReview && projection.accounting_document ? (
         <AccountingAccountCorrectionPanel
           client={client}
           gateId={gate.gate_id}
