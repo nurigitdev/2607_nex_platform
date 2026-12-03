@@ -1013,7 +1013,7 @@ async function inspectAccountingDocument({
       .replace(/[^A-Za-z0-9_.-]/g, "_");
     throw new Error(`AccountingDocumentProjectionUnavailable.${diagnostic}`);
   }
-  const section = page.locator('section[aria-labelledby="accounting-document-title"]');
+  const section = page.locator('section[aria-labelledby="canonical-voucher-title"]');
   await section.getByRole("heading", { name: "전표 검토", exact: true })
     .waitFor({ timeout: actionTimeout });
   if (await section.getByText(/권위 있는 전표 원문을 확인할 수 없습니다/).isVisible()) {
