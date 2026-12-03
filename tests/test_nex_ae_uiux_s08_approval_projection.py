@@ -182,6 +182,7 @@ def test_projection_admits_display_safe_business_authority_fields() -> None:
         "status": "AVAILABLE",
         "value": "2026-11-18",
     }
+    assert projection["summary"] == "품의 내용을 검토해 주세요."
 
 
 def _accounting_document() -> dict[str, Any]:
@@ -264,6 +265,31 @@ def test_projection_admits_canonical_accounting_document_and_structured_summary(
         accounting_diagnostic_code="ACCOUNTING_DOCUMENT_UNAVAILABLE",
     )
     assert unavailable["accounting_document"]["status"] == "UNAVAILABLE"
+
+
+def test_document_signoff_summary_is_not_reclassified_by_accounting_projection() -> None:
+    summary = json.dumps(
+        {
+            "purpose": "DOCUMENT_SIGNOFF",
+            "requester_subject_id": "employee-s08",
+            "document_signoff": {
+                "approved_amount": "15000000.0000",
+                "approved_currency": "KRW",
+                "valid_from": "2026-11-18T00:00:00Z",
+                "allowed_project_codes": ["T001D260001"],
+            },
+        },
+        separators=(",", ":"),
+    )
+
+    projection = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(formal=True, summary=summary),
+        accounting_document=_accounting_document(),
+    )
+
+    assert projection["title"] == "품의서 결재"
+    assert projection["summary"] == "품의 내용을 검토해 주세요."
 
 
 @pytest.mark.parametrize(

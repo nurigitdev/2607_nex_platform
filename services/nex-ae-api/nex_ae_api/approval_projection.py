@@ -83,6 +83,7 @@ def build_user_approval_projection(
         "summary": _user_facing_summary(
             gate.get("summary"),
             approval_domain=approval_domain,
+            summary_fields=summary_fields,
             accounting_document_available=(
                 accounting_document is not None or accounting_diagnostic_code is not None
             ),
@@ -277,12 +278,12 @@ def _user_facing_title(
     summary_fields: Mapping[str, Any],
     accounting_document_available: bool,
 ) -> str:
-    if accounting_document_available:
-        return "전표 회계 승인"
     purpose = summary_fields.get("purpose")
     if purpose == "DOCUMENT_SIGNOFF":
         return "품의서 결재"
     if purpose == "ACCOUNTING_POSTING":
+        return "전표 회계 승인"
+    if accounting_document_available:
         return "전표 회계 승인"
     if approval_domain == "NSL_WRITE":
         if summary_fields.get("accounting_document_ref"):
@@ -433,8 +434,11 @@ def _user_facing_summary(
     value: object,
     *,
     approval_domain: str,
+    summary_fields: Mapping[str, Any],
     accounting_document_available: bool,
 ) -> str:
+    if summary_fields.get("purpose") == "DOCUMENT_SIGNOFF":
+        return "품의 내용을 검토해 주세요."
     if accounting_document_available:
         return "전표의 계정과목과 차대변 금액을 검토해 주세요."
     admitted = _required_text(value, "summary")
