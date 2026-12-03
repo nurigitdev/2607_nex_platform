@@ -33,6 +33,7 @@ import { createOperationsClient, type OperationsClientPort } from "./operationsC
 import { createProjectClient, type ProjectClientPort } from "./projectClientPort";
 import { createAdministrationClient, type AdministrationClientPort } from "./administrationClientPort";
 import { createSpendExecutionClient, type SpendExecutionClientPort } from "./spendExecutionClientPort";
+import type { ProposalAttachmentClientPort } from "./proposalAttachmentClientPort";
 
 interface ClientGatewayOptions {
   readonly mode: LegacyClientMode;
@@ -56,7 +57,7 @@ export interface LegacyClientGateway {
   readonly documentDetail: unknown;
   readonly upload: unknown;
   readonly uploadProgress: unknown;
-  readonly voucherAttachment: unknown;
+  readonly voucherAttachment: ProposalAttachmentClientPort;
   readonly retrieval: unknown;
   readonly generationFeedback: unknown;
   readonly groundedGeneration: unknown;
@@ -96,7 +97,7 @@ export function createLegacyClientGateway({
     documentDetail: registry.documentDetailClient,
     upload: registry.uploadClient,
     uploadProgress: registry.uploadProgressClient,
-    voucherAttachment: registry.voucherAttachmentClient,
+    voucherAttachment: registry.voucherAttachmentClient as ProposalAttachmentClientPort,
     retrieval: registry.retrievalClient,
     generationFeedback: registry.generationFeedbackClient,
     groundedGeneration: registry.groundedGenerationClient,

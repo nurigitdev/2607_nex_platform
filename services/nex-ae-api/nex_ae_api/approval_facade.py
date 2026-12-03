@@ -5,12 +5,13 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Iterator, Protocol
+from urllib.parse import quote
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 from fastapi import FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from nex_runtime import (
     DEFAULT_USER_SCOPE,
     SERVICE_SPECS,
@@ -32,6 +33,10 @@ from nex_ae_api.route_auth import (
 from nex_ae_api.service_auth import (
     AeOutboundServiceTokenError,
     resolve_ae_outbound_service_token,
+)
+from nex_ae_api.voucher_attachment_storage import (
+    VoucherAttachmentObjectGateway,
+    VoucherAttachmentStorageError,
 )
 
 DEFAULT_WC_APPROVAL_BASE_URL = (
@@ -76,6 +81,15 @@ class WcApprovalClient(Protocol):
 
 
 class EosAccountingDisplayClient(Protocol):
+    def get_document_signoff_display(
+        self,
+        case_id: str,
+        *,
+        tenant_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> Mapping[str, Any]: ...
+
     def get_case_display(
         self,
         case_id: str,
@@ -269,6 +283,13 @@ class HttpEosAccountingDisplayClient:
     service_token: str | None = None
     timeout_seconds: float = 15.0
 
+    def get_document_signoff_display(self, case_id: str, **context) -> Mapping[str, Any]:
+        return self._request(
+            f"/internal/v2/finance/document-signoff-cases/{case_id}/review-display",
+            validate_document=False,
+            **context,
+        )
+
     def get_case_display(self, case_id: str, **context) -> Mapping[str, Any]:
         return self._request(
             f"/internal/v2/finance/accounting-approval-cases/{case_id}/display",
@@ -390,6 +411,7 @@ def register_approval_facade_routes(
     eos_accounting_client: EosAccountingDisplayClient | None = None,
     oa_session_client: OaUserSessionClient | None = None,
     session_mode: str | None = None,
+    attachment_gateway: VoucherAttachmentObjectGateway | None = None,
 ) -> None:
     client = wc_client or build_default_wc_approval_client()
     accounting_client = (
@@ -439,13 +461,21 @@ def register_approval_facade_routes(
         if isinstance(auth, JSONResponse):
             return auth
         try:
-            return client.get_gate(
+            detail = client.get_gate(
                 approval_work_item_id,
                 tenant_id=auth.browser_context.tenant_id,
                 subject_id=auth.browser_context.user_id,
                 request_id=request_id_from_headers(request),
                 trace_id=trace_id_from_headers(request),
             )
+            display = _load_document_signoff_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=auth.browser_context.tenant_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
+            return _detail_with_review_manifest(detail, display)
         except ApprovalFacadeError as exc:
             return _approval_problem(request, exc)
 
@@ -475,9 +505,16 @@ def register_approval_facade_routes(
                 trace_id=trace_id_from_headers(request),
             )
             accounting_ref = _accounting_reference(detail)
+            document_signoff_display = _load_document_signoff_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=auth.browser_context.tenant_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
             accounting_document = None
             diagnostic_code = None
-            if accounting_ref is not None:
+            if accounting_ref is not None and document_signoff_display is None:
                 if accounting_ref["kind"] == "INVALID":
                     diagnostic_code = "ae.accounting_reference_invalid"
                 else:
@@ -506,6 +543,7 @@ def register_approval_facade_routes(
                 detail=detail,
                 accounting_document=accounting_document,
                 accounting_diagnostic_code=diagnostic_code,
+                document_signoff_display=document_signoff_display,
             )
         except ApprovalProjectionError as exc:
             return _approval_problem(
@@ -519,6 +557,83 @@ def register_approval_facade_routes(
             )
         except ApprovalFacadeError as exc:
             return _approval_problem(request, exc)
+
+    @app.get(
+        "/api/v1/approval-gates/{approval_work_item_id}/attachments/"
+        "{attachment_id}/content",
+        response_model=None,
+    )
+    def get_approval_attachment_content(
+        approval_work_item_id: str,
+        attachment_id: str,
+        request: Request,
+        download: bool = Query(default=False),
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _browser_approval_context(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if attachment_gateway is None:
+            return _approval_problem(
+                request,
+                ApprovalFacadeError(
+                    503,
+                    "ae.approval_attachment_unavailable",
+                    "Approval attachment storage is unavailable.",
+                    True,
+                ),
+            )
+        try:
+            context = {
+                "tenant_id": auth.browser_context.tenant_id,
+                "subject_id": auth.browser_context.user_id,
+                "request_id": request_id_from_headers(request),
+                "trace_id": trace_id_from_headers(request),
+            }
+            detail = client.get_gate(approval_work_item_id, **context)
+            display = _load_document_signoff_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=context["tenant_id"],
+                request_id=context["request_id"],
+                trace_id=context["trace_id"],
+            )
+            item = _review_attachment(display, attachment_id)
+            opened = attachment_gateway.open_for_authorized_review(
+                tenant_id=context["tenant_id"],
+                object_ref=item["object_ref"],
+            )
+        except VoucherAttachmentStorageError as exc:
+            return _approval_problem(
+                request,
+                ApprovalFacadeError(
+                    exc.status_code,
+                    exc.error_code,
+                    exc.detail,
+                    exc.retryable,
+                ),
+            )
+        except ApprovalFacadeError as exc:
+            return _approval_problem(request, exc)
+        disposition = "attachment" if download else "inline"
+        encoded_name = quote(opened.display_name, safe="")
+        return StreamingResponse(
+            _stream_and_close(opened.source),
+            media_type=opened.media_type,
+            headers={
+                "Content-Length": str(opened.size_bytes),
+                "Content-Disposition": (
+                    f"{disposition}; filename*=UTF-8''{encoded_name}"
+                ),
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.post(
         "/api/v1/approval-gates/{approval_work_item_id}/decisions",
@@ -675,6 +790,201 @@ def _browser_approval_context(
             retryable=False,
         )
     return result
+
+
+def _load_document_signoff_display(
+    *,
+    detail: Mapping[str, Any],
+    accounting_client: EosAccountingDisplayClient,
+    tenant_id: str,
+    request_id: str,
+    trace_id: str,
+) -> Mapping[str, Any] | None:
+    case_id = _document_signoff_case_id(detail)
+    if case_id is None:
+        return None
+    display = accounting_client.get_document_signoff_display(
+        case_id,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        trace_id=trace_id,
+    )
+    if (
+        display.get("schema_version")
+        != "eos_document_signoff_review_display.v1"
+        or display.get("tenant_id") != tenant_id
+        or display.get("case_id") != case_id
+        or not isinstance(display.get("title"), str)
+        or not isinstance(display.get("content"), str)
+        or not isinstance(display.get("attachments"), list)
+        or not isinstance(display.get("attachment_manifest_hash"), str)
+    ):
+        raise ApprovalFacadeError(
+            502,
+            "ae.document_signoff_display_invalid",
+            "EOS document signoff display is invalid.",
+            True,
+        )
+    return display
+
+
+def _document_signoff_case_id(detail: Mapping[str, Any]) -> str | None:
+    gate = detail.get("gate")
+    if not isinstance(gate, Mapping):
+        return None
+    summary = gate.get("summary")
+    try:
+        parsed = json.loads(str(summary))
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(parsed, Mapping) or parsed.get("purpose") != "DOCUMENT_SIGNOFF":
+        return None
+    target = gate.get("approval_target_ref")
+    prefix = "eos.scoped-approval-case:"
+    if not isinstance(target, str) or not target.startswith(prefix):
+        raise ApprovalFacadeError(
+            502,
+            "ae.document_signoff_reference_invalid",
+            "Document signoff approval reference is invalid.",
+            True,
+        )
+    case_id = target.removeprefix(prefix)
+    try:
+        return str(UUID(case_id))
+    except ValueError as exc:
+        raise ApprovalFacadeError(
+            502,
+            "ae.document_signoff_reference_invalid",
+            "Document signoff approval reference is invalid.",
+            True,
+        ) from exc
+
+
+def _detail_with_review_manifest(
+    detail: Mapping[str, Any], display: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    projected = dict(detail)
+    if display is None or not display.get("attachments"):
+        return projected
+    gate = dict(projected["gate"])
+    gate["attachment_manifest"] = _attachment_review_manifest(
+        display,
+        gate_id=str(gate["gate_id"]),
+    )
+    projected["gate"] = gate
+    return projected
+
+
+def _attachment_review_manifest(
+    display: Mapping[str, Any], *, gate_id: str
+) -> dict[str, Any]:
+    items = []
+    for raw in display["attachments"]:
+        if not isinstance(raw, Mapping):
+            raise ApprovalFacadeError(
+                502,
+                "ae.document_signoff_display_invalid",
+                "EOS document signoff attachment display is invalid.",
+                True,
+            )
+        item = _admit_review_attachment(raw)
+        root = f"/api/v1/approval-gates/{gate_id}/attachments/{item['attachment_id']}/content"
+        items.append(
+            {
+                "attachment_id": item["attachment_id"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size"],
+                "content_route": f"{root}?download=false",
+                "download_route": f"{root}?download=true",
+            }
+        )
+    return {
+        "schema_version": "ae_voucher_attachment_review_manifest.v1",
+        "attachment_batch_id": f"document-signoff:{display['case_id']}",
+        "attachment_manifest_hash": display["attachment_manifest_hash"],
+        "state": "LOCKED",
+        "attachment_count": len(items),
+        "total_size_bytes": sum(item["size_bytes"] for item in items),
+        "items": items,
+    }
+
+
+def _review_attachment(
+    display: Mapping[str, Any] | None, attachment_id: str
+) -> dict[str, Any]:
+    if display is None:
+        raise ApprovalFacadeError(
+            404,
+            "ae.approval_attachment_not_found",
+            "Approval attachment was not found.",
+        )
+    try:
+        admitted_id = str(UUID(attachment_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ApprovalFacadeError(
+            404,
+            "ae.approval_attachment_not_found",
+            "Approval attachment was not found.",
+        ) from exc
+    for raw in display["attachments"]:
+        item = _admit_review_attachment(raw)
+        if item["attachment_id"] == admitted_id:
+            return item
+    raise ApprovalFacadeError(
+        404,
+        "ae.approval_attachment_not_found",
+        "Approval attachment was not found.",
+    )
+
+
+def _admit_review_attachment(value: Mapping[str, Any]) -> dict[str, Any]:
+    try:
+        attachment_id = str(UUID(str(value.get("attachment_id"))))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ApprovalFacadeError(
+            502,
+            "ae.document_signoff_display_invalid",
+            "EOS document signoff attachment identity is invalid.",
+            True,
+        ) from exc
+    display_name = value.get("display_name")
+    media_type = value.get("media_type")
+    object_ref = value.get("object_ref")
+    size = value.get("size")
+    if (
+        not isinstance(display_name, str)
+        or not display_name.strip()
+        or not isinstance(media_type, str)
+        or not media_type.strip()
+        or not isinstance(object_ref, str)
+        or not object_ref.strip()
+        or isinstance(size, bool)
+        or not isinstance(size, int)
+        or size < 1
+    ):
+        raise ApprovalFacadeError(
+            502,
+            "ae.document_signoff_display_invalid",
+            "EOS document signoff attachment display is invalid.",
+            True,
+        )
+    return {
+        **dict(value),
+        "attachment_id": attachment_id,
+        "display_name": display_name.strip(),
+        "media_type": media_type.strip(),
+        "object_ref": object_ref.strip(),
+        "size": size,
+    }
+
+
+def _stream_and_close(source: Any) -> Iterator[bytes]:
+    try:
+        while chunk := source.read(256 * 1024):
+            yield chunk
+    finally:
+        source.close()
 
 
 def _decision_request(payload: object) -> dict[str, Any]:
@@ -1035,6 +1345,7 @@ _HUMAN_GATE_FIELDS = {
     "business_operation_id",
     "expires_at",
 }
+_HUMAN_GATE_OPTIONAL_FIELDS = {"created_at"}
 _BUSINESS_FORMAL_FIELDS = {
     "schema_version",
     "current_stage",
@@ -1109,7 +1420,11 @@ def _require_safe_human_gate(value: object) -> None:
         if is_business_formal
         else _HUMAN_GATE_FIELDS
     )
-    _require_exact_fields(value, expected_fields)
+    if frozenset(value) not in {
+        frozenset(expected_fields),
+        frozenset(expected_fields | _HUMAN_GATE_OPTIONAL_FIELDS),
+    }:
+        _raise_unsafe_wc_response()
     if not is_business_formal:
         return
     formal = value.get("formal_approval")

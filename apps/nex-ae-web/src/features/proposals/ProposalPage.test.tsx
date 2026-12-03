@@ -9,6 +9,7 @@ import type {
   BusinessProposalClientPort,
 } from "../../app/api/businessProposalClientPort";
 import type { SpendExecutionClientPort } from "../../app/api/spendExecutionClientPort";
+import type { ProposalAttachmentClientPort } from "../../app/api/proposalAttachmentClientPort";
 import { ProposalPage } from "./ProposalPage";
 
 afterEach(cleanup);
@@ -21,7 +22,11 @@ describe("proposal review workspace", () => {
       { name: "외부 용역비 사용 품의" },
       ASYNC_RENDER_OPTIONS,
     )).toBeInTheDocument();
-    expect(screen.getAllByText("VO00D260001")).toHaveLength(2);
+    expect(screen.getAllByText("VO00D260001")).toHaveLength(3);
+    expect(screen.getByRole("heading", { name: "VO00D260001" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/내용/)).toHaveValue(
+      "프로젝트 외부 용역비 집행\n\n납기 준수를 위해 필요합니다.",
+    );
     expect(screen.getByLabelText(/금액/)).toHaveValue("1,000,000");
     expect(screen.getByLabelText("유효 종료일")).toHaveValue("2026/12/26");
     expect(view.container.textContent).not.toContain("전송값은 구분자 없는 decimal string입니다.");
@@ -63,7 +68,7 @@ describe("proposal review workspace", () => {
 
     await user.click(screen.getByRole("button", { name: "결재선 미리보기" }));
     expect(await screen.findByLabelText("1단계 · TEAM_LEAD")).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/업무 필요성/), " 추가 검토");
+    await user.type(screen.getByLabelText(/내용/), " 추가 검토");
     expect(screen.queryByLabelText("1단계 · TEAM_LEAD")).not.toBeInTheDocument();
     expect(screen.getByText(/결재선 미리보기를 실행하면/)).toBeInTheDocument();
   });
@@ -114,6 +119,34 @@ describe("proposal review workspace", () => {
     }]);
     expect(await screen.findByText(/비용 집행과 증빙 검토를 완료했습니다/)).toBeInTheDocument();
   });
+
+  it("locks multiple proposal attachments into the saved revision", async () => {
+    const user = userEvent.setup();
+    const revise = vi.fn(async () => PROPOSAL);
+    const attachment = attachmentClient();
+    renderPage(client({ revise }), null, attachment);
+    await screen.findByRole(
+      "heading",
+      { name: "외부 용역비 사용 품의" },
+      ASYNC_RENDER_OPTIONS,
+    );
+    await user.upload(screen.getByLabelText("품의서 첨부파일"), [
+      new File(["quote"], "견적서.pdf", { type: "application/pdf" }),
+      new File(["contract"], "계약서.pdf", { type: "application/pdf" }),
+    ]);
+    expect(screen.getByText("견적서.pdf")).toBeInTheDocument();
+    expect(screen.getByText("계약서.pdf")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "revision 저장" }));
+
+    await waitFor(() => expect(revise).toHaveBeenCalledTimes(1));
+    const command = revise.mock.calls[0][1];
+    expect(command.purpose).toBe(command.business_justification);
+    expect(command.attachment_manifest).toHaveLength(2);
+    expect(command.attachment_manifest[0]).toMatchObject({
+      display_name: "견적서.pdf",
+      content_hash: `sha256:${"a".repeat(64)}`,
+    });
+  });
 });
 
 const ASYNC_RENDER_OPTIONS = { timeout: 5_000 } as const;
@@ -121,9 +154,32 @@ const ASYNC_RENDER_OPTIONS = { timeout: 5_000 } as const;
 function renderPage(
   source: BusinessProposalClientPort,
   spendExecutionClient: SpendExecutionClientPort | null = null,
+  attachmentClientSource: ProposalAttachmentClientPort | null = null,
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={queryClient}><ProposalPage client={source} spendExecutionClient={spendExecutionClient} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={queryClient}><ProposalPage client={source} spendExecutionClient={spendExecutionClient} attachmentClient={attachmentClientSource} /></QueryClientProvider>);
+}
+
+function attachmentClient(): ProposalAttachmentClientPort {
+  const names: string[] = [];
+  return {
+    clientMode: "fetch",
+    createBatch: async () => ({ attachment_batch_id: "d8000000-0000-4000-8000-000000000031" }),
+    uploadItem: async (_batchId, { file }) => { names.push(file.name); },
+    finalizeBatch: async () => ({}),
+    lockBatch: async batchId => ({
+      attachment_batch_id: batchId,
+      items: names.map((name, index) => ({
+        attachment_id: `d9000000-0000-4000-8000-00000000003${index + 1}`,
+        object_ref: `objref:test:${index + 1}`,
+        display_name: name,
+        media_type: "application/pdf",
+        size_bytes: 5,
+        content_sha256: "a".repeat(64),
+      })),
+    }),
+    contentRoute: (batchId, attachmentId) => `/attachments/${batchId}/${attachmentId}`,
+  };
 }
 
 function client(overrides: Partial<BusinessProposalClientPort> = {}): BusinessProposalClientPort {

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import io
+import json
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -51,6 +54,27 @@ def _formal_gate() -> dict[str, Any]:
         "org_unit_id": "org-s74",
         "project_id": "project-s74",
         "terminal_state": None,
+    }
+    return gate
+
+
+def _document_signoff_gate() -> dict[str, Any]:
+    case_id = "42000000-0000-4000-8000-000000000074"
+    gate = _formal_gate()
+    target = f"eos.scoped-approval-case:{case_id}"
+    gate.update(
+        title="외부 용역비 사용 품의",
+        summary=json.dumps(
+            {
+                "purpose": "DOCUMENT_SIGNOFF",
+                "display_title": "외부 용역비 사용 품의",
+            }
+        ),
+        approval_target_ref=target,
+    )
+    gate["formal_approval"] = {
+        **gate["formal_approval"],
+        "eos_target_ref": target,
     }
     return gate
 
@@ -136,6 +160,64 @@ class FakeWcClient:
         )
 
 
+@dataclass
+class FakeDocumentSignoffWcClient(FakeWcClient):
+    def get_gate(self, approval_work_item_id, **kwargs):
+        return self._result(
+            "get",
+            {"approval_work_item_id": approval_work_item_id, **kwargs},
+            {**_detail(), "gate": _document_signoff_gate()},
+        )
+
+
+@dataclass
+class FakeDocumentSignoffDisplayClient:
+    attachment_id: str = "42000000-0000-4000-8000-000000000075"
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def get_document_signoff_display(self, case_id, **kwargs):
+        self.calls.append({"case_id": case_id, **kwargs})
+        return {
+            "schema_version": "eos_document_signoff_review_display.v1",
+            "tenant_id": "tenant-s42",
+            "case_id": case_id,
+            "approved_document_id": "proposal-s42",
+            "document_revision": 1,
+            "title": "외부 용역비 사용 품의",
+            "content": "외부 전문 인력을 투입해 납기를 준수합니다.",
+            "project_codes": ["VO00D260001"],
+            "attachments": [
+                {
+                    "attachment_batch_id": (
+                        "42000000-0000-4000-8000-000000000076"
+                    ),
+                    "attachment_id": self.attachment_id,
+                    "display_name": "외부 용역 견적서.pdf",
+                    "object_ref": "objref:ae:voucher:quote",
+                    "size": 11,
+                    "media_type": "application/pdf",
+                    "content_hash": "sha256:" + "9" * 64,
+                }
+            ],
+            "attachment_manifest_hash": "sha256:" + "8" * 64,
+            "context_hash": "sha256:" + "7" * 64,
+        }
+
+
+@dataclass
+class FakeReviewAttachmentGateway:
+    calls: list[dict[str, str]] = field(default_factory=list)
+
+    def open_for_authorized_review(self, *, tenant_id, object_ref):
+        self.calls.append({"tenant_id": tenant_id, "object_ref": object_ref})
+        return SimpleNamespace(
+            source=io.BytesIO(b"pdf-content"),
+            display_name="외부 용역 견적서.pdf",
+            media_type="application/pdf",
+            size_bytes=11,
+        )
+
+
 def _client(wc_client: FakeWcClient | None = None) -> tuple[TestClient, FakeWcClient]:
     app = FastAPI()
     source = wc_client or FakeWcClient()
@@ -173,6 +255,54 @@ def test_browser_facade_derives_identity_for_list_and_detail() -> None:
     assert wc.calls[0][1]["limit"] == 25
     assert wc.calls[0][1]["request_id"] == "request-s42"
     assert wc.calls[1][1]["approval_work_item_id"] == GATE_ID
+
+
+def test_document_signoff_detail_projects_title_content_and_authorized_attachment() -> None:
+    app = FastAPI()
+    wc = FakeDocumentSignoffWcClient()
+    eos = FakeDocumentSignoffDisplayClient()
+    gateway = FakeReviewAttachmentGateway()
+    register_approval_facade_routes(
+        app,
+        wc_client=wc,
+        eos_accounting_client=eos,
+        attachment_gateway=gateway,
+    )
+    client = TestClient(app)
+
+    detail = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}", headers=_user_headers()
+    )
+    projection = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/user-projection",
+        headers=_user_headers(),
+    )
+    content = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/attachments/"
+        f"{eos.attachment_id}/content?download=false",
+        headers=_user_headers(),
+    )
+
+    assert detail.status_code == 200
+    manifest = detail.json()["gate"]["attachment_manifest"]
+    assert manifest["attachment_count"] == 1
+    assert manifest["items"][0]["display_name"] == "외부 용역 견적서.pdf"
+    assert projection.status_code == 200
+    assert projection.json()["title"] == "외부 용역비 사용 품의"
+    assert projection.json()["summary"] == (
+        "외부 전문 인력을 투입해 납기를 준수합니다."
+    )
+    assert content.status_code == 200
+    assert content.content == b"pdf-content"
+    assert content.headers["content-type"] == "application/pdf"
+    assert gateway.calls == [
+        {
+            "tenant_id": "tenant-s42",
+            "object_ref": "objref:ae:voucher:quote",
+        }
+    ]
+    assert [call[0] for call in wc.calls] == ["get", "get", "get"]
+    assert len(eos.calls) == 3
 
 
 def test_browser_facade_forwards_exact_decision_contract() -> None:

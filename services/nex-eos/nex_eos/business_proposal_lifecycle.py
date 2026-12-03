@@ -111,8 +111,15 @@ def _scoped_request(proposal: Mapping[str, Any]) -> dict[str, Any]:
             "normalization_hash": proposal["normalization_hash"],
         }
     )
+    purpose = str(revision["purpose"]).strip()
+    justification = str(revision["business_justification"]).strip()
+    content = (
+        purpose
+        if purpose == justification
+        else "\n\n".join(value for value in (purpose, justification) if value)
+    )
     context = {
-        "schema_version": "eos_document_signoff_context.v2",
+        "schema_version": "eos_document_signoff_context.v3",
         "envelope_id": envelope_id,
         "approved_document_id": proposal_id,
         "document_revision": revision_no,
@@ -127,6 +134,34 @@ def _scoped_request(proposal: Mapping[str, Any]) -> dict[str, Any]:
         "valid_until": revision["valid_until"],
         "subject_hash": subject_hash,
         "allowed_project_codes": list(revision["project_codes"]),
+        "display_snapshot": {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": revision["title"],
+            "content": content,
+            "attachments": [
+                {
+                    key: item[key]
+                    for key in (
+                        "attachment_batch_id",
+                        "attachment_id",
+                        "display_name",
+                        "object_ref",
+                        "size",
+                        "media_type",
+                        "content_hash",
+                    )
+                }
+                for item in revision["attachment_manifest"]
+                if all(
+                    key in item
+                    for key in (
+                        "attachment_batch_id",
+                        "attachment_id",
+                        "display_name",
+                    )
+                )
+            ],
+        },
     }
     if revision["scope_type"] == "COMPANY":
         context = {
@@ -134,6 +169,7 @@ def _scoped_request(proposal: Mapping[str, Any]) -> dict[str, Any]:
             for key, value in context.items()
             if key != "allowed_project_codes"
         }
+        context.pop("display_snapshot")
         context["schema_version"] = "eos_document_signoff_context.v1"
     nominations = [
         {

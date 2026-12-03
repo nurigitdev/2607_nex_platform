@@ -148,3 +148,27 @@ def test_business_formal_gate_maps_internal_purpose_to_user_title(purpose, title
     )
 
     assert approvals._human_gate_view(item)["title"] == title
+
+
+@pytest.mark.parametrize(
+    ("display_title", "expected"),
+    (
+        ("  프로젝트 장비 구매 품의  ", "프로젝트 장비 구매 품의"),
+        ("   ", "품의서 결재"),
+    ),
+)
+def test_document_signoff_gate_prefers_admitted_display_title(
+    display_title, expected
+) -> None:
+    item = _work_item(
+        display_safe_summary=json.dumps(
+            {
+                "purpose": "DOCUMENT_SIGNOFF",
+                "stage_order": 1,
+                "stage_count": 1,
+                "document_signoff": {"display_title": display_title},
+            }
+        )
+    )
+
+    assert approvals._human_gate_view(item)["title"] == expected

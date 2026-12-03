@@ -361,6 +361,45 @@ def test_revision_rejects_invalid_scope_attachment_and_time(repository) -> None:
                 },
             )
         },
+        {
+            "attachment_manifest": (
+                {
+                    "object_ref": "s3://incomplete-review-identity",
+                    "size": 1,
+                    "media_type": "text/plain",
+                    "content_hash": "sha256:" + "1" * 64,
+                    "attachment_id": "d4000000-0000-4000-8000-000000000001",
+                },
+            )
+        },
+        {
+            "project_ids": (PROJECT_ID, PROJECT_ID),
+            "project_codes": (PROJECT_CODE, "VO00D260002"),
+            "scope_type": "PROJECT_SET",
+        },
+        {
+            "project_ids": (
+                PROJECT_ID,
+                "d3000000-0000-4000-8000-000000000002",
+            ),
+            "project_codes": (PROJECT_CODE, PROJECT_CODE),
+            "scope_type": "PROJECT_SET",
+        },
+        {
+            "project_ids": (PROJECT_ID,),
+            "project_codes": (PROJECT_CODE,),
+            "scope_type": "COMPANY",
+        },
+        {
+            "attachment_manifest": (
+                {
+                    "object_ref": "s3://boolean-size",
+                    "size": True,
+                    "media_type": "text/plain",
+                    "content_hash": "sha256:" + "1" * 64,
+                },
+            )
+        },
     ],
 )
 def test_malformed_proposal_fields_fail_closed(repository, overrides) -> None:

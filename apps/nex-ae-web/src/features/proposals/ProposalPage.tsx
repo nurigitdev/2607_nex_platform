@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileCheck2, ReceiptText, RefreshCw, Save } from "lucide-react";
+import { FileCheck2, Paperclip, ReceiptText, RefreshCw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type {
@@ -10,6 +10,7 @@ import type {
   ProposalRevisionCommand,
 } from "../../app/api/businessProposalClientPort";
 import type { SpendExecutionClientPort } from "../../app/api/spendExecutionClientPort";
+import type { ProposalAttachmentClientPort } from "../../app/api/proposalAttachmentClientPort";
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
 import { DateOnlyInput } from "../../shared/date/DateOnlyInput";
 import { MoneyInput } from "../../shared/money/MoneyInput";
@@ -30,9 +31,10 @@ const FILTERS: readonly { value: BusinessProposalState | "ALL"; label: string }[
   { value: "WITHDRAWN", label: "회수" },
 ];
 
-export function ProposalPage({ client, spendExecutionClient = null }: {
+export function ProposalPage({ client, spendExecutionClient = null, attachmentClient = null }: {
   readonly client: BusinessProposalClientPort | null;
   readonly spendExecutionClient?: SpendExecutionClientPort | null;
+  readonly attachmentClient?: ProposalAttachmentClientPort | null;
 }) {
   const [filter, setFilter] = useState<BusinessProposalState | "ALL">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -85,6 +87,7 @@ export function ProposalPage({ client, spendExecutionClient = null }: {
                 key={selectedId}
                 client={client}
                 spendExecutionClient={spendExecutionClient}
+                attachmentClient={attachmentClient}
                 proposal={items.find(item => item.proposal_id === selectedId)!}
                 onChanged={() => proposals.refetch().then(() => undefined)}
               />
@@ -112,17 +115,17 @@ function ProposalList({ items, selectedId, onSelect }: {
   </aside>;
 }
 
-function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
+function ProposalEditor({ client, spendExecutionClient, attachmentClient, proposal, onChanged }: {
   readonly client: BusinessProposalClientPort;
   readonly spendExecutionClient: SpendExecutionClientPort | null;
+  readonly attachmentClient: ProposalAttachmentClientPort | null;
   readonly proposal: BusinessProposal;
   readonly onChanged: () => Promise<void>;
 }) {
   const revision = proposal.current_revision;
   const [form, setForm] = useState(() => ({
     title: revision.title,
-    purpose: revision.purpose,
-    businessJustification: revision.business_justification,
+    content: proposalContent(revision.purpose, revision.business_justification),
     requestedAmount: revision.requested_amount,
     originalCurrency: revision.original_currency,
     validUntil: revision.valid_until?.slice(0, 10) ?? "",
@@ -132,6 +135,7 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
   const [pending, setPending] = useState<"save" | "preview" | "submit" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [proposalFiles, setProposalFiles] = useState<readonly File[]>([]);
   const [spendPending, setSpendPending] = useState(false);
   const [spendMessage, setSpendMessage] = useState<string | null>(null);
   const [spendFile, setSpendFile] = useState<File | null>(null);
@@ -178,7 +182,23 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
   async function save() {
     setPending("save"); setMessage(null); setPreview(null); setApprovers({});
     try {
-      await client.revise(proposal.proposal_id, revisionCommand(proposal, form));
+      const revisionId = crypto.randomUUID();
+      const uploaded = proposalFiles.length > 0
+        ? await uploadProposalFiles(
+            attachmentClient,
+            proposal.proposal_id,
+            revisionId,
+            proposalFiles,
+          )
+        : [];
+      await client.revise(
+        proposal.proposal_id,
+        revisionCommand(proposal, form, revisionId, [
+          ...revision.attachment_manifest,
+          ...uploaded,
+        ]),
+      );
+      setProposalFiles([]);
       setMessage("새 revision으로 저장했습니다.");
       await onChanged();
     } catch (error) { setMessage(errorMessage(error)); }
@@ -274,13 +294,27 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
       <p>{proposal.rejection_reason ?? "반려 사유를 확인할 수 없습니다."}</p>
     </section> : null}
     <div className={styles.formGrid}>
+      <section className={styles.projectContext} aria-labelledby="proposal-project-title">
+        <div><span>연결 Project</span><h3 id="proposal-project-title">{revision.project_codes.join(", ")}</h3></div>
+        <p>이 품의와 이후 비용·전표는 표시된 Project에 귀속됩니다.</p>
+      </section>
       <div className={styles.full}><Input label="제목" required value={form.title} disabled={!editable} onChange={event => updateForm({ ...form, title: event.target.value })} /></div>
       <div className={styles.termsRow}>
         <MoneyInput label="금액" required value={form.requestedAmount} currencyCode={form.originalCurrency} disabled={!editable} showHint={false} onValueChange={requestedAmount => updateForm({ ...form, requestedAmount })} onCurrencyChange={originalCurrency => updateForm({ ...form, originalCurrency })} />
         <DateOnlyInput label="유효 종료일" value={form.validUntil} disabled={!editable} onValueChange={validUntil => updateForm({ ...form, validUntil })} />
       </div>
-      <div className={styles.full}><Textarea label="목적" required rows={3} value={form.purpose} disabled={!editable} onChange={event => updateForm({ ...form, purpose: event.target.value })} /></div>
-      <div className={styles.full}><Textarea label="업무 필요성" required rows={5} value={form.businessJustification} disabled={!editable} onChange={event => updateForm({ ...form, businessJustification: event.target.value })} /></div>
+      <div className={styles.full}><Textarea label="내용" required rows={8} value={form.content} disabled={!editable} onChange={event => updateForm({ ...form, content: event.target.value })} /></div>
+      <section className={styles.attachments} aria-labelledby="proposal-attachments-title">
+        <div><h3 id="proposal-attachments-title">첨부파일</h3><span>{revision.attachment_manifest.length + proposalFiles.length}개</span></div>
+        {revision.attachment_manifest.length > 0 ? <ul>{revision.attachment_manifest.map((item, index) => {
+          const identity = proposalAttachmentIdentity(item);
+          return <li key={identity?.attachmentId ?? `${index}`}><Paperclip aria-hidden="true" size={15} />
+            {identity && attachmentClient ? <a href={attachmentClient.contentRoute(identity.batchId, identity.attachmentId, { download: false })} target="_blank" rel="noreferrer">{identity.displayName}</a> : <span>{identity?.displayName ?? `첨부 ${index + 1}`}</span>}
+          </li>;
+        })}</ul> : null}
+        {proposalFiles.length > 0 ? <ul>{proposalFiles.map(file => <li key={`${file.name}-${file.size}`}><Paperclip aria-hidden="true" size={15} /><span>{file.name}</span><small>저장 대기</small></li>)}</ul> : null}
+        {editable ? <label className={styles.fileInput}>파일 추가<input aria-label="품의서 첨부파일" type="file" multiple onChange={event => setProposalFiles(Array.from(event.target.files ?? []))} /></label> : null}
+      </section>
     </div>
     {proposal.state === "APPROVED" ? <section className={styles.spendReview} aria-labelledby="spend-review-title">
       <div className={styles.spendReviewHeader}>
@@ -325,19 +359,19 @@ function ProposalEditor({ client, spendExecutionClient, proposal, onChanged }: {
 }
 
 function revisionCommand(proposal: BusinessProposal, form: {
-  readonly title: string; readonly purpose: string; readonly businessJustification: string;
+  readonly title: string; readonly content: string;
   readonly requestedAmount: string; readonly originalCurrency: string; readonly validUntil: string;
-}): ProposalRevisionCommand {
+}, revisionId: string, attachmentManifest: readonly Record<string, unknown>[]): ProposalRevisionCommand {
   const revision = proposal.current_revision;
   return {
     proposal_id: proposal.proposal_id,
-    revision_id: crypto.randomUUID(),
+    revision_id: revisionId,
     company_id: proposal.company_id,
     document_type: revision.document_type,
     work_code: revision.work_code,
     title: form.title,
-    purpose: form.purpose,
-    business_justification: form.businessJustification,
+    purpose: form.content,
+    business_justification: form.content,
     transaction_type: revision.transaction_type,
     requested_amount: form.requestedAmount,
     original_currency: form.originalCurrency,
@@ -346,9 +380,52 @@ function revisionCommand(proposal: BusinessProposal, form: {
     scope_type: revision.scope_type,
     project_ids: revision.project_ids,
     project_codes: revision.project_codes,
-    attachment_manifest: revision.attachment_manifest,
+    attachment_manifest: attachmentManifest,
     expected_version: proposal.version,
     expected_revision: proposal.current_revision_no,
+  };
+}
+
+async function uploadProposalFiles(
+  client: ProposalAttachmentClientPort | null,
+  proposalId: string,
+  revisionId: string,
+  files: readonly File[],
+): Promise<readonly Record<string, unknown>[]> {
+  if (!client) throw new Error("품의서 첨부 서비스를 연결할 수 없습니다.");
+  const batch = await client.createBatch({ conversationId: proposalId, interactionId: revisionId });
+  for (const file of files) {
+    await client.uploadItem(batch.attachment_batch_id, {
+      attachmentId: crypto.randomUUID(),
+      file,
+    });
+  }
+  await client.finalizeBatch(batch.attachment_batch_id);
+  const manifest = await client.lockBatch(batch.attachment_batch_id);
+  return manifest.items.map(item => ({
+    attachment_batch_id: manifest.attachment_batch_id,
+    attachment_id: item.attachment_id,
+    display_name: item.display_name,
+    object_ref: item.object_ref,
+    size: item.size_bytes,
+    media_type: item.media_type,
+    content_hash: `sha256:${item.content_sha256}`,
+  }));
+}
+
+function proposalContent(purpose: string, justification: string) {
+  const values = [purpose.trim(), justification.trim()].filter(Boolean);
+  return values[0] === values[1] ? values[0] : values.join("\n\n");
+}
+
+function proposalAttachmentIdentity(value: Record<string, unknown>) {
+  const batchId = typeof value.attachment_batch_id === "string" ? value.attachment_batch_id : null;
+  const attachmentId = typeof value.attachment_id === "string" ? value.attachment_id : null;
+  if (!batchId || !attachmentId) return null;
+  return {
+    batchId,
+    attachmentId,
+    displayName: typeof value.display_name === "string" ? value.display_name : "첨부 파일",
   };
 }
 

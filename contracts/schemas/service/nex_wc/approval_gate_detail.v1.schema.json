@@ -57,6 +57,7 @@
         "business_operation_id": {
           "oneOf": [{"$ref": "#/$defs/scoped_id"}, {"type": "null"}]
         },
+        "created_at": {"type": "string", "format": "date-time"},
         "expires_at": {"type": ["string", "null"], "format": "date-time"},
         "formal_approval": {"$ref": "#/$defs/business_formal_view"}
       },

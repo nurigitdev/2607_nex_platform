@@ -1071,6 +1071,11 @@ def scoped_approval_work_item(
             display_summary["document_signoff"]["allowed_project_codes"] = list(
                 document_signoff_context["allowed_project_codes"]
             )
+        snapshot = document_signoff_context.get("display_snapshot")
+        if isinstance(snapshot, Mapping):
+            display_summary["document_signoff"]["display_title"] = snapshot[
+                "title"
+            ]
     created_at = scoped_case["created_at"]
     expires_at = scoped_case["expires_at"]
     return {
@@ -1084,7 +1089,12 @@ def scoped_approval_work_item(
         "approval_domain": "BUSINESS_FORMAL",
         "source_ref": source_ref,
         "semantic_hash": semantic_sha256_hash_ref(semantic),
-        "title": _scoped_approval_display_title(scoped_case["purpose"]),
+        "title": (
+            document_signoff_context["display_snapshot"]["title"]
+            if document_signoff_context is not None
+            and document_signoff_context.get("display_snapshot")
+            else _scoped_approval_display_title(scoped_case["purpose"])
+        ),
         "display_safe_summary": canonical_json(display_summary),
         "approval_provider_type": "EOS",
         "approval_target_ref": f"eos.scoped-approval-case:{scoped_case['case_id']}",

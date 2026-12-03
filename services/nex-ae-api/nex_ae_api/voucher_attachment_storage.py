@@ -198,6 +198,18 @@ class VoucherAttachmentObjectGateway:
             self._persisted_resolution(tenant_id=tenant_id, object_ref=object_ref)
         )
 
+    def open_for_authorized_review(
+        self,
+        *,
+        tenant_id: str,
+        object_ref: str,
+    ) -> VoucherAttachmentDownload:
+        """Open an immutable object after the caller has admitted review authority."""
+
+        return self._open_persisted(
+            self._persisted_resolution(tenant_id=tenant_id, object_ref=object_ref)
+        )
+
     def remove(
         self,
         *,

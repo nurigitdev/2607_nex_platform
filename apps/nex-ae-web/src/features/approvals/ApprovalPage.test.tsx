@@ -49,6 +49,7 @@ describe("Approval Inbox React surface", () => {
 
     expect(await screen.findByRole("heading", { name: "보호된 WRITE 승인" })).toBeInTheDocument();
     expect(screen.getAllByText("정보 미제공", { selector: "dd" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("상신 2026/10/22 17:00").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /업무 결재 검토/ }));
     expect(await screen.findByRole("heading", { name: "업무 결재 검토" })).toBeInTheDocument();
@@ -112,6 +113,27 @@ describe("Approval Inbox React surface", () => {
     expect(await screen.findByRole("heading", { name: "품의서 결재" })).toBeInTheDocument();
     expect(screen.getByText("업무 결재 요청입니다.")).toBeInTheDocument();
     expect(screen.queryByText(/권위 있는 전표 원문/)).toBeNull();
+  });
+
+  it("preserves the admitted long-form proposal content", async () => {
+    const base = mockClient();
+    const content = `업무 배경\n${"검토가 필요한 품의 내용입니다. ".repeat(30)}`;
+    const getApprovalProjection = vi.fn(async (gateId: string) => {
+      const { accounting_document: _accountingDocument, ...projection } =
+        await base.getApprovalProjection(gateId);
+      return {
+        ...projection,
+        approval_domain: "BUSINESS_FORMAL" as const,
+        title: "프로젝트 장비 구매 품의",
+        summary: content,
+      };
+    });
+    renderPage({ ...base, getApprovalProjection });
+
+    expect(
+      await screen.findByRole("heading", { name: "프로젝트 장비 구매 품의" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/업무 배경/).textContent).toBe(content.trim());
   });
 
   it("refetches authoritative detail when the selected request is opened again", async () => {

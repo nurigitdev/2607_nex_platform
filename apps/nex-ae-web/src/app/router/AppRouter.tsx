@@ -71,6 +71,7 @@ function ProposalRoute() {
   return <ProposalPage
     client={runtime?.clients.businessProposal ?? null}
     spendExecutionClient={runtime?.clients.spendExecution ?? null}
+    attachmentClient={runtime?.clients.voucherAttachment ?? null}
   />;
 }
 

@@ -155,7 +155,6 @@ register_service_log_retention_routes(
 )
 register_auth_session_routes(app)
 register_administration_facade_routes(app)
-register_approval_facade_routes(app)
 register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)
 register_business_voucher_facade_routes(app)
@@ -180,6 +179,10 @@ try:
     )
 except AePrivateObjectStorageError:
     AE_VOUCHER_ATTACHMENT_GATEWAY = None
+register_approval_facade_routes(
+    app,
+    attachment_gateway=AE_VOUCHER_ATTACHMENT_GATEWAY,
+)
 register_voucher_attachment_routes(
     app,
     repository=AE_VOUCHER_ATTACHMENT_REPOSITORY,

@@ -685,6 +685,7 @@ function mockGate({
   operationId = null,
   formalApproval = null,
   attachmentManifest = null,
+  createdAt = "2026-10-22T08:00:00Z",
   expiresAt = "2099-10-23T09:00:00Z"
 }) {
   const gate = {
@@ -698,6 +699,7 @@ function mockGate({
     approval_provider_type: provider,
     approval_target_ref: target,
     business_operation_id: operationId,
+    created_at: createdAt,
     expires_at: expiresAt
   };
   if (formalApproval) {
@@ -785,6 +787,7 @@ function normalizeHumanGate(gate) {
     approval_provider_type: optionalText(gate.approval_provider_type),
     approval_target_ref: optionalText(gate.approval_target_ref),
     business_operation_id: optionalText(gate.business_operation_id),
+    created_at: optionalText(gate.created_at),
     expires_at: optionalText(gate.expires_at)
   };
   const attachmentManifest =

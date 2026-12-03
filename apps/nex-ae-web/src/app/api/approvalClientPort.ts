@@ -42,6 +42,7 @@ export interface ApprovalGate {
   readonly approval_provider_type: string | null;
   readonly approval_target_ref: string | null;
   readonly business_operation_id: string | null;
+  readonly created_at: string | null;
   readonly attachment_manifest?: ApprovalAttachmentManifest;
   readonly formal_approval?: FormalApprovalProgress;
 }

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import nex_eos.document_signoff as document_signoff_module
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from mybee_ax.domain import BusinessProposalProjectRef, build_business_proposal_form
 from mybee_ax.integrations.nex_business_approval_client import (
     build_business_proposal_approval_request,
@@ -51,6 +53,7 @@ from nex_eos import (
     scoped_approval_payload_hash,
 )
 from nex_eos.approved_documents import EosApprovedDocumentError
+from nex_eos.scoped_approval_api import register_scoped_approval_routes
 from nex_oa.authorization_repository import build_authorization_repository_for_runtime
 from nex_oa.authorization_resolver import OaEffectiveAuthorizationResolver
 from nex_oa.authorization_service import OaAuthorizationService
@@ -60,6 +63,7 @@ from nex_runtime import (
     SERVICE_SPECS,
     attach_service_persistence_runtime,
     build_service_app,
+    issue_mock_service_token,
 )
 from nex_wc.approvals import (
     ApprovalDecisionAuthorizer,
@@ -500,6 +504,14 @@ def test_migration_and_request_contract_freeze_document_context_before_decision(
     )
     attribution_sql = " ".join(attribution_migration.sql.lower().split())
     assert "allowed_project_codes jsonb not null" in attribution_sql
+    review_display_migration = next(
+        item
+        for item in load_migrations("nex-eos")
+        if item.version == "2560_eos_document_signoff_review_display"
+    )
+    review_display_sql = " ".join(review_display_migration.sql.lower().split())
+    assert "add column if not exists display_snapshot jsonb" in review_display_sql
+    assert "ck_eos_doc_signoff_display_snapshot" in review_display_sql
     context = _request().payload["case"]["document_signoff_context"]
     assert context["approved_document_id"] == "proposal-w30-0001"
     assert context["subject_hash"] == _proposal().approval_subject_hash
@@ -872,6 +884,185 @@ def test_context_replay_is_stable_and_semantic_drift_conflicts():
         with pytest.raises(EosDocumentSignoffError) as conflict:
             repository.create_in_session(session, scoped_case=case, context=context)
         assert conflict.value.status_code == 409
+
+
+def test_context_v3_persists_immutable_review_display_for_authorized_consumers():
+    sessions, scoped, _finalizer, _router, _auth, _wc, _accounting = _runtime()
+    payload = copy.deepcopy(dict(_request().payload))
+    context = payload["case"]["document_signoff_context"]
+    context["schema_version"] = "eos_document_signoff_context.v3"
+    context["display_snapshot"] = {
+        "schema_version": "eos_document_signoff_display_snapshot.v1",
+        "title": "프로젝트 장비 구매 품의",
+        "content": "개발 장비 구매와 업무 필요성을 검토해 주세요.",
+        "attachments": [
+            {
+                "attachment_batch_id": (
+                    "30000000-0000-4000-8000-000000000071"
+                ),
+                "attachment_id": "30000000-0000-4000-8000-000000000072",
+                "display_name": "장비 견적서.pdf",
+                "object_ref": "objref:ae:voucher:equipment-quote",
+                "size": 4096,
+                "media_type": "application/pdf",
+                "content_hash": "sha256:" + "9" * 64,
+            }
+        ],
+    }
+    payload["payload_hash"] = scoped_approval_payload_hash(payload)
+
+    scoped.request_case(
+        payload,
+        caller=EosServiceCaller("nex-ae-api", "nex-eos", ("service:call",)),
+    )
+    display = SqlAlchemyDocumentSignoffContextRepository(
+        sessions, clock=lambda: NOW
+    ).get_review_display(tenant_id=TENANT, case_id=CASE_ID)
+
+    assert display["title"] == "프로젝트 장비 구매 품의"
+    assert display["content"] == "개발 장비 구매와 업무 필요성을 검토해 주세요."
+    assert display["project_codes"] == [PROJECT_CODE]
+    assert display["attachments"][0]["display_name"] == "장비 견적서.pdf"
+    assert display["attachments"][0]["object_ref"] == (
+        "objref:ae:voucher:equipment-quote"
+    )
+
+
+def test_context_v3_rejects_duplicate_attachment_identity() -> None:
+    case = dict(_request().payload["case"])
+    context = dict(case.pop("document_signoff_context"))
+    attachment = {
+        "attachment_batch_id": "30000000-0000-4000-8000-000000000071",
+        "attachment_id": "30000000-0000-4000-8000-000000000072",
+        "display_name": "장비 견적서.pdf",
+        "object_ref": "objref:ae:voucher:equipment-quote",
+        "size": 4096,
+        "media_type": "application/pdf",
+        "content_hash": "sha256:" + "9" * 64,
+    }
+    context.update(
+        schema_version="eos_document_signoff_context.v3",
+        display_snapshot={
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": "프로젝트 장비 구매 품의",
+            "content": "개발 장비 구매",
+            "attachments": [attachment, dict(attachment)],
+        },
+    )
+
+    with pytest.raises(EosDocumentSignoffError) as error:
+        admit_document_signoff_context(context, scoped_case=case)
+
+    assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "snapshot",
+    (
+        None,
+        {
+            "schema_version": "wrong",
+            "title": "프로젝트 장비 구매 품의",
+            "content": "개발 장비 구매",
+            "attachments": [],
+        },
+        {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": "프로젝트 장비 구매 품의",
+            "content": "개발 장비 구매",
+            "attachments": "invalid",
+        },
+        {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": "프로젝트 장비 구매 품의",
+            "content": "개발 장비 구매",
+            "attachments": [{}],
+        },
+        {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": 1,
+            "content": "개발 장비 구매",
+            "attachments": [],
+        },
+        {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": "프로젝트 장비 구매 품의",
+            "content": " ",
+            "attachments": [],
+        },
+        {
+            "schema_version": "eos_document_signoff_display_snapshot.v1",
+            "title": "프로젝트\u0000장비 구매 품의",
+            "content": "개발 장비 구매",
+            "attachments": [],
+        },
+    ),
+)
+def test_context_v3_rejects_malformed_review_display(snapshot) -> None:
+    case = dict(_request().payload["case"])
+    context = dict(case.pop("document_signoff_context"))
+    context.update(
+        schema_version="eos_document_signoff_context.v3",
+        display_snapshot=snapshot,
+    )
+
+    with pytest.raises(EosDocumentSignoffError) as error:
+        admit_document_signoff_context(context, scoped_case=case)
+
+    assert error.value.status_code == 422
+
+
+def test_review_display_repository_rejects_missing_legacy_context() -> None:
+    sessions, _scoped, _finalizer, _router, _auth, _wc, _accounting = _runtime()
+    repository = SqlAlchemyDocumentSignoffContextRepository(sessions)
+
+    with pytest.raises(EosDocumentSignoffError) as error:
+        repository.get_review_display(tenant_id=TENANT, case_id=CASE_ID)
+
+    assert error.value.status_code == 404
+
+
+def test_review_display_route_requires_service_trust_and_maps_runtime_state() -> None:
+    class ReviewDisplayRepository:
+        error: EosDocumentSignoffError | None = None
+
+        def get_review_display(self, *, tenant_id, case_id):
+            if self.error is not None:
+                raise self.error
+            return {
+                "schema_version": "eos_document_signoff_review_display.v1",
+                "tenant_id": tenant_id,
+                "case_id": case_id,
+                "title": "프로젝트 장비 구매 품의",
+                "content": "개발 장비 구매",
+                "attachments": [],
+            }
+
+    app = FastAPI()
+    register_scoped_approval_routes(app)
+    client = TestClient(app)
+    path = f"/internal/v2/finance/document-signoff-cases/{CASE_ID}/review-display"
+    token = issue_mock_service_token(service_id="nex-ae-api", audience="nex-eos")
+    headers = {
+        "Authorization": f"Bearer {token.access_token}",
+        "X-NeX-Tenant-Id": TENANT,
+    }
+
+    assert client.get(path, headers={"X-NeX-Tenant-Id": TENANT}).status_code == 401
+    assert client.get(path, headers=headers).status_code == 503
+    repository = ReviewDisplayRepository()
+    app.state.eos_document_signoff_contexts = repository
+    assert client.get(path, headers=headers).json()["title"] == (
+        "프로젝트 장비 구매 품의"
+    )
+    repository.error = EosDocumentSignoffError(
+        "EOS_DOCUMENT_SIGNOFF_NOT_FOUND",
+        "Document signoff review display was not found.",
+        status_code=404,
+    )
+    rejected = client.get(path, headers=headers)
+    assert rejected.status_code == 404
+    assert rejected.json()["error_code"] == "EOS_DOCUMENT_SIGNOFF_NOT_FOUND"
 
 
 @pytest.mark.parametrize(

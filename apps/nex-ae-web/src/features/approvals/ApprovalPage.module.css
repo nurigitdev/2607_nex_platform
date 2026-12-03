@@ -16,13 +16,14 @@
 .listItem:hover, .listItem[aria-pressed="true"] { background: var(--nex-accent-subtle); }
 .listItemTopline { align-items: center; color: var(--nex-text-secondary); display: flex; font: var(--nex-text-caption); gap: var(--nex-space-2); justify-content: space-between; }
 .listItem strong { font: var(--nex-text-body); font-weight: var(--nex-weight-semibold); }
+.requestedAt { color: var(--nex-text-secondary); font: var(--nex-text-caption); font-variant-numeric: tabular-nums; }
 .summary { color: var(--nex-text-secondary); display: -webkit-box; font: var(--nex-text-caption); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .itemMeta { align-items: center; color: var(--nex-text-secondary); display: inline-flex; font: var(--nex-text-caption); gap: var(--nex-space-1); }
 .detailPane { display: grid; gap: var(--nex-space-5); min-width: 0; padding: var(--nex-space-6); }
 .detailHeader { align-items: flex-start; display: flex; gap: var(--nex-space-4); justify-content: space-between; }
 .detailHeader p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: 0 0 var(--nex-space-1); }
 .detailHeader h2 { font: var(--nex-text-subtitle); margin: 0; overflow-wrap: anywhere; }
-.businessSummary { color: var(--nex-text-secondary); font: var(--nex-text-body-lg); margin: 0; overflow-wrap: anywhere; }
+.businessSummary { color: var(--nex-text-secondary); font: var(--nex-text-body-lg); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .facts { display: grid; gap: var(--nex-space-3); grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .facts div, .technicalDetails dl div { display: grid; gap: var(--nex-space-1); min-width: 0; }
 .facts dt, .technicalDetails dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }

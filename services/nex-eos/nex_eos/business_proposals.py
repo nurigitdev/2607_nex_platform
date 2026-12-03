@@ -1168,14 +1168,36 @@ def _attachment_manifest(
             content_hash = validate_hash_ref(value.get("content_hash"))
         except ValueError as exc:
             raise _invalid("attachment.content_hash is invalid") from exc
-        manifest.append(
-            {
-                "object_ref": object_ref,
-                "size": size,
-                "media_type": media_type,
-                "content_hash": content_hash,
-            }
+        item = {
+            "object_ref": object_ref,
+            "size": size,
+            "media_type": media_type,
+            "content_hash": content_hash,
+        }
+        review_fields = (
+            value.get("attachment_batch_id"),
+            value.get("attachment_id"),
+            value.get("display_name"),
         )
+        if any(field is not None for field in review_fields):
+            if not all(field is not None for field in review_fields):
+                raise _invalid(
+                    "attachment review identity fields must be supplied together"
+                )
+            item.update(
+                {
+                    "attachment_batch_id": _uuid(
+                        "attachment.attachment_batch_id", review_fields[0]
+                    ),
+                    "attachment_id": _uuid(
+                        "attachment.attachment_id", review_fields[1]
+                    ),
+                    "display_name": _bounded(
+                        "attachment.display_name", review_fields[2], 255
+                    ),
+                }
+            )
+        manifest.append(item)
     return sorted(manifest, key=lambda item: item["object_ref"])
 
 

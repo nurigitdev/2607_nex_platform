@@ -21,6 +21,7 @@ from .coa_release_admin_api import register_coa_release_admin_routes
 from .config import EosSettings, load_eos_settings
 from .cost_allocation_api import register_cost_allocation_routes
 from .cost_source_pool_api import register_cost_source_pool_routes
+from .document_signoff import SqlAlchemyDocumentSignoffContextRepository
 from .dependencies import build_eos_dependencies
 from .electronic_approval_api import register_electronic_approval_routes
 from .finance_v2_api import register_finance_v2_routes
@@ -152,6 +153,13 @@ def create_eos_app(
         dependencies.material_consumption_service
     )
     app.state.eos_document_signoff_service = dependencies.document_signoff_service
+    app.state.eos_document_signoff_contexts = (
+        SqlAlchemyDocumentSignoffContextRepository(
+            dependencies.database_runtime.session_factory
+        )
+        if dependencies.database_runtime is not None
+        else None
+    )
     app.state.eos_scoped_approval_decision_router = (
         dependencies.scoped_approval_decision_router
     )

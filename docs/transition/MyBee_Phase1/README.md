@@ -250,6 +250,14 @@ renders the Workspace voucher as debit/credit lines with totals, and rejects a
 visible skip link in captured evidence. Its evidence index is
 [`mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md`](../../slices/mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md).
 
+W80-CA00N.6B closes the remaining proposal-review context gap. It makes the
+linked Project explicit during authoring, converges purpose and justification
+into one user-facing content field, reuses AE owner-private attachment storage,
+and preserves an immutable EOS title/content/attachment review snapshot. WC
+projects the submitted title and request time, while AE authorizes attachment
+streaming through the current human gate. Its evidence index is
+[`mybee_phase1_w80_ca00n6b_proposal_review_context_and_attachment_presentation_closure.md`](../../slices/mybee_phase1_w80_ca00n6b_proposal_review_context_and_attachment_presentation_closure.md).
+
 W80-CA00L is the post-CA00K Project-scoped expense-lineage amendment and must
 be read before implementing business-document or accounting number formats. It
 separates amount-bearing proposal approval, durable spend execution,

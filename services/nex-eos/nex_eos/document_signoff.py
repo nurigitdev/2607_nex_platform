@@ -63,6 +63,8 @@ from .scoped_approvals import (
 DOCUMENT_SIGNOFF_APPROVAL_SCOPE = "approval:decide"
 DOCUMENT_SIGNOFF_CONTEXT_SCHEMA = "eos_document_signoff_context.v1"
 DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2 = "eos_document_signoff_context.v2"
+DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V3 = "eos_document_signoff_context.v3"
+DOCUMENT_SIGNOFF_DISPLAY_SCHEMA = "eos_document_signoff_display_snapshot.v1"
 DOCUMENT_SIGNOFF_EVIDENCE_SCHEMA = "eos_document_signoff_evidence.v1"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
@@ -96,6 +98,7 @@ EOS_DOCUMENT_SIGNOFF_CONTEXT_TABLE = Table(
         default=list,
         server_default="[]",
     ),
+    Column("display_snapshot", JSON, nullable=False, default=dict, server_default="{}"),
     Column("document_payload_hash", String(71), nullable=False),
     Column("context_hash", String(71), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
@@ -189,6 +192,33 @@ class SqlAlchemyDocumentSignoffContextRepository:
             return document_signoff_context_projection(existing)
         session.execute(EOS_DOCUMENT_SIGNOFF_CONTEXT_TABLE.insert().values(**record))
         return document_signoff_context_projection(record)
+
+    def get_review_display(self, *, tenant_id: str, case_id: str) -> dict[str, Any]:
+        try:
+            with self._session_factory() as session:
+                context = _load_context(
+                    session,
+                    tenant_id=_scoped_id("tenant_id", tenant_id, 128),
+                    case_id=_uuid("case_id", case_id),
+                )
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        if context is None or not context.get("display_snapshot"):
+            raise _not_found("Document signoff review display was not found")
+        snapshot = _display_snapshot(context["display_snapshot"])
+        return {
+            "schema_version": "eos_document_signoff_review_display.v1",
+            "tenant_id": context["tenant_id"],
+            "case_id": str(context["case_id"]),
+            "approved_document_id": context["approved_document_id"],
+            "document_revision": context["document_revision"],
+            "title": snapshot["title"],
+            "content": snapshot["content"],
+            "project_codes": list(context.get("allowed_project_codes") or []),
+            "attachments": list(snapshot["attachments"]),
+            "attachment_manifest_hash": context["attachment_manifest_hash"],
+            "context_hash": context["context_hash"],
+        }
 
 
 class EosDocumentSignoffService:
@@ -699,6 +729,8 @@ def admit_document_signoff_context(
     fields = set(common_fields)
     if schema_version == DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2:
         fields.add("allowed_project_codes")
+    elif schema_version == DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V3:
+        fields.update({"allowed_project_codes", "display_snapshot"})
     elif schema_version != DOCUMENT_SIGNOFF_CONTEXT_SCHEMA:
         raise _invalid("document_signoff_context schema is invalid")
     if set(value) != fields:
@@ -744,7 +776,10 @@ def admit_document_signoff_context(
         ),
         "subject_hash": subject_hash,
     }
-    if schema_version == DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2:
+    if schema_version in {
+        DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2,
+        DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V3,
+    }:
         project_codes = _project_codes(value.get("allowed_project_codes"))
         if (
             scoped_case.get("scope_type") == "COMPANY"
@@ -755,6 +790,10 @@ def admit_document_signoff_context(
                 "Project registration codes must match the non-empty Project scope"
             )
         context["allowed_project_codes"] = project_codes
+    if schema_version == DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V3:
+        context["display_snapshot"] = _display_snapshot(
+            value.get("display_snapshot")
+        )
     if (
         context["valid_until"] is not None
         and context["valid_until"] <= context["valid_from"]
@@ -771,9 +810,13 @@ def admit_document_signoff_context(
     context["context_hash"] = semantic_sha256_hash_ref(
         {
             "schema_version": (
-                "eos_document_signoff_context_semantics.v2"
-                if context.get("allowed_project_codes")
-                else "eos_document_signoff_context_semantics.v1"
+                "eos_document_signoff_context_semantics.v3"
+                if context.get("display_snapshot")
+                else (
+                    "eos_document_signoff_context_semantics.v2"
+                    if context.get("allowed_project_codes")
+                    else "eos_document_signoff_context_semantics.v1"
+                )
             ),
             **_context_wire(context),
             "company_id": scoped_case["company_id"],
@@ -787,9 +830,13 @@ def admit_document_signoff_context(
 def document_signoff_context_projection(value: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": (
-            DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2
-            if value.get("allowed_project_codes")
-            else DOCUMENT_SIGNOFF_CONTEXT_SCHEMA
+            DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V3
+            if value.get("display_snapshot")
+            else (
+                DOCUMENT_SIGNOFF_CONTEXT_SCHEMA_V2
+                if value.get("allowed_project_codes")
+                else DOCUMENT_SIGNOFF_CONTEXT_SCHEMA
+            )
         ),
         **_context_wire(value),
     }
@@ -1000,7 +1047,67 @@ def _context_wire(value):
     }
     if value.get("allowed_project_codes"):
         wire["allowed_project_codes"] = list(value["allowed_project_codes"])
+    if value.get("display_snapshot"):
+        wire["display_snapshot"] = dict(value["display_snapshot"])
     return wire
+
+
+def _display_snapshot(value: object) -> dict[str, Any]:
+    fields = {"schema_version", "title", "content", "attachments"}
+    if not isinstance(value, Mapping) or set(value) != fields:
+        raise _invalid("document signoff display snapshot fields are invalid")
+    if value.get("schema_version") != DOCUMENT_SIGNOFF_DISPLAY_SCHEMA:
+        raise _invalid("document signoff display snapshot schema is invalid")
+    raw_attachments = value.get("attachments")
+    if not isinstance(raw_attachments, list) or len(raw_attachments) > 20:
+        raise _invalid("document signoff display attachments are invalid")
+    attachments = []
+    seen: set[str] = set()
+    expected = {
+        "attachment_batch_id",
+        "attachment_id",
+        "display_name",
+        "object_ref",
+        "size",
+        "media_type",
+        "content_hash",
+    }
+    for item in raw_attachments:
+        if not isinstance(item, Mapping) or set(item) != expected:
+            raise _invalid("document signoff display attachment fields are invalid")
+        attachment_id = _uuid("attachment_id", item.get("attachment_id"))
+        if attachment_id in seen:
+            raise _invalid("document signoff display attachment IDs must be unique")
+        seen.add(attachment_id)
+        attachments.append(
+            {
+                "attachment_batch_id": _uuid(
+                    "attachment_batch_id", item.get("attachment_batch_id")
+                ),
+                "attachment_id": attachment_id,
+                "display_name": _bounded(
+                    "attachment.display_name", item.get("display_name"), 255
+                ),
+                "object_ref": _bounded(
+                    "attachment.object_ref", item.get("object_ref"), 512
+                ),
+                "size": _positive_int("attachment.size", item.get("size")),
+                "media_type": _bounded(
+                    "attachment.media_type", item.get("media_type"), 128
+                ),
+                "content_hash": _hash_ref(
+                    "attachment.content_hash", item.get("content_hash")
+                ),
+            }
+        )
+    return {
+        "schema_version": DOCUMENT_SIGNOFF_DISPLAY_SCHEMA,
+        "title": _bounded("display_snapshot.title", value.get("title"), 300),
+        "content": _bounded("display_snapshot.content", value.get("content"), 16002),
+        "attachments": sorted(
+            attachments, key=lambda item: item["attachment_id"]
+        ),
+    }
 
 
 def _terminal_values(case, state, admitted, recorded_at):
@@ -1102,6 +1209,20 @@ def _scoped_id(field, value, maximum):
     ):
         raise _invalid(f"{field} must be a stable scoped identifier")
     return value
+
+
+def _bounded(field: str, value: object, maximum: int) -> str:
+    if not isinstance(value, str):
+        raise _invalid(f"{field} must be text")
+    admitted = value.strip()
+    if not admitted or len(admitted) > maximum:
+        raise _invalid(f"{field} must contain at most {maximum} characters")
+    if any(
+        ord(character) < 32 and character not in "\n\r\t"
+        for character in admitted
+    ):
+        raise _invalid(f"{field} contains invalid control characters")
+    return admitted
 
 
 def _hash_ref(field, value):

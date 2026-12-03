@@ -213,12 +213,13 @@ function ApprovalList({
                   <StatusPill tone={state.tone}>{state.label}</StatusPill>
                 </span>
                 <strong>{userFacingGateTitle(gate)}</strong>
-                <span className={styles.summary}>{userFacingSummary(gate.summary, gate.approval_domain)}</span>
-                <span className={styles.itemMeta}>
-                  {gate.attachment_manifest ? (
-                    <><Paperclip aria-hidden="true" size={14} /> 첨부 {gate.attachment_manifest.attachment_count}개</>
-                  ) : "첨부 없음"}
+                <span className={styles.requestedAt}>
+                  상신 {gate.created_at ? formatDateTime(gate.created_at) : "시간 정보 없음"}
                 </span>
+                <span className={styles.summary}>{userFacingSummary(gate.summary, gate.approval_domain)}</span>
+                {gate.attachment_manifest ? <span className={styles.itemMeta}>
+                  <Paperclip aria-hidden="true" size={14} /> 첨부 {gate.attachment_manifest.attachment_count}개
+                </span> : null}
               </button>
             </li>
           );
@@ -442,5 +443,6 @@ function userFacingSummary(value: string, domain: ApprovalGate["approval_domain"
       BUSINESS_FORMAL: "업무 결재 요청입니다.",
     }[domain];
   }
-  return normalized.length <= 500 ? normalized : "승인 요청의 상세 내용을 확인해 주세요.";
+  const maximum = domain === "BUSINESS_FORMAL" ? 16_002 : 500;
+  return normalized.length <= maximum ? normalized : "승인 요청의 상세 내용을 확인해 주세요.";
 }

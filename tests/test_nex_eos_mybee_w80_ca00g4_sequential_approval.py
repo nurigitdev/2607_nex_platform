@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -146,6 +147,50 @@ def test_submission_materializes_generic_nominations_and_binds_case() -> None:
     assert case["document_signoff_context"]["allowed_project_codes"] == [
         "VO00D260001"
     ]
+    assert case["document_signoff_context"]["display_snapshot"] == {
+        "schema_version": "eos_document_signoff_display_snapshot.v1",
+        "title": "외부 용역비 사용 품의",
+        "content": "프로젝트 외부 용역비 집행\n\n납기 준수를 위한 외부 전문 인력 투입",
+        "attachments": [],
+    }
+    engine.dispose()
+
+
+def test_submission_preserves_attachment_review_identity_in_immutable_snapshot() -> None:
+    engine, _sessions, repository = _runtime()
+    created = repository.create_draft(
+        replace(
+            _draft(),
+            attachment_manifest=(
+                {
+                    "attachment_batch_id": "d8000000-0000-4000-8000-000000000041",
+                    "attachment_id": "d9000000-0000-4000-8000-000000000041",
+                    "display_name": "외부 용역 견적서.pdf",
+                    "object_ref": "objref:ae:voucher:quote",
+                    "size": 2048,
+                    "media_type": "application/pdf",
+                    "content_hash": "sha256:" + "9" * 64,
+                },
+            ),
+        ),
+        created_at=NOW,
+    )
+    scoped = CapturingScopedApprovalService()
+    EosBusinessProposalLifecycleService(
+        proposals=repository,
+        scoped_approvals=scoped,
+    ).submit(_submission(created), submitted_at=NOW)
+
+    snapshot = scoped.payload["case"]["document_signoff_context"]["display_snapshot"]
+    assert snapshot["attachments"] == [{
+        "attachment_batch_id": "d8000000-0000-4000-8000-000000000041",
+        "attachment_id": "d9000000-0000-4000-8000-000000000041",
+        "display_name": "외부 용역 견적서.pdf",
+        "object_ref": "objref:ae:voucher:quote",
+        "size": 2048,
+        "media_type": "application/pdf",
+        "content_hash": "sha256:" + "9" * 64,
+    }]
     engine.dispose()
 
 

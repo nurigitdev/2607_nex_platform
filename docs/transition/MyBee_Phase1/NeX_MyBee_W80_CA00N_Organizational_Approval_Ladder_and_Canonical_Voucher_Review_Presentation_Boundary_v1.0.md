@@ -277,3 +277,21 @@ model.
 
 The corrective contract and evidence index is
 [`mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md`](../../slices/mybee_phase1_w80_ca00n6a_installed_projection_and_layout_closure.md).
+
+## 12. Proposal Review Context and Attachment Closure
+
+W80-CA00N.6B closes the remaining gap between proposal authoring and approval
+review. The authoring surface exposes the linked Project, accepts one
+user-facing content field and owner-private attachments, and stops carrying two
+independent purpose/justification inputs. EOS persists a bounded immutable
+display snapshot with the exact submitted title, content, and attachment
+references. WC exposes the admitted title and request time, while AE resolves
+the detail and streams attachment bytes only after current gate authorization.
+
+The closure reuses the existing AE private attachment batch and WC human gate.
+It adds no queue or attachment table. Migration
+`2560_eos_document_signoff_review_display.sql` only extends the existing EOS
+document signoff context with its immutable review snapshot.
+
+The corrective contract and evidence index is
+[`mybee_phase1_w80_ca00n6b_proposal_review_context_and_attachment_presentation_closure.md`](../../slices/mybee_phase1_w80_ca00n6b_proposal_review_context_and_attachment_presentation_closure.md).

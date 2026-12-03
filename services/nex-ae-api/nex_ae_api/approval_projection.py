@@ -41,6 +41,7 @@ def build_user_approval_projection(
     detail: Mapping[str, Any],
     accounting_document: Mapping[str, Any] | None = None,
     accounting_diagnostic_code: str | None = None,
+    document_signoff_display: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a display-safe projection without inferring absent business data."""
 
@@ -79,6 +80,7 @@ def build_user_approval_projection(
             approval_domain=approval_domain,
             summary_fields=summary_fields,
             accounting_document_available=(accounting_projection is not None),
+            document_signoff_display=document_signoff_display,
         ),
         "summary": _user_facing_summary(
             gate.get("summary"),
@@ -87,6 +89,7 @@ def build_user_approval_projection(
             accounting_document_available=(
                 accounting_document is not None or accounting_diagnostic_code is not None
             ),
+            document_signoff_display=document_signoff_display,
         ),
         "expires_at": _optional_datetime(gate.get("expires_at"), "expires_at"),
         "approval_provider_type": _optional_text(
@@ -277,9 +280,14 @@ def _user_facing_title(
     approval_domain: str,
     summary_fields: Mapping[str, Any],
     accounting_document_available: bool,
+    document_signoff_display: Mapping[str, Any] | None,
 ) -> str:
     purpose = summary_fields.get("purpose")
     if purpose == "DOCUMENT_SIGNOFF":
+        if document_signoff_display is not None:
+            return _safe_display_text(
+                document_signoff_display.get("title"), "document_signoff.title"
+            )
         return "품의서 결재"
     if purpose == "ACCOUNTING_POSTING":
         return "전표 회계 승인"
@@ -436,8 +444,19 @@ def _user_facing_summary(
     approval_domain: str,
     summary_fields: Mapping[str, Any],
     accounting_document_available: bool,
+    document_signoff_display: Mapping[str, Any] | None,
 ) -> str:
     if summary_fields.get("purpose") == "DOCUMENT_SIGNOFF":
+        if document_signoff_display is not None:
+            content = _safe_display_text(
+                document_signoff_display.get("content"),
+                "document_signoff.content",
+            )
+            if len(content) > 16002:
+                raise ApprovalProjectionError(
+                    "Approval document_signoff.content is not display-safe."
+                )
+            return content
         return "품의 내용을 검토해 주세요."
     if accounting_document_available:
         return "전표의 계정과목과 차대변 금액을 검토해 주세요."

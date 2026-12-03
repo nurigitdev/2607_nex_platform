@@ -1194,6 +1194,7 @@ def _human_gate_view(work_item: Mapping[str, Any]) -> dict[str, Any]:
         "approval_provider_type": item["approval_provider_type"],
         "approval_target_ref": item["approval_target_ref"],
         "business_operation_id": item.get("business_operation_id"),
+        "created_at": item["created_at"],
         "expires_at": item.get("expires_at"),
     }
     if item["approval_domain"] == "BUSINESS_FORMAL":
@@ -1209,10 +1210,14 @@ def _user_facing_gate_title(item: Mapping[str, Any]) -> str:
     except (TypeError, ValueError):
         return "업무 결재"
     purpose = summary.get("purpose") if isinstance(summary, Mapping) else None
-    return {
-        "DOCUMENT_SIGNOFF": "품의서 결재",
-        "ACCOUNTING_POSTING": "전표 회계 승인",
-    }.get(purpose, "업무 결재")
+    if purpose == "DOCUMENT_SIGNOFF":
+        signoff = summary.get("document_signoff")
+        if isinstance(signoff, Mapping):
+            title = signoff.get("display_title")
+            if isinstance(title, str) and title.strip():
+                return title.strip()
+        return "품의서 결재"
+    return "전표 회계 승인" if purpose == "ACCOUNTING_POSTING" else "업무 결재"
 
 
 def _business_formal_gate_view(item: Mapping[str, Any]) -> dict[str, Any]:
