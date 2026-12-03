@@ -920,7 +920,7 @@ async function assertProposalPresentation(page) {
   }
   const controls = [
     page.getByLabel("금액", { exact: true }),
-    page.getByLabel("통화", { exact: true }),
+    page.getByLabel(/^통화/),
     dateInput
   ];
   const boxes = [];
