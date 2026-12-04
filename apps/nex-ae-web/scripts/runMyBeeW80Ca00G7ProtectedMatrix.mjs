@@ -1102,13 +1102,19 @@ async function assertProtectedEvidenceResource(page, link) {
   if (!href || href.includes("object_ref")) {
     throw new Error("EvidenceResourceRouteUnsafe");
   }
-  const response = await page.request.get(new URL(href, page.url()).toString());
-  const contentType = response.headers()["content-type"] ?? "";
-  const body = await response.body();
+  const response = await page.evaluate(async resourceHref => {
+    const result = await fetch(resourceHref, { credentials: "same-origin" });
+    const body = new Uint8Array(await result.arrayBuffer());
+    return {
+      status: result.status,
+      contentType: result.headers.get("content-type") ?? "",
+      prefix: Array.from(body.subarray(0, 8))
+    };
+  }, href);
   if (
-    response.status() !== 200 ||
-    !contentType.startsWith("application/pdf") ||
-    body.subarray(0, 8).toString("utf8") !== "%PDF-1.4"
+    response.status !== 200 ||
+    !response.contentType.startsWith("application/pdf") ||
+    String.fromCharCode(...response.prefix) !== "%PDF-1.4"
   ) {
     throw new Error("EvidenceResourceReadFailed");
   }
