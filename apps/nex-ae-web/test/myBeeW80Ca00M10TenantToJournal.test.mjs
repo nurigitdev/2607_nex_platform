@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -224,4 +225,15 @@ test("single installed journey rejects accounting lineage drift and replay confl
     false
   );
   assert.equal(singleJourneyChecks([]).exactly_one_journey, false);
+});
+
+test("Project approval diagnostics remain identity and route bounded", async () => {
+  const source = await readFile(
+    new URL("../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /ProjectApprovalFailure:/);
+  assert.match(source, /requestfailed/);
+  assert.match(source, /ApprovedProjectFetchFailure:/);
+  assert.doesNotMatch(source, /networkFailures\.push\([^)]*postData/s);
 });

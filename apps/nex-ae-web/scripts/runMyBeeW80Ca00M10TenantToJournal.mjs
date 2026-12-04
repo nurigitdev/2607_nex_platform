@@ -518,6 +518,17 @@ async function approveProjectApplication(browser, user, projectName, screenshotN
     user.employee_id,
     user.password
   );
+  const networkFailures = [];
+  const observeFailure = request => {
+    let path = "unknown";
+    try { path = new URL(request.url()).pathname; } catch { path = "invalid-url"; }
+    networkFailures.push({
+      method: request.method(),
+      path,
+      error: String(request.failure()?.errorText ?? "unknown").replaceAll(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96)
+    });
+  };
+  page.on("requestfailed", observeFailure);
   try {
     await openApprovalInbox(page);
     const deadline = Date.now() + 180_000;
@@ -537,7 +548,19 @@ async function approveProjectApplication(browser, user, projectName, screenshotN
     await page.getByRole("button", { name: "승인 확정", exact: true }).click();
     await page.getByRole("heading", { name: "결정이 기록되었습니다" }).waitFor();
     return await capture(page, screenshotName);
+  } catch (error) {
+    const latest = networkFailures.at(-1);
+    const code = String(error?.message ?? error)
+      .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
+      .slice(0, 160);
+    const network = latest
+      ? `${latest.method}:${latest.path}:${latest.error}`
+      : "none";
+    throw new Error(
+      `ProjectApprovalFailure:${user.subject_id}:${code}:network=${network}`
+    );
   } finally {
+    page.off("requestfailed", observeFailure);
     await context.close();
   }
 }
@@ -643,10 +666,18 @@ async function projectPhase(browser) {
     const deadline = Date.now() + 180_000;
     let approved = null;
     while (Date.now() < deadline && approved === null) {
-      const response = await fetchJson(
-        owner.page,
-        "/ae-api/api/v1/project-applications?state=APPROVED&limit=100"
-      );
+      let response;
+      try {
+        response = await fetchJson(
+          owner.page,
+          "/ae-api/api/v1/project-applications?state=APPROVED&limit=100"
+        );
+      } catch (error) {
+        const code = String(error?.message ?? error)
+          .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
+          .slice(0, 160);
+        throw new Error(`ApprovedProjectFetchFailure:${code}`);
+      }
       if (response.status !== 200) throw new Error("ApprovedProjectListUnavailable");
       approved = admittedApprovedProject(response.body?.items, projectName);
       if (approved === null) await owner.page.waitForTimeout(500);
