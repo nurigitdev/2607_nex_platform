@@ -281,4 +281,8 @@ def test_production_container_bootstrap_materializes_credentials_then_invokes_ex
     assert len(materialization.owner_environment.secrets) == 6
     assert process_environment["NEX_EOS_TO_AE_SERVICE_TOKEN"] == "issued-token"
     assert DEMO_CREDENTIAL_ID_ENV not in process_environment
-    assert not any(name.endswith("_REF") for name in process_environment)
+    assert all(
+        str(value).startswith(("policy://", "tls://"))
+        for name, value in process_environment.items()
+        if name.endswith("_REF")
+    )

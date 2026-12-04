@@ -233,7 +233,11 @@ def test_production_bootstrap_selects_demo_inventory_and_scrubs_references() -> 
         "NEX_EOS_TO_AE_SERVICE_TOKEN",
         "NEX_EOS_TO_OA_SERVICE_TOKEN",
     }
-    assert not any(name.endswith("_REF") for name in process_environment)
+    assert all(
+        str(value).startswith(("policy://", "tls://"))
+        for name, value in process_environment.items()
+        if name.endswith("_REF")
+    )
     assert "NEX_OPENBAO_SECRET_ID_FILE" not in process_environment
 
 

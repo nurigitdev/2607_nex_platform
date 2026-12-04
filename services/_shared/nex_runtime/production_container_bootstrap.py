@@ -44,6 +44,7 @@ _PRIVATE_BOOTSTRAP_NAMES = (
     "NEX_OPENBAO_ROLE_ID_FILE",
     "NEX_OPENBAO_SECRET_ID_FILE",
 )
+_PUBLIC_RUNTIME_REFERENCE_PREFIXES = ("policy://", "tls://")
 
 
 class ProductionContainerBootstrapError(ValueError):
@@ -108,8 +109,8 @@ def prepare_production_container_environment(
         process_environment.update(
             materialization.owner_environment.process_environment()
         )
-        for name in tuple(process_environment):
-            if name.endswith("_REF") or name in _PRIVATE_BOOTSTRAP_NAMES:
+        for name, value in tuple(process_environment.items()):
+            if _private_bootstrap_input(name, value):
                 process_environment.pop(name, None)
         resolver.revoke()
         if (
@@ -133,6 +134,15 @@ def prepare_production_container_environment(
             pass
         raise
     return process_environment, materialization
+
+
+def _private_bootstrap_input(name: str, value: object) -> bool:
+    if name in _PRIVATE_BOOTSTRAP_NAMES:
+        return True
+    if not name.endswith("_REF"):
+        return False
+    reference = str(value or "").strip()
+    return not reference.startswith(_PUBLIC_RUNTIME_REFERENCE_PREFIXES)
 
 
 def run_production_container_bootstrap(

@@ -206,7 +206,11 @@ def test_production_bootstrap_materializes_wa_and_scrubs_private_inputs() -> Non
     assert set(result.owner_environment.process_environment()) == set(
         P9_WA_SECRET_TARGETS_BY_OWNER["nex-wa"]
     )
-    assert not any(name.endswith("_REF") for name in process_environment)
+    assert all(
+        str(value).startswith(("policy://", "tls://"))
+        for name, value in process_environment.items()
+        if name.endswith("_REF")
+    )
     assert "NEX_OPENBAO_SECRET_ID_FILE" not in process_environment
 
 

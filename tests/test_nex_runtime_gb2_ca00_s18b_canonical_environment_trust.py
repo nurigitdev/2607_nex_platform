@@ -433,9 +433,15 @@ def test_canonical_production_bootstrap_materializes_then_issues_tokens() -> Non
         return result, object()
 
     resolver = Resolver()
+    environment = {
+        **_environment(),
+        "NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF": (
+            "policy://nex-platform/project-agent-lifecycle/v1"
+        ),
+    }
     process_environment, materialization = prepare_production_container_environment(
         "nex-eos",
-        _environment(),
+        environment,
         root=ROOT,
         resolver_factory=lambda _: resolver,
         startup_token_issuer=issuer,
@@ -446,7 +452,14 @@ def test_canonical_production_bootstrap_materializes_then_issues_tokens() -> Non
     assert len(materialization.owner_environment.secrets) == 6
     assert process_environment["NEX_EOS_TO_AE_SERVICE_TOKEN"] == "issued-token"
     assert SERVICE_CREDENTIAL_ID_ENV not in process_environment
-    assert not any(name.endswith("_REF") for name in process_environment)
+    assert process_environment["NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF"] == (
+        "policy://nex-platform/project-agent-lifecycle/v1"
+    )
+    assert all(
+        str(value).startswith(("policy://", "tls://"))
+        for name, value in process_environment.items()
+        if name.endswith("_REF")
+    )
 
 
 def test_startup_token_profile_is_admitted_only_at_canonical_boundary() -> None:

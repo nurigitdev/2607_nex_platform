@@ -58,7 +58,11 @@ def test_prepares_only_owner_environment_removes_references_and_revokes() -> Non
     assert len(result.owner_environment.secrets) == 2
     assert process_environment["NEX_OA_DATABASE_URL"].startswith("owner-value-")
     assert "NEX_AG_DATABASE_URL" not in process_environment
-    assert not any(name.endswith("_REF") for name in process_environment)
+    assert all(
+        str(value).startswith(("policy://", "tls://"))
+        for name, value in process_environment.items()
+        if name.endswith("_REF")
+    )
     assert "NEX_OPENBAO_SECRET_ID_FILE" not in process_environment
 
 
