@@ -22,6 +22,7 @@ def test_new_employee_receives_bounded_product_baseline() -> None:
     assert membership["scopes"] == list(DEFAULT_MEMBERSHIP_SCOPES)
     assert set(DEFAULT_EMPLOYEE_PRODUCT_SCOPES).issubset(membership["scopes"])
     assert "project:nvt_project:read" in membership["scopes"]
+    assert "project:application:request-approval" in membership["scopes"]
 
 
 def test_employee_baseline_excludes_privileged_agent_and_service_authority() -> None:

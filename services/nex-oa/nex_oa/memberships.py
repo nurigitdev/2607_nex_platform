@@ -52,6 +52,7 @@ DEFAULT_EMPLOYEE_PRODUCT_SCOPES = (
     "finance:voucher-draft:read",
     "project:application:create",
     "project:application:read",
+    "project:application:request-approval",
     "project:application:submit",
     "project:nvt_project:read",
     "project:pnl:read",
