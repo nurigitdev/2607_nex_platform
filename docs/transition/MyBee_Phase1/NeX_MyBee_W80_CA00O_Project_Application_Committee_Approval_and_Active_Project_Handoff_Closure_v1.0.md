@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00O Project Application, Committee Approval, and Active Project Handoff Closure v1.0
 
-**Status:** DESIGN FROZEN / IMPLEMENTATION NOT STARTED
+**Status:** CLOSED / AS-BUILT VERIFIED 2026-12-05
 
 **Predecessor:** W80-CA00N.6C
 
@@ -360,6 +360,19 @@ evidence index is
   and zero residue;
 - run the admitted Repository Full Gate and record coverage evidence.
 
+**As-Built:** Implemented and accepted. The canonical installed journey used
+the `MASTER_DATA_ONLY` profile and no Project outcome shortcut. It created
+Project request `TB6FR260001`, completed two sequential committee stages,
+materialized ACTIVE Project `TB6FD260001`, synchronized four OA Project grants
+and one AE Project Agent, activated signed D12 readiness, and completed the
+existing proposal-to-Journal journey against that exact Project Code. Actual
+OA, AE, WC, and EOS PostgreSQL, Qwen3.8 live generation, authenticated
+Playwright, restart/replay, cross-Tenant denial, and zero-residue checks passed.
+The exact-head Repository Full Gate passed with statement `96.00%`, branch
+`94.73%`, and Full Web Acceptance `6` journeys / `71` checks / `16`
+screenshots. The evidence index is
+[`mybee_phase1_w80_ca00o8_protected_postgresql_playwright_and_restart_gate.md`](../../slices/mybee_phase1_w80_ca00o8_protected_postgresql_playwright_and_restart_gate.md).
+
 ## 9. Acceptance Matrix
 
 W80-CA00O closes only when the repository proves that:
@@ -421,4 +434,13 @@ Implementation pauses for an explicit decision if:
 5. OA entitlement or AE PA synchronization requires a scenario-specific path;
 6. the canonical live journey cannot remove the ACTIVE Project seed without
    reintroducing a fixture in another service.
+
+## 12. Final Closure
+
+All eight Slices are implemented and verified. The protected installed journey
+proves application-owned Project creation and committee approval before any
+Project-scoped proposal or accounting work begins. The installed product no
+longer seeds an ACTIVE Project, Project membership, entitlement, or Project
+Agent. W80-CA00O is therefore CLOSED and admitted as the Project authority
+baseline for subsequent W80 work.
 
