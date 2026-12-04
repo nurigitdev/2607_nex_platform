@@ -31,6 +31,10 @@ import {
 import { createWorkspaceClient, type WorkspaceClientPort } from "./workspaceClientPort";
 import { createOperationsClient, type OperationsClientPort } from "./operationsClientPort";
 import { createProjectClient, type ProjectClientPort } from "./projectClientPort";
+import {
+  createProjectApplicationClient,
+  type ProjectApplicationClientPort,
+} from "./projectApplicationClientPort";
 import { createAdministrationClient, type AdministrationClientPort } from "./administrationClientPort";
 import { createSpendExecutionClient, type SpendExecutionClientPort } from "./spendExecutionClientPort";
 import type { ProposalAttachmentClientPort } from "./proposalAttachmentClientPort";
@@ -51,6 +55,7 @@ export interface LegacyClientGateway {
   readonly businessVoucher: BusinessVoucherClientPort;
   readonly operations: OperationsClientPort;
   readonly project: ProjectClientPort;
+  readonly projectApplication: ProjectApplicationClientPort;
   readonly administration: AdministrationClientPort;
   readonly spendExecution: SpendExecutionClientPort;
   readonly artifact: unknown;
@@ -91,6 +96,7 @@ export function createLegacyClientGateway({
     businessVoucher: createBusinessVoucherClient({ mode, baseUrl, fetchImpl }),
     operations: createOperationsClient({ mode, baseUrl, fetchImpl }),
     project: createProjectClient({ mode, baseUrl, fetchImpl }),
+    projectApplication: createProjectApplicationClient({ mode, baseUrl, fetchImpl }),
     administration: createAdministrationClient({ mode, baseUrl, fetchImpl }),
     spendExecution: createSpendExecutionClient({ mode, baseUrl, fetchImpl }),
     artifact: registry.artifactClient,
@@ -109,7 +115,7 @@ export function createLegacyClientGateway({
       schemaVersion: summary.client_registry_schema_version,
       clientMode: summary.client_mode,
       baseUrl: summary.base_url,
-      clients: Object.freeze({ workspace: mode, document_library: mode, project: mode, administration: mode, spend_execution: mode, ...summary.clients }),
+      clients: Object.freeze({ workspace: mode, document_library: mode, project: mode, project_application: mode, administration: mode, spend_execution: mode, ...summary.clients }),
       metadata: Object.freeze({ ...summary.metadata }),
     }),
   });

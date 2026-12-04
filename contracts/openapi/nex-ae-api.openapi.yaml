@@ -3093,6 +3093,36 @@ paths:
         "403": {description: Project application authority is denied.}
         "422": {description: Draft or Project parties are invalid.}
         "503": {description: EOS or OA is unavailable.}
+  /api/v1/project-application-references/nvt-projects:
+    get:
+      operationId: listAeProjectApplicationNvtReferences
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      responses:
+        "200":
+          description: Active same-Tenant NVT Projects projected by stable code and name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema_version, items]
+                properties:
+                  schema_version: {const: ae_project_application_nvt_reference_list.v1}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [nvt_project_id, nvt_project_code, name]
+                      properties:
+                        nvt_project_id: {type: string, format: uuid}
+                        nvt_project_code: {type: string, minLength: 1, maxLength: 64}
+                        name: {type: string, minLength: 1, maxLength: 256}
+        "401": {description: User session is missing or invalid.}
+        "403": {description: NVT Project read authority is denied.}
+        "503": {description: EOS or OA is unavailable.}
   /api/v1/project-applications/{project_request_code}:
     parameters:
       - $ref: "#/components/parameters/ProjectRequestCode"

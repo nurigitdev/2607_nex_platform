@@ -291,6 +291,9 @@ authority.
   date, currency, and multi-member editing;
 - stop at explicit user submission and show user-facing validation.
 
+**As-Built:** Implemented. The evidence index is
+[`mybee_phase1_w80_ca00o3_project_application_navigation_and_draft_ui.md`](../../slices/mybee_phase1_w80_ca00o3_project_application_navigation_and_draft_ui.md).
+
 ### W80-CA00O.4: Committee Approval and Rejection UX
 
 - project Project applications into the existing approval inbox;

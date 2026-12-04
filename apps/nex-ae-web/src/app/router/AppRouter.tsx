@@ -9,6 +9,7 @@ import { WorkspaceRuntimeRoute } from "../../features/workspace/WorkspaceRuntime
 import { OperationsRuntimeRoute } from "../../features/operations/OperationsRuntimeRoute";
 import { ProposalPage } from "../../features/proposals/ProposalPage";
 import { ProjectPage } from "../../features/projects/ProjectPage";
+import { ProjectApplicationPage } from "../../features/projects/ProjectApplicationPage";
 import { VoucherDraftPage } from "../../features/vouchers/VoucherDraftPage";
 import {
   PlatformAdministrationRuntimeRoute,
@@ -24,6 +25,7 @@ import styles from "./AppRouter.module.css";
 const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   workspace: "워크스페이스",
   projects: "내 Project",
+  "project-applications": "Project 신청",
   approvals: "승인함",
   proposals: "품의서",
   "electronic-approval": "전자결재",
@@ -94,6 +96,11 @@ function ProjectRoute() {
   return <ProjectPage client={runtime?.clients.project ?? null} />;
 }
 
+function ProjectApplicationRoute() {
+  const runtime = useOptionalInstalledRuntime();
+  return <ProjectApplicationPage client={runtime?.clients.projectApplication ?? null} />;
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -101,6 +108,7 @@ export function AppRouter() {
       <Route element={<ProtectedShell />}>
         <Route path="/workspace" element={<WorkspaceRuntimeRoute />} />
         <Route path="/projects" element={<ProjectRoute />} />
+        <Route path="/project-applications" element={<ProjectApplicationRoute />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
         <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
@@ -112,7 +120,7 @@ export function AppRouter() {
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
         <Route path="/platform-administration" element={<PlatformAdministrationRuntimeRoute />} />
         <Route path="/tenant-administration" element={<TenantAdministrationRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ProjectApplication, ProjectApplicationClientPort } from "../../app/api/projectApplicationClientPort";
+import { SessionProvider } from "../../app/providers/SessionProvider";
+import { ProjectApplicationPage } from "./ProjectApplicationPage";
+
+afterEach(cleanup);
+
+describe("Project application page", () => {
+  it("separates business codes from hidden authority ids and opens a session-owned draft", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    const view = renderPage(source);
+    expect(await screen.findByText("VO00R260001")).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain(NVT_ID);
+    await user.click(screen.getByRole("button", { name: "신청서 작성" }));
+    expect(screen.getByLabelText("신청자")).toHaveValue("employee-1");
+    expect(screen.getByLabelText(/NVT Project/)).toHaveDisplayValue("NVT0 · NVT Platform");
+    expect(screen.getByLabelText(/Project Owner 계정/)).toHaveValue("employee-1");
+  });
+
+  it("creates a draft with independent owner, PM, and multiple members", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    renderPage(source);
+    await screen.findByText("VO00R260001");
+    await user.click(screen.getByRole("button", { name: "신청서 작성" }));
+    await user.type(screen.getByLabelText(/Project 이름/), "신규 개발");
+    await user.clear(screen.getByLabelText(/Project Owner 계정/));
+    await user.type(screen.getByLabelText(/Project Owner 계정/), "employee-2");
+    await user.clear(screen.getByLabelText(/Project Manager 계정/));
+    await user.type(screen.getByLabelText(/Project Manager 계정/), "employee-3");
+    await user.click(screen.getByRole("button", { name: "멤버 추가" }));
+    await user.type(screen.getByLabelText(/사용자 계정/), "employee-4");
+    await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
+    expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
+      project_owner_subject_id: "employee-2",
+      project_manager_subject_id: "employee-3",
+      initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
+      nvt_project_id: NVT_ID,
+    }));
+  });
+
+  it("submits only the exact current draft version", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    renderPage(source);
+    await screen.findByText("VO00R260001");
+    await user.click(screen.getByRole("button", { name: "상신" }));
+    expect(source.submit).toHaveBeenCalledWith("VO00R260001", 3);
+  });
+});
+
+function renderPage(source: ProjectApplicationClientPort) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
+  return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} /></QueryClientProvider></SessionProvider>);
+}
+
+function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn> } {
+  const create = vi.fn(async () => APPLICATION);
+  const submit = vi.fn(async () => ({ ...APPLICATION, state: "SUBMITTED" as const, version: 4 }));
+  return {
+    clientMode: "fetch",
+    list: async () => [APPLICATION],
+    listNvtProjects: async () => [{ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT Platform" }],
+    create,
+    revise: async () => APPLICATION,
+    submit,
+  };
+}
+
+const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
+const APPLICATION: ProjectApplication = {
+  projectRequestCode: "VO00R260001",
+  approvedProjectCode: null,
+  state: "DRAFT",
+  purposeType: "D",
+  applicantSubjectId: "employee-1",
+  projectOwnerSubjectId: "employee-2",
+  projectManagerSubjectId: "employee-3",
+  currentRevision: 2,
+  version: 3,
+  name: "기존 신청",
+  initialMembers: [{ subjectId: "employee-2", memberRole: "OWNER" }, { subjectId: "employee-3", memberRole: "MANAGER" }],
+  parentProjectId: null,
+  nvtProjectId: NVT_ID,
+  startDate: "2027-01-01",
+  endDate: null,
+  currency: "KRW",
+  createdAt: "2026-12-04T01:00:00Z",
+  updatedAt: "2026-12-04T01:00:00Z",
+  submittedAt: null,
+  decidedAt: null,
+};

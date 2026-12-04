@@ -30,6 +30,9 @@ DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL = (
 )
 PROJECT_APPLICATION_SCHEMA_VERSION = "ae_project_application.v1"
 PROJECT_APPLICATION_LIST_SCHEMA_VERSION = "ae_project_application_list.v1"
+PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
+    "ae_project_application_nvt_reference_list.v1"
+)
 _APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
 _PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 _MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
@@ -181,6 +184,25 @@ def register_project_application_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.get(
+        "/api/v1/project-application-references/nvt-projects", response_model=None
+    )
+    def list_project_application_nvt_references(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            "GET",
+            "/internal/v1/nvt-projects",
+            params={"status": "ACTIVE", "limit": 100, "offset": 0},
+            nvt_list_response=True,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
     @app.post("/api/v1/project-applications", response_model=None)
     def create_project_application(
         payload: dict[str, Any],
@@ -314,6 +336,7 @@ def _forward(
     params: Mapping[str, Any] | None = None,
     payload: Mapping[str, Any] | None = None,
     list_response: bool = False,
+    nvt_list_response: bool = False,
     oa_session_client: OaUserSessionClient | None,
     session_mode: str | None,
 ):
@@ -346,11 +369,12 @@ def _forward(
             params=params,
             payload=payload,
         )
-        projected = (
-            _project_application_list(body)
-            if list_response
-            else _project_application(body)
-        )
+        if list_response:
+            projected = _project_application_list(body)
+        elif nvt_list_response:
+            projected = _project_nvt_reference_list(body)
+        else:
+            projected = _project_application(body)
     except ProjectApplicationFacadeError as exc:
         return problem_response(
             request,
@@ -407,6 +431,30 @@ def _project_application(body: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": PROJECT_APPLICATION_SCHEMA_VERSION,
         **_project_application_item(body),
+    }
+
+
+def _project_nvt_reference_list(body: Mapping[str, Any]) -> dict[str, Any]:
+    items = body.get("items")
+    if not isinstance(items, Sequence) or isinstance(items, (str, bytes)):
+        raise _invalid_response()
+    projected: list[dict[str, str]] = []
+    for value in items:
+        if not isinstance(value, Mapping):
+            raise _invalid_response()
+        status = _required_text(value, "status").upper()
+        if status != "ACTIVE":
+            raise _invalid_response()
+        projected.append(
+            {
+                "nvt_project_id": _required_uuid_text(value, "nvt_project_id"),
+                "nvt_project_code": _required_text(value, "nvt_project_code"),
+                "name": _required_text(value, "name"),
+            }
+        )
+    return {
+        "schema_version": PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION,
+        "items": projected,
     }
 
 
@@ -518,6 +566,14 @@ def _optional_uuid_text(value: Mapping[str, Any], field: str) -> str | None:
     item = _optional_text(value, field)
     if item is None:
         return None
+    try:
+        return str(uuid.UUID(item))
+    except ValueError as exc:
+        raise _invalid_response() from exc
+
+
+def _required_uuid_text(value: Mapping[str, Any], field: str) -> str:
+    item = _required_text(value, field)
     try:
         return str(uuid.UUID(item))
     except ValueError as exc:

@@ -7,6 +7,7 @@ export const AE_WEB_DEFAULT_VIEW = "workspace";
 export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
   "workspace",
   "projects",
+  "project-applications",
   "approvals",
   "proposals",
   "electronic-approval",
@@ -27,7 +28,8 @@ export const AE_WEB_NAVIGATION = deepFreeze([
     id: "project",
     label: "Project",
     children: [
-      { kind: "LINK", id: "my-projects", label: "내 Project", view: "projects" }
+      { kind: "LINK", id: "my-projects", label: "내 Project", view: "projects" },
+      { kind: "LINK", id: "project-applications", label: "Project 신청", view: "project-applications" }
     ]
   },
   {

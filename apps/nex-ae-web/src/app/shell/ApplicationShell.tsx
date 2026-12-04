@@ -37,6 +37,7 @@ const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.freeze({
   workspace: BriefcaseBusiness,
   project: FolderKanban,
   "my-projects": FolderKanban,
+  "project-applications": ListPlus,
   "electronic-approval": FileCheck2,
   proposals: FileSignature,
   "electronic-approval-documents": ListPlus,

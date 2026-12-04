@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createProjectApplicationClient, ProjectApplicationClientError } from "./projectApplicationClientPort";
+
+describe("project application client port", () => {
+  it("uses session-bound facade routes and projects stable business identities", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/project-application-references/nvt-projects")) return response({
+        schema_version: "ae_project_application_nvt_reference_list.v1",
+        items: [{ nvt_project_id: NVT_ID, nvt_project_code: "NVT0", name: "NVT" }],
+      });
+      if (init?.method === "POST") return response(APPLICATION, 201);
+      return response({ schema_version: "ae_project_application_list.v1", items: [APPLICATION], next_cursor: null });
+    }) as unknown as typeof globalThis.fetch;
+    const client = createProjectApplicationClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
+
+    expect((await client.list())[0]).toMatchObject({ projectRequestCode: "VO00R260001", name: "Project 신청", applicantSubjectId: "employee-1" });
+    expect((await client.listNvtProjects())[0]).toEqual({ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT" });
+    await client.create(INPUT);
+    expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
+    expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications", expect.objectContaining({ method: "POST", body: JSON.stringify(INPUT) }));
+  });
+
+  it("sends expected-version commands and fails closed on malformed responses", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response(APPLICATION));
+    const client = createProjectApplicationClient({ mode: "fetch", fetchImpl: fetchMock as unknown as typeof globalThis.fetch });
+    await client.revise("VO00R260001", 2, INPUT);
+    await client.submit("VO00R260001", 3);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ expected_version: 2 });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ expected_version: 3 });
+
+    const malformed = createProjectApplicationClient({ mode: "fetch", fetchImpl: vi.fn(async () => response({ schema_version: "bad", items: [] })) as unknown as typeof globalThis.fetch });
+    await expect(malformed.list()).rejects.toBeInstanceOf(ProjectApplicationClientError);
+  });
+});
+
+const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
+const INPUT = {
+  purpose_type: "D" as const,
+  name: "Project 신청",
+  project_owner_subject_id: "employee-2",
+  project_manager_subject_id: "employee-3",
+  initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" as const }],
+  parent_project_id: null,
+  nvt_project_id: NVT_ID,
+  start_date: "2027-01-01",
+  end_date: null,
+  currency: "KRW",
+};
+const APPLICATION = {
+  schema_version: "ae_project_application.v1",
+  project_request_code: "VO00R260001",
+  approved_project_code: null,
+  state: "DRAFT",
+  purpose_type: "D",
+  applicant_subject_id: "employee-1",
+  project_owner_subject_id: "employee-2",
+  project_manager_subject_id: "employee-3",
+  current_revision: 1,
+  version: 1,
+  name: "Project 신청",
+  initial_members: [{ subject_id: "employee-2", member_role: "OWNER" }, { subject_id: "employee-3", member_role: "MANAGER" }],
+  parent_project_id: null,
+  nvt_project_id: NVT_ID,
+  company_id: null,
+  start_date: "2027-01-01",
+  end_date: null,
+  currency: "KRW",
+  created_at: "2026-12-04T01:00:00Z",
+  updated_at: "2026-12-04T01:00:00Z",
+  submitted_at: null,
+  decided_at: null,
+};
+
+function response(value: unknown, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+}

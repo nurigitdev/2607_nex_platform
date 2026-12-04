@@ -46,7 +46,7 @@ test("employee sessions default to workspace and cannot enter operations", () =>
 test("navigation taxonomy assigns every view to one visible or hidden owner", () => {
   assert.deepEqual(validateApplicationNavigation(), {
     navigation_schema_version: AE_WEB_NAVIGATION_SCHEMA_VERSION,
-    navigable_view_count: 11,
+    navigable_view_count: 12,
     hidden_view_count: 2
   });
   const employeeNavigation = admittedApplicationNavigation(session());
@@ -57,6 +57,10 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
     "accounting",
     "documents"
   ]);
+  assert.deepEqual(
+    employeeNavigation.find(item => item.id === "project").children.map(item => item.view),
+    ["projects", "project-applications"]
+  );
   assert.deepEqual(
     employeeNavigation.find(item => item.id === "electronic-approval").children.map(item => item.view),
     ["proposals", "electronic-approval", "approvals"]
@@ -113,7 +117,7 @@ test("shell summary contains routing metadata but no roles or identity", () => {
     application_shell_schema_version: "ae_web_application_shell.w80_ca00k.v1",
     authenticated: true,
     active_view: "operations",
-    allowed_view_count: 11,
+    allowed_view_count: 12,
     operations_visible: true,
     session_status: "authenticated"
   });

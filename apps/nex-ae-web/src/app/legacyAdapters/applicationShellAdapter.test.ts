@@ -34,7 +34,10 @@ describe("application shell legacy adapter", () => {
       expect.objectContaining({
         kind: "GROUP",
         id: "project",
-        children: [expect.objectContaining({ path: "/projects", view: "projects" })],
+        children: expect.arrayContaining([
+          expect.objectContaining({ path: "/projects", view: "projects" }),
+          expect.objectContaining({ path: "/project-applications", view: "project-applications" }),
+        ]),
       }),
     ]));
   });

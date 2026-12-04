@@ -1,0 +1,345 @@
+export type ProjectApplicationState = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
+export type ProjectApplicationPurpose = "D" | "M" | "S" | "O" | "I" | "G";
+export type ProjectApplicationMemberRole = "OWNER" | "MANAGER" | "MEMBER" | "VIEWER";
+
+export interface ProjectApplicationMember {
+  readonly subjectId: string;
+  readonly memberRole: ProjectApplicationMemberRole;
+}
+
+export interface ProjectApplication {
+  readonly projectRequestCode: string;
+  readonly approvedProjectCode: string | null;
+  readonly state: ProjectApplicationState;
+  readonly purposeType: ProjectApplicationPurpose;
+  readonly applicantSubjectId: string;
+  readonly projectOwnerSubjectId: string;
+  readonly projectManagerSubjectId: string;
+  readonly currentRevision: number;
+  readonly version: number;
+  readonly name: string;
+  readonly initialMembers: readonly ProjectApplicationMember[];
+  readonly parentProjectId: string | null;
+  readonly nvtProjectId: string | null;
+  readonly startDate: string | null;
+  readonly endDate: string | null;
+  readonly currency: string;
+  readonly createdAt: string | null;
+  readonly updatedAt: string | null;
+  readonly submittedAt: string | null;
+  readonly decidedAt: string | null;
+}
+
+export interface NvtProjectReference {
+  readonly nvtProjectId: string;
+  readonly nvtProjectCode: string;
+  readonly name: string;
+}
+
+export interface ProjectApplicationDraftInput {
+  readonly purpose_type: ProjectApplicationPurpose;
+  readonly name: string;
+  readonly project_owner_subject_id: string;
+  readonly project_manager_subject_id: string;
+  readonly initial_members: readonly {
+    readonly subject_id: string;
+    readonly member_role: ProjectApplicationMemberRole;
+  }[];
+  readonly parent_project_id: string | null;
+  readonly nvt_project_id: string | null;
+  readonly start_date: string | null;
+  readonly end_date: string | null;
+  readonly currency: string;
+}
+
+export interface ProjectApplicationClientPort {
+  readonly clientMode: "mock" | "fetch";
+  readonly list: (state?: ProjectApplicationState) => Promise<readonly ProjectApplication[]>;
+  readonly listNvtProjects: () => Promise<readonly NvtProjectReference[]>;
+  readonly create: (input: ProjectApplicationDraftInput) => Promise<ProjectApplication>;
+  readonly revise: (
+    projectRequestCode: string,
+    expectedVersion: number,
+    input: ProjectApplicationDraftInput,
+  ) => Promise<ProjectApplication>;
+  readonly submit: (
+    projectRequestCode: string,
+    expectedVersion: number,
+  ) => Promise<ProjectApplication>;
+}
+
+export class ProjectApplicationClientError extends Error {
+  readonly status: string;
+  readonly statusCode: number | null;
+  readonly retryable: boolean;
+
+  constructor(
+    message: string,
+    status = "PROJECT_APPLICATION_REQUEST_FAILED",
+    statusCode: number | null = null,
+    retryable = false,
+  ) {
+    super(message);
+    this.name = "ProjectApplicationClientError";
+    this.status = status;
+    this.statusCode = statusCode;
+    this.retryable = retryable;
+  }
+}
+
+export function createProjectApplicationClient({
+  mode,
+  baseUrl = "",
+  fetchImpl,
+  applications = [],
+  nvtProjects = [],
+}: {
+  readonly mode: "mock" | "fetch";
+  readonly baseUrl?: string;
+  readonly fetchImpl?: typeof globalThis.fetch;
+  readonly applications?: readonly ProjectApplication[];
+  readonly nvtProjects?: readonly NvtProjectReference[];
+}): ProjectApplicationClientPort {
+  if (mode === "mock") {
+    let values = applications.map(value => Object.freeze({ ...value }));
+    return Object.freeze({
+      clientMode: "mock" as const,
+      async list(state?: ProjectApplicationState) {
+        return values.filter(value => !state || value.state === state);
+      },
+      async listNvtProjects() {
+        return nvtProjects.map(value => Object.freeze({ ...value }));
+      },
+      async create(input: ProjectApplicationDraftInput) {
+        const value = mockApplication(input, values.length + 1);
+        values = [value, ...values];
+        return value;
+      },
+      async revise(code: string, expectedVersion: number, input: ProjectApplicationDraftInput) {
+        const existing = values.find(value => value.projectRequestCode === code);
+        if (!existing || existing.state !== "DRAFT" || existing.version !== expectedVersion) {
+          throw new ProjectApplicationClientError("수정 가능한 Project 신청이 아닙니다.", "PROJECT_APPLICATION_CONFLICT", 409);
+        }
+        const value = Object.freeze({ ...existing, ...projectDraftFields(input), currentRevision: existing.currentRevision + 1, version: existing.version + 1 });
+        values = values.map(item => item.projectRequestCode === code ? value : item);
+        return value;
+      },
+      async submit(code: string, expectedVersion: number) {
+        const existing = values.find(value => value.projectRequestCode === code);
+        if (!existing || existing.state !== "DRAFT" || existing.version !== expectedVersion) {
+          throw new ProjectApplicationClientError("상신 가능한 Project 신청이 아닙니다.", "PROJECT_APPLICATION_CONFLICT", 409);
+        }
+        const value = Object.freeze({ ...existing, state: "SUBMITTED" as const, version: existing.version + 1, submittedAt: new Date().toISOString() });
+        values = values.map(item => item.projectRequestCode === code ? value : item);
+        return value;
+      },
+    });
+  }
+  if (typeof fetchImpl !== "function") throw new ProjectApplicationClientError("Fetch is unavailable.", "FETCH_UNAVAILABLE");
+  const request = async (method: string, path: string, body?: unknown) => {
+    const response = await fetchImpl(`${baseUrl}${path}`, {
+      method,
+      credentials: "include",
+      headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const payload = await readJson(response);
+    if (!response.ok) throw requestError(response, payload);
+    return payload;
+  };
+  return Object.freeze({
+    clientMode: "fetch" as const,
+    async list(state?: ProjectApplicationState) {
+      const params = new URLSearchParams({ limit: "100" });
+      if (state) params.set("state", state);
+      const payload = await request("GET", `/api/v1/project-applications?${params.toString()}`);
+      if (payload.schema_version !== "ae_project_application_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
+      return payload.items.map(projectApplication);
+    },
+    async listNvtProjects() {
+      const payload = await request("GET", "/api/v1/project-application-references/nvt-projects");
+      if (payload.schema_version !== "ae_project_application_nvt_reference_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
+      return payload.items.map(projectNvtReference);
+    },
+    async create(input: ProjectApplicationDraftInput) {
+      return projectApplication(await request("POST", "/api/v1/project-applications", input));
+    },
+    async revise(code: string, expectedVersion: number, input: ProjectApplicationDraftInput) {
+      return projectApplication(await request("PATCH", `/api/v1/project-applications/${segment(code)}`, { ...input, expected_version: expectedVersion }));
+    },
+    async submit(code: string, expectedVersion: number) {
+      return projectApplication(await request("POST", `/api/v1/project-applications/${segment(code)}:submit`, { expected_version: expectedVersion }));
+    },
+  });
+}
+
+export function projectApplication(value: unknown): ProjectApplication {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({
+    projectRequestCode: requiredRequestCode(value.project_request_code),
+    approvedProjectCode: nullableProjectCode(value.approved_project_code),
+    state: requiredEnum(value.state, APPLICATION_STATES),
+    purposeType: requiredEnum(value.purpose_type, PURPOSE_TYPES),
+    applicantSubjectId: requiredText(value.applicant_subject_id),
+    projectOwnerSubjectId: requiredText(value.project_owner_subject_id),
+    projectManagerSubjectId: requiredText(value.project_manager_subject_id),
+    currentRevision: positiveInteger(value.current_revision),
+    version: positiveInteger(value.version),
+    name: requiredText(value.name),
+    initialMembers: array(value.initial_members).map(projectMember),
+    parentProjectId: nullableUuid(value.parent_project_id),
+    nvtProjectId: nullableUuid(value.nvt_project_id),
+    startDate: nullableDate(value.start_date),
+    endDate: nullableDate(value.end_date),
+    currency: requiredCurrency(value.currency),
+    createdAt: nullableText(value.created_at),
+    updatedAt: nullableText(value.updated_at),
+    submittedAt: nullableText(value.submitted_at),
+    decidedAt: nullableText(value.decided_at),
+  });
+}
+
+export function projectNvtReference(value: unknown): NvtProjectReference {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({
+    nvtProjectId: requiredUuid(value.nvt_project_id),
+    nvtProjectCode: requiredText(value.nvt_project_code),
+    name: requiredText(value.name),
+  });
+}
+
+const APPLICATION_STATES = ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"] as const;
+const PURPOSE_TYPES = ["D", "M", "S", "O", "I", "G"] as const;
+const MEMBER_ROLES = ["OWNER", "MANAGER", "MEMBER", "VIEWER"] as const;
+
+function projectMember(value: unknown): ProjectApplicationMember {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({ subjectId: requiredText(value.subject_id), memberRole: requiredEnum(value.member_role, MEMBER_ROLES) });
+}
+
+function mockApplication(input: ProjectApplicationDraftInput, sequence: number): ProjectApplication {
+  return Object.freeze({
+    projectRequestCode: `MOCKR26${String(sequence).padStart(4, "0")}`,
+    approvedProjectCode: null,
+    state: "DRAFT",
+    applicantSubjectId: "mock-user",
+    currentRevision: 1,
+    version: 1,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    submittedAt: null,
+    decidedAt: null,
+    ...projectDraftFields(input),
+  });
+}
+
+function projectDraftFields(input: ProjectApplicationDraftInput) {
+  return {
+    purposeType: input.purpose_type,
+    name: input.name,
+    projectOwnerSubjectId: input.project_owner_subject_id,
+    projectManagerSubjectId: input.project_manager_subject_id,
+    initialMembers: Object.freeze(input.initial_members.map(value => Object.freeze({ subjectId: value.subject_id, memberRole: value.member_role }))),
+    parentProjectId: input.parent_project_id,
+    nvtProjectId: input.nvt_project_id,
+    startDate: input.start_date,
+    endDate: input.end_date,
+    currency: input.currency,
+  };
+}
+
+function requestError(response: Response, payload: Record<string, unknown>) {
+  return new ProjectApplicationClientError(
+    typeof payload.detail === "string" ? payload.detail : "Project 신청 요청을 처리하지 못했습니다.",
+    safeCode(payload.error_code),
+    response.status,
+    Boolean(payload.retryable || response.status >= 500),
+  );
+}
+
+function invalidResponse() {
+  return new ProjectApplicationClientError("Project 신청 응답이 올바르지 않습니다.", "PROJECT_APPLICATION_RESPONSE_INVALID");
+}
+
+function requiredText(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) throw invalidResponse();
+  return value.trim();
+}
+
+function nullableText(value: unknown) {
+  return value === null || value === undefined ? null : requiredText(value);
+}
+
+function requiredUuid(value: unknown) {
+  const result = requiredText(value);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result)) throw invalidResponse();
+  return result;
+}
+
+function nullableUuid(value: unknown) {
+  return value === null || value === undefined ? null : requiredUuid(value);
+}
+
+function requiredRequestCode(value: unknown) {
+  const result = requiredText(value).toUpperCase();
+  if (!/^[A-Z0-9]{4}R\d{6}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function nullableProjectCode(value: unknown) {
+  if (value === null || value === undefined) return null;
+  const result = requiredText(value).toUpperCase();
+  if (!/^[A-Z0-9]{4}[DMSOIG]\d{6}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function requiredCurrency(value: unknown) {
+  const result = requiredText(value).toUpperCase();
+  if (!/^[A-Z]{3}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function nullableDate(value: unknown) {
+  if (value === null || value === undefined) return null;
+  const result = requiredText(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function positiveInteger(value: unknown) {
+  if (!Number.isInteger(value) || Number(value) < 1) throw invalidResponse();
+  return Number(value);
+}
+
+function requiredEnum<const T extends readonly string[]>(value: unknown, allowed: T): T[number] {
+  const result = requiredText(value).toUpperCase();
+  if (!allowed.includes(result)) throw invalidResponse();
+  return result as T[number];
+}
+
+function array(value: unknown): readonly unknown[] {
+  if (!Array.isArray(value)) throw invalidResponse();
+  return value;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function safeCode(value: unknown) {
+  const result = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return /^[A-Z][A-Z0-9_.-]{0,95}$/.test(result) ? result : "PROJECT_APPLICATION_REQUEST_FAILED";
+}
+
+function segment(value: string) {
+  return encodeURIComponent(value.trim().toUpperCase());
+}
+
+async function readJson(response: Response): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = await response.json();
+    return isObject(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
