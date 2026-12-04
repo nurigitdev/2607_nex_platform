@@ -249,8 +249,8 @@
         "domain_code": "D04_ACCOUNTING",
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "bundle_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "bundle_sha256": "sha256:74886c09851ae3465752b25a9351cf3de7f942433430ffc86ac3e358fcc992be",
-        "content_hash": "sha256:32c04335d625470c588ccde00841c375f0d31ab71d37e630dde7c04962ad92b3",
+        "bundle_sha256": "sha256:3433f0af07efff352fcb7a0d98b790a4eb39ea0d69d2e7178ad899eba69e880c",
+        "content_hash": "sha256:87dd95f83b68ad98020d99d09a06031cf167350374dec0e08d5f7006240d8ef6",
         "trust_policy_id": "policy://nex/ae/mybee/d04-accounting/v1",
         "signature_status": "NOT_SIGNED",
         "runtime_selectable": false,
@@ -260,8 +260,8 @@
         "domain_code": "D12_PROJECT",
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "bundle_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "bundle_sha256": "sha256:4fc419c6057649ada4b7543a15372cfcad56447b21530f5717367b43d3a9b157",
-        "content_hash": "sha256:8bf6eed180aae560f9adedaf1f12419d32a35c5719f5fe39cf93fb9eaca8a34a",
+        "bundle_sha256": "sha256:6bf184cacf36b4452e1713408e43529707fc86cfaef4574dc7811930dcb281b3",
+        "content_hash": "sha256:7a6ef8b32dfddc7fb149ddc6b3fdc35714349561f5f25892494d74d2030b281e",
         "trust_policy_id": "policy://nex/ae/mybee/d12-project/v1",
         "signature_status": "NOT_SIGNED",
         "runtime_selectable": false,
@@ -273,11 +273,11 @@
   },
   "registry_continuity": {
     "candidate_registry_ref": "deployment/environments/ae-product-capability-registry.v2.json",
-    "candidate_registry_sha256": "sha256:90d263b93f9cebafcab13a0c43efb50b35f161c8678570b9b6234bf9df07bea4",
-    "candidate_registry_hash": "sha256:220b41d510f38da81a7ffe16ed8b29ab05a867bea5a7349cc2c93edd3910a163",
+    "candidate_registry_sha256": "sha256:8ac950b54a056918aaaf56df63b2d06735cf5525eaf5c237309c583f28d9895f",
+    "candidate_registry_hash": "sha256:6a1b8e40aa62e5540dba9e61b127fde7da766669aa163b7d84917814880e7b9f",
     "candidate_registry_version": 2,
     "bundle_set_ref": "deployment/locks/ae-product-nsl-runtime-bundles.v2.json",
-    "bundle_set_sha256": "sha256:6622fa24120d43d5bf8aa51eb435622312c89918565df2af0255e7844bacde9b",
+    "bundle_set_sha256": "sha256:e045ae2fc6bd90566163802294ff022d2f761d21e47901c6c77fec6e9268c385",
     "bundle_set_readiness": {
       "schema_version": "nex_nsl_runtime_bundle_set_readiness.v1",
       "status": "PASS",
@@ -286,7 +286,7 @@
       "bundle_count": 3,
       "active_bundle_count": 1,
       "candidate_bundle_count": 2,
-      "content_hash": "sha256:3daf9c941f81935d203cd54887963002ec9bd90d78434c14cbe588fb2d0dafb7"
+      "content_hash": "sha256:c1ff22c001746c27f6515a14dfa5548f7f590ad7456c84a8c3ffa088d25411d6"
     },
     "active_registry_ref": "deployment/environments/ae-product-capability-registry.v1.json",
     "active_registry_sha256": "sha256:cb43b573d2e9284b79b10502a68b9a7f9fed2939b0a88db5c745b4c5396ec126",
@@ -302,5 +302,5 @@
     "signed_minimal_skill_owner": "CP-M1-MB8-01",
     "remote_provider_required": false
   },
-  "content_hash": "sha256:e1e55cf23f701ae1f0bdaedaa8b70253ff2a708057d5fd625a9c54990ee4d8d3"
+  "content_hash": "sha256:e7a39865ef43faa051aea70b7fef4f20fd65d9427af3105ed65ca09cce00e5a4"
 }

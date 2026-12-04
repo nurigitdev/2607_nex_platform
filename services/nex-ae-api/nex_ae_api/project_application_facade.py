@@ -143,9 +143,7 @@ def build_default_eos_project_application_client(
 ) -> HttpEosProjectApplicationClient:
     env = os.environ if environ is None else environ
     return HttpEosProjectApplicationClient(
-        base_url=env.get(
-            "NEX_EOS_BASE_URL", DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL
-        ),
+        base_url=env.get("NEX_EOS_BASE_URL", DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL),
         service_token=env.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
     )
 
@@ -184,9 +182,7 @@ def register_project_application_facade_routes(
             session_mode=session_mode,
         )
 
-    @app.get(
-        "/api/v1/project-application-references/nvt-projects", response_model=None
-    )
+    @app.get("/api/v1/project-application-references/nvt-projects", response_model=None)
     def list_project_application_nvt_references(
         request: Request,
         authorization: str | None = Header(default=None),
@@ -225,9 +221,7 @@ def register_project_application_facade_routes(
             session_mode=session_mode,
         )
 
-    @app.get(
-        "/api/v1/project-applications/{project_request_code}", response_model=None
-    )
+    @app.get("/api/v1/project-applications/{project_request_code}", response_model=None)
     def get_project_application(
         project_request_code: str,
         request: Request,
@@ -301,10 +295,11 @@ def _register_command(
         authorization: str | None = Header(default=None),
     ):
         try:
-            admitted = {
-                "expected_version": _positive_int(payload, "expected_version")
-            }
-            if suffix == "request-approval":
+            admitted = {"expected_version": _positive_int(payload, "expected_version")}
+            if (
+                suffix == "request-approval"
+                and payload.get("approval_policy_id") is not None
+            ):
                 admitted["approval_policy_id"] = _required_uuid(
                     payload, "approval_policy_id"
                 )
@@ -481,9 +476,7 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "state": state,
         "purpose_type": purpose,
         "applicant_subject_id": _required_text(value, "applicant_subject_id"),
-        "project_owner_subject_id": _required_text(
-            value, "project_owner_subject_id"
-        ),
+        "project_owner_subject_id": _required_text(value, "project_owner_subject_id"),
         "project_manager_subject_id": _required_text(
             value, "project_manager_subject_id"
         ),

@@ -8,8 +8,8 @@
     "pack_id": "MYBEE.D12.PROJECT",
     "pack_version": "1.0.0",
     "manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-    "manifest_sha256": "sha256:c3de5f0490db2161ff70f1168127977f11ef6ddbd34e082cd1f962528d21bdc5",
-    "manifest_content_digest": "sha256:38464b457e1491df153fd7517ce88dccf597ed0c8bd7a4ce550216e5add810ba",
+    "manifest_sha256": "sha256:272f394c64b60f37d4548e2fda96ea3e6e5a4580f791bdac08fdbb8c98c1ea6c",
+    "manifest_content_digest": "sha256:764e32a43959919962b31a573ae2db945d996dcbb76126cdeda91885b7ce1f03",
     "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
     "binding_catalog_sha256": "sha256:bc13608d0c6f50cdc1884cf7996aa2e86b3254e81123a9e3bab62f5ab7143274",
     "binding_catalog_content_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4"
@@ -27,5 +27,5 @@
     "compile_state": "PENDING_S8_01E",
     "activation_requires": "S8_01E_GATE"
   },
-  "content_hash": "sha256:8bf6eed180aae560f9adedaf1f12419d32a35c5719f5fe39cf93fb9eaca8a34a"
+  "content_hash": "sha256:7a6ef8b32dfddc7fb149ddc6b3fdc35714349561f5f25892494d74d2030b281e"
 }

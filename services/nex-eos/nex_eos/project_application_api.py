@@ -139,7 +139,11 @@ def register_project_application_routes(app: FastAPI) -> None:
             lambda service: service.request_approval(
                 tenant_id=tenant_id,
                 project_request_code=project_request_code,
-                approval_policy_id=str(payload.get("approval_policy_id", "")),
+                approval_policy_id=(
+                    str(payload["approval_policy_id"])
+                    if payload.get("approval_policy_id") is not None
+                    else None
+                ),
                 expected_version=payload.get("expected_version"),
                 requester_subject_id=requester_subject_id,
             ),
@@ -228,12 +232,8 @@ def _draft(
         purpose_type=str(payload.get("purpose_type", "")),
         applicant_subject_id=requester_subject_id,
         name=str(payload.get("name", "")),
-        project_owner_subject_id=str(
-            payload.get("project_owner_subject_id", "")
-        ),
-        project_manager_subject_id=str(
-            payload.get("project_manager_subject_id", "")
-        ),
+        project_owner_subject_id=str(payload.get("project_owner_subject_id", "")),
+        project_manager_subject_id=str(payload.get("project_manager_subject_id", "")),
         initial_members=_initial_members(payload.get("initial_members", [])),
         parent_project_id=_optional_string(payload.get("parent_project_id")),
         nvt_project_id=_optional_string(payload.get("nvt_project_id")),

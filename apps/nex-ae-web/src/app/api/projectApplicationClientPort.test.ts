@@ -10,6 +10,7 @@ describe("project application client port", () => {
         schema_version: "ae_project_application_nvt_reference_list.v1",
         items: [{ nvt_project_id: NVT_ID, nvt_project_code: "NVT0", name: "NVT" }],
       });
+      if (url.endsWith(":request-approval")) return response(APPROVAL_RECEIPT);
       if (init?.method === "POST") return response(APPLICATION, 201);
       return response({ schema_version: "ae_project_application_list.v1", items: [APPLICATION], next_cursor: null });
     }) as unknown as typeof globalThis.fetch;
@@ -18,8 +19,13 @@ describe("project application client port", () => {
     expect((await client.list())[0]).toMatchObject({ projectRequestCode: "VO00R260001", name: "Project 신청", applicantSubjectId: "employee-1" });
     expect((await client.listNvtProjects())[0]).toEqual({ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT" });
     await client.create(INPUT);
+    await client.requestApproval("VO00R260001", 2);
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications", expect.objectContaining({ method: "POST", body: JSON.stringify(INPUT) }));
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/ae-api/api/v1/project-applications/VO00R260001:request-approval",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ expected_version: 2 }) }),
+    );
   });
 
   it("sends expected-version commands and fails closed on malformed responses", async () => {
@@ -71,6 +77,14 @@ const APPLICATION = {
   updated_at: "2026-12-04T01:00:00Z",
   submitted_at: null,
   decided_at: null,
+};
+const APPROVAL_RECEIPT = {
+  schema_version: "eos_project_application_approval_receipt.v1",
+  project_request_code: "VO00R260001",
+  application_state: "SUBMITTED",
+  approval_state: "PENDING",
+  active_stage_order: 1,
+  stage_count: 2,
 };
 
 function response(value: unknown, status = 200) {

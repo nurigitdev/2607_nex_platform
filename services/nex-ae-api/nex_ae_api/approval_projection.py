@@ -87,18 +87,15 @@ def build_user_approval_projection(
             approval_domain=approval_domain,
             summary_fields=summary_fields,
             accounting_document_available=(
-                accounting_document is not None or accounting_diagnostic_code is not None
+                accounting_document is not None
+                or accounting_diagnostic_code is not None
             ),
             document_signoff_display=document_signoff_display,
         ),
         "expires_at": _optional_datetime(gate.get("expires_at"), "expires_at"),
-        "approval_provider_type": _optional_text(
-            gate.get("approval_provider_type")
-        ),
+        "approval_provider_type": _optional_text(gate.get("approval_provider_type")),
         "approval_target_ref": _optional_text(gate.get("approval_target_ref")),
-        "business_operation_id": _optional_text(
-            gate.get("business_operation_id")
-        ),
+        "business_operation_id": _optional_text(gate.get("business_operation_id")),
         "requester": {
             "status": (
                 "AVAILABLE" if projected_fields["requester"] is not None else "OPEN"
@@ -126,16 +123,12 @@ def build_user_approval_projection(
         },
         "business_date": {
             "status": (
-                "AVAILABLE"
-                if projected_fields["business_date"] is not None
-                else "OPEN"
+                "AVAILABLE" if projected_fields["business_date"] is not None else "OPEN"
             ),
             "value": projected_fields["business_date"],
         },
         "accounts": {
-            "status": (
-                "AVAILABLE" if projected_fields["accounts"] else "OPEN"
-            ),
+            "status": ("AVAILABLE" if projected_fields["accounts"] else "OPEN"),
             "items": projected_fields["accounts"],
         },
         "risk": {
@@ -144,9 +137,7 @@ def build_user_approval_projection(
             "explanation": None,
         },
         "line_items": {
-            "status": (
-                "AVAILABLE" if projected_fields["line_items"] else "OPEN"
-            ),
+            "status": ("AVAILABLE" if projected_fields["line_items"] else "OPEN"),
             "items": projected_fields["line_items"],
         },
         "metadata": {
@@ -200,12 +191,24 @@ def _authority_projection_fields(
     accounts: list[dict[str, Any]] = []
     line_items: list[dict[str, Any]] = []
 
+    if summary_fields.get("purpose") == "PROJECT_APPLICATION":
+        request_code = _optional_text(summary_fields.get("project_request_code"))
+        project_name = _optional_text(summary_fields.get("name"))
+        project = (
+            " · ".join(
+                item for item in (request_code, project_name) if item is not None
+            )
+            or None
+        )
+
     signoff = summary_fields.get("document_signoff")
     if isinstance(signoff, Mapping):
         project_codes = signoff.get("allowed_project_codes")
         if isinstance(project_codes, list):
             admitted_codes = [
-                code for code in (_optional_text(item) for item in project_codes) if code
+                code
+                for code in (_optional_text(item) for item in project_codes)
+                if code
             ]
             if admitted_codes:
                 project = ", ".join(admitted_codes)
@@ -217,8 +220,7 @@ def _authority_projection_fields(
     if isinstance(accounting_review, Mapping):
         amount = _optional_amount(accounting_review.get("functional_amount")) or amount
         currency = (
-            _optional_currency(accounting_review.get("functional_currency"))
-            or currency
+            _optional_currency(accounting_review.get("functional_currency")) or currency
         )
         business_date = (
             _optional_date(accounting_review.get("rate_reference_date"))
@@ -233,7 +235,9 @@ def _authority_projection_fields(
             requester = _optional_text(header.get("requester_subject_id")) or requester
             project = _optional_text(header.get("project_code")) or project
             currency = _optional_currency(header.get("currency")) or currency
-            business_date = _optional_date(header.get("recognition_date")) or business_date
+            business_date = (
+                _optional_date(header.get("recognition_date")) or business_date
+            )
         if isinstance(totals, Mapping):
             amount = _optional_amount(totals.get("debit")) or amount
         if isinstance(lines, list):
@@ -291,6 +295,8 @@ def _user_facing_title(
         return "품의서 결재"
     if purpose == "ACCOUNTING_POSTING":
         return "전표 회계 승인"
+    if purpose == "PROJECT_APPLICATION":
+        return "Project 신청 결재"
     if accounting_document_available:
         return "전표 회계 승인"
     if approval_domain == "NSL_WRITE":
@@ -458,6 +464,12 @@ def _user_facing_summary(
                 )
             return content
         return "품의 내용을 검토해 주세요."
+    if summary_fields.get("purpose") == "PROJECT_APPLICATION":
+        request_code = _safe_display_text(
+            summary_fields.get("project_request_code"), "project_request_code"
+        )
+        name = _safe_display_text(summary_fields.get("name"), "project_name")
+        return f"{name} Project 신청을 검토해 주세요. (신청코드 {request_code})"
     if accounting_document_available:
         return "전표의 계정과목과 차대변 금액을 검토해 주세요."
     admitted = _required_text(value, "summary")

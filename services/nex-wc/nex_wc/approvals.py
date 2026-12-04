@@ -773,7 +773,10 @@ class ApprovalDecisionService:
             raise _decision_not_found()
         decision_value = _decision_value(decision)
         comment = _decision_comment(decision_comment)
-        if decision_value == "REJECT" and item.get("approval_domain") == "BUSINESS_FORMAL":
+        if (
+            decision_value == "REJECT"
+            and item.get("approval_domain") == "BUSINESS_FORMAL"
+        ):
             if comment is None or not comment.strip():
                 raise _decision_invalid(
                     "BUSINESS_FORMAL rejection requires a decision comment."
@@ -1210,6 +1213,8 @@ def _user_facing_gate_title(item: Mapping[str, Any]) -> str:
     except (TypeError, ValueError):
         return "업무 결재"
     purpose = summary.get("purpose") if isinstance(summary, Mapping) else None
+    if purpose == "PROJECT_APPLICATION":
+        return "Project 신청 결재"
     if purpose == "DOCUMENT_SIGNOFF":
         signoff = summary.get("document_signoff")
         if isinstance(signoff, Mapping):

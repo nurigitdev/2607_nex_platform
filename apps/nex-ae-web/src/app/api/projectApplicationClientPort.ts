@@ -52,6 +52,14 @@ export interface ProjectApplicationDraftInput {
   readonly currency: string;
 }
 
+export interface ProjectApplicationApprovalReceipt {
+  readonly projectRequestCode: string;
+  readonly applicationState: "SUBMITTED" | "APPROVED" | "REJECTED";
+  readonly approvalState: "PENDING" | "APPROVED" | "REJECTED";
+  readonly activeStageOrder: number | null;
+  readonly stageCount: number;
+}
+
 export interface ProjectApplicationClientPort {
   readonly clientMode: "mock" | "fetch";
   readonly list: (state?: ProjectApplicationState) => Promise<readonly ProjectApplication[]>;
@@ -66,6 +74,10 @@ export interface ProjectApplicationClientPort {
     projectRequestCode: string,
     expectedVersion: number,
   ) => Promise<ProjectApplication>;
+  readonly requestApproval: (
+    projectRequestCode: string,
+    expectedVersion: number,
+  ) => Promise<ProjectApplicationApprovalReceipt>;
 }
 
 export class ProjectApplicationClientError extends Error {
@@ -133,6 +145,19 @@ export function createProjectApplicationClient({
         values = values.map(item => item.projectRequestCode === code ? value : item);
         return value;
       },
+      async requestApproval(code: string, expectedVersion: number) {
+        const existing = values.find(value => value.projectRequestCode === code);
+        if (!existing || existing.state !== "SUBMITTED" || existing.version !== expectedVersion) {
+          throw new ProjectApplicationClientError("결재 요청 가능한 Project 신청이 아닙니다.", "PROJECT_APPLICATION_CONFLICT", 409);
+        }
+        return Object.freeze({
+          projectRequestCode: code,
+          applicationState: "SUBMITTED" as const,
+          approvalState: "PENDING" as const,
+          activeStageOrder: 1,
+          stageCount: 2,
+        });
+      },
     });
   }
   if (typeof fetchImpl !== "function") throw new ProjectApplicationClientError("Fetch is unavailable.", "FETCH_UNAVAILABLE");
@@ -170,6 +195,25 @@ export function createProjectApplicationClient({
     async submit(code: string, expectedVersion: number) {
       return projectApplication(await request("POST", `/api/v1/project-applications/${segment(code)}:submit`, { expected_version: expectedVersion }));
     },
+    async requestApproval(code: string, expectedVersion: number) {
+      return projectApplicationApprovalReceipt(await request(
+        "POST",
+        `/api/v1/project-applications/${segment(code)}:request-approval`,
+        { expected_version: expectedVersion },
+      ));
+    },
+  });
+}
+
+export function projectApplicationApprovalReceipt(value: unknown): ProjectApplicationApprovalReceipt {
+  if (!isObject(value) || value.schema_version !== "eos_project_application_approval_receipt.v1") throw invalidResponse();
+  const activeStageOrder = value.active_stage_order === null ? null : positiveInteger(value.active_stage_order);
+  return Object.freeze({
+    projectRequestCode: requiredRequestCode(value.project_request_code),
+    applicationState: requiredEnum(value.application_state, ["SUBMITTED", "APPROVED", "REJECTED"] as const),
+    approvalState: requiredEnum(value.approval_state, ["PENDING", "APPROVED", "REJECTED"] as const),
+    activeStageOrder,
+    stageCount: positiveInteger(value.stage_count),
   });
 }
 

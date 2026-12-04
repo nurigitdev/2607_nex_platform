@@ -193,6 +193,14 @@ def test_facade_get_revise_submit_and_request_approval() -> None:
     }
     assert source.calls[-1]["path"].endswith(":request-approval")
 
+    resolved = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:request-approval",
+        json={"expected_version": 2},
+        headers=_headers(),
+    )
+    assert resolved.status_code == 200
+    assert source.calls[-1]["payload"] == {"expected_version": 2}
+
 
 @pytest.mark.parametrize(
     ("path", "payload"),

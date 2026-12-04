@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from copy import deepcopy
@@ -175,7 +176,7 @@ def _request(service, application):
     return service.request_approval(
         tenant_id=TENANT,
         project_request_code=application["project_request_code"],
-        approval_policy_id=POLICY_ID,
+        approval_policy_id=None,
         expected_version=application["version"],
         requester_subject_id=APPLICANT,
     )
@@ -289,7 +290,9 @@ def test_project_party_projection_fails_closed_on_corrupt_revision(
         _project_parties(application, payload)
 
 
-def test_legacy_project_party_projection_preserves_owner_manager_compatibility() -> None:
+def test_legacy_project_party_projection_preserves_owner_manager_compatibility() -> (
+    None
+):
     distinct = _project_parties(
         {
             "project_owner_subject_id": PROJECT_OWNER,
@@ -346,6 +349,17 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
     assert requested["approval_state"] == "PENDING"
     assert requested["active_stage_order"] == 1
     first_item = requested["wc_publication"]["work_item"]
+    assert json.loads(first_item["display_safe_summary"]) == {
+        "name": "Project Committee Runtime",
+        "project_manager_subject_id": PROJECT_MANAGER,
+        "project_owner_subject_id": PROJECT_OWNER,
+        "project_request_code": application["project_request_code"],
+        "purpose": "PROJECT_APPLICATION",
+        "purpose_type": "D",
+        "requester_subject_id": APPLICANT,
+        "stage_count": 2,
+        "stage_order": 1,
+    }
     assert is_project_application_approval_delivery(
         _delivery(first_item, principal=TEAM_LEAD, decision="APPROVE", suffix="1")
     )
@@ -455,9 +469,12 @@ def test_final_approval_rechecks_all_project_parties_before_mutation(runtime) ->
         )
 
     auth.inactive_subjects.clear()
-    assert service.ingest_wc_delivery(
-        _delivery(second_item, principal=CEO, decision="APPROVE", suffix="32")
-    )["approval_state"] == "APPROVED"
+    assert (
+        service.ingest_wc_delivery(
+            _delivery(second_item, principal=CEO, decision="APPROVE", suffix="32")
+        )["approval_state"]
+        == "APPROVED"
+    )
 
 
 def test_request_and_delivery_fail_closed_on_drift_and_sod(runtime) -> None:
@@ -484,6 +501,25 @@ def test_request_and_delivery_fail_closed_on_drift_and_sod(runtime) -> None:
         service.ingest_wc_delivery(
             _delivery(item, principal=CEO, decision="APPROVE", suffix="5")
         )
+
+
+def test_automatic_policy_resolution_fails_closed_when_ambiguous(runtime) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    SqlAlchemyEosApprovalPolicyRepository(sessions).create_policy(
+        ApprovalPolicyInput(
+            tenant_id=TENANT,
+            approval_policy_id="b4000000-0000-4000-8000-000000000099",
+            policy_key="mybee.project-application.committee.alternate",
+            name="Ambiguous Project Committee",
+            approval_domain="BUSINESS_FORMAL",
+            effective_from=NOW - timedelta(days=1),
+            transaction_type="PROJECT_APPLICATION",
+            stages=(ApprovalPolicyStageInput("TEAM_LEAD"),),
+        )
+    )
+
+    with pytest.raises(EosProjectApplicationApprovalError, match="Multiple active"):
+        _request(service, application)
 
 
 @pytest.mark.parametrize(
@@ -538,9 +574,7 @@ def test_project_committee_rejects_non_mapping_delivery(payload, runtime) -> Non
     "mode",
     ("inactive", "tenant", "subject"),
 )
-def test_project_committee_rechecks_exact_oa_approver_identity(
-    runtime, mode
-) -> None:
+def test_project_committee_rechecks_exact_oa_approver_identity(runtime, mode) -> None:
     _sessions, application, auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
     if mode == "inactive":
@@ -863,10 +897,7 @@ def test_signed_api_requests_approval_and_routes_wc_delivery(runtime) -> None:
         f"/internal/v2/project-applications/{application['project_request_code']}"
         ":request-approval",
         headers=headers,
-        json={
-            "approval_policy_id": POLICY_ID,
-            "expected_version": application["version"],
-        },
+        json={"expected_version": application["version"]},
     )
     assert requested.status_code == 200
     item = requested.json()["wc_publication"]["work_item"]

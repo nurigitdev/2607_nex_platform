@@ -5,6 +5,7 @@ import re
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
@@ -40,8 +41,8 @@ from .project_applications import (
     EosProjectApplicationError,
     SqlAlchemyEosProjectApplicationRepository,
 )
-from .project_lifecycle_events import append_project_lifecycle_event
 from .project_entitlement_events import append_project_entitlement_snapshot
+from .project_lifecycle_events import append_project_lifecycle_event
 from .project_memberships import (
     ProjectMembershipInput,
     SqlAlchemyEosProjectMembershipRepository,
@@ -198,13 +199,17 @@ class EosProjectApplicationApprovalService:
         *,
         tenant_id: str,
         project_request_code: str,
-        approval_policy_id: str,
+        approval_policy_id: str | None,
         expected_version: int,
         requester_subject_id: str,
     ) -> dict[str, Any]:
         tenant = _tenant_id(tenant_id)
         request_code = _request_code(project_request_code)
-        policy_id = _uuid("approval_policy_id", approval_policy_id)
+        policy_id = (
+            _uuid("approval_policy_id", approval_policy_id)
+            if approval_policy_id is not None
+            else None
+        )
         requester = _scoped_id("requester_subject_id", requester_subject_id)
         expected = _positive_int("expected_version", expected_version)
         authorization = self._authorize(
@@ -239,7 +244,8 @@ class EosProjectApplicationApprovalService:
                 )
                 if existing is not None:
                     if (
-                        str(existing["approval_policy_id"]) != policy_id
+                        policy_id is not None
+                        and str(existing["approval_policy_id"]) != policy_id
                         or existing["requester_subject_id"] != requester
                     ):
                         raise _conflict(
@@ -247,6 +253,12 @@ class EosProjectApplicationApprovalService:
                         )
                     state = _load_state(session, application, existing)
                 else:
+                    if policy_id is None:
+                        policy_id = _resolve_project_application_policy_id(
+                            session,
+                            tenant_id=tenant,
+                            effective_at=now,
+                        )
                     policy, stages = _load_policy(session, tenant, policy_id)
                     _require_project_application_policy(policy, stages, now)
                     revision = _load_current_revision(session, application)
@@ -568,9 +580,13 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
     }
     summary = canonical_json(
         {
+            "purpose": "PROJECT_APPLICATION",
             "project_request_code": application["project_request_code"],
             "name": state["revision"]["payload"]["name"],
             "purpose_type": application["purpose_type"],
+            "requester_subject_id": approval["requester_subject_id"],
+            "project_owner_subject_id": application["project_owner_subject_id"],
+            "project_manager_subject_id": application["project_manager_subject_id"],
             "stage_order": stage,
             "stage_count": approval["stage_count"],
         }
@@ -1201,6 +1217,46 @@ def _load_policy(session: Session, tenant_id: str, policy_id: str):
         ).mappings()
     )
     return dict(policy), [dict(stage) for stage in stages]
+
+
+def _resolve_project_application_policy_id(
+    session: Session,
+    *,
+    tenant_id: str,
+    effective_at: datetime,
+) -> str:
+    table = EOS_APPROVAL_POLICY_TABLE
+    zero = Decimal(0)
+    candidates = list(
+        session.execute(
+            select(table).where(
+                table.c.tenant_id == tenant_id,
+                table.c.approval_domain == "BUSINESS_FORMAL",
+                table.c.transaction_type
+                == PROJECT_APPLICATION_APPROVAL_TRANSACTION_TYPE,
+                table.c.status == "ACTIVE",
+                table.c.effective_from <= effective_at,
+                or_(
+                    table.c.effective_until.is_(None),
+                    table.c.effective_until > effective_at,
+                ),
+                table.c.risk_level.is_(None),
+                table.c.project_id.is_(None),
+                table.c.account_id.is_(None),
+                or_(table.c.minimum_amount.is_(None), table.c.minimum_amount <= zero),
+                or_(table.c.maximum_amount.is_(None), table.c.maximum_amount > zero),
+            )
+        ).mappings()
+    )
+    if not candidates:
+        raise _unavailable(
+            "No active PROJECT_APPLICATION committee policy matches the request"
+        )
+    if len(candidates) != 1:
+        raise _conflict(
+            "Multiple active PROJECT_APPLICATION committee policies match the request"
+        )
+    return str(candidates[0]["approval_policy_id"])
 
 
 def _require_project_application_policy(

@@ -44,13 +44,14 @@ describe("Project application page", () => {
     }));
   });
 
-  it("submits only the exact current draft version", async () => {
+  it("submits the exact draft and requests resolved committee approval", async () => {
     const user = userEvent.setup();
     const source = client();
     renderPage(source);
     await screen.findByText("VO00R260001");
-    await user.click(screen.getByRole("button", { name: "상신" }));
+    await user.click(screen.getByRole("button", { name: "결재 상신" }));
     expect(source.submit).toHaveBeenCalledWith("VO00R260001", 3);
+    expect(source.requestApproval).toHaveBeenCalledWith("VO00R260001", 4);
   });
 });
 
@@ -59,9 +60,10 @@ function renderPage(source: ProjectApplicationClientPort) {
   return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} /></QueryClientProvider></SessionProvider>);
 }
 
-function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn> } {
+function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn> } {
   const create = vi.fn(async () => APPLICATION);
   const submit = vi.fn(async () => ({ ...APPLICATION, state: "SUBMITTED" as const, version: 4 }));
+  const requestApproval = vi.fn(async () => ({ projectRequestCode: "VO00R260001", applicationState: "SUBMITTED" as const, approvalState: "PENDING" as const, activeStageOrder: 1, stageCount: 2 }));
   return {
     clientMode: "fetch",
     list: async () => [APPLICATION],
@@ -69,6 +71,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
     create,
     revise: async () => APPLICATION,
     submit,
+    requestApproval,
   };
 }
 

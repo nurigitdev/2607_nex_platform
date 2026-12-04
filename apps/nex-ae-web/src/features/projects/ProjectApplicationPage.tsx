@@ -63,7 +63,12 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
     },
   });
   const submit = useMutation({
-    mutationFn: (value: ProjectApplication) => client!.submit(value.projectRequestCode, value.version),
+    mutationFn: async (value: ProjectApplication) => {
+      const submitted = value.state === "DRAFT"
+        ? await client!.submit(value.projectRequestCode, value.version)
+        : value;
+      return client!.requestApproval(submitted.projectRequestCode, submitted.version);
+    },
     onSuccess: () => {
       setDraft(null);
       void queryClient.invalidateQueries({ queryKey: ["project-applications"] });
@@ -110,7 +115,7 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>상태</th><th>상신일</th><th>등록코드</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
           <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{item.projectManagerSubjectId}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill></td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td>
-          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>상신</Button></> : <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>}</div></td>
+          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
     </section>

@@ -300,6 +300,9 @@ authority.
 - enforce sequential stage visibility and mandatory rejection reason;
 - prove SoD, stale authority, terminal rejection, and replay behavior.
 
+**As-Built:** Implemented. The evidence index is
+[`mybee_phase1_w80_ca00o4_committee_approval_and_rejection_ux.md`](../../slices/mybee_phase1_w80_ca00o4_committee_approval_and_rejection_ux.md).
+
 ### W80-CA00O.5: Active Project Handoff Readiness
 
 - expose registration Project Code and EOS ACTIVE state;

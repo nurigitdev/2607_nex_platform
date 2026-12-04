@@ -3180,7 +3180,7 @@ paths:
             schema: {$ref: "#/components/schemas/AeProjectApplicationApprovalCommand"}
       responses:
         "200": {description: Sequential committee approval requested.}
-        "409": {description: "Application, policy, or replay semantics conflict."}
+        "409": {description: "Application, resolved policy, or replay semantics conflict."}
         "503": {description: "EOS, OA, or WC is unavailable."}
   /api/v1/business-proposals:
     get:
@@ -3528,9 +3528,10 @@ components:
     AeProjectApplicationApprovalCommand:
       type: object
       additionalProperties: false
-      required: [expected_version, approval_policy_id]
+      required: [expected_version]
       properties:
         expected_version: {type: integer, minimum: 1}
+        # Optional internal compatibility override. The installed Web omits it.
         approval_policy_id: {type: string, format: uuid}
     AeProjectLifecycleEvent:
       type: object

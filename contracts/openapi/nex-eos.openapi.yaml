@@ -382,9 +382,9 @@ paths:
         "200": {description: BUSINESS_FORMAL committee approval was requested or exactly replayed.}
         "401": {description: Service claim is missing or invalid.}
         "403": {description: Fresh OA authority or applicant ownership is denied.}
-        "404": {description: Application or approval policy is absent from tenant scope.}
+        "404": {description: Application or an explicitly selected approval policy is absent from tenant scope.}
         "409": {description: "Application, policy, version, or replay semantics conflict."}
-        "422": {description: "Request code, policy identity, or expected version is invalid."}
+        "422": {description: "Request code, optional policy identity, or expected version is invalid."}
         "503": {description: "OA, WC, or EOS persistence is unavailable."}
   /internal/v2/projects:resolve:
     get:
@@ -3421,8 +3421,10 @@ components:
     ProjectApplicationApprovalCommand:
       type: object
       additionalProperties: false
-      required: [approval_policy_id, expected_version]
+      required: [expected_version]
       properties:
+        # Internal compatibility override. Browser clients omit this field so EOS
+        # resolves the unique active PROJECT_APPLICATION committee policy.
         approval_policy_id: {type: string, format: uuid}
         expected_version: {type: integer, minimum: 1}
     ApprovedDocumentEnvelope:
