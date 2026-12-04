@@ -534,6 +534,8 @@ class EosProjectApplicationApprovalService:
                 ) from exc
             _require_wc_publication(publication, expected)
         application = state["application"]
+        outbox_id = admitted["wc_outbox_id"] if admitted else None
+        event_id = admitted["wc_event_id"] if admitted else None
         return {
             "schema_version": "eos_project_application_approval_receipt.v1",
             "created": created,
@@ -544,8 +546,10 @@ class EosProjectApplicationApprovalService:
             "active_stage_order": approval["active_stage_order"],
             "stage_count": approval["stage_count"],
             "approved_project_code": application["approved_project_code"],
-            "wc_outbox_id": admitted["wc_outbox_id"] if admitted else None,
-            "wc_event_id": admitted["wc_event_id"] if admitted else None,
+            "outbox_id": outbox_id,
+            "event_id": event_id,
+            "wc_outbox_id": outbox_id,
+            "wc_event_id": event_id,
             "wc_publication": publication,
         }
 

@@ -427,12 +427,34 @@ def _eos_approval_receipt(value: Mapping[str, Any]) -> dict[str, Any]:
         "eos_approval_decision_receipt.v1",
         "eos_document_signoff_decision_receipt.v1",
         "eos_accounting_approval_decision_receipt.v2",
+        "eos_project_application_approval_receipt.v1",
     }:
         raise _invalid("EOS business approval receipt schema is unsupported.")
-    _required(receipt.get("outbox_id"), "outbox_id")
-    _required(receipt.get("event_id"), "event_id")
+    if schema_version == "eos_project_application_approval_receipt.v1":
+        receipt["outbox_id"] = _required(
+            receipt.get("outbox_id") or receipt.get("wc_outbox_id"),
+            "outbox_id",
+        )
+        receipt["event_id"] = _required(
+            receipt.get("event_id") or receipt.get("wc_event_id"),
+            "event_id",
+        )
+    else:
+        _required(receipt.get("outbox_id"), "outbox_id")
+        _required(receipt.get("event_id"), "event_id")
     if receipt.get("approval_domain") != "BUSINESS_FORMAL":
         raise _invalid("EOS business approval receipt domain is invalid.")
+    if schema_version == "eos_project_application_approval_receipt.v1":
+        _required(receipt.get("project_request_code"), "project_request_code")
+        application_state = receipt.get("application_state")
+        approval_state = receipt.get("approval_state")
+        if application_state not in {"SUBMITTED", "APPROVED", "REJECTED"}:
+            raise _invalid("EOS Project application state is invalid.")
+        if approval_state not in {"PENDING", "APPROVED", "REJECTED"}:
+            raise _invalid("EOS Project approval state is invalid.")
+        if approval_state == "APPROVED":
+            _required(receipt.get("approved_project_code"), "approved_project_code")
+        return receipt
     if schema_version == "eos_approval_decision_receipt.v1":
         if receipt.get("transition_state") not in {
             "PENDING",

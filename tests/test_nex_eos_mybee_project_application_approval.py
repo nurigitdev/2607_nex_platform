@@ -442,6 +442,10 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
     assert final["application_state"] == "APPROVED"
     assert final["approval_state"] == "APPROVED"
     assert final["approved_project_code"] == "VO00D260001"
+    assert final["outbox_id"] == final_delivery["outbox_id"]
+    assert final["event_id"] == final_delivery["event"]["event_id"]
+    assert final["wc_outbox_id"] == final["outbox_id"]
+    assert final["wc_event_id"] == final["event_id"]
     assert replay == {**final, "created": False}
 
     with sessions() as session:
