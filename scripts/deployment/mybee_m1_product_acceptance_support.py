@@ -519,6 +519,9 @@ def _seed_eos(
     baseline: Mapping[str, Any],
     *,
     include_project_outcomes: bool = True,
+    business_approval_position_types: Sequence[str] = (
+        M1_BUSINESS_APPROVAL_POSITION_TYPE,
+    ),
 ) -> dict[str, int]:
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     tenant_id = str(baseline["tenant"]["tenant_id"])
@@ -665,6 +668,7 @@ def _seed_eos(
         baseline,
         now=now,
         include_project_outcomes=include_project_outcomes,
+        business_approval_position_types=business_approval_position_types,
     )
     if include_project_outcomes:
         _seed_work_codes(factory, baseline, effective_on=effective_on)
@@ -985,22 +989,25 @@ def _seed_approval_policies(
     *,
     now: datetime,
     include_project_outcomes: bool = True,
+    business_approval_position_types: Sequence[str] = (
+        M1_BUSINESS_APPROVAL_POSITION_TYPE,
+    ),
 ) -> None:
     tenant_id = baseline["tenant"]["tenant_id"]
     primary_project_id = (
         baseline["projects"][0]["project_id"] if include_project_outcomes else None
     )
     repository = SqlAlchemyEosApprovalPolicyRepository(factory)
-    for key, transaction_type, position_type in (
+    for key, transaction_type, position_types in (
         (
             "business",
             "DOCUMENT_SIGNOFF",
-            M1_BUSINESS_APPROVAL_POSITION_TYPE,
+            tuple(business_approval_position_types),
         ),
         (
             "accounting",
             "ACCOUNTING_POSTING",
-            M1_ACCOUNTING_APPROVAL_POSITION_TYPE,
+            (M1_ACCOUNTING_APPROVAL_POSITION_TYPE,),
         ),
     ):
         if transaction_type == "ACCOUNTING_POSTING" and not include_project_outcomes:
@@ -1016,7 +1023,10 @@ def _seed_approval_policies(
                 f"M1 acceptance {key} approval",
                 "BUSINESS_FORMAL",
                 now,
-                (ApprovalPolicyStageInput(position_type),),
+                tuple(
+                    ApprovalPolicyStageInput(position_type)
+                    for position_type in position_types
+                ),
                 transaction_type=transaction_type,
                 project_id=project_id,
             )

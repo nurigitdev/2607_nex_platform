@@ -165,6 +165,7 @@ def test_business_number_profile_uses_installed_company_identity() -> None:
     source = inspect.getsource(acceptance._seed_business_master)
 
     assert "include_project_outcomes=False" in source
+    assert 'business_approval_position_types=("TEAM_LEAD", "CEO")' in source
     assert 'transaction_type="ACCOUNTING_POSTING"' in source
     assert "support.M1_ACCOUNTING_APPROVAL_POSITION_TYPE" in source
     assert "project_id=" not in source

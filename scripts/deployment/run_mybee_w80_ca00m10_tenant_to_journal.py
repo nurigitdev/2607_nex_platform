@@ -782,6 +782,7 @@ def _seed_business_master(
                 engine,
                 baseline,
                 include_project_outcomes=False,
+                business_approval_position_types=("TEAM_LEAD", "CEO"),
             )
         )
         policies = SqlAlchemyEosApprovalPolicyRepository(
