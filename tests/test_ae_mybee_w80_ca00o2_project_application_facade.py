@@ -544,3 +544,163 @@ def test_http_client_signed_forwarding_and_failure_mapping(monkeypatch) -> None:
             trace_id="c" * 32,
         )
     assert unavailable.value.status_code == 503
+
+
+def test_facade_forwards_cursor_and_rejects_invalid_request_code() -> None:
+    client, source = _client()
+    listed = client.get(
+        "/api/v1/project-applications",
+        params={"cursor": "cursor-2"},
+        headers=_headers(),
+    )
+    assert listed.status_code == 200
+    assert source.calls[0]["params"] == {"limit": 50, "cursor": "cursor-2"}
+
+    rejected = client.get(
+        "/api/v1/project-applications/not-a-request-code",
+        headers=_headers(),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error_code"] == (
+        "ae.project_application_request_code_invalid"
+    )
+    assert len(source.calls) == 1
+
+
+def test_project_application_facade_error_uses_safe_detail() -> None:
+    error = ProjectApplicationFacadeError(502, "safe.code", "safe detail", True)
+    assert str(error) == "safe detail"
+
+
+def test_reference_projections_fail_closed_on_malformed_values() -> None:
+    invalid_calls = [
+        lambda: project_application_facade._project_nvt_reference_list(
+            {"items": "not-a-list"}
+        ),
+        lambda: project_application_facade._project_nvt_reference_list(
+            {"items": ["not-an-object"]}
+        ),
+        lambda: project_application_facade._project_nvt_reference_list(
+            {
+                "items": [
+                    {
+                        "status": "INACTIVE",
+                        "nvt_project_id": NVT_ID,
+                        "nvt_project_code": "NVT-1",
+                        "name": "NVT Project",
+                    }
+                ]
+            }
+        ),
+        lambda: project_application_facade._project_company_reference_list(
+            {"schema_version": "unknown", "items": []}
+        ),
+        lambda: project_application_facade._project_company_reference_list(
+            {
+                "schema_version": (
+                    "eos_project_application_company_reference_list.v1"
+                ),
+                "items": "not-a-list",
+            }
+        ),
+        lambda: project_application_facade._project_company_reference_list(
+            {
+                "schema_version": (
+                    "eos_project_application_company_reference_list.v1"
+                ),
+                "items": ["not-an-object"],
+            }
+        ),
+    ]
+
+    for call in invalid_calls:
+        with pytest.raises(ProjectApplicationFacadeError) as error:
+            call()
+        assert error.value.error_code == "ae.project_application_response_invalid"
+
+
+def test_application_projection_helpers_reject_malformed_values() -> None:
+    def changed_item(**changes: Any) -> dict[str, Any]:
+        item = _application()
+        item.update(changes)
+        return item
+
+    invalid_items: list[Any] = [
+        "not-an-object",
+        changed_item(project_request_code="INVALID"),
+        changed_item(approved_project_code="INVALID"),
+        changed_item(payload={**_application()["payload"], "initial_members": "bad"}),
+        changed_item(applicant_subject_id=" "),
+        changed_item(created_at=42),
+        changed_item(current_revision=True),
+        changed_item(state="UNKNOWN"),
+        changed_item(
+            payload={**_application()["payload"], "parent_project_id": "bad-uuid"}
+        ),
+        changed_item(payload={**_application()["payload"], "company_id": "bad-uuid"}),
+        changed_item(
+            payload={**_application()["payload"], "initial_members": ["bad-member"]}
+        ),
+    ]
+
+    for value in invalid_items:
+        with pytest.raises(ProjectApplicationFacadeError) as error:
+            project_application_facade._project_application_item(value)
+        assert error.value.status_code == 502
+
+
+def test_handoff_projection_rejects_inconsistent_authority_states() -> None:
+    ready = {
+        "schema_version": "eos_project_handoff_readiness.v1",
+        "project_code": PROJECT_CODE,
+        "project_status": "ACTIVE",
+        "project_version": 1,
+        "authorization_sync_state": "IN_SYNC",
+        "agent_sync_state": "IN_SYNC",
+        "downstream_ready": True,
+    }
+    invalid_calls = [
+        lambda: project_application_facade._project_handoff_readiness(
+            ready,
+            application_state="DRAFT",
+            approved_project_code=None,
+        ),
+        lambda: project_application_facade._project_handoff_readiness(
+            None,
+            application_state="APPROVED",
+            approved_project_code=PROJECT_CODE,
+        ),
+        lambda: project_application_facade._project_handoff_readiness(
+            {**ready, "schema_version": "unknown"},
+            application_state="APPROVED",
+            approved_project_code=PROJECT_CODE,
+        ),
+        lambda: project_application_facade._project_handoff_readiness(
+            {**ready, "project_code": "VO00D260002"},
+            application_state="APPROVED",
+            approved_project_code=PROJECT_CODE,
+        ),
+        lambda: project_application_facade._project_handoff_readiness(
+            {**ready, "downstream_ready": "true"},
+            application_state="APPROVED",
+            approved_project_code=PROJECT_CODE,
+        ),
+    ]
+
+    for call in invalid_calls:
+        with pytest.raises(ProjectApplicationFacadeError) as error:
+            call()
+        assert error.value.retryable is True
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, content=b"{"),
+        httpx.Response(200, json=["not-an-object"]),
+    ],
+)
+def test_http_response_projection_rejects_malformed_bodies(response) -> None:
+    with pytest.raises(ProjectApplicationFacadeError) as error:
+        project_application_facade._response_body(response)
+    assert error.value.error_code == "ae.project_application_response_invalid"
