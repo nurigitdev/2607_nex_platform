@@ -606,6 +606,43 @@ def test_service_reuses_business_operation_and_fresh_oa_authority() -> None:
     assert unavailable.value.status_code == 503
 
 
+def test_installed_approval_uses_project_scoped_authority_without_global_scope() -> None:
+    _engine, factory = _build_stack()
+    source = AuthorizationSource()
+    source.scopes.remove("project:work-code:approve")
+
+    class ProjectAuthorizer:
+        def __init__(self) -> None:
+            self.requests = []
+
+        def authorize(self, **request):
+            self.requests.append(request)
+
+    authorizer = ProjectAuthorizer()
+    service = EosProjectBusinessService(
+        session_factory=factory,
+        coordinator=SqlAlchemyEosBusinessTransactionCoordinator(factory),
+        authorization_source=source,
+        project_authorizer=authorizer,
+    )
+
+    result = service.approve_work_code_set(
+        _command(),
+        caller=EosServiceCaller("nex-ae-api", "nex-eos", ("service:call",)),
+    )
+
+    assert result["created"] is True
+    assert authorizer.requests == [
+        {
+            "tenant_id": TENANT_ID,
+            "subject_id": OWNER_ID,
+            "project_id": PROJECT_ID,
+            "action": "project:work-code:approve",
+            "correlation_id": f"eos-work-code:{OWNER_ID}:{PROJECT_ID}",
+        }
+    ]
+
+
 def test_service_rejects_bad_hash_trust_and_non_owner_approval() -> None:
     _engine, factory = _build_stack()
     service = EosProjectBusinessService(

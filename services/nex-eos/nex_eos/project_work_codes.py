@@ -739,17 +739,18 @@ class EosProjectBusinessService:
                 status_code=503,
                 retryable=True,
             ) from exc
+        project_scoped_approval = (
+            self._project_authorizer is not None
+            and required_scope == PROJECT_WORK_CODE_APPROVE_SCOPE
+        )
         admitted = _admit_authorization(
             value,
             tenant_id=tenant_id,
             subject_id=subject_id,
-            required_scope=required_scope,
-            project_id=project_id,
+            required_scope=None if project_scoped_approval else required_scope,
+            project_id=None if project_scoped_approval else project_id,
         )
-        if (
-            self._project_authorizer is not None
-            and required_scope == PROJECT_WORK_CODE_APPROVE_SCOPE
-        ):
+        if project_scoped_approval:
             try:
                 self._project_authorizer.authorize(
                     tenant_id=tenant_id,
