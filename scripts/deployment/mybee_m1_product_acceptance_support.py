@@ -514,7 +514,12 @@ def _seed_oa(
         )
 
 
-def _seed_eos(engine: Engine, baseline: Mapping[str, Any]) -> dict[str, int]:
+def _seed_eos(
+    engine: Engine,
+    baseline: Mapping[str, Any],
+    *,
+    include_project_outcomes: bool = True,
+) -> dict[str, int]:
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     tenant_id = str(baseline["tenant"]["tenant_id"])
     company = baseline["company"]
@@ -545,58 +550,59 @@ def _seed_eos(engine: Engine, baseline: Mapping[str, Any]) -> dict[str, int]:
     project_repository.create_nvt_project(
         NvtProjectInput(tenant_id, nvt_id, "NVT-M1A7", "M1 Acceptance")
     )
-    for index, project in enumerate(projects):
-        project_repository.create_project(
-            ProjectInput(
-                tenant_id,
-                project["project_id"],
-                project["project_code"],
-                project["name"],
-                nvt_project_id=nvt_id,
-                status="ACTIVE",
-                start_date=effective_on,
-                currency="KRW",
-                project_request_code=project["project_request_code"],
-                purpose_type="D",
-                origin="APPROVED_APPLICATION",
-                approval_evidence_ref=f"acceptance:m1:project:{index + 1}",
-                approval_evidence_hash=HASH_A,
-                project_owner_subject_id=requester["subject_id"],
-                project_manager_subject_id=requester["subject_id"],
-                agent_sync_state="PENDING",
-                authorization_sync_state="PENDING",
-                authorization_version=1,
-            )
-        )
-        legal.create_project_company_binding(
-            ProjectCompanyBindingInput(
-                tenant_id,
-                _id(f"binding-{'a' if index == 0 else 'b'}"),
-                project["project_id"],
-                company["company_id"],
-                effective_on,
-                HASH_A,
-            )
-        )
-        for role, member_role in (
-            ("requester", "OWNER"),
-            ("business_approver", "MEMBER"),
-            ("accounting_approver", "MEMBER"),
-        ):
-            principal = baseline["principals"][role]
-            memberships.add_membership(
-                ProjectMembershipInput(
+    if include_project_outcomes:
+        for index, project in enumerate(projects):
+            project_repository.create_project(
+                ProjectInput(
                     tenant_id,
-                    _id(
-                        f"membership-{'a' if index == 0 else 'b'}-{role}"
-                    ),
                     project["project_id"],
-                    principal["subject_id"],
-                    member_role,
-                    requester["subject_id"],
-                    valid_from=now,
+                    project["project_code"],
+                    project["name"],
+                    nvt_project_id=nvt_id,
+                    status="ACTIVE",
+                    start_date=effective_on,
+                    currency="KRW",
+                    project_request_code=project["project_request_code"],
+                    purpose_type="D",
+                    origin="APPROVED_APPLICATION",
+                    approval_evidence_ref=f"acceptance:m1:project:{index + 1}",
+                    approval_evidence_hash=HASH_A,
+                    project_owner_subject_id=requester["subject_id"],
+                    project_manager_subject_id=requester["subject_id"],
+                    agent_sync_state="PENDING",
+                    authorization_sync_state="PENDING",
+                    authorization_version=1,
                 )
             )
+            legal.create_project_company_binding(
+                ProjectCompanyBindingInput(
+                    tenant_id,
+                    _id(f"binding-{'a' if index == 0 else 'b'}"),
+                    project["project_id"],
+                    company["company_id"],
+                    effective_on,
+                    HASH_A,
+                )
+            )
+            for role, member_role in (
+                ("requester", "OWNER"),
+                ("business_approver", "MEMBER"),
+                ("accounting_approver", "MEMBER"),
+            ):
+                principal = baseline["principals"][role]
+                memberships.add_membership(
+                    ProjectMembershipInput(
+                        tenant_id,
+                        _id(
+                            f"membership-{'a' if index == 0 else 'b'}-{role}"
+                        ),
+                        project["project_id"],
+                        principal["subject_id"],
+                        member_role,
+                        requester["subject_id"],
+                        valid_from=now,
+                    )
+                )
 
     for key, code, name, position_type, principal in (
         (
@@ -654,59 +660,72 @@ def _seed_eos(engine: Engine, baseline: Mapping[str, Any]) -> dict[str, int]:
     )
     _seed_accounts_and_coa(factory, baseline)
     _seed_fx(factory, baseline)
-    _seed_approval_policies(factory, baseline, now=now)
-    _seed_work_codes(factory, baseline, effective_on=effective_on)
-    _seed_allocation_plan(factory, baseline, now=now)
+    _seed_approval_policies(
+        factory,
+        baseline,
+        now=now,
+        include_project_outcomes=include_project_outcomes,
+    )
+    if include_project_outcomes:
+        _seed_work_codes(factory, baseline, effective_on=effective_on)
+        _seed_allocation_plan(factory, baseline, now=now)
 
     project_agent_ids = []
-    with factory.begin() as session:
-        for project in projects:
-            append_project_entitlement_snapshot(
-                session,
-                tenant_id=tenant_id,
-                project_id=project["project_id"],
-                project_code=project["project_code"],
-                project_status="ACTIVE",
-                source_version=1,
-                members=(
-                    {
-                        "subject_id": requester["subject_id"],
-                        "project_role": "OWNER",
-                    },
-                    {
-                        "subject_id": business_approver["subject_id"],
-                        "project_role": "MEMBER",
-                    },
-                    {
-                        "subject_id": accounting_approver["subject_id"],
-                        "project_role": "MEMBER",
-                    },
-                ),
-                correlation_id=f"m1-acceptance-entitlement-{project['project_code']}",
-                causation_id=f"m1-acceptance-project-{project['project_code']}",
-                occurred_at=now,
-            )
-            append_project_lifecycle_event(
-                session,
-                tenant_id=tenant_id,
-                project_id=project["project_id"],
-                project_code=project["project_code"],
-                previous_state="SUBMITTED",
-                current_state="ACTIVE",
-                project_version=1,
-                profile_policy_ref=PROFILE_POLICY_REF,
-                correlation_id=f"m1-acceptance-lifecycle-{project['project_code']}",
-                causation_id=f"m1-acceptance-project-{project['project_code']}",
-                occurred_at=now,
-            )
-            project_agent_ids.append(_project_agent_id(tenant_id, project["project_id"]))
+    if include_project_outcomes:
+        with factory.begin() as session:
+            for project in projects:
+                append_project_entitlement_snapshot(
+                    session,
+                    tenant_id=tenant_id,
+                    project_id=project["project_id"],
+                    project_code=project["project_code"],
+                    project_status="ACTIVE",
+                    source_version=1,
+                    members=(
+                        {
+                            "subject_id": requester["subject_id"],
+                            "project_role": "OWNER",
+                        },
+                        {
+                            "subject_id": business_approver["subject_id"],
+                            "project_role": "MEMBER",
+                        },
+                        {
+                            "subject_id": accounting_approver["subject_id"],
+                            "project_role": "MEMBER",
+                        },
+                    ),
+                    correlation_id=(
+                        f"m1-acceptance-entitlement-{project['project_code']}"
+                    ),
+                    causation_id=f"m1-acceptance-project-{project['project_code']}",
+                    occurred_at=now,
+                )
+                append_project_lifecycle_event(
+                    session,
+                    tenant_id=tenant_id,
+                    project_id=project["project_id"],
+                    project_code=project["project_code"],
+                    previous_state="SUBMITTED",
+                    current_state="ACTIVE",
+                    project_version=1,
+                    profile_policy_ref=PROFILE_POLICY_REF,
+                    correlation_id=(
+                        f"m1-acceptance-lifecycle-{project['project_code']}"
+                    ),
+                    causation_id=f"m1-acceptance-project-{project['project_code']}",
+                    occurred_at=now,
+                )
+                project_agent_ids.append(
+                    _project_agent_id(tenant_id, project["project_id"])
+                )
     return {
         "legal_entity": 1,
-        "projects": len(projects),
-        "project_memberships": len(projects) * 3,
+        "projects": len(projects) if include_project_outcomes else 0,
+        "project_memberships": len(projects) * 3 if include_project_outcomes else 0,
         "project_agents_expected": len(project_agent_ids),
-        "approval_policies": 2,
-        "allocation_plans": 1,
+        "approval_policies": 2 if include_project_outcomes else 1,
+        "allocation_plans": 1 if include_project_outcomes else 0,
         "post_request_business_mutations": 0,
     }
 
@@ -961,10 +980,16 @@ def _seed_fx(factory: Any, baseline: Mapping[str, Any]) -> None:
 
 
 def _seed_approval_policies(
-    factory: Any, baseline: Mapping[str, Any], *, now: datetime
+    factory: Any,
+    baseline: Mapping[str, Any],
+    *,
+    now: datetime,
+    include_project_outcomes: bool = True,
 ) -> None:
     tenant_id = baseline["tenant"]["tenant_id"]
-    primary_project_id = baseline["projects"][0]["project_id"]
+    primary_project_id = (
+        baseline["projects"][0]["project_id"] if include_project_outcomes else None
+    )
     repository = SqlAlchemyEosApprovalPolicyRepository(factory)
     for key, transaction_type, position_type in (
         (
@@ -978,6 +1003,8 @@ def _seed_approval_policies(
             M1_ACCOUNTING_APPROVAL_POSITION_TYPE,
         ),
     ):
+        if transaction_type == "ACCOUNTING_POSTING" and not include_project_outcomes:
+            continue
         project_id = (
             None if transaction_type == "DOCUMENT_SIGNOFF" else primary_project_id
         )

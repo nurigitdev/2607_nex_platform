@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import inspect
 import json
 import os
 import secrets
@@ -11,7 +12,6 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
@@ -35,18 +35,10 @@ import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_mybee_w80_ca00m9_installed_administration as administration
 from nex_eos import (
-    ApprovalPolicyInput,
-    ApprovalPolicyStageInput,
     BusinessNumberProfileInput,
     EosBusinessNumberService,
-    ProjectMembershipInput,
-    SqlAlchemyEosApprovalPolicyRepository,
-    SqlAlchemyEosProjectMembershipRepository,
 )
 from nex_oa.memberships import SqlAlchemyOaTenantMembershipRegistry
-from nex_eos.project_entitlement_state import (
-    append_authoritative_project_entitlement_snapshot,
-)
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.current_platform_installation import CURRENT_JOURNEY_WORKERS
 from nex_runtime.database import sqlalchemy_database_url
@@ -130,6 +122,12 @@ def _source_admission(root: Path) -> dict[str, Any]:
     )
     if residue:
         raise TenantToJournalJourneyError("M10 identity leaked into product runtime")
+    project_seed_shortcuts = _installed_project_seed_shortcuts()
+    if project_seed_shortcuts:
+        raise TenantToJournalJourneyError(
+            "Installed Project seed shortcut detected: "
+            + ",".join(project_seed_shortcuts)
+        )
     return {
         "schema_version": SCHEMA_VERSION,
         "slice": "W80-CA00M.10",
@@ -145,10 +143,26 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "cross_tenant_denial_required": True,
         "zero_residue_required": True,
         "journey_count": 1,
+        "installed_project_seed_profile": "MASTER_DATA_ONLY",
+        "installed_project_seed_shortcuts": project_seed_shortcuts,
         "scenario_product_residue": residue,
         "secret_included": False,
         "raw_prompt_included": False,
     }
+
+
+def _installed_project_seed_shortcuts() -> list[str]:
+    source = inspect.getsource(_seed_business_master)
+    forbidden = (
+        "include_project_outcomes=True",
+        "create_project(",
+        "add_membership(",
+        "append_project_entitlement_snapshot(",
+        "append_project_lifecycle_event(",
+        "_seed_work_codes(",
+        "_seed_allocation_plan(",
+    )
+    return sorted(marker for marker in forbidden if marker in source)
 
 
 def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
@@ -293,30 +307,26 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             )
 
         master = _seed_business_master(urls["nex-eos"], baseline)
+        if any(
+            int(master[key]) != 0
+            for key in (
+                "projects",
+                "project_memberships",
+                "project_agents_expected",
+                "allocation_plans",
+            )
+        ):
+            raise TenantToJournalJourneyError(
+                "Installed master-data seed created a Project outcome"
+            )
         organization = _run_browser(browser_env, phase="organization")
         _require_pass(organization, "organization")
         approval_authority = _bind_approver_position_authority(
             urls["nex-oa"], tenant_id=tenant_id, users=users
         )
-        initial_synchronization = _wait_for_installed_authority(
-            urls,
-            tenant_id=tenant_id,
-            primary_project_code=str(baseline["projects"][0]["project_code"]),
-            expected_project_count=len(baseline["projects"]),
-            expected_primary_grant_count=3,
-            expected_entitlement_event_count=len(baseline["projects"]),
-        )
-        authority = _extend_project_and_approval_authority(
-            urls["nex-eos"], baseline, second_business
-        )
-        synchronized = _wait_for_installed_authority(
-            urls,
-            tenant_id=tenant_id,
-            primary_project_code=str(baseline["projects"][0]["project_code"]),
-            expected_project_count=len(baseline["projects"]),
-            expected_primary_grant_count=4,
-            expected_entitlement_event_count=len(baseline["projects"]) * 2,
-        )
+        initial_synchronization = None
+        authority = None
+        synchronized = None
 
         try:
             journal = _run_browser(browser_env, phase="journal")
@@ -692,7 +702,13 @@ def _seed_business_master(
         sqlalchemy_database_url(eos_database_url), poolclass=NullPool
     )
     try:
-        seeded = dict(support._seed_eos(engine, baseline))
+        seeded = dict(
+            support._seed_eos(
+                engine,
+                baseline,
+                include_project_outcomes=False,
+            )
+        )
         company = baseline["company"]
         profile = EosBusinessNumberService(
             sessionmaker(engine, expire_on_commit=False)
@@ -794,73 +810,6 @@ def _approval_position_bindings(
         "position_type": "GROUP_LEAD",
     }
     return (*business_bindings, accounting_binding)
-
-
-def _extend_project_and_approval_authority(
-    eos_database_url: str,
-    baseline: Mapping[str, Any],
-    second_business: Mapping[str, str],
-) -> dict[str, Any]:
-    engine = create_engine(
-        sqlalchemy_database_url(eos_database_url), poolclass=NullPool
-    )
-    factory = sessionmaker(engine, expire_on_commit=False)
-    tenant_id = str(baseline["tenant"]["tenant_id"])
-    requester = str(baseline["principals"]["requester"]["subject_id"])
-    try:
-        memberships = SqlAlchemyEosProjectMembershipRepository(factory)
-        for index, project in enumerate(baseline["projects"], start=1):
-            memberships.add_membership(
-                ProjectMembershipInput(
-                    tenant_id=tenant_id,
-                    project_membership_id=str(
-                        uuid5(NAMESPACE_URL, f"{tenant_id}:member:business2:{index}")
-                    ),
-                    project_id=str(project["project_id"]),
-                    subject_id=str(second_business["subject_id"]),
-                    member_role="MEMBER",
-                    created_by_subject_id=requester,
-                    valid_from=datetime(2026, 11, 18, 1, 0, tzinfo=UTC),
-                )
-            )
-        policies = SqlAlchemyEosApprovalPolicyRepository(factory)
-        policy = policies.create_policy(
-            ApprovalPolicyInput(
-                tenant_id=tenant_id,
-                approval_policy_id=str(
-                    uuid5(NAMESPACE_URL, f"{tenant_id}:m10:two-stage-policy")
-                ),
-                policy_key="mybee.w80.ca00m10.two-stage",
-                name="M10 two-stage business approval",
-                approval_domain="BUSINESS_FORMAL",
-                effective_from=datetime(2026, 1, 1, tzinfo=UTC),
-                stages=(
-                    ApprovalPolicyStageInput("TEAM_LEAD"),
-                    ApprovalPolicyStageInput("CEO"),
-                ),
-                minimum_amount=Decimal("14000000.00"),
-                maximum_amount=Decimal("16000000.00"),
-                transaction_type="DOCUMENT_SIGNOFF",
-            )
-        )
-        with factory.begin() as session:
-            for project in baseline["projects"]:
-                append_authoritative_project_entitlement_snapshot(
-                    session,
-                    tenant_id=tenant_id,
-                    project_id=str(project["project_id"]),
-                    correlation_id=f"m10-entitlement-{project['project_code']}",
-                    causation_id=f"m10-project-{project['project_code']}",
-                    occurred_at=datetime(2026, 11, 18, 1, 30, tzinfo=UTC),
-                )
-        return {
-            "project_membership_count": len(baseline["projects"]),
-            "entitlement_snapshot_count": len(baseline["projects"]),
-            "approval_policy_id": policy["approval_policy_id"],
-            "approval_stage_count": len(policy["stages"]),
-        }
-    finally:
-        engine.dispose()
 
 
 def _wait_for_installed_authority(

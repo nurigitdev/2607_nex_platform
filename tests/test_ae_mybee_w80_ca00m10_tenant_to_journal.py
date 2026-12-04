@@ -18,6 +18,8 @@ def test_source_admission_requires_installed_live_dependencies() -> None:
     assert result["status"] == "SOURCE_ADMITTED"
     assert result["slice"] == "W80-CA00M.10"
     assert result["journey_count"] == 1
+    assert result["installed_project_seed_profile"] == "MASTER_DATA_ONLY"
+    assert result["installed_project_seed_shortcuts"] == []
     assert result["actual_test_postgres_required"] is True
     assert result["actual_remote_generation_required"] is True
     assert result["actual_playwright_required"] is True
@@ -112,6 +114,7 @@ def test_journal_scenario_requires_two_stages_and_excludes_allocation() -> None:
 def test_business_number_profile_uses_installed_company_identity() -> None:
     source = inspect.getsource(acceptance._seed_business_master)
 
+    assert "include_project_outcomes=False" in source
     assert 'tenant_code=str(baseline["tenant"]["tenant_id"])' in source
     assert 'entity_code=str(company["company_code"])' in source
     assert 'company.get("business_timezone") or "Asia/Seoul"' in source
@@ -128,9 +131,8 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert "READY_FOR_D04" not in execute_source
     assert "UPDATE ae_runtime_job" not in execute_source
     assert "UPDATE ae_agent_execution" not in execute_source
-    assert "append_authoritative_project_entitlement_snapshot" in inspect.getsource(
-        acceptance._extend_project_and_approval_authority
-    )
+    assert acceptance._installed_project_seed_shortcuts() == []
+    assert not hasattr(acceptance, "_extend_project_and_approval_authority")
     assert "EosBusinessNumberService" in inspect.getsource(
         acceptance._seed_business_master
     )
@@ -143,6 +145,15 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert 'data-ux-region="primary-result"' in playwright_source
     assert 'name: "전표 등록 결과"' in playwright_source
     assert "result_surface_visible: true" in playwright_source
+
+
+def test_shared_acceptance_seed_keeps_legacy_default_but_admits_master_only() -> None:
+    source = inspect.getsource(acceptance.support._seed_eos)
+
+    assert "include_project_outcomes: bool = True" in source
+    assert "if include_project_outcomes:" in source
+    assert '"projects": len(projects) if include_project_outcomes else 0' in source
+    assert '"allocation_plans": 1 if include_project_outcomes else 0' in source
 
 
 def test_database_evidence_combines_business_and_accounting_decision_sors() -> None:

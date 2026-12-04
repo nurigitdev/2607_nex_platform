@@ -323,6 +323,16 @@ queue, or scenario-specific readiness store was added. The evidence index is
 - retain only prerequisite infrastructure and master-data provisioning;
 - add residue guards against reintroduction of the shortcuts.
 
+**As-Built:** Implemented. The installed M10 runner now selects the explicit
+`MASTER_DATA_ONLY` seed profile. ACTIVE Project, membership, entitlement,
+Project Agent, Project work-code, allocation-plan, and Project-scoped
+accounting-policy outcomes are no longer seeded. Source admission rejects
+reintroduced direct Project outcome calls. The shared historical acceptance
+seed keeps its compatible opt-in default, while the installed product journey
+remains fail closed until O.7 creates and approves the Project through product
+APIs. The evidence index is
+[`mybee_phase1_w80_ca00o6_installed_project_seed_retirement.md`](../../slices/mybee_phase1_w80_ca00o6_installed_project_seed_retirement.md).
+
 ### W80-CA00O.7: Approved Project Downstream Journey Rebinding
 
 - bind the existing proposal/spend/evidence/voucher/accounting/Journal journey
