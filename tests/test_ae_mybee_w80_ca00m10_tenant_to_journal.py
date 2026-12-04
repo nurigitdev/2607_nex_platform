@@ -44,6 +44,56 @@ def test_dynamic_baseline_has_distinct_principals_and_canonical_project_codes() 
     assert baseline["transactions"][0]["amount"] == "15000000.00"
 
 
+def test_approved_project_rebinding_is_read_only_and_uses_authoritative_identity(
+    monkeypatch,
+) -> None:
+    baseline, _ = acceptance._dynamic_baseline("T901")
+    row = {
+        "project_id": "44444444-4444-4444-8444-444444444444",
+        "project_code": "T901D260001",
+        "project_request_code": "T901R260001",
+        "name": "Installed Project",
+        "status": "ACTIVE",
+        "project_owner_subject_id": "M10-REQUESTER",
+        "project_manager_subject_id": "M10-BUSINESS-1",
+    }
+
+    class Result:
+        def mappings(self):
+            return self
+
+        def one_or_none(self):
+            return row
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, *_args, **_kwargs):
+            return Result()
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+        def dispose(self):
+            return None
+
+    monkeypatch.setattr(acceptance, "create_engine", lambda *_args, **_kwargs: Engine())
+    rebound = acceptance._rebind_approved_project_identity(
+        baseline,
+        "postgresql://unused",
+        tenant_id="T901",
+        project_request_code="T901R260001",
+        project_code="T901D260001",
+    )
+    assert rebound == row
+    assert baseline["projects"] == [row]
+
+
 def test_business_and_accounting_approvers_bind_to_distinct_positions() -> None:
     baseline, second_business = acceptance._dynamic_baseline("T903")
     users = (
@@ -126,6 +176,7 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
 
     assert "execute_canonical_platform_acceptance" in execute_source
     assert 'phase="journal"' in execute_source
+    assert 'phase="project"' in execute_source
     assert "expectedScenarioCount: 1" in playwright_source
     assert "NEX_MYBEE_W80_CA00G7_BUSINESS_APPROVERS_JSON" in playwright_source
     assert "READY_FOR_D04" not in execute_source

@@ -227,6 +227,28 @@ paths:
           description: Patch, payload hash, or domain invariant is invalid.
         "503":
           description: OA authorization or EOS persistence is unavailable.
+  /internal/v2/project-application-references/legal-entities:
+    get:
+      operationId: PROJECT.COMPANY_REFERENCE.LIST
+      tags: [Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:application:create
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+      responses:
+        "200":
+          description: Active same-Tenant companies available to Project applications.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectApplicationCompanyReferenceList"
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh OA application authority is denied.}
+        "503": {description: OA authorization or EOS persistence is unavailable.}
   /internal/v2/project-applications:
     get:
       operationId: PROJECT.APPLICATION.LIST
@@ -3323,7 +3345,7 @@ components:
     ProjectApplicationDraftCommand:
       type: object
       additionalProperties: false
-      required: [application_id, purpose_type, name, project_owner_subject_id, project_manager_subject_id, currency]
+      required: [application_id, purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
       properties:
         application_id: {type: string, format: uuid}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
@@ -3338,7 +3360,7 @@ components:
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: [string, "null"], format: uuid}
+        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
@@ -3352,7 +3374,7 @@ components:
     ProjectApplicationRevisionCommand:
       type: object
       additionalProperties: false
-      required: [expected_version, purpose_type, name, project_owner_subject_id, project_manager_subject_id, currency]
+      required: [expected_version, purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
       properties:
         expected_version: {type: integer, minimum: 1}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
@@ -3367,7 +3389,7 @@ components:
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: [string, "null"], format: uuid}
+        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
@@ -3428,6 +3450,23 @@ components:
           type: array
           items: {$ref: "#/components/schemas/ProjectApplicationProjection"}
         next_cursor: {type: [string, "null"], pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
+    ProjectApplicationCompanyReferenceList:
+      type: object
+      additionalProperties: false
+      required: [schema_version, items]
+      properties:
+        schema_version: {const: eos_project_application_company_reference_list.v1}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [company_id, company_code, name, functional_currency]
+            properties:
+              company_id: {type: string, format: uuid}
+              company_code: {type: string, minLength: 1, maxLength: 32}
+              name: {type: string, minLength: 1, maxLength: 256}
+              functional_currency: {type: string, pattern: "^[A-Z]{3}$"}
     ExpectedVersionCommand:
       type: object
       additionalProperties: false

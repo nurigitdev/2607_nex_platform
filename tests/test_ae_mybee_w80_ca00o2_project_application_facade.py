@@ -87,6 +87,22 @@ class FakeEos:
                 "items": [item],
                 "next_cursor": None,
             }, 200
+        if method == "GET" and path == (
+            "/internal/v2/project-application-references/legal-entities"
+        ):
+            return {
+                "schema_version": (
+                    "eos_project_application_company_reference_list.v1"
+                ),
+                "items": [
+                    {
+                        "company_id": COMPANY_ID,
+                        "company_code": "VO00",
+                        "name": "VO00 Company",
+                        "functional_currency": "KRW",
+                    }
+                ],
+            }, 200
         if method == "POST" and path == "/internal/v2/project-applications":
             return item, 201
         return item, 200
@@ -137,6 +153,29 @@ def test_facade_lists_and_projects_applicant_owned_items() -> None:
     assert "application_id" not in response.text
     assert "request_hash" not in response.text
     assert "tenant_id" not in response.text
+
+
+def test_facade_lists_active_company_references_without_internal_ids() -> None:
+    client, source = _client()
+    response = client.get(
+        "/api/v1/project-application-references/legal-entities",
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    assert source.calls[0]["path"] == (
+        "/internal/v2/project-application-references/legal-entities"
+    )
+    assert response.json() == {
+        "schema_version": "ae_project_application_company_reference_list.v1",
+        "items": [
+            {
+                "company_id": COMPANY_ID,
+                "company_code": "VO00",
+                "name": "VO00 Company",
+                "functional_currency": "KRW",
+            }
+        ],
+    }
 
 
 def test_facade_projects_only_consistent_active_handoff_readiness() -> None:

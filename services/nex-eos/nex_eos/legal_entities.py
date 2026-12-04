@@ -270,43 +270,10 @@ class SqlAlchemyEosLegalEntityRepository:
     def create_project_company_binding(
         self, value: ProjectCompanyBindingInput
     ) -> dict[str, Any]:
-        record = _binding_record(value)
         try:
             with build_unit_of_work(self._session_factory) as transaction:
-                session = transaction.db
-                existing = (
-                    session.execute(
-                        select(EOS_PROJECT_COMPANY_BINDING_TABLE).where(
-                            EOS_PROJECT_COMPANY_BINDING_TABLE.c.tenant_id
-                            == record["tenant_id"],
-                            EOS_PROJECT_COMPANY_BINDING_TABLE.c.binding_id
-                            == record["binding_id"],
-                        )
-                    )
-                    .mappings()
-                    .one_or_none()
-                )
-                if existing is not None:
-                    if _binding_semantics(existing) == _binding_semantics(record):
-                        return dict(existing)
-                    raise _binding_conflict("binding identity has different semantics")
-
-                self._lock_binding_scope(
-                    session,
-                    tenant_id=record["tenant_id"],
-                    project_id=record["project_id"],
-                )
-                self._require_project_and_company(session, record)
-                if record["state"] == "APPROVED":
-                    overlap = session.execute(
-                        _overlap_statement(record)
-                    ).scalar_one_or_none()
-                    if overlap is not None:
-                        raise _binding_conflict(
-                            "effective period overlaps another binding"
-                        )
-                session.execute(
-                    EOS_PROJECT_COMPANY_BINDING_TABLE.insert().values(**record)
+                return self.create_project_company_binding_in_session(
+                    transaction.db, value
                 )
         except EosLegalEntityError:
             raise
@@ -316,6 +283,41 @@ class SqlAlchemyEosLegalEntityRepository:
             ) from exc
         except SQLAlchemyError as exc:
             raise _persistence_error() from exc
+
+    def create_project_company_binding_in_session(
+        self,
+        session: Session,
+        value: ProjectCompanyBindingInput,
+    ) -> dict[str, Any]:
+        record = _binding_record(value)
+        existing = (
+            session.execute(
+                select(EOS_PROJECT_COMPANY_BINDING_TABLE).where(
+                    EOS_PROJECT_COMPANY_BINDING_TABLE.c.tenant_id
+                    == record["tenant_id"],
+                    EOS_PROJECT_COMPANY_BINDING_TABLE.c.binding_id
+                    == record["binding_id"],
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if existing is not None:
+            if _binding_semantics(existing) == _binding_semantics(record):
+                return dict(existing)
+            raise _binding_conflict("binding identity has different semantics")
+
+        self._lock_binding_scope(
+            session,
+            tenant_id=record["tenant_id"],
+            project_id=record["project_id"],
+        )
+        self._require_project_and_company(session, record)
+        if record["state"] == "APPROVED":
+            overlap = session.execute(_overlap_statement(record)).scalar_one_or_none()
+            if overlap is not None:
+                raise _binding_conflict("effective period overlaps another binding")
+        session.execute(EOS_PROJECT_COMPANY_BINDING_TABLE.insert().values(**record))
         return dict(record)
 
     def get_effective_project_company_binding(

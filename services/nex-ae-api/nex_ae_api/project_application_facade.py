@@ -33,6 +33,9 @@ PROJECT_APPLICATION_LIST_SCHEMA_VERSION = "ae_project_application_list.v1"
 PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
     "ae_project_application_nvt_reference_list.v1"
 )
+PROJECT_APPLICATION_COMPANY_LIST_SCHEMA_VERSION = (
+    "ae_project_application_company_reference_list.v1"
+)
 _APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
 _PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 _MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
@@ -201,6 +204,25 @@ def register_project_application_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.get(
+        "/api/v1/project-application-references/legal-entities",
+        response_model=None,
+    )
+    def list_project_application_company_references(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            "GET",
+            "/internal/v2/project-application-references/legal-entities",
+            company_list_response=True,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
     @app.post("/api/v1/project-applications", response_model=None)
     def create_project_application(
         payload: dict[str, Any],
@@ -334,6 +356,7 @@ def _forward(
     payload: Mapping[str, Any] | None = None,
     list_response: bool = False,
     nvt_list_response: bool = False,
+    company_list_response: bool = False,
     oa_session_client: OaUserSessionClient | None,
     session_mode: str | None,
 ):
@@ -370,6 +393,8 @@ def _forward(
             projected = _project_application_list(body)
         elif nvt_list_response:
             projected = _project_nvt_reference_list(body)
+        elif company_list_response:
+            projected = _project_company_reference_list(body)
         else:
             projected = _project_application(body)
     except ProjectApplicationFacadeError as exc:
@@ -455,6 +480,34 @@ def _project_nvt_reference_list(body: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _project_company_reference_list(body: Mapping[str, Any]) -> dict[str, Any]:
+    if body.get("schema_version") != (
+        "eos_project_application_company_reference_list.v1"
+    ):
+        raise _invalid_response()
+    items = body.get("items")
+    if not isinstance(items, Sequence) or isinstance(items, (str, bytes)):
+        raise _invalid_response()
+    projected: list[dict[str, str]] = []
+    for value in items:
+        if not isinstance(value, Mapping):
+            raise _invalid_response()
+        projected.append(
+            {
+                "company_id": _required_uuid_text(value, "company_id"),
+                "company_code": _required_text(value, "company_code"),
+                "name": _required_text(value, "name"),
+                "functional_currency": _required_text(
+                    value, "functional_currency"
+                ),
+            }
+        )
+    return {
+        "schema_version": PROJECT_APPLICATION_COMPANY_LIST_SCHEMA_VERSION,
+        "items": projected,
+    }
+
+
 def _project_application_item(value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise _invalid_response()
@@ -494,7 +547,7 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "initial_members": [_member(item) for item in members],
         "parent_project_id": _optional_uuid_text(payload, "parent_project_id"),
         "nvt_project_id": _optional_uuid_text(payload, "nvt_project_id"),
-        "company_id": _optional_uuid_text(payload, "company_id"),
+        "company_id": _required_uuid_text(payload, "company_id"),
         "start_date": _optional_text(payload, "start_date"),
         "end_date": _optional_text(payload, "end_date"),
         "currency": _required_text(payload, "currency"),

@@ -20,11 +20,13 @@ from nex_eos import (
     EosProjectApplicationError,
     EosProjectApplicationService,
     EosProjectError,
+    LegalEntityInput,
     NvtProjectInput,
     ProjectApplicationDraft,
     ProjectApplicationMember,
     ProjectInput,
     SqlAlchemyEosProjectApplicationRepository,
+    SqlAlchemyEosLegalEntityRepository,
     SqlAlchemyEosProjectRepository,
     build_eos_database_runtime,
     create_eos_app,
@@ -46,6 +48,7 @@ PROJECT_OWNER = "employee-2001"
 PROJECT_MANAGER = "employee-2002"
 PROJECT_MEMBER = "employee-2003"
 NVT_ID = "b1000000-0000-4000-8000-000000000001"
+COMPANY_ID = "b1000000-0000-4000-8000-000000000002"
 APPLICATION_ID = "b2000000-0000-4000-8000-000000000001"
 PROJECT_ID = "b3000000-0000-4000-8000-000000000001"
 
@@ -88,6 +91,18 @@ def runtime():
     )
     EOS_METADATA.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    SqlAlchemyEosLegalEntityRepository(factory).create_legal_entity(
+        LegalEntityInput(
+            TENANT,
+            COMPANY_ID,
+            "VO00",
+            "VO00 Company",
+            "KRW",
+            "KRW",
+            "Asia/Seoul",
+            date(2026, 1, 1),
+        )
+    )
     projects = SqlAlchemyEosProjectRepository(factory)
     projects.create_nvt_project(
         NvtProjectInput(TENANT, NVT_ID, "NVT-W30", "W30 Portfolio")
@@ -115,6 +130,7 @@ def _draft(
         project_manager_subject_id=PROJECT_MANAGER,
         initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
         nvt_project_id=NVT_ID,
+        company_id=COMPANY_ID,
         currency="KRW",
     )
 
@@ -454,13 +470,13 @@ def test_application_validation_hierarchy_and_corruption_guards(runtime) -> None
             _draft(str(uuid.uuid4())),
             parent_project_id=parent_id,
             nvt_project_id=None,
-            company_id=str(uuid.uuid4()),
+            company_id=COMPANY_ID,
             start_date=date(2026, 1, 1),
             end_date=date(2026, 12, 31),
         )
     )
     assert child["payload"]["start_date"] == "2026-01-01"
-    assert child["payload"]["company_id"] is not None
+    assert child["payload"]["company_id"] == COMPANY_ID
 
     with factory.begin() as session:
         session.execute(
@@ -795,6 +811,7 @@ def test_internal_application_api_signed_trust_and_validation(runtime) -> None:
             {"subject_id": PROJECT_MEMBER, "member_role": "MEMBER"}
         ],
         "nvt_project_id": NVT_ID,
+        "company_id": COMPANY_ID,
         "currency": "KRW",
     }
     assert (
@@ -821,6 +838,22 @@ def test_internal_application_api_signed_trust_and_validation(runtime) -> None:
     assert listed.status_code == 200
     assert listed.json()["items"][0]["project_request_code"] == code
     assert listed.json()["next_cursor"] is None
+    companies = client.get(
+        "/internal/v2/project-application-references/legal-entities",
+        headers=headers,
+    )
+    assert companies.status_code == 200
+    assert companies.json() == {
+        "schema_version": "eos_project_application_company_reference_list.v1",
+        "items": [
+            {
+                "company_id": COMPANY_ID,
+                "company_code": "VO00",
+                "name": "VO00 Company",
+                "functional_currency": "KRW",
+            }
+        ],
+    }
     assert (
         client.get(
             "/internal/v2/project-applications",
@@ -880,6 +913,7 @@ def test_internal_application_api_revision_resolver_and_failure_paths(runtime) -
             "project_owner_subject_id": PROJECT_OWNER,
             "project_manager_subject_id": PROJECT_MANAGER,
             "nvt_project_id": NVT_ID,
+            "company_id": COMPANY_ID,
             "start_date": "2026-01-01",
         },
     )
@@ -893,6 +927,7 @@ def test_internal_application_api_revision_resolver_and_failure_paths(runtime) -
             "purpose_type": "M",
             "name": "API revised",
             "nvt_project_id": NVT_ID,
+            "company_id": COMPANY_ID,
             "end_date": "2026-12-31",
         },
     )
@@ -962,6 +997,7 @@ def test_migration_contract_and_operation_registry() -> None:
         "PROJECT.APPLICATION.SUBMIT",
         "PROJECT.APPLICATION.GET",
         "PROJECT.APPLICATION.LIST",
+        "PROJECT.COMPANY_REFERENCE.LIST",
         "PROJECT.PROJECT.RESOLVE",
     ):
         assert (
@@ -980,6 +1016,7 @@ def test_migration_contract_and_operation_registry() -> None:
         "ProjectApplicationDraftCommand"
     ]
     assert {
+        "company_id",
         "project_owner_subject_id",
         "project_manager_subject_id",
     }.issubset(draft_schema["required"])

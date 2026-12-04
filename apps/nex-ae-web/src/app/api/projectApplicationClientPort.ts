@@ -31,6 +31,7 @@ export interface ProjectApplication {
   readonly initialMembers: readonly ProjectApplicationMember[];
   readonly parentProjectId: string | null;
   readonly nvtProjectId: string | null;
+  readonly companyId: string;
   readonly startDate: string | null;
   readonly endDate: string | null;
   readonly currency: string;
@@ -46,6 +47,13 @@ export interface NvtProjectReference {
   readonly name: string;
 }
 
+export interface ProjectCompanyReference {
+  readonly companyId: string;
+  readonly companyCode: string;
+  readonly name: string;
+  readonly functionalCurrency: string;
+}
+
 export interface ProjectApplicationDraftInput {
   readonly purpose_type: ProjectApplicationPurpose;
   readonly name: string;
@@ -57,6 +65,7 @@ export interface ProjectApplicationDraftInput {
   }[];
   readonly parent_project_id: string | null;
   readonly nvt_project_id: string | null;
+  readonly company_id: string;
   readonly start_date: string | null;
   readonly end_date: string | null;
   readonly currency: string;
@@ -74,6 +83,7 @@ export interface ProjectApplicationClientPort {
   readonly clientMode: "mock" | "fetch";
   readonly list: (state?: ProjectApplicationState) => Promise<readonly ProjectApplication[]>;
   readonly listNvtProjects: () => Promise<readonly NvtProjectReference[]>;
+  readonly listCompanies: () => Promise<readonly ProjectCompanyReference[]>;
   readonly create: (input: ProjectApplicationDraftInput) => Promise<ProjectApplication>;
   readonly revise: (
     projectRequestCode: string,
@@ -115,12 +125,14 @@ export function createProjectApplicationClient({
   fetchImpl,
   applications = [],
   nvtProjects = [],
+  companies = [],
 }: {
   readonly mode: "mock" | "fetch";
   readonly baseUrl?: string;
   readonly fetchImpl?: typeof globalThis.fetch;
   readonly applications?: readonly ProjectApplication[];
   readonly nvtProjects?: readonly NvtProjectReference[];
+  readonly companies?: readonly ProjectCompanyReference[];
 }): ProjectApplicationClientPort {
   if (mode === "mock") {
     let values = applications.map(value => Object.freeze({ ...value }));
@@ -131,6 +143,9 @@ export function createProjectApplicationClient({
       },
       async listNvtProjects() {
         return nvtProjects.map(value => Object.freeze({ ...value }));
+      },
+      async listCompanies() {
+        return companies.map(value => Object.freeze({ ...value }));
       },
       async create(input: ProjectApplicationDraftInput) {
         const value = mockApplication(input, values.length + 1);
@@ -196,6 +211,11 @@ export function createProjectApplicationClient({
       if (payload.schema_version !== "ae_project_application_nvt_reference_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
       return payload.items.map(projectNvtReference);
     },
+    async listCompanies() {
+      const payload = await request("GET", "/api/v1/project-application-references/legal-entities");
+      if (payload.schema_version !== "ae_project_application_company_reference_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
+      return payload.items.map(projectCompanyReference);
+    },
     async create(input: ProjectApplicationDraftInput) {
       return projectApplication(await request("POST", "/api/v1/project-applications", input));
     },
@@ -248,6 +268,7 @@ export function projectApplication(value: unknown): ProjectApplication {
     initialMembers: array(value.initial_members).map(projectMember),
     parentProjectId: nullableUuid(value.parent_project_id),
     nvtProjectId: nullableUuid(value.nvt_project_id),
+    companyId: requiredUuid(value.company_id),
     startDate: nullableDate(value.start_date),
     endDate: nullableDate(value.end_date),
     currency: requiredCurrency(value.currency),
@@ -264,6 +285,16 @@ export function projectNvtReference(value: unknown): NvtProjectReference {
     nvtProjectId: requiredUuid(value.nvt_project_id),
     nvtProjectCode: requiredText(value.nvt_project_code),
     name: requiredText(value.name),
+  });
+}
+
+export function projectCompanyReference(value: unknown): ProjectCompanyReference {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({
+    companyId: requiredUuid(value.company_id),
+    companyCode: requiredText(value.company_code),
+    name: requiredText(value.name),
+    functionalCurrency: requiredCurrency(value.functional_currency),
   });
 }
 
@@ -330,6 +361,7 @@ function projectDraftFields(input: ProjectApplicationDraftInput) {
     initialMembers: Object.freeze(input.initial_members.map(value => Object.freeze({ subjectId: value.subject_id, memberRole: value.member_role }))),
     parentProjectId: input.parent_project_id,
     nvtProjectId: input.nvt_project_id,
+    companyId: input.company_id,
     startDate: input.start_date,
     endDate: input.end_date,
     currency: input.currency,

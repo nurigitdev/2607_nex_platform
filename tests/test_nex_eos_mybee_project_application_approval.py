@@ -20,6 +20,7 @@ from nex_eos import (
     EOS_PROJECT_APP_DECISION_TABLE,
     EOS_PROJECT_APP_REVISION_TABLE,
     EOS_PROJECT_APPLICATION_TABLE,
+    EOS_PROJECT_COMPANY_BINDING_TABLE,
     EOS_PROJECT_MEMBER_TABLE,
     EOS_PROJECT_TABLE,
     ApprovalPolicyInput,
@@ -30,11 +31,13 @@ from nex_eos import (
     EosProjectApplicationApprovalService,
     EosProjectApplicationError,
     EosServiceCaller,
+    LegalEntityInput,
     NvtProjectInput,
     ProjectApplicationDraft,
     ProjectApplicationMember,
     SqlAlchemyEosApprovalPolicyRepository,
     SqlAlchemyEosBusinessTransactionCoordinator,
+    SqlAlchemyEosLegalEntityRepository,
     SqlAlchemyEosProjectApplicationRepository,
     SqlAlchemyEosProjectRepository,
     build_eos_database_runtime,
@@ -61,6 +64,7 @@ PROJECT_MEMBER = "employee-2003"
 TEAM_LEAD = "approver-team-lead"
 CEO = "approver-ceo"
 NVT_ID = "b4000000-0000-4000-8000-000000000001"
+COMPANY_ID = "b4000000-0000-4000-8000-000000000009"
 APPLICATION_ID = "b4000000-0000-4000-8000-000000000002"
 POLICY_ID = "b4000000-0000-4000-8000-000000000003"
 DATABASE_URL = os.getenv("NEX_EOS_TEST_DATABASE_URL", "")
@@ -121,6 +125,18 @@ def runtime():
     )
     EOS_METADATA.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    SqlAlchemyEosLegalEntityRepository(sessions).create_legal_entity(
+        LegalEntityInput(
+            TENANT,
+            COMPANY_ID,
+            "VO00",
+            "VO00 Company",
+            "KRW",
+            "KRW",
+            "Asia/Seoul",
+            NOW.date(),
+        )
+    )
     projects = SqlAlchemyEosProjectRepository(sessions)
     projects.create_nvt_project(
         NvtProjectInput(TENANT, NVT_ID, "NVT-W30", "W30 Portfolio")
@@ -152,6 +168,7 @@ def runtime():
             project_manager_subject_id=PROJECT_MANAGER,
             initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
             nvt_project_id=NVT_ID,
+            company_id=COMPANY_ID,
             currency="KRW",
         ),
         issued_at=NOW,
@@ -442,6 +459,14 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
         assert project["agent_sync_state"] == "PENDING"
         assert project["project_owner_subject_id"] == PROJECT_OWNER
         assert project["project_manager_subject_id"] == PROJECT_MANAGER
+        company_binding = session.execute(
+            select(EOS_PROJECT_COMPANY_BINDING_TABLE)
+        ).mappings().one()
+        assert company_binding["project_id"] == project["project_id"]
+        assert company_binding["company_id"] == COMPANY_ID
+        assert company_binding["approved_proof_hash"] == project[
+            "approval_evidence_hash"
+        ]
         lifecycle = (
             session.execute(
                 select(EOS_OUTBOX_TABLE).where(
@@ -1056,6 +1081,20 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
             database_env="NEX_EOS_TEST_DATABASE_URL",
         )
         projects = SqlAlchemyEosProjectRepository(database.session_factory)
+        SqlAlchemyEosLegalEntityRepository(
+            database.session_factory
+        ).create_legal_entity(
+            LegalEntityInput(
+                TENANT,
+                COMPANY_ID,
+                "VO00",
+                "VO00 Company",
+                "KRW",
+                "KRW",
+                "Asia/Seoul",
+                NOW.date(),
+            )
+        )
         projects.create_nvt_project(
             NvtProjectInput(TENANT, NVT_ID, "NVT-W30-PG", "W30 PG Portfolio")
         )
@@ -1085,6 +1124,7 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
                 project_manager_subject_id=PROJECT_MANAGER,
                 initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
                 nvt_project_id=NVT_ID,
+                company_id=COMPANY_ID,
             ),
             issued_at=NOW,
         )
@@ -1128,6 +1168,14 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
                     select(func.count()).select_from(EOS_PROJECT_MEMBER_TABLE)
                 )
                 == 3
+            )
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(
+                        EOS_PROJECT_COMPANY_BINDING_TABLE
+                    )
+                )
+                == 1
             )
         database.engine.dispose()
     finally:

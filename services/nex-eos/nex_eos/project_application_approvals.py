@@ -35,6 +35,11 @@ from .approval_policies import (
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_formal_wc import WcApprovalWorkItemClient
 from .business_transactions import EOS_METADATA
+from .legal_entities import (
+    EosLegalEntityError,
+    ProjectCompanyBindingInput,
+    SqlAlchemyEosLegalEntityRepository,
+)
 from .project_applications import (
     EOS_PROJECT_APP_REVISION_TABLE,
     EOS_PROJECT_APPLICATION_TABLE,
@@ -192,6 +197,7 @@ class EosProjectApplicationApprovalService:
         self._applications = SqlAlchemyEosProjectApplicationRepository(session_factory)
         self._projects = SqlAlchemyEosProjectRepository(session_factory)
         self._memberships = SqlAlchemyEosProjectMembershipRepository(session_factory)
+        self._legal_entities = SqlAlchemyEosLegalEntityRepository(session_factory)
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def request_approval(
@@ -387,6 +393,7 @@ class EosProjectApplicationApprovalService:
                         applications=self._applications,
                         projects=self._projects,
                         memberships=self._memberships,
+                        legal_entities=self._legal_entities,
                         application=application,
                         approval=approval,
                         admitted=admitted,
@@ -399,7 +406,7 @@ class EosProjectApplicationApprovalService:
             state = self._load_current_state(admitted)
         except EosProjectApplicationApprovalError:
             raise
-        except (EosProjectApplicationError, IntegrityError) as exc:
+        except (EosLegalEntityError, EosProjectApplicationError, IntegrityError) as exc:
             raise _conflict(
                 "Project application approval changed concurrently"
             ) from exc
@@ -634,6 +641,7 @@ def _advance_approval(
     applications: SqlAlchemyEosProjectApplicationRepository,
     projects: SqlAlchemyEosProjectRepository,
     memberships: SqlAlchemyEosProjectMembershipRepository,
+    legal_entities: SqlAlchemyEosLegalEntityRepository,
     application: Mapping[str, Any],
     approval: Mapping[str, Any],
     admitted: Mapping[str, Any],
@@ -740,6 +748,26 @@ def _advance_approval(
             agent_sync_state="PENDING",
             authorization_sync_state="PENDING",
             authorization_version=1,
+        ),
+    )
+    legal_entities.create_project_company_binding_in_session(
+        session,
+        ProjectCompanyBindingInput(
+            tenant_id=application["tenant_id"],
+            binding_id=str(
+                uuid5(
+                    uuid.UUID(str(application["application_id"])),
+                    "company-binding",
+                )
+            ),
+            project_id=project_id,
+            company_id=payload["company_id"],
+            valid_from=(
+                _payload_date("start_date", payload.get("start_date"))
+                or recorded_at.date()
+            ),
+            valid_until=_payload_date("end_date", payload.get("end_date")),
+            approved_proof_hash=evidence_hash,
         ),
     )
     for subject_id, member_role in project_parties:

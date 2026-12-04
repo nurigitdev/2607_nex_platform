@@ -35,8 +35,11 @@ import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_mybee_w80_ca00m9_installed_administration as administration
 from nex_eos import (
+    ApprovalPolicyInput,
+    ApprovalPolicyStageInput,
     BusinessNumberProfileInput,
     EosBusinessNumberService,
+    SqlAlchemyEosApprovalPolicyRepository,
 )
 from nex_oa.memberships import SqlAlchemyOaTenantMembershipRegistry
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
@@ -102,6 +105,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
     required_markers = (
         "tenant-users",
         "organization",
+        '"project"',
+        "NEX_MYBEE_W80_CA00M10_PROJECT_NAME",
         "BUSINESS_APPROVER",
         "ACCOUNTING_APPROVER",
         "expectedScenarioCount: 1",
@@ -199,7 +204,6 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "password": passwords["accounting"],
         },
     )
-    scenario = _journal_scenario(baseline)
     session_id = (
         "mybee-w80-ca00m10-"
         + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -241,7 +245,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         "NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_EMPLOYEE_ID": "M10-ADMIN",
         "NEX_MYBEE_W80_CA00M10_TENANT_ADMIN_PASSWORD": passwords["tenant_admin"],
         "NEX_MYBEE_W80_CA00M10_USERS_JSON": json.dumps(users),
-        "NEX_MYBEE_W80_CA00M10_SCENARIO_JSON": json.dumps([scenario]),
+        "NEX_MYBEE_W80_CA00M10_PROJECT_NAME": str(
+            baseline["projects"][0]["name"]
+        ),
+        "NEX_MYBEE_W80_CA00M10_SCENARIO_JSON": "[]",
         "NEX_MYBEE_M1_GOLDEN_TIMEOUT_MS": "90000",
         "NEX_MYBEE_M1_GOLDEN_SEMANTIC_SUBMIT_TIMEOUT_MS": "180000",
         "NEX_MYBEE_M1_GOLDEN_RESULT_TIMEOUT_MS": "900000",
@@ -324,9 +331,32 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         approval_authority = _bind_approver_position_authority(
             urls["nex-oa"], tenant_id=tenant_id, users=users
         )
-        initial_synchronization = None
-        authority = None
-        synchronized = None
+        project = _run_browser(browser_env, phase="project")
+        _require_pass(project, "project")
+        approved_project = _rebind_approved_project_identity(
+            baseline,
+            urls["nex-eos"],
+            tenant_id=tenant_id,
+            project_request_code=str(project["project_request_code"]),
+            project_code=str(project["project_code"]),
+        )
+        browser_env["NEX_MYBEE_W80_CA00M10_SCENARIO_JSON"] = json.dumps(
+            [_journal_scenario(baseline)]
+        )
+        initial_synchronization = _wait_for_installed_authority(
+            urls,
+            tenant_id=tenant_id,
+            primary_project_code=approved_project["project_code"],
+            expected_project_count=1,
+            expected_primary_grant_count=4,
+            expected_entitlement_event_count=1,
+        )
+        authority = {
+            "source": "APPROVED_PROJECT_APPLICATION",
+            "project_request_code": approved_project["project_request_code"],
+            "project_code": approved_project["project_code"],
+        }
+        synchronized = dict(initial_synchronization)
 
         try:
             journal = _run_browser(browser_env, phase="journal")
@@ -396,6 +426,8 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "platform": platform,
             "tenant_users": tenant_users,
             "organization": organization,
+            "project": project,
+            "approved_project": approved_project,
             "master_data": master,
             "approval_position_authority": approval_authority,
             "authority_extension": authority,
@@ -695,6 +727,49 @@ def _journal_scenario(baseline: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _rebind_approved_project_identity(
+    baseline: dict[str, Any],
+    eos_database_url: str,
+    *,
+    tenant_id: str,
+    project_request_code: str,
+    project_code: str,
+) -> dict[str, Any]:
+    engine = create_engine(
+        sqlalchemy_database_url(eos_database_url), poolclass=NullPool
+    )
+    try:
+        with engine.connect() as connection:
+            row = (
+                connection.execute(
+                    text(
+                        "SELECT project_id::text, project_code, "
+                        "project_request_code, name, status, "
+                        "project_owner_subject_id, project_manager_subject_id "
+                        "FROM eos_project WHERE tenant_id=:tenant "
+                        "AND project_request_code=:request_code "
+                        "AND project_code=:project_code"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "request_code": project_request_code,
+                        "project_code": project_code,
+                    },
+                )
+                .mappings()
+                .one_or_none()
+            )
+    finally:
+        engine.dispose()
+    if row is None or row["status"] != "ACTIVE":
+        raise TenantToJournalJourneyError(
+            "Approved ACTIVE Project identity is unavailable"
+        )
+    project = dict(row)
+    baseline["projects"] = [project]
+    return project
+
+
 def _seed_business_master(
     eos_database_url: str, baseline: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -707,6 +782,28 @@ def _seed_business_master(
                 engine,
                 baseline,
                 include_project_outcomes=False,
+            )
+        )
+        SqlAlchemyEosApprovalPolicyRepository(
+            sessionmaker(engine, expire_on_commit=False)
+        ).create_policy(
+            ApprovalPolicyInput(
+                tenant_id=str(baseline["tenant"]["tenant_id"]),
+                approval_policy_id=str(
+                    uuid5(
+                        NAMESPACE_URL,
+                        f"{baseline['tenant']['tenant_id']}:project-application-policy",
+                    )
+                ),
+                policy_key="mybee.project-application.committee",
+                name="MyBee Project Application Committee",
+                approval_domain="BUSINESS_FORMAL",
+                effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+                transaction_type="PROJECT_APPLICATION",
+                stages=(
+                    ApprovalPolicyStageInput("TEAM_LEAD"),
+                    ApprovalPolicyStageInput("CEO"),
+                ),
             )
         )
         company = baseline["company"]

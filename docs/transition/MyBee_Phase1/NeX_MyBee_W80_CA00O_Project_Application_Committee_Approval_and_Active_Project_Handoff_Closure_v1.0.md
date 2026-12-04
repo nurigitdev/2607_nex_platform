@@ -340,6 +340,17 @@ APIs. The evidence index is
 - prove lineage from request code through registration code to Journal and P&L
   facts without scenario-specific product branching.
 
+**As-Built:** Implemented. The installed runner now creates and submits a real
+Project application, drives sequential committee decisions, waits for the
+ACTIVE registration and downstream readiness projection, reads the resulting
+EOS authority row, and rebinds the existing accounting journey to that exact
+registration Project Code. Project-company selection is tenant-scoped and
+final approval creates the existing ProjectCompanyBinding atomically. No
+Project outcome seed, scenario Project Code, or new persistence structure was
+introduced. Protected multi-service execution remains the O.8 gate. The
+evidence index is
+[`mybee_phase1_w80_ca00o7_approved_project_downstream_journey_rebinding.md`](../../slices/mybee_phase1_w80_ca00o7_approved_project_downstream_journey_rebinding.md).
+
 ### W80-CA00O.8: Protected PostgreSQL, Playwright, and Restart Gate
 
 - run actual EOS, WC, OA, and AE PostgreSQL migration/state smoke;

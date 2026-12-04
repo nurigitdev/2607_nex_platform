@@ -10,6 +10,10 @@ describe("project application client port", () => {
         schema_version: "ae_project_application_nvt_reference_list.v1",
         items: [{ nvt_project_id: NVT_ID, nvt_project_code: "NVT0", name: "NVT" }],
       });
+      if (url.endsWith("/api/v1/project-application-references/legal-entities")) return response({
+        schema_version: "ae_project_application_company_reference_list.v1",
+        items: [{ company_id: COMPANY_ID, company_code: "VO00", name: "VO00 Company", functional_currency: "KRW" }],
+      });
       if (url.endsWith(":request-approval")) return response(APPROVAL_RECEIPT);
       if (init?.method === "POST") return response(APPLICATION, 201);
       return response({ schema_version: "ae_project_application_list.v1", items: [APPLICATION], next_cursor: null });
@@ -18,6 +22,7 @@ describe("project application client port", () => {
 
     expect((await client.list())[0]).toMatchObject({ projectRequestCode: "VO00R260001", name: "Project 신청", applicantSubjectId: "employee-1" });
     expect((await client.listNvtProjects())[0]).toEqual({ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT" });
+    expect((await client.listCompanies())[0]).toEqual({ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" });
     await client.create(INPUT);
     await client.requestApproval("VO00R260001", 2);
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
@@ -64,6 +69,7 @@ describe("project application client port", () => {
 });
 
 const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
+const COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725";
 const INPUT = {
   purpose_type: "D" as const,
   name: "Project 신청",
@@ -72,6 +78,7 @@ const INPUT = {
   initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" as const }],
   parent_project_id: null,
   nvt_project_id: NVT_ID,
+  company_id: COMPANY_ID,
   start_date: "2027-01-01",
   end_date: null,
   currency: "KRW",
@@ -92,7 +99,7 @@ const APPLICATION = {
   initial_members: [{ subject_id: "employee-2", member_role: "OWNER" }, { subject_id: "employee-3", member_role: "MANAGER" }],
   parent_project_id: null,
   nvt_project_id: NVT_ID,
-  company_id: null,
+  company_id: COMPANY_ID,
   start_date: "2027-01-01",
   end_date: null,
   currency: "KRW",

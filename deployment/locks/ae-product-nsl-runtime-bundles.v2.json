@@ -7,17 +7,17 @@
       "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
       "state": "CANDIDATE_DESCRIPTOR_ONLY",
       "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-      "manifest_sha256": "sha256:4c706594472accb0775953efe1a4af800937302c784227a615d9cc1cc0b0be92",
+      "manifest_sha256": "sha256:9143c79b26c9872f4ea938c20a501d0f48f0e0bfaf363bd89d9f7c52b3e1b3ad",
       "pack_id": "MYBEE.D04.ACCOUNTING",
-      "pack_manifest_digest": "sha256:17a6dd0333ea324dc2b079446ada7233f0dab898aacb52f59ea6a8abaadf9f78"
+      "pack_manifest_digest": "sha256:2a9193d457c5bf996036539926001b7a6d70868772a8d59db67686e09d32bc37"
     },
     {
       "bundle_id": "nex-mybee-d12-project-candidate-v1",
       "state": "CANDIDATE_DESCRIPTOR_ONLY",
       "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-      "manifest_sha256": "sha256:3ea0fbebc7579920d09baf66a9c8cb40a44ef3dac07d4631e5a46e496f4d59cd",
+      "manifest_sha256": "sha256:8f45b3e51d5d0057d8bb0322a3dc385fb0866264fb316a78aff34d318526bd89",
       "pack_id": "MYBEE.D12.PROJECT",
-      "pack_manifest_digest": "sha256:b22a6a62c5eaf07c47448692e30ee72c7c74272ecb7a42c8065537afa63e3de6"
+      "pack_manifest_digest": "sha256:96a213371dad414460a8fa3a0fa83ac0b13316bad8bdfb4d57fbbc5ea89d6e7d"
     },
     {
       "bundle_id": "nex-product-nsl-v0.2.1-finance-voucher-draft-v1",
@@ -28,5 +28,5 @@
       "pack_manifest_digest": null
     }
   ],
-  "content_hash": "sha256:50bcf7d2b838ac0b92fce4e71b25e592760d2e6b857cb3bb8dd120a04d1f637d"
+  "content_hash": "sha256:518bfbae09f46c4d76e9e689f8c63d9a5a99135670b4a1c37d1c6e7d3c17b0e5"
 }

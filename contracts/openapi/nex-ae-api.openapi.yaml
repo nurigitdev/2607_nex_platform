@@ -3127,6 +3127,37 @@ paths:
         "401": {description: User session is missing or invalid.}
         "403": {description: NVT Project read authority is denied.}
         "503": {description: EOS or OA is unavailable.}
+  /api/v1/project-application-references/legal-entities:
+    get:
+      operationId: listAeProjectApplicationCompanyReferences
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      responses:
+        "200":
+          description: Active same-Tenant companies projected by stable code and name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema_version, items]
+                properties:
+                  schema_version: {const: ae_project_application_company_reference_list.v1}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [company_id, company_code, name, functional_currency]
+                      properties:
+                        company_id: {type: string, format: uuid}
+                        company_code: {type: string, minLength: 1, maxLength: 32}
+                        name: {type: string, minLength: 1, maxLength: 256}
+                        functional_currency: {type: string, pattern: "^[A-Z]{3}$"}
+        "401": {description: User session is missing or invalid.}
+        "403": {description: Project application authority is denied.}
+        "503": {description: EOS or OA is unavailable.}
   /api/v1/project-applications/{project_request_code}:
     parameters:
       - $ref: "#/components/parameters/ProjectRequestCode"
@@ -3524,7 +3555,7 @@ components:
         initial_members: {type: array, items: {$ref: "#/components/schemas/AeProjectApplicationMember"}}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: [string, "null"], format: uuid}
+        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
@@ -3550,7 +3581,7 @@ components:
     AeProjectApplicationDraftCommand:
       type: object
       additionalProperties: false
-      required: [purpose_type, name, project_owner_subject_id, project_manager_subject_id, currency]
+      required: [purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
       properties:
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
@@ -3562,7 +3593,7 @@ components:
           items: {$ref: "#/components/schemas/AeProjectApplicationMember"}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: [string, "null"], format: uuid}
+        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}

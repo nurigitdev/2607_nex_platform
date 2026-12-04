@@ -47,6 +47,26 @@ def register_project_application_routes(app: FastAPI) -> None:
             ),
         )
 
+    @app.get(
+        "/internal/v2/project-application-references/legal-entities",
+        response_model=None,
+        operation_id="PROJECT.COMPANY_REFERENCE.LIST",
+    )
+    def list_project_application_company_references(
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        return _call(
+            request,
+            authorization,
+            lambda service: service.list_company_references(
+                tenant_id=tenant_id,
+                requester_subject_id=requester_subject_id,
+            ),
+        )
+
     @app.post(
         "/internal/v2/project-applications",
         response_model=None,

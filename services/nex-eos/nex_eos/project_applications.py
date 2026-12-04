@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_transactions import EOS_METADATA
+from .legal_entities import EOS_LEGAL_ENTITY_TABLE
 from .projects import (
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_TABLE,
@@ -49,6 +50,7 @@ PROJECT_APPLICATION_SUBMIT_OPERATION = "PROJECT.APPLICATION.SUBMIT"
 PROJECT_APPLICATION_GET_OPERATION = "PROJECT.APPLICATION.GET"
 PROJECT_APPLICATION_LIST_OPERATION = "PROJECT.APPLICATION.LIST"
 PROJECT_REFERENCE_RESOLVE_OPERATION = "PROJECT.PROJECT.RESOLVE"
+PROJECT_COMPANY_REFERENCE_LIST_OPERATION = "PROJECT.COMPANY_REFERENCE.LIST"
 
 PROJECT_PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 PROJECT_APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
@@ -314,6 +316,33 @@ class SqlAlchemyEosProjectApplicationRepository:
             ) from exc
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
+
+    def list_active_company_references(
+        self, *, tenant_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant_code(tenant_id)
+        statement = (
+            select(
+                EOS_LEGAL_ENTITY_TABLE.c.company_id,
+                EOS_LEGAL_ENTITY_TABLE.c.company_code,
+                EOS_LEGAL_ENTITY_TABLE.c.name,
+                EOS_LEGAL_ENTITY_TABLE.c.functional_currency,
+            )
+            .where(
+                EOS_LEGAL_ENTITY_TABLE.c.tenant_id == tenant,
+                EOS_LEGAL_ENTITY_TABLE.c.status == "ACTIVE",
+            )
+            .order_by(
+                EOS_LEGAL_ENTITY_TABLE.c.company_code,
+                EOS_LEGAL_ENTITY_TABLE.c.company_id,
+            )
+        )
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(statement).mappings().all()
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        return [dict(row) for row in rows]
 
     def revise_draft(
         self,
@@ -804,21 +833,35 @@ class SqlAlchemyEosProjectApplicationRepository:
                 )
             if found != "ACTIVE":
                 raise _conflict("Parent Project must be ACTIVE")
-            return
-        found = session.execute(
-            select(EOS_NVT_PROJECT_TABLE.c.status).where(
-                EOS_NVT_PROJECT_TABLE.c.tenant_id == tenant_id,
-                EOS_NVT_PROJECT_TABLE.c.nvt_project_id == nvt_project_id,
+        else:
+            found = session.execute(
+                select(EOS_NVT_PROJECT_TABLE.c.status).where(
+                    EOS_NVT_PROJECT_TABLE.c.tenant_id == tenant_id,
+                    EOS_NVT_PROJECT_TABLE.c.nvt_project_id == nvt_project_id,
+                )
+            ).scalar_one_or_none()
+            if found is None:
+                raise EosProjectApplicationError(
+                    "EOS_NVT_PROJECT_NOT_FOUND",
+                    "NVTProject was not found in tenant scope",
+                    status_code=404,
+                )
+            if found != "ACTIVE":
+                raise _conflict("NVTProject must be ACTIVE")
+        company = session.execute(
+            select(EOS_LEGAL_ENTITY_TABLE.c.status).where(
+                EOS_LEGAL_ENTITY_TABLE.c.tenant_id == tenant_id,
+                EOS_LEGAL_ENTITY_TABLE.c.company_id == payload["company_id"],
             )
         ).scalar_one_or_none()
-        if found is None:
+        if company is None:
             raise EosProjectApplicationError(
-                "EOS_NVT_PROJECT_NOT_FOUND",
-                "NVTProject was not found in tenant scope",
+                "EOS_PROJECT_COMPANY_NOT_FOUND",
+                "Project company was not found in tenant scope",
                 status_code=404,
             )
-        if found != "ACTIVE":
-            raise _conflict("NVTProject must be ACTIVE")
+        if company != "ACTIVE":
+            raise _conflict("Project company must be ACTIVE")
 
 
 class EosProjectApplicationService:
@@ -930,6 +973,21 @@ class EosProjectApplicationService:
             cursor=cursor,
             limit=limit,
         )
+
+    def list_company_references(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+    ) -> dict[str, Any]:
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        self._authorize(tenant_id, requester, PROJECT_APPLICATION_CREATE_SCOPE)
+        return {
+            "schema_version": "eos_project_application_company_reference_list.v1",
+            "items": self._repository.list_active_company_references(
+                tenant_id=tenant_id
+            ),
+        }
 
     def resolve_project(
         self,
@@ -1076,6 +1134,7 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         manager=manager,
         members=value.initial_members,
     )
+    company_id = _uuid("company_id", value.company_id)
     return {
         "schema_version": "eos_project_application_draft.v2",
         "tenant_id": tenant_id,
@@ -1091,7 +1150,7 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         "name": _text("name", value.name, 256),
         "parent_project_id": parent_project_id,
         "nvt_project_id": nvt_project_id,
-        "company_id": _optional_uuid("company_id", value.company_id),
+        "company_id": company_id,
         "start_date": start_date.isoformat() if start_date else None,
         "end_date": end_date.isoformat() if end_date else None,
         "currency": _currency(value.currency),

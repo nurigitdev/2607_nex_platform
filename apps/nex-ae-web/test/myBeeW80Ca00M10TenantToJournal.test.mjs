@@ -4,10 +4,32 @@ import test from "node:test";
 import {
   accessHistoryIdentityChecks,
   activeLeadershipPosition,
+  admittedApprovedProject,
   effectiveAuthorizationScopes,
   hasActiveLeadershipAssignment,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
+
+test("approved Project admission requires the complete downstream handoff", () => {
+  const approved = {
+    name: "Installed Project",
+    state: "APPROVED",
+    project_request_code: "T901R260001",
+    approved_project_code: "T901D260001",
+    handoff_readiness: { downstream_ready: true }
+  };
+  assert.equal(
+    admittedApprovedProject([approved], "Installed Project")?.approved_project_code,
+    "T901D260001"
+  );
+  assert.equal(
+    admittedApprovedProject([
+      { ...approved, handoff_readiness: { downstream_ready: false } }
+    ], "Installed Project"),
+    null
+  );
+  assert.equal(admittedApprovedProject([approved], "Other Project"), null);
+});
 
 test("post-restart access history checks remain available to the final receipt", () => {
   const checks = accessHistoryIdentityChecks(

@@ -39,6 +39,7 @@ describe("Project application page", () => {
       project_manager_subject_id: "employee-3",
       initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
       nvt_project_id: NVT_ID,
+      company_id: COMPANY_ID,
     }));
   });
 
@@ -85,6 +86,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
     clientMode: "fetch",
     list: async () => [APPLICATION],
     listNvtProjects: async () => [{ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT Platform" }],
+    listCompanies: async () => [{ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" }],
     create,
     revise: async () => APPLICATION,
     submit,
@@ -93,6 +95,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
 }
 
 const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
+const COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725";
 const APPLICATION: ProjectApplication = {
   projectRequestCode: "VO00R260001",
   approvedProjectCode: null,
@@ -108,6 +111,7 @@ const APPLICATION: ProjectApplication = {
   initialMembers: [{ subjectId: "employee-2", memberRole: "OWNER" }, { subjectId: "employee-3", memberRole: "MANAGER" }],
   parentProjectId: null,
   nvtProjectId: NVT_ID,
+  companyId: COMPANY_ID,
   startDate: "2027-01-01",
   endDate: null,
   currency: "KRW",

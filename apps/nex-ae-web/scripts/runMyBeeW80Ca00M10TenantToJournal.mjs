@@ -17,6 +17,7 @@ const PHASES = new Set([
   "platform",
   "tenant-users",
   "organization",
+  "project",
   "journal",
   "post-restart"
 ]);
@@ -101,6 +102,17 @@ export function accessHistoryIdentityChecks(items, expectedAccounts, expectedNam
       typeof item.occurred_at === "string" || typeof item.created_at === "string"
     )
   };
+}
+
+export function admittedApprovedProject(items, projectName) {
+  const values = Array.isArray(items) ? items : [];
+  return values.find(item =>
+    item?.name === projectName &&
+    item?.state === "APPROVED" &&
+    typeof item?.project_request_code === "string" &&
+    typeof item?.approved_project_code === "string" &&
+    item?.handoff_readiness?.downstream_ready === true
+  ) ?? null;
 }
 
 async function authenticatedPage(browser, employeeId, password) {
@@ -442,6 +454,135 @@ async function organizationPhase(browser) {
   }
 }
 
+async function openProjectApplications(page) {
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("link", { name: "Project 신청", exact: true }).click();
+  await page.getByRole("heading", { name: "Project 신청", exact: true }).waitFor();
+}
+
+async function openApprovalInbox(page) {
+  await page.getByRole("button", { name: "전자결재", exact: true }).click();
+  await page.getByRole("link", { name: "승인함", exact: true }).click();
+  await page.getByRole("heading", { name: "승인함", exact: true }).waitFor();
+}
+
+async function approveProjectApplication(browser, user, projectName, screenshotName) {
+  const { context, page } = await authenticatedPage(
+    browser,
+    user.employee_id,
+    user.password
+  );
+  try {
+    await openApprovalInbox(page);
+    const deadline = Date.now() + 180_000;
+    let item = page.getByRole("button").filter({ hasText: projectName }).first();
+    while (Date.now() < deadline && await item.count() === 0) {
+      await page.getByRole("button", { name: "새로고침", exact: true }).click();
+      await page.waitForTimeout(500);
+      item = page.getByRole("button").filter({ hasText: projectName }).first();
+    }
+    if (await item.count() === 0) throw new Error("ProjectApprovalGateUnavailable");
+    await item.click();
+    await page.getByRole("heading", { name: "Project 신청 결재", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "승인", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "이 요청을 승인하시겠습니까?" })
+      .waitFor();
+    await page.getByRole("button", { name: "승인 확정", exact: true }).click();
+    await page.getByRole("heading", { name: "결정이 기록되었습니다" }).waitFor();
+    return await capture(page, screenshotName);
+  } finally {
+    await context.close();
+  }
+}
+
+async function projectPhase(browser) {
+  const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
+  const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
+  const business = users.filter(item => item.authority_profile === "BUSINESS_APPROVER");
+  const accounting = users.find(item => item.authority_profile === "ACCOUNTING_APPROVER");
+  if (!requester || business.length !== 2 || !accounting) {
+    throw new Error("ProjectParticipantSetInvalid");
+  }
+  const projectName = required("NEX_MYBEE_W80_CA00M10_PROJECT_NAME");
+  const screenshots = [];
+  const { context, page } = await authenticatedPage(
+    browser,
+    requester.employee_id,
+    requester.password
+  );
+  let projectRequestCode = null;
+  try {
+    await openProjectApplications(page);
+    await page.getByRole("button", { name: "신청서 작성", exact: true }).click();
+    await page.getByLabel("Project 이름").fill(projectName);
+    await page.getByLabel("Project Owner 계정").fill(requester.subject_id);
+    await page.getByLabel("Project Manager 계정").fill(business[0].subject_id);
+    await page.getByLabel("시작일").fill("2026-11-01");
+    for (const member of [business[1], accounting]) {
+      await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
+      await page.getByLabel("사용자 계정").last().fill(member.subject_id);
+    }
+    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
+    await row.waitFor();
+    projectRequestCode = (await row.locator("td").first().innerText()).trim();
+    if (!/^[A-Z0-9]{4}R[0-9]{6}$/.test(projectRequestCode)) {
+      throw new Error("ProjectRequestCodeInvalid");
+    }
+    screenshots.push(await capture(page, "04-project-application-draft.png"));
+    await row.getByRole("button", { name: "결재 상신", exact: true }).click();
+    await row.getByText("결재 진행", { exact: true }).waitFor();
+    screenshots.push(await capture(page, "05-project-application-submitted.png"));
+  } finally {
+    await context.close();
+  }
+
+  screenshots.push(await approveProjectApplication(
+    browser,
+    business[0],
+    projectName,
+    "06-project-committee-stage-1-approved.png"
+  ));
+  screenshots.push(await approveProjectApplication(
+    browser,
+    business[1],
+    projectName,
+    "07-project-committee-stage-2-approved.png"
+  ));
+
+  const owner = await authenticatedPage(browser, requester.employee_id, requester.password);
+  try {
+    await openProjectApplications(owner.page);
+    const deadline = Date.now() + 180_000;
+    let approved = null;
+    while (Date.now() < deadline && approved === null) {
+      const response = await fetchJson(
+        owner.page,
+        "/ae-api/api/v1/project-applications?state=APPROVED&limit=100"
+      );
+      if (response.status !== 200) throw new Error("ApprovedProjectListUnavailable");
+      approved = admittedApprovedProject(response.body?.items, projectName);
+      if (approved === null) await owner.page.waitForTimeout(500);
+    }
+    if (approved === null) throw new Error("ApprovedProjectReadinessTimeout");
+    await owner.page.getByRole("button", { name: "새로고침", exact: true }).click();
+    await owner.page.getByText(approved.approved_project_code, { exact: true }).waitFor();
+    await owner.page.getByText("사용 가능", { exact: true }).waitFor();
+    screenshots.push(await capture(owner.page, "08-approved-project-ready.png"));
+    return {
+      status: "PASS",
+      project_name: projectName,
+      project_request_code: projectRequestCode,
+      project_code: approved.approved_project_code,
+      downstream_ready: true,
+      screenshots
+    };
+  } finally {
+    await owner.context.close();
+  }
+}
+
 export function singleJourneyChecks(results) {
   const result = results[0] ?? {};
   const finalPair = (result.accounting_documents ?? []).slice(-2);
@@ -591,6 +732,7 @@ export async function run() {
     return phase === "platform" ? await platformPhase(browser)
       : phase === "tenant-users" ? await tenantUsersPhase(browser)
       : phase === "organization" ? await organizationPhase(browser)
+      : phase === "project" ? await projectPhase(browser)
       : await postRestartPhase(browser);
   } finally {
     await browser.close();
