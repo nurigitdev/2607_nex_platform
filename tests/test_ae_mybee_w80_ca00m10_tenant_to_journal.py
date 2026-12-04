@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
+from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/deployment/run_mybee_w80_ca00m10_tenant_to_journal.py"
@@ -56,6 +58,8 @@ def test_approved_project_rebinding_is_read_only_and_uses_authoritative_identity
         "status": "ACTIVE",
         "project_owner_subject_id": "M10-REQUESTER",
         "project_manager_subject_id": "M10-BUSINESS-1",
+        "start_date": date(2026, 11, 1),
+        "approval_evidence_hash": "sha256:" + "a" * 64,
     }
 
     class Result:
@@ -172,6 +176,80 @@ def test_business_number_profile_uses_installed_company_identity() -> None:
     assert 'tenant_code=str(baseline["tenant"]["tenant_id"])' in source
     assert 'entity_code=str(company["company_code"])' in source
     assert 'company.get("business_timezone") or "Asia/Seoul"' in source
+
+
+def test_approved_project_business_readiness_uses_signed_product_api_and_replay(
+    monkeypatch,
+) -> None:
+    calls = []
+    work_set = {"work_set_hash": "sha256:" + "b" * 64}
+
+    class Template:
+        def approval_request(self, **bindings):
+            calls.append(("bindings", bindings))
+            return SimpleNamespace(
+                method="POST",
+                path=f"/internal/v2/projects/{bindings['project_id']}/work-code-sets:approve",
+                operation_id="PROJECT.WORK_CODE_SET.APPROVE",
+                payload={"tenant_id": bindings["tenant_id"]},
+            )
+
+        def admit_work_set(self, value, **_scope):
+            assert value == work_set
+            return value
+
+        def require_business_ready(self, value, **_scope):
+            assert value == {"business_ready": True}
+            return SimpleNamespace(
+                work_set_hash=work_set["work_set_hash"],
+                source_hash="sha256:" + "c" * 64,
+            )
+
+    post_count = 0
+
+    def https_json(_host, path, **kwargs):
+        nonlocal post_count
+        calls.append((path, kwargs))
+        if path.endswith("work-code-sets:approve"):
+            post_count += 1
+            return (201 if post_count == 1 else 200), {"result": {"work_set": work_set}}
+        assert path.endswith("business-readiness?effective_on=2026-11-01")
+        return 200, {"business_ready": True}
+
+    monkeypatch.setattr(acceptance, "load_d12_project_template", Template)
+    monkeypatch.setattr(
+        acceptance,
+        "_project_agent_binding",
+        lambda *_args, **_kwargs: {
+            "agent_id": "PA-001",
+            "profile_policy_hash": "sha256:" + "d" * 64,
+            "last_event_payload_hash": "sha256:" + "e" * 64,
+        },
+    )
+    monkeypatch.setattr(
+        acceptance, "_issue_eos_service_token", lambda **_kwargs: "signed-token"
+    )
+    monkeypatch.setattr(acceptance.installed, "_https_json", https_json)
+
+    result = acceptance._activate_project_business_readiness(
+        runtime_dir=Path("/tmp/runtime"),
+        materials={},
+        ae_database_url="postgresql://unused",
+        tenant_id="T901",
+        approved_project={
+            "project_id": "44444444-4444-4444-8444-444444444444",
+            "project_manager_subject_id": "M10-REQUESTER",
+            "start_date": date(2026, 11, 1),
+            "approval_evidence_hash": "sha256:" + "a" * 64,
+        },
+    )
+
+    assert result["status"] == "PASS"
+    assert result["operation_id"] == "PROJECT.WORK_CODE_SET.APPROVE"
+    assert result["replay_status"] == 200
+    assert result["secret_included"] is False
+    assert post_count == 2
+    assert "signed-token" not in str(result)
 
 
 def test_runtime_composition_uses_public_journey_and_no_transition_injection() -> None:
