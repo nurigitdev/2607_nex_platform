@@ -45,7 +45,17 @@ OA_TENANT_DELEGABLE_READ_SCOPES = frozenset(
         "tenant:operations:observe",
     }
 )
-OA_PRODUCT_DELEGABLE_SCOPES = frozenset(DEFAULT_MEMBERSHIP_SCOPES)
+OA_PROJECT_DELEGABLE_SCOPES = frozenset(
+    {
+        "project:membership:manage",
+        "project:project:admin",
+        "project:work-assignment:manage",
+        "project:work-code:approve",
+    }
+)
+OA_PRODUCT_DELEGABLE_SCOPES = frozenset(DEFAULT_MEMBERSHIP_SCOPES) | (
+    OA_PROJECT_DELEGABLE_SCOPES
+)
 
 
 @dataclass
@@ -277,7 +287,10 @@ class OaTenantAuthorizationAdministrationService:
         }
         allowed = OA_PRODUCT_DELEGABLE_SCOPES | OA_TENANT_DELEGABLE_READ_SCOPES
         allowed = allowed | existing_scopes | actor_scopes
-        if any(_reserved_scope(scope) for scope in requested_scopes):
+        if any(
+            _reserved_scope(scope) and scope not in OA_PRODUCT_DELEGABLE_SCOPES
+            for scope in requested_scopes
+        ):
             raise _forbidden(
                 "Platform, service, and administrative scopes are reserved"
             )

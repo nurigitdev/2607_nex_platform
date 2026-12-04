@@ -361,7 +361,9 @@ async function tenantUsersPhase(browser) {
       }
     );
     if (projectManagerRole.status !== 200 || projectManagerGroup.status !== 200) {
-      throw new Error("ProjectManagerRoleGroupCreateFailed");
+      throw new Error(
+        `ProjectManagerRoleGroupCreateFailed:role=${projectManagerRole.status}:group=${projectManagerGroup.status}`
+      );
     }
     const projectManagerMember = await fetchJson(
       page,

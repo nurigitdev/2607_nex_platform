@@ -138,6 +138,30 @@ def test_role_group_assignment_preview_and_exact_replay() -> None:
     assert events["events"][0]["actor_ref"] == "oa.user:tenant-one:admin-1"
 
 
+def test_tenant_admin_can_delegate_project_manager_capabilities() -> None:
+    service, _, _ = _stack()
+    project_scopes = [
+        "project:membership:manage",
+        "project:project:admin",
+        "project:work-assignment:manage",
+        "project:work-code:approve",
+    ]
+
+    role = service.upsert_role(
+        tenant_id="tenant-one",
+        role_id="project-manager",
+        payload={
+            "command_id": "project-manager-role",
+            "display_name": "Project Manager",
+            "scopes": project_scopes,
+            "expected_revision": 0,
+        },
+        context=_context(),
+    )
+
+    assert role["record"]["scopes"] == project_scopes
+
+
 def test_command_conflict_reserved_authority_and_cross_tenant_fail_closed() -> None:
     service, _, _ = _stack()
     service.upsert_role(
