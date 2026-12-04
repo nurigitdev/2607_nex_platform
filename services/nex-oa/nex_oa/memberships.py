@@ -53,6 +53,7 @@ DEFAULT_EMPLOYEE_PRODUCT_SCOPES = (
     "project:application:create",
     "project:application:read",
     "project:application:submit",
+    "project:nvt_project:read",
     "project:pnl:read",
     "project:project:read",
     "project:work-assignment:perform",
