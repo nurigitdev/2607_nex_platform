@@ -665,6 +665,8 @@ async function projectPhase(browser) {
     await openProjectApplications(owner.page);
     const deadline = Date.now() + 180_000;
     let approved = null;
+    let approvedFetchFailures = 0;
+    let lastApprovedFetchFailure = null;
     while (Date.now() < deadline && approved === null) {
       let response;
       try {
@@ -673,16 +675,24 @@ async function projectPhase(browser) {
           "/ae-api/api/v1/project-applications?state=APPROVED&limit=100"
         );
       } catch (error) {
-        const code = String(error?.message ?? error)
+        lastApprovedFetchFailure = String(error?.message ?? error)
           .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
           .slice(0, 160);
-        throw new Error(`ApprovedProjectFetchFailure:${code}`);
+        approvedFetchFailures += 1;
+        await owner.page.waitForTimeout(500);
+        continue;
       }
       if (response.status !== 200) throw new Error("ApprovedProjectListUnavailable");
       approved = admittedApprovedProject(response.body?.items, projectName);
       if (approved === null) await owner.page.waitForTimeout(500);
     }
-    if (approved === null) throw new Error("ApprovedProjectReadinessTimeout");
+    if (approved === null) {
+      throw new Error(
+        lastApprovedFetchFailure
+          ? `ApprovedProjectFetchFailure:${approvedFetchFailures}:${lastApprovedFetchFailure}`
+          : "ApprovedProjectReadinessTimeout"
+      );
+    }
     await owner.page.getByRole("button", { name: "새로고침", exact: true }).click();
     await owner.page.getByText(approved.approved_project_code, { exact: true }).waitFor();
     await owner.page.getByText("사용 가능", { exact: true }).waitFor();
@@ -693,6 +703,7 @@ async function projectPhase(browser) {
       project_request_code: projectRequestCode,
       project_code: approved.approved_project_code,
       downstream_ready: true,
+      approved_project_fetch_failures: approvedFetchFailures,
       screenshots
     };
   } finally {

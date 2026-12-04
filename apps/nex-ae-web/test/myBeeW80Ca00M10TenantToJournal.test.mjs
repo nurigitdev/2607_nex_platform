@@ -235,5 +235,6 @@ test("Project approval diagnostics remain identity and route bounded", async () 
   assert.match(source, /ProjectApprovalFailure:/);
   assert.match(source, /requestfailed/);
   assert.match(source, /ApprovedProjectFetchFailure:/);
+  assert.match(source, /approvedFetchFailures \+= 1/);
   assert.doesNotMatch(source, /networkFailures\.push\([^)]*postData/s);
 });
