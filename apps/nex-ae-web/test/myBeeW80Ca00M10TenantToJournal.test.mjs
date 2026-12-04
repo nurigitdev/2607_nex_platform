@@ -7,6 +7,7 @@ import {
   admittedApprovedProject,
   effectiveAuthorizationScopes,
   hasActiveLeadershipAssignment,
+  projectCommandAdmission,
   projectReferenceAdmission,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
@@ -30,6 +31,41 @@ test("approved Project admission requires the complete downstream handoff", () =
     null
   );
   assert.equal(admittedApprovedProject([approved], "Other Project"), null);
+});
+
+test("Project command admission preserves submit and approval failure identity", () => {
+  assert.deepEqual(
+    projectCommandAdmission([
+      { command: "submit", status: 200, body: {} },
+      { command: "request-approval", status: 200, body: {} }
+    ]),
+    { submit_status: 200, approval_status: 200 }
+  );
+  assert.throws(
+    () => projectCommandAdmission([
+      {
+        command: "submit",
+        status: 403,
+        body: { error_code: "eos.project_application_submit_denied" }
+      }
+    ]),
+    /ProjectCommandFailed:submit:403:eos.project_application_submit_denied/
+  );
+  assert.throws(
+    () => projectCommandAdmission([
+      { command: "submit", status: 200, body: {} },
+      {
+        command: "request-approval",
+        status: 409,
+        body: { error_code: "eos.project_application_policy_missing" }
+      }
+    ]),
+    /ProjectCommandFailed:request-approval:409:eos.project_application_policy_missing/
+  );
+  assert.throws(
+    () => projectCommandAdmission([{ command: "submit", status: 200, body: {} }]),
+    /ProjectCommandMissing:request-approval/
+  );
 });
 
 test("Project draft admission requires both installed reference sets", () => {

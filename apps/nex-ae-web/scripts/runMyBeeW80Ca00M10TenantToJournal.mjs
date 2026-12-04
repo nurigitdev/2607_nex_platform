@@ -137,6 +137,30 @@ export function projectReferenceAdmission(nvtResponse, companyResponse) {
   return { nvt_count: nvtCount, company_count: companyCount };
 }
 
+export function projectCommandAdmission(records) {
+  const byCommand = new Map(records.map(record => [record.command, record]));
+  const submit = byCommand.get("submit");
+  if (!submit) throw new Error("ProjectCommandMissing:submit");
+  if (submit.status < 200 || submit.status >= 300) {
+    throw new Error(
+      `ProjectCommandFailed:submit:${submit.status}:${commandErrorCode(submit.body)}`
+    );
+  }
+  const approval = byCommand.get("request-approval");
+  if (!approval) throw new Error("ProjectCommandMissing:request-approval");
+  if (approval.status < 200 || approval.status >= 300) {
+    throw new Error(
+      `ProjectCommandFailed:request-approval:${approval.status}:${commandErrorCode(approval.body)}`
+    );
+  }
+  return { submit_status: submit.status, approval_status: approval.status };
+}
+
+function commandErrorCode(body) {
+  const code = typeof body?.error_code === "string" ? body.error_code.trim() : "unknown";
+  return code.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96) || "unknown";
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -564,7 +588,36 @@ async function projectPhase(browser) {
       throw new Error("ProjectRequestCodeInvalid");
     }
     screenshots.push(await capture(page, "04-project-application-draft.png"));
+    const commandResponses = new Map();
+    const observeCommand = response => {
+      const url = response.url();
+      const command = url.endsWith(":request-approval")
+        ? "request-approval"
+        : url.endsWith(":submit") ? "submit" : null;
+      if (command && response.request().method() === "POST") {
+        commandResponses.set(command, response);
+      }
+    };
+    page.on("response", observeCommand);
     await row.getByRole("button", { name: "결재 상신", exact: true }).click();
+    const commandDeadline = Date.now() + 30_000;
+    while (
+      Date.now() < commandDeadline &&
+      !commandResponses.has("request-approval") &&
+      !(commandResponses.has("submit") && !commandResponses.get("submit").ok())
+    ) {
+      await page.waitForTimeout(100);
+    }
+    page.off("response", observeCommand);
+    const commandRecords = [];
+    for (const [command, response] of commandResponses) {
+      commandRecords.push({
+        command,
+        status: response.status(),
+        body: await response.json().catch(() => ({}))
+      });
+    }
+    projectCommandAdmission(commandRecords);
     await row.getByText("결재 진행", { exact: true }).waitFor();
     screenshots.push(await capture(page, "05-project-application-submitted.png"));
   } finally {
