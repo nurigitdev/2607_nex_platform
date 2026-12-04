@@ -21,6 +21,32 @@ from .project_applications import (
 
 
 def register_project_application_routes(app: FastAPI) -> None:
+    @app.get(
+        "/internal/v2/project-applications",
+        response_model=None,
+        operation_id="PROJECT.APPLICATION.LIST",
+    )
+    def list_project_applications(
+        request: Request,
+        state: str | None = None,
+        cursor: str | None = None,
+        limit: int = 50,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        return _call(
+            request,
+            authorization,
+            lambda service: service.list_applications(
+                tenant_id=tenant_id,
+                requester_subject_id=requester_subject_id,
+                state=state,
+                cursor=cursor,
+                limit=limit,
+            ),
+        )
+
     @app.post(
         "/internal/v2/project-applications",
         response_model=None,

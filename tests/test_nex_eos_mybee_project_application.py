@@ -33,6 +33,7 @@ from nex_runtime import issue_mock_service_token, psycopg_database_url
 from psycopg import sql
 from run_migrations import run_service_migrations
 from sqlalchemy import create_engine, delete, make_url, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -201,6 +202,105 @@ def test_application_code_revision_submission_and_exact_replay(runtime) -> None:
             .all()
         )
     assert revisions == [1, 2]
+
+
+def test_application_list_is_applicant_scoped_filtered_and_cursor_paginated(
+    runtime,
+) -> None:
+    _engine, _factory, _projects, applications, _authorization, service = runtime
+    first = applications.create_draft(
+        _draft(name="First owned Project"),
+        issued_at=datetime(2026, 6, 1, tzinfo=UTC),
+    )
+    second = applications.create_draft(
+        _draft(str(uuid.uuid4()), name="Second owned Project"),
+        issued_at=datetime(2026, 6, 1, tzinfo=UTC),
+    )
+    applications.create_draft(
+        replace(
+            _draft(str(uuid.uuid4()), name="Other applicant Project"),
+            applicant_subject_id="employee-9000",
+        ),
+        issued_at=datetime(2026, 6, 1, tzinfo=UTC),
+    )
+    applications.submit(
+        tenant_id=TENANT,
+        project_request_code=first["project_request_code"],
+        expected_version=1,
+        actor_subject_id=APPLICANT,
+    )
+
+    page = service.list_applications(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+        limit=1,
+    )
+    assert page["schema_version"] == "eos_project_application_list.v1"
+    assert [item["project_request_code"] for item in page["items"]] == [
+        second["project_request_code"]
+    ]
+    assert page["next_cursor"] == second["project_request_code"]
+
+    next_page = service.list_applications(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+        cursor=page["next_cursor"],
+        limit=1,
+    )
+    assert [item["project_request_code"] for item in next_page["items"]] == [
+        first["project_request_code"]
+    ]
+    assert next_page["next_cursor"] is None
+    empty_page = service.list_applications(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+        cursor=first["project_request_code"],
+    )
+    assert empty_page == {
+        "schema_version": "eos_project_application_list.v1",
+        "items": [],
+        "next_cursor": None,
+    }
+    submitted = service.list_applications(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+        state="submitted",
+    )
+    assert [item["project_request_code"] for item in submitted["items"]] == [
+        first["project_request_code"]
+    ]
+    with pytest.raises(EosProjectApplicationError, match="state must be"):
+        service.list_applications(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            state="UNKNOWN",
+        )
+    with pytest.raises(EosProjectApplicationError, match="limit must be"):
+        service.list_applications(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            limit=101,
+        )
+    with pytest.raises(EosProjectApplicationError, match="invalid syntax"):
+        service.list_applications(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            cursor="bad-cursor",
+        )
+
+    class UnavailableSessionFactory:
+        def __call__(self):
+            raise SQLAlchemyError("database unavailable")
+
+    unavailable_repository = SqlAlchemyEosProjectApplicationRepository(
+        UnavailableSessionFactory()
+    )
+    with pytest.raises(EosProjectApplicationError) as unavailable:
+        unavailable_repository.list_by_applicant(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+    assert unavailable.value.error_code == "EOS_PROJECT_APPLICATION_PERSISTENCE_FAILED"
 
 
 def test_code_kinds_year_boundaries_exhaustion_and_validation(runtime) -> None:
@@ -713,6 +813,22 @@ def test_internal_application_api_signed_trust_and_validation(runtime) -> None:
     )
     assert created.status_code == 201
     code = created.json()["project_request_code"]
+    listed = client.get(
+        "/internal/v2/project-applications",
+        params={"state": "DRAFT", "limit": 1},
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["project_request_code"] == code
+    assert listed.json()["next_cursor"] is None
+    assert (
+        client.get(
+            "/internal/v2/project-applications",
+            params={"cursor": "not-a-request-code"},
+            headers=headers,
+        ).status_code
+        == 422
+    )
     assert (
         client.get(
             f"/internal/v2/project-applications/{code}", headers=headers
@@ -845,12 +961,29 @@ def test_migration_contract_and_operation_registry() -> None:
         "PROJECT.APPLICATION.REVISE",
         "PROJECT.APPLICATION.SUBMIT",
         "PROJECT.APPLICATION.GET",
+        "PROJECT.APPLICATION.LIST",
         "PROJECT.PROJECT.RESOLVE",
     ):
         assert (
             DEFAULT_OPERATION_REGISTRY.resolve(operation).canonical_operation
             == operation
         )
+
+    import yaml
+
+    contract = yaml.safe_load(
+        Path("contracts/openapi/nex-eos.openapi.yaml").read_text(encoding="utf-8")
+    )
+    application_path = contract["paths"]["/internal/v2/project-applications"]
+    assert application_path["get"]["operationId"] == "PROJECT.APPLICATION.LIST"
+    draft_schema = contract["components"]["schemas"][
+        "ProjectApplicationDraftCommand"
+    ]
+    assert {
+        "project_owner_subject_id",
+        "project_manager_subject_id",
+    }.issubset(draft_schema["required"])
+    assert "initial_members" in draft_schema["properties"]
 
 
 @pytest.mark.skipif(

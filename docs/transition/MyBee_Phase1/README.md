@@ -49,6 +49,7 @@ MyBee office-work AX Service Phase-1 program.
 42. `NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`
 43. `NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`
 44. `NeX_MyBee_W80_CA00N_Organizational_Approval_Ladder_and_Canonical_Voucher_Review_Presentation_Boundary_v1.0.md`
+45. `NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -284,6 +285,18 @@ control from observation, and defines MO/CX/service Tenant-safe projections and
 role-aware AE Web administration. Platform or Tenant administration does not
 imply access to protected business content. The canonical document is
 [`NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`](NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md).
+
+W80-CA00O closes the installed Project-creation gap exposed after W80-CA00N.6C.
+It reuses the W30/W40 EOS Project application, WC committee approval, OA
+Project-Code entitlement, and AE Project Agent synchronization structures; it
+does not add a second workflow. It first aligns the missing owner/PM/member
+OpenAPI fields and adds an owner-scoped application-list contract, then adds the
+AE facade, Project application UI, typed committee review, and explicit
+handoff-readiness projection. The protected installed journey must remove the
+ACTIVE Project, membership, entitlement, and PA seed shortcuts and use the
+newly approved Project Code for the existing proposal-to-Journal path. The
+canonical document is
+[`NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`](NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the

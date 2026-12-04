@@ -228,6 +228,38 @@ paths:
         "503":
           description: OA authorization or EOS persistence is unavailable.
   /internal/v2/project-applications:
+    get:
+      operationId: PROJECT.APPLICATION.LIST
+      tags: [Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:application:read
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+        - name: state
+          in: query
+          schema: {type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED]}
+        - name: cursor
+          in: query
+          description: Exclusive Project request-code cursor from the previous page.
+          schema: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        "200":
+          description: Stable request-code-descending applicant-owned application page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectApplicationList"
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh OA read authority is denied.}
+        "422": {description: "State, cursor, or limit is invalid."}
+        "503": {description: OA authorization or EOS persistence is unavailable.}
     post:
       operationId: PROJECT.APPLICATION.CREATE
       tags: [Project]
@@ -3291,11 +3323,19 @@ components:
     ProjectApplicationDraftCommand:
       type: object
       additionalProperties: false
-      required: [application_id, purpose_type, name, currency]
+      required: [application_id, purpose_type, name, project_owner_subject_id, project_manager_subject_id, currency]
       properties:
         application_id: {type: string, format: uuid}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
+        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
+        project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
+        initial_members:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          default: []
+          items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
         company_id: {type: [string, "null"], format: uuid}
@@ -3312,11 +3352,19 @@ components:
     ProjectApplicationRevisionCommand:
       type: object
       additionalProperties: false
-      required: [expected_version, purpose_type, name, currency]
+      required: [expected_version, purpose_type, name, project_owner_subject_id, project_manager_subject_id, currency]
       properties:
         expected_version: {type: integer, minimum: 1}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
+        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
+        project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
+        initial_members:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          default: []
+          items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
         company_id: {type: [string, "null"], format: uuid}
@@ -3330,6 +3378,40 @@ components:
         - required: [nvt_project_id]
           properties:
             parent_project_id: {type: "null"}
+    ProjectApplicationMemberCommand:
+      type: object
+      additionalProperties: false
+      required: [subject_id, member_role]
+      properties:
+        subject_id: {type: string, minLength: 1, maxLength: 128}
+        member_role: {type: string, enum: [OWNER, MANAGER, MEMBER, VIEWER]}
+    ProjectApplicationProjection:
+      type: object
+      required: [tenant_id, application_id, project_request_code, purpose_type, state, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, request_hash, payload]
+      properties:
+        tenant_id: {type: string, pattern: "^[A-Z0-9]{4}$"}
+        application_id: {type: string, format: uuid}
+        project_request_code: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
+        purpose_type: {type: string, enum: [D, M, S, O, I, G]}
+        state: {type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED]}
+        applicant_subject_id: {type: string}
+        project_owner_subject_id: {type: string}
+        project_manager_subject_id: {type: string}
+        current_revision: {type: integer, minimum: 1}
+        approved_project_code: {type: [string, "null"]}
+        version: {type: integer, minimum: 1}
+        request_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        payload: {type: object}
+    ProjectApplicationList:
+      type: object
+      additionalProperties: false
+      required: [schema_version, items, next_cursor]
+      properties:
+        schema_version: {const: eos_project_application_list.v1}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/ProjectApplicationProjection"}
+        next_cursor: {type: [string, "null"], pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
     ExpectedVersionCommand:
       type: object
       additionalProperties: false

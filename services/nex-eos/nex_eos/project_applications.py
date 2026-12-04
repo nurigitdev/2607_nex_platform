@@ -47,6 +47,7 @@ PROJECT_APPLICATION_CREATE_OPERATION = "PROJECT.APPLICATION.CREATE"
 PROJECT_APPLICATION_REVISE_OPERATION = "PROJECT.APPLICATION.REVISE"
 PROJECT_APPLICATION_SUBMIT_OPERATION = "PROJECT.APPLICATION.SUBMIT"
 PROJECT_APPLICATION_GET_OPERATION = "PROJECT.APPLICATION.GET"
+PROJECT_APPLICATION_LIST_OPERATION = "PROJECT.APPLICATION.LIST"
 PROJECT_REFERENCE_RESOLVE_OPERATION = "PROJECT.PROJECT.RESOLVE"
 
 PROJECT_PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
@@ -466,6 +467,58 @@ class SqlAlchemyEosProjectApplicationRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def list_by_applicant(
+        self,
+        *,
+        tenant_id: str,
+        applicant_subject_id: str,
+        state: str | None = None,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        tenant_id = _tenant_code(tenant_id)
+        applicant = _scoped_id("applicant_subject_id", applicant_subject_id)
+        normalized_state = _optional_application_state(state)
+        normalized_cursor = _request_code(cursor) if cursor is not None else None
+        normalized_limit = _bounded_limit(limit)
+        try:
+            with self._session_factory() as session:
+                statement = select(EOS_PROJECT_APPLICATION_TABLE).where(
+                    EOS_PROJECT_APPLICATION_TABLE.c.tenant_id == tenant_id,
+                    EOS_PROJECT_APPLICATION_TABLE.c.applicant_subject_id == applicant,
+                )
+                if normalized_state is not None:
+                    statement = statement.where(
+                        EOS_PROJECT_APPLICATION_TABLE.c.state == normalized_state
+                    )
+                if normalized_cursor is not None:
+                    statement = statement.where(
+                        EOS_PROJECT_APPLICATION_TABLE.c.project_request_code
+                        < normalized_cursor
+                    )
+                rows = (
+                    session.execute(
+                        statement.order_by(
+                            EOS_PROJECT_APPLICATION_TABLE.c.project_request_code.desc()
+                        ).limit(normalized_limit + 1)
+                    )
+                    .mappings()
+                    .all()
+                )
+                has_more = len(rows) > normalized_limit
+                admitted = rows[:normalized_limit]
+                return {
+                    "schema_version": "eos_project_application_list.v1",
+                    "items": [self._projection(session, row) for row in admitted],
+                    "next_cursor": (
+                        admitted[-1]["project_request_code"] if has_more else None
+                    ),
+                }
+        except EosProjectApplicationError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
     def allocate_registration_code(
         self,
         *,
@@ -865,6 +918,25 @@ class EosProjectApplicationService:
             )
         return found
 
+    def list_applications(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+        state: str | None = None,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        self._authorize(tenant_id, requester, PROJECT_APPLICATION_READ_SCOPE)
+        return self._repository.list_by_applicant(
+            tenant_id=tenant_id,
+            applicant_subject_id=requester,
+            state=state,
+            cursor=cursor,
+            limit=limit,
+        )
+
     def resolve_project(
         self,
         *,
@@ -1139,6 +1211,17 @@ def _purpose_type(value: object) -> str:
     return normalized
 
 
+def _optional_application_state(value: object) -> str | None:
+    if value is None:
+        return None
+    normalized = str(value).strip().upper()
+    if normalized not in PROJECT_APPLICATION_STATES:
+        raise _invalid(
+            f"state must be one of {sorted(PROJECT_APPLICATION_STATES)}"
+        )
+    return normalized
+
+
 def _uuid(field_name: str, value: object) -> str:
     try:
         return str(uuid.UUID(str(value)))
@@ -1182,6 +1265,12 @@ def _optional_date(field_name: str, value: object) -> date | None:
 def _positive_int(field_name: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise _invalid(f"{field_name} must be a positive integer")
+    return value
+
+
+def _bounded_limit(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 100:
+        raise _invalid("limit must be an integer between 1 and 100")
     return value
 
 
