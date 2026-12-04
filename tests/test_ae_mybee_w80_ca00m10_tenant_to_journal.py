@@ -333,6 +333,10 @@ def test_runtime_composition_uses_public_journey_and_no_transition_injection() -
     assert 'data-ux-region="primary-result"' in playwright_source
     assert 'name: "전표 등록 결과"' in playwright_source
     assert "result_surface_visible: true" in playwright_source
+    assert '"installed-project-manager-capability"' in playwright_source
+    assert 'scopes: ["project:work-code:approve"]' in playwright_source
+    assert "project_manager_capability_bound" in playwright_source
+    assert "project_manager_capability_isolated" in playwright_source
 
 
 def test_shared_acceptance_seed_keeps_legacy_default_but_admits_master_only() -> None:

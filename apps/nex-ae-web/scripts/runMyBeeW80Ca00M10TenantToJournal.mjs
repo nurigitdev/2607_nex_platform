@@ -268,6 +268,12 @@ async function tenantUsersPhase(browser) {
 
     const roleId = "installed-tenant-auditor";
     const groupId = "installed-approval-participants";
+    const projectManager = users.find(
+      item => item.authority_profile === "BUSINESS_APPROVER"
+    );
+    if (!projectManager) throw new Error("ProjectManagerPrincipalMissing");
+    const projectManagerRoleId = "installed-project-manager-capability";
+    const projectManagerGroupId = "installed-project-managers";
     const role = await fetchJson(
       page,
       `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/roles/${roleId}`,
@@ -327,6 +333,67 @@ async function tenantUsersPhase(browser) {
     );
     if (groupRole.status !== 200) throw new Error("TenantGroupRoleFailed");
 
+    const projectManagerRole = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/roles/${projectManagerRoleId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          display_name: "Installed Project Manager Capability",
+          status: "ACTIVE",
+          scopes: ["project:work-code:approve"],
+          metadata: {}
+        })
+      }
+    );
+    const projectManagerGroup = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${projectManagerGroupId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          display_name: "Installed Project Managers",
+          status: "ACTIVE",
+          metadata: {}
+        })
+      }
+    );
+    if (projectManagerRole.status !== 200 || projectManagerGroup.status !== 200) {
+      throw new Error("ProjectManagerRoleGroupCreateFailed");
+    }
+    const projectManagerMember = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${projectManagerGroupId}/members/${encodeURIComponent(projectManager.subject_id)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          status: "ACTIVE",
+          expected_revision: 0
+        })
+      }
+    );
+    const projectManagerGroupRole = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${projectManagerGroupId}/roles/${projectManagerRoleId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          command_id: crypto.randomUUID(),
+          status: "ACTIVE",
+          expected_revision: 0
+        })
+      }
+    );
+    if (
+      projectManagerMember.status !== 200 ||
+      projectManagerGroupRole.status !== 200
+    ) {
+      throw new Error("ProjectManagerCapabilityBindingFailed");
+    }
+
     const authority = {};
     for (const user of users) {
       const response = await fetchJson(
@@ -350,7 +417,11 @@ async function tenantUsersPhase(browser) {
       requester_cannot_decide: !requesterScopes.includes("approval:decide"),
       business_can_decide: business.length === 2 && businessScopes.every(scopes => scopes.includes("approval:decide")),
       business_cannot_post: businessScopes.every(scopes => !scopes.includes("finance:journal:approve")),
-      accounting_can_post: accountingScopes.includes("finance:journal:approve")
+      accounting_can_post: accountingScopes.includes("finance:journal:approve"),
+      project_manager_capability_bound: businessScopes[0]?.includes("project:work-code:approve") === true,
+      project_manager_capability_isolated: businessScopes.slice(1).every(
+        scopes => !scopes.includes("project:work-code:approve")
+      ) && !accountingScopes.includes("project:work-code:approve")
     };
     if (!Object.values(sod).every(Boolean)) throw new Error("TenantSoDAdmissionFailed");
     await page.getByRole("tab", { name: "Role과 Group" }).click();
@@ -375,6 +446,9 @@ async function tenantUsersPhase(browser) {
       role_status: role.status,
       group_status: group.status,
       group_role_status: groupRole.status,
+      project_manager_role_status: projectManagerRole.status,
+      project_manager_group_status: projectManagerGroup.status,
+      project_manager_group_role_status: projectManagerGroupRole.status,
       sod,
       cross_tenant_status: crossTenant.status,
       screenshots: [screenshot]
