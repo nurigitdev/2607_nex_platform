@@ -141,7 +141,11 @@ export async function runModernWorkspaceExecutionPlaywrightSmoke({
         desktop.progress.includes("처리 재개") &&
         desktop.progress.includes("완료"),
       typed_voucher_result_rendered:
-        desktop.body.includes("V-UXM-S14-001") && desktop.body.includes("KRW 12,500"),
+        desktop.body.includes("V-UXM-S14-001") &&
+        desktop.body.includes("통화\nKRW") &&
+        desktop.body.includes("1\t차변\tTRAVEL\t12,500\t-") &&
+        desktop.body.includes("2\t대변\tCASH\t-\t12,500") &&
+        desktop.body.includes("합계\t12,500\t12,500"),
       internal_operation_hidden: !desktop.body.includes("operation-private-s14"),
       no_browser_credential_leak: noCredentialLeak,
       desktop_has_no_horizontal_overflow: !desktop.overflow,
