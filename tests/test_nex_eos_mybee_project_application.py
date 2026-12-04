@@ -1051,6 +1051,20 @@ def test_actual_postgres_migration_concurrent_codes_and_zero_residue() -> None:
             environ={"NEX_EOS_TEST_DATABASE_URL": scoped_url},
             database_env="NEX_EOS_TEST_DATABASE_URL",
         )
+        SqlAlchemyEosLegalEntityRepository(
+            db.session_factory
+        ).create_legal_entity(
+            LegalEntityInput(
+                TENANT,
+                COMPANY_ID,
+                "VO00",
+                "VO00 Company",
+                "KRW",
+                "KRW",
+                "Asia/Seoul",
+                date(2026, 1, 1),
+            )
+        )
         projects = SqlAlchemyEosProjectRepository(db.session_factory)
         projects.create_nvt_project(
             NvtProjectInput(TENANT, NVT_ID, "NVT-W30-PG", "W30 PG Portfolio")
