@@ -359,6 +359,33 @@ describe("Approval Inbox React surface", () => {
     expect(view.container.textContent).not.toContain("FINANCE.POST");
   });
 
+  it("shows a Project application name and request code without exposing raw JSON", async () => {
+    const base = mockClient();
+    const listApprovalGates = vi.fn(async () => {
+      const inbox = await base.listApprovalGates({ limit: 50 });
+      return {
+        ...inbox,
+        gates: inbox.gates.map((gate, index) => index === 0
+          ? {
+              ...gate,
+              title: "Project 신청 결재",
+              summary: JSON.stringify({
+                purpose: "PROJECT_APPLICATION",
+                name: "신규 개발 Project",
+                project_request_code: "VO00R260001",
+                approval_hash: "must-not-render",
+              }),
+            }
+          : gate),
+      };
+    });
+    const view = renderPage({ ...base, listApprovalGates });
+
+    expect(await screen.findByText("신규 개발 Project · 신청코드 VO00R260001")).toBeInTheDocument();
+    expect(view.container.textContent).not.toContain("approval_hash");
+    expect(view.container.textContent).not.toContain("must-not-render");
+  });
+
   it("shows a bounded diagnostic when the accounting join is unavailable", async () => {
     const base = mockClient();
     const getApprovalProjection = vi.fn(async (gateId: string) => ({

@@ -437,6 +437,8 @@ function formatBusinessDate(value: string | null | undefined) {
 function userFacingSummary(value: string, domain: ApprovalGate["approval_domain"]) {
   const normalized = value.trim();
   if (normalized.startsWith("{") || normalized.startsWith("[")) {
+    const projectApplication = projectApplicationInboxSummary(normalized);
+    if (projectApplication) return projectApplication;
     return {
       NSL_WRITE: "보호된 업무 실행 요청입니다.",
       AGENT_FORMAL: "Agent 공식 작업 요청입니다.",
@@ -445,4 +447,27 @@ function userFacingSummary(value: string, domain: ApprovalGate["approval_domain"
   }
   const maximum = domain === "BUSINESS_FORMAL" ? 16_002 : 500;
   return normalized.length <= maximum ? normalized : "승인 요청의 상세 내용을 확인해 주세요.";
+}
+
+function projectApplicationInboxSummary(value: string): string | null {
+  try {
+    const item = JSON.parse(value) as unknown;
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const fields = item as Record<string, unknown>;
+    if (fields.purpose !== "PROJECT_APPLICATION") return null;
+    const name = boundedDisplayText(fields.name, 200);
+    const requestCode = boundedDisplayText(fields.project_request_code, 32);
+    if (!name || !requestCode || !/^[A-Z0-9]{4}R[0-9]{6}$/.test(requestCode)) return null;
+    return `${name} · 신청코드 ${requestCode}`;
+  } catch {
+    return null;
+  }
+}
+
+function boundedDisplayText(value: unknown, maximum: number): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  return normalized && normalized.length <= maximum && !/[\u0000-\u001f\u007f]/.test(normalized)
+    ? normalized
+    : null;
 }
