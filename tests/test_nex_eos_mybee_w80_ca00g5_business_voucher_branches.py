@@ -75,7 +75,9 @@ def test_input_projection_helpers_cover_optional_and_provider_neutral_branches()
     assert lines[1].description is None
 
 
-def _service(*, candidate=None, envelope=None, project=None, account=None):
+def _service(
+    *, candidate=None, envelope=None, project=None, account=None, spend_executions=None
+):
     return drafts.EosBusinessVoucherDraftService(
         coordinator=SimpleNamespace(),
         candidates=SimpleNamespace(get=lambda **_kwargs: candidate),
@@ -92,8 +94,38 @@ def _service(*, candidate=None, envelope=None, project=None, account=None):
             get_effective_account_by_code=lambda **_kwargs: account,
             get_account=lambda **_kwargs: account,
         ),
+        spend_executions=spend_executions,
         clock=lambda: datetime(2026, 11, 26, tzinfo=UTC),
     )
+
+
+def test_spend_evidence_recomputes_canonical_lineage_from_repository_rows() -> None:
+    execution_id = "00000000-0000-4000-8000-000000000091"
+    evidence = {
+        "evidence_id": "00000000-0000-4000-8000-000000000092",
+        "evidence_hash": "sha256:" + "b" * 64,
+        "display_name": "receipt.pdf",
+        "media_type": "application/pdf",
+        "size_bytes": 123,
+        "content_sha256": "c" * 64,
+        "object_ref": "objref:ae:voucher:receipt",
+    }
+    evidence_set_hash = drafts.spend_evidence_set_hash(execution_id, (evidence,))
+    service = _service(
+        spend_executions=SimpleNamespace(
+            get=lambda **_kwargs: {"evidence": [evidence]}
+        )
+    )
+
+    projected = service._spend_evidence(
+        {
+            "tenant_id": "VO00",
+            "spend_execution_id": execution_id,
+            "evidence_set_hash": evidence_set_hash,
+        }
+    )
+
+    assert projected == [evidence]
 
 
 def test_owner_envelope_project_and_account_boundaries_fail_closed() -> None:

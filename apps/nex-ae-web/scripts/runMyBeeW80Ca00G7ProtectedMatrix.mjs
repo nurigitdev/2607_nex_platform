@@ -1135,7 +1135,9 @@ async function proposalItems(page) {
 async function voucherItems(page) {
   const response = await browserJson(page, "/ae-api/api/v1/business-voucher-drafts");
   if (response.status !== 200 || !Array.isArray(response.payload?.items)) {
-    throw new Error("VoucherListUnavailable");
+    throw new Error(
+      `VoucherListUnavailable: status=${response.status} payload=${JSON.stringify(response.payload)}`
+    );
   }
   return response.payload.items;
 }

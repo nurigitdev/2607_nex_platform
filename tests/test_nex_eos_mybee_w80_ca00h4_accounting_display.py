@@ -12,6 +12,7 @@ from nex_eos.accounting_display import (
     EosAccountingDisplayService,
 )
 from nex_eos.accounting_display_api import register_accounting_display_routes
+from nex_eos.voucher_candidates import spend_evidence_set_hash
 from nex_runtime import DEFAULT_SERVICE_SCOPE, issue_mock_service_token
 
 TENANT = "tenant-ca00h4"
@@ -25,7 +26,16 @@ CREDIT_ID = "84000000-0000-4000-8000-000000000047"
 CANDIDATE_HASH = "sha256:" + "a" * 64
 SPEND_EXECUTION_ID = "84000000-0000-4000-8000-000000000048"
 EVIDENCE_ID = "84000000-0000-4000-8000-000000000049"
-EVIDENCE_SET_HASH = "sha256:" + "b" * 64
+EVIDENCE = {
+    "evidence_id": EVIDENCE_ID,
+    "object_ref": "objref:ae:voucher:tax-invoice",
+    "display_name": "tax-invoice.pdf",
+    "media_type": "application/pdf",
+    "size_bytes": 2048,
+    "content_sha256": "c" * 64,
+    "evidence_hash": "sha256:" + "d" * 64,
+}
+EVIDENCE_SET_HASH = spend_evidence_set_hash(SPEND_EXECUTION_ID, (EVIDENCE,))
 
 
 class Cases:
@@ -107,18 +117,7 @@ class SpendExecutions:
     def __init__(self, value=None):
         self.value = value or {
             "execution_id": SPEND_EXECUTION_ID,
-            "evidence_set_hash": EVIDENCE_SET_HASH,
-            "evidence": [
-                {
-                    "evidence_id": EVIDENCE_ID,
-                    "object_ref": "objref:ae:voucher:tax-invoice",
-                    "display_name": "tax-invoice.pdf",
-                    "media_type": "application/pdf",
-                    "size_bytes": 2048,
-                    "content_sha256": "c" * 64,
-                    "evidence_hash": "sha256:" + "d" * 64,
-                }
-            ],
+            "evidence": [EVIDENCE],
         }
 
     def get(self, **_kwargs):
@@ -215,16 +214,13 @@ def test_projection_fails_closed_when_spend_evidence_lineage_drifts() -> None:
     candidate = {
         **Candidates().value,
         "spend_execution_id": SPEND_EXECUTION_ID,
-        "evidence_set_hash": EVIDENCE_SET_HASH,
+        "evidence_set_hash": "sha256:" + "f" * 64,
     }
-    drifted = SpendExecutions(
-        {**SpendExecutions().value, "evidence_set_hash": "sha256:" + "f" * 64}
-    )
 
     with pytest.raises(EosAccountingDisplayError, match="evidence lineage differs"):
         _service(
             candidates=Candidates(candidate),
-            spend_executions=drifted,
+            spend_executions=SpendExecutions(),
         ).project_case(tenant_id=TENANT, case_id=CASE_ID)
 
 

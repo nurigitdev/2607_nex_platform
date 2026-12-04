@@ -40,6 +40,7 @@ from .voucher_candidates import (
     SqlAlchemyEosVoucherCandidateRepository,
     VoucherCandidateLineInput,
     VoucherCandidateRevisionInput,
+    spend_evidence_set_hash,
 )
 from .voucher_commands import EosServiceCaller
 
@@ -650,15 +651,18 @@ class EosBusinessVoucherDraftService:
         )
         if execution is None:
             raise _conflict("VoucherCandidate SpendExecution was not found.")
-        if execution.get("evidence_set_hash") != candidate.get("evidence_set_hash"):
-            raise _conflict(
-                "VoucherCandidate evidence lineage differs from SpendExecution."
-            )
         evidence = execution.get("evidence")
         if not isinstance(evidence, list):
             raise _conflict("SpendExecution evidence projection is invalid.")
         if not all(isinstance(item, Mapping) for item in evidence):
             raise _conflict("SpendExecution evidence projection is invalid.")
+        if (
+            spend_evidence_set_hash(str(execution_id), evidence)
+            != candidate.get("evidence_set_hash")
+        ):
+            raise _conflict(
+                "VoucherCandidate evidence lineage differs from SpendExecution."
+            )
         return [dict(item) for item in evidence]
 
     def _project_revision(
