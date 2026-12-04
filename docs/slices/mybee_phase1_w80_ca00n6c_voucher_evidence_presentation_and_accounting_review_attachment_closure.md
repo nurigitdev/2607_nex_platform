@@ -1,6 +1,6 @@
 # W80-CA00N.6C: Voucher Evidence Presentation and Accounting Review Attachment Closure
 
-**Status:** IMPLEMENTED, PROTECTED LIVE ACCEPTANCE PENDING
+**Status:** CLOSED
 
 **Date:** 2026-12-04
 
@@ -35,6 +35,12 @@ received a voucher-shaped document without the evidence needed for review.
    to be visible with open and download actions in both review surfaces. Both
    BUSINESS_FORMAL and NSL_WRITE accounting-document receipts retain the
    observed evidence filename.
+7. Exact-head live acceptance exposed and closed a repository-shape mismatch:
+   `SpendExecution` does not persist an `evidence_set_hash` column. EOS now
+   recomputes that canonical hash from the immutable evidence rows with the
+   existing `spend_evidence_set_hash()` helper before comparing it with the
+   VoucherCandidate binding. Both owner and accounting projections use the
+   same fail-closed calculation.
 
 ## Security And Compatibility
 
@@ -61,16 +67,30 @@ received a voucher-shaped document without the evidence needed for review.
   branch 94.40%; product statement 96.94%, product branch 94.67%.
 - EOS Slice Gate: 2,751 passed, 78 protected skips; statement 96.57%,
   branch 94.40%.
+- Corrective EOS/AE evidence-lineage regression: 96 passed; runner diagnostic
+  regression: 10 passed; Ruff: passed.
 - TypeScript typecheck and production build: passed. The existing AE Web
   tiered wrapper cannot create a coverage JSON because its service profile has
   no coverage target; React correctness is covered by the focused and full
   Vitest runs without reusing a stale coverage artifact.
-- Actual PostgreSQL, Docker Compose, remote generation, and authenticated
-  Playwright installed journey: pending.
+- Exact-head canonical OCI release set: 9/9 images, 12 background process
+  checks, non-root and complete-release-set admission passed.
+- Actual PostgreSQL, Docker Compose, Qwen3.8 remote generation, and
+  authenticated Playwright installed journey: passed.
+- Journey result: `JOURNAL_SUCCESS` / `SUCCEEDED`; one VoucherCandidate, two
+  balanced accounting documents, and the same `receipt-tenant-journal.pdf`
+  evidence were observed at BUSINESS_FORMAL and NSL_WRITE review boundaries.
+- Protected evidence reads returned HTTP 200, `application/pdf`, and the
+  expected PDF signature from the authenticated browser context.
+- Screen evidence: 15 captures in total, including 10 transaction-stage
+  captures; replay/restart, cross-Tenant denial, and zero-residue checks passed.
 
 ## Evidence
 
 - `reports/quality/w80-ca00n6c-ae-slice-gate.json`
 - `reports/quality/w80-ca00n6c-eos-slice-gate.json`
-- `reports/deployment/mybee-w80-ca00n6c-voucher-evidence-live.json`
-- `reports/mybee/w80-ca00n6c-voucher-evidence-live/`
+- `reports/deployment/canonical-platform-oci-image-build.json`
+- `reports/deployment/canonical-platform-ae-runtime-image.json`
+- `reports/deployment/mybee-w80-ca00n6c-voucher-evidence-live-final-r2.json`
+- `reports/deployment/mybee-w80-ca00m10-browser-evidence.json`
+- `reports/mybee/w80-ca00n6c-voucher-evidence-live-final-r2/`
