@@ -839,8 +839,10 @@ def _activate_project_business_readiness(
         body=request.payload,
     )
     if status not in {200, 201} or not isinstance(response.get("result"), Mapping):
+        error_code = str(response.get("error_code") or "INVALID_RESPONSE")
         raise TenantToJournalJourneyError(
-            "Approved Project D12 WorkCodeSet activation failed"
+            "Approved Project D12 WorkCodeSet activation failed "
+            f"(status={status}, error_code={error_code})"
         )
     work_set = template.admit_work_set(
         response["result"].get("work_set"),
@@ -857,7 +859,11 @@ def _activate_project_business_readiness(
     )
     replay_result = replay.get("result")
     if replay_status != 200 or not isinstance(replay_result, Mapping):
-        raise TenantToJournalJourneyError("D12 WorkCodeSet replay did not converge")
+        error_code = str(replay.get("error_code") or "INVALID_RESPONSE")
+        raise TenantToJournalJourneyError(
+            "D12 WorkCodeSet replay did not converge "
+            f"(status={replay_status}, error_code={error_code})"
+        )
     replay_set = template.admit_work_set(
         replay_result.get("work_set"),
         tenant_id=tenant_id,
@@ -878,8 +884,10 @@ def _activate_project_business_readiness(
         },
     )
     if readiness_status != 200:
+        error_code = str(readiness_payload.get("error_code") or "INVALID_RESPONSE")
         raise TenantToJournalJourneyError(
-            "Approved Project business readiness lookup failed"
+            "Approved Project business readiness lookup failed "
+            f"(status={readiness_status}, error_code={error_code})"
         )
     readiness = template.require_business_ready(
         readiness_payload,

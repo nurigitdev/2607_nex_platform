@@ -6,6 +6,8 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/deployment/run_mybee_w80_ca00m10_tenant_to_journal.py"
 SPEC = importlib.util.spec_from_file_location("w80_ca00m10_tenant_to_journal", SCRIPT)
@@ -250,6 +252,59 @@ def test_approved_project_business_readiness_uses_signed_product_api_and_replay(
     assert result["secret_included"] is False
     assert post_count == 2
     assert "signed-token" not in str(result)
+
+
+def test_approved_project_business_readiness_reports_typed_activation_failure(
+    monkeypatch,
+) -> None:
+    class Template:
+        def approval_request(self, **bindings):
+            return SimpleNamespace(
+                method="POST",
+                path=f"/internal/v2/projects/{bindings['project_id']}/work-code-sets:approve",
+                operation_id="PROJECT.WORK_CODE_SET.APPROVE",
+                payload={"tenant_id": bindings["tenant_id"]},
+            )
+
+    monkeypatch.setattr(acceptance, "load_d12_project_template", Template)
+    monkeypatch.setattr(
+        acceptance,
+        "_project_agent_binding",
+        lambda *_args, **_kwargs: {
+            "agent_id": "PA-001",
+            "profile_policy_hash": "sha256:" + "d" * 64,
+            "last_event_payload_hash": "sha256:" + "e" * 64,
+        },
+    )
+    monkeypatch.setattr(
+        acceptance, "_issue_eos_service_token", lambda **_kwargs: "signed-token"
+    )
+    monkeypatch.setattr(
+        acceptance.installed,
+        "_https_json",
+        lambda *_args, **_kwargs: (
+            403,
+            {"error_code": "EOS_PROJECT_WORK_CODE_AUTHORIZATION_DENIED"},
+        ),
+    )
+
+    with pytest.raises(acceptance.TenantToJournalJourneyError) as denied:
+        acceptance._activate_project_business_readiness(
+            runtime_dir=Path("/tmp/runtime"),
+            materials={},
+            ae_database_url="postgresql://unused",
+            tenant_id="T901",
+            approved_project={
+                "project_id": "44444444-4444-4444-8444-444444444444",
+                "project_manager_subject_id": "M10-REQUESTER",
+                "start_date": date(2026, 11, 1),
+                "approval_evidence_hash": "sha256:" + "a" * 64,
+            },
+        )
+
+    assert "status=403" in str(denied.value)
+    assert "EOS_PROJECT_WORK_CODE_AUTHORIZATION_DENIED" in str(denied.value)
+    assert "signed-token" not in str(denied.value)
 
 
 def test_runtime_composition_uses_public_journey_and_no_transition_injection() -> None:
