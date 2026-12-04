@@ -784,9 +784,10 @@ def _seed_business_master(
                 include_project_outcomes=False,
             )
         )
-        SqlAlchemyEosApprovalPolicyRepository(
+        policies = SqlAlchemyEosApprovalPolicyRepository(
             sessionmaker(engine, expire_on_commit=False)
-        ).create_policy(
+        )
+        policies.create_policy(
             ApprovalPolicyInput(
                 tenant_id=str(baseline["tenant"]["tenant_id"]),
                 approval_policy_id=str(
@@ -803,6 +804,27 @@ def _seed_business_master(
                 stages=(
                     ApprovalPolicyStageInput("TEAM_LEAD"),
                     ApprovalPolicyStageInput("CEO"),
+                ),
+            )
+        )
+        policies.create_policy(
+            ApprovalPolicyInput(
+                tenant_id=str(baseline["tenant"]["tenant_id"]),
+                approval_policy_id=str(
+                    uuid5(
+                        NAMESPACE_URL,
+                        f"{baseline['tenant']['tenant_id']}:accounting-posting-policy",
+                    )
+                ),
+                policy_key="mybee.accounting-posting.default",
+                name="MyBee Accounting Posting Approval",
+                approval_domain="BUSINESS_FORMAL",
+                effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+                transaction_type="ACCOUNTING_POSTING",
+                stages=(
+                    ApprovalPolicyStageInput(
+                        support.M1_ACCOUNTING_APPROVAL_POSITION_TYPE
+                    ),
                 ),
             )
         )
