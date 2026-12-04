@@ -4,7 +4,7 @@ import json
 import os
 import uuid
 from copy import deepcopy
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -45,6 +45,7 @@ from nex_eos import (
     is_project_application_approval_delivery,
 )
 from nex_eos.authorization import AuthorizationSubjectDenied
+from nex_eos import project_application_approvals, project_applications
 from nex_eos.project_application_approvals import _project_parties
 from nex_eos.project_applications import _project_handoff_readiness
 from nex_runtime import issue_mock_service_token, psycopg_database_url
@@ -52,6 +53,7 @@ from psycopg import sql
 from run_migrations import run_service_migrations
 from sqlalchemy import create_engine, delete, func, select, update
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -269,6 +271,187 @@ def _party_payload() -> dict:
             {"subject_id": PROJECT_MEMBER, "member_role": "MEMBER"},
         ],
     }
+
+
+def test_project_application_helpers_reject_malformed_boundaries() -> None:
+    invalid_member_sets = ([], ("not-a-member",))
+    for members in invalid_member_sets:
+        with pytest.raises(EosProjectApplicationError):
+            project_applications._normalized_initial_members(
+                owner=PROJECT_OWNER,
+                manager=PROJECT_MANAGER,
+                members=members,
+            )
+
+    with pytest.raises(EosProjectApplicationError, match="generated Project code"):
+        project_applications._format_code(
+            tenant_code="BAD!",
+            code_kind="REQUEST",
+            purpose_type="D",
+            code_year=26,
+            serial=1,
+        )
+    with pytest.raises(EosProjectApplicationError, match="positive integer"):
+        project_applications._positive_int("version", True)
+
+    assert project_applications._wire({"effective_on": date(2026, 12, 5)}) == {
+        "effective_on": "2026-12-05"
+    }
+    assert project_applications._not_found().status_code == 404
+
+
+def test_project_application_service_fails_closed_on_missing_and_bad_parties() -> None:
+    repository = MagicMock()
+    repository.get_by_request_code.return_value = None
+    authorization = MagicMock()
+    authorization.effective_authorization.return_value = {
+        "active": True,
+        "tenant_id": TENANT,
+        "subject_id": APPLICANT,
+        "scopes": [
+            "project:application:submit",
+            "project:application:read",
+        ],
+    }
+    service = project_applications.EosProjectApplicationService(
+        repository,
+        authorization,
+        MagicMock(),
+    )
+
+    with pytest.raises(EosProjectApplicationError, match="not found"):
+        service.submit(
+            tenant_id=TENANT,
+            project_request_code="VO00R260001",
+            expected_version=1,
+            requester_subject_id=APPLICANT,
+        )
+    with pytest.raises(EosProjectApplicationError, match="not found"):
+        service.get_application(
+            tenant_id=TENANT,
+            project_request_code="VO00R260001",
+            requester_subject_id=APPLICANT,
+        )
+
+    with pytest.raises(EosProjectApplicationError, match="parties are malformed"):
+        service._require_active_project_parties(TENANT, {"initial_members": "bad"})
+    with pytest.raises(EosProjectApplicationError, match="parties are malformed"):
+        service._require_active_project_parties(TENANT, {"initial_members": [None]})
+
+    authorization.effective_authorization.return_value = {
+        "active": False,
+        "tenant_id": TENANT,
+        "subject_id": PROJECT_OWNER,
+    }
+    with pytest.raises(EosProjectApplicationError, match="inactive"):
+        service._require_active_project_parties(
+            TENANT,
+            {"initial_members": [{"subject_id": PROJECT_OWNER}]},
+        )
+
+
+def test_project_application_repository_maps_persistence_failures() -> None:
+    unavailable_factory = MagicMock()
+    unavailable_factory.side_effect = SQLAlchemyError("offline")
+    unavailable_factory.begin.side_effect = SQLAlchemyError("offline")
+    repository = SqlAlchemyEosProjectApplicationRepository(unavailable_factory)
+    draft = ProjectApplicationDraft(
+        tenant_id=TENANT,
+        application_id=APPLICATION_ID,
+        purpose_type="D",
+        applicant_subject_id=APPLICANT,
+        name="Persistence Failure Boundary",
+        project_owner_subject_id=PROJECT_OWNER,
+        project_manager_subject_id=PROJECT_MANAGER,
+        initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
+        nvt_project_id=NVT_ID,
+        company_id=COMPANY_ID,
+        currency="KRW",
+    )
+    unavailable_calls = (
+        lambda: repository.create_draft(draft, issued_at=NOW),
+        lambda: repository.revise_draft(
+            draft,
+            expected_version=1,
+            actor_subject_id=APPLICANT,
+        ),
+        lambda: repository.submit(
+            tenant_id=TENANT,
+            project_request_code="VO00R260001",
+            expected_version=1,
+            actor_subject_id=APPLICANT,
+        ),
+        lambda: repository.get_by_request_code(
+            tenant_id=TENANT,
+            project_request_code="VO00R260001",
+        ),
+        lambda: repository.list_active_company_references(tenant_id=TENANT),
+        lambda: repository.allocate_registration_code(
+            tenant_id=TENANT,
+            purpose_type="D",
+            issued_at=NOW,
+        ),
+    )
+    for call in unavailable_calls:
+        with pytest.raises(EosProjectApplicationError) as error:
+            call()
+        assert error.value.status_code == 503
+        assert error.value.retryable is True
+
+    integrity_factory = MagicMock()
+    integrity_factory.begin.side_effect = IntegrityError(
+        "conflict", {}, RuntimeError("duplicate")
+    )
+    conflicting = SqlAlchemyEosProjectApplicationRepository(integrity_factory)
+    with pytest.raises(EosProjectApplicationError) as created:
+        conflicting.create_draft(draft, issued_at=NOW)
+    assert created.value.status_code == 409
+    with pytest.raises(EosProjectApplicationError) as revised:
+        conflicting.revise_draft(
+            draft,
+            expected_version=1,
+            actor_subject_id=APPLICANT,
+        )
+    assert revised.value.status_code == 409
+
+
+def test_project_approval_helpers_reject_non_publishable_and_invalid_authority() -> (
+    None
+):
+    with pytest.raises(
+        EosProjectApplicationApprovalError, match="no publishable stage"
+    ):
+        project_application_approvals.project_application_approval_work_item(
+            {
+                "application": {},
+                "approval": {"state": "APPROVED", "active_stage_order": None},
+            }
+        )
+
+    with pytest.raises(EosProjectApplicationApprovalError, match="Active OA"):
+        project_application_approvals._require_approver_authorization(
+            {"active": False},
+            tenant_id=TENANT,
+            decided_by=TEAM_LEAD,
+            target_role="TEAM_LEAD",
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="identity"):
+        project_application_approvals._require_approver_authorization(
+            {
+                "active": True,
+                "tenant_id": "OTHER",
+                "subject_id": TEAM_LEAD,
+            },
+            tenant_id=TENANT,
+            decided_by=TEAM_LEAD,
+            target_role="TEAM_LEAD",
+        )
+
+
+@pytest.mark.parametrize("value", (1, "not-a-date"))
+def test_project_approval_payload_date_fails_closed(value) -> None:
+    with pytest.raises(EosProjectApplicationApprovalError, match="start_date"):
+        project_application_approvals._payload_date("start_date", value)
 
 
 @pytest.mark.parametrize(
