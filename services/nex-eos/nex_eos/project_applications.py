@@ -52,9 +52,7 @@ PROJECT_REFERENCE_RESOLVE_OPERATION = "PROJECT.PROJECT.RESOLVE"
 
 PROJECT_PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 PROJECT_APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
-PROJECT_APPLICATION_MEMBER_ROLES = frozenset(
-    {"OWNER", "MANAGER", "MEMBER", "VIEWER"}
-)
+PROJECT_APPLICATION_MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
 PROJECT_CODE_KINDS = frozenset({"REQUEST", "REGISTRATION"})
 PROJECT_SERIAL_MIN = 1
 PROJECT_SERIAL_MAX = 9999
@@ -282,12 +280,8 @@ class SqlAlchemyEosProjectApplicationRepository:
                     "purpose_type": payload["purpose_type"],
                     "state": "DRAFT",
                     "applicant_subject_id": payload["applicant_subject_id"],
-                    "project_owner_subject_id": payload[
-                        "project_owner_subject_id"
-                    ],
-                    "project_manager_subject_id": payload[
-                        "project_manager_subject_id"
-                    ],
+                    "project_owner_subject_id": payload["project_owner_subject_id"],
+                    "project_manager_subject_id": payload["project_manager_subject_id"],
                     "current_revision": 1,
                     "approved_project_id": None,
                     "approved_project_code": None,
@@ -310,6 +304,7 @@ class SqlAlchemyEosProjectApplicationRepository:
                     **_wire(record),
                     "request_hash": request_hash,
                     "payload": payload,
+                    "handoff_readiness": None,
                 }
         except EosProjectApplicationError:
             raise
@@ -352,12 +347,8 @@ class SqlAlchemyEosProjectApplicationRepository:
                 revision = int(current["current_revision"]) + 1
                 changed = {
                     "purpose_type": payload["purpose_type"],
-                    "project_owner_subject_id": payload[
-                        "project_owner_subject_id"
-                    ],
-                    "project_manager_subject_id": payload[
-                        "project_manager_subject_id"
-                    ],
+                    "project_owner_subject_id": payload["project_owner_subject_id"],
+                    "project_manager_subject_id": payload["project_manager_subject_id"],
                     "current_revision": revision,
                     "version": expected + 1,
                     "updated_at": now,
@@ -388,6 +379,7 @@ class SqlAlchemyEosProjectApplicationRepository:
                     **_wire(updated),
                     "request_hash": request_hash,
                     "payload": payload,
+                    "handoff_readiness": None,
                 }
         except EosProjectApplicationError:
             raise
@@ -775,10 +767,12 @@ class SqlAlchemyEosProjectApplicationRepository:
                 status_code=503,
                 retryable=True,
             )
+        handoff_readiness = _project_handoff_readiness(session, record)
         return {
             **_wire(record),
             "request_hash": revision["request_hash"],
             "payload": json.loads(revision["payload_json"]),
+            "handoff_readiness": handoff_readiness,
         }
 
     @staticmethod
@@ -1023,8 +1017,7 @@ class EosProjectApplicationService:
         subject_ids = {
             item.get("subject_id")
             for item in members
-            if isinstance(item, Mapping)
-            and isinstance(item.get("subject_id"), str)
+            if isinstance(item, Mapping) and isinstance(item.get("subject_id"), str)
         }
         if len(subject_ids) != len(members):
             raise EosProjectApplicationError(
@@ -1077,9 +1070,7 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
     if start_date is not None and end_date is not None and end_date < start_date:
         raise _invalid("end_date must not precede start_date")
     owner = _scoped_id("project_owner_subject_id", value.project_owner_subject_id)
-    manager = _scoped_id(
-        "project_manager_subject_id", value.project_manager_subject_id
-    )
+    manager = _scoped_id("project_manager_subject_id", value.project_manager_subject_id)
     initial_members = _normalized_initial_members(
         owner=owner,
         manager=manager,
@@ -1113,7 +1104,10 @@ def _normalized_initial_members(
     manager: str,
     members: object,
 ) -> list[dict[str, str]]:
-    if not isinstance(members, tuple) or len(members) > PROJECT_APPLICATION_MEMBER_LIMIT:
+    if (
+        not isinstance(members, tuple)
+        or len(members) > PROJECT_APPLICATION_MEMBER_LIMIT
+    ):
         raise _invalid(
             f"initial_members must be a tuple with at most "
             f"{PROJECT_APPLICATION_MEMBER_LIMIT} entries"
@@ -1182,6 +1176,68 @@ def _wire(value: Mapping[str, Any]) -> dict[str, Any]:
     return projection
 
 
+def _project_handoff_readiness(
+    session: Session, application: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    project_id = application.get("approved_project_id")
+    project_code = application.get("approved_project_code")
+    if application["state"] != "APPROVED":
+        if project_id is not None or project_code is not None:
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_CORRUPT",
+                "Non-approved Project application has an approved Project binding",
+                status_code=503,
+                retryable=True,
+            )
+        return None
+    if project_id is None or project_code is None:
+        raise EosProjectApplicationError(
+            "EOS_PROJECT_APPLICATION_CORRUPT",
+            "Approved Project application is missing its Project binding",
+            status_code=503,
+            retryable=True,
+        )
+    project = (
+        session.execute(
+            select(
+                EOS_PROJECT_TABLE.c.project_code,
+                EOS_PROJECT_TABLE.c.status,
+                EOS_PROJECT_TABLE.c.agent_sync_state,
+                EOS_PROJECT_TABLE.c.authorization_sync_state,
+                EOS_PROJECT_TABLE.c.version,
+            ).where(
+                EOS_PROJECT_TABLE.c.tenant_id == application["tenant_id"],
+                EOS_PROJECT_TABLE.c.project_id == project_id,
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if project is None or project["project_code"] != project_code:
+        raise EosProjectApplicationError(
+            "EOS_PROJECT_APPLICATION_CORRUPT",
+            "Approved Project application binding does not match the Project SoR",
+            status_code=503,
+            retryable=True,
+        )
+    project_status = str(project["status"])
+    authorization_sync_state = str(project["authorization_sync_state"])
+    agent_sync_state = str(project["agent_sync_state"])
+    return {
+        "schema_version": "eos_project_handoff_readiness.v1",
+        "project_code": str(project_code),
+        "project_status": project_status,
+        "project_version": int(project["version"]),
+        "authorization_sync_state": authorization_sync_state,
+        "agent_sync_state": agent_sync_state,
+        "downstream_ready": (
+            project_status == "ACTIVE"
+            and authorization_sync_state == "IN_SYNC"
+            and agent_sync_state == "IN_SYNC"
+        ),
+    }
+
+
 def _instant(value: datetime | None) -> datetime:
     if value is None:
         return datetime.now(UTC)
@@ -1216,9 +1272,7 @@ def _optional_application_state(value: object) -> str | None:
         return None
     normalized = str(value).strip().upper()
     if normalized not in PROJECT_APPLICATION_STATES:
-        raise _invalid(
-            f"state must be one of {sorted(PROJECT_APPLICATION_STATES)}"
-        )
+        raise _invalid(f"state must be one of {sorted(PROJECT_APPLICATION_STATES)}")
     return normalized
 
 

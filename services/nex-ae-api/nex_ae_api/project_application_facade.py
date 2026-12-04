@@ -36,6 +36,8 @@ PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
 _APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
 _PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 _MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
+_PROJECT_STATES = frozenset({"ACTIVE", "INACTIVE", "CLOSING", "CLOSED"})
+_SYNC_STATES = frozenset({"PENDING", "IN_SYNC", "FAILED"})
 _REQUEST_CODE = re.compile(r"^[A-Z0-9]{4}R[0-9]{6}$")
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
 _WRITE_FIELDS = frozenset(
@@ -467,12 +469,18 @@ def _project_application_item(value: Any) -> dict[str, Any]:
     approved_code = _optional_text(value, "approved_project_code")
     if approved_code is not None and _PROJECT_CODE.fullmatch(approved_code) is None:
         raise _invalid_response()
+    handoff_readiness = _project_handoff_readiness(
+        value.get("handoff_readiness"),
+        application_state=state,
+        approved_project_code=approved_code,
+    )
     members = payload.get("initial_members")
     if not isinstance(members, Sequence) or isinstance(members, (str, bytes)):
         raise _invalid_response()
     return {
         "project_request_code": request_code,
         "approved_project_code": approved_code,
+        "handoff_readiness": handoff_readiness,
         "state": state,
         "purpose_type": purpose,
         "applicant_subject_id": _required_text(value, "applicant_subject_id"),
@@ -503,6 +511,47 @@ def _member(value: Any) -> dict[str, str]:
     return {
         "subject_id": _required_text(value, "subject_id"),
         "member_role": _enum(value, "member_role", _MEMBER_ROLES),
+    }
+
+
+def _project_handoff_readiness(
+    value: Any,
+    *,
+    application_state: str,
+    approved_project_code: str | None,
+) -> dict[str, Any] | None:
+    if application_state != "APPROVED":
+        if value is not None or approved_project_code is not None:
+            raise _invalid_response()
+        return None
+    if not isinstance(value, Mapping) or approved_project_code is None:
+        raise _invalid_response()
+    if value.get("schema_version") != "eos_project_handoff_readiness.v1":
+        raise _invalid_response()
+    project_code = _required_text(value, "project_code").upper()
+    if project_code != approved_project_code:
+        raise _invalid_response()
+    project_status = _enum(value, "project_status", _PROJECT_STATES)
+    authorization_sync_state = _enum(value, "authorization_sync_state", _SYNC_STATES)
+    agent_sync_state = _enum(value, "agent_sync_state", _SYNC_STATES)
+    downstream_ready = value.get("downstream_ready")
+    if not isinstance(downstream_ready, bool):
+        raise _invalid_response()
+    expected_ready = (
+        project_status == "ACTIVE"
+        and authorization_sync_state == "IN_SYNC"
+        and agent_sync_state == "IN_SYNC"
+    )
+    if downstream_ready is not expected_ready:
+        raise _invalid_response()
+    return {
+        "schema_version": "ae_project_handoff_readiness.v1",
+        "project_code": project_code,
+        "project_status": project_status,
+        "project_version": _positive_projection_int(value, "project_version"),
+        "authorization_sync_state": authorization_sync_state,
+        "agent_sync_state": agent_sync_state,
+        "downstream_ready": downstream_ready,
     }
 
 

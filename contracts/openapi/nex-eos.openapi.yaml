@@ -3387,7 +3387,7 @@ components:
         member_role: {type: string, enum: [OWNER, MANAGER, MEMBER, VIEWER]}
     ProjectApplicationProjection:
       type: object
-      required: [tenant_id, application_id, project_request_code, purpose_type, state, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, request_hash, payload]
+      required: [tenant_id, application_id, project_request_code, purpose_type, state, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, request_hash, payload, handoff_readiness]
       properties:
         tenant_id: {type: string, pattern: "^[A-Z0-9]{4}$"}
         application_id: {type: string, format: uuid}
@@ -3399,9 +3399,25 @@ components:
         project_manager_subject_id: {type: string}
         current_revision: {type: integer, minimum: 1}
         approved_project_code: {type: [string, "null"]}
+        handoff_readiness:
+          oneOf:
+            - {$ref: "#/components/schemas/ProjectHandoffReadiness"}
+            - {type: "null"}
         version: {type: integer, minimum: 1}
         request_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
         payload: {type: object}
+    ProjectHandoffReadiness:
+      type: object
+      additionalProperties: false
+      required: [schema_version, project_code, project_status, project_version, authorization_sync_state, agent_sync_state, downstream_ready]
+      properties:
+        schema_version: {const: eos_project_handoff_readiness.v1}
+        project_code: {type: string, pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+        project_status: {type: string, enum: [ACTIVE, INACTIVE, CLOSING, CLOSED]}
+        project_version: {type: integer, minimum: 1}
+        authorization_sync_state: {type: string, enum: [PENDING, IN_SYNC, FAILED]}
+        agent_sync_state: {type: string, enum: [PENDING, IN_SYNC, FAILED]}
+        downstream_ready: {type: boolean}
     ProjectApplicationList:
       type: object
       additionalProperties: false

@@ -3073,7 +3073,11 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 50}
       responses:
-        "200": {description: Applicant-owned Project application page.}
+        "200":
+          description: Applicant-owned Project application page with authoritative handoff readiness.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AeProjectApplicationList"}
         "401": {description: User session is missing or invalid.}
         "403": {description: Browser user scope is denied.}
         "503": {description: EOS Project application service is unavailable.}
@@ -3132,7 +3136,11 @@ paths:
       security: [{userBearer: []}]
       x-nex-required-scopes: [user:access]
       responses:
-        "200": {description: Applicant-owned Project application projection.}
+        "200":
+          description: Applicant-owned Project application projection with authoritative handoff readiness.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AeProjectApplicationProjection"}
         "403": {description: Application is outside requester scope.}
         "404": {description: Project application is absent.}
     patch:
@@ -3481,6 +3489,57 @@ components:
         type: string
         format: uuid
   schemas:
+    AeProjectHandoffReadiness:
+      type: object
+      additionalProperties: false
+      required: [schema_version, project_code, project_status, project_version, authorization_sync_state, agent_sync_state, downstream_ready]
+      properties:
+        schema_version: {const: ae_project_handoff_readiness.v1}
+        project_code: {type: string, pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+        project_status: {type: string, enum: [ACTIVE, INACTIVE, CLOSING, CLOSED]}
+        project_version: {type: integer, minimum: 1}
+        authorization_sync_state: {type: string, enum: [PENDING, IN_SYNC, FAILED]}
+        agent_sync_state: {type: string, enum: [PENDING, IN_SYNC, FAILED]}
+        downstream_ready: {type: boolean}
+    AeProjectApplicationProjection:
+      type: object
+      additionalProperties: false
+      required: [project_request_code, approved_project_code, handoff_readiness, state, purpose_type, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, name, initial_members, parent_project_id, nvt_project_id, company_id, start_date, end_date, currency, created_at, updated_at, submitted_at, decided_at]
+      properties:
+        schema_version: {const: ae_project_application.v1}
+        project_request_code: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
+        approved_project_code: {type: [string, "null"], pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+        handoff_readiness:
+          oneOf:
+            - {$ref: "#/components/schemas/AeProjectHandoffReadiness"}
+            - {type: "null"}
+        state: {type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED]}
+        purpose_type: {type: string, enum: [D, M, S, O, I, G]}
+        applicant_subject_id: {type: string, minLength: 1, maxLength: 128}
+        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
+        project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
+        current_revision: {type: integer, minimum: 1}
+        version: {type: integer, minimum: 1}
+        name: {type: string, minLength: 1, maxLength: 256}
+        initial_members: {type: array, items: {$ref: "#/components/schemas/AeProjectApplicationMember"}}
+        parent_project_id: {type: [string, "null"], format: uuid}
+        nvt_project_id: {type: [string, "null"], format: uuid}
+        company_id: {type: [string, "null"], format: uuid}
+        start_date: {type: [string, "null"], format: date}
+        end_date: {type: [string, "null"], format: date}
+        currency: {type: string, pattern: "^[A-Z]{3}$"}
+        created_at: {type: [string, "null"], format: date-time}
+        updated_at: {type: [string, "null"], format: date-time}
+        submitted_at: {type: [string, "null"], format: date-time}
+        decided_at: {type: [string, "null"], format: date-time}
+    AeProjectApplicationList:
+      type: object
+      additionalProperties: false
+      required: [schema_version, items, next_cursor]
+      properties:
+        schema_version: {const: ae_project_application_list.v1}
+        items: {type: array, items: {$ref: "#/components/schemas/AeProjectApplicationProjection"}}
+        next_cursor: {type: [string, "null"], pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
     AeProjectApplicationMember:
       type: object
       additionalProperties: false

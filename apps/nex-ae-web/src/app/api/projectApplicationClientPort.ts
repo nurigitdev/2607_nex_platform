@@ -7,9 +7,19 @@ export interface ProjectApplicationMember {
   readonly memberRole: ProjectApplicationMemberRole;
 }
 
+export interface ProjectHandoffReadiness {
+  readonly projectCode: string;
+  readonly projectStatus: "ACTIVE" | "INACTIVE" | "CLOSING" | "CLOSED";
+  readonly projectVersion: number;
+  readonly authorizationSyncState: "PENDING" | "IN_SYNC" | "FAILED";
+  readonly agentSyncState: "PENDING" | "IN_SYNC" | "FAILED";
+  readonly downstreamReady: boolean;
+}
+
 export interface ProjectApplication {
   readonly projectRequestCode: string;
   readonly approvedProjectCode: string | null;
+  readonly handoffReadiness: ProjectHandoffReadiness | null;
   readonly state: ProjectApplicationState;
   readonly purposeType: ProjectApplicationPurpose;
   readonly applicantSubjectId: string;
@@ -222,6 +232,11 @@ export function projectApplication(value: unknown): ProjectApplication {
   return Object.freeze({
     projectRequestCode: requiredRequestCode(value.project_request_code),
     approvedProjectCode: nullableProjectCode(value.approved_project_code),
+    handoffReadiness: projectHandoffReadiness(
+      value.handoff_readiness,
+      value.state,
+      value.approved_project_code,
+    ),
     state: requiredEnum(value.state, APPLICATION_STATES),
     purposeType: requiredEnum(value.purpose_type, PURPOSE_TYPES),
     applicantSubjectId: requiredText(value.applicant_subject_id),
@@ -261,10 +276,39 @@ function projectMember(value: unknown): ProjectApplicationMember {
   return Object.freeze({ subjectId: requiredText(value.subject_id), memberRole: requiredEnum(value.member_role, MEMBER_ROLES) });
 }
 
+function projectHandoffReadiness(
+  value: unknown,
+  applicationState: unknown,
+  approvedProjectCode: unknown,
+): ProjectHandoffReadiness | null {
+  if (applicationState !== "APPROVED") {
+    if (value !== null && value !== undefined) throw invalidResponse();
+    return null;
+  }
+  if (!isObject(value) || value.schema_version !== "ae_project_handoff_readiness.v1") throw invalidResponse();
+  const projectCode = requiredProjectCode(value.project_code);
+  if (projectCode !== requiredProjectCode(approvedProjectCode)) throw invalidResponse();
+  const projectStatus = requiredEnum(value.project_status, ["ACTIVE", "INACTIVE", "CLOSING", "CLOSED"] as const);
+  const authorizationSyncState = requiredEnum(value.authorization_sync_state, ["PENDING", "IN_SYNC", "FAILED"] as const);
+  const agentSyncState = requiredEnum(value.agent_sync_state, ["PENDING", "IN_SYNC", "FAILED"] as const);
+  const downstreamReady = requiredBoolean(value.downstream_ready);
+  const expectedReady = projectStatus === "ACTIVE" && authorizationSyncState === "IN_SYNC" && agentSyncState === "IN_SYNC";
+  if (downstreamReady !== expectedReady) throw invalidResponse();
+  return Object.freeze({
+    projectCode,
+    projectStatus,
+    projectVersion: positiveInteger(value.project_version),
+    authorizationSyncState,
+    agentSyncState,
+    downstreamReady,
+  });
+}
+
 function mockApplication(input: ProjectApplicationDraftInput, sequence: number): ProjectApplication {
   return Object.freeze({
     projectRequestCode: `MOCKR26${String(sequence).padStart(4, "0")}`,
     approvedProjectCode: null,
+    handoffReadiness: null,
     state: "DRAFT",
     applicantSubjectId: "mock-user",
     currentRevision: 1,
@@ -328,6 +372,17 @@ function requiredRequestCode(value: unknown) {
   const result = requiredText(value).toUpperCase();
   if (!/^[A-Z0-9]{4}R\d{6}$/.test(result)) throw invalidResponse();
   return result;
+}
+
+function requiredProjectCode(value: unknown) {
+  const result = requiredText(value).toUpperCase();
+  if (!/^[A-Z0-9]{4}[DMSOIG]\d{6}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function requiredBoolean(value: unknown) {
+  if (typeof value !== "boolean") throw invalidResponse();
+  return value;
 }
 
 function nullableProjectCode(value: unknown) {

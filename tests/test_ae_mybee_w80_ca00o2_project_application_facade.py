@@ -39,6 +39,7 @@ def _application() -> dict[str, Any]:
         "current_revision": 1,
         "approved_project_id": None,
         "approved_project_code": None,
+        "handoff_readiness": None,
         "version": 1,
         "created_at": "2026-12-04T01:00:00+00:00",
         "updated_at": "2026-12-04T01:00:00+00:00",
@@ -109,9 +110,7 @@ def _draft_payload() -> dict[str, Any]:
         "name": "Project Application",
         "project_owner_subject_id": "employee-8102",
         "project_manager_subject_id": "employee-8103",
-        "initial_members": [
-            {"subject_id": "employee-8104", "member_role": "MEMBER"}
-        ],
+        "initial_members": [{"subject_id": "employee-8104", "member_role": "MEMBER"}],
         "nvt_project_id": NVT_ID,
         "company_id": COMPANY_ID,
         "start_date": "2027-01-01",
@@ -138,6 +137,57 @@ def test_facade_lists_and_projects_applicant_owned_items() -> None:
     assert "application_id" not in response.text
     assert "request_hash" not in response.text
     assert "tenant_id" not in response.text
+
+
+def test_facade_projects_only_consistent_active_handoff_readiness() -> None:
+    source = FakeEos()
+
+    def approved_request(method, path, **kwargs):
+        source.calls.append({"method": method, "path": path, **kwargs})
+        item = {
+            **_application(),
+            "state": "APPROVED",
+            "approved_project_id": "4a233fa6-4134-44da-a6c8-108b9b49f1d2",
+            "approved_project_code": PROJECT_CODE,
+            "handoff_readiness": {
+                "schema_version": "eos_project_handoff_readiness.v1",
+                "project_code": PROJECT_CODE,
+                "project_status": "ACTIVE",
+                "project_version": 1,
+                "authorization_sync_state": "IN_SYNC",
+                "agent_sync_state": "IN_SYNC",
+                "downstream_ready": True,
+            },
+        }
+        return {
+            "schema_version": "eos_project_application_list.v1",
+            "items": [item],
+            "next_cursor": None,
+        }, 200
+
+    source.request = approved_request
+    client, _ = _client(source)
+    response = client.get("/api/v1/project-applications", headers=_headers())
+    assert response.status_code == 200
+    assert response.json()["items"][0]["handoff_readiness"] == {
+        "schema_version": "ae_project_handoff_readiness.v1",
+        "project_code": PROJECT_CODE,
+        "project_status": "ACTIVE",
+        "project_version": 1,
+        "authorization_sync_state": "IN_SYNC",
+        "agent_sync_state": "IN_SYNC",
+        "downstream_ready": True,
+    }
+
+    def inconsistent_request(method, path, **kwargs):
+        body, status = approved_request(method, path, **kwargs)
+        body["items"][0]["handoff_readiness"]["agent_sync_state"] = "PENDING"
+        return body, status
+
+    source.request = inconsistent_request
+    rejected = client.get("/api/v1/project-applications", headers=_headers())
+    assert rejected.status_code == 502
+    assert rejected.json()["error_code"] == "ae.project_application_response_invalid"
 
 
 def test_facade_create_generates_identity_and_ignores_no_authority_fields() -> None:
@@ -341,4 +391,3 @@ def test_http_client_signed_forwarding_and_failure_mapping(monkeypatch) -> None:
             trace_id="c" * 32,
         )
     assert unavailable.value.status_code == 503
-

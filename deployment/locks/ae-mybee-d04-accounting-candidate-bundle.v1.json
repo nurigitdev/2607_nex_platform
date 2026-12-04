@@ -8,8 +8,8 @@
     "pack_id": "MYBEE.D04.ACCOUNTING",
     "pack_version": "1.0.0",
     "manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-    "manifest_sha256": "sha256:43bfd8cbe3af3a47afbb3d1462339ea4169bc3c5fd9e4481d8b9b4c4cf6b2c95",
-    "manifest_content_digest": "sha256:e55cf1f2b6f000cfd0c2b3eb3bce12c613f2b3db51df4cc37be9c5d2c6f79673",
+    "manifest_sha256": "sha256:1b83663169e6d894ee8a43bcc4a6833eddb456fac0333a58f1733681568c0669",
+    "manifest_content_digest": "sha256:17a6dd0333ea324dc2b079446ada7233f0dab898aacb52f59ea6a8abaadf9f78",
     "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
     "binding_catalog_sha256": "sha256:52804f9a720086117bbe40c2d966504d511e2b47998ec57fe854278fc3d7f352",
     "binding_catalog_content_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636"
@@ -27,5 +27,5 @@
     "compile_state": "PENDING_S8_01E",
     "activation_requires": "S8_01E_GATE"
   },
-  "content_hash": "sha256:87dd95f83b68ad98020d99d09a06031cf167350374dec0e08d5f7006240d8ef6"
+  "content_hash": "sha256:6ea8bf95b7b82785fc43c630c6c2ea595d126e5a9dec3dd899dc72608b65fe9e"
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -28,13 +28,11 @@ describe("Project application page", () => {
     renderPage(source);
     await screen.findByText("VO00R260001");
     await user.click(screen.getByRole("button", { name: "신청서 작성" }));
-    await user.type(screen.getByLabelText(/Project 이름/), "신규 개발");
-    await user.clear(screen.getByLabelText(/Project Owner 계정/));
-    await user.type(screen.getByLabelText(/Project Owner 계정/), "employee-2");
-    await user.clear(screen.getByLabelText(/Project Manager 계정/));
-    await user.type(screen.getByLabelText(/Project Manager 계정/), "employee-3");
+    fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "신규 개발" } });
+    fireEvent.change(screen.getByLabelText(/Project Owner 계정/), { target: { value: "employee-2" } });
+    fireEvent.change(screen.getByLabelText(/Project Manager 계정/), { target: { value: "employee-3" } });
     await user.click(screen.getByRole("button", { name: "멤버 추가" }));
-    await user.type(screen.getByLabelText(/사용자 계정/), "employee-4");
+    fireEvent.change(screen.getByLabelText(/사용자 계정/), { target: { value: "employee-4" } });
     await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       project_owner_subject_id: "employee-2",
@@ -52,6 +50,25 @@ describe("Project application page", () => {
     await user.click(screen.getByRole("button", { name: "결재 상신" }));
     expect(source.submit).toHaveBeenCalledWith("VO00R260001", 3);
     expect(source.requestApproval).toHaveBeenCalledWith("VO00R260001", 4);
+  });
+
+  it("shows downstream readiness only after OA and Project Agent synchronization", async () => {
+    const source = { ...client(), list: async () => [{
+      ...APPLICATION,
+      state: "APPROVED",
+      approvedProjectCode: "VO00D260001",
+      handoffReadiness: {
+        projectCode: "VO00D260001",
+        projectStatus: "ACTIVE",
+        projectVersion: 1,
+        authorizationSyncState: "IN_SYNC",
+        agentSyncState: "IN_SYNC",
+        downstreamReady: true,
+      },
+    }] };
+    renderPage(source);
+    expect(await screen.findByText("사용 가능")).toBeInTheDocument();
+    expect(screen.getByText("VO00D260001")).toBeInTheDocument();
   });
 });
 
@@ -79,6 +96,7 @@ const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
 const APPLICATION: ProjectApplication = {
   projectRequestCode: "VO00R260001",
   approvedProjectCode: null,
+  handoffReadiness: null,
   state: "DRAFT",
   purposeType: "D",
   applicantSubjectId: "employee-1",

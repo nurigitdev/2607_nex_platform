@@ -6,6 +6,7 @@ import uuid
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import psycopg
 import pytest
@@ -27,6 +28,7 @@ from nex_eos import (
     EosGovernedProjectService,
     EosProjectApplicationApprovalError,
     EosProjectApplicationApprovalService,
+    EosProjectApplicationError,
     EosServiceCaller,
     NvtProjectInput,
     ProjectApplicationDraft,
@@ -41,6 +43,7 @@ from nex_eos import (
 )
 from nex_eos.authorization import AuthorizationSubjectDenied
 from nex_eos.project_application_approvals import _project_parties
+from nex_eos.project_applications import _project_handoff_readiness
 from nex_runtime import issue_mock_service_token, psycopg_database_url
 from psycopg import sql
 from run_migrations import run_service_migrations
@@ -314,6 +317,48 @@ def test_legacy_project_party_projection_preserves_owner_manager_compatibility()
     assert shared == ((PROJECT_OWNER, "OWNER"),)
 
 
+@pytest.mark.parametrize(
+    "application",
+    (
+        {
+            "state": "SUBMITTED",
+            "approved_project_id": APPLICATION_ID,
+            "approved_project_code": "VO00D260001",
+        },
+        {
+            "state": "APPROVED",
+            "approved_project_id": None,
+            "approved_project_code": None,
+        },
+    ),
+)
+def test_project_handoff_readiness_rejects_inconsistent_application_binding(
+    application,
+) -> None:
+    with pytest.raises(EosProjectApplicationError, match="Project binding"):
+        _project_handoff_readiness(MagicMock(), application)
+
+
+@pytest.mark.parametrize("project", (None, {"project_code": "VO00D269999"}))
+def test_project_handoff_readiness_rejects_missing_or_mismatched_project(
+    project,
+) -> None:
+    session = MagicMock()
+    session.execute.return_value.mappings.return_value.one_or_none.return_value = (
+        project
+    )
+    with pytest.raises(EosProjectApplicationError, match="Project SoR"):
+        _project_handoff_readiness(
+            session,
+            {
+                "state": "APPROVED",
+                "tenant_id": TENANT,
+                "approved_project_id": APPLICATION_ID,
+                "approved_project_code": "VO00D260001",
+            },
+        )
+
+
 @pytest.mark.parametrize("mode", ("denied", "unavailable", "malformed", "cross_tenant"))
 def test_project_party_final_authorization_is_typed_and_fail_closed(
     runtime, monkeypatch, mode
@@ -422,6 +467,36 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
             )
             == 2
         )
+
+    applications = SqlAlchemyEosProjectApplicationRepository(sessions)
+    pending = applications.get_by_request_code(
+        tenant_id=TENANT,
+        project_request_code=application["project_request_code"],
+    )
+    assert pending is not None
+    assert pending["handoff_readiness"] == {
+        "schema_version": "eos_project_handoff_readiness.v1",
+        "project_code": "VO00D260001",
+        "project_status": "ACTIVE",
+        "project_version": 1,
+        "authorization_sync_state": "PENDING",
+        "agent_sync_state": "PENDING",
+        "downstream_ready": False,
+    }
+
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_PROJECT_TABLE).values(
+                authorization_sync_state="IN_SYNC",
+                agent_sync_state="IN_SYNC",
+            )
+        )
+    ready = applications.get_by_request_code(
+        tenant_id=TENANT,
+        project_request_code=application["project_request_code"],
+    )
+    assert ready is not None
+    assert ready["handoff_readiness"]["downstream_ready"] is True
 
 
 def test_committee_rejection_retains_application_without_project(runtime) -> None:

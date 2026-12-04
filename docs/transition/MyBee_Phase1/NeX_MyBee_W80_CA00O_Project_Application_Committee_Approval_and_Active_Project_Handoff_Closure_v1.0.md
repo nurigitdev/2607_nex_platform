@@ -309,6 +309,13 @@ authority.
 - compose OA entitlement and AE PA synchronization readiness;
 - permit downstream Project-scoped work only after both are in sync.
 
+**As-Built:** Implemented. Approval and downstream readiness remain distinct:
+EOS composes the existing Project authorization/Agent synchronization ACK state,
+AE validates the authority projection fail closed, and Web exposes `사용 가능`
+only when the Project is ACTIVE and both states are `IN_SYNC`. No migration,
+queue, or scenario-specific readiness store was added. The evidence index is
+[`mybee_phase1_w80_ca00o5_active_project_handoff_readiness.md`](../../slices/mybee_phase1_w80_ca00o5_active_project_handoff_readiness.md).
+
 ### W80-CA00O.6: Installed Project Seed Retirement
 
 - remove ACTIVE Project, membership, entitlement, and PA seed shortcuts from

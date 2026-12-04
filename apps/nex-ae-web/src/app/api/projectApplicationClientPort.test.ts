@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createProjectApplicationClient, ProjectApplicationClientError } from "./projectApplicationClientPort";
+import { createProjectApplicationClient, projectApplication, ProjectApplicationClientError } from "./projectApplicationClientPort";
 
 describe("project application client port", () => {
   it("uses session-bound facade routes and projects stable business identities", async () => {
@@ -39,6 +39,28 @@ describe("project application client port", () => {
     const malformed = createProjectApplicationClient({ mode: "fetch", fetchImpl: vi.fn(async () => response({ schema_version: "bad", items: [] })) as unknown as typeof globalThis.fetch });
     await expect(malformed.list()).rejects.toBeInstanceOf(ProjectApplicationClientError);
   });
+
+  it("admits only an internally consistent approved Project handoff", () => {
+    const approved = {
+      ...APPLICATION,
+      state: "APPROVED",
+      approved_project_code: "VO00D260001",
+      handoff_readiness: {
+        schema_version: "ae_project_handoff_readiness.v1",
+        project_code: "VO00D260001",
+        project_status: "ACTIVE",
+        project_version: 1,
+        authorization_sync_state: "IN_SYNC",
+        agent_sync_state: "IN_SYNC",
+        downstream_ready: true,
+      },
+    };
+    expect(projectApplication(approved).handoffReadiness?.downstreamReady).toBe(true);
+    expect(() => projectApplication({
+      ...approved,
+      handoff_readiness: { ...approved.handoff_readiness, agent_sync_state: "PENDING" },
+    })).toThrow(ProjectApplicationClientError);
+  });
 });
 
 const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
@@ -58,6 +80,7 @@ const APPLICATION = {
   schema_version: "ae_project_application.v1",
   project_request_code: "VO00R260001",
   approved_project_code: null,
+  handoff_readiness: null,
   state: "DRAFT",
   purpose_type: "D",
   applicant_subject_id: "employee-1",

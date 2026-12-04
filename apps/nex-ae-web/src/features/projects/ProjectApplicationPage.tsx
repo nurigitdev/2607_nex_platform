@@ -112,9 +112,9 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         <span aria-live="polite">{rows.length}건</span>
       </div>
       {rows.length ? <div className={styles.tableFrame}><table className={styles.table}>
-        <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>상태</th><th>상신일</th><th>등록코드</th><th>작업</th></tr></thead>
+        <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>상태</th><th>상신일</th><th>등록코드</th><th>활성화 준비</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
-          <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{item.projectManagerSubjectId}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill></td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td>
+          <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{item.projectManagerSubjectId}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill></td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{readinessProjection(item)}</td>
           <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
@@ -174,3 +174,14 @@ function stateLabel(value: ProjectApplicationState) { return ({ DRAFT: "작성 �
 function stateTone(value: ProjectApplicationState): "neutral" | "info" | "success" | "danger" { return value === "APPROVED" ? "success" : value === "REJECTED" ? "danger" : value === "SUBMITTED" ? "info" : "neutral"; }
 function purposeLabel(value: ProjectApplicationPurpose) { return ({ D: "개발", M: "제조", S: "영업", O: "운영", I: "투자", G: "경영" } as const)[value]; }
 function formatDateTime(value: string | null) { if (!value) return "-"; const date = new Date(value); return Number.isNaN(date.getTime()) ? "-" : new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(date); }
+function readinessProjection(value: ProjectApplication) {
+  const readiness = value.handoffReadiness;
+  if (!readiness) return "-";
+  if (readiness.downstreamReady) return <StatusPill tone="success">사용 가능</StatusPill>;
+  const detail = readiness.projectStatus !== "ACTIVE"
+    ? "Project 비활성"
+    : readiness.authorizationSyncState !== "IN_SYNC"
+      ? "권한 동기화 중"
+      : "Project Agent 동기화 중";
+  return <StatusPill tone={readiness.authorizationSyncState === "FAILED" || readiness.agentSyncState === "FAILED" ? "danger" : "info"}>{detail}</StatusPill>;
+}
