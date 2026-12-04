@@ -456,7 +456,8 @@ export function singleJourneyChecks(results) {
     all_replays_idempotent: result.decision_replay_statuses?.every(status => status === 200) === true,
     accounting_lineage_visible: finalPair.length === 2 &&
       finalPair.map(item => item.approval_domain).join(",") === "BUSINESS_FORMAL,NSL_WRITE" &&
-      new Set(finalPair.map(item => item.document_identity)).size === 1,
+      new Set(finalPair.map(item => item.document_identity)).size === 1 &&
+      finalPair.every(item => /^receipt-.+\.pdf$/.test(item.evidence_name)),
     screen_evidence_present: result.screen_capture_count > 0
   };
 }

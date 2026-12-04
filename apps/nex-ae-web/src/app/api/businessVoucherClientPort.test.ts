@@ -31,6 +31,38 @@ describe("business voucher client port", () => {
     });
     await expect(client.list()).rejects.toMatchObject({ status: "INVALID_RESPONSE" });
   });
+
+  it("projects owner-scoped evidence routes through the configured AE base URL", async () => {
+    const payload = {
+      ...DRAFT,
+      evidence_attachments: {
+        attachment_count: 1,
+        total_size_bytes: 2048,
+        items: [{
+          evidence_id: "e1000000-0000-4000-8000-000000000051",
+          display_name: "tax-invoice.pdf",
+          media_type: "application/pdf",
+          size_bytes: 2048,
+          content_sha256: "c".repeat(64),
+          content_route: `/api/v1/business-voucher-drafts/${DRAFT.candidate_id}/evidence/e1000000-0000-4000-8000-000000000051/content?download=false`,
+          download_route: `/api/v1/business-voucher-drafts/${DRAFT.candidate_id}/evidence/e1000000-0000-4000-8000-000000000051/content?download=true`,
+        }],
+      },
+    };
+    const client = createBusinessVoucherClient({
+      mode: "fetch",
+      baseUrl: "/ae-api",
+      fetchImpl: vi.fn(async () => response({ items: [payload] })) as unknown as typeof globalThis.fetch,
+    });
+
+    const [draft] = await client.list();
+
+    expect(draft.evidence_attachments.items[0]).toMatchObject({
+      display_name: "tax-invoice.pdf",
+      content_route: expect.stringMatching(/^\/ae-api\/api\/v1\/business-voucher-drafts\//),
+      download_route: expect.stringContaining("download=true"),
+    });
+  });
 });
 
 const DRAFT: BusinessVoucherDraft = {
@@ -60,6 +92,7 @@ const DRAFT: BusinessVoucherDraft = {
     ],
   },
   approved_document: null,
+  evidence_attachments: { attachment_count: 0, total_size_bytes: 0, items: [] },
   lines: [],
   balance: { debit: "1000.0000", credit: "1000.0000", balanced: true },
 };

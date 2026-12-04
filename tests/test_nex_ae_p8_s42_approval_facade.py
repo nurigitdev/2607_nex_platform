@@ -79,6 +79,22 @@ def _document_signoff_gate() -> dict[str, Any]:
     return gate
 
 
+def _accounting_gate() -> dict[str, Any]:
+    case_id = "42000000-0000-4000-8000-000000000084"
+    gate = _formal_gate()
+    target = f"eos.scoped-approval-case:{case_id}"
+    gate.update(
+        title="전표 회계 검토",
+        summary=json.dumps({"purpose": "ACCOUNTING_POSTING"}),
+        approval_target_ref=target,
+    )
+    gate["formal_approval"] = {
+        **gate["formal_approval"],
+        "eos_target_ref": target,
+    }
+    return gate
+
+
 def _inbox() -> dict[str, Any]:
     return {
         "schema_version": "wc_approval_inbox.v1",
@@ -171,6 +187,16 @@ class FakeDocumentSignoffWcClient(FakeWcClient):
 
 
 @dataclass
+class FakeAccountingWcClient(FakeWcClient):
+    def get_gate(self, approval_work_item_id, **kwargs):
+        return self._result(
+            "get",
+            {"approval_work_item_id": approval_work_item_id, **kwargs},
+            {**_detail(), "gate": _accounting_gate()},
+        )
+
+
+@dataclass
 class FakeDocumentSignoffDisplayClient:
     attachment_id: str = "42000000-0000-4000-8000-000000000075"
     calls: list[dict[str, Any]] = field(default_factory=list)
@@ -188,9 +214,7 @@ class FakeDocumentSignoffDisplayClient:
             "project_codes": ["VO00D260001"],
             "attachments": [
                 {
-                    "attachment_batch_id": (
-                        "42000000-0000-4000-8000-000000000076"
-                    ),
+                    "attachment_batch_id": ("42000000-0000-4000-8000-000000000076"),
                     "attachment_id": self.attachment_id,
                     "display_name": "외부 용역 견적서.pdf",
                     "object_ref": "objref:ae:voucher:quote",
@@ -201,6 +225,70 @@ class FakeDocumentSignoffDisplayClient:
             ],
             "attachment_manifest_hash": "sha256:" + "8" * 64,
             "context_hash": "sha256:" + "7" * 64,
+        }
+
+
+@dataclass
+class FakeAccountingEvidenceDisplayClient:
+    evidence_id: str = "42000000-0000-4000-8000-000000000085"
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def get_document_signoff_display(self, *_args, **_kwargs):
+        raise AssertionError("Accounting review is not a document signoff.")
+
+    def get_case_display(self, case_id, **kwargs):
+        self.calls.append({"case_id": case_id, **kwargs})
+        return {
+            "schema_version": "eos_accounting_document_projection.v1",
+            "tenant_id": "tenant-s42",
+            "candidate_id": "42000000-0000-4000-8000-000000000086",
+            "candidate_revision": 1,
+            "candidate_hash": "sha256:" + "1" * 64,
+            "company_id": "company-s42",
+            "project_code": "VO00D260001",
+            "approved_document_ref": "eos.approved-document-envelope:proposal-s42",
+            "recognition_date": "2026-12-04",
+            "currency": "KRW",
+            "requester_subject_id": "requester-s42",
+            "approval_case_id": case_id,
+            "approval_state": "PENDING",
+            "evidence": [
+                {
+                    "evidence_id": self.evidence_id,
+                    "object_ref": "objref:ae:voucher:tax-invoice",
+                    "display_name": "tax-invoice.pdf",
+                    "media_type": "application/pdf",
+                    "size_bytes": 11,
+                    "content_sha256": "2" * 64,
+                    "evidence_hash": "sha256:" + "3" * 64,
+                }
+            ],
+            "lines": [
+                {
+                    "line_no": 1,
+                    "account_code": "510100",
+                    "account_name": "외주비",
+                    "description": "외부 용역",
+                    "debit": "1000.0000",
+                    "credit": "0.0000",
+                    "currency": "KRW",
+                },
+                {
+                    "line_no": 2,
+                    "account_code": "210100",
+                    "account_name": "미지급금",
+                    "description": "외부 용역",
+                    "debit": "0.0000",
+                    "credit": "1000.0000",
+                    "currency": "KRW",
+                },
+            ],
+            "totals": {
+                "debit": "1000.0000",
+                "credit": "1000.0000",
+                "difference": "0.0000",
+                "balanced": True,
+            },
         }
 
 
@@ -257,7 +345,9 @@ def test_browser_facade_derives_identity_for_list_and_detail() -> None:
     assert wc.calls[1][1]["approval_work_item_id"] == GATE_ID
 
 
-def test_document_signoff_detail_projects_title_content_and_authorized_attachment() -> None:
+def test_document_signoff_detail_projects_title_content_and_authorized_attachment() -> (
+    None
+):
     app = FastAPI()
     wc = FakeDocumentSignoffWcClient()
     eos = FakeDocumentSignoffDisplayClient()
@@ -270,9 +360,7 @@ def test_document_signoff_detail_projects_title_content_and_authorized_attachmen
     )
     client = TestClient(app)
 
-    detail = client.get(
-        f"/api/v1/approval-gates/{GATE_ID}", headers=_user_headers()
-    )
+    detail = client.get(f"/api/v1/approval-gates/{GATE_ID}", headers=_user_headers())
     projection = client.get(
         f"/api/v1/approval-gates/{GATE_ID}/user-projection",
         headers=_user_headers(),
@@ -303,6 +391,42 @@ def test_document_signoff_detail_projects_title_content_and_authorized_attachmen
     ]
     assert [call[0] for call in wc.calls] == ["get", "get", "get"]
     assert len(eos.calls) == 3
+
+
+def test_accounting_detail_projects_spend_evidence_for_authorized_reviewer() -> None:
+    app = FastAPI()
+    wc = FakeAccountingWcClient()
+    eos = FakeAccountingEvidenceDisplayClient()
+    gateway = FakeReviewAttachmentGateway()
+    register_approval_facade_routes(
+        app,
+        wc_client=wc,
+        eos_accounting_client=eos,
+        attachment_gateway=gateway,
+    )
+    client = TestClient(app)
+
+    detail = client.get(f"/api/v1/approval-gates/{GATE_ID}", headers=_user_headers())
+    content = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/attachments/"
+        f"{eos.evidence_id}/content?download=true",
+        headers=_user_headers(),
+    )
+
+    assert detail.status_code == 200
+    manifest = detail.json()["gate"]["attachment_manifest"]
+    assert manifest["attachment_count"] == 1
+    assert manifest["items"][0]["display_name"] == "tax-invoice.pdf"
+    assert "object_ref" not in detail.text
+    assert content.status_code == 200
+    assert content.content == b"pdf-content"
+    assert content.headers["content-disposition"].startswith("attachment;")
+    assert gateway.calls == [
+        {
+            "tenant_id": "tenant-s42",
+            "object_ref": "objref:ae:voucher:tax-invoice",
+        }
+    ]
 
 
 def test_browser_facade_forwards_exact_decision_contract() -> None:
@@ -358,9 +482,7 @@ def test_facade_rejects_invalid_decision_without_wc_call(payload) -> None:
 
 
 def test_facade_requires_browser_user_and_preserves_wc_denial() -> None:
-    service_token = issue_mock_service_token(
-        service_id="nex-ag", audience="nex-ae-api"
-    )
+    service_token = issue_mock_service_token(service_id="nex-ag", audience="nex-ae-api")
     client, _ = _client()
     service_response = client.get(
         "/api/v1/approval-gates",
@@ -387,9 +509,7 @@ def test_facade_requires_browser_user_and_preserves_wc_denial() -> None:
         "ae.approval_browser_session_required"
     )
     assert denied_response.status_code == 403
-    assert denied_response.json()["error_code"] == (
-        "wc.approval_authorization_denied"
-    )
+    assert denied_response.json()["error_code"] == ("wc.approval_authorization_denied")
     assert denied_response.json()["retryable"] is False
 
 
@@ -482,7 +602,9 @@ def test_http_wc_client_admits_business_formal_projection_only_in_its_domain(
 ) -> None:
     inbox = {**_inbox(), "gates": [_formal_gate()]}
     detail = {**_detail(), "gate": _formal_gate()}
-    responses = iter((httpx.Response(200, json=inbox), httpx.Response(200, json=detail)))
+    responses = iter(
+        (httpx.Response(200, json=inbox), httpx.Response(200, json=detail))
+    )
     monkeypatch.setattr(
         approval_facade.httpx,
         "request",
@@ -498,9 +620,10 @@ def test_http_wc_client_admits_business_formal_projection_only_in_its_domain(
 
     projected = client.list_gates(limit=10, **common)["gates"][0]
     assert projected["formal_approval"]["current_stage"] == 1
-    assert client.get_gate(GATE_ID, **common)["gate"]["formal_approval"][
-        "requested_role"
-    ] == "TEAM_LEAD"
+    assert (
+        client.get_gate(GATE_ID, **common)["gate"]["formal_approval"]["requested_role"]
+        == "TEAM_LEAD"
+    )
 
 
 @pytest.mark.parametrize(
@@ -578,9 +701,12 @@ def test_http_wc_client_admits_unknown_progress_and_matching_terminal_state(
         "trace_id": "9" * 32,
     }
 
-    assert client.list_gates(limit=10, **common)["gates"][0]["formal_approval"][
-        "current_stage"
-    ] is None
+    assert (
+        client.list_gates(limit=10, **common)["gates"][0]["formal_approval"][
+            "current_stage"
+        ]
+        is None
+    )
     assert client.get_gate(GATE_ID, **common)["gate"]["state"] == "APPROVED"
 
 
@@ -706,11 +832,7 @@ def test_http_wc_client_fails_closed_on_transport_and_token_errors(
         ("decision", {**_decision(), "service_token": "private"}),
         (
             "decision",
-            {
-                key: value
-                for key, value in _decision().items()
-                if key != "decision_id"
-            },
+            {key: value for key, value in _decision().items() if key != "decision_id"},
         ),
     ),
 )

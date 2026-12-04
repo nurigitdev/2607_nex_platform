@@ -258,9 +258,7 @@ class EosDependencies:
     business_proposal_lifecycle: EosBusinessProposalLifecycleService | None
     spend_executions: SqlAlchemyEosSpendExecutionRepository | None
     spend_execution_service: EosSpendExecutionService | None
-    electronic_approval_catalog: (
-        SqlAlchemyEosElectronicApprovalCatalogRepository | None
-    )
+    electronic_approval_catalog: SqlAlchemyEosElectronicApprovalCatalogRepository | None
     electronic_approval_documents: (
         SqlAlchemyEosElectronicApprovalDocumentRepository | None
     )
@@ -274,9 +272,7 @@ class EosDependencies:
     voucher_candidates: SqlAlchemyEosVoucherCandidateRepository | None
     voucher_candidate_command_service: EosCreateVoucherCandidateService | None
     voucher_candidate_revision_service: EosReviseVoucherCandidateService | None
-    accounting_account_correction_service: (
-        EosAccountingAccountCorrectionService | None
-    )
+    accounting_account_correction_service: EosAccountingAccountCorrectionService | None
     candidate_validation_service: EosCandidateValidationService | None
     candidate_review_repository: SqlAlchemyEosCandidateReviewRepository | None
     business_voucher_draft_service: EosBusinessVoucherDraftService | None
@@ -610,10 +606,12 @@ def build_eos_dependencies(
             ),
             candidates=voucher_candidates,
             accounts=accounts,
+            spend_executions=spend_executions,
         )
         if database_runtime is not None
         and voucher_candidates is not None
         and accounts is not None
+        and spend_executions is not None
         else None
     )
     business_proposal_lifecycle = (
@@ -852,18 +850,14 @@ def build_eos_dependencies(
     )
     material_commitment_service = (
         EosMaterialCommitmentService(
-            SqlAlchemyEosMaterialCommitmentRepository(
-                database_runtime.session_factory
-            )
+            SqlAlchemyEosMaterialCommitmentRepository(database_runtime.session_factory)
         )
         if database_runtime is not None
         else None
     )
     material_consumption_service = (
         EosMaterialConsumptionService(
-            SqlAlchemyEosMaterialConsumptionRepository(
-                database_runtime.session_factory
-            )
+            SqlAlchemyEosMaterialConsumptionRepository(database_runtime.session_factory)
         )
         if database_runtime is not None
         else None
@@ -1122,6 +1116,7 @@ def build_eos_dependencies(
             approved_documents=approved_documents,
             projects=projects,
             accounts=accounts,
+            spend_executions=spend_executions,
         )
         if business_transactions is not None
         and voucher_candidates is not None
@@ -1133,6 +1128,7 @@ def build_eos_dependencies(
         and approved_documents is not None
         and projects is not None
         and accounts is not None
+        and spend_executions is not None
         else None
     )
     business_operation_query = (
@@ -1224,9 +1220,7 @@ def build_eos_dependencies(
         voucher_candidates=voucher_candidates,
         voucher_candidate_command_service=voucher_candidate_command_service,
         voucher_candidate_revision_service=voucher_candidate_revision_service,
-        accounting_account_correction_service=(
-            accounting_account_correction_service
-        ),
+        accounting_account_correction_service=(accounting_account_correction_service),
         candidate_validation_service=candidate_validation_service,
         candidate_review_repository=candidate_review_repository,
         business_voucher_draft_service=business_voucher_draft_service,

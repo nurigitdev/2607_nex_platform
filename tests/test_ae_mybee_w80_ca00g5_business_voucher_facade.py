@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -43,6 +45,20 @@ class FakeReviewAdmission:
         return {"matched": True}
 
 
+@dataclass
+class FakeEvidenceGateway:
+    calls: list[dict[str, str]] = field(default_factory=list)
+
+    def open_for_authorized_review(self, *, tenant_id, object_ref):
+        self.calls.append({"tenant_id": tenant_id, "object_ref": object_ref})
+        return SimpleNamespace(
+            source=io.BytesIO(b"tax-invoice"),
+            display_name="tax-invoice.pdf",
+            media_type="application/pdf",
+            size_bytes=11,
+        )
+
+
 def _headers() -> dict[str, str]:
     token = issue_mock_user_token(tenant_id="VO00", user_id="employee-8101")
     return {"Authorization": f"Bearer {token.access_token}"}
@@ -52,10 +68,15 @@ def _client(
     source: FakeEosClient | None = None,
     *,
     review_admission: FakeReviewAdmission | None = None,
+    attachment_gateway: FakeEvidenceGateway | None = None,
 ) -> tuple[TestClient, FakeEosClient]:
     app = FastAPI()
     client = source or FakeEosClient()
-    register_business_voucher_facade_routes(app, eos_client=client)
+    register_business_voucher_facade_routes(
+        app,
+        eos_client=client,
+        attachment_gateway=attachment_gateway,
+    )
     if review_admission is not None:
         app.state.ae_product_review_events = review_admission
     return TestClient(app), client
@@ -63,26 +84,38 @@ def _client(
 
 def test_facade_derives_owner_scope_and_forwards_full_review_surface() -> None:
     client, source = _client(FakeEosClient(status_code=201))
-    assert client.post(
-        "/api/v1/business-voucher-drafts",
-        headers=_headers(),
-        json={"client_command_id": "command-1"},
-    ).status_code == 201
-    assert client.get(
-        "/api/v1/business-voucher-drafts?state=DRAFT",
-        headers=_headers(),
-    ).status_code == 201
-    assert client.patch(
-        "/api/v1/business-voucher-drafts/candidate-1",
-        headers=_headers(),
-        json={"expected_revision": 1},
-    ).status_code == 201
-    for command in ("validate", "submit-for-accounting"):
-        assert client.post(
-            f"/api/v1/business-voucher-drafts/candidate-1:{command}",
+    assert (
+        client.post(
+            "/api/v1/business-voucher-drafts",
             headers=_headers(),
-            json={"confirmed": True},
-        ).status_code == 201
+            json={"client_command_id": "command-1"},
+        ).status_code
+        == 201
+    )
+    assert (
+        client.get(
+            "/api/v1/business-voucher-drafts?state=DRAFT",
+            headers=_headers(),
+        ).status_code
+        == 201
+    )
+    assert (
+        client.patch(
+            "/api/v1/business-voucher-drafts/candidate-1",
+            headers=_headers(),
+            json={"expected_revision": 1},
+        ).status_code
+        == 201
+    )
+    for command in ("validate", "submit-for-accounting"):
+        assert (
+            client.post(
+                f"/api/v1/business-voucher-drafts/candidate-1:{command}",
+                headers=_headers(),
+                json={"confirmed": True},
+            ).status_code
+            == 201
+        )
 
     assert all(call["tenant_id"] == "VO00" for call in source.calls)
     assert all(call["subject_id"] == "employee-8101" for call in source.calls)
@@ -100,6 +133,58 @@ def test_facade_forwards_single_voucher_read() -> None:
     assert response.status_code == 200
     assert source.calls[-1]["method"] == "GET"
     assert source.calls[-1]["path"].endswith("/candidate-1")
+
+
+def test_facade_projects_owner_scoped_evidence_and_streams_authorized_content() -> None:
+    evidence_id = "81000000-0000-4000-8000-000000000051"
+    source = FakeEosClient(
+        body={
+            "schema_version": "eos_business_voucher_draft.v1",
+            "candidate_id": "candidate-1",
+            "spend_execution": {
+                "execution_id": "81000000-0000-4000-8000-000000000052",
+                "evidence_set_hash": "sha256:" + "a" * 64,
+                "evidence": [
+                    {
+                        "evidence_id": evidence_id,
+                        "object_ref": "objref:ae:voucher:tax-invoice",
+                        "display_name": "tax-invoice.pdf",
+                        "media_type": "application/pdf",
+                        "size_bytes": 11,
+                        "content_sha256": "b" * 64,
+                    }
+                ],
+            },
+        }
+    )
+    gateway = FakeEvidenceGateway()
+    client, _ = _client(source, attachment_gateway=gateway)
+
+    projected = client.get(
+        "/api/v1/business-voucher-drafts/candidate-1",
+        headers=_headers(),
+    )
+    content = client.get(
+        f"/api/v1/business-voucher-drafts/candidate-1/evidence/{evidence_id}/content",
+        headers=_headers(),
+    )
+
+    assert projected.status_code == 200
+    body = projected.json()
+    assert body["evidence_attachments"]["items"][0]["display_name"] == (
+        "tax-invoice.pdf"
+    )
+    assert "object_ref" not in projected.text
+    assert body["spend_execution"].get("evidence") is None
+    assert content.status_code == 200
+    assert content.content == b"tax-invoice"
+    assert content.headers["cache-control"] == "private, no-store"
+    assert gateway.calls == [
+        {
+            "tenant_id": "VO00",
+            "object_ref": "objref:ae:voucher:tax-invoice",
+        }
+    ]
 
 
 def test_facade_rejects_unauthenticated_and_maps_eos_failure() -> None:
@@ -208,7 +293,9 @@ def test_account_catalog_facade_fails_closed_for_authority_drift() -> None:
         },
     )
     assert response.status_code == 502
-    assert response.json()["error_code"] == "ae.business_account_catalog_response_invalid"
+    assert (
+        response.json()["error_code"] == "ae.business_account_catalog_response_invalid"
+    )
 
 
 def test_accounting_submit_admits_owner_scoped_product_review_event() -> None:
@@ -306,9 +393,7 @@ def test_http_client_maps_transport_http_and_non_object_responses(monkeypatch) -
     monkeypatch.setattr(
         business_voucher_facade.httpx,
         "request",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            httpx.ConnectError("offline")
-        ),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")),
     )
     with pytest.raises(BusinessVoucherFacadeError) as unavailable:
         client.request("GET", "/internal/v2/business-voucher-drafts", **kwargs)

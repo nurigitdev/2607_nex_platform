@@ -2636,6 +2636,31 @@ paths:
         "404": {description: Gate is absent or unavailable to the browser user.}
         "502": {description: Authoritative approval detail could not be projected safely.}
         "503": {description: WC approval service is unavailable.}
+  /api/v1/approval-gates/{approval_work_item_id}/attachments/{attachment_id}/content:
+    get:
+      operationId: getAeApprovalEvidenceContent
+      tags: [Approvals]
+      description: >-
+        Streams immutable proposal or accounting evidence only after the
+        authenticated browser user is authorized to read the approval gate.
+        Private object references are never returned to the browser.
+      parameters:
+        - {$ref: "#/components/parameters/ApprovalWorkItemId"}
+        - {$ref: "#/components/parameters/ApprovalAttachmentId"}
+        - name: download
+          in: query
+          required: false
+          schema: {type: boolean, default: false}
+      responses:
+        "200":
+          description: Authorized immutable approval evidence stream.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {description: Authenticated browser session is missing or invalid.}
+        "403": {description: Current approval read authority is denied.}
+        "404": {description: Gate or evidence is absent from the reviewer scope.}
+        "503": {description: "WC, EOS, or private object storage is unavailable."}
   /api/v1/approval-gates/{approval_work_item_id}/decisions:
     post:
       operationId: decideAeApprovalGate
@@ -3191,6 +3216,33 @@ paths:
         "409": {description: "Draft state, revision, or version is stale."}
         "422": {description: Revision command is invalid.}
         "503": {description: EOS voucher draft service is unavailable.}
+  /api/v1/business-voucher-drafts/{candidate_id}/evidence/{evidence_id}/content:
+    get:
+      operationId: getAeBusinessVoucherEvidenceContent
+      tags: [Business Voucher Drafts]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      description: >-
+        Streams immutable SpendExecution evidence only after EOS confirms the
+        VoucherCandidate remains in the authenticated requester's owner scope.
+        Private object references are never returned to the browser.
+      parameters:
+        - {$ref: "#/components/parameters/BusinessVoucherCandidateId"}
+        - {$ref: "#/components/parameters/BusinessVoucherEvidenceId"}
+        - name: download
+          in: query
+          required: false
+          schema: {type: boolean, default: false}
+      responses:
+        "200":
+          description: Authorized immutable voucher evidence stream.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {description: User session is missing or invalid.}
+        "403": {description: Browser user scope is denied.}
+        "404": {description: Voucher or evidence is absent from the owner scope.}
+        "503": {description: "EOS or private object storage is unavailable."}
   /api/v1/business-voucher-drafts/{candidate_id}:validate:
     post:
       operationId: validateAeBusinessVoucherDraft
@@ -3227,6 +3279,16 @@ components:
       scheme: bearer
       bearerFormat: RS256 at+jwt
   parameters:
+    ApprovalAttachmentId:
+      name: attachment_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    BusinessVoucherEvidenceId:
+      name: evidence_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     BusinessVoucherCandidateId:
       name: candidate_id
       in: path

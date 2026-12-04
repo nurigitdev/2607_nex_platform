@@ -89,6 +89,7 @@ class EosBusinessVoucherDraftService:
         approved_documents: SqlAlchemyEosApprovedDocumentRepository,
         projects: SqlAlchemyEosProjectRepository,
         accounts: SqlAlchemyEosAccountRepository,
+        spend_executions=None,
         clock=None,
     ) -> None:
         self._coordinator = coordinator
@@ -101,6 +102,7 @@ class EosBusinessVoucherDraftService:
         self._approved_documents = approved_documents
         self._projects = projects
         self._accounts = accounts
+        self._spend_executions = spend_executions
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def list_owner(
@@ -165,19 +167,13 @@ class EosBusinessVoucherDraftService:
             payload.get("spend_execution_hash"),
             payload.get("evidence_set_hash"),
         )
-        require_spend_binding = (
-            self._candidates.write_policy == "SPEND_BOUND_NUMBERED"
-        )
+        require_spend_binding = self._candidates.write_policy == "SPEND_BOUND_NUMBERED"
         if require_spend_binding or any(item is not None for item in raw_spend_binding):
-            spend_execution_id = _uuid(
-                "spend_execution_id", raw_spend_binding[0]
-            )
+            spend_execution_id = _uuid("spend_execution_id", raw_spend_binding[0])
             spend_execution_hash = _hash_ref(
                 "spend_execution_hash", raw_spend_binding[1]
             )
-            evidence_set_hash = _hash_ref(
-                "evidence_set_hash", raw_spend_binding[2]
-            )
+            evidence_set_hash = _hash_ref("evidence_set_hash", raw_spend_binding[2])
             bound_execution_amount = sum(
                 (line.debit_original for line in lines), Decimal(0)
             )
@@ -238,23 +234,27 @@ class EosBusinessVoucherDraftService:
     ) -> dict[str, Any]:
         candidate = self._require_owner(tenant_id, subject_id, candidate_id)
         if candidate["state"] not in {"DRAFT", "RETURNED_FOR_CORRECTION"}:
-            raise _conflict(
-                "Only a DRAFT or returned VoucherCandidate may be revised."
-            )
+            raise _conflict("Only a DRAFT or returned VoucherCandidate may be revised.")
         correction_reentry = candidate["state"] == "RETURNED_FOR_CORRECTION"
         command_id = _uuid("client_command_id", payload.get("client_command_id"))
-        expected_version = _positive_int("expected_version", payload.get("expected_version"))
+        expected_version = _positive_int(
+            "expected_version", payload.get("expected_version")
+        )
         expected_revision = _positive_int(
             "expected_revision", payload.get("expected_revision")
         )
-        expected_hash = _hash_ref("expected_candidate_hash", payload.get("expected_candidate_hash"))
+        expected_hash = _hash_ref(
+            "expected_candidate_hash", payload.get("expected_candidate_hash")
+        )
         recognition_date = _date("recognition_date", payload.get("recognition_date"))
         lines = self._resolve_lines(
             tenant_id,
             recognition_date,
             _draft_lines(payload.get("lines")),
         )
-        envelope = self._require_envelope(tenant_id, str(candidate["document_envelope_id"]))
+        envelope = self._require_envelope(
+            tenant_id, str(candidate["document_envelope_id"])
+        )
         _require_amount_within_envelope(lines, envelope)
         semantics = {
             "candidate_id": candidate_id,
@@ -375,11 +375,15 @@ class EosBusinessVoucherDraftService:
         if payload.get("confirmed") is not True:
             raise _invalid("confirmed must be true for accounting submission.")
         candidate = self._require_owner(tenant_id, subject_id, candidate_id)
-        expected_version = _positive_int("expected_version", payload.get("expected_version"))
+        expected_version = _positive_int(
+            "expected_version", payload.get("expected_version")
+        )
         expected_revision = _positive_int(
             "expected_revision", payload.get("expected_revision")
         )
-        expected_hash = _hash_ref("expected_candidate_hash", payload.get("expected_candidate_hash"))
+        expected_hash = _hash_ref(
+            "expected_candidate_hash", payload.get("expected_candidate_hash")
+        )
         command_id = _uuid("client_command_id", payload.get("client_command_id"))
         case_id = str(
             uuid5(
@@ -431,7 +435,9 @@ class EosBusinessVoucherDraftService:
                 "No fresh accounting approval policy matches the VoucherCandidate.",
                 status_code=409,
             )
-        envelope = self._require_envelope(tenant_id, str(candidate["document_envelope_id"]))
+        envelope = self._require_envelope(
+            tenant_id, str(candidate["document_envelope_id"])
+        )
         fx = validation["fx_evidence"]
         review = {
             "schema_version": "eos_accounting_review_context.v3",
@@ -525,14 +531,18 @@ class EosBusinessVoucherDraftService:
             project_code=project_code,
             active_only=True,
         )
-        allowed_codes = tuple(str(item) for item in envelope.get("allowed_project_codes", ()))
+        allowed_codes = tuple(
+            str(item) for item in envelope.get("allowed_project_codes", ())
+        )
         allowed_ids = tuple(str(item) for item in envelope["allowed_project_ids"])
         if (
             project is None
             or str(project["project_id"]) not in allowed_ids
             or (allowed_codes and str(project["project_code"]) not in allowed_codes)
         ):
-            raise _conflict("Project is not active or is outside the approved envelope.")
+            raise _conflict(
+                "Project is not active or is outside the approved envelope."
+            )
         return project
 
     def _resolve_lines(
@@ -563,9 +573,16 @@ class EosBusinessVoucherDraftService:
         return result
 
     def _project(self, candidate: Mapping[str, Any]) -> dict[str, Any]:
-        lines = [self._project_line(str(candidate["tenant_id"]), line) for line in candidate["lines"]]
-        debit = sum((Decimal(str(line["debit_original"])) for line in lines), Decimal(0))
-        credit = sum((Decimal(str(line["credit_original"])) for line in lines), Decimal(0))
+        lines = [
+            self._project_line(str(candidate["tenant_id"]), line)
+            for line in candidate["lines"]
+        ]
+        debit = sum(
+            (Decimal(str(line["debit_original"])) for line in lines), Decimal(0)
+        )
+        credit = sum(
+            (Decimal(str(line["credit_original"])) for line in lines), Decimal(0)
+        )
         envelope = self._approved_documents.get(
             tenant_id=str(candidate["tenant_id"]),
             envelope_id=str(candidate["document_envelope_id"]),
@@ -594,6 +611,7 @@ class EosBusinessVoucherDraftService:
                         Decimal(str(candidate["bound_execution_amount"])), ".4f"
                     ),
                     "evidence_set_hash": str(candidate["evidence_set_hash"]),
+                    "evidence": self._spend_evidence(candidate),
                 }
                 if candidate.get("spend_execution_id") is not None
                 else None
@@ -620,6 +638,29 @@ class EosBusinessVoucherDraftService:
         projection["journey"] = project_voucher_journey(projection)
         return projection
 
+    def _spend_evidence(self, candidate: Mapping[str, Any]) -> list[dict[str, Any]]:
+        execution_id = candidate.get("spend_execution_id")
+        if execution_id is None:
+            return []
+        if self._spend_executions is None:
+            raise _conflict("SpendExecution evidence projection is unavailable.")
+        execution = self._spend_executions.get(
+            tenant_id=str(candidate["tenant_id"]),
+            execution_id=str(execution_id),
+        )
+        if execution is None:
+            raise _conflict("VoucherCandidate SpendExecution was not found.")
+        if execution.get("evidence_set_hash") != candidate.get("evidence_set_hash"):
+            raise _conflict(
+                "VoucherCandidate evidence lineage differs from SpendExecution."
+            )
+        evidence = execution.get("evidence")
+        if not isinstance(evidence, list):
+            raise _conflict("SpendExecution evidence projection is invalid.")
+        if not all(isinstance(item, Mapping) for item in evidence):
+            raise _conflict("SpendExecution evidence projection is invalid.")
+        return [dict(item) for item in evidence]
+
     def _project_revision(
         self, tenant_id: str, revision: Mapping[str, Any]
     ) -> dict[str, Any]:
@@ -629,7 +670,9 @@ class EosBusinessVoucherDraftService:
             "candidate_hash": str(revision["candidate_hash"]),
             "recognition_date": revision["recognition_date"].isoformat(),
             "actor_subject_id": str(revision["created_by"]),
-            "lines": [self._project_line(tenant_id, line) for line in revision["lines"]],
+            "lines": [
+                self._project_line(tenant_id, line) for line in revision["lines"]
+            ],
             "created_at": _timestamp(revision["created_at"]),
         }
 
@@ -796,7 +839,9 @@ def _hash_ref(field: str, value: object) -> str:
 
 
 def _timestamp(value: datetime) -> str:
-    admitted = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    admitted = (
+        value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    )
     return admitted.isoformat().replace("+00:00", "Z")
 
 

@@ -152,7 +152,8 @@ export function protectedMatrixChecks(results) {
             documents.every(document =>
               document.balanced === true &&
               document.line_count >= 2 &&
-              document.project_code.length > 0
+              document.project_code.length > 0 &&
+              /^receipt-.+\.pdf$/.test(document.evidence_name)
             ) &&
             finalPair.map(document => document.approval_domain).join(",") ===
               "BUSINESS_FORMAL,NSL_WRITE" &&
@@ -800,6 +801,20 @@ async function reviewAndSubmitVoucher({
   }
   if (!candidateButton) throw new Error("VoucherCandidateListItemMissing");
   await candidateButton.click();
+  const evidenceName = protectedSpendEvidenceFile(scenario.scenarioId).name;
+  const evidenceSection = page.locator('section[aria-labelledby="voucher-evidence-title"]');
+  await evidenceSection.getByRole("heading", { name: "지출 증빙", exact: true })
+    .waitFor({ timeout: actionTimeout });
+  await evidenceSection.getByText(evidenceName, { exact: true })
+    .waitFor({ timeout: actionTimeout });
+  const evidenceLink = evidenceSection.getByRole("link", {
+    name: `${evidenceName} 열기`,
+    exact: true
+  });
+  await evidenceLink.waitFor({ timeout: actionTimeout });
+  await evidenceSection.getByRole("link", { name: `${evidenceName} 다운로드`, exact: true })
+    .waitFor({ timeout: actionTimeout });
+  await assertProtectedEvidenceResource(page, evidenceLink);
   const description = page.getByLabel(/^1번 적요/);
   await description.fill(`${await description.inputValue()} · ${scenario.scenarioId}${correction ? " · correction" : ""}`);
   const saveRequest = await clickAndCaptureRequest(
@@ -1051,6 +1066,21 @@ async function inspectAccountingDocument({
     const accountCode = (await rows.nth(index).locator("small").innerText()).trim();
     if (!accountName || !accountCode) throw new Error("AccountingDocumentAccountMissing");
   }
+  const evidenceSection = page.locator('section[aria-labelledby="attachment-summary-title"]');
+  await evidenceSection.getByRole("heading", { name: "첨부 근거", exact: true })
+    .waitFor({ timeout: actionTimeout });
+  const evidenceName = (await evidenceSection.locator("strong").first().innerText()).trim();
+  if (!/^receipt-.+\.pdf$/.test(evidenceName)) {
+    throw new Error("AccountingEvidenceAttachmentMissing");
+  }
+  const evidenceLink = evidenceSection.getByRole("link", {
+    name: `${evidenceName} 열기`,
+    exact: true
+  });
+  await evidenceLink.waitFor({ timeout: actionTimeout });
+  await evidenceSection.getByRole("link", { name: `${evidenceName} 다운로드`, exact: true })
+    .waitFor({ timeout: actionTimeout });
+  await assertProtectedEvidenceResource(page, evidenceLink);
   await captures.capture(page, `${label}-accounting-document`, {
     expectedState: "ACCOUNTING_DOCUMENT_REVIEW",
     assertion: "voucher-shaped-authoritative-document-visible",
@@ -1061,9 +1091,27 @@ async function inspectAccountingDocument({
     approval_domain: approvalDomain,
     project_code: projectCode,
     line_count: lineCount,
+    evidence_name: evidenceName,
     balanced: true,
     document_identity: `${projectCode}:${revisionLabel.split("·")[0].trim()}`
   };
+}
+
+async function assertProtectedEvidenceResource(page, link) {
+  const href = await link.getAttribute("href");
+  if (!href || href.includes("object_ref")) {
+    throw new Error("EvidenceResourceRouteUnsafe");
+  }
+  const response = await page.request.get(new URL(href, page.url()).toString());
+  const contentType = response.headers()["content-type"] ?? "";
+  const body = await response.body();
+  if (
+    response.status() !== 200 ||
+    !contentType.startsWith("application/pdf") ||
+    body.subarray(0, 8).toString("utf8") !== "%PDF-1.4"
+  ) {
+    throw new Error("EvidenceResourceReadFailed");
+  }
 }
 
 async function clickAndCaptureRequest(page, action, predicate) {

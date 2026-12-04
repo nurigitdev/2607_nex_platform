@@ -19,6 +19,16 @@ export interface BusinessVoucherLine {
   readonly evidence_hash: string;
 }
 
+export interface BusinessVoucherEvidenceAttachment {
+  readonly evidence_id: string;
+  readonly display_name: string;
+  readonly media_type: string;
+  readonly size_bytes: number;
+  readonly content_sha256: string;
+  readonly content_route: string;
+  readonly download_route: string;
+}
+
 export interface BusinessVoucherDraft {
   readonly candidate_id: string;
   readonly state: BusinessVoucherState;
@@ -40,6 +50,11 @@ export interface BusinessVoucherDraft {
     readonly remaining_amount: string;
     readonly attachment_manifest_hash: string;
   } | null;
+  readonly evidence_attachments: {
+    readonly attachment_count: number;
+    readonly total_size_bytes: number;
+    readonly items: readonly BusinessVoucherEvidenceAttachment[];
+  };
   readonly lines: readonly BusinessVoucherLine[];
   readonly balance: {
     readonly debit: string;
@@ -116,10 +131,10 @@ export function createBusinessVoucherClient({
       states.forEach(state => query.append("state", state));
       const payload = await request(`/api/v1/business-voucher-drafts${query.size ? `?${query}` : ""}`);
       if (!Array.isArray(payload.items)) throw invalidResponse();
-      return payload.items.map(projectDraft);
+      return payload.items.map(item => projectDraft(item, baseUrl));
     },
     async get(candidateId: string) {
-      return projectDraft(await request(`/api/v1/business-voucher-drafts/${encodeURIComponent(candidateId)}`));
+      return projectDraft(await request(`/api/v1/business-voucher-drafts/${encodeURIComponent(candidateId)}`), baseUrl);
     },
     async create(input) {
       return projectDraft(await request("/api/v1/business-voucher-drafts", {
@@ -133,7 +148,7 @@ export function createBusinessVoucherClient({
           source_record_ref: input.sourceRecordRef,
           lines: input.lines,
         }),
-      }));
+      }), baseUrl);
     },
     async revise(draft, input) {
       return projectDraft(await request(`/api/v1/business-voucher-drafts/${encodeURIComponent(draft.candidate_id)}`, {
@@ -153,7 +168,7 @@ export function createBusinessVoucherClient({
             evidence_hash: line.evidence_hash,
           })),
         }),
-      }));
+      }), baseUrl);
     },
     async validate(draft) {
       return request(`/api/v1/business-voucher-drafts/${encodeURIComponent(draft.candidate_id)}:validate`, {
@@ -201,8 +216,21 @@ function createMockClient(): BusinessVoucherClientPort {
   return Object.freeze(client);
 }
 
-function projectDraft(value: unknown): BusinessVoucherDraft {
-  if (!isObject(value) || !Array.isArray(value.lines) || !isObject(value.balance)) throw invalidResponse();
+function projectDraft(value: unknown, baseUrl: string): BusinessVoucherDraft {
+  if (
+    !isObject(value)
+    || !Array.isArray(value.lines)
+    || !isObject(value.balance)
+    || !isObject(value.evidence_attachments)
+    || !Array.isArray(value.evidence_attachments.items)
+  ) throw invalidResponse();
+  const evidenceItems = value.evidence_attachments.items.map(item => projectEvidence(item, baseUrl));
+  const evidenceCount = integer(value.evidence_attachments.attachment_count);
+  const evidenceSize = integer(value.evidence_attachments.total_size_bytes);
+  if (
+    evidenceCount !== evidenceItems.length
+    || evidenceSize !== evidenceItems.reduce((total, item) => total + item.size_bytes, 0)
+  ) throw invalidResponse();
   return Object.freeze({
     candidate_id: text(value.candidate_id),
     state: text(value.state) as BusinessVoucherState,
@@ -224,6 +252,11 @@ function projectDraft(value: unknown): BusinessVoucherDraft {
       remaining_amount: text(value.approved_document.remaining_amount),
       attachment_manifest_hash: text(value.approved_document.attachment_manifest_hash),
     } : null,
+    evidence_attachments: {
+      attachment_count: evidenceCount,
+      total_size_bytes: evidenceSize,
+      items: evidenceItems,
+    },
     lines: value.lines.map(projectLine),
     balance: {
       debit: text(value.balance.debit),
@@ -231,6 +264,28 @@ function projectDraft(value: unknown): BusinessVoucherDraft {
       balanced: value.balance.balanced === true,
     },
   });
+}
+
+function projectEvidence(value: unknown, baseUrl: string): BusinessVoucherEvidenceAttachment {
+  if (!isObject(value)) throw invalidResponse();
+  const size = integer(value.size_bytes);
+  const contentSha256 = text(value.content_sha256);
+  if (size < 0 || !/^[0-9a-f]{64}$/.test(contentSha256)) throw invalidResponse();
+  return {
+    evidence_id: text(value.evidence_id),
+    display_name: text(value.display_name),
+    media_type: text(value.media_type),
+    size_bytes: size,
+    content_sha256: contentSha256,
+    content_route: resourceRoute(baseUrl, value.content_route),
+    download_route: resourceRoute(baseUrl, value.download_route),
+  };
+}
+
+function resourceRoute(baseUrl: string, value: unknown): string {
+  const route = text(value);
+  if (!route.startsWith("/api/v1/business-voucher-drafts/")) throw invalidResponse();
+  return `${baseUrl.replace(/\/$/, "")}${route}`;
 }
 
 function projectLine(value: unknown): BusinessVoucherLine {

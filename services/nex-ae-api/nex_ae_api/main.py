@@ -13,8 +13,8 @@ from nex_runtime.compatibility import register_generation_compatibility_routes
 from nex_runtime.prompts import register_prompt_registry_routes
 from nex_runtime.recovery import register_generation_recovery_policy_routes
 
-from nex_ae_api.agent_authority import build_agent_authority_synchronizer
 from nex_ae_api.administration_facade import register_administration_facade_routes
+from nex_ae_api.agent_authority import build_agent_authority_synchronizer
 from nex_ae_api.agent_identity import SqlAlchemyAgentIdentityRegistry
 from nex_ae_api.agent_registry_api import register_agent_registry_routes
 from nex_ae_api.agent_results import SqlAlchemyAgentResultRepository
@@ -157,7 +157,6 @@ register_auth_session_routes(app)
 register_administration_facade_routes(app)
 register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)
-register_business_voucher_facade_routes(app)
 register_spend_execution_facade_routes(app)
 register_project_facade_routes(app)
 register_workspace_routes(app)
@@ -179,6 +178,10 @@ try:
     )
 except AePrivateObjectStorageError:
     AE_VOUCHER_ATTACHMENT_GATEWAY = None
+register_business_voucher_facade_routes(
+    app,
+    attachment_gateway=AE_VOUCHER_ATTACHMENT_GATEWAY,
+)
 register_approval_facade_routes(
     app,
     attachment_gateway=AE_VOUCHER_ATTACHMENT_GATEWAY,

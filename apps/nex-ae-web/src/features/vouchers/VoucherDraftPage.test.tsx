@@ -24,6 +24,16 @@ describe("voucher draft review workspace", () => {
     );
     expect(screen.getByLabelText("1번 계정과목")).toHaveValue("510100");
     expect(screen.getByRole("option", { name: "외주비 (510100)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "지출 증빙" })).toBeInTheDocument();
+    expect(screen.getByText("tax-invoice.pdf")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "tax-invoice.pdf 열기" })).toHaveAttribute(
+      "href",
+      "/ae-api/api/v1/business-voucher-drafts/evidence/open",
+    );
+    expect(screen.getByRole("link", { name: "tax-invoice.pdf 다운로드" })).toHaveAttribute(
+      "href",
+      "/ae-api/api/v1/business-voucher-drafts/evidence/download",
+    );
     expect(screen.getByRole("navigation", { name: "업무 진행 단계" })).toHaveTextContent("전표 검토진행 중");
     await user.click(screen.getByRole("button", { name: "회계 상신" }));
     expect(screen.getByText("현재 revision을 잠그고 회계 결재를 요청합니다.")).toBeInTheDocument();
@@ -221,6 +231,19 @@ const DRAFT: BusinessVoucherDraft = {
     ],
   },
   approved_document: { approved_document_id: "proposal-51", approved_amount: "1000.0000", remaining_amount: "1000.0000", attachment_manifest_hash: "sha256:" + "b".repeat(64) },
+  evidence_attachments: {
+    attachment_count: 1,
+    total_size_bytes: 2048,
+    items: [{
+      evidence_id: "e1000000-0000-4000-8000-000000000051",
+      display_name: "tax-invoice.pdf",
+      media_type: "application/pdf",
+      size_bytes: 2048,
+      content_sha256: "c".repeat(64),
+      content_route: "/ae-api/api/v1/business-voucher-drafts/evidence/open",
+      download_route: "/ae-api/api/v1/business-voucher-drafts/evidence/download",
+    }],
+  },
   lines: [
     { line_no: 1, account_code: "510100", account_name: "외주비", debit_original: "1000.0000", credit_original: "0.0000", source_record_line_ref: "expense:51:1", description: "외주비", evidence_hash: "sha256:" + "c".repeat(64) },
     { line_no: 2, account_code: "110100", account_name: "현금", debit_original: "0.0000", credit_original: "1000.0000", source_record_line_ref: "expense:51:2", description: "지급", evidence_hash: "sha256:" + "c".repeat(64) },

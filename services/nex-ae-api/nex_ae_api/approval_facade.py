@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Any, Iterator, Protocol
+from typing import Any, Protocol
 from urllib.parse import quote
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -19,7 +19,11 @@ from nex_runtime import (
     request_id_from_headers,
     trace_id_from_headers,
 )
-from nex_runtime.semantic_hashes import nsl_write_payload_hash_ref, validate_hash_ref
+from nex_runtime.semantic_hashes import (
+    nsl_write_payload_hash_ref,
+    semantic_sha256_hash_ref,
+    validate_hash_ref,
+)
 
 from nex_ae_api.approval_projection import (
     ApprovalProjectionError,
@@ -283,7 +287,9 @@ class HttpEosAccountingDisplayClient:
     service_token: str | None = None
     timeout_seconds: float = 15.0
 
-    def get_document_signoff_display(self, case_id: str, **context) -> Mapping[str, Any]:
+    def get_document_signoff_display(
+        self, case_id: str, **context
+    ) -> Mapping[str, Any]:
         return self._request(
             f"/internal/v2/finance/document-signoff-cases/{case_id}/review-display",
             validate_document=False,
@@ -475,7 +481,22 @@ def register_approval_facade_routes(
                 request_id=request_id_from_headers(request),
                 trace_id=trace_id_from_headers(request),
             )
-            return _detail_with_review_manifest(detail, display)
+            accounting_document = (
+                _load_accounting_document(
+                    detail=detail,
+                    accounting_client=accounting_client,
+                    tenant_id=auth.browser_context.tenant_id,
+                    request_id=request_id_from_headers(request),
+                    trace_id=trace_id_from_headers(request),
+                )
+                if display is None
+                else None
+            )
+            return _detail_with_review_manifest(
+                detail,
+                display,
+                accounting_document=accounting_document,
+            )
         except ApprovalFacadeError as exc:
             return _approval_problem(request, exc)
 
@@ -530,11 +551,15 @@ def register_approval_facade_routes(
                                 **context,
                             )
                         else:
-                            accounting_document = accounting_client.get_candidate_display(
-                                accounting_ref["candidate_id"],
-                                expected_revision=accounting_ref["candidate_revision"],
-                                expected_hash=accounting_ref["candidate_hash"],
-                                **context,
+                            accounting_document = (
+                                accounting_client.get_candidate_display(
+                                    accounting_ref["candidate_id"],
+                                    expected_revision=accounting_ref[
+                                        "candidate_revision"
+                                    ],
+                                    expected_hash=accounting_ref["candidate_hash"],
+                                    **context,
+                                )
                             )
                     except ApprovalFacadeError as exc:
                         diagnostic_code = exc.error_code
@@ -603,7 +628,25 @@ def register_approval_facade_routes(
                 request_id=context["request_id"],
                 trace_id=context["trace_id"],
             )
-            item = _review_attachment(display, attachment_id)
+            accounting_document = (
+                _load_accounting_document(
+                    detail=detail,
+                    accounting_client=accounting_client,
+                    tenant_id=context["tenant_id"],
+                    request_id=context["request_id"],
+                    trace_id=context["trace_id"],
+                )
+                if display is None
+                else None
+            )
+            item = (
+                _review_attachment(display, attachment_id)
+                if display is not None
+                else _review_accounting_evidence(
+                    accounting_document,
+                    attachment_id,
+                )
+            )
             opened = attachment_gateway.open_for_authorized_review(
                 tenant_id=context["tenant_id"],
                 object_ref=item["object_ref"],
@@ -810,8 +853,7 @@ def _load_document_signoff_display(
         trace_id=trace_id,
     )
     if (
-        display.get("schema_version")
-        != "eos_document_signoff_review_display.v1"
+        display.get("schema_version") != "eos_document_signoff_review_display.v1"
         or display.get("tenant_id") != tenant_id
         or display.get("case_id") != case_id
         or not isinstance(display.get("title"), str)
@@ -861,18 +903,54 @@ def _document_signoff_case_id(detail: Mapping[str, Any]) -> str | None:
 
 
 def _detail_with_review_manifest(
-    detail: Mapping[str, Any], display: Mapping[str, Any] | None
+    detail: Mapping[str, Any],
+    display: Mapping[str, Any] | None,
+    *,
+    accounting_document: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     projected = dict(detail)
-    if display is None or not display.get("attachments"):
+    if display is not None and display.get("attachments"):
+        gate = dict(projected["gate"])
+        gate["attachment_manifest"] = _attachment_review_manifest(
+            display,
+            gate_id=str(gate["gate_id"]),
+        )
+        projected["gate"] = gate
         return projected
-    gate = dict(projected["gate"])
-    gate["attachment_manifest"] = _attachment_review_manifest(
-        display,
-        gate_id=str(gate["gate_id"]),
-    )
-    projected["gate"] = gate
+    if accounting_document is not None and accounting_document.get("evidence"):
+        gate = dict(projected["gate"])
+        gate["attachment_manifest"] = _accounting_evidence_review_manifest(
+            accounting_document,
+            gate_id=str(gate["gate_id"]),
+        )
+        projected["gate"] = gate
     return projected
+
+
+def _load_accounting_document(
+    *,
+    detail: Mapping[str, Any],
+    accounting_client: EosAccountingDisplayClient,
+    tenant_id: str,
+    request_id: str,
+    trace_id: str,
+) -> Mapping[str, Any] | None:
+    reference = _accounting_reference(detail)
+    if reference is None or reference["kind"] == "INVALID":
+        return None
+    context = {
+        "tenant_id": tenant_id,
+        "request_id": request_id,
+        "trace_id": trace_id,
+    }
+    if reference["kind"] == "CASE":
+        return accounting_client.get_case_display(reference["case_id"], **context)
+    return accounting_client.get_candidate_display(
+        reference["candidate_id"],
+        expected_revision=reference["candidate_revision"],
+        expected_hash=reference["candidate_hash"],
+        **context,
+    )
 
 
 def _attachment_review_manifest(
@@ -910,6 +988,56 @@ def _attachment_review_manifest(
     }
 
 
+def _accounting_evidence_review_manifest(
+    document: Mapping[str, Any], *, gate_id: str
+) -> dict[str, Any]:
+    evidence = document.get("evidence")
+    if not isinstance(evidence, list):
+        raise ApprovalFacadeError(
+            502,
+            "ae.accounting_evidence_display_invalid",
+            "EOS accounting evidence display is invalid.",
+            True,
+        )
+    items = []
+    for raw in evidence:
+        item = _admit_accounting_evidence(raw)
+        root = f"/api/v1/approval-gates/{gate_id}/attachments/{item['evidence_id']}/content"
+        items.append(
+            {
+                "attachment_id": item["evidence_id"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size_bytes"],
+                "content_route": f"{root}?download=false",
+                "download_route": f"{root}?download=true",
+            }
+        )
+    return {
+        "schema_version": "ae_voucher_attachment_review_manifest.v1",
+        "attachment_batch_id": (
+            f"spend-execution:{document.get('candidate_id', 'unknown')}"
+        ),
+        "attachment_manifest_hash": semantic_sha256_hash_ref(
+            {
+                "schema_version": "ae_accounting_evidence_manifest.v1",
+                "candidate_id": document.get("candidate_id"),
+                "items": [
+                    {
+                        "evidence_id": item["attachment_id"],
+                        "size_bytes": item["size_bytes"],
+                    }
+                    for item in items
+                ],
+            }
+        ),
+        "state": "LOCKED",
+        "attachment_count": len(items),
+        "total_size_bytes": sum(item["size_bytes"] for item in items),
+        "items": items,
+    }
+
+
 def _review_attachment(
     display: Mapping[str, Any] | None, attachment_id: str
 ) -> dict[str, Any]:
@@ -935,6 +1063,62 @@ def _review_attachment(
         404,
         "ae.approval_attachment_not_found",
         "Approval attachment was not found.",
+    )
+
+
+def _review_accounting_evidence(
+    document: Mapping[str, Any] | None, evidence_id: str
+) -> dict[str, Any]:
+    if document is None or not isinstance(document.get("evidence"), list):
+        raise ApprovalFacadeError(
+            404,
+            "ae.approval_attachment_not_found",
+            "Approval attachment was not found.",
+        )
+    for raw in document["evidence"]:
+        item = _admit_accounting_evidence(raw)
+        if item["evidence_id"] == evidence_id:
+            return item
+    raise ApprovalFacadeError(
+        404,
+        "ae.approval_attachment_not_found",
+        "Approval attachment was not found.",
+    )
+
+
+def _admit_accounting_evidence(value: object) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _accounting_evidence_invalid()
+    try:
+        evidence_id = str(UUID(str(value.get("evidence_id"))))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _accounting_evidence_invalid() from exc
+    size = value.get("size_bytes")
+    admitted = {
+        "evidence_id": evidence_id,
+        "object_ref": str(value.get("object_ref") or "").strip(),
+        "display_name": str(value.get("display_name") or "").strip(),
+        "media_type": str(value.get("media_type") or "").strip(),
+        "size_bytes": size,
+    }
+    if (
+        not admitted["object_ref"]
+        or not admitted["display_name"]
+        or not admitted["media_type"]
+        or isinstance(size, bool)
+        or not isinstance(size, int)
+        or size < 0
+    ):
+        raise _accounting_evidence_invalid()
+    return admitted
+
+
+def _accounting_evidence_invalid() -> ApprovalFacadeError:
+    return ApprovalFacadeError(
+        502,
+        "ae.accounting_evidence_display_invalid",
+        "EOS accounting evidence display is invalid.",
+        True,
     )
 
 
@@ -1093,9 +1277,7 @@ def _account_correction_request(payload: object) -> dict[str, Any]:
                 "Account replacement values are invalid.",
             )
         seen.add(line_no)
-        replacements.append(
-            {"line_no": line_no, "account_code": account_code.strip()}
-        )
+        replacements.append({"line_no": line_no, "account_code": account_code.strip()})
     for field in ("correlation_id", "causation_id"):
         value = payload.get(field)
         if value is not None and (not isinstance(value, str) or not value.strip()):
@@ -1321,15 +1503,26 @@ def _require_safe_accounting_document(value: Mapping[str, Any]) -> None:
         "lines",
         "totals",
     }
-    if set(value) != required or value.get("schema_version") != (
-        "eos_accounting_document_projection.v1"
-    ):
+    if frozenset(value) not in {
+        frozenset(required),
+        frozenset(required | {"evidence"}),
+    } or value.get("schema_version") != ("eos_accounting_document_projection.v1"):
         raise ApprovalFacadeError(
             502,
             "ae.eos_accounting_display_unsafe",
             "EOS accounting display response contains unsupported fields.",
             True,
         )
+    evidence = value.get("evidence", [])
+    if not isinstance(evidence, list):
+        raise ApprovalFacadeError(
+            502,
+            "ae.eos_accounting_display_unsafe",
+            "EOS accounting evidence response is invalid.",
+            True,
+        )
+    for item in evidence:
+        _admit_accounting_evidence(item)
 
 
 _HUMAN_GATE_FIELDS = {
@@ -1449,9 +1642,7 @@ def _require_safe_human_gate(value: object) -> None:
         or not 1 <= current_stage <= stage_count <= 5
     ):
         _raise_unsafe_wc_response()
-    expected_terminal = (
-        None if value.get("state") == "PENDING" else value.get("state")
-    )
+    expected_terminal = None if value.get("state") == "PENDING" else value.get("state")
     if formal.get("terminal_state") != expected_terminal:
         _raise_unsafe_wc_response()
 

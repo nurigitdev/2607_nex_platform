@@ -7,11 +7,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from .accounts import SqlAlchemyEosAccountRepository
 from .accounting_approval import SqlAlchemyAccountingReviewContextRepository
+from .accounts import SqlAlchemyEosAccountRepository
 from .scoped_approvals import SqlAlchemyEosScopedApprovalRepository
 from .voucher_candidates import SqlAlchemyEosVoucherCandidateRepository
-
 
 ACCOUNTING_DOCUMENT_PROJECTION_SCHEMA = "eos_accounting_document_projection.v1"
 _CANDIDATE_REF_PREFIX = "eos.voucher-candidate:"
@@ -39,11 +38,13 @@ class EosAccountingDisplayService:
         accounting_reviews: SqlAlchemyAccountingReviewContextRepository,
         candidates: SqlAlchemyEosVoucherCandidateRepository,
         accounts: SqlAlchemyEosAccountRepository,
+        spend_executions: Any | None = None,
     ) -> None:
         self._scoped_approvals = scoped_approvals
         self._accounting_reviews = accounting_reviews
         self._candidates = candidates
         self._accounts = accounts
+        self._spend_executions = spend_executions
 
     def project_case(self, *, tenant_id: str, case_id: str) -> dict[str, Any]:
         tenant = _text("tenant_id", tenant_id, 128)
@@ -132,8 +133,8 @@ class EosAccountingDisplayService:
 
         currency = str(candidate["transaction_currency"])
         lines = []
-        debit_total = Decimal("0")
-        credit_total = Decimal("0")
+        debit_total = Decimal(0)
+        credit_total = Decimal(0)
         for source in candidate.get("lines", ()):
             if not isinstance(source, Mapping):
                 raise _conflict("VoucherCandidate line is invalid.")
@@ -161,6 +162,7 @@ class EosAccountingDisplayService:
         if not lines:
             raise _conflict("VoucherCandidate has no accounting lines.")
         difference = debit_total - credit_total
+        evidence = self._spend_evidence(tenant_id=tenant_id, candidate=candidate)
         return {
             "schema_version": ACCOUNTING_DOCUMENT_PROJECTION_SCHEMA,
             "tenant_id": tenant_id,
@@ -170,8 +172,7 @@ class EosAccountingDisplayService:
             "company_id": str(candidate["company_id"]),
             "project_code": str(candidate["project_code"]),
             "approved_document_ref": (
-                "eos.approved-document-envelope:"
-                f"{candidate['document_envelope_id']}"
+                "eos.approved-document-envelope:" f"{candidate['document_envelope_id']}"
             ),
             "recognition_date": candidate["recognition_date"].isoformat(),
             "currency": currency,
@@ -180,6 +181,7 @@ class EosAccountingDisplayService:
             ),
             "approval_case_id": case_id,
             "approval_state": approval_state,
+            "evidence": evidence,
             "lines": lines,
             "totals": {
                 "debit": _money(debit_total),
@@ -188,6 +190,29 @@ class EosAccountingDisplayService:
                 "balanced": difference == 0,
             },
         }
+
+    def _spend_evidence(
+        self, *, tenant_id: str, candidate: Mapping[str, Any]
+    ) -> list[dict[str, Any]]:
+        execution_id = candidate.get("spend_execution_id")
+        if execution_id is None:
+            return []
+        if self._spend_executions is None:
+            raise _conflict("SpendExecution evidence projection is unavailable.")
+        execution = self._spend_executions.get(
+            tenant_id=tenant_id,
+            execution_id=str(execution_id),
+        )
+        if execution is None:
+            raise _conflict("VoucherCandidate SpendExecution was not found.")
+        if execution.get("evidence_set_hash") != candidate.get("evidence_set_hash"):
+            raise _conflict(
+                "VoucherCandidate evidence lineage differs from SpendExecution."
+            )
+        evidence = execution.get("evidence")
+        if not isinstance(evidence, list):
+            raise _conflict("SpendExecution evidence projection is invalid.")
+        return [_evidence_item(item) for item in evidence]
 
 
 def _text(field: str, value: object, maximum: int) -> str:
@@ -219,6 +244,29 @@ def _hash_ref(field: str, value: object) -> str:
 
 def _money(value: Decimal) -> str:
     return format(value.quantize(Decimal("0.0001")), "f")
+
+
+def _evidence_item(value: object) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _conflict("SpendExecution evidence item is invalid.")
+    size = value.get("size_bytes")
+    content_sha256 = str(value.get("content_sha256") or "").lower()
+    if (
+        isinstance(size, bool)
+        or not isinstance(size, int)
+        or size < 0
+        or re.fullmatch(r"[0-9a-f]{64}", content_sha256) is None
+    ):
+        raise _conflict("SpendExecution evidence item is invalid.")
+    return {
+        "evidence_id": _uuid("evidence_id", value.get("evidence_id")),
+        "object_ref": _text("object_ref", value.get("object_ref"), 256),
+        "display_name": _text("display_name", value.get("display_name"), 512),
+        "media_type": _text("media_type", value.get("media_type"), 192),
+        "size_bytes": size,
+        "content_sha256": content_sha256,
+        "evidence_hash": _hash_ref("evidence_hash", value.get("evidence_hash")),
+    }
 
 
 def _invalid(detail: str) -> EosAccountingDisplayError:

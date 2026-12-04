@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Plus, RefreshCw, Save, Send } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, Paperclip, Plus, RefreshCw, Save, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type {
@@ -131,6 +131,24 @@ function DraftEditor({ accountCatalogClient, client, draft, onChanged }: {
       <DateOnlyInput label="회계 인식일" value={recognitionDate} disabled={!editable} onValueChange={setRecognitionDate} />
       <dl><div><dt>통화</dt><dd>{draft.transaction_currency}</dd></div></dl>
     </div>
+    <section className={styles.evidence} aria-labelledby="voucher-evidence-title">
+      <div className={styles.evidenceHeader}>
+        <h3 id="voucher-evidence-title">지출 증빙</h3>
+        <span>{draft.evidence_attachments.attachment_count}개 · {formatBytes(draft.evidence_attachments.total_size_bytes)}</span>
+      </div>
+      {draft.evidence_attachments.items.length > 0 ? <ul>
+        {draft.evidence_attachments.items.map(item => <li key={item.evidence_id}>
+          <span className={styles.evidenceIdentity}>
+            <Paperclip aria-hidden="true" size={16} />
+            <span><strong>{item.display_name}</strong><small>{item.media_type} · {formatBytes(item.size_bytes)}</small></span>
+          </span>
+          <span className={styles.evidenceActions}>
+            <a href={item.content_route} target="_blank" rel="noreferrer" aria-label={`${item.display_name} 열기`}><ExternalLink aria-hidden="true" size={15} /> 열기</a>
+            <a href={item.download_route} download aria-label={`${item.display_name} 다운로드`}><Download aria-hidden="true" size={15} /> 다운로드</a>
+          </span>
+        </li>)}
+      </ul> : <p>등록된 지출 증빙이 없습니다.</p>}
+    </section>
     <div className={styles.lineTable} role="table" aria-label="전표 라인">
       <div className={styles.lineHeader} role="row"><span>계정과목</span><span>적요</span><span>차변</span><span>대변</span></div>
       {lines.map((line, index) => <div className={styles.line} role="row" key={line.line_no}>
@@ -268,3 +286,8 @@ function AccountSelector({ label, value, currentName, accounts, disabled, onChan
 }
 
 function stateLabel(state: BusinessVoucherDraft["state"]) { return ({ DRAFT: "초안", READY_FOR_REVIEW: "회계 결재 중", RETURNED_FOR_CORRECTION: "수정 요청", APPROVED: "승인", POSTED: "전기 완료", INVALIDATED: "무효" } as const)[state]; }
+
+function formatBytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  return `${(value / 1024).toFixed(value < 10240 ? 1 : 0)} KB`;
+}

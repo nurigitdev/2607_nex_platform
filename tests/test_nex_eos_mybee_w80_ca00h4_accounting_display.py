@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import ClassVar
 
 import pytest
 from fastapi import FastAPI
@@ -13,7 +14,6 @@ from nex_eos.accounting_display import (
 from nex_eos.accounting_display_api import register_accounting_display_routes
 from nex_runtime import DEFAULT_SERVICE_SCOPE, issue_mock_service_token
 
-
 TENANT = "tenant-ca00h4"
 CASE_ID = "84000000-0000-4000-8000-000000000041"
 CANDIDATE_ID = "84000000-0000-4000-8000-000000000042"
@@ -23,6 +23,9 @@ ENVELOPE_ID = "84000000-0000-4000-8000-000000000045"
 DEBIT_ID = "84000000-0000-4000-8000-000000000046"
 CREDIT_ID = "84000000-0000-4000-8000-000000000047"
 CANDIDATE_HASH = "sha256:" + "a" * 64
+SPEND_EXECUTION_ID = "84000000-0000-4000-8000-000000000048"
+EVIDENCE_ID = "84000000-0000-4000-8000-000000000049"
+EVIDENCE_SET_HASH = "sha256:" + "b" * 64
 
 
 class Cases:
@@ -74,13 +77,13 @@ class Candidates:
                     "account_id": DEBIT_ID,
                     "description": "외주 인건비",
                     "debit_original": Decimal("125000.0000"),
-                    "credit_original": Decimal("0"),
+                    "credit_original": Decimal(0),
                 },
                 {
                     "line_no": 2,
                     "account_id": CREDIT_ID,
                     "description": "미지급금",
-                    "debit_original": Decimal("0"),
+                    "debit_original": Decimal(0),
                     "credit_original": Decimal("125000.0000"),
                 },
             ],
@@ -91,7 +94,7 @@ class Candidates:
 
 
 class Accounts:
-    values = {
+    values: ClassVar = {
         DEBIT_ID: {"account_code": "520100", "name": "외주인건비"},
         CREDIT_ID: {"account_code": "210200", "name": "미지급금"},
     }
@@ -100,12 +103,35 @@ class Accounts:
         return self.values.get(account_id)
 
 
+class SpendExecutions:
+    def __init__(self, value=None):
+        self.value = value or {
+            "execution_id": SPEND_EXECUTION_ID,
+            "evidence_set_hash": EVIDENCE_SET_HASH,
+            "evidence": [
+                {
+                    "evidence_id": EVIDENCE_ID,
+                    "object_ref": "objref:ae:voucher:tax-invoice",
+                    "display_name": "tax-invoice.pdf",
+                    "media_type": "application/pdf",
+                    "size_bytes": 2048,
+                    "content_sha256": "c" * 64,
+                    "evidence_hash": "sha256:" + "d" * 64,
+                }
+            ],
+        }
+
+    def get(self, **_kwargs):
+        return self.value
+
+
 def _service(**overrides):
     return EosAccountingDisplayService(
         scoped_approvals=overrides.get("cases", Cases()),
         accounting_reviews=overrides.get("reviews", Reviews()),
         candidates=overrides.get("candidates", Candidates()),
         accounts=overrides.get("accounts", Accounts()),
+        spend_executions=overrides.get("spend_executions"),
     )
 
 
@@ -160,16 +186,80 @@ def test_direct_projection_supports_hash_bound_nsl_write_selector() -> None:
     assert result["requester_subject_id"] == "employee-1001"
 
 
+def test_projection_resolves_hash_bound_spend_evidence_for_accounting_review() -> None:
+    candidate = {
+        **Candidates().value,
+        "spend_execution_id": SPEND_EXECUTION_ID,
+        "evidence_set_hash": EVIDENCE_SET_HASH,
+    }
+
+    result = _service(
+        candidates=Candidates(candidate),
+        spend_executions=SpendExecutions(),
+    ).project_case(tenant_id=TENANT, case_id=CASE_ID)
+
+    assert result["evidence"] == [
+        {
+            "evidence_id": EVIDENCE_ID,
+            "object_ref": "objref:ae:voucher:tax-invoice",
+            "display_name": "tax-invoice.pdf",
+            "media_type": "application/pdf",
+            "size_bytes": 2048,
+            "content_sha256": "c" * 64,
+            "evidence_hash": "sha256:" + "d" * 64,
+        }
+    ]
+
+
+def test_projection_fails_closed_when_spend_evidence_lineage_drifts() -> None:
+    candidate = {
+        **Candidates().value,
+        "spend_execution_id": SPEND_EXECUTION_ID,
+        "evidence_set_hash": EVIDENCE_SET_HASH,
+    }
+    drifted = SpendExecutions(
+        {**SpendExecutions().value, "evidence_set_hash": "sha256:" + "f" * 64}
+    )
+
+    with pytest.raises(EosAccountingDisplayError, match="evidence lineage differs"):
+        _service(
+            candidates=Candidates(candidate),
+            spend_executions=drifted,
+        ).project_case(tenant_id=TENANT, case_id=CASE_ID)
+
+
 @pytest.mark.parametrize(
     ("overrides", "match"),
     (
-        ({"cases": Cases({**Cases().value, "purpose": "DOCUMENT_SIGNOFF"})}, "not an accounting"),
-        ({"reviews": Reviews({**Reviews().value, "candidate_revision": 1})}, "lineage differ"),
-        ({"candidates": Candidates({**Candidates().value, "current_revision_no": 3})}, "revision differs"),
-        ({"accounts": type("MissingAccounts", (), {"get_account": lambda *_a, **_k: None})()}, "account identity"),
+        (
+            {"cases": Cases({**Cases().value, "purpose": "DOCUMENT_SIGNOFF"})},
+            "not an accounting",
+        ),
+        (
+            {"reviews": Reviews({**Reviews().value, "candidate_revision": 1})},
+            "lineage differ",
+        ),
+        (
+            {
+                "candidates": Candidates(
+                    {**Candidates().value, "current_revision_no": 3}
+                )
+            },
+            "revision differs",
+        ),
+        (
+            {
+                "accounts": type(
+                    "MissingAccounts", (), {"get_account": lambda *_a, **_k: None}
+                )()
+            },
+            "account identity",
+        ),
     ),
 )
-def test_projection_fails_closed_for_ambiguous_or_stale_lineage(overrides, match) -> None:
+def test_projection_fails_closed_for_ambiguous_or_stale_lineage(
+    overrides, match
+) -> None:
     with pytest.raises(EosAccountingDisplayError, match=match):
         _service(**overrides).project_case(tenant_id=TENANT, case_id=CASE_ID)
 

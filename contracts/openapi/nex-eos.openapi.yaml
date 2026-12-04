@@ -3079,7 +3079,7 @@ paths:
           required: false
           schema: {type: array, items: {type: string, enum: [DRAFT, RETURNED_FOR_CORRECTION, SUBMITTED_FOR_ACCOUNTING_REVIEW, INVALIDATED]}}
       responses:
-        "200": {description: Owner-scoped pre-submission VoucherCandidate list.}
+        "200": {description: Owner-scoped pre-submission VoucherCandidate list with immutable SpendExecution evidence metadata.}
         "401": {description: Service token is missing or invalid.}
         "503": {description: Voucher draft persistence is unavailable.}
     post:
@@ -3114,7 +3114,7 @@ paths:
         - {name: X-NeX-Tenant-Id, in: header, required: true, schema: {type: string}}
         - {name: X-NeX-Subject-Id, in: header, required: true, schema: {type: string}}
       responses:
-        "200": {description: "Owner-scoped draft, immutable revision history, and user-facing account projection."}
+        "200": {description: "Owner-scoped draft, immutable revision history, SpendExecution evidence metadata, and user-facing account projection."}
         "401": {description: Service token is missing or invalid.}
         "404": {description: Voucher draft is absent from the owner scope.}
         "503": {description: Voucher draft persistence is unavailable.}

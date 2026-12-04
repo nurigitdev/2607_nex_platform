@@ -95,10 +95,12 @@ function result(overrides = {}) {
     accounting_documents: [
       {
         approval_domain: "BUSINESS_FORMAL",
+        evidence_name: "receipt-installed-journey.pdf",
         document_identity: "T001D260001:Candidate rev. 2"
       },
       {
         approval_domain: "NSL_WRITE",
+        evidence_name: "receipt-installed-journey.pdf",
         document_identity: "T001D260001:Candidate rev. 2"
       }
     ],
