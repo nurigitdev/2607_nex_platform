@@ -24,6 +24,23 @@ COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725"
 POLICY_ID = "71f0f978-11b0-4134-9a95-76b41a30ed5c"
 
 
+def _approval_receipt() -> dict[str, Any]:
+    return {
+        "schema_version": "eos_project_application_approval_receipt.v1",
+        "created": True,
+        "approval_domain": "BUSINESS_FORMAL",
+        "project_request_code": REQUEST_CODE,
+        "application_state": "SUBMITTED",
+        "approval_state": "PENDING",
+        "active_stage_order": 1,
+        "stage_count": 2,
+        "approved_project_code": None,
+        "wc_outbox_id": None,
+        "wc_event_id": None,
+        "wc_publication": {"internal": "not exposed"},
+    }
+
+
 def _application() -> dict[str, Any]:
     return {
         "tenant_id": "VO00",
@@ -105,6 +122,8 @@ class FakeEos:
             }, 200
         if method == "POST" and path == "/internal/v2/project-applications":
             return item, 201
+        if method == "POST" and path.endswith(":request-approval"):
+            return _approval_receipt(), 200
         return item, 200
 
 
@@ -276,6 +295,18 @@ def test_facade_get_revise_submit_and_request_approval() -> None:
         headers=_headers(),
     )
     assert requested.status_code == 200
+    assert requested.json() == {
+        "schema_version": "eos_project_application_approval_receipt.v1",
+        "created": True,
+        "approval_domain": "BUSINESS_FORMAL",
+        "project_request_code": REQUEST_CODE,
+        "application_state": "SUBMITTED",
+        "approval_state": "PENDING",
+        "active_stage_order": 1,
+        "stage_count": 2,
+        "approved_project_code": None,
+    }
+    assert "wc_publication" not in requested.text
     assert source.calls[-1]["payload"] == {
         "expected_version": 2,
         "approval_policy_id": POLICY_ID,
@@ -289,6 +320,89 @@ def test_facade_get_revise_submit_and_request_approval() -> None:
     )
     assert resolved.status_code == 200
     assert source.calls[-1]["payload"] == {"expected_version": 2}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"schema_version": "unknown"},
+        {"project_request_code": "INVALID"},
+        {"created": "true"},
+        {"approval_domain": "NSL_WRITE"},
+        {"active_stage_order": True},
+        {"active_stage_order": 0},
+        {"active_stage_order": "1"},
+        {"active_stage_order": 3},
+        {"approved_project_code": "INVALID"},
+        {"application_state": "DRAFT"},
+        {"active_stage_order": None},
+        {"approval_state": "APPROVED", "active_stage_order": None},
+        {
+            "application_state": "APPROVED",
+            "approval_state": "APPROVED",
+            "active_stage_order": None,
+        },
+        {
+            "application_state": "APPROVED",
+            "approval_state": "APPROVED",
+            "active_stage_order": 1,
+            "approved_project_code": PROJECT_CODE,
+        },
+        {
+            "approval_state": "REJECTED",
+            "active_stage_order": None,
+        },
+    ],
+)
+def test_facade_rejects_malformed_project_approval_receipts(changes) -> None:
+    source = FakeEos()
+
+    def malformed_request(method, path, **kwargs):
+        source.calls.append({"method": method, "path": path, **kwargs})
+        return {**_approval_receipt(), **changes}, 200
+
+    source.request = malformed_request
+    client, _ = _client(source)
+    response = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:request-approval",
+        json={"expected_version": 2},
+        headers=_headers(),
+    )
+    assert response.status_code == 502
+    assert response.json()["error_code"] == "ae.project_application_response_invalid"
+
+
+@pytest.mark.parametrize(
+    ("approval_state", "application_state", "approved_project_code"),
+    [
+        ("APPROVED", "APPROVED", PROJECT_CODE),
+        ("REJECTED", "REJECTED", None),
+    ],
+)
+def test_facade_projects_terminal_project_approval_receipts(
+    approval_state, application_state, approved_project_code
+) -> None:
+    source = FakeEos()
+
+    def terminal_request(method, path, **kwargs):
+        source.calls.append({"method": method, "path": path, **kwargs})
+        return {
+            **_approval_receipt(),
+            "application_state": application_state,
+            "approval_state": approval_state,
+            "active_stage_order": None,
+            "approved_project_code": approved_project_code,
+        }, 200
+
+    source.request = terminal_request
+    client, _ = _client(source)
+    response = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:request-approval",
+        json={"expected_version": 2},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    assert response.json()["approval_state"] == approval_state
 
 
 @pytest.mark.parametrize(

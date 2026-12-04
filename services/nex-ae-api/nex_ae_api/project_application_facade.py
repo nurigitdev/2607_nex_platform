@@ -36,6 +36,9 @@ PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
 PROJECT_APPLICATION_COMPANY_LIST_SCHEMA_VERSION = (
     "ae_project_application_company_reference_list.v1"
 )
+PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION = (
+    "eos_project_application_approval_receipt.v1"
+)
 _APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
 _PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 _MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
@@ -395,6 +398,8 @@ def _forward(
             projected = _project_nvt_reference_list(body)
         elif company_list_response:
             projected = _project_company_reference_list(body)
+        elif path.endswith(":request-approval"):
+            projected = _project_application_approval_receipt(body)
         else:
             projected = _project_application(body)
     except ProjectApplicationFacadeError as exc:
@@ -453,6 +458,63 @@ def _project_application(body: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": PROJECT_APPLICATION_SCHEMA_VERSION,
         **_project_application_item(body),
+    }
+
+
+def _project_application_approval_receipt(
+    body: Mapping[str, Any],
+) -> dict[str, Any]:
+    if body.get("schema_version") != PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION:
+        raise _invalid_response()
+    request_code = _required_text(body, "project_request_code")
+    if _REQUEST_CODE.fullmatch(request_code) is None:
+        raise _invalid_response()
+    created = body.get("created")
+    if not isinstance(created, bool):
+        raise _invalid_response()
+    if _required_text(body, "approval_domain") != "BUSINESS_FORMAL":
+        raise _invalid_response()
+    application_state = _enum(body, "application_state", _APPLICATION_STATES)
+    approval_state = _enum(
+        body, "approval_state", frozenset({"PENDING", "APPROVED", "REJECTED"})
+    )
+    active_stage_order = body.get("active_stage_order")
+    if active_stage_order is not None and (
+        isinstance(active_stage_order, bool)
+        or not isinstance(active_stage_order, int)
+        or active_stage_order < 1
+    ):
+        raise _invalid_response()
+    stage_count = _positive_projection_int(body, "stage_count")
+    if active_stage_order is not None and active_stage_order > stage_count:
+        raise _invalid_response()
+    approved_project_code = _optional_text(body, "approved_project_code")
+    if (
+        approved_project_code is not None
+        and _PROJECT_CODE.fullmatch(approved_project_code) is None
+    ):
+        raise _invalid_response()
+    if approval_state == "PENDING":
+        if application_state != "SUBMITTED" or active_stage_order is None:
+            raise _invalid_response()
+    elif active_stage_order is not None:
+        raise _invalid_response()
+    if approval_state == "APPROVED" and (
+        application_state != "APPROVED" or approved_project_code is None
+    ):
+        raise _invalid_response()
+    if approval_state == "REJECTED" and application_state != "REJECTED":
+        raise _invalid_response()
+    return {
+        "schema_version": PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION,
+        "created": created,
+        "approval_domain": "BUSINESS_FORMAL",
+        "project_request_code": request_code,
+        "application_state": application_state,
+        "approval_state": approval_state,
+        "active_stage_order": active_stage_order,
+        "stage_count": stage_count,
+        "approved_project_code": approved_project_code,
     }
 
 
