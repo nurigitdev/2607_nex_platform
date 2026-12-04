@@ -13,7 +13,7 @@
     },
     "tool_contract_admission": {
       "path": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json",
-      "content_digest": "sha256:0c6319726847efdc976d8546229c99221ae3e632fc39a99d573ad8307615e746"
+      "content_digest": "sha256:b097672acda858b2d21221c0075f032df52ad1c62b280cec8843ee14a684fd0c"
     },
     "nsl_wheel_lock": {
       "path": "deployment/locks/nsl-v0.2.1-wheel.json",
@@ -47,6 +47,6 @@
     }
   ],
   "release_attestation": {
-    "content_digest": "sha256:c6512e325737def67644609a04ee8cd4090965b384de79ec1195a179474cb68a"
+    "content_digest": "sha256:4632e739f4bb042266b39435f548f8e1ea58c0bb5ac54aa3df283ae54fd7d80a"
   }
 }

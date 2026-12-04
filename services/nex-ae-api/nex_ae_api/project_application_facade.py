@@ -1,0 +1,566 @@
+from __future__ import annotations
+
+import os
+import re
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import httpx
+from fastapi import FastAPI, Header, Query, Request
+from fastapi.responses import JSONResponse
+from nex_runtime import (
+    DEFAULT_USER_SCOPE,
+    SERVICE_SPECS,
+    problem_response,
+    request_id_from_headers,
+    trace_id_from_headers,
+)
+
+from nex_ae_api.oa_session_client import OaUserSessionClient
+from nex_ae_api.route_auth import authorize_ae_facade_route_request
+from nex_ae_api.service_auth import (
+    AeOutboundServiceTokenError,
+    resolve_ae_outbound_service_token,
+)
+
+DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL = (
+    f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}"
+)
+PROJECT_APPLICATION_SCHEMA_VERSION = "ae_project_application.v1"
+PROJECT_APPLICATION_LIST_SCHEMA_VERSION = "ae_project_application_list.v1"
+_APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
+_PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
+_MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
+_REQUEST_CODE = re.compile(r"^[A-Z0-9]{4}R[0-9]{6}$")
+_PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
+_WRITE_FIELDS = frozenset(
+    {
+        "purpose_type",
+        "name",
+        "project_owner_subject_id",
+        "project_manager_subject_id",
+        "initial_members",
+        "parent_project_id",
+        "nvt_project_id",
+        "company_id",
+        "start_date",
+        "end_date",
+        "currency",
+    }
+)
+
+
+class EosProjectApplicationClient(Protocol):
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
+        params: Mapping[str, Any] | None = None,
+        payload: Mapping[str, Any] | None = None,
+    ) -> tuple[Mapping[str, Any], int]: ...
+
+
+@dataclass(frozen=True)
+class ProjectApplicationFacadeError(Exception):
+    status_code: int
+    error_code: str
+    detail: str
+    retryable: bool = False
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+@dataclass(frozen=True)
+class HttpEosProjectApplicationClient:
+    base_url: str = DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL
+    service_token: str | None = None
+    timeout_seconds: float = 20.0
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
+        params: Mapping[str, Any] | None = None,
+        payload: Mapping[str, Any] | None = None,
+    ) -> tuple[Mapping[str, Any], int]:
+        try:
+            token = resolve_ae_outbound_service_token(
+                self.service_token, audience="nex-eos"
+            )
+            response = httpx.request(
+                method,
+                f"{self.base_url.rstrip('/')}{path}",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                    "X-NeX-Tenant-Id": tenant_id,
+                    "X-NeX-Subject-Id": subject_id,
+                    "X-Request-ID": request_id,
+                    "traceparent": f"00-{trace_id}-00f067aa0ba902b7-01",
+                    "X-Service-ID": "nex-ae-api",
+                },
+                params=dict(params) if params is not None else None,
+                json=dict(payload) if payload is not None else None,
+                timeout=self.timeout_seconds,
+            )
+        except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
+            raise ProjectApplicationFacadeError(
+                503,
+                "ae.project_application_unavailable",
+                "Project application service is unavailable.",
+                True,
+            ) from exc
+        body = _response_body(response)
+        if response.status_code >= 400:
+            raise ProjectApplicationFacadeError(
+                response.status_code,
+                str(body.get("error_code") or "ae.project_application_request_failed"),
+                str(body.get("detail") or "Project application request failed."),
+                bool(body.get("retryable", response.status_code >= 500)),
+            )
+        return body, response.status_code
+
+
+def build_default_eos_project_application_client(
+    environ: Mapping[str, str] | None = None,
+) -> HttpEosProjectApplicationClient:
+    env = os.environ if environ is None else environ
+    return HttpEosProjectApplicationClient(
+        base_url=env.get(
+            "NEX_EOS_BASE_URL", DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL
+        ),
+        service_token=env.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
+    )
+
+
+def register_project_application_facade_routes(
+    app: FastAPI,
+    *,
+    eos_client: EosProjectApplicationClient | None = None,
+    oa_session_client: OaUserSessionClient | None = None,
+    session_mode: str | None = None,
+) -> None:
+    client = eos_client or build_default_eos_project_application_client()
+
+    @app.get("/api/v1/project-applications", response_model=None)
+    def list_project_applications(
+        request: Request,
+        state: str | None = Query(default=None),
+        cursor: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=100),
+        authorization: str | None = Header(default=None),
+    ):
+        params = {"limit": limit}
+        if state is not None:
+            params["state"] = state
+        if cursor is not None:
+            params["cursor"] = cursor
+        return _forward(
+            request,
+            authorization,
+            client,
+            "GET",
+            "/internal/v2/project-applications",
+            params=params,
+            list_response=True,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.post("/api/v1/project-applications", response_model=None)
+    def create_project_application(
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        try:
+            admitted = _write_payload(payload)
+        except ProjectApplicationFacadeError as exc:
+            return _problem(request, exc)
+        admitted["application_id"] = str(uuid.uuid4())
+        return _forward(
+            request,
+            authorization,
+            client,
+            "POST",
+            "/internal/v2/project-applications",
+            payload=admitted,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/project-applications/{project_request_code}", response_model=None
+    )
+    def get_project_application(
+        project_request_code: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        try:
+            path = _application_path(project_request_code)
+        except ProjectApplicationFacadeError as exc:
+            return _problem(request, exc)
+        return _forward(
+            request,
+            authorization,
+            client,
+            "GET",
+            path,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.patch(
+        "/api/v1/project-applications/{project_request_code}", response_model=None
+    )
+    def revise_project_application(
+        project_request_code: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        try:
+            expected_version = _positive_int(payload, "expected_version")
+            admitted = _write_payload(payload)
+            path = _application_path(project_request_code)
+        except ProjectApplicationFacadeError as exc:
+            return _problem(request, exc)
+        admitted["expected_version"] = expected_version
+        return _forward(
+            request,
+            authorization,
+            client,
+            "PATCH",
+            path,
+            payload=admitted,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    for suffix in ("submit", "request-approval"):
+        _register_command(
+            app,
+            suffix=suffix,
+            client=client,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+
+def _register_command(
+    app: FastAPI,
+    *,
+    suffix: str,
+    client: EosProjectApplicationClient,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+) -> None:
+    path = f"/api/v1/project-applications/{{project_request_code}}:{suffix}"
+
+    def command(
+        project_request_code: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        try:
+            admitted = {
+                "expected_version": _positive_int(payload, "expected_version")
+            }
+            if suffix == "request-approval":
+                admitted["approval_policy_id"] = _required_uuid(
+                    payload, "approval_policy_id"
+                )
+            application_path = _application_path(project_request_code)
+        except ProjectApplicationFacadeError as exc:
+            return _problem(request, exc)
+        return _forward(
+            request,
+            authorization,
+            client,
+            "POST",
+            f"{application_path}:{suffix}",
+            payload=admitted,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    command.__name__ = f"project_application_{suffix.replace('-', '_')}"
+    app.post(path, response_model=None)(command)
+
+
+def _forward(
+    request: Request,
+    authorization: str | None,
+    client: EosProjectApplicationClient,
+    method: str,
+    path: str,
+    *,
+    params: Mapping[str, Any] | None = None,
+    payload: Mapping[str, Any] | None = None,
+    list_response: bool = False,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    auth = authorize_ae_facade_route_request(
+        request,
+        authorization,
+        required_user_scopes=(DEFAULT_USER_SCOPE,),
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+    if isinstance(auth, JSONResponse):
+        return auth
+    if auth.browser_context is None:
+        return problem_response(
+            request,
+            status_code=403,
+            error_code="ae.project_application_browser_session_required",
+            title="AE Project application browser session required",
+            detail="Project application interaction requires an authenticated user.",
+            retryable=False,
+        )
+    try:
+        body, status_code = client.request(
+            method,
+            path,
+            tenant_id=auth.browser_context.tenant_id,
+            subject_id=auth.browser_context.user_id,
+            request_id=request_id_from_headers(request),
+            trace_id=trace_id_from_headers(request),
+            params=params,
+            payload=payload,
+        )
+        projected = (
+            _project_application_list(body)
+            if list_response
+            else _project_application(body)
+        )
+    except ProjectApplicationFacadeError as exc:
+        return problem_response(
+            request,
+            status_code=exc.status_code,
+            error_code=exc.error_code,
+            title="AE Project application request failed",
+            detail=exc.detail,
+            retryable=exc.retryable,
+        )
+    return JSONResponse(projected, status_code=status_code)
+
+
+def _problem(request: Request, exc: ProjectApplicationFacadeError) -> JSONResponse:
+    return problem_response(
+        request,
+        status_code=exc.status_code,
+        error_code=exc.error_code,
+        title="AE Project application request failed",
+        detail=exc.detail,
+        retryable=exc.retryable,
+    )
+
+
+def _write_payload(value: Mapping[str, Any]) -> dict[str, Any]:
+    forbidden = set(value).difference(_WRITE_FIELDS | {"expected_version"})
+    if forbidden:
+        raise ProjectApplicationFacadeError(
+            422,
+            "ae.project_application_payload_invalid",
+            "Project application contains unsupported or authority-owned fields.",
+        )
+    return {key: value[key] for key in _WRITE_FIELDS if key in value}
+
+
+def _project_application_list(body: Mapping[str, Any]) -> dict[str, Any]:
+    if body.get("schema_version") != "eos_project_application_list.v1":
+        raise _invalid_response()
+    items = body.get("items")
+    if not isinstance(items, Sequence) or isinstance(items, (str, bytes)):
+        raise _invalid_response()
+    cursor = body.get("next_cursor")
+    if cursor is not None and (
+        not isinstance(cursor, str) or _REQUEST_CODE.fullmatch(cursor) is None
+    ):
+        raise _invalid_response()
+    return {
+        "schema_version": PROJECT_APPLICATION_LIST_SCHEMA_VERSION,
+        "items": [_project_application_item(item) for item in items],
+        "next_cursor": cursor,
+    }
+
+
+def _project_application(body: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": PROJECT_APPLICATION_SCHEMA_VERSION,
+        **_project_application_item(body),
+    }
+
+
+def _project_application_item(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _invalid_response()
+    payload = value.get("payload")
+    if not isinstance(payload, Mapping):
+        raise _invalid_response()
+    request_code = _required_text(value, "project_request_code")
+    if _REQUEST_CODE.fullmatch(request_code) is None:
+        raise _invalid_response()
+    state = _enum(value, "state", _APPLICATION_STATES)
+    purpose = _enum(value, "purpose_type", _PURPOSE_TYPES)
+    approved_code = _optional_text(value, "approved_project_code")
+    if approved_code is not None and _PROJECT_CODE.fullmatch(approved_code) is None:
+        raise _invalid_response()
+    members = payload.get("initial_members")
+    if not isinstance(members, Sequence) or isinstance(members, (str, bytes)):
+        raise _invalid_response()
+    return {
+        "project_request_code": request_code,
+        "approved_project_code": approved_code,
+        "state": state,
+        "purpose_type": purpose,
+        "applicant_subject_id": _required_text(value, "applicant_subject_id"),
+        "project_owner_subject_id": _required_text(
+            value, "project_owner_subject_id"
+        ),
+        "project_manager_subject_id": _required_text(
+            value, "project_manager_subject_id"
+        ),
+        "current_revision": _positive_projection_int(value, "current_revision"),
+        "version": _positive_projection_int(value, "version"),
+        "name": _required_text(payload, "name"),
+        "initial_members": [_member(item) for item in members],
+        "parent_project_id": _optional_uuid_text(payload, "parent_project_id"),
+        "nvt_project_id": _optional_uuid_text(payload, "nvt_project_id"),
+        "company_id": _optional_uuid_text(payload, "company_id"),
+        "start_date": _optional_text(payload, "start_date"),
+        "end_date": _optional_text(payload, "end_date"),
+        "currency": _required_text(payload, "currency"),
+        "created_at": _optional_text(value, "created_at"),
+        "updated_at": _optional_text(value, "updated_at"),
+        "submitted_at": _optional_text(value, "submitted_at"),
+        "decided_at": _optional_text(value, "decided_at"),
+    }
+
+
+def _member(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        raise _invalid_response()
+    return {
+        "subject_id": _required_text(value, "subject_id"),
+        "member_role": _enum(value, "member_role", _MEMBER_ROLES),
+    }
+
+
+def _application_path(value: str) -> str:
+    normalized = str(value).strip().upper()
+    if _REQUEST_CODE.fullmatch(normalized) is None:
+        raise ProjectApplicationFacadeError(
+            422,
+            "ae.project_application_request_code_invalid",
+            "Project request code is invalid.",
+        )
+    return f"/internal/v2/project-applications/{normalized}"
+
+
+def _positive_int(value: Mapping[str, Any], field: str) -> int:
+    item = value.get(field)
+    if isinstance(item, bool) or not isinstance(item, int) or item < 1:
+        raise ProjectApplicationFacadeError(
+            422,
+            "ae.project_application_payload_invalid",
+            f"{field} must be a positive integer.",
+        )
+    return item
+
+
+def _required_uuid(value: Mapping[str, Any], field: str) -> str:
+    try:
+        return str(uuid.UUID(str(value.get(field))))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProjectApplicationFacadeError(
+            422,
+            "ae.project_application_payload_invalid",
+            f"{field} must be a UUID.",
+        ) from exc
+
+
+def _required_text(value: Mapping[str, Any], field: str) -> str:
+    item = value.get(field)
+    if not isinstance(item, str) or not item.strip():
+        raise _invalid_response()
+    return item.strip()
+
+
+def _optional_text(value: Mapping[str, Any], field: str) -> str | None:
+    item = value.get(field)
+    if item is None:
+        return None
+    if not isinstance(item, str) or not item.strip():
+        raise _invalid_response()
+    return item.strip()
+
+
+def _optional_uuid_text(value: Mapping[str, Any], field: str) -> str | None:
+    item = _optional_text(value, field)
+    if item is None:
+        return None
+    try:
+        return str(uuid.UUID(item))
+    except ValueError as exc:
+        raise _invalid_response() from exc
+
+
+def _positive_projection_int(value: Mapping[str, Any], field: str) -> int:
+    item = value.get(field)
+    if isinstance(item, bool) or not isinstance(item, int) or item < 1:
+        raise _invalid_response()
+    return item
+
+
+def _enum(value: Mapping[str, Any], field: str, admitted: frozenset[str]) -> str:
+    item = _required_text(value, field).upper()
+    if item not in admitted:
+        raise _invalid_response()
+    return item
+
+
+def _response_body(response: httpx.Response) -> Mapping[str, Any]:
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise _invalid_response() from exc
+    if not isinstance(body, Mapping):
+        raise _invalid_response()
+    return body
+
+
+def _invalid_response() -> ProjectApplicationFacadeError:
+    return ProjectApplicationFacadeError(
+        502,
+        "ae.project_application_response_invalid",
+        "Project application response is invalid.",
+        True,
+    )
+
+
+__all__ = [
+    "EosProjectApplicationClient",
+    "HttpEosProjectApplicationClient",
+    "ProjectApplicationFacadeError",
+    "build_default_eos_project_application_client",
+    "register_project_application_facade_routes",
+]

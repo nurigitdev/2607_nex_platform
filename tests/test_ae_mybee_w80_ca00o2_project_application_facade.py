@@ -1,0 +1,336 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from nex_ae_api import project_application_facade
+from nex_ae_api.project_application_facade import (
+    HttpEosProjectApplicationClient,
+    ProjectApplicationFacadeError,
+    build_default_eos_project_application_client,
+    register_project_application_facade_routes,
+)
+from nex_runtime import issue_mock_user_token
+
+REQUEST_CODE = "VO00R260001"
+PROJECT_CODE = "VO00D260001"
+NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da"
+COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725"
+POLICY_ID = "71f0f978-11b0-4134-9a95-76b41a30ed5c"
+
+
+def _application() -> dict[str, Any]:
+    return {
+        "tenant_id": "VO00",
+        "application_id": "73d19ba6-17c0-4f44-a0de-8d22e3547dc2",
+        "tenant_code": "VO00",
+        "code_year": 26,
+        "project_request_code": REQUEST_CODE,
+        "purpose_type": "D",
+        "state": "DRAFT",
+        "applicant_subject_id": "employee-8101",
+        "project_owner_subject_id": "employee-8102",
+        "project_manager_subject_id": "employee-8103",
+        "current_revision": 1,
+        "approved_project_id": None,
+        "approved_project_code": None,
+        "version": 1,
+        "created_at": "2026-12-04T01:00:00+00:00",
+        "updated_at": "2026-12-04T01:00:00+00:00",
+        "submitted_at": None,
+        "decided_at": None,
+        "request_hash": f"sha256:{'a' * 64}",
+        "payload": {
+            "schema_version": "eos_project_application_draft.v2",
+            "tenant_id": "VO00",
+            "tenant_code": "VO00",
+            "application_id": "73d19ba6-17c0-4f44-a0de-8d22e3547dc2",
+            "purpose_type": "D",
+            "applicant_subject_id": "employee-8101",
+            "project_owner_subject_id": "employee-8102",
+            "project_manager_subject_id": "employee-8103",
+            "initial_members": [
+                {"subject_id": "employee-8102", "member_role": "OWNER"},
+                {"subject_id": "employee-8103", "member_role": "MANAGER"},
+                {"subject_id": "employee-8104", "member_role": "MEMBER"},
+            ],
+            "name": "Project Application",
+            "parent_project_id": None,
+            "nvt_project_id": NVT_ID,
+            "company_id": COMPANY_ID,
+            "start_date": "2027-01-01",
+            "end_date": "2027-12-31",
+            "currency": "KRW",
+        },
+    }
+
+
+@dataclass
+class FakeEos:
+    error: ProjectApplicationFacadeError | None = None
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def request(self, method, path, **kwargs):
+        self.calls.append({"method": method, "path": path, **kwargs})
+        if self.error is not None:
+            raise self.error
+        item = _application()
+        if method == "GET" and path == "/internal/v2/project-applications":
+            return {
+                "schema_version": "eos_project_application_list.v1",
+                "items": [item],
+                "next_cursor": None,
+            }, 200
+        if method == "POST" and path == "/internal/v2/project-applications":
+            return item, 201
+        return item, 200
+
+
+def _headers() -> dict[str, str]:
+    token = issue_mock_user_token(tenant_id="VO00", user_id="employee-8101")
+    return {"Authorization": f"Bearer {token.access_token}"}
+
+
+def _client(source: FakeEos | None = None):
+    app = FastAPI()
+    fake = source or FakeEos()
+    register_project_application_facade_routes(app, eos_client=fake)
+    return TestClient(app), fake
+
+
+def _draft_payload() -> dict[str, Any]:
+    return {
+        "purpose_type": "D",
+        "name": "Project Application",
+        "project_owner_subject_id": "employee-8102",
+        "project_manager_subject_id": "employee-8103",
+        "initial_members": [
+            {"subject_id": "employee-8104", "member_role": "MEMBER"}
+        ],
+        "nvt_project_id": NVT_ID,
+        "company_id": COMPANY_ID,
+        "start_date": "2027-01-01",
+        "end_date": "2027-12-31",
+        "currency": "KRW",
+    }
+
+
+def test_facade_lists_and_projects_applicant_owned_items() -> None:
+    client, source = _client()
+    response = client.get(
+        "/api/v1/project-applications",
+        params={"state": "DRAFT", "limit": 25},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    assert source.calls[0]["tenant_id"] == "VO00"
+    assert source.calls[0]["subject_id"] == "employee-8101"
+    assert source.calls[0]["params"] == {"state": "DRAFT", "limit": 25}
+    body = response.json()
+    assert body["schema_version"] == "ae_project_application_list.v1"
+    assert body["items"][0]["project_request_code"] == REQUEST_CODE
+    assert body["items"][0]["initial_members"][2]["member_role"] == "MEMBER"
+    assert "application_id" not in response.text
+    assert "request_hash" not in response.text
+    assert "tenant_id" not in response.text
+
+
+def test_facade_create_generates_identity_and_ignores_no_authority_fields() -> None:
+    client, source = _client()
+    response = client.post(
+        "/api/v1/project-applications", json=_draft_payload(), headers=_headers()
+    )
+    assert response.status_code == 201
+    payload = source.calls[0]["payload"]
+    assert payload["application_id"]
+    assert payload["project_owner_subject_id"] == "employee-8102"
+    assert "tenant_id" not in payload and "applicant_subject_id" not in payload
+
+    denied = client.post(
+        "/api/v1/project-applications",
+        json={**_draft_payload(), "tenant_id": "EVIL"},
+        headers=_headers(),
+    )
+    assert denied.status_code == 422
+    assert len(source.calls) == 1
+
+
+def test_facade_get_revise_submit_and_request_approval() -> None:
+    client, source = _client()
+    assert (
+        client.get(
+            f"/api/v1/project-applications/{REQUEST_CODE}", headers=_headers()
+        ).status_code
+        == 200
+    )
+    revised = client.patch(
+        f"/api/v1/project-applications/{REQUEST_CODE}",
+        json={**_draft_payload(), "expected_version": 1},
+        headers=_headers(),
+    )
+    assert revised.status_code == 200
+    assert source.calls[-1]["payload"]["expected_version"] == 1
+    submitted = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:submit",
+        json={"expected_version": 1},
+        headers=_headers(),
+    )
+    assert submitted.status_code == 200
+    requested = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:request-approval",
+        json={"expected_version": 2, "approval_policy_id": POLICY_ID},
+        headers=_headers(),
+    )
+    assert requested.status_code == 200
+    assert source.calls[-1]["payload"] == {
+        "expected_version": 2,
+        "approval_policy_id": POLICY_ID,
+    }
+    assert source.calls[-1]["path"].endswith(":request-approval")
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        (f"/api/v1/project-applications/{REQUEST_CODE}", {"expected_version": 0}),
+        (
+            f"/api/v1/project-applications/{REQUEST_CODE}:request-approval",
+            {"expected_version": 1, "approval_policy_id": "invalid"},
+        ),
+    ],
+)
+def test_facade_rejects_invalid_local_commands(path, payload) -> None:
+    client, source = _client()
+    method = client.patch if ":request-approval" not in path else client.post
+    response = method(path, json=payload, headers=_headers())
+    assert response.status_code == 422
+    assert source.calls == []
+
+
+def test_facade_requires_browser_and_maps_upstream_errors() -> None:
+    client, source = _client(
+        FakeEos(
+            error=ProjectApplicationFacadeError(
+                409, "EOS_PROJECT_APPLICATION_VERSION_CONFLICT", "stale"
+            )
+        )
+    )
+    assert client.get("/api/v1/project-applications").status_code == 401
+    failed = client.get("/api/v1/project-applications", headers=_headers())
+    assert failed.status_code == 409
+    assert failed.json()["error_code"] == "EOS_PROJECT_APPLICATION_VERSION_CONFLICT"
+    assert len(source.calls) == 1
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(
+            project_application_facade,
+            "authorize_ae_facade_route_request",
+            lambda *_a, **_k: SimpleNamespace(browser_context=None),
+        )
+        denied = client.get("/api/v1/project-applications", headers=_headers())
+        assert denied.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"schema_version": "bad", "items": [], "next_cursor": None},
+        {
+            "schema_version": "eos_project_application_list.v1",
+            "items": "bad",
+            "next_cursor": None,
+        },
+        {
+            "schema_version": "eos_project_application_list.v1",
+            "items": [],
+            "next_cursor": "bad",
+        },
+        {
+            "schema_version": "eos_project_application_list.v1",
+            "items": [{}],
+            "next_cursor": None,
+        },
+    ],
+)
+def test_facade_fails_closed_on_malformed_upstream(body) -> None:
+    class Malformed(FakeEos):
+        def request(self, *_args, **_kwargs):
+            return body, 200
+
+    client, _source = _client(Malformed())
+    response = client.get("/api/v1/project-applications", headers=_headers())
+    assert response.status_code == 502
+
+
+def test_http_client_signed_forwarding_and_failure_mapping(monkeypatch) -> None:
+    monkeypatch.setenv("NEX_EOS_BASE_URL", "http://eos.test")
+    monkeypatch.setenv("NEX_AE_TO_EOS_SERVICE_TOKEN", "service-token")
+    built = build_default_eos_project_application_client()
+    assert built.base_url == "http://eos.test"
+    assert built.service_token == "service-token"
+
+    captured: dict[str, Any] = {}
+
+    def request(method, url, **kwargs):
+        captured.update({"method": method, "url": url, **kwargs})
+        return httpx.Response(200, json=_application())
+
+    monkeypatch.setattr(
+        project_application_facade,
+        "resolve_ae_outbound_service_token",
+        lambda *_a, **_k: "resolved-token",
+    )
+    monkeypatch.setattr(project_application_facade.httpx, "request", request)
+    client = HttpEosProjectApplicationClient(base_url="http://eos.test")
+    body, status = client.request(
+        "GET",
+        f"/internal/v2/project-applications/{REQUEST_CODE}",
+        tenant_id="VO00",
+        subject_id="employee-8101",
+        request_id="req-1",
+        trace_id="a" * 32,
+    )
+    assert status == 200 and body["project_request_code"] == REQUEST_CODE
+    assert captured["headers"]["Authorization"] == "Bearer resolved-token"
+    assert captured["headers"]["X-NeX-Subject-Id"] == "employee-8101"
+
+    monkeypatch.setattr(
+        project_application_facade.httpx,
+        "request",
+        lambda *_a, **_k: httpx.Response(
+            403, json={"error_code": "DENIED", "detail": "denied"}
+        ),
+    )
+    with pytest.raises(ProjectApplicationFacadeError) as denied:
+        client.request(
+            "GET",
+            "/internal/v2/project-applications",
+            tenant_id="VO00",
+            subject_id="employee-8101",
+            request_id="req-2",
+            trace_id="b" * 32,
+        )
+    assert denied.value.status_code == 403
+
+    monkeypatch.setattr(
+        project_application_facade.httpx,
+        "request",
+        lambda *_a, **_k: (_ for _ in ()).throw(httpx.ConnectError("offline")),
+    )
+    with pytest.raises(ProjectApplicationFacadeError) as unavailable:
+        client.request(
+            "GET",
+            "/internal/v2/project-applications",
+            tenant_id="VO00",
+            subject_id="employee-8101",
+            request_id="req-3",
+            trace_id="c" * 32,
+        )
+    assert unavailable.value.status_code == 503
+

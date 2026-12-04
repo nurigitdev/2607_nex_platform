@@ -281,6 +281,9 @@ authority.
 - map typed EOS errors and preserve idempotency and optimistic concurrency;
 - expose no direct EOS internal route to the browser.
 
+**As-Built:** Implemented. The evidence index is
+[`mybee_phase1_w80_ca00o2_ae_project_application_facade.md`](../../slices/mybee_phase1_w80_ca00o2_ae_project_application_facade.md).
+
 ### W80-CA00O.3: Project Application Navigation and Draft UI
 
 - split `My Projects` and `Project Applications` under the Project menu;
