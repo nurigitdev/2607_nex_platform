@@ -115,6 +115,28 @@ export function admittedApprovedProject(items, projectName) {
   ) ?? null;
 }
 
+export function projectReferenceAdmission(nvtResponse, companyResponse) {
+  const nvtStatus = Number(nvtResponse?.status ?? 0);
+  const companyStatus = Number(companyResponse?.status ?? 0);
+  if (nvtStatus !== 200 || companyStatus !== 200) {
+    throw new Error(
+      `ProjectReferenceUnavailable:nvt=${nvtStatus}:company=${companyStatus}`
+    );
+  }
+  const nvtCount = Array.isArray(nvtResponse?.body?.items)
+    ? nvtResponse.body.items.length
+    : 0;
+  const companyCount = Array.isArray(companyResponse?.body?.items)
+    ? companyResponse.body.items.length
+    : 0;
+  if (nvtCount === 0 || companyCount === 0) {
+    throw new Error(
+      `ProjectReferenceEmpty:nvt=${nvtCount}:company=${companyCount}`
+    );
+  }
+  return { nvt_count: nvtCount, company_count: companyCount };
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -514,7 +536,18 @@ async function projectPhase(browser) {
   let projectRequestCode = null;
   try {
     await openProjectApplications(page);
-    await page.getByRole("button", { name: "신청서 작성", exact: true }).click();
+    const references = projectReferenceAdmission(
+      await fetchJson(page, "/ae-api/api/v1/project-application-references/nvt-projects"),
+      await fetchJson(page, "/ae-api/api/v1/project-application-references/legal-entities")
+    );
+    const createButton = page.getByRole("button", { name: "신청서 작성", exact: true });
+    await createButton.waitFor();
+    if (await createButton.isDisabled()) {
+      throw new Error(
+        `ProjectDraftActionDisabled:nvt=${references.nvt_count}:company=${references.company_count}`
+      );
+    }
+    await createButton.click();
     await page.getByLabel("Project 이름").fill(projectName);
     await page.getByLabel("Project Owner 계정").fill(requester.subject_id);
     await page.getByLabel("Project Manager 계정").fill(business[0].subject_id);

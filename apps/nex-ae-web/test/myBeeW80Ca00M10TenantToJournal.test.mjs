@@ -7,6 +7,7 @@ import {
   admittedApprovedProject,
   effectiveAuthorizationScopes,
   hasActiveLeadershipAssignment,
+  projectReferenceAdmission,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
 
@@ -29,6 +30,30 @@ test("approved Project admission requires the complete downstream handoff", () =
     null
   );
   assert.equal(admittedApprovedProject([approved], "Other Project"), null);
+});
+
+test("Project draft admission requires both installed reference sets", () => {
+  assert.deepEqual(
+    projectReferenceAdmission(
+      { status: 200, body: { items: [{ nvt_project_id: "nvt-1" }] } },
+      { status: 200, body: { items: [{ company_id: "company-1" }] } }
+    ),
+    { nvt_count: 1, company_count: 1 }
+  );
+  assert.throws(
+    () => projectReferenceAdmission(
+      { status: 403, body: {} },
+      { status: 200, body: { items: [{}] } }
+    ),
+    /ProjectReferenceUnavailable:nvt=403:company=200/
+  );
+  assert.throws(
+    () => projectReferenceAdmission(
+      { status: 200, body: { items: [] } },
+      { status: 200, body: { items: [{}] } }
+    ),
+    /ProjectReferenceEmpty:nvt=0:company=1/
+  );
 });
 
 test("post-restart access history checks remain available to the final receipt", () => {
