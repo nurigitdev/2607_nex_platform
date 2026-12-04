@@ -437,7 +437,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "tenant_users": tenant_users,
             "organization": organization,
             "project": project,
-            "approved_project": approved_project,
+            "approved_project": _approved_project_receipt(approved_project),
             "master_data": master,
             "approval_position_authority": approval_authority,
             "authority_extension": authority,
@@ -780,6 +780,10 @@ def _rebind_approved_project_identity(
     project = dict(row)
     baseline["projects"] = [project]
     return project
+
+
+def _approved_project_receipt(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {**value, "start_date": value["start_date"].isoformat()}
 
 
 def _activate_project_business_readiness(

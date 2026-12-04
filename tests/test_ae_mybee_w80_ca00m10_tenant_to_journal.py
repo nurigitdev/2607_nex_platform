@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
+import json
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -98,6 +99,10 @@ def test_approved_project_rebinding_is_read_only_and_uses_authoritative_identity
     )
     assert rebound == row
     assert baseline["projects"] == [row]
+
+    receipt = acceptance._approved_project_receipt(rebound)
+    assert receipt["start_date"] == "2026-11-01"
+    assert json.loads(json.dumps(receipt))["project_code"] == "T901D260001"
 
 
 def test_business_and_accounting_approvers_bind_to_distinct_positions() -> None:
