@@ -5,6 +5,7 @@ import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
 import httpx
@@ -982,12 +983,15 @@ def _project_application_item(value: Any) -> dict[str, Any]:
     members = payload.get("initial_members")
     if not isinstance(members, Sequence) or isinstance(members, (str, bytes)):
         raise _invalid_response()
+    decided_at = _optional_text(value, "decided_at")
     rejection_receipt = _project_application_rejection_receipt(
         value.get("rejection_receipt"),
         project_request_code=request_code,
         state=state,
-        decided_at=_optional_text(value, "decided_at"),
+        decided_at=decided_at,
     )
+    if rejection_receipt is not None:
+        decided_at = rejection_receipt["rejected_at"]
     return {
         "project_request_code": request_code,
         "approved_project_code": approved_code,
@@ -1016,7 +1020,7 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "created_at": _optional_text(value, "created_at"),
         "updated_at": _optional_text(value, "updated_at"),
         "submitted_at": _optional_text(value, "submitted_at"),
-        "decided_at": _optional_text(value, "decided_at"),
+        "decided_at": decided_at,
         "rejection_receipt": rejection_receipt,
     }
 
@@ -1037,7 +1041,7 @@ def _project_application_rejection_receipt(
     if _required_text(value, "project_request_code") != project_request_code:
         raise _invalid_response()
     rejected_at = _required_text(value, "rejected_at")
-    if decided_at is None or rejected_at != decided_at:
+    if decided_at is None or not _same_timestamp(rejected_at, decided_at):
         raise _invalid_response()
     reason = _required_text(value, "rejection_reason")
     stage_order = _positive_projection_int(value, "stage_order")
@@ -1047,6 +1051,17 @@ def _project_application_rejection_receipt(
         "rejection_reason": reason,
         "stage_order": stage_order,
     }
+
+
+def _same_timestamp(left: str, right: str) -> bool:
+    try:
+        left_time = datetime.fromisoformat(left.replace("Z", "+00:00"))
+        right_time = datetime.fromisoformat(right.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _invalid_response() from exc
+    if left_time.tzinfo is None or right_time.tzinfo is None:
+        raise _invalid_response()
+    return left_time == right_time
 
 
 def _project_attachment_manifest_projection(value: Any) -> dict[str, Any] | None:

@@ -219,6 +219,26 @@ def test_facade_projects_requester_rejection_receipt_from_authority() -> None:
     assert source.calls[-1]["subject_id"] == "employee-8101"
 
 
+def test_facade_accepts_equivalent_rejection_timestamp_offsets() -> None:
+    source = RejectedEos()
+    original = source.request
+
+    def offset_decision(method, path, **kwargs):
+        body, status = original(method, path, **kwargs)
+        if method == "GET" and path == "/internal/v2/project-applications":
+            body["items"][0]["decided_at"] = "2026-12-05T12:04:05+09:00"
+        return body, status
+
+    source.request = offset_decision  # type: ignore[method-assign]
+    client, _ = _client(source)
+    response = client.get("/api/v1/project-applications", headers=_headers())
+
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["decided_at"] == "2026-12-05T03:04:05Z"
+    assert item["decided_at"] == item["rejection_receipt"]["rejected_at"]
+
+
 def test_facade_rejects_incomplete_rejection_receipt_projection() -> None:
     source = RejectedEos()
     original = source.request
@@ -357,6 +377,26 @@ def test_rejection_receipt_attachment_rejects_malformed_authority_data(
                 "stage_order": 1,
             },
             None,
+        ),
+        (
+            "REJECTED",
+            {
+                "project_request_code": REQUEST_CODE,
+                "rejected_at": "2026-12-05T03:04:06Z",
+                "rejection_reason": "reason",
+                "stage_order": 1,
+            },
+            "2026-12-05T03:04:05Z",
+        ),
+        (
+            "REJECTED",
+            {
+                "project_request_code": REQUEST_CODE,
+                "rejected_at": "2026-12-05T03:04:05",
+                "rejection_reason": "reason",
+                "stage_order": 1,
+            },
+            "2026-12-05T03:04:05Z",
         ),
     ),
 )
