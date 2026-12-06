@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1 COMPLETE
+**Status:** IN PROGRESS / W80-CA00I.7.1-.2 COMPLETE
 
 **Predecessor:** W80-CA00I.6
 
@@ -234,6 +234,14 @@ documented in
 - move service-local files into owner profiles without duplicate execution;
 - introduce `REPOSITORY_CONCURRENT` and `REPOSITORY_PROTECTED` classes;
 - fail closed for newly discovered unclassified tests and stale manifest paths.
+
+**As-Built:** COMPLETE. Manifest
+`sha256:45d27cb0f19199507edd78f9f65760b675ff54deeefb5400d43f258909d07873`
+explicitly classifies all `324` previously unowned files as `101` owner-service,
+`128` repository-concurrent, `75` serial-integration, and `20`
+repository-protected tests. Missing, duplicate, stale path, source digest, and
+risk-signal drift fail before pytest. Evidence is documented in
+[`mybee_phase1_w80_ca00i7_2_canonical_ownership_execution_risk_manifest.md`](../../slices/mybee_phase1_w80_ca00i7_2_canonical_ownership_execution_risk_manifest.md).
 
 ### W80-CA00I.7.3 - Mixed Two-Process Work-Conserving Scheduler
 

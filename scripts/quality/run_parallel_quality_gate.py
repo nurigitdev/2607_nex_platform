@@ -26,10 +26,25 @@ if str(SHARED_SERVICE_ROOT) not in sys.path:  # pragma: no cover - direct CLI pa
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref  # noqa: E402
 from run_tiered_quality_gate import SERVICE_PROFILES  # noqa: E402
 
-INVENTORY_SCHEMA_VERSION = "nex.parallel_quality_test_inventory.v1"
+INVENTORY_SCHEMA_VERSION = "nex.parallel_quality_test_inventory.v2"
 ORCHESTRATOR_SCHEMA_VERSION = "nex.parallel_quality_owner_lanes.v1"
 SERIAL_INTEGRATION_LANE = "serial-integration"
 SERIAL_REPOSITORY_LANE = "serial-repository"
+REPOSITORY_CONCURRENT_LANE = "repository-concurrent"
+REPOSITORY_PROTECTED_LANE = "repository-protected"
+REPOSITORY_MANIFEST_SCHEMA_VERSION = "nex.repository_test_ownership.v1"
+REPOSITORY_MANIFEST_PATH = Path("scripts/quality/repository_test_ownership.v1.json")
+POST_OWNER_LANES = (
+    SERIAL_INTEGRATION_LANE,
+    REPOSITORY_CONCURRENT_LANE,
+    REPOSITORY_PROTECTED_LANE,
+)
+EXECUTION_CLASSES = {
+    "OWNER_SERVICE",
+    "REPOSITORY_CONCURRENT",
+    "SERIAL_INTEGRATION",
+    "REPOSITORY_PROTECTED",
+}
 INITIAL_OWNER_LANES = ("nex-ae-api", "nex-eos", "nex-wc", "nex-oa")
 CHECKPOINT_STATEMENT_MIN = "95"
 CHECKPOINT_BRANCH_MIN = "94"
@@ -95,6 +110,8 @@ class TestAssignment:
     lane: str
     reason: str
     candidate_owners: tuple[str, ...]
+    execution_class: str
+    resolved_owner: str | None
 
 
 @dataclass(frozen=True)
@@ -153,9 +170,11 @@ def build_test_ownership_inventory(
 ) -> dict[str, object]:
     test_files = discover_test_files(root, tier=tier)
     profile_files = _profile_test_files(root)
+    manifest_entries, manifest_digest = _load_repository_ownership_manifest(root)
     assignments: list[TestAssignment] = []
     source_unowned = 0
     source_multi_owned = 0
+    observed_unowned_paths: set[str] = set()
 
     for path in test_files:
         candidates = tuple(
@@ -164,25 +183,55 @@ def build_test_ownership_inventory(
         if candidates == ("platform",):
             lane = SERIAL_INTEGRATION_LANE
             reason = "PLATFORM_CROSS_SERVICE"
+            execution_class = "SERIAL_INTEGRATION"
+            resolved_owner = None
         elif len(candidates) == 1:
             lane = candidates[0]
             reason = "OWNER_SERVICE_PROFILE"
+            execution_class = "OWNER_SERVICE"
+            resolved_owner = lane
         elif len(candidates) > 1:
             source_multi_owned += 1
             lane = SERIAL_INTEGRATION_LANE
             reason = "MULTI_OWNER_CROSS_SERVICE"
+            execution_class = "SERIAL_INTEGRATION"
+            resolved_owner = None
         else:
             source_unowned += 1
-            lane = SERIAL_REPOSITORY_LANE
-            reason = "REPOSITORY_UNOWNED"
+            observed_unowned_paths.add(path)
+            manifest_entry = manifest_entries.get(path)
+            if manifest_entry is None:
+                raise ValueError(f"repository ownership manifest is missing: {path}")
+            observation = _repository_risk_observation(root=root, path=path)
+            _validate_repository_manifest_entry(
+                path=path,
+                entry=manifest_entry,
+                observation=observation,
+            )
+            execution_class = str(manifest_entry["execution_class"])
+            resolved_owner = manifest_entry["owner"]
+            lane, reason = _manifest_lane_and_reason(
+                execution_class=execution_class,
+                owner=resolved_owner,
+            )
         assignments.append(
             TestAssignment(
                 path=path,
                 lane=lane,
                 reason=reason,
                 candidate_owners=candidates,
+                execution_class=execution_class,
+                resolved_owner=resolved_owner,
             )
         )
+
+    if tier == "full":
+        stale_paths = sorted(set(manifest_entries) - observed_unowned_paths)
+        if stale_paths:
+            raise ValueError(
+                "repository ownership manifest has stale paths: "
+                + ", ".join(stale_paths)
+            )
 
     assigned_paths = [item.path for item in assignments]
     assignment_counts = Counter(assigned_paths)
@@ -195,10 +244,11 @@ def build_test_ownership_inventory(
         "schema_version": INVENTORY_SCHEMA_VERSION,
         "tier": tier,
         "revision": revision,
+        "repository_manifest_digest": manifest_digest,
         "assignments": [asdict(item) for item in assignments],
         "repository_risk_inventory": _repository_risk_inventory(
             root=root,
-            assignments=assignments,
+            paths=tuple(sorted(observed_unowned_paths)),
         ),
     }
     repository_risk_inventory = stable_payload["repository_risk_inventory"]
@@ -237,36 +287,105 @@ def build_test_ownership_inventory(
 def _repository_risk_inventory(
     *,
     root: Path,
-    assignments: Sequence[TestAssignment],
+    paths: Sequence[str],
 ) -> list[dict[str, object]]:
-    observations: list[dict[str, object]] = []
-    for assignment in assignments:
-        if assignment.lane != SERIAL_REPOSITORY_LANE:
-            continue
-        source = (root / assignment.path).read_text(encoding="utf-8")
-        normalized_source = source.lower()
-        owner_hints = tuple(
-            owner
-            for owner, tokens in REPOSITORY_OWNER_SOURCE_TOKENS.items()
-            if any(token.lower() in normalized_source for token in tokens)
-        )
-        risk_signals = tuple(
-            signal
-            for signal, patterns in REPOSITORY_RISK_PATTERNS.items()
-            if any(pattern.search(source) for pattern in patterns)
-        )
-        observations.append(
-            {
-                "path": assignment.path,
-                "source_digest": semantic_sha256_hash_ref(
-                    {"path": assignment.path, "source": source}
-                ),
-                "owner_hints": list(owner_hints),
-                "risk_signals": list(risk_signals),
-                "manual_review_required": True,
-            }
-        )
-    return observations
+    return [_repository_risk_observation(root=root, path=path) for path in paths]
+
+
+def _repository_risk_observation(*, root: Path, path: str) -> dict[str, object]:
+    source = (root / path).read_text(encoding="utf-8")
+    normalized_source = source.lower()
+    owner_hints = tuple(
+        owner
+        for owner, tokens in REPOSITORY_OWNER_SOURCE_TOKENS.items()
+        if any(token.lower() in normalized_source for token in tokens)
+    )
+    risk_signals = tuple(
+        signal
+        for signal, patterns in REPOSITORY_RISK_PATTERNS.items()
+        if any(pattern.search(source) for pattern in patterns)
+    )
+    return {
+        "path": path,
+        "source_digest": semantic_sha256_hash_ref({"path": path, "source": source}),
+        "owner_hints": list(owner_hints),
+        "risk_signals": list(risk_signals),
+        "manual_review_required": True,
+    }
+
+
+def _load_repository_ownership_manifest(
+    root: Path,
+) -> tuple[dict[str, dict[str, object]], str]:
+    path = root / REPOSITORY_MANIFEST_PATH
+    if not path.is_file():
+        raise ValueError(f"repository ownership manifest is missing: {path}")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("repository ownership manifest is malformed") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("repository ownership manifest must be an object")
+    if payload.get("schema_version") != REPOSITORY_MANIFEST_SCHEMA_VERSION:
+        raise ValueError("repository ownership manifest schema is unsupported")
+    entries = payload.get("entries")
+    if not isinstance(entries, list):
+        raise ValueError("repository ownership manifest entries must be a list")
+    resolved: dict[str, dict[str, object]] = {}
+    for raw_entry in entries:
+        if not isinstance(raw_entry, dict):
+            raise ValueError("repository ownership manifest entry must be an object")
+        entry_path = raw_entry.get("path")
+        if not isinstance(entry_path, str) or not entry_path.startswith("tests/"):
+            raise ValueError("repository ownership manifest path is invalid")
+        if entry_path in resolved:
+            raise ValueError(
+                f"repository ownership manifest path is duplicated: {entry_path}"
+            )
+        resolved[entry_path] = raw_entry
+    stable_payload = {
+        "schema_version": payload["schema_version"],
+        "entries": entries,
+    }
+    return resolved, semantic_sha256_hash_ref(stable_payload)
+
+
+def _validate_repository_manifest_entry(
+    *,
+    path: str,
+    entry: Mapping[str, object],
+    observation: Mapping[str, object],
+) -> None:
+    execution_class = entry.get("execution_class")
+    if execution_class not in EXECUTION_CLASSES:
+        raise ValueError(f"repository ownership execution class is invalid: {path}")
+    owner = entry.get("owner")
+    if execution_class == "OWNER_SERVICE":
+        if owner not in SERVICE_PROFILES or owner == "platform":
+            raise ValueError(f"repository ownership service owner is invalid: {path}")
+    elif owner is not None:
+        raise ValueError(f"repository ownership owner must be null: {path}")
+    rationale = entry.get("rationale")
+    if not isinstance(rationale, str) or not rationale.strip():
+        raise ValueError(f"repository ownership rationale is missing: {path}")
+    if entry.get("source_digest") != observation["source_digest"]:
+        raise ValueError(f"repository ownership source digest is stale: {path}")
+    if entry.get("observed_risk_signals") != observation["risk_signals"]:
+        raise ValueError(f"repository ownership risk signals are stale: {path}")
+
+
+def _manifest_lane_and_reason(
+    *,
+    execution_class: str,
+    owner: object,
+) -> tuple[str, str]:
+    if execution_class == "OWNER_SERVICE":
+        return str(owner), "MANIFEST_OWNER_SERVICE"
+    if execution_class == "REPOSITORY_CONCURRENT":
+        return REPOSITORY_CONCURRENT_LANE, "MANIFEST_REPOSITORY_CONCURRENT"
+    if execution_class == "SERIAL_INTEGRATION":
+        return SERIAL_INTEGRATION_LANE, "MANIFEST_SERIAL_INTEGRATION"
+    return REPOSITORY_PROTECTED_LANE, "MANIFEST_REPOSITORY_PROTECTED"
 
 
 def write_inventory(path: Path, evidence: dict[str, object]) -> None:
@@ -346,7 +465,12 @@ def build_owner_lane_plan(
     python_bin: str,
 ) -> LaneExecutionPlan:
     _validate_lane(lane)
-    if lane in {SERIAL_INTEGRATION_LANE, SERIAL_REPOSITORY_LANE}:
+    if lane in {
+        SERIAL_INTEGRATION_LANE,
+        SERIAL_REPOSITORY_LANE,
+        REPOSITORY_CONCURRENT_LANE,
+        REPOSITORY_PROTECTED_LANE,
+    }:
         raise ValueError("owner lane plan cannot use a serial lane")
     return build_test_lane_plan(
         root=root,
@@ -545,7 +669,7 @@ def execute_parallel_checkpoint_gate(
 
     serial_results: list[dict[str, object]] = []
     serial_plans: list[LaneExecutionPlan] = []
-    for lane in (SERIAL_INTEGRATION_LANE, SERIAL_REPOSITORY_LANE):
+    for lane in POST_OWNER_LANES:
         if lane_counts.get(lane, 0):  # type: ignore[union-attr]
             plan = build_test_lane_plan(
                 root=root,
@@ -721,7 +845,12 @@ def _write_checkpoint_result(
     passed = (
         owner_evidence["status"] == "PASS"
         and all(item["status"] == "PASS" for item in serial_results)
-        and len(serial_results) == 2
+        and len(serial_results)
+        == sum(
+            1
+            for lane in POST_OWNER_LANES
+            if inventory["lane_counts"].get(lane, 0)  # type: ignore[union-attr]
+        )
         and len(closure_results) == 6
         and all(item["exit_code"] == 0 for item in closure_results)
         and combined_coverage is not None
@@ -804,7 +933,7 @@ def execute_parallel_full_test_phase(
 
     serial_results: list[dict[str, object]] = []
     serial_plans: list[LaneExecutionPlan] = []
-    for lane in (SERIAL_INTEGRATION_LANE, SERIAL_REPOSITORY_LANE):
+    for lane in POST_OWNER_LANES:
         if not lane_counts.get(lane, 0):  # type: ignore[union-attr]
             continue
         plan = build_test_lane_plan(
@@ -987,7 +1116,12 @@ def _write_full_test_phase_result(
     passed = (
         owner_evidence["status"] == "PASS"
         and all(item["status"] == "PASS" for item in serial_results)
-        and len(serial_results) == 2
+        and len(serial_results)
+        == sum(
+            1
+            for lane in POST_OWNER_LANES
+            if inventory["lane_counts"].get(lane, 0)  # type: ignore[union-attr]
+        )
         and len(closure_results) == 2
         and all(item["exit_code"] == 0 for item in closure_results)
         and combined_coverage is not None
@@ -1071,7 +1205,12 @@ def _ordered_owner_lanes(lanes: Sequence[str]) -> tuple[str, ...]:
         raise ValueError("at least one owner lane is required")
     for lane in unique:
         _validate_lane(lane)
-        if lane in {SERIAL_INTEGRATION_LANE, SERIAL_REPOSITORY_LANE}:
+        if lane in {
+            SERIAL_INTEGRATION_LANE,
+            SERIAL_REPOSITORY_LANE,
+            REPOSITORY_CONCURRENT_LANE,
+            REPOSITORY_PROTECTED_LANE,
+        }:
             raise ValueError("serial lanes are not owner-service lanes")
     if "nex-ae-api" in unique:
         return ("nex-ae-api", *(lane for lane in unique if lane != "nex-ae-api"))
@@ -1089,6 +1228,8 @@ def _validate_lane(value: str) -> str:
         *SERVICE_PROFILES,
         SERIAL_INTEGRATION_LANE,
         SERIAL_REPOSITORY_LANE,
+        REPOSITORY_CONCURRENT_LANE,
+        REPOSITORY_PROTECTED_LANE,
     }
     if LANE_PATTERN.fullmatch(value) is None or value not in admitted:
         raise ValueError(f"unsupported quality gate lane: {value}")

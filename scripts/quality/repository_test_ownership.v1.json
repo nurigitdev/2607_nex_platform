@@ -1,0 +1,3366 @@
+{
+  "baseline_inventory_digest": "sha256:48add5ce5a025cdeba6988c5c88f2aabcf4eeee26e78eb278104855bae153d2e",
+  "baseline_revision": "9bd37cc0460f4b98f845abc745eaa21d46574040",
+  "entries": [
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/contracts/test_nex_api_compatibility.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:5b9281125f45ff7510a862e9fe09c32229f9a034221c72012b988044a45255cd"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_bootstrap.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:a18b91518d844ac595df382590c6bff62838b045ae7a8755d0ffed08f454d3ee"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_boundary_imports.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:bfc4f6bca05e121d9526240d761a012e07645e948597b4a380ecba14a4a0174b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-eos",
+      "path": "tests/mybee_phase1/test_coa_01_unified_codebook_candidate.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:79e0bf41fb0e43cedc8060c62943a80523e9c11d03d902e7b0f60c5cac54a478"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_coa_01a_product_accounting_approval.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:a52180bf2e971c55ce5a76dd6758cc61c1364648036ea31e8aff23c302c91082"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_d12_mandatory_codes.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:25941d0b9835faf32d124bb146cebbc2928d51b61b571eff2d3657b6629f07d0"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_document_signoff.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:26c0c78e4d42f991deac2f212bcc6d62c9280bf0f7e27e79481f7dd9ea9479c5"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_finance_seed_lineage.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d84c334a2dcb968fdf01d49b76bcbfd6060b0dc8b36398c0b94cbfc94d8b6bc1"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-eos",
+      "path": "tests/mybee_phase1/test_grade_man_day_privacy.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e572620631f4dae68b52d0054733cd5097b0813fd63aa6f5208b4a32006bfe77"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-eos",
+      "path": "tests/mybee_phase1/test_pnl_consumer.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ae914e041c950466e9e1476e95a5987b070d95a61274a7cd8ab244c60d279b15"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_smbs_fx_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:46a98d0a7896e86195b396a557b7b5345f3842355b6abcd722c181686dc9d1b0"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-eos",
+      "path": "tests/mybee_phase1/test_voucher_candidate_consumer.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ff74a0d36ef6940665dc0a3849f32217aa7d718ba776b8d75656390c4b823d40"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-eos",
+      "path": "tests/mybee_phase1/test_w30_entry_reconciliation.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:97cc1dcc279346991b758c2560abcae83dead9631046d43867f81ef13792cc28"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w40_ca02_installed_product_integration.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:a949bda0256ee4bd02801c72ad8ff6134294062b29d58ada4efc41761210b7ea"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w40_ca02_s04_protected_acceptance.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:50cb89b194f298cacbcae5e3e35ca1ecd0964652ce6c073594cc6398445c5f93"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_cp_m1_e2e_fx_01a1_baseline.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:59144c632508794337e78b5c910fe4eec6ad7bfd258e3d66f1422654d556c005"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_cp_m1_ga_ret_01.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:741a6cdd1e993480b4470e3897bdbf08b080721094c614e50fd6e454036522f9"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_m1_asbuilt_01_final_baseline.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:1127ba046076c1f96b55ed4f8ad5126b5b19a448009fad7e0f56a5b45c656f3a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_m1_promotion_01_policy.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:dd1385fd9a568432f042265f1ba4cca7f6b03dbde428d65a82244e54bf4b0fa9"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_s8_01a_tool_inventory.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:fdc199ec6ff55a62a0b0e6144d5ad4cdcc5df525df0aa3c70191634fec0cc072"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_s8_01b_tool_contract_admission.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:3ad7bb9cb5bfec80c5811523980b09ae04f8fb1ccbe921b1d305690e98d35974"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_w70_s8_01c_skill_pack_manifest.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:ea90fc4406bca7c11090c54754813ed166f5591b85681fb50a1a638dbf5a9203"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/mybee_phase1/test_work_code_registry.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:62e4b413dc06e2747390d5bf1d7d5223502ad79a87bc1a2673ffe8bc11cbb36f"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_contract_validation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:26cd2383cd685439b5fa449975bb56cfe00981edb66ca08088d03c583272f314"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_coverage_hotspot_report.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:eefa27a940f67bfa351fb584e646963b099ea9d271ff9193992dcd95048aa652"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_coverage_scope_thresholds.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:19b50d9fef5292a1723b550464df9a3f7abe464e79df830c3fe8dd7ff4cef005"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_dev_scripts.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:52b967a90d857db833f77d562e0f143ae746477d09bd7ad005870c6e50323728"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s01_platformization_inventory.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:b2a485cf35b39baaf627f31c7d071af1df0de4f2af04cff4594506734318594f"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "DOCKER_OR_COMPOSE",
+        "SHARED_PORT_OR_DAEMON",
+        "BROWSER_OR_SCREENSHOT",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20_canonical_orchestration.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:6da6dfc131bcc74e3b7532c1fffdf10b4071e20ac0c9f9c1e78adaca1e39ba04"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20a_canonical_runner_orchestration.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:90fbbd54e6f5cb4cab4c5ff7a9c7287d91e8ca55bf2a05b3f280d1d7b665985e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_gb2_ca00_s20d_ae_result_publication_boundaries.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ed600aca33c4aa1a4eb5f84744a00f726b45ab0be2e4b8b4a4c86e4d29f2c3de"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20e_identity_project_boundaries.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:ac85322fa1a4610e02672522d2016f4d3821dd39d0c9d9eaa06021082ea3dc61"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20h_operational_recovery_harness.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:4050850a2d0b4eac3da29a22ee23e9c60eb2fc322fe30e2a3717514dfcad8030"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_gb2_ca00_s20m_reranker_repeatability_live.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:93fbe013fec511b4651ebd00da8a42c7b6e531b1b25925bf1a03b9beecab0339"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_gb2_ca00_s20n_single_signal_calibration.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:9aa1c357011d3e1374ff640fcf0bc8c3ab9b42269c052308a9d6d7fefd68066b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_gb2_ca00_s20oa_immutable_reranker_binding.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7fab3b7e470e67d9b0a0c971babad7d4f4a6b3bdac3739cf8aaf12b18d6b7046"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20q_multi_signal_live_holdout_acceptance_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e867e9113f2c2bf5b241ed21e877c84ed314a4ea0625582aa700b4128172df9d"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20q_multisignal_live_holdout.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d14c948fdec473ad07b6ce5693d6f820f87bbc0c3aa2144790beb709c5fda775"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qe_v3_calibration_collection.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:47561e2e5d85c7591b2a29cfcb5230e28c06f2cc48be013f9906f70f0b1f3d09"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qf_candidate_feature_diagnostics.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:5704f96662a56a31fbcc5e77f07749f23a8c7f80b1f6a0b8bb76e058523d9a0c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qg_candidate_policy_freeze.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:ba7f1b6226e130a9fc24185f1ce6a0c0191e4bb7400b2e0a71b82f96a8a9c34a"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qh_pipeline_repeatability_relevance.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:2eea5b93f63c975fe78bfec8bfdac6e80a0f2a352a1fadf04eca0a0ceccc316c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qi_candidate_relevance_signal_expansion.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4399584d0738a6f2af84b3296d3e3da6d360b46befcb5cd57661eea16c9a5c20"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qj_reranker_revision_ab.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:3eeb90b7d0da1fb70141095587fbec0d685f081726fd86954a85db5f320543eb"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qk_embedding_revision_ab.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:6d73f970af6dcfc3931fcfc3fbb0f9adee2d655682f608c6200f81bcae35964c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20ql_calibration_policy_audit.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:5fd72192adca77578eb3b0e375159d27c14c068e8714d41f90adb6a3ff80d6f6"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qp_v4_nested_calibration.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:6db6cf9cfacf453155b10374253edbee4de987ead968f7376e064b58b9b2c13c"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpa_vector_near_tie_ordering.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:5303896dac69ba8d9e1ed06408265258bf190ef6395888a2bb4af814567846d0"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpaa_controlled_runtime_activation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:cc295d0f70b947352016e49381f72db8e6a966ea6d260ebf0d1dd791a24166ac"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpab_limited_shadow_operations.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:2762602ed9c3741966b04f3bae4ad50da913997cb41a8ae7bd31478f32773af2"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpac_limited_shadow_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:869982ed3b49b8df70032235278f73218553e79e4778042819c5eadbf33c7cf5"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpad_extended_limited_shadow_operations.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:39937a89fa711b83ea8cc3fc14599cee6d0f30ddd5c1074300a15b1df320001b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpae_extended_shadow_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3f55eb00e98818b889a37d3d25653d7925160e4ba8530435590a90b869f60d47"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpaf_answer_support_policy_cutover_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:1b29c3eb4fdd263cb3a817e552d10a4397f6d0f6a14e825a9825f09e1345c737"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpag_policy_cutover_rollback_acceptance.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:a4b8fd81a41af4e7e5b303990ef9e6d1afdc7f05799039dfb2f3f77e8221e8d9"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_MUTATION",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpah_policy_cutover_operations.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:4f1552006cce04048d5d5a7b1aa79050ec99cfb69487412fab428b712766ebf7"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpai_policy_cutover_operations_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:cb57a4fb5f27b300ee39b091603afe7cdfb9988ad301c0ac4992507f6b863c36"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_MUTATION",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpaj_answer_support_policy_sustained_operations.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:33cba05f80d7fe14b8574a81994f2ee096bd17cdb2284fe1f55f84c995871111"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpak_answer_support_policy_sustained_operations_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:a537cba4ee5329fc1de4231edbffff13bb82e773fd8557c1e3a220ba1f615199"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpal_answer_support_policy_steady_state_readiness.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:915c08c9c5dfa15317f2ccc02c2d94cc3bda01064aa1ba50ce2c3af4c6101fdb"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpam_answer_support_policy_steady_state_operator_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:d576c1bfa07efae87f1e14f72966934cc435ff68329c6ea939313d976b110ce9"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpan_answer_support_policy_steady_state_activation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:70ffc0151fb4b214b4524bcdf962a81e1c17cea25cbaf7a5e2763e8f192eedac"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpao_answer_support_policy_steady_state_operations.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:68c7812c9ddc3eab1d9c8fa787f8fd58ac49df13bc6f6bd32df9a3bc86a65b56"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpap_answer_support_policy_steady_state_operations_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:bf22ff48990ae5ab9683fe353ec5464684b455b800ddd42a82c16bcc0b01c586"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpaq_answer_support_policy_steady_state_operations_continuation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:fd50255e1da4f18ec8b97ee0cbc61b7e123043f4773db069c2929216ad942468"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpar_answer_support_policy_steady_state_operations_continuation_operator_review.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0b56a19dcdb1e9afdce0a962e2216d9517db042a3b3e1d30430b8b2395d55083"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpas_answer_support_policy_steady_state_operations_continuation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3a8da2b4896c5b4ccd2c43c9658524e9453b1c1f1fb92967ea3573708d5806e7"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpat_answer_support_policy_controlled_steady_state_baseline_maintenance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:4e43e0c386f4f4d34d1ff6d2720c4d6ef2329021157462f57e3255f2996fc0ae"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpb_candidate_probability_package_signal.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:47e6a346a42058f531317676bc8dcf691cf2464e231f568624be669366875cbb"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpc_probability_nested_calibration.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:c1d693db0954ecab25e73b0fe0dd60fb46fd3ff3b231bd4dd52680d8bae7a57c"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpca_vector_near_tie_boundary.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:8c2049d2c27ae2bde39cd0caa68b2f10cbd21ba4e382659f78d1f2dfb17991fe"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-runtime",
+      "path": "tests/test_gb2_ca00_s20qpd_package_probability_failure_audit.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:97d044531a8e87365bef882e99e89bf58c001aec232e4f4f04ab5219cce203d3"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpe_package_ordinal_calibrator_contract.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d70dcc221b8d13ce040c312ba624a942eded9aabcdc68be9a7c087537439cb00"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpf_nested_package_ordinal_calibration.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:4f88cb861166355c4b3a4b56159462c23ede2c4da5877fb7916547a1d8ed6d51"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpg_package_ready_identifiability_audit.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:88c4acc0a17c5a226eca0be103ec299efb04bec6d72724ad42f651f4375e8669"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qph_answer_support_signal_contract.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:59c2f88f5b9ad7da6eec82798e93af4865b8c0a30b86ce2c64a527f93aaaa1fa"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpi_answer_support_calibration_collection.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:82bfedaeaa9d8f2c315cb6e991ef4302f9c81c42e9ea94e509dbd3226989d2ae"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpj_nested_answer_support_calibration.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7d7e426a8d3d5ac1320609611cf1da3620717591728236b0c9f9f1253b38734c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpk_profile_stability_equivalence_audit.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:8fbe8bc05200e6d2f81b64a3cb84042aa88ee24e548db26833c0dfedb4602e92"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpl_canonical_profile_freeze.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:58309ebe3233abffe0c491775e0fe08e0e2a817bbfdd5c15bd12df8b19dce72e"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpm_fresh_calibration_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:334048bb50ac5c0a2fcfc7c12b1170884c3a8de758d2eb6e152253625b3c1d46"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_gb2_ca00_s20qpn_fresh_answer_support_collection.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e0eb8e70abf26623106714f328cf99504c2d76eaee06f43ecb79877c79f4c7e1"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpo_canonical_threshold_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:6eb5888d5c407298018ddfca801619ebae36ee30b1492a563d6a3e5666ddc666"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpp_pre_holdout_freeze.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:1837f9749e6f04d9037e719ff0c8e71bb0c128d083f9ce87752f8cdb533e0355"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_gb2_ca00_s20qpq_one_shot_holdout.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:5a64d5addd4ff4bf435b88ea1d4b456537487144b8f0262e9b6f7759dc044126"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpr_runtime_activation_readiness.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:dc238fc74140a16973ba3cdb2dfe266dc431dab39a706006550f8e779f3ed929"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qps_answer_support_shadow_runtime.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:7e49aee6bfa7475a976bd523c3065a1e739aa4ec056fe46efc9c44ab1f5ec5db"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpt_shadow_canary_operations.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d0145e0768e4b27baafc4cdcf88c62d6847fea6e1b3eb3e0ed88a95f4bd25ddd"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpu_runtime_cutover_operator_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:6714ec08bb3ab095084e518c57923eb468ba975ab82b8d3b310a5cf6550e9f48"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpv_extended_shadow_slo.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:fa0e2c390ac5cc3f54f21923295b5377853d70c13b36cfeac2b495836ca9d440"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpw_sync_capacity.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:9a2067f04774364ece13c093a6f773b48024e356152d2ab15cea9c68d1be6b95"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpwa_c1_control.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:6882bb4a09b4335849bc8bc981de7307beb41b0f27f5ae1f27bb23961df4111e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpx_interactive_slo_policy_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:9225b1aba5d2d90960381fcd718dd723ce8ac5daa807f143094b635f2a2a33f9"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20qpy_sync_runtime_e2e.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:9d487677f92cd3fe6e0e3546cb6bed92aa1caa98c4eb8ecf37d288b1cdc0f265"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_gb2_ca00_s20qpz_runtime_activation_operator_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:9939f2cea4214fbe14c0d7d8e5c12cf4df661194da7d896627acd529b0d8490a"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20r_calibration_closure_deferred_live_matrix.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:7a2158ec966c742645a6171801692bb81b0230905e33dcc1c68ea1da82bc0311"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_gb2_ca00_s20ra_deferred_live_runner_runtime_reconciliation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d1572ee9d29d352261c485dbc13ed56d6e3156e0370ee13a2ee7788bb2c4280c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_generation_compatibility.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:da9c05a315099888389c41a1befb04b8cc1cc9bbf7153584c63fa633b5cd242f"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_generation_recovery_mock_flow.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0e85b6899b78ede8d4b64fc579ca6d286bbca61fd3d3e6b9f09cdeff6090fcd0"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_generation_recovery_policy.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:c06192eac21d65c1b8a9f0a097edfd2892e698a77a4f4873f24290f81a93123d"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_inspect_model_artifact_revision.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:76a098e0bfc62264aa07b0d16e540c9aa263a994de235b06d559d0d45319675d"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-runtime",
+      "path": "tests/test_model_calibration.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:5e4daf731239c1c2495fb58e9ec50020ff50c4c68fc8f62535c88c2f1b191b5e"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_model_calibration_dataset_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c6aabbe841e417cb89dcac9dc81d97efe2cfc0ec294aa5961310b4ac1350b65f"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_mybee_d04d12_architecture_snapshot.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:ec549e8f8e89ab42b97c5685bf32b55f16fd982c1675190858a4b72060054f7c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_mybee_d04d12_traceability.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:954269d6eac60a7cb8de60647d8cd8b51c734a050fe0f21711e04f73abca6062"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_mybee_phase1_cp_m1_e2e_fx_01_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:e628221155a4b2e317fd54aa3e141377144d600269ab01e2b619a10521de5824"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_mybee_w60_s7_03a_closure_runner.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:31ede5f0aff7742b22e4a7f44df01acc390a8ab3bdd1b043f15e5d3453885f3d"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "BROWSER_OR_SCREENSHOT",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:eb765f0d9c5efb769a891061cbccc9ab790154c952f6a4121d4fd74d9e49ea73"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_nex_platform_p8_demo_ae_runtime_image.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:c79ccda45654018d5206bb613527e9a4b78e1581128c8b749f493cd6ea70e251"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "DOCKER_OR_COMPOSE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_demo_s10_installed_domain_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:a1944a8b019637ca9389c6d38b0010d44caaa54172766baeb021af02f590aa84"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_demo_s10b_installed_runtime.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:3f727c9aa065c5999559cad006c411753daf71ae4ff0702b15180096f5a7d7c4"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_demo_s10c_installed_result_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:e9af36b1828386fcacbd45de370dbdaf43dd468460076d6d5c336bf949cf4173"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_MUTATION",
+        "BROWSER_OR_SCREENSHOT",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_demo_s11_chairman_golden_journey.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:283447f499797cde48da62e76da82534916011b5964eac4976bb16b346ea1b45"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_demo_s12_release_operations_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c23a5c13350abaa3873f48b581b4af2ce609ed88346c5c0885fa6c8c39b82cff"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s101_voucher_read_artifacts.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:087983c6952fea7ef8b7ef3319728ce505563c55a27a078cf4a37c131fa1cce7"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "BROWSER_OR_SCREENSHOT",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s102_demo_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:98b1b1dd04c5e3f7c8778eac5c2561f0a8c7940f40d23dfef345951f4f6567d8"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "BROWSER_OR_SCREENSHOT",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s112_nvt_membership_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:68ff1e714d339bd159a7323d5300822cbb01d865250df940e4ab1fab5ff71d0d"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s75h_protected_attachment_journey.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d1e5485903995e133c729dec879f2f05931a0e36bf82c3549ffce5aff6ed8b52"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s76_unknown_commit_postgres_rustfs.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:6410e7999362e6f225900b1ec098c59360b4d84042f45d194d9fc6f32da29d23"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s77_reconciliation_postgres_rustfs.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:5f82ff5773afc24fb27715152645f2fe3a86a18ec8823bcfda2db19c16f9dcf1"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s78_committed_verification_failed_postgres_rustfs.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:9ab04a37f36877f2a5e8414f4ea7c6f93917216c41ddc97b59c2e20201b38a9c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s79_committed_verification_unknown_postgres_rustfs.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:73675ca00ae1b589eba2136a99e58c892f71737068a4fa911f8242ba14738cc3"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s80_outbox_ack_loss_postgres_rustfs.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:7609a0b59fcdeb31bf3bcc94b117388ae541fecc8b7bf64bdddce421c3aaf1bc"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s83_worker_crash_after_write_requested_postgres_rustfs.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:3c65399b145ddfe408362227f20416b44d2e08edb63d88b79525e47bbf7392ae"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s84_trust_authorization_revocation.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:875897034095289390a621fbb3797d2a9c645380721d9eda67f5f3608f5c01f4"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s84_trust_authorization_revocation_postgres_rustfs.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:a647906059ef9ffd3a067df28b0f03c7a755169cd30cf90df5d104201aecb802"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s85_tamper_cross_tenant_matrix.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4d6757597943d8b1b75d698a1a0d787b632fbd29527752c5f41c017e30dd7204"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s85_tamper_cross_tenant_matrix_postgres_rustfs.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:ef4df62f44da55cdf18b318598b0e607b7548656c87aaa7e2784ed528ed52bab"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s86_full_reliability_protected_gate.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:5b218109841cf104de19fc8497fe33726c060f5ebac39f6e5c22be0529b6241c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s87_contract_hygiene.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:3e38172fd42c308f5337731af271a4a8c3a883b7bb898ecfa71481f5208dadf2"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s98_project_read_artifacts.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4a444e533a65821716c52d578bc1ac2f40c1300089da32e79114bb745ecbfad3"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_nex_platform_p8_s99_project_write_artifacts.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:a9d56624867fbc05a6e655c9280b08d64d3565c7e2eb1ba7917c93042beec979"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": null,
+      "path": "tests/test_object_storage.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:6b80eea6bce2efe74cfe6709255c49bcdfb0de3b6c040250acf5f86d39614807"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_object_storage_lifecycle.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4238ac28b44f3f0c051188b79f024bab2b2b2f7db583dcd1b3e59523edfa8e64"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_object_storage_migration.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:54a15aab42c8dc590fb36248227ef365db4a3841bce40b4a000d36a6e5d0f816"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_parallel_quality_gate.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4602b859340b6a046d7ba2a7843900423859b826f18251903ec62d81a0dc56c5"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_prompt_registry.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:5b90fc1645ba71800f7fa5294b5af285b551d704bfde4e3e378082c4a7fc2756"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_protected_dgx_live_profile.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3138901bb85bd314aa8fb51cd3775478dbd4eb3ca8f8fa49af57a09c984867ea"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_protected_live_rag_postgres_smoke.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:ff35013cbe75a5dad9ad5f06f47cd1e979ad847358d191274cf89b6bdc47be9e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_protected_live_rag_smoke.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ff304c6ec9b62f079f2569612aa46d93ce4fb9e775ba46010e4d21aef15d6a55"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_quality_thresholds.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0d3aaefb87df4becb024c88e731598f8eec8ba55f145a476d2f441f923ef31bc"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_repository_revision_evidence.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9821cea0cbba59a2a4dcaee92fcaee9854fc5e66008812018028220872656876"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_reranker_repeatability.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d8e5bd45d7bbdd35956753d9833af8df3bae207952ec1d00f625448b814d34ab"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_retrieval_calibration_v4_dataset.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:8f2f5b3be40233c5c2190c8f581ce04b6500138fb097dd4a24492bcc572dfb30"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_retrieval_calibration_v4_design.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:b6bfc8fcfa8ced38041975198245b057fb22929070d1728b40671718aa6e859e"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": null,
+      "path": "tests/test_run_background_process.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:60e2a12d968c80186d29ce726359bf3c9dfcf8b740958feb3d3df29373074473"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s100_cx_mvp_integration_ae_handoff_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:648214f79ad470e25d033f5360f0f7423c02511d34c0d1e4b451c7a66cd63425"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s101_ae_current_state_reaudit_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:94828c109155b787ad87b5a063162c4e48a53ce38ce934cca6a68038ff920e05"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_s102_ae_durable_workspace_chat_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d3c173c44d2066eddd74220b0a408fd73cf5e6525fb9ca24481f15082295de60"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_s103_ae_runtime_policy_orchestration_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:a32a0fe0879b0f6f4a29ebbcfae3d812cfd61d95fdb59c3e07b5b7ad916d2a55"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s104_ae_cx_async_generation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:b9e18e63ef1a6072526bb1f4dbcae8b92c4b9517fc29089e6b0fa3c0bf19cfdc"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s105_ae_generation_lifecycle_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:120cfd2639108f4dd332586b93a475499b17f528be437f11a6c0aafdc43b12a0"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s106_ae_citation_repair_workflow_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7edeee7447ec4b5a744206edf631568545651e1cd5669e5a31a23b45a19a762e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s107_ae_generated_response_lineage_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:c81ce6abb336abed4a92d798215a000c015a64592af347b42a43fd5856f3533d"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_s108_ae_async_artifact_rendering_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:cb5673872193e6334dfbdfd5a87d732c1198aaa7d566b1a3391891ef9d1bc4eb"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s109_ae_web_grounded_generation_experience_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:b6637ed5d55d162b6677b1cd389c95f9459456f739340c292b2f9e980022c9b4"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s110_ae_mvp_acceptance_operations_closure.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:87d49c12b1e6f8928cb0c91fa5437f326b643219f611208712586e7816e4d42c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s111_mo_current_state_reaudit_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0ee21a288572292942802c9bf32454aa5111074757c89b144fb7b540eb5376c1"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_s114_mo_contract_api_drift_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:5f7ddb4aeb43a1c8f8c09ab4327e4838a9510fb52d295ae1ce1ce444a4594166"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s117_mo_gpu_model_runtime_observability_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:4f15c3ef3f293a51b4b06e05865a2f21656fbba47790aab46f7c72f418aac75a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s118_mo_catalog_alias_lifecycle_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:fa69bea28b2b75c851be230d4d54eed0d791bfd43ee706cb31d5b3d57c2d0c16"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s119_mo_operations_integration_acceptance_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:8506dcaea305ca56ef8f806e92e14693a5ff6e8171d768e1085fe2e678f4fb9a"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s120_mo_mvp_acceptance_oa_transition_closure.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:1c036fb5f337e8bfc150381cab34df2db8f92045819f6dc5fe33c5d5571cef92"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s121_oa_current_state_reaudit_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:025b5bf44a05d9d8f69b8820211b933c2ba43ef45ac131d1e2a01f7d699ee50c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s122_oa_identity_membership_lifecycle_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:6912adf36c95cbf69a246fca6b9a698875f84e2390514bca99e3c727315c392b"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s123_oa_credential_session_security_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:a44d88f3d03a94aae1bb8985b1a1fc9d6b832b53265c9c631a7d2c5e3528706b"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s124_oa_group_role_authorization_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:1b85607fb4e51025b59b496786fcc74d7c285ab7e542481b5523bcc583f9f2e8"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s125_oa_production_trust_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:abe1ad4eb1b88ac60974d78ada1030997f8c88bd920d6772f722832246c6c627"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s126_oa_service_principal_lifecycle_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:7d37b6705374ca7c791e6ac3113b724e84425e4ffb5a7893392bd2c6e94072fd"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s127_oa_signed_token_lifecycle_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c950ef00eddcf98ccd2d02860fcba93341da221d6a980cbbaacea179869ca070"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s128_platform_signed_token_adoption_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:fed1c7bbd6d0b7385a4a4872dd095efb5e006d3f472599a1f1c3bfc09d91730d"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s129_contract_runtime_privacy.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:d308fc248706ff5d51fe8c43138148027d612897ce55bfb76f27e3effaba60f0"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s129_federated_auth_ag_integration_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:06a60475c93ce79859c31f14133b7a239af4018ab0229e69438f56abe666f876"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": "nex-oa",
+      "path": "tests/test_s130_oa_mvp_platform_trust_acceptance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e7b97609547e9ed3baa72188ac6a47bab9793e9a793d9c3889d8f19374dd91bf"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE"
+      ],
+      "owner": null,
+      "path": "tests/test_s130_oa_mvp_platform_trust_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:f13ee61a2b0a8729d8a539193c2c53b7c7807746ffe4f4ab8cea420c6c6f06c2"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s131_platform_vertical_spine_reaudit_closure.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:dee0db575db46865ada0ea8d1ea822de36e51e1bb96cc1e45bea73c5e17037c5"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s132_platform_runtime_topology_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9220c2e35cc93c3fa3263f8f81bd1a4ccd983a3d9b119e2d958caec79b636b05"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "MIGRATION_OR_RESET",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s133_platform_postgres_restart_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:ffb1d4845fa7e93129e85de9e2ed005e6733ae015cb0c2c6222defc9a9465024"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s134_platform_oa_backed_trust_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d6bc49a6b868aa10d26b9d884e6c83873217c322d569f25449dbfd9405e22306"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s135_authenticated_document_ingestion_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:54d9bdd0b365cfaa2ddabfa46551ea124bdb350e67dc358067fd738d984ef8be"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_s136_model_calibration_live.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:52b9a3df5b9603b71192152159db7ab1352a44904843b3c96ea8331f39038998"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s136_permission_hybrid_live_postgres_smoke.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:66ab3e60edb9094ce51a8d048bba8ac843b34bb74f83a31df2fa88da77ea8539"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s136_permission_hybrid_retrieval_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:4554984db55d65d4846e65fd3cad0dc1de276af36c5265a002446d1742a26d8a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s137_grounded_generation_artifact_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:2ff2b4be660dff5b069f36a79599ff5b3d0ec3e3b0537f98e30e77da67c59fba"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s138_ag_cross_service_trace_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:21ef076c7d974b853ec8c672f09cfe9d877bd2933faf4fb7f373ddc70b0e3d2b"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "BROWSER_OR_SCREENSHOT",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s139_ae_web_korean_golden_journey_closure.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:82cdfceb65e02adfd7eab6df197662dbb970ed4953c7c9bbd3a4063685cda05f"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "BROWSER_OR_SCREENSHOT",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_s139_ae_web_protected_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:1ca15d97a46cddd26641b2b6dc8fe97b5ae7140d5b5c65df67e4d1edb4efff7b"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s141_platform_production_readiness_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:5f21ae0fc33401caa2070fa8fb383931fbfc84a01de6da4c2ba9408a03cb6930"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s142_platform_deployment_packaging_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d37d75fcda677d7b5316403df34622821fb787af092851e88b23d8d6e8bbe3d4"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DOCKER_OR_COMPOSE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s143_external_staging_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:40dc3dfb00edea40005b01abfd38a42e39b294a62dc5acf14fe2a916027c34c1"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s143_production_configuration_secret_tls_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:3b1018b02e6b9de0acdd72e3cad4ccb65c8ebe93ab68874742f7ed952df2163a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s144_oa_production_trust_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:81cde7ecb2aa989f0e0ba91e9ea5f12bf3cf29eb72d38991382fcba2fa7f3372"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s144_oa_production_trust_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:6f364a6f044b8ba52a4e4030361fc993befe8975678ca9cc745fe97f1ba90360"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "DOCKER_OR_COMPOSE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_s144_protected_trust_federation_acceptance.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:283d7e01e5d7e27a6d89d507152e06b1d046a6fac264d145bcbd6e50a617c027"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_backup_catalog_retention.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:795f58077b606f9c0aed2cbff1e580dcdabd51ac544fea1041eaeeb5a48fb8fb"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_isolated_restore_guard.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:af79fee7cbea7007fea6b47a77be4043b8e599327e811b8b08c681d754631648"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_logical_backup_execution.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:f2b49389bde5e61967c4e389f88b6bf52d80af6f9b8d59338e8a4798846ffde4"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_backup_policy.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:076d4dc53cb65f30766e30dff0e379c0ceaaba288f0eb089f8edf072ed0292d6"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_backup_worker.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:ba2f14673f9660e62146e40a65ad972cf73fc7615d36508e21398e72e8fb1098"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_compose_rehearsal.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9bc4217d4883e705a0309cb8cada19447122cc620e844b107ebe818decc9bb4b"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_pitr_plan.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:1eaeb82170b62d85b85beda3470a08d1b83be16404ef82c8d843202c64676765"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_recovery_acceptance.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:85b6364ef638539f55c47a2c45ecfc24780bee97150ff53f7d8f965382c16d2f"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_resilience_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0cc39dc4011edceaa3dc62d65e629f7eee0b8d35779e7e9b88b4f5ffaddc8089"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s145_postgresql_resilience_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:fa130dde931738b1f7ec4bab7d9868f9ff4ca80ff268fa67b8712289f24ec36c"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_s146_object_storage_acceptance.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:22f299323bf606ea1e59959b410ac5920978f62794c38010b2b8fc27d8d75383"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s146_object_storage_compose.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9d8ef8f857acd93a5e8247cf7aa7b0400fce3f9650728c488b6b76e21de014b2"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s146_private_object_storage_boundary.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:4bbee59f27183af6f18832c144d39fab593df650f645a58225ce6faa58cbe00d"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s146_private_object_storage_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ed139ea36965c65a02c432da1f2b09d3cd58ed17dc7b1663f80a4df004dc49e9"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_canary_rollout.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:3013eaf12bdddd8f66b5ce14f9ee3205466c2d5ae103a377cff3db3c995a4072"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_capability_calibration.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:2ebb814284df481e777c7cbe6218bcd0dfea6cc477445198506e2fa781929852"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_gpu_capacity_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:db7ad41ef0ffe32a9fa4d5b615af7eb10b4d741713ba76e0e1dc421b1011a701"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_model_revision_capacity_domain.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:db5f28257d5fc3eed7bb5913c10888cd6175e58e50903c03461f5d415a2c4fff"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-mo",
+      "path": "tests/test_s147_model_rollout_contracts.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3d02737d49734159caee179ee2e263cda6d5eb82fadf0306d6ef33499666d0b4"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_s147_model_rollout_live_acceptance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:988ea639fa1aa4e5f3a2eba686961b0ce8edf1e884d9d95489f125efae4fa305"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s147_model_serving_rollout_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:94c652ff92d14eba0deb79b37e359e2c1fda5619d03d4563c1bab7c72f9749d5"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s147_model_serving_rollout_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:da287f51b40a4f45eea5ebf285793d2787d122be2773434d71dc05a6c4c24ee9"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_revision_readiness.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:315d9f9aad26e28b14c4f266d88dd55070130cac1ac14525904f57eb76fe84a2"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_rollout_activation_rollback.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:a673e851c4b340a4d6cafc32e7eb34c26acaaaf33a8fdc83dec917ef1c5200fb"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s147_rollout_persistence_restart.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:40cf83685b22417364d05236fa0952b8e0df333aa693358a7fd68ba183b33e1d"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART"
+      ],
+      "owner": null,
+      "path": "tests/test_s148_alert_persistence_restart.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:4ab1cca433b7650c8d0aae348081b58fdacf7ed2255430ff5b8828433e32ca22"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_alert_routing.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9f09fb2c08acd7e7e50d11951b30b09f84a7282112a8a1e33bae3cfe44f06bb3"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_contract_mock_acceptance.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:a82abb60103b7e6831921393df476cf709ecb88efe5546d8bc06bd504d4147f4"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_mock_notification_delivery.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:1ad4b3c2b9a288069af563349ce3ec1dad111326fbec7e54df05e3dfba344880"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_observability_api.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:7c2edb42542e7bc5252830da316826ddcb016c8da7636c322339c55405b22556"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s148_observability_incident_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:de8d08acd4240a0c71e2e3bc2c3476a2b68692163fc9084e8ddd06dc947a1099"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_observability_incident_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:feb86cf6597b87bb10959c35d7950cfcc61f3e5331c4d3a9a473ba9b7f38f683"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s148_observability_postgres.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:eef984b4b6004def4d6a05fcfd680424b62c65eb88d14a56c17236f38e0aa7ef"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_signal_correlation.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0f354a46a143a5124a3b9cb209328e1bfe16e41ea207bf2c4a78b50d38aab861"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s148_slo_evaluation.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:bb454ae2816bf185af195e0f9c5975dbcf97c2ed0fa2c882c16aaee99008fdff"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_bounded_load_harness.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:b79f09292788445f261ef1d2e56656c41aad0ad16ea454beb48fda0eefa17501"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_evidence_admission.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:62ce589043258924fabc26cd720ebebdc05632bd1bfd5448c4b5c6ba51038ca7"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_fault_recovery.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:70954d2d64721e2d6b161d7082ec7e28cce9a4ec81792b9e1bfb1ac843c8c821"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_preproduction_acceptance_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:78da5e0e4171ddf09c05753b3ddb419705524d22ebf1b366f8d93d722674fcc9"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_preproduction_acceptance_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:8d9388725129f245f2130cf69b68529efdc8540460587a439a408fd8106012ff"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_release_bound_target_workload.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:7a20ce028bddffbe46a93b5f65416cdf201ec2fa4bf36bc69578edea07baee6f"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_rollback_rehearsal.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:e3ab40be8714ec21cf6b3a479819babd335bd44740aacefbf19b27c4e84e2949"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_security_privacy.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0682fc062141e2b927dfbf393e90f4c87a20f6c4452b435303365e7deea6f714"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_single_host_live_acceptance.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:e9f917b4bbcc3d80cc3364edd6f218c631349c585414205de97d6770a8a83b8a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_soak_stability.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c4e26f45e57516dadbd935efac00eb0c9d5e265dce80452ce0eb05a91a218221"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s149_under_load_fault_security_rollback.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:8c3465bc58ea8cca9b26370a5c248ef72e7d992bb90a21af797695bb42d517b4"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_s149_workload_profile.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:133d911825b698a6cd2165200097fe8263503684c38af325bcd33852d0c24c85"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_approval_change_governance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0bd685315610edc02208cf5a454f77ae376d3850786ec352fef0be28022d09e6"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_cutover_rollback_rehearsal.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:374a4ec6be194a402c6e0f1b28e73f8f0946c9684a675c9dfa88950c35f95603"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_evidence_freshness_admission.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:72b8f67682bc40e1b974271805ff49af8658f4cd348faeb8b66f5e34c2499728"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s150_immediate_preflight.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:7e9c630d6148b9c1020a42602d8d372b124bbe31bb3d02344727f4338c5f7d61"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s150_production_release_boundary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9c773ebe88c94b46dd212ef7d6b4852fadc2d96d843098ef94c8147de40f41c8"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_production_release_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:d0a1542972af9537c107633a6266bad83993282eda5014c54214eaebd30e4fd6"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_protected_acceptance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:534797ace6626b16efb5584b1661e6ea2b21ed8afff1cc7c0acecec5956deb74"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_release_decision.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:6521010f584228bd15b4e2eef1467c17187997fb86f4707655668ec9a6dabc52"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_release_evidence_manifest.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e0b056736fea48e86d9d9ecfa36c292188f606946bb6acac10c02eb9b8efa6c8"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-runtime",
+      "path": "tests/test_s150_risk_waiver_governance.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0a7fa4f82f5531f2e8fd950985a41011efd0ce293c7748cde4885a42c4883b45"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s34_feedback_disposition_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c54034fdfa3cfd8992c62e22e6065e979aac874b9c41021142d580b27a33e82a"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s35_remediation_observability_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3031f5d51a182fdefb52a6142b1da205835709a97ba009e81be1a60fea6a4a04"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s36_remediation_execution_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0c86242dbe0630e5af3dfd5fb95098ce34fedd74fc10503aa665a7b1a456331b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s37_remediation_runtime_integration_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ef1e0163b910c29bf4d11cf3079bfe6c8ea0d940b4cd3b547c3e7fbf965161a5"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_s38_remediation_operations_automation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:e6b917c4a17ada747738698b2265b31a20d73bb3ab61bfe606a2219016faa9aa"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_s39_repaired_response_handoff_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0d65ab6292e768dc162400420284e7c08fb86e1201db96eafa4594c4aa9cfb3a"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s40_ae_web_repaired_response_review_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:de4fdeaea6ccc15b04a4933857cb016c765350e5087cd6b523db0d5a82ad85bc"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s41_artifact_runtime_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:386230634ed1081f60b2543c6e11b7b9c7ffdd27a65fd16914261db44f13199e"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s42_ae_web_artifact_experience_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:342086587302bd1bc68aa8a07be328d905e312a95f4fb7a86e16adec98a998de"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s43_ae_artifact_export_transform_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:9e502e552f9ee416fd120e8a250e61c7133f9313e83bb7ee6aed3d1ac42ed223"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s44_ae_web_artifact_delivery_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:ea813456eedb44763f5ccf772c46408b98257b31043cd7d6f9caf5a551c0f1bf"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s45_ae_artifact_library_management_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:aaf4c1d1b098734d1c665576bb1de18e4a14a608d9dc0af940acc31e8d3e133f"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s46_ae_artifact_lifecycle_management_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:c98ac09f9dfb29f69e1d0bd54922f98a53fd7020ee88b729cd5c4f8ad66fa2a8"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s47_ae_artifact_retention_purge_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:7ceec455e3176befeee699d30a008786850cde5c0f627473bb7ac99e0d6e1c9b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s48_ae_artifact_retention_history_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:d61c75854a32a687d694d3b8510439462d075e5bb700ab79f46719638b3b9e29"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s49_ae_artifact_retention_scheduled_operations_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:22323164691f630b4b64f24070b1f89dd1804f58206f068759644a40385a0114"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s50_ae_artifact_retention_scheduler_runtime_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:36dc5c7bbab4649e728c586fc97dfc419307718412dee75b980c6aab625bce80"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s51_ae_artifact_retention_automation_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:49afc8295bdb017b49a5357e292d60c19f0d8c079f94b38d758e7266e3475e2a"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_s52_ae_scheduler_daemon_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:2c4a49fe59b634f18a6a1e7f8fac554e7890eac8387733d13f6e1ad60cc250c9"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s53_ag_scheduler_daemon_operations_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:394877ada53165b5fac3b0553fd5fd3bd7bb3458d42663bba10d3bc3f9139fa3"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s54_ae_scheduler_daemon_runtime_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:2425cd8f562e295f3fc00e4b53ee033b3badcbc9e76b5db89d7b32570dfba65f"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s55_ae_scheduler_daemon_process_lifecycle_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:feec6b63a2fd4715368fe403a11e2aca85296688d9974006d12128cc04c412a3"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s56_ae_scheduler_daemon_executable_runtime_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:46ca84b5dce3719debb4632a1d4d975f52566b86bd4a15df59111f7261255f8c"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s57_ae_scheduler_daemon_supervisor_operations_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:6ce449d3aa41a77c9432b36c804502301d6d0e5b2b8d520577a1a43120eb0177"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s58_ae_scheduler_daemon_supervised_process_activation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:c6f978067786dc6f79e0e3c0bc66f335493f1c5d8dc628c674488fb834da4b03"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s59_ae_supervised_process_operator_control_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:b88518b3ace9ee109c152dc5851e2056ce492f5a2f65732563a05e751de9e013"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s60_ae_operator_control_execution_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ee628096ac1418159dccf9b4b94596dcd0e848d8d79dc474966e20494881fbdd"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s61_ae_operator_control_execution_worker_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:2fcf10887d4914ca7e153e42591e3cff3ed7c7e04dcd81cb55a356d237592f6b"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ae-api",
+      "path": "tests/test_s62_ae_worker_result_persistence_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:133314e48c2fffce00ebc60d17af9ca85fccae3f931160e2aac0ce8a248502ea"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s63_operator_review_evidence_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7abc96d0833919aacaeab9a891c89ec0c54c2058f88f7178ca817c9a56f3ad7e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s64_operator_review_workbench_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:0dce2eaa10408f84a1c9e1c75245726b9677ec695c583d9dfa2a4f3295c0d0e6"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s65_operator_review_case_action_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7d1539f0d4878de940e9542f267af31a13bf93c6c625c2b24c0fafcc4c35e2cf"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s66_operator_review_case_workbench_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:6c05c1ed6283c75c219e6cad1841a688cd2354e0fa0b7c9a567e8ed7a3718555"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s67_operator_review_case_evidence_admission_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:a128172990ed37811a9dfe9bdcbfb3ca50a87a4cc84a35d0d12308cfd12d8e31"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s68_operator_review_case_decision_lifecycle_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:7e91835cd7a928e9c5e2f8c3f105dedd4ca0cf5c08ae5fdc7575c5b0a5242f64"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s69_operator_review_case_sla_escalation_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:0f57ec98c70e254148fc69072848830c2c1696ca707ba64d6429592736ab8953"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s70_operator_review_escalation_action_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:f21a532c1055c7d9059922a90001a01a3b7439a75f892bcb2c2055a9653f5115"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s71_operator_review_escalation_dispatch_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:8ecf5e2c758d5d66135ca2e3e20e7f36c5448db9340b77022dbe50cee96f1062"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s72_operator_review_escalation_dispatch_execution_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:532e3e37579b630a2dfb62cad5b1fb4ca66f2407b65619c8b13fbac5e1021dae"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s74_operator_review_escalation_dispatch_live_http_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:5f56e31d1c1097b0a61039bf5f98adced7d53e05f495f7c3765e50326b38ac0c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s75_operator_review_escalation_dispatch_daemon_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:c570ee91f5dfd1a4383cbf5d1295ed19714a98e1e4a79394686b987c280547b8"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s76_operator_review_escalation_dispatch_daemon_api_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:b3738dcbf661b4ccb5d2584fc8f7301aa89b5a664fd6d651960d8021bb16068d"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s77_operator_review_escalation_dispatch_daemon_operations_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:d75805ada9f22a97dde416b991c248a62d1433812f5d180357739a0f8c65a970"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s78_operator_review_escalation_dispatch_daemon_process_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:026b9263ee091a6a2f9f2445846c8d0314e7c6d699d54272ba07beb8fb175911"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s79_operator_review_escalation_dispatch_daemon_liveness_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:467440c78c2ed9c79d7c6e0251bd47186ddf4bc761a8afbfa226c792146d1d08"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "SHARED_PORT_OR_DAEMON",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s80_operator_review_escalation_dispatch_daemon_liveness_recovery_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:65c5ea1571c6209e6b2e6711565906b53ce4b040fcc13f7138b5f806b81ffdea"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s81_operator_review_escalation_dispatch_daemon_liveness_ack_state_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:d28533420bd9d9a8f80974a89091580b5cfaae7f92c06dfffb61c82079041d33"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s82_ag_dispatch_liveness_ack_expiry_reconciliation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:ccdb8d40f6cd6657f20cf53ac7acdb87c8dbd52fe4112e2202fdd119af50128a"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s83_ag_ack_expiry_automation_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:91ee6f50de8baba65c6fb1d2fd6ba6715fd3e8241e24e53ae9de0169b4c031fd"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s84_ag_recovery_notification_policy_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:edec6df158ff99d49e945c6b6c2ea9a4a4a8c010340508ba7533a48bcfe906ed"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s85_ag_recovery_notification_delivery_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:76dcf10f34fdc8de3aaea51f8d13a390710903b042b1c60d6b0b1ba8a8eb68bd"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s86_ag_recovery_notification_live_delivery_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:203199492a3b452e25f65fe091e67bc2ea87a76f9224607fa8ca4307343b134e"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s87_ag_audit_integrity_evidence_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:3e331565cc13f7d5dfbc0e42e00d3038abc40375f84ee1a9d2b2fef568487b99"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s88_ag_resilience_performance_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:4d5c5fb7ae71fd67b5904a7ac5f76c16f9958043427da7e5860769338a1f1203"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s89_ag_audit_retention_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:4ab7ba4dfbc9b4bba93268b8a86449277d31f2f3969f1662982dbdf84d59e3c2"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-ag",
+      "path": "tests/test_s90_ag_mvp_acceptance_cx_transition_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7d1fd2fb82df8358be5c44323f068ff7cd0635cf035bb734e95e6cad631ba083"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s91_cx_current_state_reaudit_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:04dc60d7ad50904af10ad7e49a1670dc72a944297912bba65bca936b0b6b3368"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s92_cx_private_content_ownership_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:1486080dabf9e636b5a3d20435935caccb84a9267c6e1af29894c3aacbab3888"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": "nex-cx",
+      "path": "tests/test_s93_cx_durable_ingestion_closure.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:7a30a8aed80da4a2f799545b7fd1fced24a96494b41f386b72bd01fc937b1b90"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s94_cx_vector_storage_freshness_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:4f3b620807c07f22b1c90a2560c73aed806feeb8661249e95e0de99097d76f5c"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s95_cx_permission_hybrid_retrieval_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:87a5be07134c42b6c8a4783cb7f598f7ca6e79acac1ad03f59d974a56e769b53"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s96_cx_document_intelligence_summary_similarity_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:10b8aaff53ace624773f3e5cdd415014908799b5d738f913e1c1c68f96333ee9"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s97_cx_grounded_generation_runtime_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:e52da2972d017dad8213e0b8acb911a13b07d8229440585fc44cb0910bad5fda"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s98_cx_worker_operations_resilience_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:cef18e472e51bd62bc6df4c0849bc7778342cba11f0d3e18589c3406e4ec1a2f"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_s99_cx_async_generation_recovery_closure.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:336285ec03cef4850651c2e0c61511a8225797f09a87d343a00c940d66821afe"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [],
+      "owner": null,
+      "path": "tests/test_service_token_rollout_observability_smoke.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:e4bddafd4a5df2ed633c33859ead7aa97b5b3a3b226243404d89436efc68483d"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_smoke_helpers.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:83484ab4fabda9d61e0629431b58519939e7b6b1435bfa9ddfd3377372cf0b3f"
+    },
+    {
+      "execution_class": "SERIAL_INTEGRATION",
+      "observed_risk_signals": [
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_tiered_quality_gate.py",
+      "rationale": "multiple_service_source_authorities",
+      "source_digest": "sha256:f46ab74e850d65afa14d1a1f54f933145b849e31bb5b5ebbe8e63106ca096586"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [],
+      "owner": "nex-runtime",
+      "path": "tests/test_traceable_mock_flow.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:30d3adb3058389418fdf4b55ed823764f41fb3ca97a83d922baa5a1a3e66f9b3"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REPORT_OR_SHARED_ARTIFACT"
+      ],
+      "owner": null,
+      "path": "tests/test_v1_0_manuals.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:faccf07ecb4a063e49d68169d61886e1baa721c6ecbb95d902d2d47923fee4ef"
+    },
+    {
+      "execution_class": "REPOSITORY_PROTECTED",
+      "observed_risk_signals": [
+        "DATABASE_REFERENCE",
+        "DATABASE_MUTATION",
+        "SHARED_PORT_OR_DAEMON"
+      ],
+      "owner": null,
+      "path": "tests/test_w70_cp_m1_e2e_fx_01a5_postgres_gate.py",
+      "rationale": "shared_mutation_or_protected_runtime_signal",
+      "source_digest": "sha256:ca1263c5240fe4656e4f685890777a9e9eb4c74550b32972cdde32a539bc3d60"
+    },
+    {
+      "execution_class": "OWNER_SERVICE",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": "nex-mo",
+      "path": "tests/test_w80_ca00m9ba_qwen38_answer_support_revision_holdout.py",
+      "rationale": "single_service_source_authority",
+      "source_digest": "sha256:88af8f63068b09cebaced2de43590cf72c9bfc81f5bbf7a0ba6d9a68204b0ec4"
+    },
+    {
+      "execution_class": "REPOSITORY_CONCURRENT",
+      "observed_risk_signals": [
+        "REMOTE_PROVIDER_OR_LIVE"
+      ],
+      "owner": null,
+      "path": "tests/test_w80_ca00m9ba_qwen38_answer_support_shadow_canary.py",
+      "rationale": "repository_local_no_protected_mutation_signal",
+      "source_digest": "sha256:b29924fc84f75707b92ae270f35f543ca2694407227e5a521da95d30e0861c4b"
+    }
+  ],
+  "schema_version": "nex.repository_test_ownership.v1"
+}

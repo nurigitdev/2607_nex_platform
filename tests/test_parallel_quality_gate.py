@@ -27,6 +27,35 @@ def _root(tmp_path: Path) -> Path:
         path = tmp_path / raw
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# test fixture\n", encoding="utf-8")
+    manifest_path = tmp_path / gate.REPOSITORY_MANIFEST_PATH
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": gate.REPOSITORY_MANIFEST_SCHEMA_VERSION,
+                "baseline_revision": "fixture",
+                "entries": [
+                    {
+                        "path": raw,
+                        "source_digest": gate.semantic_sha256_hash_ref(
+                            {"path": raw, "source": "# test fixture\n"}
+                        ),
+                        "execution_class": "REPOSITORY_CONCURRENT",
+                        "owner": None,
+                        "observed_risk_signals": [],
+                        "rationale": "test_fixture_repository_local",
+                    }
+                    for raw in (
+                        "tests/test_repository_policy.py",
+                        "tests/test_s100_example_closure.py",
+                        "tests/nested/test_nested_policy.py",
+                    )
+                ],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     return tmp_path
 
 
@@ -50,10 +79,10 @@ def test_inventory_assigns_every_checkpoint_test_exactly_once(tmp_path: Path) ->
         gate.SERIAL_INTEGRATION_LANE
     )
     assert assignments["tests/test_repository_policy.py"]["lane"] == (
-        gate.SERIAL_REPOSITORY_LANE
+        gate.REPOSITORY_CONCURRENT_LANE
     )
     assert assignments["tests/nested/test_nested_policy.py"]["lane"] == (
-        gate.SERIAL_REPOSITORY_LANE
+        gate.REPOSITORY_CONCURRENT_LANE
     )
     assert "tests/test_s100_example_closure.py" not in assignments
     assert evidence["source_multi_owned_count"] == 1
@@ -96,6 +125,24 @@ def test_repository_risk_inventory_is_diagnostic_and_source_backed(
         "REPORT = 'reports/quality/result.json'\n",
         encoding="utf-8",
     )
+    manifest_path = root / gate.REPOSITORY_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = next(
+        item
+        for item in manifest["entries"]
+        if item["path"] == "tests/test_repository_policy.py"
+    )
+    source = repository_test.read_text(encoding="utf-8")
+    entry["source_digest"] = gate.semantic_sha256_hash_ref(
+        {"path": entry["path"], "source": source}
+    )
+    entry["observed_risk_signals"] = [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT",
+    ]
+    manifest_path.write_text(json.dumps(manifest) + "\n", encoding="utf-8")
 
     evidence = gate.build_test_ownership_inventory(
         root=root,
@@ -123,9 +170,91 @@ def test_repository_risk_inventory_is_diagnostic_and_source_backed(
         for item in evidence["assignments"]
         if item["path"] == "tests/test_repository_policy.py"
     )
-    assert assignment["lane"] == gate.SERIAL_REPOSITORY_LANE
+    assert assignment["lane"] == gate.REPOSITORY_CONCURRENT_LANE
     assert evidence["repository_risk_counts"]["DATABASE_REFERENCE"] == 1
     assert evidence["repository_owner_hint_counts"] == {"nex-eos": 1}
+
+
+def test_repository_manifest_fails_closed_for_missing_stale_or_duplicate_entries(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    manifest_path = root / gate.REPOSITORY_MANIFEST_PATH
+    original = manifest_path.read_text(encoding="utf-8")
+    manifest = json.loads(original)
+    manifest["entries"] = manifest["entries"][1:]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest is missing"):
+        gate.build_test_ownership_inventory(
+            root=root,
+            tier="full",
+            revision="a" * 40,
+        )
+
+    manifest_path.write_text(original, encoding="utf-8")
+    repository_test = root / "tests/test_repository_policy.py"
+    repository_test.write_text("# changed test fixture\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="source digest is stale"):
+        gate.build_test_ownership_inventory(
+            root=root,
+            tier="full",
+            revision="a" * 40,
+        )
+
+    repository_test.write_text("# test fixture\n", encoding="utf-8")
+    manifest = json.loads(original)
+    manifest["entries"].append(dict(manifest["entries"][0]))
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="path is duplicated"):
+        gate.build_test_ownership_inventory(
+            root=root,
+            tier="full",
+            revision="a" * 40,
+        )
+
+
+def test_repository_manifest_resolves_owner_and_protected_execution_classes(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    manifest_path = root / gate.REPOSITORY_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = {entry["path"]: entry for entry in manifest["entries"]}
+    entries["tests/test_repository_policy.py"].update(
+        {
+            "execution_class": "OWNER_SERVICE",
+            "owner": "nex-eos",
+            "rationale": "fixture_eos_owner",
+        }
+    )
+    entries["tests/nested/test_nested_policy.py"].update(
+        {
+            "execution_class": "REPOSITORY_PROTECTED",
+            "owner": None,
+            "rationale": "fixture_protected",
+        }
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    evidence = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="b" * 40,
+    )
+    assignments = {item["path"]: item for item in evidence["assignments"]}
+
+    assert assignments["tests/test_repository_policy.py"] == {
+        "path": "tests/test_repository_policy.py",
+        "lane": "nex-eos",
+        "reason": "MANIFEST_OWNER_SERVICE",
+        "candidate_owners": (),
+        "execution_class": "OWNER_SERVICE",
+        "resolved_owner": "nex-eos",
+    }
+    assert assignments["tests/nested/test_nested_policy.py"]["lane"] == (
+        gate.REPOSITORY_PROTECTED_LANE
+    )
+    assert evidence["lane_counts"]["nex-eos"] == 2
 
 
 def test_inventory_write_and_output_validation(tmp_path: Path) -> None:
@@ -570,7 +699,7 @@ def test_parallel_checkpoint_executes_owner_then_serial_and_closure(
     assert len(evidence["owner_lanes"]["lanes"]) == 3
     assert [item["lane"] for item in evidence["serial_lanes"]] == [
         gate.SERIAL_INTEGRATION_LANE,
-        gate.SERIAL_REPOSITORY_LANE,
+        gate.REPOSITORY_CONCURRENT_LANE,
     ]
     assert len(evidence["closure_commands"]) == 6
     assert evidence["combined_coverage"].endswith("closure/coverage.json")
