@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00P Project Application Authority-Derived Defaults, Evidence, and Rejection Closure v1.0
 
-**Status:** APPROVED FOR IMPLEMENTATION
+**Status:** CLOSED
 
 **Predecessor:** W80-CA00O.8
 
@@ -177,3 +177,38 @@ passes without lowering coverage, protected PostgreSQL and Playwright evidence
 passes, and the exact-head Repository Full Gate records no authority-owned
 browser field, cross-Tenant leak, mutable submitted attachment, missing
 rejection receipt, or test-only Project outcome shortcut.
+
+## 7. As-Built Closure
+
+W80-CA00P.1 through W80-CA00P.6 are implemented and closed. The installed
+product path derives owner, company, and default NVT authority on the server;
+uses an ACTIVE same-Tenant user and organization directory for PM/member
+selection; binds overview and immutable private attachment metadata into the
+application revision; exposes the exact revision to committee reviewers; and
+projects the terminal rejection timestamp and mandatory reason to the original
+requester.
+
+The protected installed journey passed with actual OA, AE, WC, and EOS
+PostgreSQL state, RustFS, OpenBao, Qwen3.8-Flash-Next generation, and
+authenticated Playwright. It created ACTIVE Project `T097D260001`, retained
+request code `T097R260001`, synchronized four Project grants and one Project
+Agent, and separately proved rejected request `T097R260002` with timestamp and
+reason. Replay, restart, cross-Tenant denial, attachment integrity, and zero
+residue all passed. The journey produced 23 screenshots under
+`reports/mybee/w80-ca00m10-tenant-to-journal/`.
+
+Product runtime acceptance and the nine-image OCI release set were recorded at
+revision `b8a6a4af42df14a1cb8d8253c8376dee9cea08a2`. Subsequent commits changed
+only tests, quality inventory, and the MyBee platform contract lock. The final
+Repository Full Gate therefore ran at revision
+`785a073d7bc8cbbc1446cb88f8f84a3cd7f8c9f3` with run ID
+`w80-ca00p6-20261206-r4` and passed 1,931 test files. Coverage was statement
+`96.01%` and branch `94.75%`; product coverage was `98.09%` / `96.44%` and
+harness coverage was `93.53%` / `91.43%`. Contract validation passed 282
+schemas, 322 examples, 260 negative examples, and 10 OpenAPI documents. AE Web
+passed 434 Node tests, 231 React tests, typecheck, production cutover, and Full
+Web Acceptance with six journeys, 71 checks, and 16 screenshots.
+
+No Project workflow, queue, or database migration was added by this amendment.
+The authoritative As-Built record is
+`docs/slices/mybee_phase1_w80_ca00p6_protected_acceptance_and_asbuilt_closure.md`.
