@@ -6,11 +6,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from nex_eos import (
+    EOS_LEGAL_ENTITY_TABLE,
     EOS_METADATA,
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_APP_REVISION_TABLE,
@@ -37,7 +39,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
 from run_migrations import run_service_migrations
 from sqlalchemy import create_engine, delete, make_url, select, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -247,6 +249,13 @@ def test_application_code_revision_submission_and_exact_replay(runtime) -> None:
     )
     assert submitted["state"] == "SUBMITTED"
     assert submitted["version"] == 3
+    with pytest.raises(EosProjectApplicationError, match="DRAFT"):
+        applications.submit(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+            expected_version=3,
+            actor_subject_id=APPLICANT,
+        )
     assert (
         applications.submit(
             tenant_id=TENANT,
@@ -274,6 +283,32 @@ def test_application_code_revision_submission_and_exact_replay(runtime) -> None:
             .all()
         )
     assert revisions == [1, 2]
+
+
+def test_repository_rejects_missing_and_stale_submission_targets(runtime) -> None:
+    _engine, _factory, _projects, applications, _authorization, _service = runtime
+    created = applications.create_draft(_draft())
+
+    with pytest.raises(EosProjectApplicationError, match="version"):
+        applications.submit(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+            expected_version=2,
+            actor_subject_id=APPLICANT,
+        )
+    with pytest.raises(EosProjectApplicationError, match="not found"):
+        applications.revise_draft(
+            _draft(str(uuid.uuid4())),
+            expected_version=1,
+            actor_subject_id=APPLICANT,
+        )
+    with pytest.raises(EosProjectApplicationError, match="not found"):
+        applications.submit(
+            tenant_id=TENANT,
+            project_request_code="VO00R269999",
+            expected_version=1,
+            actor_subject_id=APPLICANT,
+        )
 
 
 def test_overview_and_attachment_manifest_are_immutable_revision_semantics(
@@ -658,6 +693,31 @@ def test_application_validation_hierarchy_and_corruption_guards(runtime) -> None
     assert child["payload"]["start_date"] == "2026-01-01"
     assert child["payload"]["company_id"] == COMPANY_ID
 
+    with pytest.raises(EosProjectApplicationError) as absent_nvt:
+        applications.create_draft(
+            replace(_draft(str(uuid.uuid4())), nvt_project_id=str(uuid.uuid4()))
+        )
+    assert absent_nvt.value.error_code == "EOS_NVT_PROJECT_NOT_FOUND"
+    with pytest.raises(EosProjectApplicationError) as absent_company:
+        applications.create_draft(
+            replace(_draft(str(uuid.uuid4())), company_id=str(uuid.uuid4()))
+        )
+    assert absent_company.value.error_code == "EOS_PROJECT_COMPANY_NOT_FOUND"
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_LEGAL_ENTITY_TABLE)
+            .where(EOS_LEGAL_ENTITY_TABLE.c.company_id == COMPANY_ID)
+            .values(status="INACTIVE")
+        )
+    with pytest.raises(EosProjectApplicationError, match="company must be ACTIVE"):
+        applications.create_draft(_draft(str(uuid.uuid4())))
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_LEGAL_ENTITY_TABLE)
+            .where(EOS_LEGAL_ENTITY_TABLE.c.company_id == COMPANY_ID)
+            .values(status="ACTIVE")
+        )
+
     with factory.begin() as session:
         session.execute(
             update(EOS_NVT_PROJECT_TABLE)
@@ -796,6 +856,154 @@ def test_authority_defaults_fail_closed_without_primary_membership(runtime) -> N
         tenant_id=TENANT,
         project_request_code="VO00R260001",
     ) is None
+
+
+def test_authority_defaults_reject_broken_company_and_default_nvt(runtime) -> None:
+    _engine, factory, _projects, applications, _authorization, service = runtime
+    directory = service.list_directory_contexts(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+    )
+    assert directory["items"] == [
+        {
+            "subject_id": APPLICANT,
+            "department_code": "FIN",
+            "department_name": "Finance Team",
+        }
+    ]
+
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == TEAM_UNIT_ID)
+            .values(parent_org_unit_id=None)
+        )
+    with pytest.raises(EosProjectApplicationError, match="COMPANY ancestor"):
+        applications.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == TEAM_UNIT_ID)
+            .values(parent_org_unit_id=COMPANY_UNIT_ID)
+        )
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == COMPANY_UNIT_ID)
+            .values(org_unit_code="UNMAPPED")
+        )
+    with pytest.raises(EosProjectApplicationError, match="Legal Entity"):
+        applications.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == COMPANY_UNIT_ID)
+            .values(org_unit_code=TENANT)
+        )
+    defaults = applications.resolve_application_defaults(
+        tenant_id=TENANT,
+        applicant_subject_id=APPLICANT,
+    )
+    with factory.begin() as session:
+        session.execute(
+            update(EOS_NVT_PROJECT_TABLE)
+            .where(EOS_NVT_PROJECT_TABLE.c.nvt_project_id == defaults["nvt_project_id"])
+            .values(status="INACTIVE")
+        )
+    with pytest.raises(EosProjectApplicationError, match="default NVT"):
+        applications.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+
+
+def test_authority_defaults_reject_missing_organization_unit(runtime) -> None:
+    _engine, factory, _projects, applications, _authorization, _service = runtime
+    with factory.begin() as session:
+        session.execute(
+            delete(EOS_ORG_UNIT_TABLE).where(
+                EOS_ORG_UNIT_TABLE.c.org_unit_id == TEAM_UNIT_ID
+            )
+        )
+    with pytest.raises(EosProjectApplicationError, match="COMPANY ancestor"):
+        applications.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+
+
+def test_authority_default_repository_maps_database_failures() -> None:
+    unavailable_factory = MagicMock()
+    unavailable_factory.side_effect = SQLAlchemyError("offline")
+    unavailable_factory.begin.side_effect = SQLAlchemyError("offline")
+    repository = SqlAlchemyEosProjectApplicationRepository(unavailable_factory)
+
+    with pytest.raises(EosProjectApplicationError, match="persistence"):
+        repository.list_active_directory_contexts(tenant_id=TENANT)
+    with pytest.raises(EosProjectApplicationError, match="persistence"):
+        repository.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+
+    conflict_factory = MagicMock()
+    conflict_factory.begin.side_effect = IntegrityError(
+        "insert", {}, RuntimeError("conflict")
+    )
+    conflict_repository = SqlAlchemyEosProjectApplicationRepository(conflict_factory)
+    with pytest.raises(EosProjectApplicationError, match="conflicts"):
+        conflict_repository.resolve_application_defaults(
+            tenant_id=TENANT,
+            applicant_subject_id=APPLICANT,
+        )
+
+
+def test_default_nvt_fallback_dialect_inserts_once(monkeypatch) -> None:
+    session = MagicMock()
+    session.get_bind.return_value.dialect.name = "other"
+    missing = MagicMock()
+    missing.scalar_one_or_none.return_value = None
+    found = MagicMock()
+    found.mappings.return_value.one_or_none.return_value = {
+        "nvt_project_id": NVT_ID,
+        "status": "ACTIVE",
+    }
+    session.execute.side_effect = [missing, MagicMock(), found]
+
+    assert (
+        SqlAlchemyEosProjectApplicationRepository._resolve_default_nvt_project(
+            session,
+            tenant_id=TENANT,
+        )
+        == NVT_ID
+    )
+    assert session.execute.call_count == 3
+
+    monkeypatch.setattr(
+        SqlAlchemyEosProjectApplicationRepository,
+        "_allocate_locked_fallback",
+        lambda *_args, **_kwargs: "VO00D260001",
+    )
+    counter_session = MagicMock()
+    counter_session.get_bind.return_value.dialect.name = "other"
+    assert (
+        SqlAlchemyEosProjectApplicationRepository._allocate_code_in_session(
+            counter_session,
+            tenant_id=TENANT,
+            tenant_code=TENANT,
+            code_kind="REGISTRATION",
+            purpose_type="D",
+            code_year=26,
+            now=datetime.now(UTC),
+        )
+        == "VO00D260001"
+    )
 
 
 def test_submit_rechecks_all_project_parties_with_oa(runtime) -> None:
@@ -1057,6 +1265,45 @@ def test_internal_application_api_signed_trust_and_validation(runtime) -> None:
             }
         ],
     }
+    directory = client.get(
+        "/internal/v2/project-application-references/directory-contexts",
+        headers=headers,
+    )
+    assert directory.status_code == 200
+    assert directory.json()["items"][0]["subject_id"] == APPLICANT
+
+    for invalid_members in ("invalid", ["invalid"]):
+        invalid = client.post(
+            "/internal/v2/project-applications",
+            headers=headers,
+            json={
+                **payload,
+                "application_id": str(uuid.uuid4()),
+                "initial_members": invalid_members,
+            },
+        )
+        assert invalid.status_code == 422
+    invalid_date = client.post(
+        "/internal/v2/project-applications",
+        headers=headers,
+        json={
+            **payload,
+            "application_id": str(uuid.uuid4()),
+            "start_date": "2026-99-99",
+        },
+    )
+    assert invalid_date.status_code == 422
+    assert (
+        client.post(
+            f"/internal/v2/project-applications/{code}:request-approval",
+            headers={
+                "X-NeX-Tenant-Id": TENANT,
+                "X-NeX-Subject-Id": APPLICANT,
+            },
+            json={"expected_version": 1},
+        ).status_code
+        == 401
+    )
     assert (
         client.get(
             "/internal/v2/project-applications",

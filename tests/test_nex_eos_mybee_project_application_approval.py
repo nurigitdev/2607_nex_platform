@@ -1395,6 +1395,227 @@ def test_wc_unavailability_is_retryable_without_losing_approval(runtime) -> None
     assert _request(service, application)["created"] is False
 
 
+def test_approval_authority_and_policy_absence_fail_closed(
+    runtime, monkeypatch
+) -> None:
+    sessions, application, auth, _wc, service = runtime
+
+    def denied_authorization(**_kwargs):
+        raise AuthorizationSubjectDenied("inactive")
+
+    monkeypatch.setattr(auth, "effective_authorization", denied_authorization)
+    with pytest.raises(EosProjectApplicationApprovalError, match="OA denied"):
+        _request(service, application)
+
+    monkeypatch.undo()
+    with sessions.begin() as session:
+        session.execute(delete(EOS_APPROVAL_POLICY_STAGE_TABLE))
+        session.execute(delete(EOS_APPROVAL_POLICY_TABLE))
+    with pytest.raises(EosProjectApplicationApprovalError, match="No active"):
+        _request(service, application)
+
+
+def test_approval_review_and_replay_missing_state_fail_closed(runtime) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    with pytest.raises(EosProjectApplicationApprovalError, match="not found"):
+        service.get_review_display(
+            tenant_id=TENANT,
+            project_request_code="VO00R269999",
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="not found"):
+        service._load_current_state(
+            {
+                "tenant_id": TENANT,
+                "application_id": str(uuid.uuid4()),
+            }
+        )
+
+    service._session_factory = MagicMock(side_effect=SQLAlchemyError("offline"))
+    with pytest.raises(EosProjectApplicationApprovalError, match="review"):
+        service.get_review_display(
+            tenant_id=TENANT,
+            project_request_code=application["project_request_code"],
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="persistence"):
+        service._load_replay({"tenant_id": TENANT})
+
+
+@pytest.mark.parametrize("failure", ("integrity", "database"))
+def test_approval_request_maps_transaction_failures(runtime, failure: str) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    factory = MagicMock()
+    factory.begin.side_effect = (
+        IntegrityError("insert", {}, RuntimeError("conflict"))
+        if failure == "integrity"
+        else SQLAlchemyError("offline")
+    )
+    service._session_factory = factory
+
+    expected = "concurrently" if failure == "integrity" else "persistence"
+    with pytest.raises(EosProjectApplicationApprovalError, match=expected):
+        _request(service, application)
+
+
+@pytest.mark.parametrize("failure", ("integrity", "database"))
+def test_approval_delivery_maps_transaction_failures(runtime, failure: str) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    delivery = _delivery(
+        item,
+        principal=TEAM_LEAD,
+        decision="APPROVE",
+        suffix="42",
+    )
+
+    factory = MagicMock()
+    read_context = MagicMock()
+    read_session = MagicMock()
+    read_context.__enter__.return_value = read_session
+    factory.return_value = read_context
+    read_session.execute.return_value.mappings.return_value = []
+    factory.begin.side_effect = (
+        IntegrityError("insert", {}, RuntimeError("conflict"))
+        if failure == "integrity"
+        else SQLAlchemyError("offline")
+    )
+    service._session_factory = factory
+
+    expected = "concurrently" if failure == "integrity" else "persistence"
+    with pytest.raises(EosProjectApplicationApprovalError, match=expected):
+        service.ingest_wc_delivery(delivery)
+
+
+def test_approval_identity_helpers_reject_ambiguous_or_malformed_values() -> None:
+    admitted = {
+        "tenant_id": TENANT,
+        "wc_work_item_id": str(uuid.uuid4()),
+        "wc_decision_id": str(uuid.uuid4()),
+        "wc_event_id": str(uuid.uuid4()),
+    }
+    session = MagicMock()
+    session.execute.return_value.mappings.return_value = [{}, {}]
+    with pytest.raises(EosProjectApplicationApprovalError, match="conflicting"):
+        project_application_approvals._load_decision_by_identity(session, admitted)
+    with pytest.raises(EosProjectApplicationApprovalError, match="must be an object"):
+        project_application_approvals._mapping("decision", "invalid")
+
+    stale_session = MagicMock()
+    stale_session.execute.return_value.rowcount = 0
+    approval = {
+        "tenant_id": TENANT,
+        "application_id": APPLICATION_ID,
+        "version": 1,
+    }
+    application = {
+        "tenant_id": TENANT,
+        "application_id": APPLICATION_ID,
+        "version": 2,
+    }
+    with pytest.raises(EosProjectApplicationApprovalError, match="committee decision"):
+        project_application_approvals._update_approval_terminal(
+            stale_session,
+            approval,
+            state="REJECTED",
+            decided_at=NOW,
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="application decision"):
+        project_application_approvals._update_application_terminal(
+            stale_session,
+            application,
+            state="REJECTED",
+            decided_at=NOW,
+        )
+
+
+def test_approval_delivery_rejects_missing_state_and_next_stage(runtime) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    with sessions.begin() as session:
+        session.execute(
+            delete(EOS_PROJECT_APP_APPROVAL_TABLE).where(
+                EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id == APPLICATION_ID
+            )
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="not found"):
+        service.ingest_wc_delivery(
+            _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="43")
+        )
+
+
+def test_approval_delivery_rejects_absent_next_policy_stage(runtime) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    with sessions.begin() as session:
+        session.execute(
+            delete(EOS_APPROVAL_POLICY_STAGE_TABLE).where(
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id == POLICY_ID,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 2,
+            )
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="next stage"):
+        service.ingest_wc_delivery(
+            _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="44")
+        )
+
+
+@pytest.mark.parametrize("changed", (False, True))
+def test_approval_delivery_handles_race_discovered_replay(
+    runtime, monkeypatch, changed: bool
+) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    delivery = _delivery(
+        item,
+        principal=TEAM_LEAD,
+        decision="APPROVE",
+        suffix="45",
+    )
+    admitted = project_application_approvals._admit_delivery(delivery)
+    replay = {
+        "decision_hash": (
+            "sha256:" + "0" * 64 if changed else admitted["decision_hash"]
+        )
+    }
+    answers = iter((None, replay))
+    monkeypatch.setattr(
+        project_application_approvals,
+        "_load_decision_by_identity",
+        lambda *_args, **_kwargs: next(answers),
+    )
+
+    if changed:
+        with pytest.raises(EosProjectApplicationApprovalError, match="immutable"):
+            service.ingest_wc_delivery(delivery)
+    else:
+        receipt = service.ingest_wc_delivery(delivery)
+        assert receipt["created"] is False
+
+
+def test_approval_replay_requires_application_and_approval(runtime, monkeypatch) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    delivery = _delivery(
+        item,
+        principal=TEAM_LEAD,
+        decision="APPROVE",
+        suffix="46",
+    )
+    admitted = project_application_approvals._admit_delivery(delivery)
+    monkeypatch.setattr(
+        project_application_approvals,
+        "_load_decision_by_identity",
+        lambda *_args, **_kwargs: {"decision_hash": admitted["decision_hash"]},
+    )
+    with sessions.begin() as session:
+        session.execute(
+            delete(EOS_PROJECT_APP_APPROVAL_TABLE).where(
+                EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id == APPLICATION_ID
+            )
+        )
+    with pytest.raises(EosProjectApplicationApprovalError, match="not found"):
+        service._load_replay(admitted)
+
+
 def test_installed_runtime_retires_direct_project_creation(runtime) -> None:
     sessions, _application, auth, _wc, _service = runtime
     governed = EosGovernedProjectService(
