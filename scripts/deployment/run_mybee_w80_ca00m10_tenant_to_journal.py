@@ -41,7 +41,9 @@ from nex_eos import (
     ApprovalPolicyStageInput,
     BusinessNumberProfileInput,
     EosBusinessNumberService,
+    OrgUnitInput,
     SqlAlchemyEosApprovalPolicyRepository,
+    SqlAlchemyEosOrganizationRepository,
 )
 from nex_oa.memberships import SqlAlchemyOaTenantMembershipRegistry
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
@@ -995,6 +997,15 @@ def _seed_business_master(
                 business_approval_position_types=("TEAM_LEAD", "CEO"),
             )
         )
+        company = baseline["company"]
+        organization_authority = _bind_single_company_organization_authority(
+            SqlAlchemyEosOrganizationRepository(
+                sessionmaker(engine, expire_on_commit=False)
+            ),
+            tenant_id=str(baseline["tenant"]["tenant_id"]),
+            company=company,
+            effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        )
         policies = SqlAlchemyEosApprovalPolicyRepository(
             sessionmaker(engine, expire_on_commit=False)
         )
@@ -1039,7 +1050,6 @@ def _seed_business_master(
                 ),
             )
         )
-        company = baseline["company"]
         profile = EosBusinessNumberService(
             sessionmaker(engine, expire_on_commit=False)
         ).register_profile(
@@ -1051,9 +1061,84 @@ def _seed_business_master(
                 business_timezone=str(company.get("business_timezone") or "Asia/Seoul"),
             )
         )
-        return {**seeded, "business_number_profile": profile}
+        return {
+            **seeded,
+            "business_number_profile": profile,
+            "organization_company_authority": organization_authority,
+        }
     finally:
         engine.dispose()
+
+
+def _bind_single_company_organization_authority(
+    repository: Any,
+    *,
+    tenant_id: str,
+    company: Mapping[str, Any],
+    effective_from: datetime,
+) -> dict[str, Any]:
+    company_code = str(company["company_code"])
+    snapshot = repository.organization_snapshot(tenant_id=tenant_id)
+    active_units = [
+        dict(value)
+        for value in snapshot["org_units"]
+        if value.get("status") == "ACTIVE"
+    ]
+    company_units = [
+        value for value in active_units if value.get("org_unit_type") == "COMPANY"
+    ]
+    matching_company_units = [
+        value
+        for value in company_units
+        if value.get("org_unit_code") == company_code
+    ]
+    if len(company_units) > 1 or (
+        company_units and not matching_company_units
+    ):
+        raise TenantToJournalJourneyError(
+            "Installed organization company authority is ambiguous"
+        )
+    created = not matching_company_units
+    if created:
+        company_unit = repository.create_org_unit(
+            OrgUnitInput(
+                tenant_id=tenant_id,
+                org_unit_id=str(
+                    uuid5(
+                        NAMESPACE_URL,
+                        f"{tenant_id}:company-org-unit:{company_code}",
+                    )
+                ),
+                org_unit_code=company_code,
+                name=str(company["name"]),
+                org_unit_type="COMPANY",
+                effective_from=effective_from,
+            )
+        )
+    else:
+        company_unit = matching_company_units[0]
+
+    company_unit_id = str(company_unit["org_unit_id"])
+    linked: list[str] = []
+    for unit in active_units:
+        if unit.get("org_unit_type") == "COMPANY":
+            continue
+        if unit.get("parent_org_unit_id") is not None:
+            continue
+        updated = repository.revise_org_unit(
+            tenant_id=tenant_id,
+            org_unit_id=str(unit["org_unit_id"]),
+            expected_version=int(unit["version"]),
+            parent_org_unit_id=company_unit_id,
+        )
+        linked.append(str(updated["org_unit_id"]))
+    return {
+        "company_org_unit_id": company_unit_id,
+        "company_org_unit_code": company_code,
+        "created": created,
+        "linked_root_unit_count": len(linked),
+        "linked_root_unit_ids": sorted(linked),
+    }
 
 
 def _bind_approver_position_authority(

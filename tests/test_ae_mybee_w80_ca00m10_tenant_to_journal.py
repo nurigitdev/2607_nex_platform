@@ -183,6 +183,132 @@ def test_business_number_profile_uses_installed_company_identity() -> None:
     assert 'tenant_code=str(baseline["tenant"]["tenant_id"])' in source
     assert 'entity_code=str(company["company_code"])' in source
     assert 'company.get("business_timezone") or "Asia/Seoul"' in source
+    assert "_bind_single_company_organization_authority" in source
+
+
+class _OrganizationRepository:
+    def __init__(self, units):
+        self.units = {value["org_unit_id"]: dict(value) for value in units}
+        self.create_count = 0
+        self.revise_count = 0
+
+    def organization_snapshot(self, *, tenant_id):
+        return {
+            "tenant_id": tenant_id,
+            "org_units": list(self.units.values()),
+        }
+
+    def create_org_unit(self, value):
+        self.create_count += 1
+        record = {
+            "tenant_id": value.tenant_id,
+            "org_unit_id": value.org_unit_id,
+            "org_unit_code": value.org_unit_code,
+            "name": value.name,
+            "org_unit_type": value.org_unit_type,
+            "parent_org_unit_id": value.parent_org_unit_id,
+            "status": value.status,
+            "version": value.version,
+        }
+        self.units[value.org_unit_id] = record
+        return dict(record)
+
+    def revise_org_unit(
+        self,
+        *,
+        tenant_id,
+        org_unit_id,
+        expected_version,
+        parent_org_unit_id,
+    ):
+        self.revise_count += 1
+        record = self.units[org_unit_id]
+        assert record["tenant_id"] == tenant_id
+        assert record["version"] == expected_version
+        record["parent_org_unit_id"] = parent_org_unit_id
+        record["version"] += 1
+        return dict(record)
+
+
+def test_single_company_organization_authority_binds_root_units_and_replays() -> None:
+    repository = _OrganizationRepository(
+        (
+            {
+                "tenant_id": "T903",
+                "org_unit_id": "11111111-1111-4111-8111-111111111111",
+                "org_unit_code": "BUSINESS",
+                "name": "Business",
+                "org_unit_type": "TEAM",
+                "parent_org_unit_id": None,
+                "status": "ACTIVE",
+                "version": 1,
+            },
+            {
+                "tenant_id": "T903",
+                "org_unit_id": "22222222-2222-4222-8222-222222222222",
+                "org_unit_code": "FINANCE",
+                "name": "Finance",
+                "org_unit_type": "TEAM",
+                "parent_org_unit_id": None,
+                "status": "ACTIVE",
+                "version": 1,
+            },
+        )
+    )
+    args = {
+        "tenant_id": "T903",
+        "company": {"company_code": "C001", "name": "Company"},
+        "effective_from": acceptance.datetime(2026, 1, 1, tzinfo=acceptance.UTC),
+    }
+
+    first = acceptance._bind_single_company_organization_authority(
+        repository, **args
+    )
+    replay = acceptance._bind_single_company_organization_authority(
+        repository, **args
+    )
+
+    assert first["created"] is True
+    assert first["linked_root_unit_count"] == 2
+    assert replay["created"] is False
+    assert replay["linked_root_unit_count"] == 0
+    assert repository.create_count == 1
+    assert repository.revise_count == 2
+    assert all(
+        value["parent_org_unit_id"] == first["company_org_unit_id"]
+        for value in repository.units.values()
+        if value["org_unit_type"] == "TEAM"
+    )
+
+
+def test_single_company_organization_authority_rejects_conflicting_company() -> None:
+    repository = _OrganizationRepository(
+        (
+            {
+                "tenant_id": "T903",
+                "org_unit_id": "33333333-3333-4333-8333-333333333333",
+                "org_unit_code": "OTHER",
+                "name": "Other Company",
+                "org_unit_type": "COMPANY",
+                "parent_org_unit_id": None,
+                "status": "ACTIVE",
+                "version": 1,
+            },
+        )
+    )
+
+    with pytest.raises(
+        acceptance.TenantToJournalJourneyError,
+        match="organization company authority is ambiguous",
+    ):
+        acceptance._bind_single_company_organization_authority(
+            repository,
+            tenant_id="T903",
+            company={"company_code": "C001", "name": "Company"},
+            effective_from=acceptance.datetime(
+                2026, 1, 1, tzinfo=acceptance.UTC
+            ),
+        )
 
 
 def test_approved_project_business_readiness_uses_signed_product_api_and_replay(

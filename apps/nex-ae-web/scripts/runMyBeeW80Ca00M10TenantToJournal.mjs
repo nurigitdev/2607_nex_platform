@@ -139,6 +139,22 @@ function commandErrorCode(body) {
   return code.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96) || "unknown";
 }
 
+async function saveProjectDraft(page) {
+  const responsePromise = page.waitForResponse(response => {
+    const path = new URL(response.url()).pathname;
+    return response.request().method() === "POST" &&
+      path.endsWith("/api/v1/project-applications");
+  }, { timeout: 30_000 });
+  await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+  const response = await responsePromise;
+  if (!response.ok()) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(
+      `ProjectDraftCreateFailure:${response.status()}:${commandErrorCode(body)}`
+    );
+  }
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -724,7 +740,7 @@ async function projectPhase(browser) {
       await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
       await page.getByLabel("사용자").last().selectOption(member.subject_id);
     }
-    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    await saveProjectDraft(page);
     const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
     await row.waitFor();
     projectRequestCode = (await row.locator("td").first().innerText()).trim();
@@ -780,7 +796,7 @@ async function projectPhase(browser) {
     await page.getByLabel("시작일").fill("2026/12/01");
     await page.getByLabel("종료일").fill("2027/11/30");
     await page.getByLabel("Project 개요").fill("위원회 반려 receipt 검증용 신청입니다.");
-    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    await saveProjectDraft(page);
     const rejectedRow = page.locator("tbody tr").filter({ hasText: rejectedProjectName }).first();
     await rejectedRow.waitFor();
     rejectedProjectRequestCode = (await rejectedRow.locator("td").first().innerText()).trim();

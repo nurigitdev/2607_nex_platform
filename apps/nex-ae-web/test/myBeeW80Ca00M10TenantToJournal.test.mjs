@@ -213,5 +213,6 @@ test("Project approval diagnostics remain identity and route bounded", async () 
   assert.match(source, /approvedFetchFailures \+= 1/);
   assert.match(source, /draftActionDeadline = Date\.now\(\) \+ 30_000/);
   assert.match(source, /while \(Date\.now\(\) < draftActionDeadline && await createButton\.isDisabled\(\)\)/);
+  assert.match(source, /ProjectDraftCreateFailure:/);
   assert.doesNotMatch(source, /networkFailures\.push\([^)]*postData/s);
 });
