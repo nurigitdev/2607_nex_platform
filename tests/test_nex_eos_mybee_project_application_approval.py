@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 from nex_eos import (
     EOS_APPROVAL_POLICY_STAGE_TABLE,
     EOS_APPROVAL_POLICY_TABLE,
@@ -43,9 +44,10 @@ from nex_eos import (
     build_eos_database_runtime,
     create_eos_app,
     is_project_application_approval_delivery,
+    project_application_approvals,
+    project_applications,
 )
 from nex_eos.authorization import AuthorizationSubjectDenied
-from nex_eos import project_application_approvals, project_applications
 from nex_eos.project_application_approvals import _project_parties
 from nex_eos.project_applications import _project_handoff_readiness
 from nex_runtime import issue_mock_service_token, psycopg_database_url
@@ -172,6 +174,7 @@ def runtime():
             nvt_project_id=NVT_ID,
             company_id=COMPANY_ID,
             currency="KRW",
+            overview="Project committee review overview",
         ),
         issued_at=NOW,
     )
@@ -590,6 +593,14 @@ def test_project_party_final_authorization_is_typed_and_fail_closed(
 
 def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> None:
     sessions, application, _auth, _wc, service = runtime
+    with pytest.raises(
+        EosProjectApplicationApprovalError,
+        match="approval was not found",
+    ):
+        service.get_review_display(
+            tenant_id=TENANT,
+            project_request_code=application["project_request_code"],
+        )
     requested = _request(service, application)
     assert requested["approval_state"] == "PENDING"
     assert requested["active_stage_order"] == 1
@@ -608,6 +619,47 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
     assert is_project_application_approval_delivery(
         _delivery(first_item, principal=TEAM_LEAD, decision="APPROVE", suffix="1")
     )
+    display = service.get_review_display(
+        tenant_id=TENANT,
+        project_request_code=application["project_request_code"],
+    )
+    schema = json.loads(
+        Path(
+            "contracts/schemas/service/nex_eos/"
+            "project_application_review_display.v1.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+    Draft202012Validator(schema).validate(display)
+    assert display == {
+        "schema_version": "eos_project_application_review_display.v1",
+        "tenant_id": TENANT,
+        "project_request_code": application["project_request_code"],
+        "application_revision": 1,
+        "application_request_hash": application["request_hash"],
+        "application_state": "SUBMITTED",
+        "approval_state": "PENDING",
+        "active_stage_order": 1,
+        "stage_count": 2,
+        "name": "Project Committee Runtime",
+        "overview": "Project committee review overview",
+        "purpose_type": "D",
+        "requester_subject_id": APPLICANT,
+        "project_owner_subject_id": PROJECT_OWNER,
+        "project_manager_subject_id": PROJECT_MANAGER,
+        "company_id": COMPANY_ID,
+        "nvt_project_id": NVT_ID,
+        "start_date": None,
+        "end_date": None,
+        "currency": "KRW",
+        "initial_members": [
+            {"member_role": "OWNER", "subject_id": PROJECT_OWNER},
+            {"member_role": "MANAGER", "subject_id": PROJECT_MANAGER},
+            {"member_role": "MEMBER", "subject_id": PROJECT_MEMBER},
+        ],
+        "attachment_batch_id": None,
+        "attachment_manifest_hash": None,
+        "attachments": [],
+    }
 
     first = service.ingest_wc_delivery(
         _delivery(first_item, principal=TEAM_LEAD, decision="APPROVE", suffix="1")
@@ -709,6 +761,75 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
     )
     assert ready is not None
     assert ready["handoff_readiness"]["downstream_ready"] is True
+
+
+def test_project_application_review_display_projects_private_attachment_refs() -> None:
+    display = project_application_approvals._project_application_review_display(
+        {
+            "application": {
+                "tenant_id": TENANT,
+                "project_request_code": "VO00R260001",
+                "current_revision": 2,
+                "state": "SUBMITTED",
+                "purpose_type": "D",
+                "project_owner_subject_id": PROJECT_OWNER,
+                "project_manager_subject_id": PROJECT_MANAGER,
+            },
+            "approval": {
+                "state": "PENDING",
+                "active_stage_order": 1,
+                "stage_count": 2,
+                "requester_subject_id": APPLICANT,
+            },
+            "revision": {
+                "request_hash": "sha256:" + "1" * 64,
+                "payload": {
+                    "name": "Project evidence",
+                    "overview": "Review the attached Project scope.",
+                    "company_id": COMPANY_ID,
+                    "nvt_project_id": NVT_ID,
+                    "start_date": "2026-12-01",
+                    "end_date": "2027-11-30",
+                    "currency": "KRW",
+                    "initial_members": [
+                        {"subject_id": PROJECT_OWNER, "member_role": "OWNER"}
+                    ],
+                    "attachment_manifest": {
+                        "attachment_batch_id": (
+                            "b4000000-0000-4000-8000-000000000071"
+                        ),
+                        "attachment_manifest_hash": "sha256:" + "2" * 64,
+                        "items": [
+                            {
+                                "attachment_id": (
+                                    "b4000000-0000-4000-8000-000000000072"
+                                ),
+                                "object_ref": "opaque-project-attachment-0001",
+                                "display_name": "scope.pdf",
+                                "media_type": "application/pdf",
+                                "size_bytes": 7,
+                                "content_sha256": "3" * 64,
+                            }
+                        ],
+                    },
+                },
+            },
+        }
+    )
+
+    assert display["attachment_batch_id"] == (
+        "b4000000-0000-4000-8000-000000000071"
+    )
+    assert display["attachments"] == [
+        {
+            "attachment_id": "b4000000-0000-4000-8000-000000000072",
+            "object_ref": "opaque-project-attachment-0001",
+            "display_name": "scope.pdf",
+            "media_type": "application/pdf",
+            "size_bytes": 7,
+            "content_sha256": "3" * 64,
+        }
+    ]
 
 
 def test_committee_rejection_retains_application_without_project(runtime) -> None:
@@ -1188,6 +1309,13 @@ def test_signed_api_requests_approval_and_routes_wc_delivery(runtime) -> None:
     )
     assert requested.status_code == 200
     item = requested.json()["wc_publication"]["work_item"]
+    review = client.get(
+        f"/internal/v2/project-applications/{application['project_request_code']}"
+        "/approval-review-display",
+        headers=headers,
+    )
+    assert review.status_code == 200
+    assert review.json()["overview"] == "Project committee review overview"
     delivered = client.post(
         "/internal/v1/approval-decision-events",
         headers={"Authorization": f"Bearer {token.access_token}"},
@@ -1220,6 +1348,14 @@ def test_signed_api_requests_approval_and_routes_wc_delivery(runtime) -> None:
         },
     )
     assert unavailable.status_code == 503
+    assert (
+        client.get(
+            f"/internal/v2/project-applications/{application['project_request_code']}"
+            "/approval-review-display",
+            headers=headers,
+        ).status_code
+        == 503
+    )
 
 
 def test_project_approval_migration_and_operation_contract_are_admitted() -> None:

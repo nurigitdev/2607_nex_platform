@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/project_application_review_display.v1.schema.json",
+  "title": "EOS Project Application Approval Review Display",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "project_request_code",
+    "application_revision",
+    "application_request_hash",
+    "application_state",
+    "approval_state",
+    "active_stage_order",
+    "stage_count",
+    "name",
+    "overview",
+    "purpose_type",
+    "requester_subject_id",
+    "project_owner_subject_id",
+    "project_manager_subject_id",
+    "company_id",
+    "nvt_project_id",
+    "start_date",
+    "end_date",
+    "currency",
+    "initial_members",
+    "attachment_batch_id",
+    "attachment_manifest_hash",
+    "attachments"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_project_application_review_display.v1"},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "project_request_code": {"type": "string", "pattern": "^[A-Z0-9]{4}R[0-9]{6}$"},
+    "application_revision": {"type": "integer", "minimum": 1},
+    "application_request_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "application_state": {"enum": ["SUBMITTED", "APPROVED", "REJECTED"]},
+    "approval_state": {"enum": ["PENDING", "APPROVED", "REJECTED"]},
+    "active_stage_order": {"type": ["integer", "null"], "minimum": 1},
+    "stage_count": {"type": "integer", "minimum": 1, "maximum": 5},
+    "name": {"type": "string", "minLength": 1, "maxLength": 256},
+    "overview": {"type": "string", "maxLength": 4000},
+    "purpose_type": {"enum": ["D", "M", "S", "O", "I", "G"]},
+    "requester_subject_id": {"$ref": "#/$defs/scopedId"},
+    "project_owner_subject_id": {"$ref": "#/$defs/scopedId"},
+    "project_manager_subject_id": {"$ref": "#/$defs/scopedId"},
+    "company_id": {"type": "string", "format": "uuid"},
+    "nvt_project_id": {"type": "string", "format": "uuid"},
+    "start_date": {"type": ["string", "null"], "format": "date"},
+    "end_date": {"type": ["string", "null"], "format": "date"},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "initial_members": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject_id", "member_role"],
+        "properties": {
+          "subject_id": {"$ref": "#/$defs/scopedId"},
+          "member_role": {"enum": ["OWNER", "MANAGER", "MEMBER", "VIEWER"]}
+        }
+      }
+    },
+    "attachment_batch_id": {"type": ["string", "null"], "format": "uuid"},
+    "attachment_manifest_hash": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      ]
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attachment_id",
+          "object_ref",
+          "display_name",
+          "media_type",
+          "size_bytes",
+          "content_sha256"
+        ],
+        "properties": {
+          "attachment_id": {"type": "string", "format": "uuid"},
+          "object_ref": {"type": "string", "minLength": 16, "maxLength": 256},
+          "display_name": {"type": "string", "minLength": 1, "maxLength": 512},
+          "media_type": {"type": "string", "minLength": 3, "maxLength": 192},
+          "size_bytes": {"type": "integer", "minimum": 1},
+          "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scopedId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$"
+    }
+  }
+}

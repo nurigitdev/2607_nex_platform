@@ -95,6 +95,29 @@ def _accounting_gate() -> dict[str, Any]:
     return gate
 
 
+def _project_application_gate() -> dict[str, Any]:
+    gate = _formal_gate()
+    request_code = "VO00R260001"
+    target = f"eos.project-application:{request_code}"
+    gate.update(
+        title="Project 신청 결재",
+        summary=json.dumps(
+            {
+                "purpose": "PROJECT_APPLICATION",
+                "project_request_code": request_code,
+                "name": "신규 연구 Project",
+                "requester_subject_id": "requester-s42",
+            }
+        ),
+        approval_target_ref=target,
+    )
+    gate["formal_approval"] = {
+        **gate["formal_approval"],
+        "eos_target_ref": target,
+    }
+    return gate
+
+
 def _inbox() -> dict[str, Any]:
     return {
         "schema_version": "wc_approval_inbox.v1",
@@ -197,6 +220,16 @@ class FakeAccountingWcClient(FakeWcClient):
 
 
 @dataclass
+class FakeProjectApplicationWcClient(FakeWcClient):
+    def get_gate(self, approval_work_item_id, **kwargs):
+        return self._result(
+            "get",
+            {"approval_work_item_id": approval_work_item_id, **kwargs},
+            {**_detail(), "gate": _project_application_gate()},
+        )
+
+
+@dataclass
 class FakeDocumentSignoffDisplayClient:
     attachment_id: str = "42000000-0000-4000-8000-000000000075"
     calls: list[dict[str, Any]] = field(default_factory=list)
@@ -293,6 +326,53 @@ class FakeAccountingEvidenceDisplayClient:
 
 
 @dataclass
+class FakeProjectApplicationDisplayClient:
+    attachment_id: str = "42000000-0000-4000-8000-000000000095"
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def get_project_application_review_display(self, request_code, **kwargs):
+        self.calls.append({"project_request_code": request_code, **kwargs})
+        return {
+            "schema_version": "eos_project_application_review_display.v1",
+            "tenant_id": "tenant-s42",
+            "project_request_code": request_code,
+            "application_revision": 2,
+            "application_request_hash": "sha256:" + "1" * 64,
+            "application_state": "SUBMITTED",
+            "approval_state": "PENDING",
+            "active_stage_order": 1,
+            "stage_count": 2,
+            "name": "신규 연구 Project",
+            "overview": "신규 연구 범위와 기대 성과",
+            "purpose_type": "D",
+            "requester_subject_id": "requester-s42",
+            "project_owner_subject_id": "requester-s42",
+            "project_manager_subject_id": "manager-s42",
+            "company_id": "42000000-0000-4000-8000-000000000091",
+            "nvt_project_id": "42000000-0000-4000-8000-000000000092",
+            "start_date": "2026-12-01",
+            "end_date": "2027-11-30",
+            "currency": "KRW",
+            "initial_members": [
+                {"subject_id": "requester-s42", "member_role": "OWNER"},
+                {"subject_id": "manager-s42", "member_role": "MANAGER"},
+            ],
+            "attachment_batch_id": "42000000-0000-4000-8000-000000000093",
+            "attachment_manifest_hash": "sha256:" + "2" * 64,
+            "attachments": [
+                {
+                    "attachment_id": self.attachment_id,
+                    "object_ref": "objref:ae:project:scope",
+                    "display_name": "project-scope.pdf",
+                    "media_type": "application/pdf",
+                    "size_bytes": 11,
+                    "content_sha256": "3" * 64,
+                }
+            ],
+        }
+
+
+@dataclass
 class FakeReviewAttachmentGateway:
     calls: list[dict[str, str]] = field(default_factory=list)
 
@@ -370,7 +450,6 @@ def test_document_signoff_detail_projects_title_content_and_authorized_attachmen
         f"{eos.attachment_id}/content?download=false",
         headers=_user_headers(),
     )
-
     assert detail.status_code == 200
     manifest = detail.json()["gate"]["attachment_manifest"]
     assert manifest["attachment_count"] == 1
@@ -391,6 +470,73 @@ def test_document_signoff_detail_projects_title_content_and_authorized_attachmen
     ]
     assert [call[0] for call in wc.calls] == ["get", "get", "get"]
     assert len(eos.calls) == 3
+
+
+def test_project_application_review_rejects_cross_reference_drift() -> None:
+    detail = {**_detail(), "gate": _project_application_gate()}
+    detail["gate"] = {
+        **detail["gate"],
+        "approval_target_ref": "eos.project-application:VO00R260099",
+    }
+
+    with pytest.raises(ApprovalFacadeError, match="reference is invalid"):
+        approval_facade._project_application_request_code(detail)
+
+
+def test_project_application_detail_projects_revision_and_authorized_attachment() -> None:
+    app = FastAPI()
+    wc = FakeProjectApplicationWcClient()
+    eos = FakeProjectApplicationDisplayClient()
+    gateway = FakeReviewAttachmentGateway()
+    register_approval_facade_routes(
+        app,
+        wc_client=wc,
+        eos_accounting_client=eos,
+        attachment_gateway=gateway,
+    )
+    client = TestClient(app)
+
+    detail = client.get(f"/api/v1/approval-gates/{GATE_ID}", headers=_user_headers())
+    projection = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/user-projection",
+        headers=_user_headers(),
+    )
+    content = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/attachments/"
+        f"{eos.attachment_id}/content?download=false",
+        headers=_user_headers(),
+    )
+    missing = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/attachments/"
+        "42000000-0000-4000-8000-000000000099/content",
+        headers=_user_headers(),
+    )
+
+    assert detail.status_code == 200
+    assert "object_ref" not in detail.text
+    assert detail.json()["gate"]["project_application"]["overview"] == (
+        "신규 연구 범위와 기대 성과"
+    )
+    manifest = detail.json()["gate"]["attachment_manifest"]
+    assert manifest["items"][0]["display_name"] == "project-scope.pdf"
+    assert projection.status_code == 200
+    project = projection.json()["project_application"]
+    assert project["project_request_code"] == "VO00R260001"
+    assert project["attachment_count"] == 1
+    assert project["initial_members"][1] == {
+        "subject_id": "manager-s42",
+        "member_role": "MANAGER",
+    }
+    assert content.status_code == 200
+    assert content.content == b"pdf-content"
+    assert missing.status_code == 404
+    assert gateway.calls == [
+        {
+            "tenant_id": "tenant-s42",
+            "object_ref": "objref:ae:project:scope",
+        }
+    ]
+    assert len(eos.calls) == 4
 
 
 def test_accounting_detail_projects_spend_evidence_for_authorized_reviewer() -> None:

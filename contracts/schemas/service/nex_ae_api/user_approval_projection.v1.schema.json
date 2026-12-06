@@ -269,6 +269,66 @@
         }
       ]
     },
+    "project_application": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "project_request_code",
+        "application_revision",
+        "application_state",
+        "approval_state",
+        "name",
+        "overview",
+        "purpose_type",
+        "requester_subject_id",
+        "project_owner_subject_id",
+        "project_manager_subject_id",
+        "company_id",
+        "nvt_project_id",
+        "start_date",
+        "end_date",
+        "currency",
+        "initial_members",
+        "attachment_count"
+      ],
+      "properties": {
+        "schema_version": {"const": "ae_project_application_review_projection.v1"},
+        "project_request_code": {"type": "string", "pattern": "^[A-Z0-9]{4}R[0-9]{6}$"},
+        "application_revision": {"type": "integer", "minimum": 1},
+        "application_state": {"enum": ["SUBMITTED", "APPROVED", "REJECTED"]},
+        "approval_state": {"enum": ["PENDING", "APPROVED", "REJECTED"]},
+        "name": {"$ref": "#/$defs/text"},
+        "overview": {"type": "string", "maxLength": 4000},
+        "purpose_type": {"enum": ["D", "M", "S", "O", "I", "G"]},
+        "requester_subject_id": {"$ref": "#/$defs/text"},
+        "project_owner_subject_id": {"$ref": "#/$defs/text"},
+        "project_manager_subject_id": {"$ref": "#/$defs/text"},
+        "company_id": {"type": "string", "format": "uuid"},
+        "nvt_project_id": {"type": "string", "format": "uuid"},
+        "start_date": {
+          "oneOf": [{"type": "null"}, {"type": "string", "format": "date"}]
+        },
+        "end_date": {
+          "oneOf": [{"type": "null"}, {"type": "string", "format": "date"}]
+        },
+        "currency": {"$ref": "#/$defs/currency"},
+        "initial_members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject_id", "member_role"],
+            "properties": {
+              "subject_id": {"$ref": "#/$defs/text"},
+              "member_role": {"enum": ["OWNER", "MANAGER", "MEMBER", "VIEWER"]}
+            }
+          }
+        },
+        "attachment_count": {"type": "integer", "minimum": 0, "maximum": 20}
+      }
+    },
     "metadata": {
       "type": "object",
       "additionalProperties": false,

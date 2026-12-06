@@ -327,6 +327,39 @@ class EosProjectApplicationApprovalService:
             ) from exc
         return self._receipt(state, created=existing is None)
 
+    def get_review_display(
+        self,
+        *,
+        tenant_id: str,
+        project_request_code: str,
+    ) -> dict[str, Any]:
+        tenant = _tenant_id(tenant_id)
+        request_code = _request_code(project_request_code)
+        try:
+            with self._session_factory() as session:
+                application = _load_application_by_code(
+                    session,
+                    tenant_id=tenant,
+                    request_code=request_code,
+                )
+                if application is None:
+                    raise _not_found("Project application was not found")
+                approval = _load_approval(
+                    session,
+                    tenant_id=tenant,
+                    application_id=str(application["application_id"]),
+                )
+                if approval is None:
+                    raise _not_found("Project application approval was not found")
+                state = _load_state(session, application, approval)
+                return _project_application_review_display(state)
+        except EosProjectApplicationApprovalError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable(
+                "Project application approval review is unavailable"
+            ) from exc
+
     def ingest_wc_delivery(self, delivery: Mapping[str, Any]) -> dict[str, Any]:
         admitted = _admit_delivery(delivery)
         replay = self._load_replay(admitted)
@@ -636,6 +669,58 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "created_at": _timestamp(approval["updated_at"]),
         "expires_at": None,
         "version": approval["version"],
+    }
+
+
+def _project_application_review_display(
+    state: Mapping[str, Any],
+) -> dict[str, Any]:
+    application = state["application"]
+    approval = state["approval"]
+    payload = state["revision"]["payload"]
+    manifest = payload.get("attachment_manifest")
+    attachments: list[dict[str, Any]] = []
+    attachment_batch_id = None
+    attachment_manifest_hash = None
+    if isinstance(manifest, Mapping):
+        attachment_batch_id = manifest.get("attachment_batch_id")
+        attachment_manifest_hash = manifest.get("attachment_manifest_hash")
+        attachments = [
+            {
+                "attachment_id": item["attachment_id"],
+                "object_ref": item["object_ref"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size_bytes"],
+                "content_sha256": item["content_sha256"],
+            }
+            for item in manifest["items"]
+        ]
+    return {
+        "schema_version": "eos_project_application_review_display.v1",
+        "tenant_id": application["tenant_id"],
+        "project_request_code": application["project_request_code"],
+        "application_revision": application["current_revision"],
+        "application_request_hash": state["revision"]["request_hash"],
+        "application_state": application["state"],
+        "approval_state": approval["state"],
+        "active_stage_order": approval["active_stage_order"],
+        "stage_count": approval["stage_count"],
+        "name": payload["name"],
+        "overview": payload.get("overview", ""),
+        "purpose_type": application["purpose_type"],
+        "requester_subject_id": approval["requester_subject_id"],
+        "project_owner_subject_id": application["project_owner_subject_id"],
+        "project_manager_subject_id": application["project_manager_subject_id"],
+        "company_id": payload["company_id"],
+        "nvt_project_id": payload["nvt_project_id"],
+        "start_date": payload.get("start_date"),
+        "end_date": payload.get("end_date"),
+        "currency": payload["currency"],
+        "initial_members": payload["initial_members"],
+        "attachment_batch_id": attachment_batch_id,
+        "attachment_manifest_hash": attachment_manifest_hash,
+        "attachments": attachments,
     }
 
 

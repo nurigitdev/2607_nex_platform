@@ -147,6 +147,50 @@ def test_projection_admits_only_the_existing_formal_project_identity() -> None:
     assert projection["line_items"]["items"] == []
 
 
+def test_projection_admits_schema_valid_project_application_review() -> None:
+    summary = json.dumps(
+        {
+            "purpose": "PROJECT_APPLICATION",
+            "project_request_code": "VO00R260001",
+            "name": "신규 연구 Project",
+            "requester_subject_id": "employee-s08",
+        },
+        separators=(",", ":"),
+    )
+    projection = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(formal=True, summary=summary),
+        project_application_display={
+            "schema_version": "eos_project_application_review_display.v1",
+            "tenant_id": "tenant-s08",
+            "project_request_code": "VO00R260001",
+            "application_revision": 2,
+            "application_state": "SUBMITTED",
+            "approval_state": "PENDING",
+            "name": "신규 연구 Project",
+            "overview": "연구 범위와 기대 성과",
+            "purpose_type": "D",
+            "requester_subject_id": "employee-s08",
+            "project_owner_subject_id": "employee-s08",
+            "project_manager_subject_id": "manager-s08",
+            "company_id": "82000000-0000-4000-8000-000000000081",
+            "nvt_project_id": "82000000-0000-4000-8000-000000000082",
+            "start_date": "2026-12-01",
+            "end_date": "2027-11-30",
+            "currency": "KRW",
+            "initial_members": [
+                {"subject_id": "employee-s08", "member_role": "OWNER"},
+                {"subject_id": "manager-s08", "member_role": "MANAGER"},
+            ],
+            "attachments": [{"attachment_id": "evidence-s08"}],
+        },
+    )
+
+    _validate_schema(projection)
+    assert projection["project_application"]["overview"] == "연구 범위와 기대 성과"
+    assert projection["project_application"]["attachment_count"] == 1
+
+
 def test_projection_admits_display_safe_business_authority_fields() -> None:
     summary = json.dumps(
         {
@@ -398,6 +442,59 @@ def test_schema_admits_only_explicit_authoritative_business_values() -> None:
 def test_projection_fails_closed_on_invalid_or_protected_source(detail) -> None:
     with pytest.raises(ApprovalProjectionError):
         build_user_approval_projection(tenant_id="tenant-s08", detail=detail)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (
+        ("tenant_id", "other-tenant"),
+        ("application_revision", True),
+        ("overview", "unsafe\u0001overview"),
+        ("initial_members", []),
+        ("attachments", "invalid"),
+        ("currency", "INVALID"),
+    ),
+)
+def test_project_application_projection_rejects_malformed_display(
+    field: str, value: object
+) -> None:
+    display = {
+        "schema_version": "eos_project_application_review_display.v1",
+        "tenant_id": "tenant-s08",
+        "project_request_code": "VO00R260001",
+        "application_revision": 1,
+        "application_state": "SUBMITTED",
+        "approval_state": "PENDING",
+        "name": "Project",
+        "overview": "overview",
+        "purpose_type": "D",
+        "requester_subject_id": "employee-s08",
+        "project_owner_subject_id": "employee-s08",
+        "project_manager_subject_id": "manager-s08",
+        "company_id": "82000000-0000-4000-8000-000000000081",
+        "nvt_project_id": "82000000-0000-4000-8000-000000000082",
+        "start_date": None,
+        "end_date": None,
+        "currency": "KRW",
+        "initial_members": [
+            {"subject_id": "employee-s08", "member_role": "OWNER"}
+        ],
+        "attachments": [],
+    }
+    display[field] = value
+
+    with pytest.raises(ApprovalProjectionError):
+        build_user_approval_projection(
+            tenant_id="tenant-s08",
+            detail=_detail(
+                formal=True,
+                summary=(
+                    '{"purpose":"PROJECT_APPLICATION",'
+                    '"project_request_code":"VO00R260001","name":"Project"}'
+                ),
+            ),
+            project_application_display=display,
+        )
 
 
 def test_projection_route_preserves_browser_tenant_and_wc_authorization() -> None:

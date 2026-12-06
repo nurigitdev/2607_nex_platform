@@ -42,6 +42,7 @@ def build_user_approval_projection(
     accounting_document: Mapping[str, Any] | None = None,
     accounting_diagnostic_code: str | None = None,
     document_signoff_display: Mapping[str, Any] | None = None,
+    project_application_display: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a display-safe projection without inferring absent business data."""
 
@@ -161,6 +162,11 @@ def build_user_approval_projection(
             "totals": None,
             "lineage": None,
         }
+    if project_application_display is not None:
+        projection["project_application"] = _project_application_projection(
+            project_application_display,
+            tenant_id=admitted_tenant_id,
+        )
     return projection
 
 
@@ -344,6 +350,92 @@ def _optional_date(value: object) -> str | None:
     except ValueError:
         return None
     return candidate
+
+
+def _project_application_projection(
+    value: Mapping[str, Any], *, tenant_id: str
+) -> dict[str, Any]:
+    if (
+        value.get("schema_version")
+        != "eos_project_application_review_display.v1"
+        or value.get("tenant_id") != tenant_id
+    ):
+        raise ApprovalProjectionError("Project application display is invalid.")
+    overview = value.get("overview")
+    if not isinstance(overview, str) or len(overview) > 4000 or any(
+        ord(character) < 32 and character not in "\n\r\t" for character in overview
+    ):
+        raise ApprovalProjectionError("Project application overview is invalid.")
+    members = value.get("initial_members")
+    if not isinstance(members, list) or not members:
+        raise ApprovalProjectionError("Project application members are invalid.")
+    attachments = value.get("attachments")
+    currency = _optional_currency(value.get("currency"))
+    if not isinstance(attachments, list) or currency is None:
+        raise ApprovalProjectionError("Project application display is invalid.")
+    projected_members = []
+    for member in members:
+        if not isinstance(member, Mapping):
+            raise ApprovalProjectionError("Project application member is invalid.")
+        projected_members.append(
+            {
+                "subject_id": _safe_display_text(
+                    member.get("subject_id"), "project_application.member.subject_id"
+                ),
+                "member_role": _safe_display_text(
+                    member.get("member_role"), "project_application.member.member_role"
+                ),
+            }
+        )
+    return {
+        "schema_version": "ae_project_application_review_projection.v1",
+        "project_request_code": _safe_display_text(
+            value.get("project_request_code"), "project_application.project_request_code"
+        ),
+        "application_revision": _positive_integer(
+            value.get("application_revision"), "project_application.application_revision"
+        ),
+        "application_state": _safe_display_text(
+            value.get("application_state"), "project_application.application_state"
+        ),
+        "approval_state": _safe_display_text(
+            value.get("approval_state"), "project_application.approval_state"
+        ),
+        "name": _safe_display_text(value.get("name"), "project_application.name"),
+        "overview": overview,
+        "purpose_type": _safe_display_text(
+            value.get("purpose_type"), "project_application.purpose_type"
+        ),
+        "requester_subject_id": _safe_display_text(
+            value.get("requester_subject_id"),
+            "project_application.requester_subject_id",
+        ),
+        "project_owner_subject_id": _safe_display_text(
+            value.get("project_owner_subject_id"),
+            "project_application.project_owner_subject_id",
+        ),
+        "project_manager_subject_id": _safe_display_text(
+            value.get("project_manager_subject_id"),
+            "project_application.project_manager_subject_id",
+        ),
+        "company_id": _safe_display_text(
+            value.get("company_id"), "project_application.company_id"
+        ),
+        "nvt_project_id": _safe_display_text(
+            value.get("nvt_project_id"), "project_application.nvt_project_id"
+        ),
+        "start_date": _optional_date(value.get("start_date")),
+        "end_date": _optional_date(value.get("end_date")),
+        "currency": currency,
+        "initial_members": projected_members,
+        "attachment_count": len(attachments),
+    }
+
+
+def _positive_integer(value: object, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ApprovalProjectionError(f"Approval {field} is invalid.")
+    return value
 
 
 def _accounting_document_projection(value: Mapping[str, Any]) -> dict[str, Any]:

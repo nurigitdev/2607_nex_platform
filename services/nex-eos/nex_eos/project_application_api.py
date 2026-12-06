@@ -190,6 +190,26 @@ def register_project_application_routes(app: FastAPI) -> None:
         )
 
     @app.get(
+        "/internal/v2/project-applications/{project_request_code}/approval-review-display",
+        response_model=None,
+        operation_id="PROJECT.APPLICATION.APPROVAL_REVIEW_DISPLAY",
+    )
+    def get_project_application_approval_review_display(
+        project_request_code: str,
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        return _approval_call(
+            request,
+            authorization,
+            lambda service: service.get_review_display(
+                tenant_id=tenant_id,
+                project_request_code=project_request_code,
+            ),
+        )
+
+    @app.get(
         "/internal/v2/project-applications/{project_request_code}",
         response_model=None,
         operation_id="PROJECT.APPLICATION.GET",

@@ -85,6 +85,15 @@ class WcApprovalClient(Protocol):
 
 
 class EosAccountingDisplayClient(Protocol):
+    def get_project_application_review_display(
+        self,
+        project_request_code: str,
+        *,
+        tenant_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> Mapping[str, Any]: ...
+
     def get_document_signoff_display(
         self,
         case_id: str,
@@ -287,6 +296,16 @@ class HttpEosAccountingDisplayClient:
     service_token: str | None = None
     timeout_seconds: float = 15.0
 
+    def get_project_application_review_display(
+        self, project_request_code: str, **context
+    ) -> Mapping[str, Any]:
+        return self._request(
+            "/internal/v2/project-applications/"
+            f"{project_request_code}/approval-review-display",
+            validate_document=False,
+            **context,
+        )
+
     def get_document_signoff_display(
         self, case_id: str, **context
     ) -> Mapping[str, Any]:
@@ -474,6 +493,13 @@ def register_approval_facade_routes(
                 request_id=request_id_from_headers(request),
                 trace_id=trace_id_from_headers(request),
             )
+            project_application_display = _load_project_application_review_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=auth.browser_context.tenant_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
             display = _load_document_signoff_display(
                 detail=detail,
                 accounting_client=accounting_client,
@@ -489,13 +515,14 @@ def register_approval_facade_routes(
                     request_id=request_id_from_headers(request),
                     trace_id=trace_id_from_headers(request),
                 )
-                if display is None
+                if display is None and project_application_display is None
                 else None
             )
             return _detail_with_review_manifest(
                 detail,
                 display,
                 accounting_document=accounting_document,
+                project_application_display=project_application_display,
             )
         except ApprovalFacadeError as exc:
             return _approval_problem(request, exc)
@@ -522,6 +549,13 @@ def register_approval_facade_routes(
                 approval_work_item_id,
                 tenant_id=auth.browser_context.tenant_id,
                 subject_id=auth.browser_context.user_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
+            project_application_display = _load_project_application_review_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=auth.browser_context.tenant_id,
                 request_id=request_id_from_headers(request),
                 trace_id=trace_id_from_headers(request),
             )
@@ -569,6 +603,7 @@ def register_approval_facade_routes(
                 accounting_document=accounting_document,
                 accounting_diagnostic_code=diagnostic_code,
                 document_signoff_display=document_signoff_display,
+                project_application_display=project_application_display,
             )
         except ApprovalProjectionError as exc:
             return _approval_problem(
@@ -621,6 +656,13 @@ def register_approval_facade_routes(
                 "trace_id": trace_id_from_headers(request),
             }
             detail = client.get_gate(approval_work_item_id, **context)
+            project_application_display = _load_project_application_review_display(
+                detail=detail,
+                accounting_client=accounting_client,
+                tenant_id=context["tenant_id"],
+                request_id=context["request_id"],
+                trace_id=context["trace_id"],
+            )
             display = _load_document_signoff_display(
                 detail=detail,
                 accounting_client=accounting_client,
@@ -636,17 +678,21 @@ def register_approval_facade_routes(
                     request_id=context["request_id"],
                     trace_id=context["trace_id"],
                 )
-                if display is None
+                if display is None and project_application_display is None
                 else None
             )
-            item = (
-                _review_attachment(display, attachment_id)
-                if display is not None
-                else _review_accounting_evidence(
+            if project_application_display is not None:
+                item = _review_project_application_attachment(
+                    project_application_display,
+                    attachment_id,
+                )
+            elif display is not None:
+                item = _review_attachment(display, attachment_id)
+            else:
+                item = _review_accounting_evidence(
                     accounting_document,
                     attachment_id,
                 )
-            )
             opened = attachment_gateway.open_for_authorized_review(
                 tenant_id=context["tenant_id"],
                 object_ref=item["object_ref"],
@@ -835,6 +881,67 @@ def _browser_approval_context(
     return result
 
 
+def _load_project_application_review_display(
+    *,
+    detail: Mapping[str, Any],
+    accounting_client: EosAccountingDisplayClient,
+    tenant_id: str,
+    request_id: str,
+    trace_id: str,
+) -> Mapping[str, Any] | None:
+    request_code = _project_application_request_code(detail)
+    if request_code is None:
+        return None
+    display = accounting_client.get_project_application_review_display(
+        request_code,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        trace_id=trace_id,
+    )
+    if (
+        display.get("schema_version")
+        != "eos_project_application_review_display.v1"
+        or display.get("tenant_id") != tenant_id
+        or display.get("project_request_code") != request_code
+        or not isinstance(display.get("attachments"), list)
+    ):
+        raise ApprovalFacadeError(
+            502,
+            "ae.project_application_review_display_invalid",
+            "EOS Project application review display is invalid.",
+            True,
+        )
+    return display
+
+
+def _project_application_request_code(detail: Mapping[str, Any]) -> str | None:
+    gate = detail.get("gate")
+    if not isinstance(gate, Mapping):
+        return None
+    try:
+        summary = json.loads(str(gate.get("summary")))
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(summary, Mapping) or summary.get("purpose") != "PROJECT_APPLICATION":
+        return None
+    request_code = summary.get("project_request_code")
+    target = gate.get("approval_target_ref")
+    prefix = "eos.project-application:"
+    if (
+        not isinstance(request_code, str)
+        or not request_code
+        or not isinstance(target, str)
+        or target != f"{prefix}{request_code}"
+    ):
+        raise ApprovalFacadeError(
+            502,
+            "ae.project_application_reference_invalid",
+            "Project application approval reference is invalid.",
+            True,
+        )
+    return request_code
+
+
 def _load_document_signoff_display(
     *,
     detail: Mapping[str, Any],
@@ -907,8 +1014,21 @@ def _detail_with_review_manifest(
     display: Mapping[str, Any] | None,
     *,
     accounting_document: Mapping[str, Any] | None = None,
+    project_application_display: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     projected = dict(detail)
+    if project_application_display is not None:
+        gate = dict(projected["gate"])
+        gate["project_application"] = _project_application_user_display(
+            project_application_display
+        )
+        if project_application_display.get("attachments"):
+            gate["attachment_manifest"] = _project_application_review_manifest(
+                project_application_display,
+                gate_id=str(gate["gate_id"]),
+            )
+        projected["gate"] = gate
+        return projected
     if display is not None and display.get("attachments"):
         gate = dict(projected["gate"])
         gate["attachment_manifest"] = _attachment_review_manifest(
@@ -951,6 +1071,66 @@ def _load_accounting_document(
         expected_hash=reference["candidate_hash"],
         **context,
     )
+
+
+def _project_application_user_display(
+    display: Mapping[str, Any],
+) -> dict[str, Any]:
+    fields = (
+        "schema_version",
+        "tenant_id",
+        "project_request_code",
+        "application_revision",
+        "application_request_hash",
+        "application_state",
+        "approval_state",
+        "active_stage_order",
+        "stage_count",
+        "name",
+        "overview",
+        "purpose_type",
+        "requester_subject_id",
+        "project_owner_subject_id",
+        "project_manager_subject_id",
+        "company_id",
+        "nvt_project_id",
+        "start_date",
+        "end_date",
+        "currency",
+        "initial_members",
+    )
+    return {field: display.get(field) for field in fields}
+
+
+def _project_application_review_manifest(
+    display: Mapping[str, Any], *, gate_id: str
+) -> dict[str, Any]:
+    items = []
+    for raw in display["attachments"]:
+        item = _admit_project_application_attachment(raw)
+        root = (
+            f"/api/v1/approval-gates/{gate_id}/attachments/"
+            f"{item['attachment_id']}/content"
+        )
+        items.append(
+            {
+                "attachment_id": item["attachment_id"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size_bytes"],
+                "content_route": f"{root}?download=false",
+                "download_route": f"{root}?download=true",
+            }
+        )
+    return {
+        "schema_version": "ae_voucher_attachment_review_manifest.v1",
+        "attachment_batch_id": display.get("attachment_batch_id"),
+        "attachment_manifest_hash": display.get("attachment_manifest_hash"),
+        "state": "LOCKED",
+        "attachment_count": len(items),
+        "total_size_bytes": sum(item["size_bytes"] for item in items),
+        "items": items,
+    }
 
 
 def _attachment_review_manifest(
@@ -1066,6 +1246,20 @@ def _review_attachment(
     )
 
 
+def _review_project_application_attachment(
+    display: Mapping[str, Any], attachment_id: str
+) -> dict[str, Any]:
+    for raw in display["attachments"]:
+        item = _admit_project_application_attachment(raw)
+        if item["attachment_id"] == attachment_id:
+            return item
+    raise ApprovalFacadeError(
+        404,
+        "ae.approval_attachment_not_found",
+        "Approval attachment was not found.",
+    )
+
+
 def _review_accounting_evidence(
     document: Mapping[str, Any] | None, evidence_id: str
 ) -> dict[str, Any]:
@@ -1111,6 +1305,44 @@ def _admit_accounting_evidence(value: object) -> dict[str, Any]:
     ):
         raise _accounting_evidence_invalid()
     return admitted
+
+
+def _admit_project_application_attachment(value: object) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _project_application_display_invalid()
+    try:
+        attachment_id = str(UUID(str(value.get("attachment_id"))))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _project_application_display_invalid() from exc
+    size = value.get("size_bytes")
+    admitted = {
+        "attachment_id": attachment_id,
+        "object_ref": str(value.get("object_ref") or "").strip(),
+        "display_name": str(value.get("display_name") or "").strip(),
+        "media_type": str(value.get("media_type") or "").strip(),
+        "size_bytes": size,
+        "content_sha256": str(value.get("content_sha256") or "").strip(),
+    }
+    if (
+        not admitted["object_ref"]
+        or not admitted["display_name"]
+        or not admitted["media_type"]
+        or len(admitted["content_sha256"]) != 64
+        or isinstance(size, bool)
+        or not isinstance(size, int)
+        or size < 1
+    ):
+        raise _project_application_display_invalid()
+    return admitted
+
+
+def _project_application_display_invalid() -> ApprovalFacadeError:
+    return ApprovalFacadeError(
+        502,
+        "ae.project_application_review_display_invalid",
+        "EOS Project application review display is invalid.",
+        True,
+    )
 
 
 def _accounting_evidence_invalid() -> ApprovalFacadeError:
