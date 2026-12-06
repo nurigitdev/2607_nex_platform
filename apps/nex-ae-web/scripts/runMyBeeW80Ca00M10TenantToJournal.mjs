@@ -197,6 +197,24 @@ async function saveProjectDraftAttachment(page, projectRequestCode) {
   }
 }
 
+async function waitForApprovedProjectProjection(page, projectName, projectCode) {
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
+    const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
+    if (
+      await row.count() > 0 &&
+      await row.getByText(projectCode, { exact: true }).count() > 0 &&
+      await row.getByText("사용 가능", { exact: true }).count() > 0
+    ) {
+      return;
+    }
+    const refresh = page.getByRole("button", { name: "새로고침", exact: true });
+    if (await refresh.isEnabled()) await refresh.click();
+    await page.waitForTimeout(500);
+  }
+  throw new Error("ApprovedProjectProjectionTimeout");
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -921,9 +939,11 @@ async function projectPhase(browser) {
           : "ApprovedProjectReadinessTimeout"
       );
     }
-    await owner.page.getByRole("button", { name: "새로고침", exact: true }).click();
-    await owner.page.getByText(approved.approved_project_code, { exact: true }).waitFor();
-    await owner.page.getByText("사용 가능", { exact: true }).waitFor();
+    await waitForApprovedProjectProjection(
+      owner.page,
+      projectName,
+      approved.approved_project_code
+    );
     screenshots.push(await capture(owner.page, "08-approved-project-ready.png"));
     const rejectionDeadline = Date.now() + 180_000;
     let rejectedRow = owner.page.locator("tbody tr").filter({ hasText: rejectedProjectName }).first();
