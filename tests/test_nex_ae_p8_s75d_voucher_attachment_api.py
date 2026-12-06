@@ -7,9 +7,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from nex_ae_api.project_application_facade import (
+    ProjectApplicationFacadeError,
     _admit_project_attachment_manifest,
 )
 from nex_ae_api.voucher_attachment_api import register_voucher_attachment_routes
+from nex_ae_api.voucher_attachment_manifest import build_attachment_manifest
 from nex_ae_api.voucher_attachment_storage import VoucherAttachmentObjectGateway
 from nex_ae_api.voucher_attachments import (
     SqlAlchemyVoucherAttachmentRepository,
@@ -270,6 +272,116 @@ def test_project_application_attachment_alias_rejects_invalid_request_code(
         json={"attachment_batch_id": BATCH_ID},
     )
     assert response.status_code == 422
+
+
+def _lock_project_application_manifest(client: TestClient) -> dict[str, object]:
+    assert client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches",
+        headers=_headers(tenant="VO00"),
+        json={"attachment_batch_id": BATCH_ID},
+    ).status_code == 201
+    assert client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"
+        f"{BATCH_ID}/items",
+        headers=_headers(tenant="VO00"),
+        files={"file": ("scope.pdf", PAYLOAD, "application/pdf")},
+        data={"attachment_id": ATTACHMENT_ID},
+    ).status_code == 201
+    response = client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"
+        f"{BATCH_ID}/lock",
+        headers=_headers(tenant="VO00"),
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_project_application_manifest_admission_requires_repository() -> None:
+    with pytest.raises(ProjectApplicationFacadeError) as exc_info:
+        _admit_project_attachment_manifest(
+            SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
+            {"attachment_manifest": {"attachment_batch_id": BATCH_ID}},
+            tenant_id="VO00",
+            owner_subject_id=OWNER,
+        )
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.error_code == "ae.project_application_attachment_unavailable"
+
+
+@pytest.mark.parametrize(
+    ("manifest", "expected_status"),
+    (
+        ("invalid", 422),
+        ({"schema_version": "ae_project_application_attachment_manifest.v1"}, 422),
+        (
+            {
+                "schema_version": "ae_project_application_attachment_manifest.v1",
+                "attachment_batch_id": "75d00000-0000-4000-8000-999999999999",
+            },
+            409,
+        ),
+    ),
+)
+def test_project_application_manifest_admission_rejects_malformed_or_missing_batch(
+    api_boundary, manifest, expected_status: int
+) -> None:
+    _engine, _repository, _objects, client = api_boundary
+    with pytest.raises(ProjectApplicationFacadeError) as exc_info:
+        _admit_project_attachment_manifest(
+            SimpleNamespace(app=client.app),
+            {"attachment_manifest": manifest},
+            tenant_id="VO00",
+            owner_subject_id=OWNER,
+        )
+    assert exc_info.value.status_code == expected_status
+
+
+def test_project_application_manifest_admission_rejects_safe_projection_tamper(
+    api_boundary,
+) -> None:
+    _engine, _repository, _objects, client = api_boundary
+    manifest = _lock_project_application_manifest(client)
+    manifest["items"][0]["display_name"] = "tampered.pdf"
+    with pytest.raises(ProjectApplicationFacadeError) as exc_info:
+        _admit_project_attachment_manifest(
+            SimpleNamespace(app=client.app),
+            {"attachment_manifest": manifest},
+            tenant_id="VO00",
+            owner_subject_id=OWNER,
+        )
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.error_code == (
+        "ae.project_application_attachment_manifest_mismatch"
+    )
+
+
+def test_project_application_manifest_admission_accepts_full_internal_manifest(
+    api_boundary,
+) -> None:
+    _engine, repository, _objects, client = api_boundary
+    _lock_project_application_manifest(client)
+    batch = repository.get_batch(
+        tenant_id="VO00", attachment_batch_id=BATCH_ID
+    )
+    full_manifest = build_attachment_manifest(batch)
+
+    admitted = _admit_project_attachment_manifest(
+        SimpleNamespace(app=client.app),
+        {"attachment_manifest": full_manifest},
+        tenant_id="VO00",
+        owner_subject_id=OWNER,
+    )
+    assert admitted["attachment_manifest"] == full_manifest
+
+    with pytest.raises(ProjectApplicationFacadeError) as exc_info:
+        _admit_project_attachment_manifest(
+            SimpleNamespace(app=client.app),
+            {"attachment_manifest": full_manifest},
+            tenant_id="VO00",
+            owner_subject_id="employee-other",
+        )
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.error_code == "ae.project_application_attachment_owner_denied"
 
 
 def _upload(client: TestClient, *, attachment_id=ATTACHMENT_ID, **changes):

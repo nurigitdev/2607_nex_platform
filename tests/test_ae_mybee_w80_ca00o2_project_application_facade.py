@@ -392,6 +392,16 @@ def test_rejection_receipt_attachment_rejects_malformed_authority_data(
             "REJECTED",
             {
                 "project_request_code": REQUEST_CODE,
+                "rejected_at": "not-a-timestamp",
+                "rejection_reason": "reason",
+                "stage_order": 1,
+            },
+            "2026-12-05T03:04:05Z",
+        ),
+        (
+            "REJECTED",
+            {
+                "project_request_code": REQUEST_CODE,
                 "rejected_at": "2026-12-05T03:04:05",
                 "rejection_reason": "reason",
                 "stage_order": 1,
@@ -409,6 +419,24 @@ def test_rejection_receipt_projection_fails_closed(
             project_request_code=REQUEST_CODE,
             state=state,
             decided_at=decided_at,
+        )
+
+
+def test_project_application_list_rejects_non_sequence_items() -> None:
+    with pytest.raises(ProjectApplicationFacadeError):
+        project_application_facade._project_application_list(
+            {
+                "schema_version": "eos_project_application_list.v1",
+                "items": "invalid",
+                "next_cursor": None,
+            }
+        )
+
+
+def test_project_attachment_projection_rejects_malformed_manifest() -> None:
+    with pytest.raises(ProjectApplicationFacadeError):
+        project_application_facade._project_attachment_manifest_projection(
+            {"schema_version": "unknown.v1"}
         )
 
 
