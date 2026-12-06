@@ -122,6 +122,33 @@ function accountingDocumentProjection(overrides = {}) {
   };
 }
 
+function projectApplicationProjection(overrides = {}) {
+  return {
+    schema_version: "ae_project_application_review_projection.v1",
+    project_request_code: "VO00R260001",
+    application_revision: 3,
+    application_state: "SUBMITTED",
+    approval_state: "PENDING",
+    name: "신규 개발 Project",
+    overview: "고객용 개발 환경과 운영 절차를 구축합니다.",
+    purpose_type: "D",
+    requester_subject_id: "employee-1001",
+    project_owner_subject_id: "employee-1001",
+    project_manager_subject_id: "employee-2001",
+    company_id: "company-1",
+    nvt_project_id: "nvt-1",
+    start_date: "2026-12-01",
+    end_date: "2027-11-30",
+    currency: "KRW",
+    initial_members: [
+      { subject_id: "employee-1001", member_role: "OWNER" },
+      { subject_id: "employee-2001", member_role: "MANAGER" }
+    ],
+    attachment_count: 1,
+    ...overrides
+  };
+}
+
 describe("AE Web approval client", () => {
   it("builds bounded same-origin routes and exact decision requests", () => {
     const fetchClient = createFetchApprovalClient({
@@ -274,6 +301,26 @@ describe("AE Web approval client", () => {
             })
           })
         ),
+      error => error.status === "APPROVAL_PROJECTION_INVALID"
+    );
+  });
+
+  it("preserves authority-bound Project application review projections", () => {
+    const projected = normalizeUserApprovalProjection(
+      userProjection({ project_application: projectApplicationProjection() })
+    );
+
+    assert.equal(projected.project_application.project_request_code, "VO00R260001");
+    assert.equal(projected.project_application.initial_members.length, 2);
+    assert.equal(projected.project_application.attachment_count, 1);
+    assert.throws(
+      () => normalizeUserApprovalProjection(
+        userProjection({
+          project_application: projectApplicationProjection({
+            initial_members: [],
+          })
+        })
+      ),
       error => error.status === "APPROVAL_PROJECTION_INVALID"
     );
   });

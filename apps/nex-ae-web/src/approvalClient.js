@@ -501,6 +501,9 @@ export function normalizeUserApprovalProjection(
   const accountingDocument = normalizeAccountingDocumentProjection(
     payload.accounting_document
   );
+  const projectApplication = normalizeProjectApplicationReviewProjection(
+    payload.project_application
+  );
   const lineItems = normalizeProjectionCollection(payload.line_items, item => {
     if (!Number.isInteger(item?.line_no) || item.line_no < 1) {
       throw projectionInvalid();
@@ -542,6 +545,7 @@ export function normalizeUserApprovalProjection(
     risk,
     line_items: lineItems,
     ...(accountingDocument ? { accounting_document: accountingDocument } : {}),
+    ...(projectApplication ? { project_application: projectApplication } : {}),
     metadata: {
       source_contract: WC_APPROVAL_GATE_DETAIL_SCHEMA_VERSION,
       browser_join_required: false,
@@ -549,6 +553,82 @@ export function normalizeUserApprovalProjection(
     },
     client_mode: clientMode || "unknown",
     route: route || approvalProjectionRoute(gateId)
+  };
+}
+
+function normalizeProjectApplicationReviewProjection(value) {
+  if (value == null) return null;
+  if (
+    !isObject(value) ||
+    value.schema_version !== "ae_project_application_review_projection.v1" ||
+    !["SUBMITTED", "APPROVED", "REJECTED"].includes(value.application_state) ||
+    !["PENDING", "APPROVED", "REJECTED"].includes(value.approval_state) ||
+    !["D", "M", "S", "O", "I", "G"].includes(value.purpose_type) ||
+    typeof value.overview !== "string" ||
+    value.overview.length > 4000 ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value.overview) ||
+    !Array.isArray(value.initial_members) ||
+    value.initial_members.length < 1 ||
+    !Number.isInteger(value.attachment_count) ||
+    value.attachment_count < 0
+  ) {
+    throw projectionInvalid();
+  }
+  const initialMembers = value.initial_members.map(member => {
+    if (
+      !isObject(member) ||
+      !["OWNER", "MANAGER", "MEMBER", "VIEWER"].includes(member.member_role)
+    ) {
+      throw projectionInvalid();
+    }
+    return {
+      subject_id: safeProjectionText(
+        member.subject_id,
+        "project_application.member.subject_id"
+      ),
+      member_role: member.member_role
+    };
+  });
+  return {
+    schema_version: value.schema_version,
+    project_request_code: safeProjectionText(
+      value.project_request_code,
+      "project_application.project_request_code"
+    ),
+    application_revision: positiveInteger(
+      value.application_revision,
+      "project_application.application_revision"
+    ),
+    application_state: value.application_state,
+    approval_state: value.approval_state,
+    name: safeProjectionText(value.name, "project_application.name"),
+    overview: value.overview,
+    purpose_type: value.purpose_type,
+    requester_subject_id: safeProjectionText(
+      value.requester_subject_id,
+      "project_application.requester_subject_id"
+    ),
+    project_owner_subject_id: safeProjectionText(
+      value.project_owner_subject_id,
+      "project_application.project_owner_subject_id"
+    ),
+    project_manager_subject_id: safeProjectionText(
+      value.project_manager_subject_id,
+      "project_application.project_manager_subject_id"
+    ),
+    company_id: safeProjectionText(
+      value.company_id,
+      "project_application.company_id"
+    ),
+    nvt_project_id: safeProjectionText(
+      value.nvt_project_id,
+      "project_application.nvt_project_id"
+    ),
+    start_date: value.start_date == null ? null : requiredDate(value.start_date),
+    end_date: value.end_date == null ? null : requiredDate(value.end_date),
+    currency: requiredCurrency(value.currency),
+    initial_members: initialMembers,
+    attachment_count: value.attachment_count
   };
 }
 

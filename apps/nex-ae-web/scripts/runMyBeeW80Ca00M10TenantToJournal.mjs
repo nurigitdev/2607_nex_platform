@@ -595,6 +595,7 @@ async function approveProjectApplication(
     user.password
   );
   const networkFailures = [];
+  const approvalResponses = [];
   const observeFailure = request => {
     let path = "unknown";
     try { path = new URL(request.url()).pathname; } catch { path = "invalid-url"; }
@@ -604,7 +605,17 @@ async function approveProjectApplication(
       error: String(request.failure()?.errorText ?? "unknown").replaceAll(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96)
     });
   };
+  const observeApprovalResponse = response => {
+    const url = new URL(response.url());
+    if (!url.pathname.includes("/api/v1/approval-gates/")) return;
+    approvalResponses.push({
+      method: response.request().method(),
+      path: url.pathname.split("/api/v1/approval-gates/")[1]?.slice(0, 120) ?? "unknown",
+      status: response.status()
+    });
+  };
   page.on("requestfailed", observeFailure);
+  page.on("response", observeApprovalResponse);
   try {
     await openApprovalInbox(page);
     const deadline = Date.now() + 180_000;
@@ -616,11 +627,9 @@ async function approveProjectApplication(
     }
     if (await item.count() === 0) throw new Error("ProjectApprovalGateUnavailable");
     await item.click();
-    await page.getByRole("heading", { name: "Project 신청 결재", exact: true })
+    await page.getByRole("heading", { name: "Project 신청 내용", exact: true })
       .waitFor();
     if (expectedReview) {
-      await page.getByRole("heading", { name: "Project 신청 내용", exact: true })
-        .waitFor();
       await page.getByText(expectedReview.overview, { exact: true }).waitFor();
       await page.getByText(expectedReview.attachmentName, { exact: true }).waitFor();
       const contentLink = page.getByRole("link", {
@@ -644,6 +653,7 @@ async function approveProjectApplication(
     await page.getByRole("heading", { name: "결정이 기록되었습니다" }).waitFor();
     return await capture(page, screenshotName);
   } catch (error) {
+    await capture(page, `diagnostic-project-approval-${user.subject_id}.png`).catch(() => null);
     const latest = networkFailures.at(-1);
     const code = String(error?.message ?? error)
       .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
@@ -651,11 +661,18 @@ async function approveProjectApplication(
     const network = latest
       ? `${latest.method}:${latest.path}:${latest.error}`
       : "none";
+    const responses = approvalResponses.slice(-6)
+      .map(value => `${value.method}:${value.path}:${value.status}`)
+      .join("|") || "none";
+    const alerts = (await page.getByRole("alert").allTextContents().catch(() => []))
+      .map(value => value.replaceAll(/[^A-Za-z0-9가-힣_.:-]/g, "_").slice(0, 96))
+      .join("|") || "none";
     throw new Error(
-      `ProjectApprovalFailure:${user.subject_id}:${code}:network=${network}`
+      `ProjectApprovalFailure:${user.subject_id}:${code}:network=${network}:responses=${responses}:alerts=${alerts}`
     );
   } finally {
     page.off("requestfailed", observeFailure);
+    page.off("response", observeApprovalResponse);
     await context.close();
   }
 }
@@ -683,7 +700,7 @@ async function rejectProjectApplication(
     }
     if (await item.count() === 0) throw new Error("ProjectRejectionGateUnavailable");
     await item.click();
-    await page.getByRole("heading", { name: "Project 신청 결재", exact: true })
+    await page.getByRole("heading", { name: "Project 신청 내용", exact: true })
       .waitFor();
     await page.getByLabel(/반려 사유/).fill(rejectionReason);
     await page.getByRole("button", { name: "반려", exact: true }).click();
@@ -1061,7 +1078,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       schema_version: "mybee_w80_ca00m10_playwright.v1",
       status: "FAIL",
       failure_code: error instanceof Error
-        ? error.message.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 160)
+        ? error.message.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 512)
         : "UnknownError",
       secret_included: false,
       raw_prompt_included: false
