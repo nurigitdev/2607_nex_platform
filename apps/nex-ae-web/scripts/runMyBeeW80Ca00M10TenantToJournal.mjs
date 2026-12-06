@@ -155,6 +155,48 @@ async function saveProjectDraft(page) {
   }
 }
 
+async function saveProjectDraftAttachment(page, projectRequestCode) {
+  const responses = [];
+  const observeResponse = response => {
+    const path = new URL(response.url()).pathname;
+    if (!path.includes(`/api/v1/project-applications/${projectRequestCode}`)) return;
+    responses.push({
+      method: response.request().method(),
+      path: path.slice(path.indexOf(`/api/v1/project-applications/`)),
+      status: response.status(),
+      response
+    });
+  };
+  page.on("response", observeResponse);
+  try {
+    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    const deadline = Date.now() + 60_000;
+    let finalResponse = null;
+    while (Date.now() < deadline && finalResponse === null) {
+      const failed = responses.find(value => value.status >= 400);
+      if (failed) {
+        const body = await failed.response.json().catch(() => ({}));
+        throw new Error(
+          `ProjectAttachmentSaveFailure:${failed.method}:${failed.status}:${commandErrorCode(body)}`
+        );
+      }
+      finalResponse = responses.find(value =>
+        value.method === "PATCH" &&
+        value.path.endsWith(`/api/v1/project-applications/${projectRequestCode}`)
+      )?.response ?? null;
+      if (finalResponse === null) await page.waitForTimeout(100);
+    }
+    if (finalResponse === null) {
+      const statusTrace = responses
+        .map(value => `${value.method}:${value.status}`)
+        .join("|") || "none";
+      throw new Error(`ProjectAttachmentSaveIncomplete:${statusTrace}`);
+    }
+  } finally {
+    page.off("response", observeResponse);
+  }
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -770,7 +812,7 @@ async function projectPhase(browser) {
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4\n% NeX Project application evidence\n%%EOF\n")
     });
-    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    await saveProjectDraftAttachment(page, projectRequestCode);
     await page.getByText(projectAttachmentName, { exact: true }).waitFor();
     screenshots.push(await capture(page, "04-project-application-draft.png"));
     await page.getByRole("button", { name: "닫기", exact: true }).click();

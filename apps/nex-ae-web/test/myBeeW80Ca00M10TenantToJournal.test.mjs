@@ -214,6 +214,9 @@ test("Project approval diagnostics remain identity and route bounded", async () 
   assert.match(source, /draftActionDeadline = Date\.now\(\) \+ 30_000/);
   assert.match(source, /while \(Date\.now\(\) < draftActionDeadline && await createButton\.isDisabled\(\)\)/);
   assert.match(source, /ProjectDraftCreateFailure:/);
+  assert.match(source, /ProjectAttachmentSaveFailure:/);
+  assert.match(source, /ProjectAttachmentSaveIncomplete:/);
+  assert.match(source, /saveProjectDraftAttachment\(page, projectRequestCode\)/);
   assert.match(source, /name: "Project 신청 내용", exact: true/);
   assert.doesNotMatch(source, /name: "Project 신청 결재", exact: true/);
   assert.match(source, /diagnostic-project-approval-/);

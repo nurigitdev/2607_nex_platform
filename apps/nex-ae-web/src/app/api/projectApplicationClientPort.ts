@@ -484,7 +484,7 @@ function projectApplicationAttachmentManifest(value: unknown): ProjectApplicatio
       display_name: requiredText(item.display_name),
       media_type: requiredText(item.media_type),
       size_bytes: nonNegativeInteger(item.size_bytes),
-      content_sha256: requiredHashRef(item.content_sha256),
+      content_sha256: requiredSha256Digest(item.content_sha256),
     });
   });
   const count = nonNegativeInteger(value.attachment_count);
@@ -606,6 +606,12 @@ function nonNegativeInteger(value: unknown) {
 function requiredHashRef(value: unknown) {
   const result = requiredText(value);
   if (!/^sha256:[0-9a-f]{64}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function requiredSha256Digest(value: unknown) {
+  const result = requiredText(value);
+  if (!/^[0-9a-f]{64}$/.test(result)) throw invalidResponse();
   return result;
 }
 

@@ -160,7 +160,7 @@ const ATTACHMENT_MANIFEST = {
     display_name: "scope.pdf",
     media_type: "application/pdf",
     size_bytes: 5,
-    content_sha256: `sha256:${"0".repeat(64)}`,
+    content_sha256: "0".repeat(64),
   }],
 };
 

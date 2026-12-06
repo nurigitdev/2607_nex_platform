@@ -219,6 +219,23 @@ def test_project_application_attachment_alias_binds_and_locks_owner_manifest(
     )
     assert manifest["attachment_count"] == 1
     assert manifest["items"][0]["display_name"] == "scope.pdf"
+    assert set(manifest) == {
+        "schema_version",
+        "attachment_batch_id",
+        "attachment_manifest_hash",
+        "attachment_count",
+        "total_size_bytes",
+        "items",
+    }
+    assert set(manifest["items"][0]) == {
+        "attachment_id",
+        "display_name",
+        "media_type",
+        "size_bytes",
+        "content_sha256",
+    }
+    assert len(manifest["items"][0]["content_sha256"]) == 64
+    assert not manifest["items"][0]["content_sha256"].startswith("sha256:")
     assert "owner_subject_ref" not in manifest
     assert "object_ref" not in locked.text
     admitted = _admit_project_attachment_manifest(
