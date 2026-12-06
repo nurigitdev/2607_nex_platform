@@ -907,6 +907,93 @@ def test_mixed_full_scheduler_starts_ae_then_repository_and_caps_two_workers(
         )
 
 
+def test_protected_repository_database_guard_rejects_dev_and_redacts_urls(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path
+    test_path = root / "tests/test_protected.py"
+    test_path.parent.mkdir(parents=True)
+    test_path.write_text(
+        "NEX_EOS_DATABASE_URL = 'runtime'\n"
+        "NEX_EOS_TEST_DATABASE_URL = 'acceptance'\n",
+        encoding="utf-8",
+    )
+    artifacts = gate.build_lane_artifact_paths(
+        root=root,
+        run_id="database-guard",
+        lane=gate.REPOSITORY_PROTECTED_LANE,
+    )
+    plan = gate.LaneExecutionPlan(
+        lane=gate.REPOSITORY_PROTECTED_LANE,
+        tests=("tests/test_protected.py",),
+        command=("pytest",),
+        artifacts=artifacts,
+    )
+
+    with pytest.raises(ValueError, match="rejects development database"):
+        gate._validate_lane_database_environment(
+            root=root,
+            plan=plan,
+            environ={
+                "NEX_EOS_DATABASE_URL": (
+                    "postgresql+psycopg://user:secret@localhost/nex_eos_dev"
+                )
+            },
+        )
+    with pytest.raises(ValueError, match="must end with _test"):
+        gate._validate_lane_database_environment(
+            root=root,
+            plan=plan,
+            environ={
+                "NEX_EOS_TEST_DATABASE_URL": (
+                    "postgresql+psycopg://user:secret@localhost/nex_eos_stage"
+                )
+            },
+        )
+
+    evidence = gate._validate_lane_database_environment(
+        root=root,
+        plan=plan,
+        environ={
+            "NEX_EOS_DATABASE_URL": (
+                "postgresql+psycopg://user:secret@localhost/nex_eos_test"
+            ),
+            "NEX_EOS_TEST_DATABASE_URL": (
+                "postgresql+psycopg://user:secret@localhost/nex_eos_test"
+            ),
+        },
+    )
+
+    assert evidence == {
+        "status": "PASS",
+        "checked_database_envs": [
+            {"env": "NEX_EOS_DATABASE_URL", "database": "nex_eos_test"},
+            {"env": "NEX_EOS_TEST_DATABASE_URL", "database": "nex_eos_test"},
+        ],
+        "referenced_database_env_count": 2,
+    }
+    assert "secret" not in json.dumps(evidence)
+
+
+def test_nonprotected_lane_does_not_claim_database_admission(tmp_path: Path) -> None:
+    plan = gate.LaneExecutionPlan(
+        lane=gate.REPOSITORY_CONCURRENT_LANE,
+        tests=(),
+        command=("pytest",),
+        artifacts=gate.build_lane_artifact_paths(
+            root=tmp_path,
+            run_id="database-not-required",
+            lane=gate.REPOSITORY_CONCURRENT_LANE,
+        ),
+    )
+
+    assert gate._validate_lane_database_environment(
+        root=tmp_path,
+        plan=plan,
+        environ={"NEX_EOS_DATABASE_URL": "not-a-url"},
+    ) == {"status": "NOT_REQUIRED", "checked_database_envs": []}
+
+
 def test_checkpoint_result_fails_without_complete_serial_closure(
     tmp_path: Path,
 ) -> None:

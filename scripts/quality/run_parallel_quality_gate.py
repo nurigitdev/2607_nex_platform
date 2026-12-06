@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Callable, Sequence
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED_SERVICE_ROOT = ROOT / "services" / "_shared"
@@ -65,6 +66,7 @@ CHECKPOINT_STATEMENT_MIN = "95"
 CHECKPOINT_BRANCH_MIN = "94"
 RUN_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,95}$")
 LANE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+DATABASE_ENV_PATTERN = re.compile(r"\bNEX_[A-Z0-9_]+_DATABASE_URL\b")
 
 REPOSITORY_OWNER_SOURCE_TOKENS: Mapping[str, tuple[str, ...]] = {
     "nex-ae-api": ("nex_ae_api", "services/nex-ae-api", "nex-ae-api"),
@@ -1294,6 +1296,11 @@ def _execute_lane_plan(
     started_signal: threading.Event | None,
 ) -> dict[str, object]:
     env = lane_environment(plan.artifacts, dict(environ))
+    database_admission = _validate_lane_database_environment(
+        root=root,
+        plan=plan,
+        environ=env,
+    )
     started = clock()
     with plan.artifacts.stdout_log.open("w", encoding="utf-8") as stdout_file:
         with plan.artifacts.stderr_log.open("w", encoding="utf-8") as stderr_file:
@@ -1315,11 +1322,61 @@ def _execute_lane_plan(
         "test_file_count": len(plan.tests),
         "exit_code": int(completed.returncode),
         "duration_seconds": round(duration, 3),
+        "database_admission": database_admission,
         "artifacts": plan.artifacts.relative_payload(root),
         "command_digest": semantic_sha256_hash_ref(list(plan.command)),
     }
     write_inventory(plan.artifacts.evidence_json, evidence)
     return evidence
+
+
+def _validate_lane_database_environment(
+    *,
+    root: Path,
+    plan: LaneExecutionPlan,
+    environ: Mapping[str, str],
+) -> dict[str, object]:
+    if plan.lane != REPOSITORY_PROTECTED_LANE:
+        return {"status": "NOT_REQUIRED", "checked_database_envs": []}
+    referenced_keys = sorted(
+        {
+            key
+            for path in plan.tests
+            for key in DATABASE_ENV_PATTERN.findall(
+                (root / path).read_text(encoding="utf-8")
+            )
+        }
+    )
+    checked: list[dict[str, str]] = []
+    for key in referenced_keys:
+        value = environ.get(key)
+        if not value:
+            continue
+        database_name = _postgres_database_name(value)
+        if database_name.endswith("_dev"):
+            raise ValueError(
+                f"protected repository lane rejects development database: {key}"
+            )
+        if key.endswith("_TEST_DATABASE_URL") and not database_name.endswith("_test"):
+            raise ValueError(
+                f"protected repository test database must end with _test: {key}"
+            )
+        checked.append({"env": key, "database": database_name})
+    return {
+        "status": "PASS",
+        "checked_database_envs": checked,
+        "referenced_database_env_count": len(referenced_keys),
+    }
+
+
+def _postgres_database_name(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme not in {"postgresql", "postgresql+psycopg"}:
+        raise ValueError("protected repository database URL must be PostgreSQL")
+    database_name = parsed.path.lstrip("/").split("?", 1)[0]
+    if not database_name:
+        raise ValueError("protected repository database URL has no database name")
+    return database_name
 
 
 def _ordered_owner_lanes(lanes: Sequence[str]) -> tuple[str, ...]:

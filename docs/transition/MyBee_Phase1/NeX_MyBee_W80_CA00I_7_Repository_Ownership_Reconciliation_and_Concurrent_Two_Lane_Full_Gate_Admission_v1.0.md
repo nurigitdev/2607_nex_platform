@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.3 COMPLETE
+**Status:** IN PROGRESS / W80-CA00I.7.1-.4 COMPLETE
 
 **Predecessor:** W80-CA00I.6
 
@@ -265,6 +265,13 @@ not enter the mixed queue. Focused evidence is documented in
 - prove admitted `nex_*_test` identities and zero residue;
 - retain Docker, browser, provider, restart, migration, and shared-port work in
   the serial closure.
+
+**As-Built:** COMPLETE. The protected lane contains `20` manifest-admitted
+tests and executes after `229` serial-integration tests. It identifies `13`
+referenced database environment keys, rejects development targets and invalid
+test identities before pytest, and records no URL or credential. Focused
+evidence is documented in
+[`mybee_phase1_w80_ca00i7_4_protected_repository_database_guard.md`](../../slices/mybee_phase1_w80_ca00i7_4_protected_repository_database_guard.md).
 
 ### W80-CA00I.7.5 - Same-Revision Parity and Performance Admission
 

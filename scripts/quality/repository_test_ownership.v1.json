@@ -1430,13 +1430,14 @@
       "observed_risk_signals": [
         "DATABASE_REFERENCE",
         "MIGRATION_OR_RESET",
+        "SHARED_PORT_OR_DAEMON",
         "PROCESS_OR_RESTART",
         "REPORT_OR_SHARED_ARTIFACT"
       ],
       "owner": null,
       "path": "tests/test_parallel_quality_gate.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:69dc87052b6bab55d09567cc672e4d000e1939fbc83f6f15ba385af5ddff1c5c"
+      "source_digest": "sha256:4451660f9a6c4c88b5df0eb8400bd2a10f793e0561a14d6cc763130f4e0bbdf4"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
