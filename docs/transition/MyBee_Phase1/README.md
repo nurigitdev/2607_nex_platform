@@ -298,6 +298,16 @@ newly approved Project Code for the existing proposal-to-Journal path. The
 canonical document is
 [`NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`](NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md).
 
+W80-CA00P is the post-CA00O Project-application usability and evidence
+hardening amendment. It removes browser authority over owner, company, and NVT
+selection; adds an active Tenant PM/member directory; binds overview and a
+private attachment manifest into the immutable application revision; enriches
+committee review; and projects terminal rejection time and reason to the
+requester. It reuses the existing EOS application, WC decision, OA identity,
+organization, and private-storage boundaries rather than creating a second
+workflow. The canonical document is
+[`NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`](NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

@@ -50,12 +50,8 @@ _WRITE_FIELDS = frozenset(
     {
         "purpose_type",
         "name",
-        "project_owner_subject_id",
         "project_manager_subject_id",
         "initial_members",
-        "parent_project_id",
-        "nvt_project_id",
-        "company_id",
         "start_date",
         "end_date",
         "currency",

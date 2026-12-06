@@ -143,11 +143,8 @@ def _draft_payload() -> dict[str, Any]:
     return {
         "purpose_type": "D",
         "name": "Project Application",
-        "project_owner_subject_id": "employee-8102",
         "project_manager_subject_id": "employee-8103",
         "initial_members": [{"subject_id": "employee-8104", "member_role": "MEMBER"}],
-        "nvt_project_id": NVT_ID,
-        "company_id": COMPANY_ID,
         "start_date": "2027-01-01",
         "end_date": "2027-12-31",
         "currency": "KRW",
@@ -256,7 +253,8 @@ def test_facade_create_generates_identity_and_ignores_no_authority_fields() -> N
     assert response.status_code == 201
     payload = source.calls[0]["payload"]
     assert payload["application_id"]
-    assert payload["project_owner_subject_id"] == "employee-8102"
+    assert "project_owner_subject_id" not in payload
+    assert "company_id" not in payload and "nvt_project_id" not in payload
     assert "tenant_id" not in payload and "applicant_subject_id" not in payload
 
     denied = client.post(
@@ -265,6 +263,14 @@ def test_facade_create_generates_identity_and_ignores_no_authority_fields() -> N
         headers=_headers(),
     )
     assert denied.status_code == 422
+    assert len(source.calls) == 1
+
+    authority_denied = client.post(
+        "/api/v1/project-applications",
+        json={**_draft_payload(), "company_id": COMPANY_ID},
+        headers=_headers(),
+    )
+    assert authority_denied.status_code == 422
     assert len(source.calls) == 1
 
 

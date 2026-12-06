@@ -4,7 +4,7 @@ import json
 import re
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_transactions import EOS_METADATA
 from .legal_entities import EOS_LEGAL_ENTITY_TABLE
+from .organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
 from .projects import (
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_TABLE,
@@ -59,6 +60,8 @@ PROJECT_CODE_KINDS = frozenset({"REQUEST", "REGISTRATION"})
 PROJECT_SERIAL_MIN = 1
 PROJECT_SERIAL_MAX = 9999
 PROJECT_APPLICATION_MEMBER_LIMIT = 500
+PROJECT_APPLICATION_DEFAULT_NVT_CODE = "DEFAULT"
+PROJECT_APPLICATION_DEFAULT_NVT_NAME = "Default NVT Project"
 
 _SEOUL = ZoneInfo("Asia/Seoul")
 _TENANT_CODE = re.compile(r"^[A-Z0-9]{4}$")
@@ -343,6 +346,174 @@ class SqlAlchemyEosProjectApplicationRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
         return [dict(row) for row in rows]
+
+    def resolve_application_defaults(
+        self, *, tenant_id: str, applicant_subject_id: str
+    ) -> dict[str, str]:
+        tenant = _tenant_code(tenant_id)
+        applicant = _scoped_id("applicant_subject_id", applicant_subject_id)
+        try:
+            with self._session_factory.begin() as session:
+                company = self._resolve_applicant_company(
+                    session,
+                    tenant_id=tenant,
+                    applicant_subject_id=applicant,
+                )
+                nvt_project_id = self._resolve_default_nvt_project(
+                    session,
+                    tenant_id=tenant,
+                )
+                return {
+                    "company_id": str(company["company_id"]),
+                    "company_code": str(company["company_code"]),
+                    "nvt_project_id": nvt_project_id,
+                }
+        except EosProjectApplicationError:
+            raise
+        except IntegrityError as exc:
+            raise _conflict("Default Project application authority conflicts") from exc
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    @staticmethod
+    def _resolve_applicant_company(
+        session: Session,
+        *,
+        tenant_id: str,
+        applicant_subject_id: str,
+    ) -> Mapping[str, Any]:
+        memberships = (
+            session.execute(
+                select(EOS_ORG_MEMBERSHIP_TABLE).where(
+                    EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant_id,
+                    EOS_ORG_MEMBERSHIP_TABLE.c.principal_ref_type == "oa.user",
+                    EOS_ORG_MEMBERSHIP_TABLE.c.principal_id
+                    == applicant_subject_id,
+                    EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind == "PRIMARY",
+                    EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+                )
+            )
+            .mappings()
+            .all()
+        )
+        if len(memberships) != 1:
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_COMPANY_AUTHORITY_AMBIGUOUS",
+                "Applicant must have exactly one ACTIVE PRIMARY organization membership",
+                status_code=409,
+            )
+        unit_id = str(memberships[0]["org_unit_id"])
+        visited: set[str] = set()
+        company_unit: Mapping[str, Any] | None = None
+        while unit_id not in visited:
+            visited.add(unit_id)
+            unit = (
+                session.execute(
+                    select(EOS_ORG_UNIT_TABLE).where(
+                        EOS_ORG_UNIT_TABLE.c.tenant_id == tenant_id,
+                        EOS_ORG_UNIT_TABLE.c.org_unit_id == unit_id,
+                        EOS_ORG_UNIT_TABLE.c.status == "ACTIVE",
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if unit is None:
+                break
+            if unit["org_unit_type"] == "COMPANY":
+                company_unit = unit
+                break
+            parent = unit["parent_org_unit_id"]
+            if parent is None:
+                break
+            unit_id = str(parent)
+        if company_unit is None:
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_COMPANY_AUTHORITY_MISSING",
+                "Applicant organization has no ACTIVE COMPANY ancestor",
+                status_code=409,
+            )
+        companies = (
+            session.execute(
+                select(EOS_LEGAL_ENTITY_TABLE).where(
+                    EOS_LEGAL_ENTITY_TABLE.c.tenant_id == tenant_id,
+                    EOS_LEGAL_ENTITY_TABLE.c.company_code
+                    == company_unit["org_unit_code"],
+                    EOS_LEGAL_ENTITY_TABLE.c.status == "ACTIVE",
+                )
+            )
+            .mappings()
+            .all()
+        )
+        if len(companies) != 1:
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_COMPANY_AUTHORITY_AMBIGUOUS",
+                "Applicant COMPANY organization must map to exactly one ACTIVE Legal Entity",
+                status_code=409,
+            )
+        return companies[0]
+
+    @staticmethod
+    def _resolve_default_nvt_project(
+        session: Session, *, tenant_id: str
+    ) -> str:
+        now = datetime.now(UTC)
+        values = {
+            "tenant_id": tenant_id,
+            "nvt_project_id": str(
+                uuid.uuid5(
+                    uuid.NAMESPACE_URL,
+                    "https://nex-platform.local/eos/default-nvt/" + tenant_id,
+                )
+            ),
+            "nvt_project_code": PROJECT_APPLICATION_DEFAULT_NVT_CODE,
+            "name": PROJECT_APPLICATION_DEFAULT_NVT_NAME,
+            "status": "ACTIVE",
+            "version": 1,
+            "created_at": now,
+            "updated_at": now,
+        }
+        dialect = session.get_bind().dialect.name
+        if dialect == "postgresql":
+            statement = postgresql_insert(EOS_NVT_PROJECT_TABLE).values(**values)
+        elif dialect == "sqlite":
+            statement = sqlite_insert(EOS_NVT_PROJECT_TABLE).values(**values)
+        else:
+            statement = None
+        if statement is not None:
+            session.execute(
+                statement.on_conflict_do_nothing(
+                    index_elements=["tenant_id", "nvt_project_code"]
+                )
+            )
+        else:
+            existing = session.execute(
+                select(EOS_NVT_PROJECT_TABLE.c.nvt_project_id).where(
+                    EOS_NVT_PROJECT_TABLE.c.tenant_id == tenant_id,
+                    EOS_NVT_PROJECT_TABLE.c.nvt_project_code
+                    == PROJECT_APPLICATION_DEFAULT_NVT_CODE,
+                )
+            ).scalar_one_or_none()
+            if existing is None:
+                session.execute(EOS_NVT_PROJECT_TABLE.insert().values(**values))
+        found = (
+            session.execute(
+                select(EOS_NVT_PROJECT_TABLE).where(
+                    EOS_NVT_PROJECT_TABLE.c.tenant_id == tenant_id,
+                    EOS_NVT_PROJECT_TABLE.c.nvt_project_code
+                    == PROJECT_APPLICATION_DEFAULT_NVT_CODE,
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if found is None or found["status"] != "ACTIVE":
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_DEFAULT_NVT_UNAVAILABLE",
+                "Tenant default NVT Project is unavailable",
+                status_code=409,
+            )
+        return str(found["nvt_project_id"])
 
     def revise_draft(
         self,
@@ -886,7 +1057,9 @@ class EosProjectApplicationService:
                 status_code=403,
             )
         self._authorize(value.tenant_id, requester, PROJECT_APPLICATION_CREATE_SCOPE)
-        return self._repository.create_draft(value)
+        return self._repository.create_draft(
+            self._authority_bound_draft(value, requester=requester)
+        )
 
     def revise_draft(
         self,
@@ -898,9 +1071,25 @@ class EosProjectApplicationService:
         requester = _scoped_id("requester_subject_id", requester_subject_id)
         self._authorize(value.tenant_id, requester, PROJECT_APPLICATION_CREATE_SCOPE)
         return self._repository.revise_draft(
-            value,
+            self._authority_bound_draft(value, requester=requester),
             expected_version=expected_version,
             actor_subject_id=requester,
+        )
+
+    def _authority_bound_draft(
+        self, value: ProjectApplicationDraft, *, requester: str
+    ) -> ProjectApplicationDraft:
+        defaults = self._repository.resolve_application_defaults(
+            tenant_id=value.tenant_id,
+            applicant_subject_id=requester,
+        )
+        return replace(
+            value,
+            applicant_subject_id=requester,
+            project_owner_subject_id=requester,
+            parent_project_id=None,
+            nvt_project_id=defaults["nvt_project_id"],
+            company_id=defaults["company_id"],
         )
 
     def submit(

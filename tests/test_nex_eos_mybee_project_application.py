@@ -25,12 +25,13 @@ from nex_eos import (
     ProjectApplicationDraft,
     ProjectApplicationMember,
     ProjectInput,
-    SqlAlchemyEosProjectApplicationRepository,
     SqlAlchemyEosLegalEntityRepository,
+    SqlAlchemyEosProjectApplicationRepository,
     SqlAlchemyEosProjectRepository,
     build_eos_database_runtime,
     create_eos_app,
 )
+from nex_eos.organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
 from nex_runtime import issue_mock_service_token, psycopg_database_url
 from psycopg import sql
 from run_migrations import run_service_migrations
@@ -51,6 +52,9 @@ NVT_ID = "b1000000-0000-4000-8000-000000000001"
 COMPANY_ID = "b1000000-0000-4000-8000-000000000002"
 APPLICATION_ID = "b2000000-0000-4000-8000-000000000001"
 PROJECT_ID = "b3000000-0000-4000-8000-000000000001"
+COMPANY_UNIT_ID = "b4000000-0000-4000-8000-000000000001"
+TEAM_UNIT_ID = "b4000000-0000-4000-8000-000000000002"
+MEMBERSHIP_ID = "b4000000-0000-4000-8000-000000000003"
 
 
 class AuthorizationSource:
@@ -103,6 +107,57 @@ def runtime():
             date(2026, 1, 1),
         )
     )
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    with factory.begin() as session:
+        session.execute(
+            EOS_ORG_UNIT_TABLE.insert(),
+            [
+                {
+                    "tenant_id": TENANT,
+                    "org_unit_id": COMPANY_UNIT_ID,
+                    "org_unit_code": "VO00",
+                    "name": "VO00 Company",
+                    "org_unit_type": "COMPANY",
+                    "parent_org_unit_id": None,
+                    "status": "ACTIVE",
+                    "effective_from": now,
+                    "effective_until": None,
+                    "version": 1,
+                    "created_at": now,
+                    "updated_at": now,
+                },
+                {
+                    "tenant_id": TENANT,
+                    "org_unit_id": TEAM_UNIT_ID,
+                    "org_unit_code": "FIN",
+                    "name": "Finance Team",
+                    "org_unit_type": "TEAM",
+                    "parent_org_unit_id": COMPANY_UNIT_ID,
+                    "status": "ACTIVE",
+                    "effective_from": now,
+                    "effective_until": None,
+                    "version": 1,
+                    "created_at": now,
+                    "updated_at": now,
+                },
+            ],
+        )
+        session.execute(
+            EOS_ORG_MEMBERSHIP_TABLE.insert().values(
+                tenant_id=TENANT,
+                org_membership_id=MEMBERSHIP_ID,
+                org_unit_id=TEAM_UNIT_ID,
+                principal_ref_type="oa.user",
+                principal_id=APPLICANT,
+                membership_kind="PRIMARY",
+                status="ACTIVE",
+                effective_from=now,
+                effective_until=None,
+                version=1,
+                created_at=now,
+                updated_at=now,
+            )
+        )
     projects = SqlAlchemyEosProjectRepository(factory)
     projects.create_nvt_project(
         NvtProjectInput(TENANT, NVT_ID, "NVT-W30", "W30 Portfolio")
@@ -557,6 +612,9 @@ def test_application_validation_hierarchy_and_corruption_guards(runtime) -> None
 def test_owner_scope_authorization_and_exact_request_resolver(runtime) -> None:
     _engine, _factory, _projects, applications, authorization, service = runtime
     created = service.create_draft(_draft(), requester_subject_id=APPLICANT)
+    assert created["project_owner_subject_id"] == APPLICANT
+    assert created["payload"]["company_id"] == COMPANY_ID
+    assert created["payload"]["nvt_project_id"] != NVT_ID
     assert (
         service.get_application(
             tenant_id=TENANT,
@@ -593,6 +651,26 @@ def test_owner_scope_authorization_and_exact_request_resolver(runtime) -> None:
         )
         is None
     )
+
+
+def test_authority_defaults_fail_closed_without_primary_membership(runtime) -> None:
+    _engine, factory, _projects, applications, _authorization, service = runtime
+    with factory.begin() as session:
+        session.execute(
+            delete(EOS_ORG_MEMBERSHIP_TABLE).where(
+                EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == TENANT,
+                EOS_ORG_MEMBERSHIP_TABLE.c.principal_id == APPLICANT,
+            )
+        )
+    with pytest.raises(EosProjectApplicationError) as denied:
+        service.create_draft(_draft(), requester_subject_id=APPLICANT)
+    assert denied.value.error_code == (
+        "EOS_PROJECT_APPLICATION_COMPANY_AUTHORITY_AMBIGUOUS"
+    )
+    assert applications.get_by_request_code(
+        tenant_id=TENANT,
+        project_request_code="VO00R260001",
+    ) is None
 
 
 def test_submit_rechecks_all_project_parties_with_oa(runtime) -> None:
@@ -1015,11 +1093,12 @@ def test_migration_contract_and_operation_registry() -> None:
     draft_schema = contract["components"]["schemas"][
         "ProjectApplicationDraftCommand"
     ]
+    assert "project_manager_subject_id" in draft_schema["required"]
     assert {
         "company_id",
         "project_owner_subject_id",
-        "project_manager_subject_id",
-    }.issubset(draft_schema["required"])
+        "nvt_project_id",
+    }.isdisjoint(draft_schema["properties"])
     assert "initial_members" in draft_schema["properties"]
 
 

@@ -3345,12 +3345,11 @@ components:
     ProjectApplicationDraftCommand:
       type: object
       additionalProperties: false
-      required: [application_id, purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
+      required: [application_id, purpose_type, name, project_manager_subject_id, currency]
       properties:
         application_id: {type: string, format: uuid}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
-        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
         project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
         initial_members:
           type: array
@@ -3358,28 +3357,17 @@ components:
           uniqueItems: true
           default: []
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
-        parent_project_id: {type: [string, "null"], format: uuid}
-        nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
-      oneOf:
-        - required: [parent_project_id]
-          properties:
-            nvt_project_id: {type: "null"}
-        - required: [nvt_project_id]
-          properties:
-            parent_project_id: {type: "null"}
     ProjectApplicationRevisionCommand:
       type: object
       additionalProperties: false
-      required: [expected_version, purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
+      required: [expected_version, purpose_type, name, project_manager_subject_id, currency]
       properties:
         expected_version: {type: integer, minimum: 1}
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
-        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
         project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
         initial_members:
           type: array
@@ -3387,19 +3375,9 @@ components:
           uniqueItems: true
           default: []
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
-        parent_project_id: {type: [string, "null"], format: uuid}
-        nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
-      oneOf:
-        - required: [parent_project_id]
-          properties:
-            nvt_project_id: {type: "null"}
-        - required: [nvt_project_id]
-          properties:
-            parent_project_id: {type: "null"}
     ProjectApplicationMemberCommand:
       type: object
       additionalProperties: false
