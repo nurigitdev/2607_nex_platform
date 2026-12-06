@@ -34,11 +34,26 @@ REPOSITORY_CONCURRENT_LANE = "repository-concurrent"
 REPOSITORY_PROTECTED_LANE = "repository-protected"
 REPOSITORY_MANIFEST_SCHEMA_VERSION = "nex.repository_test_ownership.v1"
 REPOSITORY_MANIFEST_PATH = Path("scripts/quality/repository_test_ownership.v1.json")
-POST_OWNER_LANES = (
+CHECKPOINT_POST_OWNER_LANES = (
     SERIAL_INTEGRATION_LANE,
     REPOSITORY_CONCURRENT_LANE,
     REPOSITORY_PROTECTED_LANE,
 )
+FULL_POST_MIXED_LANES = (
+    SERIAL_INTEGRATION_LANE,
+    REPOSITORY_PROTECTED_LANE,
+)
+FULL_OWNER_DURATION_HINT_SECONDS: Mapping[str, float] = {
+    "nex-ae-api": 899.986,
+    "nex-cx": 472.020,
+    "nex-eos": 411.370,
+    "nex-ag": 332.706,
+    "nex-oa": 309.558,
+    "nex-runtime": 193.646,
+    "nex-mo": 136.449,
+    "nex-wc": 70.831,
+    "nex-wa": 63.108,
+}
 EXECUTION_CLASSES = {
     "OWNER_SERVICE",
     "REPOSITORY_CONCURRENT",
@@ -615,6 +630,114 @@ def execute_owner_service_lanes(
     return evidence
 
 
+def execute_mixed_full_lanes(
+    *,
+    root: Path,
+    inventory: Mapping[str, object],
+    run_id: str,
+    owner_lanes: Sequence[str],
+    max_parallel: int,
+    python_bin: str = "./.venv/bin/python",
+    environ: Mapping[str, str] | None = None,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, object]:
+    if max_parallel != 2:
+        raise ValueError("mixed Full Gate requires exactly 2 pytest processes")
+    ordered_owners = _ordered_full_owner_lanes(owner_lanes)
+    lanes = [ordered_owners[0]]
+    lane_counts = inventory["lane_counts"]
+    if lane_counts.get(REPOSITORY_CONCURRENT_LANE, 0):  # type: ignore[union-attr]
+        lanes.append(REPOSITORY_CONCURRENT_LANE)
+    lanes.extend(ordered_owners[1:])
+    plans = [
+        build_test_lane_plan(
+            root=root,
+            inventory=inventory,
+            run_id=run_id,
+            lane=lane,
+            python_bin=python_bin,
+        )
+        for lane in lanes
+    ]
+    validate_artifact_isolation([plan.artifacts for plan in plans])
+    for plan in plans:
+        prepare_lane_artifacts(plan.artifacts)
+
+    run_root = root / "reports" / "quality" / "parallel" / run_id
+    write_inventory(run_root / "inventory.json", dict(inventory))
+    started = clock()
+    base_env = dict(os.environ if environ is None else environ)
+    start_events = {plans[0].lane: threading.Event()}
+    if len(plans) > 1 and plans[1].lane == REPOSITORY_CONCURRENT_LANE:
+        start_events[plans[1].lane] = threading.Event()
+    results: dict[str, dict[str, object]] = {}
+    actual_start_order: list[str] = []
+    active_workers = 0
+    maximum_active_workers = 0
+    lock = threading.Lock()
+
+    def execute(plan: LaneExecutionPlan) -> dict[str, object]:
+        nonlocal active_workers, maximum_active_workers
+        with lock:
+            actual_start_order.append(plan.lane)
+            active_workers += 1
+            maximum_active_workers = max(maximum_active_workers, active_workers)
+        try:
+            return _execute_lane_plan(
+                plan,
+                root=root,
+                environ=base_env,
+                runner=runner,
+                clock=clock,
+                started_signal=start_events.get(plan.lane),
+            )
+        finally:
+            with lock:
+                active_workers -= 1
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures: dict[Future[dict[str, object]], str] = {}
+        first = plans[0]
+        futures[executor.submit(execute, first)] = first.lane
+        if not start_events[first.lane].wait(timeout=10):  # pragma: no cover - thread startup failure
+            raise RuntimeError("AE mixed lane did not start within 10 seconds")
+        next_index = 1
+        if len(plans) > 1 and plans[1].lane == REPOSITORY_CONCURRENT_LANE:
+            repository = plans[1]
+            futures[executor.submit(execute, repository)] = repository.lane
+            if not start_events[repository.lane].wait(timeout=10):  # pragma: no cover - thread startup failure
+                raise RuntimeError(
+                    "repository-concurrent lane did not start within 10 seconds"
+                )
+            next_index = 2
+        for plan in plans[next_index:]:
+            futures[executor.submit(execute, plan)] = plan.lane
+        for future in as_completed(futures):
+            lane = futures[future]
+            results[lane] = future.result()
+
+    ordered_results = [results[lane] for lane in lanes]
+    evidence: dict[str, object] = {
+        "schema_version": "nex.parallel_quality_mixed_full_lanes.v1",
+        "status": (
+            "PASS" if all(item["status"] == "PASS" for item in ordered_results) else "FAIL"
+        ),
+        "tier": "full",
+        "run_id": run_id,
+        "revision": inventory["revision"],
+        "inventory_digest": inventory["inventory_digest"],
+        "planned_lane_order": lanes,
+        "lane_start_order": actual_start_order,
+        "max_parallel": 2,
+        "maximum_active_workers": maximum_active_workers,
+        "duration_seconds": round(max(0.0, clock() - started), 3),
+        "lanes": ordered_results,
+    }
+    write_inventory(run_root / "mixed-lanes.json", evidence)
+    return evidence
+
+
 def execute_parallel_checkpoint_gate(
     *,
     root: Path,
@@ -669,7 +792,7 @@ def execute_parallel_checkpoint_gate(
 
     serial_results: list[dict[str, object]] = []
     serial_plans: list[LaneExecutionPlan] = []
-    for lane in POST_OWNER_LANES:
+    for lane in CHECKPOINT_POST_OWNER_LANES:
         if lane_counts.get(lane, 0):  # type: ignore[union-attr]
             plan = build_test_lane_plan(
                 root=root,
@@ -848,7 +971,7 @@ def _write_checkpoint_result(
         and len(serial_results)
         == sum(
             1
-            for lane in POST_OWNER_LANES
+            for lane in CHECKPOINT_POST_OWNER_LANES
             if inventory["lane_counts"].get(lane, 0)  # type: ignore[union-attr]
         )
         and len(closure_results) == 6
@@ -902,14 +1025,13 @@ def execute_parallel_full_test_phase(
         for lane in SERVICE_PROFILES
         if lane != "platform" and lane_counts.get(lane, 0)  # type: ignore[union-attr]
     )
-    owner_evidence = execute_owner_service_lanes(
+    owner_evidence = execute_mixed_full_lanes(
         root=root,
-        tier="full",
+        inventory=inventory,
         run_id=run_id,
-        lanes=owner_lanes,
+        owner_lanes=owner_lanes,
         max_parallel=max_parallel,
         python_bin=python_bin,
-        revision=revision_value,
         environ=environ,
         runner=runner,
         clock=clock,
@@ -933,7 +1055,7 @@ def execute_parallel_full_test_phase(
 
     serial_results: list[dict[str, object]] = []
     serial_plans: list[LaneExecutionPlan] = []
-    for lane in POST_OWNER_LANES:
+    for lane in FULL_POST_MIXED_LANES:
         if not lane_counts.get(lane, 0):  # type: ignore[union-attr]
             continue
         plan = build_test_lane_plan(
@@ -1119,7 +1241,7 @@ def _write_full_test_phase_result(
         and len(serial_results)
         == sum(
             1
-            for lane in POST_OWNER_LANES
+            for lane in FULL_POST_MIXED_LANES
             if inventory["lane_counts"].get(lane, 0)  # type: ignore[union-attr]
         )
         and len(closure_results) == 2
@@ -1128,7 +1250,7 @@ def _write_full_test_phase_result(
         and combined_junit is not None
     )
     evidence: dict[str, object] = {
-        "schema_version": "nex.parallel_full_test_phase.v1",
+        "schema_version": "nex.parallel_full_test_phase.v2",
         "status": "PASS" if passed else "FAIL",
         "tier": "full",
         "run_id": run_id,
@@ -1136,6 +1258,7 @@ def _write_full_test_phase_result(
         "inventory_digest": inventory["inventory_digest"],
         "test_file_count": inventory["test_file_count"],
         "owner_lanes": owner_evidence,
+        "mixed_lanes": owner_evidence,
         "serial_lanes": list(serial_results),
         "closure_commands": list(closure_results),
         "combined_coverage": combined_coverage,
@@ -1215,6 +1338,16 @@ def _ordered_owner_lanes(lanes: Sequence[str]) -> tuple[str, ...]:
     if "nex-ae-api" in unique:
         return ("nex-ae-api", *(lane for lane in unique if lane != "nex-ae-api"))
     return unique
+
+
+def _ordered_full_owner_lanes(lanes: Sequence[str]) -> tuple[str, ...]:
+    ordered = _ordered_owner_lanes(lanes)
+    first = ordered[0]
+    remaining = sorted(
+        ordered[1:],
+        key=lambda lane: (-FULL_OWNER_DURATION_HINT_SECONDS.get(lane, 0.0), lane),
+    )
+    return (first, *remaining)
 
 
 def _validate_run_id(value: str) -> str:

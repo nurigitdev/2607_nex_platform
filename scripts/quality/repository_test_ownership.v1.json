@@ -1436,7 +1436,7 @@
       "owner": null,
       "path": "tests/test_parallel_quality_gate.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:4602b859340b6a046d7ba2a7843900423859b826f18251903ec62d81a0dc56c5"
+      "source_digest": "sha256:69dc87052b6bab55d09567cc672e4d000e1939fbc83f6f15ba385af5ddff1c5c"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",

@@ -842,8 +842,10 @@ def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) ->
 
     assert evidence["status"] == "PASS"
     assert evidence["test_file_count"] == 7
-    assert len(evidence["owner_lanes"]["lanes"]) == 3
-    assert len(evidence["serial_lanes"]) == 2
+    assert len(evidence["mixed_lanes"]["lanes"]) == 4
+    assert evidence["owner_lanes"] == evidence["mixed_lanes"]
+    assert len(evidence["serial_lanes"]) == 1
+    assert evidence["serial_lanes"][0]["lane"] == gate.SERIAL_INTEGRATION_LANE
     assert evidence["combined_coverage"] == "reports/coverage/coverage.json"
     assert evidence["combined_junit"] == "reports/coverage/junit.xml"
     assert evidence["serial_fallback"] == (
@@ -852,6 +854,57 @@ def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) ->
     junit = ET.parse(root / "reports/coverage/junit.xml").getroot()
     assert junit.attrib["tests"] == "7"
     assert (root / "reports/quality/full-test-phase-parallel-latest.json").is_file()
+
+
+def test_mixed_full_scheduler_starts_ae_then_repository_and_caps_two_workers(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="f" * 40,
+    )
+
+    def runner(command, **_kwargs):
+        time.sleep(0.02)
+        return subprocess.CompletedProcess(command, 0)
+
+    evidence = gate.execute_mixed_full_lanes(
+        root=root,
+        inventory=inventory,
+        run_id="mixed-full",
+        owner_lanes=("nex-wc", "nex-eos", "nex-ae-api"),
+        max_parallel=2,
+        python_bin="python-test",
+        environ={"SAFE": "1"},
+        runner=runner,
+    )
+
+    assert evidence["status"] == "PASS"
+    assert evidence["planned_lane_order"][:2] == [
+        "nex-ae-api",
+        gate.REPOSITORY_CONCURRENT_LANE,
+    ]
+    assert evidence["lane_start_order"][:2] == [
+        "nex-ae-api",
+        gate.REPOSITORY_CONCURRENT_LANE,
+    ]
+    assert evidence["planned_lane_order"][2:] == ["nex-eos", "nex-wc"]
+    assert evidence["maximum_active_workers"] == 2
+    assert evidence["max_parallel"] == 2
+    assert (
+        root / "reports/quality/parallel/mixed-full/mixed-lanes.json"
+    ).is_file()
+
+    with pytest.raises(ValueError, match="exactly 2"):
+        gate.execute_mixed_full_lanes(
+            root=root,
+            inventory=inventory,
+            run_id="mixed-full-invalid",
+            owner_lanes=("nex-ae-api",),
+            max_parallel=3,
+        )
 
 
 def test_checkpoint_result_fails_without_complete_serial_closure(

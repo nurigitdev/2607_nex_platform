@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.2 COMPLETE
+**Status:** IN PROGRESS / W80-CA00I.7.1-.3 COMPLETE
 
 **Predecessor:** W80-CA00I.6
 
@@ -250,6 +250,13 @@ risk-signal drift fail before pytest. Evidence is documented in
 - preserve isolated artifacts, exact-once execution, failure cancellation, and
   deterministic evidence;
 - enforce a hard maximum of two active pytest processes.
+
+**As-Built:** COMPLETE. The Full Gate now starts AE first and the admitted
+repository-concurrent lane second, then schedules remaining owner jobs through
+the same exact two-worker pool. Evidence records planned and actual start order
+and observed maximum concurrency. Integration and protected repository work do
+not enter the mixed queue. Focused evidence is documented in
+[`mybee_phase1_w80_ca00i7_3_mixed_two_process_scheduler.md`](../../slices/mybee_phase1_w80_ca00i7_3_mixed_two_process_scheduler.md).
 
 ### W80-CA00I.7.4 - Protected Repository and Database Guard Closure
 
