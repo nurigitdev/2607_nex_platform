@@ -83,6 +83,51 @@ def test_full_inventory_includes_historical_closure_and_is_stable(
     )
 
 
+def test_repository_risk_inventory_is_diagnostic_and_source_backed(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    repository_test = root / "tests/test_repository_policy.py"
+    repository_test.write_text(
+        "from nex_eos import database_reset\n"
+        "import subprocess\n"
+        "\n"
+        "DATABASE_URL = 'postgresql://nex_eos_user@nex_eos_test'\n"
+        "REPORT = 'reports/quality/result.json'\n",
+        encoding="utf-8",
+    )
+
+    evidence = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="9" * 40,
+        generated_at="2026-12-07T00:00:00+00:00",
+    )
+
+    observation = next(
+        item
+        for item in evidence["repository_risk_inventory"]
+        if item["path"] == "tests/test_repository_policy.py"
+    )
+    assert observation["owner_hints"] == ["nex-eos"]
+    assert observation["risk_signals"] == [
+        "DATABASE_REFERENCE",
+        "MIGRATION_OR_RESET",
+        "PROCESS_OR_RESTART",
+        "REPORT_OR_SHARED_ARTIFACT",
+    ]
+    assert observation["manual_review_required"] is True
+    assert str(observation["source_digest"]).startswith("sha256:")
+    assignment = next(
+        item
+        for item in evidence["assignments"]
+        if item["path"] == "tests/test_repository_policy.py"
+    )
+    assert assignment["lane"] == gate.SERIAL_REPOSITORY_LANE
+    assert evidence["repository_risk_counts"]["DATABASE_REFERENCE"] == 1
+    assert evidence["repository_owner_hint_counts"] == {"nex-eos": 1}
+
+
 def test_inventory_write_and_output_validation(tmp_path: Path) -> None:
     evidence = {"status": "PASS"}
     output = tmp_path / "reports/quality/parallel/run/inventory.json"

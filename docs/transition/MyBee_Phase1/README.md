@@ -44,13 +44,14 @@ MyBee office-work AX Service Phase-1 program.
 37. `NeX_MyBee_W80_CA00G_Business_Proposal_Draft_Review_Amount_Tiered_Approval_and_Voucher_Pre_Submission_Review_Boundary_v1.0.md`
 38. `NeX_MyBee_W80_CA00H_Proposal_Voucher_Review_Usability_and_Accounting_Presentation_Boundary_v1.0.md`
 39. `NeX_MyBee_W80_CA00I_Parallel_Owner_Service_Quality_Gate_and_Serial_Protected_Acceptance_Boundary_v1.0.md`
-40. `NeX_MyBee_W80_CA00J_Electronic_Approval_Document_Catalog_Traditional_Draft_Entry_and_Multi_Currency_Presentation_Boundary_v1.0.md`
-41. `NeX_MyBee_W80_CA00K_Hierarchical_Application_Navigation_and_Owner_Scoped_Project_Entry_Boundary_v1.0.md`
-42. `NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`
-43. `NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`
-44. `NeX_MyBee_W80_CA00N_Organizational_Approval_Ladder_and_Canonical_Voucher_Review_Presentation_Boundary_v1.0.md`
-45. `NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`
-46. `NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`
+40. `NeX_MyBee_W80_CA00I_7_Repository_Ownership_Reconciliation_and_Concurrent_Two_Lane_Full_Gate_Admission_v1.0.md`
+41. `NeX_MyBee_W80_CA00J_Electronic_Approval_Document_Catalog_Traditional_Draft_Entry_and_Multi_Currency_Presentation_Boundary_v1.0.md`
+42. `NeX_MyBee_W80_CA00K_Hierarchical_Application_Navigation_and_Owner_Scoped_Project_Entry_Boundary_v1.0.md`
+43. `NeX_MyBee_W80_CA00L_Project_Scoped_Business_Proposal_Spend_Execution_Evidence_and_Accounting_Lineage_Boundary_v1.0.md`
+44. `NeX_MyBee_W80_CA00M_Platform_and_Tenant_Administration_Audit_and_Tenant_Safe_Observability_Boundary_v1.0.md`
+45. `NeX_MyBee_W80_CA00N_Organizational_Approval_Ladder_and_Canonical_Voucher_Review_Presentation_Boundary_v1.0.md`
+46. `NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`
+47. `NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -182,6 +183,16 @@ fallback. W80-CA00I.6 admits four lanes for Checkpoint and exactly two
 work-conserving lanes for the Repository Full pytest/coverage phase; the Full
 Gate defaults to the two-lane profile after measured inventory, coverage, and
 timing parity, while all cross-service and protected closure remains serial.
+
+W80-CA00I.7 reconciles the current `REPOSITORY_UNOWNED` Full Gate lane before
+admitting any additional concurrency. Service-local tests move to their owner,
+read-only repository tests may share the existing exact two-process budget,
+and database/Docker/browser/provider/restart work remains serial protected.
+Development databases are never used as regression isolation; mutating tests
+continue to require admitted `nex_*_test` identities. Admission requires
+same-revision inventory and coverage parity, zero residue, a working `.6` and
+monolithic serial rollback, and at least a measured `10%` pytest-phase
+improvement with a `15%` target.
 
 W80-CA00J defines the electronic-approval catalog and traditional draft-entry
 boundary before the main W80 implementation. It classifies the requested 46

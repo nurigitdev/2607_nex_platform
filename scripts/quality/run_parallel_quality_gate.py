@@ -36,6 +36,58 @@ CHECKPOINT_BRANCH_MIN = "94"
 RUN_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,95}$")
 LANE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
+REPOSITORY_OWNER_SOURCE_TOKENS: Mapping[str, tuple[str, ...]] = {
+    "nex-ae-api": ("nex_ae_api", "services/nex-ae-api", "nex-ae-api"),
+    "nex-ag": ("nex_ag", "services/nex-ag", "nex-ag"),
+    "nex-cx": ("nex_cx", "services/nex-cx", "nex-cx"),
+    "nex-eos": ("nex_eos", "services/nex-eos", "nex-eos"),
+    "nex-mo": ("nex_mo", "services/nex-mo", "nex-mo"),
+    "nex-oa": ("nex_oa", "services/nex-oa", "nex-oa"),
+    "nex-runtime": ("nex_runtime", "services/_shared/nex_runtime"),
+    "nex-wa": ("nex_wa", "services/nex-wa", "nex-wa"),
+    "nex-wc": ("nex_wc", "services/nex-wc", "nex-wc"),
+}
+
+REPOSITORY_RISK_PATTERNS: Mapping[str, tuple[re.Pattern[str], ...]] = {
+    "DATABASE_REFERENCE": (
+        re.compile(r"\bpostgres(?:ql)?\b", re.IGNORECASE),
+        re.compile(r"\b(?:[A-Z0-9_]+_)?TEST_DATABASE_URL\b"),
+        re.compile(r"\bnex_[a-z0-9_]+_test\b", re.IGNORECASE),
+    ),
+    "DATABASE_MUTATION": (
+        re.compile(
+            r"\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|TRUNCATE|DROP\s+TABLE|CREATE\s+TABLE)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\.execute\s*\([^)]*(?:insert|update|delete|truncate)", re.IGNORECASE),
+    ),
+    "MIGRATION_OR_RESET": (
+        re.compile(r"\balembic\b|\bmigration\b|\bmigrate\b", re.IGNORECASE),
+        re.compile(r"\b(?:database_)?reset\b|\btruncate\b", re.IGNORECASE),
+    ),
+    "DOCKER_OR_COMPOSE": (
+        re.compile(r"\bdocker\b|docker[- ]compose|compose\.ya?ml", re.IGNORECASE),
+    ),
+    "SHARED_PORT_OR_DAEMON": (
+        re.compile(r"\b(?:localhost|127\.0\.0\.1)\b", re.IGNORECASE),
+        re.compile(r"\b(?:port|daemon|server)\b", re.IGNORECASE),
+    ),
+    "BROWSER_OR_SCREENSHOT": (
+        re.compile(r"\bplaywright\b|\bscreenshot\b|\bbrowser\b", re.IGNORECASE),
+    ),
+    "REMOTE_PROVIDER_OR_LIVE": (
+        re.compile(r"\bvllm\b|remote[_ -]?provider|live[_ -]?(?:smoke|provider|journey)", re.IGNORECASE),
+        re.compile(r"\bNEX_[A-Z0-9_]*(?:LIVE|VLLM|PROVIDER)[A-Z0-9_]*\b"),
+    ),
+    "PROCESS_OR_RESTART": (
+        re.compile(r"\bsubprocess\b|\bPopen\b|\brestart\b", re.IGNORECASE),
+    ),
+    "REPORT_OR_SHARED_ARTIFACT": (
+        re.compile(r"reports/|reports\\", re.IGNORECASE),
+        re.compile(r"\b(?:write_text|write_bytes|unlink|rmtree|rename|replace)\b"),
+    ),
+}
+
 
 @dataclass(frozen=True)
 class TestAssignment:
@@ -144,7 +196,22 @@ def build_test_ownership_inventory(
         "tier": tier,
         "revision": revision,
         "assignments": [asdict(item) for item in assignments],
+        "repository_risk_inventory": _repository_risk_inventory(
+            root=root,
+            assignments=assignments,
+        ),
     }
+    repository_risk_inventory = stable_payload["repository_risk_inventory"]
+    repository_risk_counts = Counter(
+        signal
+        for item in repository_risk_inventory
+        for signal in item["risk_signals"]
+    )
+    repository_owner_hint_counts = Counter(
+        owner
+        for item in repository_risk_inventory
+        for owner in item["owner_hints"]
+    )
     evidence: dict[str, object] = {
         **stable_payload,
         "generated_at": generated_at or datetime.now(UTC).isoformat(),
@@ -156,11 +223,50 @@ def build_test_ownership_inventory(
         "resolved_missing_paths": resolved_missing,
         "resolved_duplicate_paths": resolved_duplicates,
         "lane_counts": dict(sorted(lane_counts.items())),
+        "repository_risk_counts": dict(sorted(repository_risk_counts.items())),
+        "repository_owner_hint_counts": dict(
+            sorted(repository_owner_hint_counts.items())
+        ),
         "inventory_digest": semantic_sha256_hash_ref(stable_payload),
     }
     if resolved_missing or resolved_duplicates:  # pragma: no cover - defensive invariant
         raise ValueError("test ownership inventory is not exact-once")
     return evidence
+
+
+def _repository_risk_inventory(
+    *,
+    root: Path,
+    assignments: Sequence[TestAssignment],
+) -> list[dict[str, object]]:
+    observations: list[dict[str, object]] = []
+    for assignment in assignments:
+        if assignment.lane != SERIAL_REPOSITORY_LANE:
+            continue
+        source = (root / assignment.path).read_text(encoding="utf-8")
+        normalized_source = source.lower()
+        owner_hints = tuple(
+            owner
+            for owner, tokens in REPOSITORY_OWNER_SOURCE_TOKENS.items()
+            if any(token.lower() in normalized_source for token in tokens)
+        )
+        risk_signals = tuple(
+            signal
+            for signal, patterns in REPOSITORY_RISK_PATTERNS.items()
+            if any(pattern.search(source) for pattern in patterns)
+        )
+        observations.append(
+            {
+                "path": assignment.path,
+                "source_digest": semantic_sha256_hash_ref(
+                    {"path": assignment.path, "source": source}
+                ),
+                "owner_hints": list(owner_hints),
+                "risk_signals": list(risk_signals),
+                "manual_review_required": True,
+            }
+        )
+    return observations
 
 
 def write_inventory(path: Path, evidence: dict[str, object]) -> None:

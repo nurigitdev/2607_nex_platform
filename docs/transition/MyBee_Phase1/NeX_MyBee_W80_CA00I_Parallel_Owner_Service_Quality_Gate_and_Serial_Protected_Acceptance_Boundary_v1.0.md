@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I Parallel Owner-Service Quality Gate and Serial Protected Acceptance Boundary v1.0
 
-**Status:** COMPLETE / W80-CA00I.1-.5 COMPLETE
+**Status:** COMPLETE / W80-CA00I.1-.6 COMPLETE / W80-CA00I.7 PLANNED
 
 **Predecessor:** W80-CA00H
 
