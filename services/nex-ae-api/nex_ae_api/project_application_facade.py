@@ -27,6 +27,7 @@ from nex_ae_api.service_auth import (
 from nex_ae_api.voucher_attachment_manifest import (
     VoucherAttachmentManifestError,
     build_attachment_manifest,
+    project_application_manifest_projection,
     validate_attachment_manifest,
 )
 from nex_ae_api.voucher_attachments import (
@@ -504,6 +505,15 @@ def _forward(
             params=params,
             payload=admitted_payload,
         )
+        body = _attach_requester_rejection_receipts(
+            body,
+            client=client,
+            tenant_id=auth.browser_context.tenant_id,
+            subject_id=auth.browser_context.user_id,
+            request_id=request_id_from_headers(request),
+            trace_id=trace_id_from_headers(request),
+            list_response=list_response,
+        )
         if list_response:
             projected = _project_application_list(body)
         elif nvt_list_response:
@@ -524,6 +534,78 @@ def _forward(
             retryable=exc.retryable,
         )
     return JSONResponse(projected, status_code=status_code)
+
+
+def _attach_requester_rejection_receipts(
+    body: Mapping[str, Any],
+    *,
+    client: EosProjectApplicationClient,
+    tenant_id: str,
+    subject_id: str,
+    request_id: str,
+    trace_id: str,
+    list_response: bool,
+) -> Mapping[str, Any]:
+    if list_response:
+        raw_items = body.get("items")
+        if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
+            raise _invalid_response()
+        items = list(raw_items)
+    else:
+        items = [body]
+    rejected_codes: list[str] = []
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise _invalid_response()
+        if item.get("state") == "REJECTED":
+            code = _required_text(item, "project_request_code")
+            if _REQUEST_CODE.fullmatch(code) is None:
+                raise _invalid_response()
+            rejected_codes.append(code)
+    if not rejected_codes:
+        return body
+    receipts, _ = client.request(
+        "POST",
+        "/internal/v2/project-application-rejection-receipts:resolve",
+        tenant_id=tenant_id,
+        subject_id=subject_id,
+        request_id=request_id,
+        trace_id=trace_id,
+        payload={"project_request_codes": rejected_codes},
+    )
+    if receipts.get("schema_version") != (
+        "eos_project_application_rejection_receipt_list.v1"
+    ):
+        raise _invalid_response()
+    raw_receipts = receipts.get("items")
+    if not isinstance(raw_receipts, Sequence) or isinstance(
+        raw_receipts, (str, bytes)
+    ):
+        raise _invalid_response()
+    by_code: dict[str, Mapping[str, Any]] = {}
+    for receipt in raw_receipts:
+        if not isinstance(receipt, Mapping):
+            raise _invalid_response()
+        code = _required_text(receipt, "project_request_code")
+        if code in by_code:
+            raise _invalid_response()
+        by_code[code] = receipt
+    if set(by_code) != set(rejected_codes):
+        raise _invalid_response()
+    projected_items = [
+        {
+            **item,
+            **(
+                {"rejection_receipt": by_code[item["project_request_code"]]}
+                if item.get("state") == "REJECTED"
+                else {}
+            ),
+        }
+        for item in items
+    ]
+    if list_response:
+        return {**body, "items": projected_items}
+    return projected_items[0]
 
 
 def _forward_directory(
@@ -619,7 +701,43 @@ def _admit_project_attachment_manifest(
             True,
         )
     try:
-        manifest = validate_attachment_manifest(payload["attachment_manifest"])
+        supplied_manifest = payload["attachment_manifest"]
+        if not isinstance(supplied_manifest, Mapping):
+            raise VoucherAttachmentManifestError(
+                "ae.voucher_attachment.invalid",
+                "Project application attachment manifest must be an object.",
+            )
+        batch_id = supplied_manifest.get("attachment_batch_id")
+        if not isinstance(batch_id, str) or not batch_id:
+            raise VoucherAttachmentManifestError(
+                "ae.voucher_attachment.invalid",
+                "Project application attachment batch is invalid.",
+            )
+        batch = repository.get_batch(
+            tenant_id=tenant_id,
+            attachment_batch_id=batch_id,
+        )
+        if batch is None or batch["state"] != "LOCKED":
+            raise ProjectApplicationFacadeError(
+                409,
+                "ae.project_application_attachment_not_locked",
+                "Project application attachment manifest must be locked.",
+            )
+        persisted = build_attachment_manifest(batch)
+        if supplied_manifest.get("schema_version") == (
+            "ae_project_application_attachment_manifest.v1"
+        ):
+            if project_application_manifest_projection(persisted) != dict(
+                supplied_manifest
+            ):
+                raise ProjectApplicationFacadeError(
+                    409,
+                    "ae.project_application_attachment_manifest_mismatch",
+                    "Project application attachment manifest differs from persistence.",
+                )
+            manifest = persisted
+        else:
+            manifest = validate_attachment_manifest(supplied_manifest)
         if (
             manifest["tenant_id"] != tenant_id
             or manifest["owner_subject_ref"]
@@ -630,17 +748,6 @@ def _admit_project_attachment_manifest(
                 "ae.project_application_attachment_owner_denied",
                 "Project application attachment owner scope does not match.",
             )
-        batch = repository.get_batch(
-            tenant_id=tenant_id,
-            attachment_batch_id=manifest["attachment_batch_id"],
-        )
-        if batch is None or batch["state"] != "LOCKED":
-            raise ProjectApplicationFacadeError(
-                409,
-                "ae.project_application_attachment_not_locked",
-                "Project application attachment manifest must be locked.",
-            )
-        persisted = build_attachment_manifest(batch)
         if persisted != manifest:
             raise ProjectApplicationFacadeError(
                 409,
@@ -875,6 +982,12 @@ def _project_application_item(value: Any) -> dict[str, Any]:
     members = payload.get("initial_members")
     if not isinstance(members, Sequence) or isinstance(members, (str, bytes)):
         raise _invalid_response()
+    rejection_receipt = _project_application_rejection_receipt(
+        value.get("rejection_receipt"),
+        project_request_code=request_code,
+        state=state,
+        decided_at=_optional_text(value, "decided_at"),
+    )
     return {
         "project_request_code": request_code,
         "approved_project_code": approved_code,
@@ -904,6 +1017,35 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "updated_at": _optional_text(value, "updated_at"),
         "submitted_at": _optional_text(value, "submitted_at"),
         "decided_at": _optional_text(value, "decided_at"),
+        "rejection_receipt": rejection_receipt,
+    }
+
+
+def _project_application_rejection_receipt(
+    value: Any,
+    *,
+    project_request_code: str,
+    state: str,
+    decided_at: str | None,
+) -> dict[str, Any] | None:
+    if state != "REJECTED":
+        if value is not None:
+            raise _invalid_response()
+        return None
+    if not isinstance(value, Mapping):
+        raise _invalid_response()
+    if _required_text(value, "project_request_code") != project_request_code:
+        raise _invalid_response()
+    rejected_at = _required_text(value, "rejected_at")
+    if decided_at is None or rejected_at != decided_at:
+        raise _invalid_response()
+    reason = _required_text(value, "rejection_reason")
+    stage_order = _positive_projection_int(value, "stage_order")
+    return {
+        "project_request_code": project_request_code,
+        "rejected_at": rejected_at,
+        "rejection_reason": reason,
+        "stage_order": stage_order,
     }
 
 
@@ -911,26 +1053,9 @@ def _project_attachment_manifest_projection(value: Any) -> dict[str, Any] | None
     if value is None:
         return None
     try:
-        manifest = validate_attachment_manifest(value)
+        return project_application_manifest_projection(value)
     except VoucherAttachmentManifestError as exc:
         raise _invalid_response() from exc
-    return {
-        "schema_version": "ae_project_application_attachment_manifest.v1",
-        "attachment_batch_id": manifest["attachment_batch_id"],
-        "attachment_manifest_hash": manifest["attachment_manifest_hash"],
-        "attachment_count": manifest["attachment_count"],
-        "total_size_bytes": manifest["total_size_bytes"],
-        "items": [
-            {
-                "attachment_id": item["attachment_id"],
-                "display_name": item["display_name"],
-                "media_type": item["media_type"],
-                "size_bytes": item["size_bytes"],
-                "content_sha256": item["content_sha256"],
-            }
-            for item in manifest["items"]
-        ],
-    }
 
 
 def _member(value: Any) -> dict[str, str]:

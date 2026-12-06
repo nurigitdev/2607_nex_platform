@@ -43,6 +43,7 @@ from .legal_entities import (
 from .project_applications import (
     EOS_PROJECT_APP_REVISION_TABLE,
     EOS_PROJECT_APPLICATION_TABLE,
+    PROJECT_APPLICATION_READ_SCOPE,
     EosProjectApplicationError,
     SqlAlchemyEosProjectApplicationRepository,
 )
@@ -358,6 +359,101 @@ class EosProjectApplicationApprovalService:
         except SQLAlchemyError as exc:
             raise _unavailable(
                 "Project application approval review is unavailable"
+            ) from exc
+
+    def resolve_requester_rejection_receipts(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+        project_request_codes: list[str],
+    ) -> dict[str, Any]:
+        tenant = _tenant_id(tenant_id)
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        self._authorize(
+            tenant_id=tenant,
+            subject_id=requester,
+            required_scope=PROJECT_APPLICATION_READ_SCOPE,
+        )
+        if not project_request_codes or len(project_request_codes) > 100:
+            raise _invalid("Project rejection receipt request must contain 1..100 codes")
+        request_codes = [_request_code(value) for value in project_request_codes]
+        if len(set(request_codes)) != len(request_codes):
+            raise _invalid("Project rejection receipt request contains duplicate codes")
+        try:
+            with self._session_factory() as session:
+                rows = (
+                    session.execute(
+                        select(EOS_PROJECT_APPLICATION_TABLE).where(
+                            EOS_PROJECT_APPLICATION_TABLE.c.tenant_id == tenant,
+                            EOS_PROJECT_APPLICATION_TABLE.c.project_request_code.in_(
+                                request_codes
+                            ),
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                by_code = {str(row["project_request_code"]): row for row in rows}
+                if set(by_code) != set(request_codes):
+                    raise _not_found("Project application was not found")
+                items = []
+                for code in request_codes:
+                    application = by_code[code]
+                    if application["applicant_subject_id"] != requester:
+                        raise _denied(
+                            "Project rejection receipt is outside requester scope"
+                        )
+                    if application["state"] != "REJECTED":
+                        raise _conflict(
+                            "Project application does not have a terminal rejection"
+                        )
+                    decision = (
+                        session.execute(
+                            select(EOS_PROJECT_APP_DECISION_TABLE).where(
+                                EOS_PROJECT_APP_DECISION_TABLE.c.tenant_id == tenant,
+                                EOS_PROJECT_APP_DECISION_TABLE.c.application_id
+                                == application["application_id"],
+                                EOS_PROJECT_APP_DECISION_TABLE.c.decision == "REJECT",
+                            )
+                        )
+                        .mappings()
+                        .one_or_none()
+                    )
+                    if decision is None:
+                        raise _unavailable(
+                            "Project application rejection receipt is unavailable"
+                        )
+                    reason = _optional_text(
+                        "decision_comment", decision["decision_comment"], 2000
+                    )
+                    if reason is None:
+                        raise _unavailable(
+                            "Project application rejection reason is unavailable"
+                        )
+                    if application["decided_at"] != decision["decided_at"]:
+                        raise _unavailable(
+                            "Project application rejection timestamp is inconsistent"
+                        )
+                    items.append(
+                        {
+                            "project_request_code": code,
+                            "rejected_at": _timestamp(decision["decided_at"]),
+                            "rejection_reason": reason,
+                            "stage_order": int(decision["stage_order"]),
+                        }
+                    )
+                return {
+                    "schema_version": (
+                        "eos_project_application_rejection_receipt_list.v1"
+                    ),
+                    "items": items,
+                }
+        except EosProjectApplicationApprovalError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable(
+                "Project application rejection receipt is unavailable"
             ) from exc
 
     def ingest_wc_delivery(self, delivery: Mapping[str, Any]) -> dict[str, Any]:
@@ -1130,6 +1226,8 @@ def _admit_delivery(value: Mapping[str, Any]) -> dict[str, Any]:
     }
     if admitted["decision_version"] != 1:
         raise _invalid("WC decision version is unsupported")
+    if admitted["decision"] == "REJECT" and admitted["decision_comment"] is None:
+        raise _invalid("WC Project rejection requires a decision comment")
     admitted["decision_hash"] = semantic_sha256_hash_ref(
         {
             "schema_version": "eos_project_application_decision_binding.v1",

@@ -127,6 +127,40 @@ class FakeEos:
         return item, 200
 
 
+class RejectedEos(FakeEos):
+    def request(self, method, path, **kwargs):
+        self.calls.append({"method": method, "path": path, **kwargs})
+        rejected = {
+            **_application(),
+            "state": "REJECTED",
+            "decided_at": "2026-12-05T03:04:05Z",
+        }
+        if method == "GET" and path == "/internal/v2/project-applications":
+            return {
+                "schema_version": "eos_project_application_list.v1",
+                "items": [rejected],
+                "next_cursor": None,
+            }, 200
+        if method == "POST" and path == (
+            "/internal/v2/project-application-rejection-receipts:resolve"
+        ):
+            assert kwargs["payload"] == {"project_request_codes": [REQUEST_CODE]}
+            return {
+                "schema_version": (
+                    "eos_project_application_rejection_receipt_list.v1"
+                ),
+                "items": [
+                    {
+                        "project_request_code": REQUEST_CODE,
+                        "rejected_at": "2026-12-05T03:04:05Z",
+                        "rejection_reason": "사업 범위를 보완해 주세요.",
+                        "stage_order": 2,
+                    }
+                ],
+            }, 200
+        return rejected, 200
+
+
 def _headers() -> dict[str, str]:
     token = issue_mock_user_token(tenant_id="VO00", user_id="employee-8101")
     return {"Authorization": f"Bearer {token.access_token}"}
@@ -169,6 +203,173 @@ def test_facade_lists_and_projects_applicant_owned_items() -> None:
     assert "application_id" not in response.text
     assert "request_hash" not in response.text
     assert "tenant_id" not in response.text
+
+
+def test_facade_projects_requester_rejection_receipt_from_authority() -> None:
+    client, source = _client(RejectedEos())
+    response = client.get("/api/v1/project-applications", headers=_headers())
+    assert response.status_code == 200
+    receipt = response.json()["items"][0]["rejection_receipt"]
+    assert receipt == {
+        "project_request_code": REQUEST_CODE,
+        "rejected_at": "2026-12-05T03:04:05Z",
+        "rejection_reason": "사업 범위를 보완해 주세요.",
+        "stage_order": 2,
+    }
+    assert source.calls[-1]["subject_id"] == "employee-8101"
+
+
+def test_facade_rejects_incomplete_rejection_receipt_projection() -> None:
+    source = RejectedEos()
+    original = source.request
+
+    def malformed(method, path, **kwargs):
+        body, status = original(method, path, **kwargs)
+        if path.endswith("rejection-receipts:resolve"):
+            body = {**body, "items": []}
+        return body, status
+
+    source.request = malformed  # type: ignore[method-assign]
+    client, _ = _client(source)
+    response = client.get("/api/v1/project-applications", headers=_headers())
+    assert response.status_code == 502
+
+
+def test_facade_projects_single_requester_rejection_receipt() -> None:
+    client, source = _client(RejectedEos())
+    response = client.get(
+        f"/api/v1/project-applications/{REQUEST_CODE}", headers=_headers()
+    )
+    assert response.status_code == 200
+    assert response.json()["rejection_receipt"]["stage_order"] == 2
+    assert source.calls[-1]["path"].endswith("rejection-receipts:resolve")
+
+
+def test_rejection_receipt_attachment_returns_unchanged_non_rejected_body() -> None:
+    source = FakeEos()
+    body = _application()
+    projected = project_application_facade._attach_requester_rejection_receipts(
+        body,
+        client=source,
+        tenant_id="VO00",
+        subject_id="employee-8101",
+        request_id="request-1",
+        trace_id="trace-1",
+        list_response=False,
+    )
+    assert projected is body
+    assert source.calls == []
+
+
+@pytest.mark.parametrize(
+    "mode",
+    (
+        "list_shape",
+        "application_shape",
+        "request_code",
+        "receipt_schema",
+        "receipt_list_shape",
+        "receipt_shape",
+        "receipt_duplicate",
+        "receipt_code_set",
+    ),
+)
+def test_rejection_receipt_attachment_rejects_malformed_authority_data(
+    mode: str,
+) -> None:
+    source = RejectedEos()
+    body: dict[str, Any] = {
+        "schema_version": "eos_project_application_list.v1",
+        "items": [
+            {
+                **_application(),
+                "state": "REJECTED",
+                "decided_at": "2026-12-05T03:04:05Z",
+            }
+        ],
+    }
+    if mode == "list_shape":
+        body["items"] = "invalid"
+    elif mode == "application_shape":
+        body["items"] = [None]
+    elif mode == "request_code":
+        body["items"][0]["project_request_code"] = "invalid"
+    else:
+        original = source.request
+
+        def malformed(method, path, **kwargs):
+            response, status = original(method, path, **kwargs)
+            if path.endswith("rejection-receipts:resolve"):
+                if mode == "receipt_schema":
+                    response = {**response, "schema_version": "unknown.v1"}
+                elif mode == "receipt_list_shape":
+                    response = {**response, "items": "invalid"}
+                elif mode == "receipt_shape":
+                    response = {**response, "items": [None]}
+                elif mode == "receipt_duplicate":
+                    response = {**response, "items": response["items"] * 2}
+                elif mode == "receipt_code_set":
+                    response = {
+                        **response,
+                        "items": [
+                            {
+                                **response["items"][0],
+                                "project_request_code": "VO00R269999",
+                            }
+                        ],
+                    }
+            return response, status
+
+        source.request = malformed  # type: ignore[method-assign]
+    with pytest.raises(ProjectApplicationFacadeError):
+        project_application_facade._attach_requester_rejection_receipts(
+            body,
+            client=source,
+            tenant_id="VO00",
+            subject_id="employee-8101",
+            request_id="request-1",
+            trace_id="trace-1",
+            list_response=True,
+        )
+
+
+@pytest.mark.parametrize(
+    ("state", "receipt", "decided_at"),
+    (
+        ("DRAFT", {"unexpected": True}, None),
+        ("REJECTED", None, "2026-12-05T03:04:05Z"),
+        (
+            "REJECTED",
+            {
+                "project_request_code": "VO00R269999",
+                "rejected_at": "2026-12-05T03:04:05Z",
+                "rejection_reason": "reason",
+                "stage_order": 1,
+            },
+            "2026-12-05T03:04:05Z",
+        ),
+        (
+            "REJECTED",
+            {
+                "project_request_code": REQUEST_CODE,
+                "rejected_at": "2026-12-05T03:04:05Z",
+                "rejection_reason": "reason",
+                "stage_order": 1,
+            },
+            None,
+        ),
+    ),
+)
+def test_rejection_receipt_projection_fails_closed(
+    state: str, receipt: Any, decided_at: str | None
+) -> None:
+    with pytest.raises(ProjectApplicationFacadeError):
+        project_application_facade._project_application_rejection_receipt(
+            receipt,
+            project_request_code=REQUEST_CODE,
+            state=state,
+            decided_at=decided_at,
+        )
 
 
 def test_facade_lists_active_company_references_without_internal_ids() -> None:

@@ -141,6 +141,31 @@ def validate_attachment_manifest(value: Mapping[str, Any]) -> dict[str, Any]:
     return deepcopy(supplied)
 
 
+def project_application_manifest_projection(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the browser-safe identity of a locked Project manifest."""
+
+    manifest = validate_attachment_manifest(value)
+    return {
+        "schema_version": "ae_project_application_attachment_manifest.v1",
+        "attachment_batch_id": manifest["attachment_batch_id"],
+        "attachment_manifest_hash": manifest["attachment_manifest_hash"],
+        "attachment_count": manifest["attachment_count"],
+        "total_size_bytes": manifest["total_size_bytes"],
+        "items": [
+            {
+                "attachment_id": item["attachment_id"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size_bytes"],
+                "content_sha256": item["content_sha256"],
+            }
+            for item in manifest["items"]
+        ],
+    }
+
+
 def bind_manifest_to_work_intent(
     work_intent: Mapping[str, Any], manifest: Mapping[str, Any]
 ) -> dict[str, Any]:

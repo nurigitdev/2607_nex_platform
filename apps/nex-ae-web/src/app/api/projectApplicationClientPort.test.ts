@@ -71,10 +71,37 @@ describe("project application client port", () => {
       handoff_readiness: { ...approved.handoff_readiness, agent_sync_state: "PENDING" },
     })).toThrow(ProjectApplicationClientError);
   });
+
+  it("uploads Project evidence through the owner-scoped safe manifest route", async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.endsWith("/attachments/batches")) return response({ attachment_batch_id: BATCH_ID }, 201);
+      if (url.endsWith("/items")) return response({ attachment_batch_id: BATCH_ID, attachment: {} }, 201);
+      return response(ATTACHMENT_MANIFEST);
+    }) as unknown as typeof globalThis.fetch;
+    const client = createProjectApplicationClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
+    const manifest = await client.uploadAttachments("VO00R260001", [new File(["scope"], "scope.pdf", { type: "application/pdf" })]);
+    expect(manifest.attachment_count).toBe(1);
+    expect(calls).toEqual([
+      "POST /ae-api/api/v1/project-applications/VO00R260001/attachments/batches",
+      `POST /ae-api/api/v1/project-applications/VO00R260001/attachments/batches/${BATCH_ID}/items`,
+      `POST /ae-api/api/v1/project-applications/VO00R260001/attachments/batches/${BATCH_ID}/lock`,
+    ]);
+    expect(() => projectApplication({
+      ...APPLICATION,
+      attachment_manifest: {
+        ...ATTACHMENT_MANIFEST,
+        items: [{ ...ATTACHMENT_MANIFEST.items[0], object_ref: "private-ref" }],
+      },
+    })).toThrow(ProjectApplicationClientError);
+  });
 });
 
 const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
 const COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725";
+const BATCH_ID = "00000000-0000-4000-8000-000000000099";
 const INPUT = {
   purpose_type: "D" as const,
   name: "Project 신청",
@@ -83,6 +110,8 @@ const INPUT = {
   start_date: "2027-01-01",
   end_date: null,
   currency: "KRW",
+  overview: "Project 개요",
+  attachment_manifest: null,
 };
 const APPLICATION = {
   schema_version: "ae_project_application.v1",
@@ -104,6 +133,9 @@ const APPLICATION = {
   start_date: "2027-01-01",
   end_date: null,
   currency: "KRW",
+  overview: "Project 개요",
+  attachment_manifest: null,
+  rejection_receipt: null,
   created_at: "2026-12-04T01:00:00Z",
   updated_at: "2026-12-04T01:00:00Z",
   submitted_at: null,
@@ -116,6 +148,20 @@ const APPROVAL_RECEIPT = {
   approval_state: "PENDING",
   active_stage_order: 1,
   stage_count: 2,
+};
+const ATTACHMENT_MANIFEST = {
+  schema_version: "ae_project_application_attachment_manifest.v1",
+  attachment_batch_id: BATCH_ID,
+  attachment_manifest_hash: `sha256:${"1".repeat(64)}`,
+  attachment_count: 1,
+  total_size_bytes: 5,
+  items: [{
+    attachment_id: "00000000-0000-4000-8000-000000000001",
+    display_name: "scope.pdf",
+    media_type: "application/pdf",
+    size_bytes: 5,
+    content_sha256: `sha256:${"0".repeat(64)}`,
+  }],
 };
 
 function response(value: unknown, status = 200) {

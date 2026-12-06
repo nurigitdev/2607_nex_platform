@@ -17,6 +17,7 @@ from .route_auth import (
     authorize_ae_facade_route_request,
     authorize_ae_internal_service_request,
 )
+from .voucher_attachment_manifest import project_application_manifest_projection
 from .voucher_attachment_storage import (
     VoucherAttachmentObjectGateway,
     VoucherAttachmentStorageError,
@@ -568,9 +569,11 @@ def register_voucher_attachment_routes(
                 tenant_id=owner.tenant_id,
                 attachment_batch_id=attachment_batch_id,
             )
-            return repository.lock_manifest(
-                tenant_id=owner.tenant_id,
-                attachment_batch_id=attachment_batch_id,
+            return project_application_manifest_projection(
+                repository.lock_manifest(
+                    tenant_id=owner.tenant_id,
+                    attachment_batch_id=attachment_batch_id,
+                )
             )
         except (VoucherAttachmentPersistenceError, VoucherAttachmentStorageError) as exc:
             return _problem(request, exc)

@@ -209,6 +209,39 @@ def register_project_application_routes(app: FastAPI) -> None:
             ),
         )
 
+    @app.post(
+        "/internal/v2/project-application-rejection-receipts:resolve",
+        response_model=None,
+        operation_id="PROJECT.APPLICATION.REJECTION_RECEIPT.RESOLVE",
+    )
+    def resolve_project_application_rejection_receipts(
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        codes = payload.get("project_request_codes")
+        if not isinstance(codes, list) or not all(
+            isinstance(value, str) for value in codes
+        ):
+            return problem_response(
+                request,
+                status_code=422,
+                error_code="EOS_PROJECT_APPLICATION_APPROVAL_INVALID",
+                title="EOS Project application approval failed",
+                detail="project_request_codes must be a list of strings",
+            )
+        return _approval_call(
+            request,
+            authorization,
+            lambda service: service.resolve_requester_rejection_receipts(
+                tenant_id=tenant_id,
+                requester_subject_id=requester_subject_id,
+                project_request_codes=codes,
+            ),
+        )
+
     @app.get(
         "/internal/v2/project-applications/{project_request_code}",
         response_model=None,

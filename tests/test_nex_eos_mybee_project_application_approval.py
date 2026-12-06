@@ -90,6 +90,7 @@ class AuthorizationSource:
             [
                 "project:application:create",
                 "project:application:submit",
+                "project:application:read",
                 "project:application:request-approval",
                 "approval:decide",
             ]
@@ -833,7 +834,7 @@ def test_project_application_review_display_projects_private_attachment_refs() -
 
 
 def test_committee_rejection_retains_application_without_project(runtime) -> None:
-    sessions, application, _auth, _wc, service = runtime
+    sessions, application, auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
     rejected = service.ingest_wc_delivery(
         _delivery(item, principal=TEAM_LEAD, decision="REJECT", suffix="3")
@@ -841,12 +842,133 @@ def test_committee_rejection_retains_application_without_project(runtime) -> Non
     assert rejected["application_state"] == "REJECTED"
     assert rejected["approval_state"] == "REJECTED"
     assert rejected["approved_project_code"] is None
+    receipt = service.resolve_requester_rejection_receipts(
+        tenant_id=TENANT,
+        requester_subject_id=APPLICANT,
+        project_request_codes=[application["project_request_code"]],
+    )
+    assert receipt == {
+        "schema_version": "eos_project_application_rejection_receipt_list.v1",
+        "items": [
+            {
+                "project_request_code": application["project_request_code"],
+                "rejected_at": (NOW + timedelta(minutes=3)).isoformat(),
+                "rejection_reason": "committee decision",
+                "stage_order": 1,
+            }
+        ],
+    }
+    auth.effective_authorization = lambda **kwargs: {
+        "active": True,
+        "tenant_id": kwargs["tenant_id"],
+        "subject_id": kwargs["subject_id"],
+        "scopes": ["project:application:read"],
+        "roles": ["TEAM_LEAD"],
+        "revision_hash": "sha256:" + "a" * 64,
+    }
+    with pytest.raises(EosProjectApplicationApprovalError, match="outside requester"):
+        service.resolve_requester_rejection_receipts(
+            tenant_id=TENANT,
+            requester_subject_id=TEAM_LEAD,
+            project_request_codes=[application["project_request_code"]],
+        )
     with sessions() as session:
         assert session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 0
         assert (
             session.scalar(select(func.count()).select_from(EOS_PROJECT_MEMBER_TABLE))
             == 0
         )
+
+
+def test_committee_rejection_requires_non_empty_comment(runtime) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    item = _request(service, application)["wc_publication"]["work_item"]
+    delivery = _delivery(
+        item, principal=TEAM_LEAD, decision="REJECT", suffix="4"
+    )
+    delivery["decision"]["decision_comment"] = None
+    with pytest.raises(EosProjectApplicationApprovalError, match="requires"):
+        service.ingest_wc_delivery(delivery)
+
+
+@pytest.mark.parametrize(
+    ("mode", "message"),
+    (
+        ("empty", "1..100"),
+        ("duplicate", "duplicate"),
+        ("not_found", "not found"),
+        ("nonterminal", "terminal rejection"),
+        ("missing_decision", "receipt is unavailable"),
+        ("missing_reason", "reason is unavailable"),
+        ("timestamp_drift", "timestamp is inconsistent"),
+    ),
+)
+def test_requester_rejection_receipt_fails_closed_on_invalid_state(
+    runtime, mode, message
+) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    code = application["project_request_code"]
+    if mode == "empty":
+        codes = []
+    elif mode == "duplicate":
+        codes = [code, code]
+    elif mode == "not_found":
+        codes = ["VO00R269999"]
+    else:
+        codes = [code]
+        requested = _request(service, application)
+        if mode == "missing_decision":
+            with sessions.begin() as session:
+                session.execute(
+                    update(EOS_PROJECT_APPLICATION_TABLE)
+                    .where(
+                        EOS_PROJECT_APPLICATION_TABLE.c.tenant_id == TENANT,
+                        EOS_PROJECT_APPLICATION_TABLE.c.application_id
+                        == APPLICATION_ID,
+                    )
+                    .values(state="REJECTED", decided_at=NOW)
+                )
+        elif mode != "nonterminal":
+            work_item = requested["wc_publication"]["work_item"]
+            service.ingest_wc_delivery(
+                _delivery(
+                    work_item,
+                    principal=TEAM_LEAD,
+                    decision="REJECT",
+                    suffix="8",
+                )
+            )
+            with sessions.begin() as session:
+                if mode == "missing_reason":
+                    session.execute(
+                        update(EOS_PROJECT_APP_DECISION_TABLE).values(
+                            decision_comment=None
+                        )
+                    )
+                elif mode == "timestamp_drift":
+                    session.execute(
+                        update(EOS_PROJECT_APPLICATION_TABLE).values(
+                            decided_at=NOW + timedelta(hours=1)
+                        )
+                    )
+    with pytest.raises(EosProjectApplicationApprovalError, match=message):
+        service.resolve_requester_rejection_receipts(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            project_request_codes=codes,
+        )
+
+
+def test_requester_rejection_receipt_maps_persistence_failure(runtime) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    service._session_factory = MagicMock(side_effect=SQLAlchemyError("offline"))
+    with pytest.raises(EosProjectApplicationApprovalError) as failed:
+        service.resolve_requester_rejection_receipts(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            project_request_codes=[application["project_request_code"]],
+        )
+    assert failed.value.retryable is True
 
 
 def test_final_approval_rechecks_all_project_parties_before_mutation(runtime) -> None:
@@ -1356,6 +1478,38 @@ def test_signed_api_requests_approval_and_routes_wc_delivery(runtime) -> None:
         ).status_code
         == 503
     )
+
+
+def test_signed_api_resolves_requester_rejection_receipt(runtime) -> None:
+    _sessions, application, _auth, _wc, service = runtime
+    requested = _request(service, application)
+    service.ingest_wc_delivery(
+        _delivery(
+            requested["wc_publication"]["work_item"],
+            principal=TEAM_LEAD,
+            decision="REJECT",
+            suffix="9",
+        )
+    )
+    app = create_eos_app(environ={})
+    app.state.eos_project_application_approval_service = service
+    client = TestClient(app)
+    token = issue_mock_service_token(service_id="nex-ae-api", audience="nex-eos")
+    headers = {
+        "Authorization": f"Bearer {token.access_token}",
+        "X-NeX-Tenant-Id": TENANT,
+        "X-NeX-Subject-Id": APPLICANT,
+    }
+    path = "/internal/v2/project-application-rejection-receipts:resolve"
+    invalid = client.post(path, headers=headers, json={"project_request_codes": "bad"})
+    assert invalid.status_code == 422
+    resolved = client.post(
+        path,
+        headers=headers,
+        json={"project_request_codes": [application["project_request_code"]]},
+    )
+    assert resolved.status_code == 200
+    assert resolved.json()["items"][0]["rejection_reason"] == "committee decision"
 
 
 def test_project_approval_migration_and_operation_contract_are_admitted() -> None:

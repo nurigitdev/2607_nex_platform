@@ -2,9 +2,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from nex_ae_api.project_application_facade import (
+    _admit_project_attachment_manifest,
+)
 from nex_ae_api.voucher_attachment_api import register_voucher_attachment_routes
 from nex_ae_api.voucher_attachment_storage import VoucherAttachmentObjectGateway
 from nex_ae_api.voucher_attachments import (
@@ -210,9 +214,20 @@ def test_project_application_attachment_alias_binds_and_locks_owner_manifest(
     )
     assert locked.status_code == 200
     manifest = locked.json()
-    assert manifest["owner_subject_ref"]["id"] == OWNER
+    assert manifest["schema_version"] == (
+        "ae_project_application_attachment_manifest.v1"
+    )
     assert manifest["attachment_count"] == 1
-    assert manifest["conversation_id"] == manifest["interaction_id"]
+    assert manifest["items"][0]["display_name"] == "scope.pdf"
+    assert "owner_subject_ref" not in manifest
+    assert "object_ref" not in locked.text
+    admitted = _admit_project_attachment_manifest(
+        SimpleNamespace(app=client.app),
+        {"attachment_manifest": manifest},
+        tenant_id="VO00",
+        owner_subject_id=OWNER,
+    )
+    assert admitted["attachment_manifest"]["items"][0]["object_ref"]
 
     denied = client.get(
         f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"

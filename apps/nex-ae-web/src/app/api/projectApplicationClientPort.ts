@@ -7,6 +7,29 @@ export interface ProjectApplicationMember {
   readonly memberRole: ProjectApplicationMemberRole;
 }
 
+export interface ProjectApplicationAttachmentItem {
+  readonly attachment_id: string;
+  readonly display_name: string;
+  readonly media_type: string;
+  readonly size_bytes: number;
+  readonly content_sha256: string;
+}
+
+export interface ProjectApplicationAttachmentManifest {
+  readonly schema_version: "ae_project_application_attachment_manifest.v1";
+  readonly attachment_batch_id: string;
+  readonly attachment_manifest_hash: string;
+  readonly attachment_count: number;
+  readonly total_size_bytes: number;
+  readonly items: readonly ProjectApplicationAttachmentItem[];
+}
+
+export interface ProjectApplicationRejectionReceipt {
+  readonly rejectedAt: string;
+  readonly rejectionReason: string;
+  readonly stageOrder: number;
+}
+
 export interface ProjectHandoffReadiness {
   readonly projectCode: string;
   readonly projectStatus: "ACTIVE" | "INACTIVE" | "CLOSING" | "CLOSED";
@@ -35,6 +58,9 @@ export interface ProjectApplication {
   readonly startDate: string | null;
   readonly endDate: string | null;
   readonly currency: string;
+  readonly overview: string;
+  readonly attachmentManifest: ProjectApplicationAttachmentManifest | null;
+  readonly rejectionReceipt: ProjectApplicationRejectionReceipt | null;
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
   readonly submittedAt: string | null;
@@ -73,6 +99,8 @@ export interface ProjectApplicationDraftInput {
   readonly start_date: string | null;
   readonly end_date: string | null;
   readonly currency: string;
+  readonly overview: string;
+  readonly attachment_manifest: ProjectApplicationAttachmentManifest | null;
 }
 
 export interface ProjectApplicationApprovalReceipt {
@@ -89,6 +117,10 @@ export interface ProjectApplicationClientPort {
   readonly listNvtProjects: () => Promise<readonly NvtProjectReference[]>;
   readonly listCompanies: () => Promise<readonly ProjectCompanyReference[]>;
   readonly listSubjects: () => Promise<readonly ProjectApplicationSubjectReference[]>;
+  readonly uploadAttachments: (
+    projectRequestCode: string,
+    files: readonly File[],
+  ) => Promise<ProjectApplicationAttachmentManifest>;
   readonly create: (input: ProjectApplicationDraftInput) => Promise<ProjectApplication>;
   readonly revise: (
     projectRequestCode: string,
@@ -157,6 +189,24 @@ export function createProjectApplicationClient({
       async listSubjects() {
         return subjects.map(value => Object.freeze({ ...value }));
       },
+      async uploadAttachments(_code: string, files: readonly File[]) {
+        if (!files.length) throw new ProjectApplicationClientError("첨부할 파일을 선택해 주세요.", "PROJECT_ATTACHMENT_EMPTY", 422);
+        const items = files.map((file, index) => Object.freeze({
+          attachment_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+          display_name: file.name,
+          media_type: file.type,
+          size_bytes: file.size,
+          content_sha256: `sha256:${"0".repeat(64)}`,
+        }));
+        return Object.freeze({
+          schema_version: "ae_project_application_attachment_manifest.v1" as const,
+          attachment_batch_id: "00000000-0000-4000-8000-000000000099",
+          attachment_manifest_hash: `sha256:${"1".repeat(64)}`,
+          attachment_count: items.length,
+          total_size_bytes: items.reduce((sum, item) => sum + item.size_bytes, 0),
+          items: Object.freeze(items),
+        });
+      },
       async create(input: ProjectApplicationDraftInput) {
         const value = mockApplication(input, values.length + 1);
         values = [value, ...values];
@@ -207,6 +257,21 @@ export function createProjectApplicationClient({
     if (!response.ok) throw requestError(response, payload);
     return payload;
   };
+  const uploadFile = async (path: string, file: File) => {
+    requireAttachmentFile(file);
+    const form = new FormData();
+    form.append("attachment_id", crypto.randomUUID());
+    form.append("file", file, file.name);
+    const response = await fetchImpl(`${baseUrl}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      body: form,
+    });
+    const payload = await readJson(response);
+    if (!response.ok) throw requestError(response, payload);
+    return payload;
+  };
   return Object.freeze({
     clientMode: "fetch" as const,
     async list(state?: ProjectApplicationState) {
@@ -230,6 +295,14 @@ export function createProjectApplicationClient({
       const payload = await request("GET", "/api/v1/project-application-references/subjects");
       if (payload.schema_version !== "ae_project_application_subject_directory.v1" || !Array.isArray(payload.items)) throw invalidResponse();
       return payload.items.map(projectApplicationSubjectReference);
+    },
+    async uploadAttachments(code: string, files: readonly File[]) {
+      if (!files.length) throw new ProjectApplicationClientError("첨부할 파일을 선택해 주세요.", "PROJECT_ATTACHMENT_EMPTY", 422);
+      const path = `/api/v1/project-applications/${segment(code)}/attachments/batches`;
+      const batch = await request("POST", path, {});
+      const batchId = requiredUuid(batch.attachment_batch_id);
+      for (const file of files) await uploadFile(`${path}/${encodeURIComponent(batchId)}/items`, file);
+      return projectApplicationAttachmentManifest(await request("POST", `${path}/${encodeURIComponent(batchId)}/lock`, {}));
     },
     async create(input: ProjectApplicationDraftInput) {
       return projectApplication(await request("POST", "/api/v1/project-applications", input));
@@ -287,6 +360,11 @@ export function projectApplication(value: unknown): ProjectApplication {
     startDate: nullableDate(value.start_date),
     endDate: nullableDate(value.end_date),
     currency: requiredCurrency(value.currency),
+    overview: optionalText(value.overview),
+    attachmentManifest: value.attachment_manifest === null || value.attachment_manifest === undefined
+      ? null
+      : projectApplicationAttachmentManifest(value.attachment_manifest),
+    rejectionReceipt: projectApplicationRejectionReceipt(value.rejection_receipt, value.state, value.decided_at),
     createdAt: nullableText(value.created_at),
     updatedAt: nullableText(value.updated_at),
     submittedAt: nullableText(value.submitted_at),
@@ -391,7 +469,59 @@ function projectDraftFields(input: ProjectApplicationDraftInput) {
     startDate: input.start_date,
     endDate: input.end_date,
     currency: input.currency,
+    overview: input.overview,
+    attachmentManifest: input.attachment_manifest,
+    rejectionReceipt: null,
   };
+}
+
+function projectApplicationAttachmentManifest(value: unknown): ProjectApplicationAttachmentManifest {
+  if (!isObject(value) || value.schema_version !== "ae_project_application_attachment_manifest.v1" || !hasExactKeys(value, ["schema_version", "attachment_batch_id", "attachment_manifest_hash", "attachment_count", "total_size_bytes", "items"])) throw invalidResponse();
+  const items = array(value.items).map(item => {
+    if (!isObject(item) || !hasExactKeys(item, ["attachment_id", "display_name", "media_type", "size_bytes", "content_sha256"])) throw invalidResponse();
+    return Object.freeze({
+      attachment_id: requiredUuid(item.attachment_id),
+      display_name: requiredText(item.display_name),
+      media_type: requiredText(item.media_type),
+      size_bytes: nonNegativeInteger(item.size_bytes),
+      content_sha256: requiredHashRef(item.content_sha256),
+    });
+  });
+  const count = nonNegativeInteger(value.attachment_count);
+  const total = nonNegativeInteger(value.total_size_bytes);
+  if (count !== items.length || total !== items.reduce((sum, item) => sum + item.size_bytes, 0)) throw invalidResponse();
+  return Object.freeze({
+    schema_version: "ae_project_application_attachment_manifest.v1" as const,
+    attachment_batch_id: requiredUuid(value.attachment_batch_id),
+    attachment_manifest_hash: requiredHashRef(value.attachment_manifest_hash),
+    attachment_count: count,
+    total_size_bytes: total,
+    items: Object.freeze(items),
+  });
+}
+
+function projectApplicationRejectionReceipt(
+  value: unknown,
+  state: unknown,
+  decidedAt: unknown,
+): ProjectApplicationRejectionReceipt | null {
+  if (state !== "REJECTED") {
+    if (value !== null && value !== undefined) throw invalidResponse();
+    return null;
+  }
+  if (!isObject(value) || requiredText(value.rejected_at) !== requiredText(decidedAt)) throw invalidResponse();
+  return Object.freeze({
+    rejectedAt: requiredText(value.rejected_at),
+    rejectionReason: requiredText(value.rejection_reason),
+    stageOrder: positiveInteger(value.stage_order),
+  });
+}
+
+function requireAttachmentFile(file: File) {
+  const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "application/zip", "application/x-zip-compressed", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/x-hwp", "application/vnd.hancom.hwp"]);
+  if (!file.name.trim() || file.name.includes("/") || file.name.includes("\\") || !allowed.has(file.type) || file.size < 1 || file.size > 25 * 1024 * 1024) {
+    throw new ProjectApplicationClientError("첨부 파일 형식 또는 크기가 올바르지 않습니다.", "PROJECT_ATTACHMENT_INVALID", 422);
+  }
 }
 
 function requestError(response: Response, payload: Record<string, unknown>) {
@@ -468,6 +598,21 @@ function positiveInteger(value: unknown) {
   return Number(value);
 }
 
+function nonNegativeInteger(value: unknown) {
+  if (!Number.isInteger(value) || Number(value) < 0) throw invalidResponse();
+  return Number(value);
+}
+
+function requiredHashRef(value: unknown) {
+  const result = requiredText(value);
+  if (!/^sha256:[0-9a-f]{64}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function optionalText(value: unknown) {
+  return value === null || value === undefined ? "" : String(value).trim();
+}
+
 function requiredEnum<const T extends readonly string[]>(value: unknown, allowed: T): T[number] {
   const result = requiredText(value).toUpperCase();
   if (!allowed.includes(result)) throw invalidResponse();
@@ -481,6 +626,11 @@ function array(value: unknown): readonly unknown[] {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]) {
+  const actual = Object.keys(value).sort();
+  return actual.length === expected.length && actual.every((key, index) => key === [...expected].sort()[index]);
 }
 
 function safeCode(value: unknown) {

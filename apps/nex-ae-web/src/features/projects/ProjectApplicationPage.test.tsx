@@ -52,6 +52,18 @@ describe("Project application page", () => {
     expect(source.requestApproval).toHaveBeenCalledWith("VO00R260001", 4);
   });
 
+  it("locks selected evidence and binds the safe manifest to one draft revision", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    renderPage(source);
+    await screen.findByText("VO00R260001");
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    await user.upload(screen.getByLabelText("첨부파일 선택"), new File(["scope"], "scope.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
+    expect(source.uploadAttachments).toHaveBeenCalledWith("VO00R260001", [expect.objectContaining({ name: "scope.pdf" })]);
+    expect(source.revise).toHaveBeenCalledWith("VO00R260001", 3, expect.objectContaining({ attachment_manifest: ATTACHMENT_MANIFEST }));
+  });
+
   it("shows downstream readiness only after OA and Project Agent synchronization", async () => {
     const source = { ...client(), list: async () => [{
       ...APPLICATION,
@@ -70,6 +82,23 @@ describe("Project application page", () => {
     expect(await screen.findByText("사용 가능")).toBeInTheDocument();
     expect(screen.getByText("VO00D260001")).toBeInTheDocument();
   });
+
+  it("uses Korean dates, six currencies, overview, and requester rejection receipt", async () => {
+    const source = { ...client(), list: async () => [{
+      ...APPLICATION,
+      state: "REJECTED" as const,
+      decidedAt: "2026-12-05T03:04:05Z",
+      rejectionReceipt: { rejectedAt: "2026-12-05T03:04:05Z", rejectionReason: "사업 범위를 보완해 주세요.", stageOrder: 2 },
+    }] };
+    const user = userEvent.setup();
+    renderPage(source);
+    expect(await screen.findByText("사업 범위를 보완해 주세요.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "보기" }));
+    expect(screen.getByLabelText("시작일")).toHaveValue("2027/01/01");
+    expect(screen.getByLabelText("Project 개요")).toHaveValue("기존 Project 개요");
+    expect(screen.getByLabelText("통화")).toContainHTML("EUR");
+    expect(screen.queryByLabelText("신청자")).not.toBeInTheDocument();
+  });
 });
 
 function renderPage(source: ProjectApplicationClientPort) {
@@ -77,8 +106,10 @@ function renderPage(source: ProjectApplicationClientPort) {
   return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} /></QueryClientProvider></SessionProvider>);
 }
 
-function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn> } {
+function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly revise: ReturnType<typeof vi.fn>; readonly uploadAttachments: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn> } {
   const create = vi.fn(async () => APPLICATION);
+  const revise = vi.fn(async () => ({ ...APPLICATION, attachmentManifest: ATTACHMENT_MANIFEST, version: 4 }));
+  const uploadAttachments = vi.fn(async () => ATTACHMENT_MANIFEST);
   const submit = vi.fn(async () => ({ ...APPLICATION, state: "SUBMITTED" as const, version: 4 }));
   const requestApproval = vi.fn(async () => ({ projectRequestCode: "VO00R260001", applicationState: "SUBMITTED" as const, approvalState: "PENDING" as const, activeStageOrder: 1, stageCount: 2 }));
   return {
@@ -91,8 +122,9 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
       { subjectId: "employee-3", accountId: "1003", displayName: "프로젝트 매니저", departmentCode: "PMO", departmentName: "PMO" },
       { subjectId: "employee-4", accountId: "1004", displayName: "프로젝트 멤버", departmentCode: "DEV", departmentName: "개발팀" },
     ],
+    uploadAttachments,
     create,
-    revise: async () => APPLICATION,
+    revise,
     submit,
     requestApproval,
   };
@@ -119,8 +151,26 @@ const APPLICATION: ProjectApplication = {
   startDate: "2027-01-01",
   endDate: null,
   currency: "KRW",
+  overview: "기존 Project 개요",
+  attachmentManifest: null,
+  rejectionReceipt: null,
   createdAt: "2026-12-04T01:00:00Z",
   updatedAt: "2026-12-04T01:00:00Z",
   submittedAt: null,
   decidedAt: null,
+};
+
+const ATTACHMENT_MANIFEST = {
+  schema_version: "ae_project_application_attachment_manifest.v1" as const,
+  attachment_batch_id: "00000000-0000-4000-8000-000000000099",
+  attachment_manifest_hash: `sha256:${"1".repeat(64)}`,
+  attachment_count: 1,
+  total_size_bytes: 7,
+  items: [{
+    attachment_id: "00000000-0000-4000-8000-000000000001",
+    display_name: "scope.pdf",
+    media_type: "application/pdf",
+    size_bytes: 7,
+    content_sha256: `sha256:${"0".repeat(64)}`,
+  }],
 };
