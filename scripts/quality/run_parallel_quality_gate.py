@@ -61,6 +61,7 @@ EXECUTION_CLASSES = {
     "SERIAL_INTEGRATION",
     "REPOSITORY_PROTECTED",
 }
+FULL_PROFILES = {"ca00i6", "ca00i7"}
 INITIAL_OWNER_LANES = ("nex-ae-api", "nex-eos", "nex-wc", "nex-oa")
 CHECKPOINT_STATEMENT_MIN = "95"
 CHECKPOINT_BRANCH_MIN = "94"
@@ -1008,12 +1009,15 @@ def execute_parallel_full_test_phase(
     run_id: str,
     report_dir: Path,
     max_parallel: int = 4,
+    full_profile: str = "ca00i6",
     python_bin: str = "./.venv/bin/python",
     revision: str | None = None,
     environ: Mapping[str, str] | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, object]:
+    if full_profile not in FULL_PROFILES:
+        raise ValueError("full_profile must be ca00i6 or ca00i7")
     phase_started = clock()
     revision_value = revision or _git_revision(root)
     inventory = build_test_ownership_inventory(
@@ -1027,17 +1031,33 @@ def execute_parallel_full_test_phase(
         for lane in SERVICE_PROFILES
         if lane != "platform" and lane_counts.get(lane, 0)  # type: ignore[union-attr]
     )
-    owner_evidence = execute_mixed_full_lanes(
-        root=root,
-        inventory=inventory,
-        run_id=run_id,
-        owner_lanes=owner_lanes,
-        max_parallel=max_parallel,
-        python_bin=python_bin,
-        environ=environ,
-        runner=runner,
-        clock=clock,
-    )
+    if full_profile == "ca00i7":
+        owner_evidence = execute_mixed_full_lanes(
+            root=root,
+            inventory=inventory,
+            run_id=run_id,
+            owner_lanes=owner_lanes,
+            max_parallel=max_parallel,
+            python_bin=python_bin,
+            environ=environ,
+            runner=runner,
+            clock=clock,
+        )
+        post_owner_lanes = FULL_POST_MIXED_LANES
+    else:
+        owner_evidence = execute_owner_service_lanes(
+            root=root,
+            tier="full",
+            run_id=run_id,
+            lanes=owner_lanes,
+            max_parallel=max_parallel,
+            python_bin=python_bin,
+            revision=revision_value,
+            environ=environ,
+            runner=runner,
+            clock=clock,
+        )
+        post_owner_lanes = CHECKPOINT_POST_OWNER_LANES
     run_root = root / "reports" / "quality" / "parallel" / run_id
     if owner_evidence["status"] != "PASS":
         return _write_full_test_phase_result(
@@ -1051,13 +1071,15 @@ def execute_parallel_full_test_phase(
             closure_results=[],
             combined_coverage=None,
             combined_junit=None,
+            full_profile=full_profile,
+            expected_serial_lanes=post_owner_lanes,
             started=phase_started,
             clock=clock,
         )
 
     serial_results: list[dict[str, object]] = []
     serial_plans: list[LaneExecutionPlan] = []
-    for lane in FULL_POST_MIXED_LANES:
+    for lane in post_owner_lanes:
         if not lane_counts.get(lane, 0):  # type: ignore[union-attr]
             continue
         plan = build_test_lane_plan(
@@ -1090,6 +1112,8 @@ def execute_parallel_full_test_phase(
                 closure_results=[],
                 combined_coverage=None,
                 combined_junit=None,
+                full_profile=full_profile,
+                expected_serial_lanes=post_owner_lanes,
                 started=phase_started,
                 clock=clock,
             )
@@ -1146,6 +1170,8 @@ def execute_parallel_full_test_phase(
         combined_junit=(
             junit_xml.relative_to(root).as_posix() if closure_passed else None
         ),
+        full_profile=full_profile,
+        expected_serial_lanes=post_owner_lanes,
         started=phase_started,
         clock=clock,
     )
@@ -1234,6 +1260,8 @@ def _write_full_test_phase_result(
     closure_results: Sequence[Mapping[str, object]],
     combined_coverage: str | None,
     combined_junit: str | None,
+    full_profile: str,
+    expected_serial_lanes: Sequence[str],
     started: float,
     clock: Callable[[], float],
 ) -> dict[str, object]:
@@ -1243,7 +1271,7 @@ def _write_full_test_phase_result(
         and len(serial_results)
         == sum(
             1
-            for lane in FULL_POST_MIXED_LANES
+            for lane in expected_serial_lanes
             if inventory["lane_counts"].get(lane, 0)  # type: ignore[union-attr]
         )
         and len(closure_results) == 2
@@ -1259,6 +1287,7 @@ def _write_full_test_phase_result(
         "revision": revision,
         "inventory_digest": inventory["inventory_digest"],
         "test_file_count": inventory["test_file_count"],
+        "full_profile": full_profile,
         "owner_lanes": owner_evidence,
         "mixed_lanes": owner_evidence,
         "serial_lanes": list(serial_results),
@@ -1518,6 +1547,9 @@ def _parser() -> argparse.ArgumentParser:
     full_test = subparsers.add_parser("full-test-phase")
     full_test.add_argument("--run-id")
     full_test.add_argument("--max-parallel", type=int, default=4)
+    full_test.add_argument(
+        "--full-profile", choices=tuple(sorted(FULL_PROFILES)), default="ca00i6"
+    )
     full_test.add_argument("--report-dir", default="reports/coverage")
     full_test.add_argument("--summary", action="store_true")
     return parser
@@ -1567,6 +1599,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ),
                 report_dir=_validated_report_dir(ROOT, args.report_dir),
                 max_parallel=args.max_parallel,
+                full_profile=args.full_profile,
                 python_bin=os.environ.get("PYTHON_BIN", "./.venv/bin/python"),
                 revision=revision,
             )

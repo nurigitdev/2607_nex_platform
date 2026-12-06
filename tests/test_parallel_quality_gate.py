@@ -803,7 +803,19 @@ def test_junit_merge_preserves_suites_and_totals(tmp_path: Path) -> None:
         gate.merge_junit_reports((malformed,), output)
 
 
-def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("full_profile", "mixed_lane_count", "serial_lanes"),
+    [
+        ("ca00i6", 3, [gate.SERIAL_INTEGRATION_LANE, gate.REPOSITORY_CONCURRENT_LANE]),
+        ("ca00i7", 4, [gate.SERIAL_INTEGRATION_LANE]),
+    ],
+)
+def test_parallel_full_test_phase_publishes_canonical_reports(
+    tmp_path: Path,
+    full_profile: str,
+    mixed_lane_count: int,
+    serial_lanes: list[str],
+) -> None:
     root = _root(tmp_path)
 
     def runner(command, **kwargs):
@@ -834,6 +846,7 @@ def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) ->
         run_id="full-test",
         report_dir=root / "reports/coverage",
         max_parallel=2,
+        full_profile=full_profile,
         python_bin="python-test",
         revision="7" * 40,
         environ={"SAFE": "1"},
@@ -841,11 +854,11 @@ def test_parallel_full_test_phase_publishes_canonical_reports(tmp_path: Path) ->
     )
 
     assert evidence["status"] == "PASS"
+    assert evidence["full_profile"] == full_profile
     assert evidence["test_file_count"] == 7
-    assert len(evidence["mixed_lanes"]["lanes"]) == 4
+    assert len(evidence["mixed_lanes"]["lanes"]) == mixed_lane_count
     assert evidence["owner_lanes"] == evidence["mixed_lanes"]
-    assert len(evidence["serial_lanes"]) == 1
-    assert evidence["serial_lanes"][0]["lane"] == gate.SERIAL_INTEGRATION_LANE
+    assert [item["lane"] for item in evidence["serial_lanes"]] == serial_lanes
     assert evidence["combined_coverage"] == "reports/coverage/coverage.json"
     assert evidence["combined_junit"] == "reports/coverage/junit.xml"
     assert evidence["serial_fallback"] == (
@@ -1072,6 +1085,19 @@ def test_main_parallel_full_test_phase_summary(
     assert observed["run_id"] == "full-cli"
     assert observed["report_dir"] == root / "reports/custom"
     assert observed["revision"] == "8" * 40
+    assert observed["full_profile"] == "ca00i6"
     assert "parallel_full_test_phase=pass tests=7 duration=3.5s" in (
         capsys.readouterr().out
     )
+
+
+def test_full_test_phase_rejects_unknown_profile(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="ca00i6 or ca00i7"):
+        gate.execute_parallel_full_test_phase(
+            root=_root(tmp_path),
+            run_id="unknown-profile",
+            report_dir=tmp_path / "reports/coverage",
+            max_parallel=2,
+            full_profile="future",
+            revision="c" * 40,
+        )

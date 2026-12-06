@@ -1437,7 +1437,7 @@
       "owner": null,
       "path": "tests/test_parallel_quality_gate.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:4451660f9a6c4c88b5df0eb8400bd2a10f793e0561a14d6cc763130f4e0bbdf4"
+      "source_digest": "sha256:9b89d60a6816267f5bad9f644e77a93957b8c557d9a370a3fdbbfa1d40074dd9"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
@@ -3310,7 +3310,7 @@
       "owner": null,
       "path": "tests/test_tiered_quality_gate.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:f46ab74e850d65afa14d1a1f54f933145b849e31bb5b5ebbe8e63106ca096586"
+      "source_digest": "sha256:c010f6970f4473411b6206e437a18472aaa2c5f0df3e96ad6bc3d910adf44ad3"
     },
     {
       "execution_class": "OWNER_SERVICE",
