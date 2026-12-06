@@ -112,6 +112,10 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "NEX_MYBEE_W80_CA00M10_PROJECT_NAME",
         "BUSINESS_APPROVER",
         "ACCOUNTING_APPROVER",
+        "ProjectAttachmentContentUnavailable",
+        "ProjectRejectionTimestampPresentationInvalid",
+        "rejected_project_request_code",
+        "Project 개요",
         "expectedScenarioCount: 1",
         "spend_evidence_ready_before_voucher",
         "post-restart",
@@ -120,6 +124,21 @@ def _source_admission(root: Path) -> dict[str, Any]:
     missing = [marker for marker in required_markers if marker not in source]
     if missing:
         raise TenantToJournalJourneyError("M10 Playwright contract markers are missing")
+    legacy_browser_shortcuts = tuple(
+        marker
+        for marker in (
+            "projectReferenceAdmission(",
+            'getByLabel("Project Manager 계정").fill',
+            'getByLabel("사용자 계정").last().fill',
+            'getByLabel("시작일").fill("2026-11-01")',
+        )
+        if marker in source
+    )
+    if legacy_browser_shortcuts:
+        raise TenantToJournalJourneyError(
+            "Legacy Project application browser shortcut detected: "
+            + ",".join(legacy_browser_shortcuts)
+        )
     product_roots = (root / "services/nex-ae-api", root / "domains/mybee")
     forbidden = ("W80-CA00M10", "w80-ca00m10")
     residue = sorted(
@@ -153,6 +172,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "journey_count": 1,
         "installed_project_seed_profile": "MASTER_DATA_ONLY",
         "installed_project_seed_shortcuts": project_seed_shortcuts,
+        "legacy_project_browser_shortcuts": legacy_browser_shortcuts,
         "scenario_product_residue": residue,
         "secret_included": False,
         "raw_prompt_included": False,

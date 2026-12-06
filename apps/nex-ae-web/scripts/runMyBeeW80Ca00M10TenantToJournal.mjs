@@ -115,28 +115,6 @@ export function admittedApprovedProject(items, projectName) {
   ) ?? null;
 }
 
-export function projectReferenceAdmission(nvtResponse, companyResponse) {
-  const nvtStatus = Number(nvtResponse?.status ?? 0);
-  const companyStatus = Number(companyResponse?.status ?? 0);
-  if (nvtStatus !== 200 || companyStatus !== 200) {
-    throw new Error(
-      `ProjectReferenceUnavailable:nvt=${nvtStatus}:company=${companyStatus}`
-    );
-  }
-  const nvtCount = Array.isArray(nvtResponse?.body?.items)
-    ? nvtResponse.body.items.length
-    : 0;
-  const companyCount = Array.isArray(companyResponse?.body?.items)
-    ? companyResponse.body.items.length
-    : 0;
-  if (nvtCount === 0 || companyCount === 0) {
-    throw new Error(
-      `ProjectReferenceEmpty:nvt=${nvtCount}:company=${companyCount}`
-    );
-  }
-  return { nvt_count: nvtCount, company_count: companyCount };
-}
-
 export function projectCommandAdmission(records) {
   const byCommand = new Map(records.map(record => [record.command, record]));
   const submit = byCommand.get("submit");
@@ -588,7 +566,13 @@ async function openApprovalInbox(page) {
   await page.getByRole("heading", { name: "승인함", exact: true }).waitFor();
 }
 
-async function approveProjectApplication(browser, user, projectName, screenshotName) {
+async function approveProjectApplication(
+  browser,
+  user,
+  projectName,
+  screenshotName,
+  expectedReview = null
+) {
   const { context, page } = await authenticatedPage(
     browser,
     user.employee_id,
@@ -618,6 +602,25 @@ async function approveProjectApplication(browser, user, projectName, screenshotN
     await item.click();
     await page.getByRole("heading", { name: "Project 신청 결재", exact: true })
       .waitFor();
+    if (expectedReview) {
+      await page.getByRole("heading", { name: "Project 신청 내용", exact: true })
+        .waitFor();
+      await page.getByText(expectedReview.overview, { exact: true }).waitFor();
+      await page.getByText(expectedReview.attachmentName, { exact: true }).waitFor();
+      const contentLink = page.getByRole("link", {
+        name: `${expectedReview.attachmentName} 열기`,
+        exact: true
+      });
+      const href = await contentLink.getAttribute("href");
+      if (!href) throw new Error("ProjectAttachmentContentRouteMissing");
+      const content = await page.evaluate(async route => {
+        const response = await fetch(route, { credentials: "same-origin" });
+        return { status: response.status, size: (await response.arrayBuffer()).byteLength };
+      }, href);
+      if (content.status !== 200 || content.size < 1) {
+        throw new Error(`ProjectAttachmentContentUnavailable:${content.status}:${content.size}`);
+      }
+    }
     await page.getByRole("button", { name: "승인", exact: true }).click();
     await page.getByRole("alertdialog", { name: "이 요청을 승인하시겠습니까?" })
       .waitFor();
@@ -641,6 +644,43 @@ async function approveProjectApplication(browser, user, projectName, screenshotN
   }
 }
 
+async function rejectProjectApplication(
+  browser,
+  user,
+  projectName,
+  rejectionReason,
+  screenshotName
+) {
+  const { context, page } = await authenticatedPage(
+    browser,
+    user.employee_id,
+    user.password
+  );
+  try {
+    await openApprovalInbox(page);
+    const deadline = Date.now() + 180_000;
+    let item = page.getByRole("button").filter({ hasText: projectName }).first();
+    while (Date.now() < deadline && await item.count() === 0) {
+      await page.getByRole("button", { name: "새로고침", exact: true }).click();
+      await page.waitForTimeout(500);
+      item = page.getByRole("button").filter({ hasText: projectName }).first();
+    }
+    if (await item.count() === 0) throw new Error("ProjectRejectionGateUnavailable");
+    await item.click();
+    await page.getByRole("heading", { name: "Project 신청 결재", exact: true })
+      .waitFor();
+    await page.getByLabel(/반려 사유/).fill(rejectionReason);
+    await page.getByRole("button", { name: "반려", exact: true }).click();
+    await page.getByRole("alertdialog").waitFor();
+    await page.getByRole("button", { name: "반려 확정", exact: true }).click();
+    await page.getByRole("heading", { name: "결정이 기록되었습니다" }).waitFor();
+    await page.getByText("반려됨", { exact: true }).waitFor();
+    return await capture(page, screenshotName);
+  } finally {
+    await context.close();
+  }
+}
+
 async function projectPhase(browser) {
   const users = jsonValue("NEX_MYBEE_W80_CA00M10_USERS_JSON");
   const requester = users.find(item => item.authority_profile === "ORDINARY_USER");
@@ -650,6 +690,10 @@ async function projectPhase(browser) {
     throw new Error("ProjectParticipantSetInvalid");
   }
   const projectName = required("NEX_MYBEE_W80_CA00M10_PROJECT_NAME");
+  const projectOverview = "고객용 개발 범위, 일정, 초기 멤버와 운영 인수 조건을 정의합니다.";
+  const projectAttachmentName = "project-scope.pdf";
+  const rejectedProjectName = `${projectName} 반려 검증`;
+  const rejectionReason = "Project 범위와 첨부 근거를 보완해 주세요.";
   const screenshots = [];
   const { context, page } = await authenticatedPage(
     browser,
@@ -657,27 +701,28 @@ async function projectPhase(browser) {
     requester.password
   );
   let projectRequestCode = null;
+  let rejectedProjectRequestCode = null;
   try {
     await openProjectApplications(page);
-    const references = projectReferenceAdmission(
-      await fetchJson(page, "/ae-api/api/v1/project-application-references/nvt-projects"),
-      await fetchJson(page, "/ae-api/api/v1/project-application-references/legal-entities")
-    );
     const createButton = page.getByRole("button", { name: "신청서 작성", exact: true });
     await createButton.waitFor();
-    if (await createButton.isDisabled()) {
-      throw new Error(
-        `ProjectDraftActionDisabled:nvt=${references.nvt_count}:company=${references.company_count}`
-      );
+    const draftActionDeadline = Date.now() + 30_000;
+    while (Date.now() < draftActionDeadline && await createButton.isDisabled()) {
+      await page.waitForTimeout(100);
     }
+    if (await createButton.isDisabled()) throw new Error("ProjectDraftActionDisabled");
     await createButton.click();
     await page.getByLabel("Project 이름").fill(projectName);
-    await page.getByLabel("Project Owner 계정").fill(requester.subject_id);
-    await page.getByLabel("Project Manager 계정").fill(business[0].subject_id);
-    await page.getByLabel("시작일").fill("2026-11-01");
+    if (await page.getByLabel("Project Owner 계정").inputValue() !== requester.employee_id) {
+      throw new Error("ProjectOwnerAuthorityDefaultMismatch");
+    }
+    await page.getByLabel("Project Manager").selectOption(business[0].subject_id);
+    await page.getByLabel("시작일").fill("2026/11/01");
+    await page.getByLabel("종료일").fill("2027/10/31");
+    await page.getByLabel("Project 개요").fill(projectOverview);
     for (const member of [business[1], accounting]) {
       await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
-      await page.getByLabel("사용자 계정").last().fill(member.subject_id);
+      await page.getByLabel("사용자").last().selectOption(member.subject_id);
     }
     await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
     const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
@@ -686,7 +731,16 @@ async function projectPhase(browser) {
     if (!/^[A-Z0-9]{4}R[0-9]{6}$/.test(projectRequestCode)) {
       throw new Error("ProjectRequestCodeInvalid");
     }
+    await row.getByRole("button", { name: "수정", exact: true }).click();
+    await page.getByLabel("첨부파일 선택").setInputFiles({
+      name: projectAttachmentName,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n% NeX Project application evidence\n%%EOF\n")
+    });
+    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    await page.getByText(projectAttachmentName, { exact: true }).waitFor();
     screenshots.push(await capture(page, "04-project-application-draft.png"));
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
     const commandResponses = new Map();
     const observeCommand = response => {
       const url = response.url();
@@ -719,6 +773,20 @@ async function projectPhase(browser) {
     projectCommandAdmission(commandRecords);
     await row.getByText("결재 진행", { exact: true }).waitFor();
     screenshots.push(await capture(page, "05-project-application-submitted.png"));
+
+    await createButton.click();
+    await page.getByLabel("Project 이름").fill(rejectedProjectName);
+    await page.getByLabel("Project Manager").selectOption(business[0].subject_id);
+    await page.getByLabel("시작일").fill("2026/12/01");
+    await page.getByLabel("종료일").fill("2027/11/30");
+    await page.getByLabel("Project 개요").fill("위원회 반려 receipt 검증용 신청입니다.");
+    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    const rejectedRow = page.locator("tbody tr").filter({ hasText: rejectedProjectName }).first();
+    await rejectedRow.waitFor();
+    rejectedProjectRequestCode = (await rejectedRow.locator("td").first().innerText()).trim();
+    await rejectedRow.getByRole("button", { name: "결재 상신", exact: true }).click();
+    await rejectedRow.getByText("결재 진행", { exact: true }).waitFor();
+    screenshots.push(await capture(page, "05a-project-application-rejection-submitted.png"));
   } finally {
     await context.close();
   }
@@ -727,13 +795,22 @@ async function projectPhase(browser) {
     browser,
     business[0],
     projectName,
-    "06-project-committee-stage-1-approved.png"
+    "06-project-committee-stage-1-approved.png",
+    { overview: projectOverview, attachmentName: projectAttachmentName }
   ));
   screenshots.push(await approveProjectApplication(
     browser,
     business[1],
     projectName,
-    "07-project-committee-stage-2-approved.png"
+    "07-project-committee-stage-2-approved.png",
+    { overview: projectOverview, attachmentName: projectAttachmentName }
+  ));
+  screenshots.push(await rejectProjectApplication(
+    browser,
+    business[0],
+    rejectedProjectName,
+    rejectionReason,
+    "07a-project-committee-rejected.png"
   ));
 
   const owner = await authenticatedPage(browser, requester.employee_id, requester.password);
@@ -773,11 +850,28 @@ async function projectPhase(browser) {
     await owner.page.getByText(approved.approved_project_code, { exact: true }).waitFor();
     await owner.page.getByText("사용 가능", { exact: true }).waitFor();
     screenshots.push(await capture(owner.page, "08-approved-project-ready.png"));
+    const rejectionDeadline = Date.now() + 180_000;
+    let rejectedRow = owner.page.locator("tbody tr").filter({ hasText: rejectedProjectName }).first();
+    while (Date.now() < rejectionDeadline && await rejectedRow.getByText(rejectionReason, { exact: true }).count() === 0) {
+      await owner.page.getByRole("button", { name: "새로고침", exact: true }).click();
+      await owner.page.waitForTimeout(500);
+      rejectedRow = owner.page.locator("tbody tr").filter({ hasText: rejectedProjectName }).first();
+    }
+    await rejectedRow.getByText(rejectionReason, { exact: true }).waitFor();
+    const rejectedAt = (await rejectedRow.locator("time").innerText()).trim();
+    if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/.test(rejectedAt)) {
+      throw new Error("ProjectRejectionTimestampPresentationInvalid");
+    }
+    screenshots.push(await capture(owner.page, "08a-project-rejection-receipt.png"));
     return {
       status: "PASS",
       project_name: projectName,
       project_request_code: projectRequestCode,
       project_code: approved.approved_project_code,
+      rejected_project_name: rejectedProjectName,
+      rejected_project_request_code: rejectedProjectRequestCode,
+      rejection_reason: rejectionReason,
+      rejected_at: rejectedAt,
       downstream_ready: true,
       approved_project_fetch_failures: approvedFetchFailures,
       screenshots

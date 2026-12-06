@@ -9,7 +9,6 @@ import {
   effectiveAuthorizationScopes,
   hasActiveLeadershipAssignment,
   projectCommandAdmission,
-  projectReferenceAdmission,
   singleJourneyChecks
 } from "../scripts/runMyBeeW80Ca00M10TenantToJournal.mjs";
 
@@ -66,30 +65,6 @@ test("Project command admission preserves submit and approval failure identity",
   assert.throws(
     () => projectCommandAdmission([{ command: "submit", status: 200, body: {} }]),
     /ProjectCommandMissing:request-approval/
-  );
-});
-
-test("Project draft admission requires both installed reference sets", () => {
-  assert.deepEqual(
-    projectReferenceAdmission(
-      { status: 200, body: { items: [{ nvt_project_id: "nvt-1" }] } },
-      { status: 200, body: { items: [{ company_id: "company-1" }] } }
-    ),
-    { nvt_count: 1, company_count: 1 }
-  );
-  assert.throws(
-    () => projectReferenceAdmission(
-      { status: 403, body: {} },
-      { status: 200, body: { items: [{}] } }
-    ),
-    /ProjectReferenceUnavailable:nvt=403:company=200/
-  );
-  assert.throws(
-    () => projectReferenceAdmission(
-      { status: 200, body: { items: [] } },
-      { status: 200, body: { items: [{}] } }
-    ),
-    /ProjectReferenceEmpty:nvt=0:company=1/
   );
 });
 
@@ -236,5 +211,7 @@ test("Project approval diagnostics remain identity and route bounded", async () 
   assert.match(source, /requestfailed/);
   assert.match(source, /ApprovedProjectFetchFailure:/);
   assert.match(source, /approvedFetchFailures \+= 1/);
+  assert.match(source, /draftActionDeadline = Date\.now\(\) \+ 30_000/);
+  assert.match(source, /while \(Date\.now\(\) < draftActionDeadline && await createButton\.isDisabled\(\)\)/);
   assert.doesNotMatch(source, /networkFailures\.push\([^)]*postData/s);
 });

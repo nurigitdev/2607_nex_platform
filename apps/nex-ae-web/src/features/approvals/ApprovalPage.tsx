@@ -345,6 +345,9 @@ function ApprovalDetailContent({
       {accountingReview && projection.accounting_document ? (
         <CanonicalVoucherDocument document={projection.accounting_document} />
       ) : null}
+      {projection.project_application ? (
+        <ProjectApplicationReview document={projection.project_application} />
+      ) : null}
       {gate.formal_approval ? <FormalProgress progress={gate.formal_approval} /> : null}
       <ApprovalEvidence
         risk={projection.risk}
@@ -381,6 +384,48 @@ function ApprovalDetailContent({
       </details>
     </article>
   );
+}
+
+function ProjectApplicationReview({
+  document,
+}: {
+  readonly document: NonNullable<UserApprovalProjection["project_application"]>;
+}) {
+  return (
+    <section className={styles.section} aria-labelledby="project-application-review-title">
+      <div className={styles.sectionHeading}>
+        <h3 id="project-application-review-title">Project 신청 내용</h3>
+        <span>Revision {document.application_revision}</span>
+      </div>
+      <dl className={styles.projectApplicationFacts}>
+        <div><dt>Project</dt><dd>{document.name}</dd></div>
+        <div><dt>신청코드</dt><dd>{document.project_request_code}</dd></div>
+        <div><dt>Project Owner</dt><dd>{document.project_owner_subject_id}</dd></div>
+        <div><dt>Project Manager</dt><dd>{document.project_manager_subject_id}</dd></div>
+        <div><dt>기간</dt><dd>{formatProjectDateRange(document.start_date, document.end_date)}</dd></div>
+        <div><dt>통화</dt><dd>{document.currency}</dd></div>
+      </dl>
+      <div className={styles.projectApplicationOverview}>
+        <h4>Project 개요</h4>
+        <p>{document.overview || "개요가 입력되지 않았습니다."}</p>
+      </div>
+      <div className={styles.projectApplicationMembers}>
+        <h4>초기 멤버</h4>
+        <ul>
+          {document.initial_members.map(member => (
+            <li key={`${member.subject_id}:${member.member_role}`}>
+              <span>{member.subject_id}</span><small>{member.member_role}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function formatProjectDateRange(startDate: string | null, endDate: string | null) {
+  const display = (value: string | null) => value ? value.replaceAll("-", "/") : "미정";
+  return `${display(startDate)} - ${display(endDate)}`;
 }
 
 function FormalProgress({ progress }: { readonly progress: NonNullable<ApprovalGate["formal_approval"]> }) {

@@ -386,6 +386,44 @@ describe("Approval Inbox React surface", () => {
     expect(view.container.textContent).not.toContain("must-not-render");
   });
 
+  it("renders the authority-bound Project application review material", async () => {
+    const base = mockClient();
+    const getApprovalProjection = vi.fn(async (gateId: string) => ({
+      ...(await base.getApprovalProjection(gateId)),
+      project_application: {
+        schema_version: "ae_project_application_review_projection.v1" as const,
+        project_request_code: "VO00R260001",
+        application_revision: 3,
+        application_state: "SUBMITTED",
+        approval_state: "PENDING",
+        name: "신규 개발 Project",
+        overview: "고객용 개발 환경과 운영 절차를 구축합니다.",
+        purpose_type: "D",
+        requester_subject_id: "employee-1001",
+        project_owner_subject_id: "employee-1001",
+        project_manager_subject_id: "employee-2001",
+        company_id: "company-internal",
+        nvt_project_id: "nvt-internal",
+        start_date: "2026-12-01",
+        end_date: "2027-11-30",
+        currency: "KRW",
+        initial_members: [
+          { subject_id: "employee-1001", member_role: "OWNER" },
+          { subject_id: "employee-2001", member_role: "MANAGER" },
+        ],
+        attachment_count: 1,
+      },
+    }));
+    renderPage({ ...base, getApprovalProjection });
+
+    expect(await screen.findByRole("heading", { name: "Project 신청 내용" })).toBeInTheDocument();
+    expect(screen.getByText("고객용 개발 환경과 운영 절차를 구축합니다.")).toBeInTheDocument();
+    expect(screen.getByText("2026/12/01 - 2027/11/30")).toBeInTheDocument();
+    expect(screen.getAllByText("employee-2001")).toHaveLength(2);
+    expect(screen.queryByText("company-internal")).toBeNull();
+    expect(screen.queryByText("nvt-internal")).toBeNull();
+  });
+
   it("shows a bounded diagnostic when the accounting join is unavailable", async () => {
     const base = mockClient();
     const getApprovalProjection = vi.fn(async (gateId: string) => ({

@@ -110,6 +110,31 @@ export interface UserApprovalProjection {
     }[];
   };
   readonly accounting_document?: AccountingDocumentProjection;
+  readonly project_application?: ProjectApplicationReviewProjection;
+}
+
+export interface ProjectApplicationReviewProjection {
+  readonly schema_version: "ae_project_application_review_projection.v1";
+  readonly project_request_code: string;
+  readonly application_revision: number;
+  readonly application_state: string;
+  readonly approval_state: string;
+  readonly name: string;
+  readonly overview: string;
+  readonly purpose_type: string;
+  readonly requester_subject_id: string;
+  readonly project_owner_subject_id: string;
+  readonly project_manager_subject_id: string;
+  readonly company_id: string;
+  readonly nvt_project_id: string;
+  readonly start_date: string | null;
+  readonly end_date: string | null;
+  readonly currency: string;
+  readonly initial_members: readonly {
+    readonly subject_id: string;
+    readonly member_role: string;
+  }[];
+  readonly attachment_count: number;
 }
 
 export interface AccountingDocumentProjection {
