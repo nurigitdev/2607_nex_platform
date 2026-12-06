@@ -133,6 +133,27 @@ paths:
         "409":
           description: Lifecycle revision, transition, or anti-lockout rule conflicts.
         "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/tenants/{tenant_id}/project-application-directory:
+    get:
+      operationId: listOaProjectApplicationDirectory
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:application:create
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 500, default: 500}
+      responses:
+        "200":
+          description: Active same-Tenant user identities for Project party selection.
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current Project application authority is missing.}
+        "503": {description: OA identity persistence is unavailable.}
   /internal/v1/admin/tenants/{tenant_id}/users:
     post:
       operationId: createOaTenantUser

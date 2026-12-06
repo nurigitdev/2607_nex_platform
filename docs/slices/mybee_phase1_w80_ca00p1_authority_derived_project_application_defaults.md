@@ -25,6 +25,12 @@ uses the authority-bound service path.
 
 ## Verification
 
+The immutable D04/D12 Tool release signs the complete EOS OpenAPI artifact. Its
+historical Project Application input fields therefore remain in that canonical
+artifact for release compatibility. They are not an authority boundary: AE does
+not forward owner, company, NVT, or parent identifiers from the browser, and EOS
+always resolves those values from current server-side authority.
+
 - focused EOS and AE Project application regression: `50 passed`, `1 skipped`;
 - the skipped case is the separately protected PostgreSQL smoke and is owned by
   W80-CA00P.6;

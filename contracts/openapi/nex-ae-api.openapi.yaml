@@ -3158,6 +3158,38 @@ paths:
         "401": {description: User session is missing or invalid.}
         "403": {description: Project application authority is denied.}
         "503": {description: EOS or OA is unavailable.}
+  /api/v1/project-application-references/subjects:
+    get:
+      operationId: listAeProjectApplicationSubjectReferences
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      responses:
+        "200":
+          description: Active OA identities joined with ACTIVE PRIMARY EOS organization context.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema_version, items]
+                properties:
+                  schema_version: {const: ae_project_application_subject_directory.v1}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [subject_id, account_id, display_name, department_code, department_name]
+                      properties:
+                        subject_id: {type: string, minLength: 1, maxLength: 128}
+                        account_id: {type: string, minLength: 1, maxLength: 128}
+                        display_name: {type: string, minLength: 1, maxLength: 120}
+                        department_code: {type: string, minLength: 1, maxLength: 64}
+                        department_name: {type: string, minLength: 1, maxLength: 256}
+        "401": {description: User session is missing or invalid.}
+        "403": {description: Project application authority is denied.}
+        "503": {description: OA or EOS directory projection is unavailable.}
   /api/v1/project-applications/{project_request_code}:
     parameters:
       - $ref: "#/components/parameters/ProjectRequestCode"

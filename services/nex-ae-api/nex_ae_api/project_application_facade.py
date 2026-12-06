@@ -28,6 +28,9 @@ from nex_ae_api.service_auth import (
 DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL = (
     f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}"
 )
+DEFAULT_OA_PROJECT_APPLICATION_BASE_URL = (
+    f"http://127.0.0.1:{SERVICE_SPECS['nex-oa'].default_port}"
+)
 PROJECT_APPLICATION_SCHEMA_VERSION = "ae_project_application.v1"
 PROJECT_APPLICATION_LIST_SCHEMA_VERSION = "ae_project_application_list.v1"
 PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
@@ -35,6 +38,9 @@ PROJECT_APPLICATION_NVT_LIST_SCHEMA_VERSION = (
 )
 PROJECT_APPLICATION_COMPANY_LIST_SCHEMA_VERSION = (
     "ae_project_application_company_reference_list.v1"
+)
+PROJECT_APPLICATION_SUBJECT_DIRECTORY_SCHEMA_VERSION = (
+    "ae_project_application_subject_directory.v1"
 )
 PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION = (
     "eos_project_application_approval_receipt.v1"
@@ -71,6 +77,17 @@ class EosProjectApplicationClient(Protocol):
         trace_id: str,
         params: Mapping[str, Any] | None = None,
         payload: Mapping[str, Any] | None = None,
+    ) -> tuple[Mapping[str, Any], int]: ...
+
+
+class OaProjectApplicationDirectoryClient(Protocol):
+    def request(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
     ) -> tuple[Mapping[str, Any], int]: ...
 
 
@@ -142,6 +159,57 @@ class HttpEosProjectApplicationClient:
         return body, response.status_code
 
 
+@dataclass(frozen=True)
+class HttpOaProjectApplicationDirectoryClient:
+    base_url: str = DEFAULT_OA_PROJECT_APPLICATION_BASE_URL
+    service_token: str | None = None
+    timeout_seconds: float = 20.0
+
+    def request(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> tuple[Mapping[str, Any], int]:
+        try:
+            token = resolve_ae_outbound_service_token(
+                self.service_token, audience="nex-oa"
+            )
+            response = httpx.get(
+                f"{self.base_url.rstrip('/')}/internal/v1/tenants/"
+                f"{tenant_id}/project-application-directory",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json",
+                    "X-NeX-Actor-Tenant-Id": tenant_id,
+                    "X-NeX-Actor-Subject-Id": subject_id,
+                    "X-Request-ID": request_id,
+                    "traceparent": f"00-{trace_id}-00f067aa0ba902b7-01",
+                    "X-Service-ID": "nex-ae-api",
+                },
+                params={"limit": 500},
+                timeout=self.timeout_seconds,
+            )
+        except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
+            raise ProjectApplicationFacadeError(
+                503,
+                "ae.project_application_directory_unavailable",
+                "Project application user directory is unavailable.",
+                True,
+            ) from exc
+        body = _response_body(response)
+        if response.status_code >= 400:
+            raise ProjectApplicationFacadeError(
+                response.status_code,
+                str(body.get("error_code") or "ae.project_application_directory_failed"),
+                str(body.get("detail") or "Project application directory failed."),
+                bool(body.get("retryable", response.status_code >= 500)),
+            )
+        return body, response.status_code
+
+
 def build_default_eos_project_application_client(
     environ: Mapping[str, str] | None = None,
 ) -> HttpEosProjectApplicationClient:
@@ -152,14 +220,28 @@ def build_default_eos_project_application_client(
     )
 
 
+def build_default_oa_project_application_directory_client(
+    environ: Mapping[str, str] | None = None,
+) -> HttpOaProjectApplicationDirectoryClient:
+    env = os.environ if environ is None else environ
+    return HttpOaProjectApplicationDirectoryClient(
+        base_url=env.get("NEX_OA_BASE_URL", DEFAULT_OA_PROJECT_APPLICATION_BASE_URL),
+        service_token=env.get("NEX_AE_TO_OA_SERVICE_TOKEN"),
+    )
+
+
 def register_project_application_facade_routes(
     app: FastAPI,
     *,
     eos_client: EosProjectApplicationClient | None = None,
+    oa_directory_client: OaProjectApplicationDirectoryClient | None = None,
     oa_session_client: OaUserSessionClient | None = None,
     session_mode: str | None = None,
 ) -> None:
     client = eos_client or build_default_eos_project_application_client()
+    directory_client = (
+        oa_directory_client or build_default_oa_project_application_directory_client()
+    )
 
     @app.get("/api/v1/project-applications", response_model=None)
     def list_project_applications(
@@ -218,6 +300,23 @@ def register_project_application_facade_routes(
             "GET",
             "/internal/v2/project-application-references/legal-entities",
             company_list_response=True,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/project-application-references/subjects",
+        response_model=None,
+    )
+    def list_project_application_subject_references(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward_directory(
+            request,
+            authorization,
+            client,
+            directory_client,
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -410,6 +509,57 @@ def _forward(
     return JSONResponse(projected, status_code=status_code)
 
 
+def _forward_directory(
+    request: Request,
+    authorization: str | None,
+    eos_client: EosProjectApplicationClient,
+    oa_client: OaProjectApplicationDirectoryClient,
+    *,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    auth = authorize_ae_facade_route_request(
+        request,
+        authorization,
+        required_user_scopes=(DEFAULT_USER_SCOPE,),
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+    if isinstance(auth, JSONResponse):
+        return auth
+    if auth.browser_context is None:
+        return problem_response(
+            request,
+            status_code=403,
+            error_code="ae.project_application_browser_session_required",
+            title="AE Project application browser session required",
+            detail="Project application interaction requires an authenticated user.",
+            retryable=False,
+        )
+    context = auth.browser_context
+    request_id = request_id_from_headers(request)
+    trace_id = trace_id_from_headers(request)
+    try:
+        identity_body, _ = oa_client.request(
+            tenant_id=context.tenant_id,
+            subject_id=context.user_id,
+            request_id=request_id,
+            trace_id=trace_id,
+        )
+        organization_body, _ = eos_client.request(
+            "GET",
+            "/internal/v2/project-application-references/directory-contexts",
+            tenant_id=context.tenant_id,
+            subject_id=context.user_id,
+            request_id=request_id,
+            trace_id=trace_id,
+        )
+        projected = _project_subject_directory(identity_body, organization_body)
+    except ProjectApplicationFacadeError as exc:
+        return _problem(request, exc)
+    return JSONResponse(projected)
+
+
 def _problem(request: Request, exc: ProjectApplicationFacadeError) -> JSONResponse:
     return problem_response(
         request,
@@ -447,6 +597,67 @@ def _project_application_list(body: Mapping[str, Any]) -> dict[str, Any]:
         "schema_version": PROJECT_APPLICATION_LIST_SCHEMA_VERSION,
         "items": [_project_application_item(item) for item in items],
         "next_cursor": cursor,
+    }
+
+
+def _project_subject_directory(
+    identity_body: Mapping[str, Any],
+    organization_body: Mapping[str, Any],
+) -> dict[str, Any]:
+    if identity_body.get("schema_version") != "oa_project_application_directory.v1":
+        raise _invalid_response()
+    if organization_body.get("schema_version") != (
+        "eos_project_application_directory_context_list.v1"
+    ):
+        raise _invalid_response()
+    identities = identity_body.get("items")
+    contexts = organization_body.get("items")
+    if (
+        not isinstance(identities, Sequence)
+        or isinstance(identities, (str, bytes))
+        or not isinstance(contexts, Sequence)
+        or isinstance(contexts, (str, bytes))
+    ):
+        raise _invalid_response()
+    by_subject: dict[str, dict[str, str]] = {}
+    for item in identities:
+        if not isinstance(item, Mapping):
+            raise _invalid_response()
+        subject_id = _required_text(item, "subject_id")
+        if subject_id in by_subject:
+            raise _invalid_response()
+        by_subject[subject_id] = {
+            "subject_id": subject_id,
+            "account_id": _required_text(item, "account_id"),
+            "display_name": _required_text(item, "display_name"),
+        }
+    projected: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in contexts:
+        if not isinstance(item, Mapping):
+            raise _invalid_response()
+        subject_id = _required_text(item, "subject_id")
+        identity = by_subject.get(subject_id)
+        if identity is None or subject_id in seen:
+            continue
+        seen.add(subject_id)
+        projected.append(
+            {
+                **identity,
+                "department_code": _required_text(item, "department_code"),
+                "department_name": _required_text(item, "department_name"),
+            }
+        )
+    projected.sort(
+        key=lambda item: (
+            item["department_code"],
+            item["display_name"],
+            item["account_id"],
+        )
+    )
+    return {
+        "schema_version": PROJECT_APPLICATION_SUBJECT_DIRECTORY_SCHEMA_VERSION,
+        "items": projected,
     }
 
 

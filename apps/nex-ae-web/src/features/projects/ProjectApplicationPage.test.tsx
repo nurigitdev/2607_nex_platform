@@ -17,30 +17,29 @@ describe("Project application page", () => {
     expect(await screen.findByText("VO00R260001")).toBeInTheDocument();
     expect(view.container.textContent).not.toContain(NVT_ID);
     await user.click(screen.getByRole("button", { name: "신청서 작성" }));
-    expect(screen.getByLabelText("신청자")).toHaveValue("employee-1");
-    expect(screen.getByLabelText(/NVT Project/)).toHaveDisplayValue("NVT0 · NVT Platform");
     expect(screen.getByLabelText(/Project Owner 계정/)).toHaveValue("employee-1");
+    expect(screen.getByLabelText(/Project Owner 계정/)).toHaveAttribute("readonly");
+    expect(screen.getByLabelText(/Project Manager/)).toHaveDisplayValue("1001 · 신청자 · 개발팀");
   });
 
-  it("creates a draft with independent owner, PM, and multiple members", async () => {
+  it("creates a draft with authority-owned owner and directory-selected PM and members", async () => {
     const user = userEvent.setup();
     const source = client();
     renderPage(source);
     await screen.findByText("VO00R260001");
     await user.click(screen.getByRole("button", { name: "신청서 작성" }));
     fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "신규 개발" } });
-    fireEvent.change(screen.getByLabelText(/Project Owner 계정/), { target: { value: "employee-2" } });
-    fireEvent.change(screen.getByLabelText(/Project Manager 계정/), { target: { value: "employee-3" } });
+    fireEvent.change(screen.getByLabelText(/Project Manager/), { target: { value: "employee-3" } });
     await user.click(screen.getByRole("button", { name: "멤버 추가" }));
-    fireEvent.change(screen.getByLabelText(/사용자 계정/), { target: { value: "employee-4" } });
+    fireEvent.change(screen.getByLabelText(/사용자/), { target: { value: "employee-4" } });
     await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
-      project_owner_subject_id: "employee-2",
       project_manager_subject_id: "employee-3",
       initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
-      nvt_project_id: NVT_ID,
-      company_id: COMPANY_ID,
     }));
+    expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("project_owner_subject_id");
+    expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("company_id");
+    expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("nvt_project_id");
   });
 
   it("submits the exact draft and requests resolved committee approval", async () => {
@@ -87,6 +86,11 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
     list: async () => [APPLICATION],
     listNvtProjects: async () => [{ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT Platform" }],
     listCompanies: async () => [{ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" }],
+    listSubjects: async () => [
+      { subjectId: "employee-1", accountId: "1001", displayName: "신청자", departmentCode: "DEV", departmentName: "개발팀" },
+      { subjectId: "employee-3", accountId: "1003", displayName: "프로젝트 매니저", departmentCode: "PMO", departmentName: "PMO" },
+      { subjectId: "employee-4", accountId: "1004", displayName: "프로젝트 멤버", departmentCode: "DEV", departmentName: "개발팀" },
+    ],
     create,
     revise: async () => APPLICATION,
     submit,

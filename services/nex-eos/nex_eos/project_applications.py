@@ -52,6 +52,7 @@ PROJECT_APPLICATION_GET_OPERATION = "PROJECT.APPLICATION.GET"
 PROJECT_APPLICATION_LIST_OPERATION = "PROJECT.APPLICATION.LIST"
 PROJECT_REFERENCE_RESOLVE_OPERATION = "PROJECT.PROJECT.RESOLVE"
 PROJECT_COMPANY_REFERENCE_LIST_OPERATION = "PROJECT.COMPANY_REFERENCE.LIST"
+PROJECT_DIRECTORY_CONTEXT_LIST_OPERATION = "PROJECT.DIRECTORY_CONTEXT.LIST"
 
 PROJECT_PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 PROJECT_APPLICATION_STATES = frozenset({"DRAFT", "SUBMITTED", "APPROVED", "REJECTED"})
@@ -338,6 +339,48 @@ class SqlAlchemyEosProjectApplicationRepository:
             .order_by(
                 EOS_LEGAL_ENTITY_TABLE.c.company_code,
                 EOS_LEGAL_ENTITY_TABLE.c.company_id,
+            )
+        )
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(statement).mappings().all()
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        return [dict(row) for row in rows]
+
+    def list_active_directory_contexts(
+        self, *, tenant_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant_code(tenant_id)
+        statement = (
+            select(
+                EOS_ORG_MEMBERSHIP_TABLE.c.principal_id.label("subject_id"),
+                EOS_ORG_UNIT_TABLE.c.org_unit_code.label("department_code"),
+                EOS_ORG_UNIT_TABLE.c.name.label("department_name"),
+            )
+            .select_from(
+                EOS_ORG_MEMBERSHIP_TABLE.join(
+                    EOS_ORG_UNIT_TABLE,
+                    (
+                        EOS_ORG_UNIT_TABLE.c.tenant_id
+                        == EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id
+                    )
+                    & (
+                        EOS_ORG_UNIT_TABLE.c.org_unit_id
+                        == EOS_ORG_MEMBERSHIP_TABLE.c.org_unit_id
+                    ),
+                )
+            )
+            .where(
+                EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant,
+                EOS_ORG_MEMBERSHIP_TABLE.c.principal_ref_type == "oa.user",
+                EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind == "PRIMARY",
+                EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+                EOS_ORG_UNIT_TABLE.c.status == "ACTIVE",
+            )
+            .order_by(
+                EOS_ORG_UNIT_TABLE.c.org_unit_code,
+                EOS_ORG_MEMBERSHIP_TABLE.c.principal_id,
             )
         )
         try:
@@ -1174,6 +1217,21 @@ class EosProjectApplicationService:
         return {
             "schema_version": "eos_project_application_company_reference_list.v1",
             "items": self._repository.list_active_company_references(
+                tenant_id=tenant_id
+            ),
+        }
+
+    def list_directory_contexts(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+    ) -> dict[str, Any]:
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        self._authorize(tenant_id, requester, PROJECT_APPLICATION_CREATE_SCOPE)
+        return {
+            "schema_version": "eos_project_application_directory_context_list.v1",
+            "items": self._repository.list_active_directory_contexts(
                 tenant_id=tenant_id
             ),
         }

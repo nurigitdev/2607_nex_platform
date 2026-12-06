@@ -8,6 +8,7 @@ import type {
   ProjectApplicationDraftInput,
   ProjectApplicationMemberRole,
   ProjectApplicationPurpose,
+  ProjectApplicationSubjectReference,
   ProjectApplicationState,
 } from "../../app/api/projectApplicationClientPort";
 import { useSession } from "../../app/providers/SessionProvider";
@@ -25,10 +26,7 @@ interface DraftState {
   readonly expectedVersion: number | null;
   readonly purposeType: ProjectApplicationPurpose;
   readonly name: string;
-  readonly ownerSubjectId: string;
   readonly managerSubjectId: string;
-  readonly nvtProjectId: string;
-  readonly companyId: string;
   readonly startDate: string;
   readonly endDate: string;
   readonly currency: string;
@@ -46,14 +44,9 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
     queryFn: () => client!.list(stateFilter === "ALL" ? undefined : stateFilter),
     enabled: client !== null,
   });
-  const nvtProjects = useQuery({
-    queryKey: ["project-application-nvt-projects", client?.clientMode],
-    queryFn: () => client!.listNvtProjects(),
-    enabled: client !== null,
-  });
-  const companies = useQuery({
-    queryKey: ["project-application-companies", client?.clientMode],
-    queryFn: () => client!.listCompanies(),
+  const subjects = useQuery({
+    queryKey: ["project-application-subjects", client?.clientMode],
+    queryFn: () => client!.listSubjects(),
     enabled: client !== null,
   });
   const save = useMutation({
@@ -81,13 +74,9 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
     },
   });
   const rows = useMemo(() => applications.data ?? [], [applications.data]);
-  const canCreate = Boolean(client && nvtProjects.data?.length && companies.data?.length);
+  const canCreate = Boolean(client && subjects.data?.some(item => item.subjectId === applicantAccount));
 
-  const startNew = () => setDraft(emptyDraft(
-    applicantAccount,
-    nvtProjects.data?.[0]?.nvtProjectId ?? "",
-    companies.data?.[0]?.companyId ?? "",
-  ));
+  const startNew = () => setDraft(emptyDraft(applicantAccount));
   const error = save.error ?? submit.error;
 
   return (
@@ -100,17 +89,15 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         </div>
       </header>
 
-      {!client || applications.isError || nvtProjects.isError || companies.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
-      {client && (applications.isPending || nvtProjects.isPending || companies.isPending) ? <div className={styles.notice} role="status">Project 신청 정보를 확인하고 있습니다.</div> : null}
-      {client && !nvtProjects.isPending && !nvtProjects.isError && !nvtProjects.data?.length ? <div className={styles.notice} role="alert">신청 가능한 ACTIVE NVT Project가 없습니다.</div> : null}
-      {client && !companies.isPending && !companies.isError && !companies.data?.length ? <div className={styles.notice} role="alert">신청 가능한 회사가 없습니다.</div> : null}
+      {!client || applications.isError || subjects.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
+      {client && (applications.isPending || subjects.isPending) ? <div className={styles.notice} role="status">Project 신청 정보를 확인하고 있습니다.</div> : null}
+      {client && !subjects.isPending && !subjects.isError && !canCreate ? <div className={styles.notice} role="alert">현재 사용자의 ACTIVE 조직 소속을 확인할 수 없습니다.</div> : null}
       {error ? <div className={styles.notice} role="alert">{error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}</div> : null}
 
       {draft ? <DraftEditor
         applicant={applicantAccount}
         draft={draft}
-        nvtProjects={nvtProjects.data ?? []}
-        companies={companies.data ?? []}
+        subjects={subjects.data ?? []}
         pending={save.isPending}
         onCancel={() => setDraft(null)}
         onChange={setDraft}
@@ -134,11 +121,10 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
   );
 }
 
-function DraftEditor({ applicant, draft, nvtProjects, companies, pending, onCancel, onChange, onSave }: {
+function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, onSave }: {
   readonly applicant: string;
   readonly draft: DraftState;
-  readonly nvtProjects: readonly { readonly nvtProjectId: string; readonly nvtProjectCode: string; readonly name: string }[];
-  readonly companies: readonly { readonly companyId: string; readonly companyCode: string; readonly name: string }[];
+  readonly subjects: readonly ProjectApplicationSubjectReference[];
   readonly pending: boolean;
   readonly onCancel: () => void;
   readonly onChange: (value: DraftState) => void;
@@ -153,37 +139,35 @@ function DraftEditor({ applicant, draft, nvtProjects, companies, pending, onCanc
       <Input label="신청자" value={applicant} readOnly />
       <Input label="Project 이름" value={draft.name} required readOnly={readOnly} onChange={event => update("name", event.target.value)} />
       <Select label="목적 유형" value={draft.purposeType} disabled={readOnly} onChange={event => update("purposeType", event.target.value as ProjectApplicationPurpose)}><option value="D">개발</option><option value="M">제조</option><option value="S">영업</option><option value="O">운영</option><option value="I">투자</option><option value="G">경영</option></Select>
-      <Select label="NVT Project" value={draft.nvtProjectId} required disabled={readOnly} onChange={event => update("nvtProjectId", event.target.value)}><option value="" disabled>기준 Project 선택</option>{nvtProjects.map(item => <option key={item.nvtProjectId} value={item.nvtProjectId}>{item.nvtProjectCode} · {item.name}</option>)}</Select>
-      <Select label="회사" value={draft.companyId} required disabled={readOnly} onChange={event => update("companyId", event.target.value)}><option value="" disabled>회사 선택</option>{companies.map(item => <option key={item.companyId} value={item.companyId}>{item.companyCode} · {item.name}</option>)}</Select>
-      <Input label="Project Owner 계정" value={draft.ownerSubjectId} required readOnly={readOnly} onChange={event => update("ownerSubjectId", event.target.value)} />
-      <Input label="Project Manager 계정" value={draft.managerSubjectId} required readOnly={readOnly} onChange={event => update("managerSubjectId", event.target.value)} />
+      <Input label="Project Owner 계정" value={applicant} readOnly />
+      <Select label="Project Manager" value={draft.managerSubjectId} required disabled={readOnly} onChange={event => update("managerSubjectId", event.target.value)}><option value="" disabled>Project Manager 선택</option>{subjects.map(item => <option key={item.subjectId} value={item.subjectId}>{subjectLabel(item)}</option>)}</Select>
       <Input label="시작일" type="date" value={draft.startDate} readOnly={readOnly} onChange={event => update("startDate", event.target.value)} />
       <Input label="종료일" type="date" value={draft.endDate} readOnly={readOnly} onChange={event => update("endDate", event.target.value)} />
       <Select label="통화" value={draft.currency} disabled={readOnly} onChange={event => update("currency", event.target.value)}><option value="KRW">KRW</option><option value="USD">USD</option><option value="JPY">JPY</option><option value="CNY">CNY</option><option value="VND">VND</option></Select>
     </div>
     <section className={styles.members} aria-labelledby="project-member-editor-title"><header><div><p>초기 멤버</p><h3 id="project-member-editor-title">Project 멤버</h3></div>{!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => update("members", [...draft.members, { rowId: crypto.randomUUID(), subjectId: "", memberRole: "MEMBER" }])}>멤버 추가</Button> : null}</header>
-      {draft.members.map(member => <div className={styles.memberRow} key={member.rowId}><Input label="사용자 계정" value={member.subjectId} required readOnly={readOnly} onChange={event => updateMember(member.rowId, { subjectId: event.target.value })} /><Select label="역할" value={member.memberRole} disabled={readOnly} onChange={event => updateMember(member.rowId, { memberRole: event.target.value as ProjectApplicationMemberRole })}><option value="MEMBER">Member</option><option value="VIEWER">Viewer</option><option value="OWNER">Owner</option><option value="MANAGER">PM</option></Select>{!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("members", draft.members.filter(item => item.rowId !== member.rowId))}>삭제</Button> : null}</div>)}
+      {draft.members.map(member => <div className={styles.memberRow} key={member.rowId}><Select label="사용자" value={member.subjectId} required disabled={readOnly} onChange={event => updateMember(member.rowId, { subjectId: event.target.value })}><option value="" disabled>멤버 선택</option>{subjects.map(item => <option key={item.subjectId} value={item.subjectId}>{subjectLabel(item)}</option>)}</Select><Select label="역할" value={member.memberRole} disabled={readOnly} onChange={event => updateMember(member.rowId, { memberRole: event.target.value as ProjectApplicationMemberRole })}><option value="MEMBER">Member</option><option value="VIEWER">Viewer</option></Select>{!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("members", draft.members.filter(item => item.rowId !== member.rowId))}>삭제</Button> : null}</div>)}
       {!draft.members.length ? <p className={styles.emptyMembers}>추가 멤버가 없습니다. Owner와 PM은 자동으로 포함됩니다.</p> : null}
     </section>
   </form>;
 }
 
-function emptyDraft(applicant: string, nvtProjectId: string, companyId: string): DraftState {
-  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", ownerSubjectId: applicant, managerSubjectId: applicant, nvtProjectId, companyId, startDate: "", endDate: "", currency: "KRW", members: [] };
+function emptyDraft(applicant: string): DraftState {
+  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", members: [] };
 }
 
 function toDraft(value: ProjectApplication): DraftState {
-  return { projectRequestCode: value.projectRequestCode, expectedVersion: value.state === "DRAFT" ? value.version : null, purposeType: value.purposeType, name: value.name, ownerSubjectId: value.projectOwnerSubjectId, managerSubjectId: value.projectManagerSubjectId, nvtProjectId: value.nvtProjectId ?? "", companyId: value.companyId, startDate: value.startDate ?? "", endDate: value.endDate ?? "", currency: value.currency, members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })) };
+  return { projectRequestCode: value.projectRequestCode, expectedVersion: value.state === "DRAFT" ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: value.startDate ?? "", endDate: value.endDate ?? "", currency: value.currency, members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })) };
 }
 
 function draftInput(value: DraftState): ProjectApplicationDraftInput {
-  if (!value.nvtProjectId) throw new Error("NVT Project를 선택해 주세요.");
   if (value.endDate && value.startDate && value.endDate < value.startDate) throw new Error("종료일은 시작일보다 빠를 수 없습니다.");
   const members = value.members.map(item => ({ subject_id: item.subjectId.trim(), member_role: item.memberRole }));
   if (members.some(item => !item.subject_id)) throw new Error("멤버 계정을 입력해 주세요.");
-  if (!value.companyId) throw new Error("회사를 선택해 주세요.");
-  return { purpose_type: value.purposeType, name: value.name.trim(), project_owner_subject_id: value.ownerSubjectId.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, parent_project_id: null, nvt_project_id: value.nvtProjectId, company_id: value.companyId, start_date: value.startDate || null, end_date: value.endDate || null, currency: value.currency };
+  return { purpose_type: value.purposeType, name: value.name.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, start_date: value.startDate || null, end_date: value.endDate || null, currency: value.currency };
 }
+
+function subjectLabel(value: ProjectApplicationSubjectReference) { return `${value.accountId} · ${value.displayName} · ${value.departmentName}`; }
 
 function stateLabel(value: ProjectApplicationState) { return ({ DRAFT: "작성 중", SUBMITTED: "결재 진행", APPROVED: "승인", REJECTED: "반려" } as const)[value]; }
 function stateTone(value: ProjectApplicationState): "neutral" | "info" | "success" | "danger" { return value === "APPROVED" ? "success" : value === "REJECTED" ? "danger" : value === "SUBMITTED" ? "info" : "neutral"; }

@@ -30,6 +30,7 @@ from nex_oa.memberships import (
 from nex_oa.service_auth import (
     authenticated_oa_service_claims,
     authorize_oa_admin_service_request,
+    authorize_oa_service_request,
 )
 from nex_oa.sessions import InMemoryOaSessionRegistry, build_revoked_session_record
 from nex_oa.subjects import InMemoryOaSubjectRegistry, normalize_registry_id
@@ -40,6 +41,10 @@ OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE = "tenant.identity:admin"
 OA_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
 OA_TENANT_AUDIT_READ_SERVICE_SCOPE = "tenant.audit:read"
 OA_TENANT_ADMIN_GROUP_ID = "tenant-admins"
+OA_PROJECT_APPLICATION_CREATE_SCOPE = "project:application:create"
+OA_PROJECT_APPLICATION_DIRECTORY_SCHEMA_VERSION = (
+    "oa_project_application_directory.v1"
+)
 USER_LIFECYCLE_STATES = frozenset({"ACTIVE", "SUSPENDED"})
 
 
@@ -62,6 +67,10 @@ class OaTenantUserAdministrationRepository(Protocol):
     def resolve_user_identities(
         self, *, tenant_id: str, subject_ids: Sequence[str]
     ) -> Mapping[str, Mapping[str, str]]: ...
+
+    def list_active_user_identities(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, str]]: ...
 
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -112,6 +121,32 @@ class InMemoryOaTenantUserAdministrationRepository:
                 "display_name": str(subject["display_name"]),
             }
         return identities
+
+    def list_active_user_identities(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, str]]:
+        items: list[dict[str, str]] = []
+        for (member_tenant, subject_id), membership in sorted(
+            self.membership_registry.memberships.items()
+        ):
+            if member_tenant != tenant_id or membership.get("status") != "ACTIVE":
+                continue
+            snapshot = self.subject_registry.get_subject(
+                tenant_id=tenant_id, subject_id=subject_id
+            )
+            if snapshot is None or snapshot["subject"].get("status") != "ACTIVE":
+                continue
+            subject = snapshot["subject"]
+            items.append(
+                {
+                    "subject_id": subject_id,
+                    "account_id": subject_id,
+                    "display_name": str(subject["display_name"]),
+                }
+            )
+            if len(items) == limit:
+                break
+        return items
 
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -409,6 +444,26 @@ class OaTenantUserAdministrationService:
             "count": len(events),
         }
 
+    def list_project_application_directory(
+        self,
+        *,
+        tenant_id: str,
+        limit: int,
+        context: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        self._require_tenant_actor(
+            tenant_id, context, OA_PROJECT_APPLICATION_CREATE_SCOPE
+        )
+        items = self.repository.list_active_user_identities(
+            tenant_id=tenant_id, limit=limit
+        )
+        return {
+            "schema_version": OA_PROJECT_APPLICATION_DIRECTORY_SCHEMA_VERSION,
+            "tenant_id": tenant_id,
+            "items": [dict(item) for item in items],
+            "count": len(items),
+        }
+
     def _require_tenant_actor(
         self, tenant_id: str, context: Mapping[str, Any], scope: str
     ) -> None:
@@ -553,6 +608,51 @@ def build_user_transition_command(
 def register_tenant_user_administration_routes(
     app: FastAPI, *, service: OaTenantUserAdministrationService
 ) -> None:
+    @app.get(
+        "/internal/v1/tenants/{tenant_id}/project-application-directory",
+        response_model=None,
+    )
+    def list_project_application_directory(
+        tenant_id: str,
+        request: Request,
+        limit: int = Query(default=500, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+        actor_tenant_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Tenant-Id"
+        ),
+        actor_subject_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Subject-Id"
+        ),
+    ):
+        auth = authorize_oa_service_request(
+            request,
+            authorization,
+            required_scopes=(DEFAULT_SERVICE_SCOPE,),
+            route_class="READ",
+        )
+        if auth is not None:
+            return auth
+        try:
+            result = service.list_project_application_directory(
+                tenant_id=tenant_id,
+                limit=limit,
+                context=_context(request, actor_tenant_id, actor_subject_id),
+            )
+        except OaTenantUserAdministrationError as exc:
+            return problem_response(
+                request,
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                title="Project application directory request failed",
+                detail=exc.detail,
+                retryable=exc.retryable,
+            )
+        return {
+            **result,
+            "request_id": request_id_from_headers(request),
+            "trace_id": trace_id_from_headers(request),
+        }
+
     @app.post("/internal/v1/admin/tenants/{tenant_id}/users", response_model=None)
     def create_user(
         tenant_id: str,

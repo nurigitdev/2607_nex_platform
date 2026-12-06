@@ -67,6 +67,26 @@ def register_project_application_routes(app: FastAPI) -> None:
             ),
         )
 
+    @app.get(
+        "/internal/v2/project-application-references/directory-contexts",
+        response_model=None,
+        operation_id="PROJECT.DIRECTORY_CONTEXT.LIST",
+    )
+    def list_project_application_directory_contexts(
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        return _call(
+            request,
+            authorization,
+            lambda service: service.list_directory_contexts(
+                tenant_id=tenant_id,
+                requester_subject_id=requester_subject_id,
+            ),
+        )
+
     @app.post(
         "/internal/v2/project-applications",
         response_model=None,

@@ -54,18 +54,22 @@ export interface ProjectCompanyReference {
   readonly functionalCurrency: string;
 }
 
+export interface ProjectApplicationSubjectReference {
+  readonly subjectId: string;
+  readonly accountId: string;
+  readonly displayName: string;
+  readonly departmentCode: string;
+  readonly departmentName: string;
+}
+
 export interface ProjectApplicationDraftInput {
   readonly purpose_type: ProjectApplicationPurpose;
   readonly name: string;
-  readonly project_owner_subject_id: string;
   readonly project_manager_subject_id: string;
   readonly initial_members: readonly {
     readonly subject_id: string;
     readonly member_role: ProjectApplicationMemberRole;
   }[];
-  readonly parent_project_id: string | null;
-  readonly nvt_project_id: string | null;
-  readonly company_id: string;
   readonly start_date: string | null;
   readonly end_date: string | null;
   readonly currency: string;
@@ -84,6 +88,7 @@ export interface ProjectApplicationClientPort {
   readonly list: (state?: ProjectApplicationState) => Promise<readonly ProjectApplication[]>;
   readonly listNvtProjects: () => Promise<readonly NvtProjectReference[]>;
   readonly listCompanies: () => Promise<readonly ProjectCompanyReference[]>;
+  readonly listSubjects: () => Promise<readonly ProjectApplicationSubjectReference[]>;
   readonly create: (input: ProjectApplicationDraftInput) => Promise<ProjectApplication>;
   readonly revise: (
     projectRequestCode: string,
@@ -126,6 +131,7 @@ export function createProjectApplicationClient({
   applications = [],
   nvtProjects = [],
   companies = [],
+  subjects = [],
 }: {
   readonly mode: "mock" | "fetch";
   readonly baseUrl?: string;
@@ -133,6 +139,7 @@ export function createProjectApplicationClient({
   readonly applications?: readonly ProjectApplication[];
   readonly nvtProjects?: readonly NvtProjectReference[];
   readonly companies?: readonly ProjectCompanyReference[];
+  readonly subjects?: readonly ProjectApplicationSubjectReference[];
 }): ProjectApplicationClientPort {
   if (mode === "mock") {
     let values = applications.map(value => Object.freeze({ ...value }));
@@ -146,6 +153,9 @@ export function createProjectApplicationClient({
       },
       async listCompanies() {
         return companies.map(value => Object.freeze({ ...value }));
+      },
+      async listSubjects() {
+        return subjects.map(value => Object.freeze({ ...value }));
       },
       async create(input: ProjectApplicationDraftInput) {
         const value = mockApplication(input, values.length + 1);
@@ -215,6 +225,11 @@ export function createProjectApplicationClient({
       const payload = await request("GET", "/api/v1/project-application-references/legal-entities");
       if (payload.schema_version !== "ae_project_application_company_reference_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
       return payload.items.map(projectCompanyReference);
+    },
+    async listSubjects() {
+      const payload = await request("GET", "/api/v1/project-application-references/subjects");
+      if (payload.schema_version !== "ae_project_application_subject_directory.v1" || !Array.isArray(payload.items)) throw invalidResponse();
+      return payload.items.map(projectApplicationSubjectReference);
     },
     async create(input: ProjectApplicationDraftInput) {
       return projectApplication(await request("POST", "/api/v1/project-applications", input));
@@ -298,6 +313,17 @@ export function projectCompanyReference(value: unknown): ProjectCompanyReference
   });
 }
 
+export function projectApplicationSubjectReference(value: unknown): ProjectApplicationSubjectReference {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({
+    subjectId: requiredText(value.subject_id),
+    accountId: requiredText(value.account_id),
+    displayName: requiredText(value.display_name),
+    departmentCode: requiredText(value.department_code),
+    departmentName: requiredText(value.department_name),
+  });
+}
+
 const APPLICATION_STATES = ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"] as const;
 const PURPOSE_TYPES = ["D", "M", "S", "O", "I", "G"] as const;
 const MEMBER_ROLES = ["OWNER", "MANAGER", "MEMBER", "VIEWER"] as const;
@@ -356,12 +382,12 @@ function projectDraftFields(input: ProjectApplicationDraftInput) {
   return {
     purposeType: input.purpose_type,
     name: input.name,
-    projectOwnerSubjectId: input.project_owner_subject_id,
+    projectOwnerSubjectId: "mock-user",
     projectManagerSubjectId: input.project_manager_subject_id,
     initialMembers: Object.freeze(input.initial_members.map(value => Object.freeze({ subjectId: value.subject_id, memberRole: value.member_role }))),
-    parentProjectId: input.parent_project_id,
-    nvtProjectId: input.nvt_project_id,
-    companyId: input.company_id,
+    parentProjectId: null,
+    nvtProjectId: "00000000-0000-4000-8000-000000000001",
+    companyId: "00000000-0000-4000-8000-000000000002",
     startDate: input.start_date,
     endDate: input.end_date,
     currency: input.currency,

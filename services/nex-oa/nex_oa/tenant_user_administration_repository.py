@@ -105,6 +105,48 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def list_active_user_identities(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, str]]:
+        tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(
+                    text("""
+                        SELECT s.subject_id,
+                               COALESCE(MAX(c.employee_id), s.subject_id) AS account_id,
+                               s.display_name
+                        FROM oa_subjects s
+                        JOIN oa_tenant_memberships m
+                          ON m.tenant_id = s.tenant_id
+                         AND m.subject_ref_type = s.subject_ref_type
+                         AND m.subject_id = s.subject_id
+                        LEFT JOIN oa_local_credentials c
+                          ON c.tenant_id = s.tenant_id
+                         AND c.subject_ref_type = s.subject_ref_type
+                         AND c.subject_id = s.subject_id
+                         AND c.status = 'ACTIVE'
+                        WHERE s.tenant_id = :tenant_id
+                          AND s.subject_ref_type = 'oa.user'
+                          AND s.status = 'ACTIVE'
+                          AND m.status = 'ACTIVE'
+                        GROUP BY s.subject_id, s.display_name
+                        ORDER BY account_id, s.subject_id
+                        LIMIT :limit
+                        """),
+                    {"tenant_id": tenant, "limit": limit},
+                ).mappings().all()
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        return [
+            {
+                "subject_id": str(row["subject_id"]),
+                "account_id": str(row["account_id"]),
+                "display_name": str(row["display_name"]),
+            }
+            for row in rows
+        ]
+
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]:

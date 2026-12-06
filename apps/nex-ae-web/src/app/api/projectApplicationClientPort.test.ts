@@ -14,6 +14,10 @@ describe("project application client port", () => {
         schema_version: "ae_project_application_company_reference_list.v1",
         items: [{ company_id: COMPANY_ID, company_code: "VO00", name: "VO00 Company", functional_currency: "KRW" }],
       });
+      if (url.endsWith("/api/v1/project-application-references/subjects")) return response({
+        schema_version: "ae_project_application_subject_directory.v1",
+        items: [{ subject_id: "employee-3", account_id: "1003", display_name: "홍길동", department_code: "DEV", department_name: "개발팀" }],
+      });
       if (url.endsWith(":request-approval")) return response(APPROVAL_RECEIPT);
       if (init?.method === "POST") return response(APPLICATION, 201);
       return response({ schema_version: "ae_project_application_list.v1", items: [APPLICATION], next_cursor: null });
@@ -23,6 +27,7 @@ describe("project application client port", () => {
     expect((await client.list())[0]).toMatchObject({ projectRequestCode: "VO00R260001", name: "Project 신청", applicantSubjectId: "employee-1" });
     expect((await client.listNvtProjects())[0]).toEqual({ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT" });
     expect((await client.listCompanies())[0]).toEqual({ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" });
+    expect((await client.listSubjects())[0]).toEqual({ subjectId: "employee-3", accountId: "1003", displayName: "홍길동", departmentCode: "DEV", departmentName: "개발팀" });
     await client.create(INPUT);
     await client.requestApproval("VO00R260001", 2);
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
@@ -73,12 +78,8 @@ const COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725";
 const INPUT = {
   purpose_type: "D" as const,
   name: "Project 신청",
-  project_owner_subject_id: "employee-2",
   project_manager_subject_id: "employee-3",
   initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" as const }],
-  parent_project_id: null,
-  nvt_project_id: NVT_ID,
-  company_id: COMPANY_ID,
   start_date: "2027-01-01",
   end_date: null,
   currency: "KRW",
