@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
@@ -63,6 +63,10 @@ PROJECT_SERIAL_MAX = 9999
 PROJECT_APPLICATION_MEMBER_LIMIT = 500
 PROJECT_APPLICATION_DEFAULT_NVT_CODE = "DEFAULT"
 PROJECT_APPLICATION_DEFAULT_NVT_NAME = "Default NVT Project"
+PROJECT_APPLICATION_OVERVIEW_LIMIT = 4000
+PROJECT_APPLICATION_ATTACHMENT_MANIFEST_SCHEMA_VERSION = (
+    "ae_voucher_attachment_manifest.v1"
+)
 
 _SEOUL = ZoneInfo("Asia/Seoul")
 _TENANT_CODE = re.compile(r"^[A-Z0-9]{4}$")
@@ -230,6 +234,8 @@ class ProjectApplicationDraft:
     start_date: date | None = None
     end_date: date | None = None
     currency: str = "KRW"
+    overview: str = ""
+    attachment_manifest: Mapping[str, Any] | None = None
 
 
 class SqlAlchemyEosProjectApplicationRepository:
@@ -264,6 +270,10 @@ class SqlAlchemyEosProjectApplicationRepository:
                         return current
                     raise _conflict(
                         "Project application identity has different semantics"
+                    )
+                if payload["attachment_manifest"] is not None:
+                    raise _invalid(
+                        "attachments require a persisted DRAFT Project application"
                     )
                 self._require_hierarchy_target(session, payload)
                 instant = _instant(issued_at)
@@ -585,6 +595,10 @@ class SqlAlchemyEosProjectApplicationRepository:
                 current_projection = self._projection(session, current)
                 if current_projection["request_hash"] == request_hash:
                     return current_projection
+                _require_project_application_attachment_binding(
+                    payload,
+                    project_request_code=str(current["project_request_code"]),
+                )
                 self._require_hierarchy_target(session, payload)
                 now = datetime.now(UTC)
                 revision = int(current["current_revision"]) + 1
@@ -1382,6 +1396,14 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         members=value.initial_members,
     )
     company_id = _uuid("company_id", value.company_id)
+    overview = _optional_bounded_text(
+        "overview", value.overview, PROJECT_APPLICATION_OVERVIEW_LIMIT
+    )
+    attachment_manifest = _project_application_attachment_manifest(
+        value.attachment_manifest,
+        tenant_id=tenant_id,
+        owner_subject_id=owner,
+    )
     return {
         "schema_version": "eos_project_application_draft.v2",
         "tenant_id": tenant_id,
@@ -1401,7 +1423,97 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         "start_date": start_date.isoformat() if start_date else None,
         "end_date": end_date.isoformat() if end_date else None,
         "currency": _currency(value.currency),
+        "overview": overview,
+        "attachment_manifest": attachment_manifest,
     }
+
+
+def _project_application_attachment_manifest(
+    value: Mapping[str, Any] | None,
+    *,
+    tenant_id: str,
+    owner_subject_id: str,
+) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise _invalid("attachment_manifest must be an object")
+    expected_fields = {
+        "schema_version",
+        "tenant_id",
+        "attachment_batch_id",
+        "owner_subject_ref",
+        "conversation_id",
+        "interaction_id",
+        "attachment_count",
+        "total_size_bytes",
+        "items",
+        "attachment_manifest_hash",
+    }
+    supplied = dict(value)
+    if set(supplied) != expected_fields or supplied.get("schema_version") != (
+        PROJECT_APPLICATION_ATTACHMENT_MANIFEST_SCHEMA_VERSION
+    ):
+        raise _invalid("attachment_manifest fields are invalid")
+    owner = supplied.get("owner_subject_ref")
+    if owner != {"type": "oa.user", "id": owner_subject_id}:
+        raise _invalid("attachment_manifest owner does not match Project owner")
+    if supplied.get("tenant_id") != tenant_id:
+        raise _invalid("attachment_manifest tenant does not match Project tenant")
+    if supplied.get("conversation_id") != supplied.get("interaction_id"):
+        raise _invalid("attachment_manifest Project binding is inconsistent")
+    items = supplied.get("items")
+    count = supplied.get("attachment_count")
+    total_size = supplied.get("total_size_bytes")
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or not 0 <= count <= 20
+        or isinstance(total_size, bool)
+        or not isinstance(total_size, int)
+        or not 0 <= total_size <= 100 * 1024 * 1024
+        or not isinstance(items, Sequence)
+        or isinstance(items, (str, bytes))
+        or len(items) != count
+    ):
+        raise _invalid("attachment_manifest totals are invalid")
+    if sum(_manifest_item_size(item) for item in items) != total_size:
+        raise _invalid("attachment_manifest size does not match its items")
+    expected_hash = semantic_sha256_hash_ref(
+        {key: item for key, item in supplied.items() if key != "attachment_manifest_hash"}
+    )
+    if supplied.get("attachment_manifest_hash") != expected_hash:
+        raise _invalid("attachment_manifest hash does not match its content")
+    return json.loads(canonical_json(supplied))
+
+
+def _require_project_application_attachment_binding(
+    payload: Mapping[str, Any], *, project_request_code: str
+) -> None:
+    manifest = payload.get("attachment_manifest")
+    if manifest is None:
+        return
+    assert isinstance(manifest, Mapping)
+    expected = str(
+        uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            "https://nex-platform.local/ae/project-application-attachment/"
+            + str(payload["tenant_id"])
+            + "/"
+            + project_request_code,
+        )
+    )
+    if manifest.get("conversation_id") != expected:
+        raise _invalid("attachment_manifest is not bound to this Project application")
+
+
+def _manifest_item_size(value: object) -> int:
+    if not isinstance(value, Mapping):
+        raise _invalid("attachment_manifest item is invalid")
+    size = value.get("size_bytes")
+    if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 25 * 1024 * 1024:
+        raise _invalid("attachment_manifest item size is invalid")
+    return size
 
 
 def _normalized_initial_members(
@@ -1604,6 +1716,13 @@ def _text(field_name: str, value: object, maximum: int) -> str:
     normalized = str(value).strip() if value is not None else ""
     if not normalized or len(normalized) > maximum:
         raise _invalid(f"{field_name} must contain 1..{maximum} characters")
+    return normalized
+
+
+def _optional_bounded_text(field_name: str, value: object, maximum: int) -> str:
+    normalized = str(value).strip() if value is not None else ""
+    if len(normalized) > maximum:
+        raise _invalid(f"{field_name} must contain at most {maximum} characters")
     return normalized
 
 

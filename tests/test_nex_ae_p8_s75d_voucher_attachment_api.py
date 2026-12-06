@@ -28,6 +28,7 @@ OWNER = "employee-1001"
 BATCH_ID = "75d00000-0000-4000-8000-000000000001"
 CONVERSATION_ID = "75d00000-0000-4000-8000-000000000002"
 INTERACTION_ID = "75d00000-0000-4000-8000-000000000003"
+PROJECT_REQUEST_CODE = "VO00R260001"
 ATTACHMENT_ID = "75d00000-0000-4000-8000-000000000004"
 REQUEST_ID = "75d00000-0000-4000-8000-000000000005"
 TRACE_ID = "75d00000000040008000000000000006"
@@ -182,6 +183,61 @@ def _create_batch(client: TestClient, *, batch_id=BATCH_ID, headers=None):
             "interaction_id": INTERACTION_ID,
         },
     )
+
+
+def test_project_application_attachment_alias_binds_and_locks_owner_manifest(
+    api_boundary,
+) -> None:
+    _engine, _repository, _objects, client = api_boundary
+    created = client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches",
+        headers=_headers(tenant="VO00"),
+        json={"attachment_batch_id": BATCH_ID},
+    )
+    assert created.status_code == 201
+    uploaded = client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"
+        f"{BATCH_ID}/items",
+        headers=_headers(tenant="VO00"),
+        files={"file": ("scope.pdf", PAYLOAD, "application/pdf")},
+        data={"attachment_id": ATTACHMENT_ID},
+    )
+    assert uploaded.status_code == 201
+    locked = client.post(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"
+        f"{BATCH_ID}/lock",
+        headers=_headers(tenant="VO00"),
+    )
+    assert locked.status_code == 200
+    manifest = locked.json()
+    assert manifest["owner_subject_ref"]["id"] == OWNER
+    assert manifest["attachment_count"] == 1
+    assert manifest["conversation_id"] == manifest["interaction_id"]
+
+    denied = client.get(
+        f"/api/v1/project-applications/{PROJECT_REQUEST_CODE}/attachments/batches/"
+        f"{BATCH_ID}",
+        headers=_headers(tenant="VO00", owner="employee-other"),
+    )
+    assert denied.status_code == 404
+
+    wrong_application = client.get(
+        f"/api/v1/project-applications/VO00R260002/attachments/batches/{BATCH_ID}",
+        headers=_headers(tenant="VO00"),
+    )
+    assert wrong_application.status_code == 404
+
+
+def test_project_application_attachment_alias_rejects_invalid_request_code(
+    api_boundary,
+) -> None:
+    _engine, _repository, _objects, client = api_boundary
+    response = client.post(
+        "/api/v1/project-applications/not-a-code/attachments/batches",
+        headers=_headers(tenant="VO00"),
+        json={"attachment_batch_id": BATCH_ID},
+    )
+    assert response.status_code == 422
 
 
 def _upload(client: TestClient, *, attachment_id=ATTACHMENT_ID, **changes):

@@ -24,6 +24,15 @@ from nex_ae_api.service_auth import (
     AeOutboundServiceTokenError,
     resolve_ae_outbound_service_token,
 )
+from nex_ae_api.voucher_attachment_manifest import (
+    VoucherAttachmentManifestError,
+    build_attachment_manifest,
+    validate_attachment_manifest,
+)
+from nex_ae_api.voucher_attachments import (
+    SqlAlchemyVoucherAttachmentRepository,
+    VoucherAttachmentPersistenceError,
+)
 
 DEFAULT_EOS_PROJECT_APPLICATION_BASE_URL = (
     f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}"
@@ -61,6 +70,8 @@ _WRITE_FIELDS = frozenset(
         "start_date",
         "end_date",
         "currency",
+        "overview",
+        "attachment_manifest",
     }
 )
 
@@ -477,6 +488,12 @@ def _forward(
             retryable=False,
         )
     try:
+        admitted_payload = _admit_project_attachment_manifest(
+            request,
+            payload,
+            tenant_id=auth.browser_context.tenant_id,
+            owner_subject_id=auth.browser_context.user_id,
+        )
         body, status_code = client.request(
             method,
             path,
@@ -485,7 +502,7 @@ def _forward(
             request_id=request_id_from_headers(request),
             trace_id=trace_id_from_headers(request),
             params=params,
-            payload=payload,
+            payload=admitted_payload,
         )
         if list_response:
             projected = _project_application_list(body)
@@ -580,6 +597,65 @@ def _write_payload(value: Mapping[str, Any]) -> dict[str, Any]:
             "Project application contains unsupported or authority-owned fields.",
         )
     return {key: value[key] for key in _WRITE_FIELDS if key in value}
+
+
+def _admit_project_attachment_manifest(
+    request: Request,
+    payload: Mapping[str, Any] | None,
+    *,
+    tenant_id: str,
+    owner_subject_id: str,
+) -> Mapping[str, Any] | None:
+    if payload is None or payload.get("attachment_manifest") is None:
+        return payload
+    repository = getattr(
+        request.app.state, "ae_voucher_attachment_repository", None
+    )
+    if not isinstance(repository, SqlAlchemyVoucherAttachmentRepository):
+        raise ProjectApplicationFacadeError(
+            503,
+            "ae.project_application_attachment_unavailable",
+            "Project application attachment persistence is unavailable.",
+            True,
+        )
+    try:
+        manifest = validate_attachment_manifest(payload["attachment_manifest"])
+        if (
+            manifest["tenant_id"] != tenant_id
+            or manifest["owner_subject_ref"]
+            != {"type": "oa.user", "id": owner_subject_id}
+        ):
+            raise ProjectApplicationFacadeError(
+                403,
+                "ae.project_application_attachment_owner_denied",
+                "Project application attachment owner scope does not match.",
+            )
+        batch = repository.get_batch(
+            tenant_id=tenant_id,
+            attachment_batch_id=manifest["attachment_batch_id"],
+        )
+        if batch is None or batch["state"] != "LOCKED":
+            raise ProjectApplicationFacadeError(
+                409,
+                "ae.project_application_attachment_not_locked",
+                "Project application attachment manifest must be locked.",
+            )
+        persisted = build_attachment_manifest(batch)
+        if persisted != manifest:
+            raise ProjectApplicationFacadeError(
+                409,
+                "ae.project_application_attachment_manifest_mismatch",
+                "Project application attachment manifest differs from persistence.",
+            )
+    except ProjectApplicationFacadeError:
+        raise
+    except (VoucherAttachmentManifestError, VoucherAttachmentPersistenceError) as exc:
+        raise ProjectApplicationFacadeError(
+            422,
+            "ae.project_application_attachment_invalid",
+            "Project application attachment manifest is invalid.",
+        ) from exc
+    return {**payload, "attachment_manifest": manifest}
 
 
 def _project_application_list(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -820,10 +896,40 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "start_date": _optional_text(payload, "start_date"),
         "end_date": _optional_text(payload, "end_date"),
         "currency": _required_text(payload, "currency"),
+        "overview": _optional_text(payload, "overview") or "",
+        "attachment_manifest": _project_attachment_manifest_projection(
+            payload.get("attachment_manifest")
+        ),
         "created_at": _optional_text(value, "created_at"),
         "updated_at": _optional_text(value, "updated_at"),
         "submitted_at": _optional_text(value, "submitted_at"),
         "decided_at": _optional_text(value, "decided_at"),
+    }
+
+
+def _project_attachment_manifest_projection(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    try:
+        manifest = validate_attachment_manifest(value)
+    except VoucherAttachmentManifestError as exc:
+        raise _invalid_response() from exc
+    return {
+        "schema_version": "ae_project_application_attachment_manifest.v1",
+        "attachment_batch_id": manifest["attachment_batch_id"],
+        "attachment_manifest_hash": manifest["attachment_manifest_hash"],
+        "attachment_count": manifest["attachment_count"],
+        "total_size_bytes": manifest["total_size_bytes"],
+        "items": [
+            {
+                "attachment_id": item["attachment_id"],
+                "display_name": item["display_name"],
+                "media_type": item["media_type"],
+                "size_bytes": item["size_bytes"],
+                "content_sha256": item["content_sha256"],
+            }
+            for item in manifest["items"]
+        ],
     }
 
 

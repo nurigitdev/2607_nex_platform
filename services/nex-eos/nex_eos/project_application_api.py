@@ -281,6 +281,8 @@ def _draft(
         start_date=_optional_date("start_date", payload.get("start_date")),
         end_date=_optional_date("end_date", payload.get("end_date")),
         currency=str(payload.get("currency", "KRW")),
+        overview=str(payload.get("overview", "")),
+        attachment_manifest=payload.get("attachment_manifest"),
     )
 
 

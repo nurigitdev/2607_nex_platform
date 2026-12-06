@@ -3253,6 +3253,60 @@ paths:
         "200": {description: Sequential committee approval requested.}
         "409": {description: "Application, resolved policy, or replay semantics conflict."}
         "503": {description: "EOS, OA, or WC is unavailable."}
+  /api/v1/project-applications/{project_request_code}/attachments/batches:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestCode"
+    post:
+      operationId: createAeProjectApplicationAttachmentBatch
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                attachment_batch_id: {type: string, format: uuid}
+      responses:
+        "201": {description: Owner-scoped Project application attachment batch created.}
+        "403": {description: Project application attachment owner is denied.}
+  /api/v1/project-applications/{project_request_code}/attachments/batches/{attachment_batch_id}/items:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestCode"
+      - $ref: "#/components/parameters/AeVoucherAttachmentBatchId"
+    post:
+      operationId: uploadAeProjectApplicationAttachment
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                attachment_id: {type: string, format: uuid}
+                file: {type: string, format: binary}
+      responses:
+        "201": {description: Immutable private attachment object published.}
+        "404": {description: Owner-scoped batch is absent.}
+  /api/v1/project-applications/{project_request_code}/attachments/batches/{attachment_batch_id}/lock:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestCode"
+      - $ref: "#/components/parameters/AeVoucherAttachmentBatchId"
+    post:
+      operationId: lockAeProjectApplicationAttachmentManifest
+      tags: [Projects]
+      security: [{userBearer: []}]
+      x-nex-required-scopes: [user:access]
+      responses:
+        "200": {description: Exact owner-scoped attachment manifest locked.}
+        "409": {description: Attachment batch is incomplete or immutable.}
   /api/v1/business-proposals:
     get:
       operationId: listAeBusinessProposals
@@ -3567,7 +3621,7 @@ components:
     AeProjectApplicationProjection:
       type: object
       additionalProperties: false
-      required: [project_request_code, approved_project_code, handoff_readiness, state, purpose_type, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, name, initial_members, parent_project_id, nvt_project_id, company_id, start_date, end_date, currency, created_at, updated_at, submitted_at, decided_at]
+      required: [project_request_code, approved_project_code, handoff_readiness, state, purpose_type, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, name, initial_members, parent_project_id, nvt_project_id, company_id, start_date, end_date, currency, overview, attachment_manifest, created_at, updated_at, submitted_at, decided_at]
       properties:
         schema_version: {const: ae_project_application.v1}
         project_request_code: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
@@ -3591,6 +3645,11 @@ components:
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
+        overview: {type: string, maxLength: 4000}
+        attachment_manifest:
+          oneOf:
+            - {$ref: "#/components/schemas/AeProjectApplicationAttachmentManifestProjection"}
+            - {type: "null"}
         created_at: {type: [string, "null"], format: date-time}
         updated_at: {type: [string, "null"], format: date-time}
         submitted_at: {type: [string, "null"], format: date-time}
@@ -3613,27 +3672,61 @@ components:
     AeProjectApplicationDraftCommand:
       type: object
       additionalProperties: false
-      required: [purpose_type, name, project_owner_subject_id, project_manager_subject_id, company_id, currency]
+      required: [purpose_type, name, project_manager_subject_id, currency]
       properties:
         purpose_type: {type: string, enum: [D, M, S, O, I, G]}
         name: {type: string, minLength: 1, maxLength: 256}
-        project_owner_subject_id: {type: string, minLength: 1, maxLength: 128}
         project_manager_subject_id: {type: string, minLength: 1, maxLength: 128}
         initial_members:
           type: array
           maxItems: 500
           items: {$ref: "#/components/schemas/AeProjectApplicationMember"}
-        parent_project_id: {type: [string, "null"], format: uuid}
-        nvt_project_id: {type: [string, "null"], format: uuid}
-        company_id: {type: string, format: uuid}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
-      oneOf:
-        - required: [parent_project_id]
-          properties: {nvt_project_id: {type: "null"}}
-        - required: [nvt_project_id]
-          properties: {parent_project_id: {type: "null"}}
+        overview: {type: string, maxLength: 4000}
+        attachment_manifest:
+          oneOf:
+            - {$ref: "#/components/schemas/AeProjectApplicationAttachmentManifestCommand"}
+            - {type: "null"}
+    AeProjectApplicationAttachmentManifestCommand:
+      type: object
+      additionalProperties: false
+      required: [schema_version, tenant_id, attachment_batch_id, owner_subject_ref, conversation_id, interaction_id, attachment_count, total_size_bytes, items, attachment_manifest_hash]
+      properties:
+        schema_version: {const: ae_voucher_attachment_manifest.v1}
+        tenant_id: {type: string, minLength: 1, maxLength: 128}
+        attachment_batch_id: {type: string, format: uuid}
+        owner_subject_ref: {type: object}
+        conversation_id: {type: string, format: uuid}
+        interaction_id: {type: string, format: uuid}
+        attachment_count: {type: integer, minimum: 0, maximum: 20}
+        total_size_bytes: {type: integer, minimum: 0, maximum: 104857600}
+        items: {type: array, maxItems: 20, items: {type: object}}
+        attachment_manifest_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+    AeProjectApplicationAttachmentManifestProjection:
+      type: object
+      additionalProperties: false
+      required: [schema_version, attachment_batch_id, attachment_manifest_hash, attachment_count, total_size_bytes, items]
+      properties:
+        schema_version: {const: ae_project_application_attachment_manifest.v1}
+        attachment_batch_id: {type: string, format: uuid}
+        attachment_manifest_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        attachment_count: {type: integer, minimum: 0, maximum: 20}
+        total_size_bytes: {type: integer, minimum: 0, maximum: 104857600}
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [attachment_id, display_name, media_type, size_bytes, content_sha256]
+            properties:
+              attachment_id: {type: string, format: uuid}
+              display_name: {type: string, minLength: 1, maxLength: 255}
+              media_type: {type: string, minLength: 3, maxLength: 192}
+              size_bytes: {type: integer, minimum: 1, maximum: 26214400}
+              content_sha256: {type: string, pattern: "^[0-9a-f]{64}$"}
     AeProjectApplicationRevisionCommand:
       allOf:
         - {$ref: "#/components/schemas/AeProjectApplicationDraftCommand"}

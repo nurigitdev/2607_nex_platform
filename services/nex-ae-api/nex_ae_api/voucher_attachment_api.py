@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import quote
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from fastapi import FastAPI, File, Form, Header, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -388,6 +389,192 @@ def register_voucher_attachment_routes(
             },
         )
 
+    @app.post(
+        "/api/v1/project-applications/{project_request_code}/attachments/batches",
+        response_model=None,
+    )
+    def create_project_application_batch(
+        project_request_code: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _authorize_browser(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if repository is None:
+            return _unavailable(request, "Attachment persistence is unavailable.")
+        owner = auth.browser_context
+        assert owner is not None
+        try:
+            binding_id = _project_application_attachment_binding_id(
+                owner.tenant_id, project_request_code
+            )
+            saved = repository.create_batch(
+                {
+                    "schema_version": ATTACHMENT_BATCH_SCHEMA_VERSION,
+                    "attachment_batch_id": payload.get("attachment_batch_id")
+                    or str(uuid4()),
+                    "tenant_id": owner.tenant_id,
+                    "owner_subject_ref": {"type": "oa.user", "id": owner.user_id},
+                    "conversation_id": binding_id,
+                    "interaction_id": binding_id,
+                    "trace": {
+                        "trace_id": trace_id_from_headers(request),
+                        "correlation_id": request_id_from_headers(request),
+                        "causation_id": binding_id,
+                    },
+                }
+            )
+        except (ValueError, VoucherAttachmentPersistenceError) as exc:
+            if isinstance(exc, VoucherAttachmentPersistenceError):
+                return _problem(request, exc)
+            return problem_response(
+                request,
+                status_code=422,
+                error_code="ae.project_application_attachment.invalid",
+                title="Project application attachment request failed",
+                detail="Project application identity must be a UUID.",
+            )
+        return JSONResponse(status_code=201, content=saved)
+
+    @app.get(
+        "/api/v1/project-applications/{project_request_code}/attachments/batches/"
+        "{attachment_batch_id}",
+        response_model=None,
+    )
+    def get_project_application_batch(
+        project_request_code: str,
+        attachment_batch_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _authorize_browser(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if repository is None:
+            return _unavailable(request, "Attachment persistence is unavailable.")
+        try:
+            return _project_application_batch(
+                repository, auth, project_request_code, attachment_batch_id
+            )
+        except (VoucherAttachmentPersistenceError, VoucherAttachmentStorageError) as exc:
+            return _problem(request, exc)
+
+    @app.post(
+        "/api/v1/project-applications/{project_request_code}/attachments/batches/"
+        "{attachment_batch_id}/items",
+        response_model=None,
+    )
+    async def upload_project_application_item(
+        project_request_code: str,
+        attachment_batch_id: str,
+        request: Request,
+        file: UploadFile = File(...),  # noqa: B008
+        attachment_id: str | None = Form(default=None),
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _authorize_browser(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if repository is None or gateway is None:
+            return _unavailable(request, "Attachment storage is unavailable.")
+        owner = auth.browser_context
+        assert owner is not None
+        try:
+            _project_application_batch(
+                repository, auth, project_request_code, attachment_batch_id
+            )
+            item_id = attachment_id or str(uuid4())
+            registered = repository.register_item(
+                {
+                    "tenant_id": owner.tenant_id,
+                    "attachment_batch_id": attachment_batch_id,
+                    "attachment_id": item_id,
+                    "display_name": file.filename,
+                    "media_type": file.content_type,
+                    "size_bytes": file.size,
+                }
+            )
+            replay = registered["state"] in {"READY", "LOCKED"}
+            await file.seek(0)
+            resolved = await run_in_threadpool(
+                gateway.publish,
+                tenant_id=owner.tenant_id,
+                attachment_batch_id=attachment_batch_id,
+                attachment_id=item_id,
+                source=file.file,
+            )
+            batch = repository.get_batch(
+                tenant_id=owner.tenant_id,
+                attachment_batch_id=attachment_batch_id,
+            )
+        except (VoucherAttachmentPersistenceError, VoucherAttachmentStorageError) as exc:
+            return _problem(request, exc)
+        return JSONResponse(
+            status_code=200 if replay else 201,
+            content={
+                "attachment_batch_id": attachment_batch_id,
+                "attachment": next(
+                    item for item in batch["items"] if item["attachment_id"] == item_id
+                ),
+                "resolution": resolved,
+            },
+        )
+
+    @app.post(
+        "/api/v1/project-applications/{project_request_code}/attachments/batches/"
+        "{attachment_batch_id}/lock",
+        response_model=None,
+    )
+    def lock_project_application_manifest(
+        project_request_code: str,
+        attachment_batch_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _authorize_browser(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        if repository is None:
+            return _unavailable(request, "Attachment persistence is unavailable.")
+        owner = auth.browser_context
+        assert owner is not None
+        try:
+            _project_application_batch(
+                repository, auth, project_request_code, attachment_batch_id
+            )
+            repository.finalize_batch(
+                tenant_id=owner.tenant_id,
+                attachment_batch_id=attachment_batch_id,
+            )
+            return repository.lock_manifest(
+                tenant_id=owner.tenant_id,
+                attachment_batch_id=attachment_batch_id,
+            )
+        except (VoucherAttachmentPersistenceError, VoucherAttachmentStorageError) as exc:
+            return _problem(request, exc)
+
 
 def _authorize_browser(
     request: Request,
@@ -430,6 +617,46 @@ def _owned_batch(
     if batch is None or batch["owner_subject_ref"]["id"] != owner.user_id:
         raise _not_found("Voucher attachment batch was not found.")
     return batch
+
+
+def _project_application_batch(
+    repository: SqlAlchemyVoucherAttachmentRepository,
+    auth: AeFacadeRouteAuthContext,
+    project_request_code: str,
+    attachment_batch_id: str,
+) -> dict[str, Any]:
+    try:
+        owner = auth.browser_context
+        assert owner is not None
+        expected_application_id = _project_application_attachment_binding_id(
+            owner.tenant_id, project_request_code
+        )
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _not_found("Project application attachment batch was not found.") from exc
+    batch = _owned_batch(repository, auth, attachment_batch_id)
+    if (
+        batch["conversation_id"] != expected_application_id
+        or batch["interaction_id"] != expected_application_id
+    ):
+        raise _not_found("Project application attachment batch was not found.")
+    return batch
+
+
+def _project_application_attachment_binding_id(
+    tenant_id: str, project_request_code: str
+) -> str:
+    code = str(project_request_code).strip().upper()
+    if re.fullmatch(r"[A-Z0-9]{4}R[0-9]{6}", code) is None:
+        raise ValueError("invalid Project request code")
+    return str(
+        uuid5(
+            NAMESPACE_URL,
+            "https://nex-platform.local/ae/project-application-attachment/"
+            + tenant_id
+            + "/"
+            + code,
+        )
+    )
 
 
 def _batch_item(batch: dict[str, Any], attachment_id: str) -> dict[str, Any]:

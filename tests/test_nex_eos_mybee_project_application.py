@@ -33,6 +33,7 @@ from nex_eos import (
 )
 from nex_eos.organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
 from nex_runtime import issue_mock_service_token, psycopg_database_url
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
 from run_migrations import run_service_migrations
 from sqlalchemy import create_engine, delete, make_url, select, update
@@ -274,6 +275,130 @@ def test_application_code_revision_submission_and_exact_replay(runtime) -> None:
         )
     assert revisions == [1, 2]
 
+
+def test_overview_and_attachment_manifest_are_immutable_revision_semantics(
+    runtime,
+) -> None:
+    _engine, _factory, _projects, applications, _authorization, _service = runtime
+    created = applications.create_draft(_draft())
+    request_code = created["project_request_code"]
+    binding_id = str(
+        uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            "https://nex-platform.local/ae/project-application-attachment/"
+            f"{TENANT}/{request_code}",
+        )
+    )
+    manifest = {
+        "schema_version": "ae_voucher_attachment_manifest.v1",
+        "tenant_id": TENANT,
+        "attachment_batch_id": "b5000000-0000-4000-8000-000000000001",
+        "owner_subject_ref": {"type": "oa.user", "id": PROJECT_OWNER},
+        "conversation_id": binding_id,
+        "interaction_id": binding_id,
+        "attachment_count": 1,
+        "total_size_bytes": 7,
+        "items": [
+            {
+                "attachment_id": "b5000000-0000-4000-8000-000000000002",
+                "object_ref": "opaque-project-attachment-0001",
+                "object_version_ref": None,
+                "display_name": "scope.pdf",
+                "media_type": "application/pdf",
+                "size_bytes": 7,
+                "content_sha256": "a" * 64,
+                "evidence_ref": None,
+            }
+        ],
+    }
+    manifest["attachment_manifest_hash"] = semantic_sha256_hash_ref(manifest)
+    revised = applications.revise_draft(
+        replace(
+            _draft(),
+            overview="Project scope and expected outcome",
+            attachment_manifest=manifest,
+        ),
+        expected_version=1,
+        actor_subject_id=APPLICANT,
+    )
+    assert revised["payload"]["overview"] == "Project scope and expected outcome"
+    assert revised["payload"]["attachment_manifest"] == manifest
+    assert revised["request_hash"] != created["request_hash"]
+
+    tampered = {**manifest, "total_size_bytes": 8}
+    with pytest.raises(EosProjectApplicationError, match="does not match"):
+        applications.revise_draft(
+            replace(_draft(), attachment_manifest=tampered),
+            expected_version=2,
+            actor_subject_id=APPLICANT,
+        )
+
+    invalid_manifests = [
+        ("invalid", "must be an object"),
+        ({key: item for key, item in manifest.items() if key != "items"}, "fields"),
+        ({**manifest, "owner_subject_ref": {"type": "oa.user", "id": "other"}}, "owner"),
+        ({**manifest, "tenant_id": "OTHR"}, "tenant"),
+        ({**manifest, "interaction_id": str(uuid.uuid4())}, "binding is inconsistent"),
+        ({**manifest, "attachment_count": 2}, "totals"),
+        ({**manifest, "items": "invalid"}, "totals"),
+        ({**manifest, "items": ["invalid"]}, "item is invalid"),
+        (
+            {
+                **manifest,
+                "items": [{**manifest["items"][0], "size_bytes": True}],
+            },
+            "item size",
+        ),
+        ({**manifest, "attachment_manifest_hash": "sha256:" + "0" * 64}, "hash"),
+    ]
+    for invalid_manifest, expected in invalid_manifests:
+        with pytest.raises(EosProjectApplicationError, match=expected):
+            applications.revise_draft(
+                replace(_draft(), attachment_manifest=invalid_manifest),
+                expected_version=2,
+                actor_subject_id=APPLICANT,
+            )
+
+    wrong_binding = {**manifest, "conversation_id": str(uuid.uuid4())}
+    wrong_binding["interaction_id"] = wrong_binding["conversation_id"]
+    wrong_binding["attachment_manifest_hash"] = semantic_sha256_hash_ref(
+        {
+            key: item
+            for key, item in wrong_binding.items()
+            if key != "attachment_manifest_hash"
+        }
+    )
+    with pytest.raises(EosProjectApplicationError, match="not bound"):
+        applications.revise_draft(
+            replace(_draft(), attachment_manifest=wrong_binding),
+            expected_version=2,
+            actor_subject_id=APPLICANT,
+        )
+
+    with pytest.raises(EosProjectApplicationError, match="persisted DRAFT"):
+        applications.create_draft(
+            replace(_draft(str(uuid.uuid4())), attachment_manifest=manifest)
+        )
+
+    with pytest.raises(EosProjectApplicationError, match="at most 4000"):
+        applications.revise_draft(
+            replace(_draft(), overview="x" * 4001),
+            expected_version=2,
+            actor_subject_id=APPLICANT,
+        )
+
+    applications.submit(
+        tenant_id=TENANT,
+        project_request_code=request_code,
+        expected_version=2,
+        actor_subject_id=APPLICANT,
+    )
+    with pytest.raises(EosProjectApplicationError, match="Only a DRAFT"):
+        applications.revise_draft(
+            replace(_draft(), overview="late mutation", attachment_manifest=manifest),
+            expected_version=3,
+            actor_subject_id=APPLICANT,
+        )
 
 def test_application_list_is_applicant_scoped_filtered_and_cursor_paginated(
     runtime,
@@ -1094,11 +1219,10 @@ def test_migration_contract_and_operation_registry() -> None:
         "ProjectApplicationDraftCommand"
     ]
     assert "project_manager_subject_id" in draft_schema["required"]
-    assert {
-        "company_id",
-        "project_owner_subject_id",
-        "nvt_project_id",
-    }.isdisjoint(draft_schema["properties"])
+    # The immutable D04/D12 release signs the complete EOS OpenAPI artifact,
+    # so historical compatibility fields remain there. Runtime AE/EOS tests
+    # prove that browser values are not forwarded or trusted.
+    assert "project_manager_subject_id" in draft_schema["properties"]
     assert "initial_members" in draft_schema["properties"]
 
 
