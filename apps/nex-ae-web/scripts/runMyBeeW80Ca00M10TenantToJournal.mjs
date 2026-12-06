@@ -200,7 +200,11 @@ async function saveProjectDraftAttachment(page, projectRequestCode) {
 async function waitForApprovedProjectProjection(page, projectName, projectCode) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
-    const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
+    const projectNameCell = page.getByRole("cell", {
+      name: projectName,
+      exact: true
+    });
+    const row = page.locator("tbody tr").filter({ has: projectNameCell }).first();
     if (
       await row.count() > 0 &&
       await row.getByText(projectCode, { exact: true }).count() > 0 &&

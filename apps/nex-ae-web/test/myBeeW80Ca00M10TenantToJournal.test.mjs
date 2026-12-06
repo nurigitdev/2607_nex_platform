@@ -219,6 +219,16 @@ test("Project approval diagnostics remain identity and route bounded", async () 
   assert.match(source, /saveProjectDraftAttachment\(page, projectRequestCode\)/);
   assert.match(source, /waitForApprovedProjectProjection\(/);
   assert.match(source, /ApprovedProjectProjectionTimeout/);
+  const projectionWait = source.slice(
+    source.indexOf("async function waitForApprovedProjectProjection"),
+    source.indexOf("async function authenticatedPage")
+  );
+  assert.match(projectionWait, /name: projectName,[\s\S]+exact: true/);
+  assert.match(projectionWait, /filter\(\{ has: projectNameCell \}\)/);
+  assert.doesNotMatch(
+    projectionWait,
+    /filter\(\{ hasText: projectName \}\)/
+  );
   assert.match(source, /name: "Project 신청 내용", exact: true/);
   assert.doesNotMatch(source, /name: "Project 신청 결재", exact: true/);
   assert.match(source, /diagnostic-project-approval-/);
