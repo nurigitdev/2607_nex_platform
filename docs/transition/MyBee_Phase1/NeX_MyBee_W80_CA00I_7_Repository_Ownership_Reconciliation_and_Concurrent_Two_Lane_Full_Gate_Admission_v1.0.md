@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5 COMPLETE / CANDIDATE NOT ADMITTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5 COMPLETE / W80-CA00I.7.5A IMPLEMENTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -121,38 +121,35 @@ automatically protected. Tests that call a smoke runner in mocked or dry-run
 mode are admitted only when their tests prove that no external mutation occurs.
 Ambiguity resolves to `REPOSITORY_PROTECTED`.
 
-### 3.4 Full Gate retains exactly two active pytest processes
+### 3.4 Full Gate retains the proven two-worker owner phase
 
 W80-CA00I.7 does not restore the rejected three- or four-process Full Gate.
-The admitted maximum remains exactly `2` active pytest processes.
+The admitted maximum remains exactly `2` active pytest processes. Corrective
+Slice `.7.5A` supersedes the initial `.7.3` mixed-owner scheduling decision:
 
-The mixed queue starts as follows:
+1. the existing W80-CA00I.6 two-worker owner phase is preserved unchanged;
+2. worker A starts `nex-ae-api` first;
+3. worker B starts the next owner-service lane;
+4. both workers consume only owner-service jobs until all owners pass;
+5. repository-concurrent work does not occupy an owner worker;
+6. no third pytest process is started.
 
-1. worker A starts `nex-ae-api` first;
-2. after the AE start signal, worker B starts the admitted
-   `repository-concurrent` batch;
-3. the first available worker consumes the remaining owner-service jobs;
-4. optional repository-concurrent shards may be used only to improve
-   work-conserving balance and must preserve one exact-once inventory;
-5. no third pytest process is started.
+### 3.5 Post-owner dual lane and protected closure
 
-Owner jobs should use deterministic longest-observed-first scheduling after AE
-when timing evidence is available, with a stable fallback order when it is not.
-Historical duration is a scheduling hint only and must never affect test
-selection or PASS/FAIL semantics.
+After every owner-service job passes, the Gate executes exactly two pytest
+processes concurrently:
 
-### 3.5 Serial protected closure remains authoritative
+1. worker A runs the complete serial-integration inventory as one lane;
+2. worker B runs only manifest-admitted repository-concurrent tests;
+3. both lanes must pass before repository-protected tests start;
+4. repository-protected tests, coverage/JUnit merge, and the existing contract,
+   migration, smoke, Compose, Playwright, live-provider, zero-residue, and
+   release closure tail remain serial.
 
-After every mixed-queue job passes, the Gate executes in order:
-
-1. serial integration;
-2. repository-protected tests;
-3. coverage/JUnit merge and unchanged thresholds;
-4. the existing serial contract, migration, smoke, Compose, Playwright,
-   live-provider, zero-residue, and release closure tail.
-
-No protected phase may overlap a mixed-queue pytest process. A mixed-queue
-failure prevents all protected execution.
+Repository-concurrent tests remain read-only or resource-isolated by manifest.
+They may overlap the integration lane but may not mutate its service databases,
+ports, processes, or evidence paths. Any ambiguity remains
+`REPOSITORY_PROTECTED`.
 
 ## 4. Target Execution Model
 
@@ -164,14 +161,17 @@ SERIAL PREFLIGHT
   -> reject missing, duplicate, stale, or conflicting assignment
   -> reject development-database use for mutating tests
 
-MIXED TWO-PROCESS PHASE
+OWNER TWO-PROCESS PHASE
   worker A -> AE first -> remaining owner jobs
-  worker B -> repository-concurrent -> remaining owner jobs
+  worker B -> owner jobs
   active pytest process count <= 2 at all times
 
-SERIAL INTEGRATION AND PROTECTED PHASE
-  -> cross-service integration
-  -> repository-protected tests
+POST-OWNER TWO-PROCESS PHASE
+  worker A -> cross-service integration
+  worker B -> repository-concurrent
+
+SERIAL PROTECTED PHASE
+  -> repository-protected tests after both post-owner lanes pass
   -> actual PostgreSQL / Compose / restart / browser / provider acceptance
 
 SERIAL CLOSURE
@@ -296,6 +296,25 @@ remains `.6`, and `.7.6` is blocked pending an explicit scheduling-boundary
 decision. Evidence is documented in
 [`mybee_phase1_w80_ca00i7_5_same_revision_parity_performance_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5_same_revision_parity_performance_admission.md).
 
+### W80-CA00I.7.5A - Owner-Preserved Post-Owner Dual-Lane Reconciliation
+
+- preserve the proven `.6` two-worker owner-service phase unchanged;
+- start serial-integration and repository-concurrent together only after every
+  owner lane passes;
+- retain exactly two active pytest processes and isolated run/lane artifacts;
+- start repository-protected work only after both post-owner lanes pass;
+- preserve exact inventory, coverage, JUnit, rollback, and fail-closed resource
+  admission;
+- repeat `.7.5` same-revision comparison before `.7.6` promotion.
+
+**As-Built:** IMPLEMENTED / ADMISSION PENDING. The corrected profile preserves
+the `.6` owner phase, runs integration and repository-concurrent as an isolated
+post-owner dual lane, and starts protected work only after both pass. Focused
+tests and the full inventory admission pass. The initial `.7.3` implementation
+and `.7.5` failure evidence remain available for rollback and audit. Evidence
+is documented in
+[`mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md`](../../slices/mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md).
+
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
 
 - run the canonical wrapper with no partial pytest selector;
@@ -305,9 +324,9 @@ decision. Evidence is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED BY `.7.5` PERFORMANCE ADMISSION. Do not promote the
-candidate or execute the canonical closure until the two-process scheduling
-boundary is amended or the candidate meets the existing threshold.
+**Entry status:** BLOCKED pending `.7.5A` implementation and repeated `.7.5`
+performance admission. Do not promote the candidate or execute the canonical
+closure until the corrected profile meets the existing threshold.
 
 ## 7. Acceptance Matrix
 
@@ -320,7 +339,7 @@ boundary is amended or the candidate meets the existing threshold.
 | Read-only repository contract test | Eligible for repository-concurrent after resource audit |
 | PostgreSQL mutation | Uses admitted test DB and runs in its owner lane or serial protected phase |
 | Development DB detected in mutating test | Fails closed |
-| Cross-service transaction | Runs serially after mixed phase |
+| Cross-service transaction | Runs in one complete integration lane; overlaps only manifest-admitted repository-concurrent tests |
 | Docker/browser/provider/shared port | Runs serial protected |
 | Maximum active pytest processes | Exactly bounded at `2` |
 | AE start ordering | AE starts before every other owner-service job |

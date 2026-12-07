@@ -99,3 +99,10 @@ a contract change because the current amendment requires integration to start
 after the mixed phase. It must be approved before implementation. The other
 options are to keep `.6`, permit a third process, or optimize the repository
 test runtime itself; silently lowering the `10%` threshold is not recommended.
+
+## Approved Follow-Up
+
+The owner-preserved, post-owner dual-lane option was approved as
+W80-CA00I.7.5A. Its implementation and repeated same-revision evidence are
+tracked separately; this document remains the immutable record of the rejected
+first candidate.

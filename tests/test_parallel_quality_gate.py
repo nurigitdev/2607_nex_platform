@@ -804,17 +804,28 @@ def test_junit_merge_preserves_suites_and_totals(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("full_profile", "mixed_lane_count", "serial_lanes"),
+    ("full_profile", "owner_lane_count", "post_owner_parallel_count", "result_lanes"),
     [
-        ("ca00i6", 3, [gate.SERIAL_INTEGRATION_LANE, gate.REPOSITORY_CONCURRENT_LANE]),
-        ("ca00i7", 4, [gate.SERIAL_INTEGRATION_LANE]),
+        (
+            "ca00i6",
+            3,
+            0,
+            [gate.SERIAL_INTEGRATION_LANE, gate.REPOSITORY_CONCURRENT_LANE],
+        ),
+        (
+            "ca00i7",
+            3,
+            2,
+            [gate.SERIAL_INTEGRATION_LANE, gate.REPOSITORY_CONCURRENT_LANE],
+        ),
     ],
 )
 def test_parallel_full_test_phase_publishes_canonical_reports(
     tmp_path: Path,
     full_profile: str,
-    mixed_lane_count: int,
-    serial_lanes: list[str],
+    owner_lane_count: int,
+    post_owner_parallel_count: int,
+    result_lanes: list[str],
 ) -> None:
     root = _root(tmp_path)
 
@@ -856,9 +867,15 @@ def test_parallel_full_test_phase_publishes_canonical_reports(
     assert evidence["status"] == "PASS"
     assert evidence["full_profile"] == full_profile
     assert evidence["test_file_count"] == 7
-    assert len(evidence["mixed_lanes"]["lanes"]) == mixed_lane_count
+    assert len(evidence["owner_lanes"]["lanes"]) == owner_lane_count
     assert evidence["owner_lanes"] == evidence["mixed_lanes"]
-    assert [item["lane"] for item in evidence["serial_lanes"]] == serial_lanes
+    parallel = evidence["post_owner_parallel_lanes"]
+    if post_owner_parallel_count:
+        assert len(parallel["lanes"]) == post_owner_parallel_count
+        assert parallel["maximum_active_workers"] == 2
+    else:
+        assert parallel is None
+    assert [item["lane"] for item in evidence["serial_lanes"]] == result_lanes
     assert evidence["combined_coverage"] == "reports/coverage/coverage.json"
     assert evidence["combined_junit"] == "reports/coverage/junit.xml"
     assert evidence["serial_fallback"] == (
@@ -916,6 +933,53 @@ def test_mixed_full_scheduler_starts_ae_then_repository_and_caps_two_workers(
             inventory=inventory,
             run_id="mixed-full-invalid",
             owner_lanes=("nex-ae-api",),
+            max_parallel=3,
+        )
+
+
+def test_post_owner_parallel_scheduler_overlaps_integration_and_repository(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="e" * 40,
+    )
+    barrier = threading.Barrier(2)
+
+    def runner(command, **_kwargs):
+        if any(item.startswith("--junitxml=") for item in command):
+            barrier.wait(timeout=1)
+        return subprocess.CompletedProcess(command, 0)
+
+    evidence = gate.execute_post_owner_parallel_lanes(
+        root=root,
+        inventory=inventory,
+        run_id="post-owner-parallel",
+        max_parallel=2,
+        python_bin="python-test",
+        environ={"SAFE": "1"},
+        runner=runner,
+    )
+
+    assert evidence["status"] == "PASS"
+    assert evidence["planned_lane_order"] == [
+        gate.SERIAL_INTEGRATION_LANE,
+        gate.REPOSITORY_CONCURRENT_LANE,
+    ]
+    assert evidence["lane_start_order"] == evidence["planned_lane_order"]
+    assert evidence["maximum_active_workers"] == 2
+    assert (
+        root
+        / "reports/quality/parallel/post-owner-parallel/post-owner-parallel.json"
+    ).is_file()
+
+    with pytest.raises(ValueError, match="exactly 2"):
+        gate.execute_post_owner_parallel_lanes(
+            root=root,
+            inventory=inventory,
+            run_id="post-owner-parallel-invalid",
             max_parallel=3,
         )
 
