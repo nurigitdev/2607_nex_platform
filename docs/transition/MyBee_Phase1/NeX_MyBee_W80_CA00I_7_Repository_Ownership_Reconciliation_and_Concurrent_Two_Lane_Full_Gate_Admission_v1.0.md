@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5B COMPLETE / WARM-UP CANDIDATE NOT ADMITTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5C COMPLETE / 300S CHARACTERIZATION PROMISING
 
 **Predecessor:** W80-CA00I.6
 
@@ -347,6 +347,26 @@ warm-up elapsed exactly and admitted overlap, but integration remained
 relief was insufficient. Focused and live evidence is documented in
 [`mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md).
 
+### W80-CA00I.7.5C - 300-Second Warm-up Capacity Characterization
+
+- use the admitted environment override without changing source or the
+  canonical default;
+- execute one complete candidate at `300s` warm-up;
+- compare phase balance, parity, and indicative wall time with `.7.5B`;
+- treat the result as characterization rather than admission because its
+  revision differs from the prior baseline receipt;
+- decide whether to freeze `300s` and repeat a fresh exact-head admission.
+
+**As-Built:** COMPLETE / CHARACTERIZATION ONLY. The candidate completed in
+`3,205.411s`, an indicative `9.19%` improvement versus the preceding
+`3,529.723s` baseline and approximately `31s` faster than the `180s` candidate.
+Integration completed in `1,005.100s`; repository-concurrent took `702.149s`
+after a verified `300s` warm-up, so both effective completion times converged
+near `1,005s`. JUnit and coverage matched the preceding receipt. This result is
+promising but remains below `10%` and is not an exact-head admission. Evidence
+is documented in
+[`mybee_phase1_w80_ca00i7_5c_300_second_capacity_characterization.md`](../../slices/mybee_phase1_w80_ca00i7_5c_300_second_capacity_characterization.md).
+
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
 
 - run the canonical wrapper with no partial pytest selector;
@@ -356,9 +376,9 @@ relief was insufficient. Focused and live evidence is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED BY `.7.5B` PERFORMANCE ADMISSION. Do not promote the
-candidate or execute the canonical closure until a further capacity decision
-is approved and a candidate meets the existing threshold.
+**Entry status:** BLOCKED pending an explicit `300s` default-freeze and fresh
+exact-head admission decision. The exploratory `.7.5C` result is not itself a
+promotion receipt.
 
 ## 7. Acceptance Matrix
 
