@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
 
-**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1A` CLOSED)
+**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1A`, `.1B` CLOSED)
 
 **Predecessors:** W80-CA00P.6, W80-CA00I.7.6
 
@@ -34,7 +34,7 @@ manifest-driven journey.
 | Capability | Current state | W80-CA00Q decision |
 | --- | --- | --- |
 | OA Tenant and first Tenant Admin | Product capability exists | Reuse and verify effective authority |
-| Legal Entity, D12 work codes, COA adoption, numbering, and approval defaults | Current journey uses direct baseline seed helpers | Replace with protected idempotent product provisioning |
+| Legal Entity, D12 source admission, COA adoption, numbering, period, FX, and approval boundary | Protected idempotent EOS foundation provisioning exists; the live runner still uses historical seed helpers | Compose the admitted profile through TEST_MYBEE_001 and retire direct business-state seeding |
 | Organization hierarchy and leadership | Product API/UI exists | Reuse with the TEST_MYBEE_001 hierarchy |
 | Employee subject, membership, Role, Group, and credential state | OA capability exists | Reuse; OA remains authorization SoR |
 | Employee phone and email | OA explicitly rejects this private profile data | EOS Employee Directory becomes business-profile SoR |
@@ -426,13 +426,15 @@ CA00Q acceptance.
 - provision and verify organization, users, authority, and credentials through
   product paths.
 
-**Entry correction:** `W80-CA00Q.1A` is CLOSED. EOS now owns a Tenant-scoped
+**Entry correction:** `W80-CA00Q.1A` and `W80-CA00Q.1B` are CLOSED. EOS now owns a Tenant-scoped
 Employee Directory business profile while OA remains identity/authorization
-SoR, and protected PostgreSQL privacy/replay acceptance passes. The parent
-Slice remains OPEN because the historical M10 runner still establishes company
-business master through direct seed helpers. Product-grade
-Tenant-to-`BUSINESS_READY` profile selection and orchestration must be fixed
-before TEST_MYBEE_001 can be admitted.
+SoR. EOS also exposes a versioned, digest-bound Tenant Business Foundation
+profile and restart-safe protected coordinator for the authoritative business
+master boundary. Privacy, replay, partial-resume, cross-Tenant, OCI packaging,
+and PostgreSQL acceptance pass. The parent Slice remains OPEN because the
+historical M10 runner has not yet been replaced by one product-path composition
+covering Tenant, administrator, organization, employees, authority, credentials,
+and this new foundation coordinator.
 
 ### W80-CA00Q.2: TEST_MYBEE_002 Project Rejection/Re-entry
 

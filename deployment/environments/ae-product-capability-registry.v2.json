@@ -9,8 +9,8 @@
   },
   "bundle_set": {
     "path": "deployment/locks/ae-product-nsl-runtime-bundles.v2.json",
-    "sha256": "sha256:4ff7be5505b85ebb44e4949b58dfab0efb604ae575ae0b7482383a9ea1eacbce",
-    "content_hash": "sha256:ae0a143b1f904d88b7f17ac187009885d561fedfb43a410aa13ac773cfa65c8b"
+    "sha256": "sha256:d44c80978512a883d9287da0b26b3bb5d212961e3375dada51167e4d5d1f9ca3",
+    "content_hash": "sha256:2183ace5a2251f3b5aca83c7c9e25c159bd59c87e1f459062a911afe98a4f91c"
   },
   "active_registrations": [
     {
@@ -61,7 +61,7 @@
         "skill_id": "FINANCE.COST_ALLOCATION.RUN",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/0",
@@ -70,9 +70,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:6fc033e1342a1d8fe7cd5eeadce71eaceff3e6061330ecc6e1675859ed3b1833"
+      "candidate_hash": "sha256:40929dc9846790f6efe5eb2ede34a660a15d3197221327fe341aef7ab6ea0b5d"
     },
     {
       "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
@@ -87,7 +87,7 @@
         "skill_id": "FINANCE.COST_ALLOCATION.VERIFY",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/1",
@@ -96,9 +96,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:c4f4a0c1a1c2d878087511c09861b28c1dae210e07dd528fe3f5ce5457d96ed4"
+      "candidate_hash": "sha256:94f1ac7d5bdfe2cce40413111e440efef4971fda73d9b8c950acc139a5ad8b1d"
     },
     {
       "capability_id": "FINANCE.COST_ALLOCATION_PLAN.RELEASE",
@@ -113,7 +113,7 @@
         "skill_id": "FINANCE.COST_ALLOCATION_PLAN.RELEASE",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/2",
@@ -122,9 +122,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:31a3415c86a96d9bf0140ef2902bf5080f409c0ca07843b640585c2b3cec4353"
+      "candidate_hash": "sha256:0b8fe1b0083049f729bb91571a4da536d18e4c58cd80ee3addfe57fc6d60ee40"
     },
     {
       "capability_id": "FINANCE.FX_RATE.HISTORY",
@@ -139,7 +139,7 @@
         "skill_id": "FINANCE.FX_RATE.HISTORY",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/3",
@@ -148,9 +148,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:74fc931b19fc7b90856c06ccf6ae2904c88c30e64e5b4a5831c3646e0ee1d8cd"
+      "candidate_hash": "sha256:ac0e31270e2ac5dd69bd934aa3d12102fabed7c2f70a99ecbf75610f81001f8b"
     },
     {
       "capability_id": "FINANCE.FX_RATE.IMPORT",
@@ -165,7 +165,7 @@
         "skill_id": "FINANCE.FX_RATE.IMPORT",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/4",
@@ -174,9 +174,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:c0574bdbd743df778ca05667cef98a5521bcadbd1be3b1e34720d0aaea301af4"
+      "candidate_hash": "sha256:9c06a1646b370b4a55be7bdb07ff4ffd021cac08abf680c86026b84b84ebf35a"
     },
     {
       "capability_id": "FINANCE.FX_RATE.RESOLVE",
@@ -191,7 +191,7 @@
         "skill_id": "FINANCE.FX_RATE.RESOLVE",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/5",
@@ -200,9 +200,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:57cae90f4b2f7d886262ce227c5dd378288930367d5ce4ad11a06d06a27425ca"
+      "candidate_hash": "sha256:aaae0f65fc5a24747bc47c73399158fce88e6fd09f6723ddd26b6af70aeb1aa3"
     },
     {
       "capability_id": "FINANCE.PROJECT_PNL.GET",
@@ -217,7 +217,7 @@
         "skill_id": "FINANCE.PROJECT_PNL.GET",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/6",
@@ -226,9 +226,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:1d7746c931a9fd447eda22932cf9ae037c61e1100984e0d1d4a13f06d0776fbd"
+      "candidate_hash": "sha256:b5c20878257638bfd536b680362a6d009c1c35f254ae9f7276da5170a19e4458"
     },
     {
       "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
@@ -243,7 +243,7 @@
         "skill_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/7",
@@ -252,9 +252,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:2e0c8fb9008b7f7d2fa9a7a9822974102a522fd7bc89d1aebb601ec5c2bca112"
+      "candidate_hash": "sha256:d5c8c601c4cc301f5f9fb6191f768e62af5eb71ce8e12e0f012310379491482f"
     },
     {
       "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
@@ -269,7 +269,7 @@
         "skill_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/8",
@@ -278,9 +278,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:2baf61364b5ae86358d351d9ea87d03ffa859fce9681cbf2205550e0c5f4c565"
+      "candidate_hash": "sha256:35abb99b1422a9cdada0104c48403d6ed353494d6605475b127a430e1fd64a8e"
     },
     {
       "capability_id": "FINANCE.VOUCHER_CANDIDATE.GET_V2",
@@ -295,7 +295,7 @@
         "skill_id": "FINANCE.VOUCHER_CANDIDATE.GET_V2",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/9",
@@ -304,9 +304,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:4efe253d852b07e02ecc836e7e7e6768091052be895d045a5608b4d8ed46e8ab"
+      "candidate_hash": "sha256:c8ceb1cd0ed0ca23ee6b206e91c162580e41f0e562d17eb02f7d335b0c2b90b0"
     },
     {
       "capability_id": "FINANCE.VOUCHER_CANDIDATE.VALIDATE",
@@ -321,7 +321,7 @@
         "skill_id": "FINANCE.VOUCHER_CANDIDATE.VALIDATE",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/10",
@@ -330,9 +330,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:251f7b165aa158551b5aaa1930b5e3f158b8d43108e8fbebfaaa583b3cfba2a7"
+      "candidate_hash": "sha256:c5c877f8dd721f9e485c8d8c91754d6acb3f4ae681b9adcadb5e540a6b562e5a"
     },
     {
       "capability_id": "FINANCE.VOUCHER_DRAFT.CREATE",
@@ -350,7 +350,7 @@
         "skill_id": "FINANCE.VOUCHER_DRAFT.CREATE",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/11",
@@ -359,9 +359,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:a0b8339729d095b9bec07c2c815784de5e3249cfd1279a7a9e5c352ec90b8e5f"
+      "candidate_hash": "sha256:7422ffe1a97d4ffb298a643c45eb84e1a57a669815a63fd3e1fa7472cce9430d"
     },
     {
       "capability_id": "FINANCE.VOUCHER_POSTING.ADMIT",
@@ -378,7 +378,7 @@
         "skill_id": "FINANCE.VOUCHER_POSTING.ADMIT",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d04_accounting/manifest.v1.json",
-        "source_manifest_digest": "sha256:29462809e159112634cbf0d3398b8338720e5f9d4d0d8f84f7c78d0a135ea94d",
+        "source_manifest_digest": "sha256:c60846185fb275e8fd7b331a7bf165d35861ce80cb096832019b4ac2dd958ddd",
         "binding_catalog_ref": "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:d4900b8c98e521994c15671fd0fe368332d98af57adaa6c2d4a6161c266dd636",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/12",
@@ -387,9 +387,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d04-accounting-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:ca1d79319638ee4d06e70c7756144a9c73b62de54f5d2e7f919552b9dfd262ef"
+        "manifest_sha256": "sha256:013e28bd09bb48ec26bee083a7360b7b5a70bc39e70ba27001737c178bc740b4"
       },
-      "candidate_hash": "sha256:47a975a8f787b4dcbdbef9b033109c5fda1554519262b3ba7f65cd5b16a1b335"
+      "candidate_hash": "sha256:392d86e22d6577a0c8fff14815753e025c43040625ff4666f8ff92f4230e4bb8"
     },
     {
       "capability_id": "PROJECT.BUSINESS_READINESS.GET",
@@ -404,7 +404,7 @@
         "skill_id": "PROJECT.BUSINESS_READINESS.GET",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-        "source_manifest_digest": "sha256:4318f4dc331716994531ada35e20dc0c4f5ec959ddf006a59f663c5099cad7be",
+        "source_manifest_digest": "sha256:705f6d5be9502175a9104489b0882c3fe368e40bc34fb0d7a9bfacca74c6ba11",
         "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/13",
@@ -413,9 +413,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:e7a6812c1288e3582dd8b60e6e3ea386cbe9b578ed1da0c9def414511f4bf4a4"
+        "manifest_sha256": "sha256:75885de2822bf4871f7b5b3af17f357e1df50c6bb6df11129e0a27b95944173e"
       },
-      "candidate_hash": "sha256:bd80ec119e9cdc39c794617f5106b93c022129740edaa1faf0c55e8675cb3bcf"
+      "candidate_hash": "sha256:0c398bdc6b216aa21a2486a6f9ef6d09dbfd6e80564c46b57b4d11afc8457173"
     },
     {
       "capability_id": "PROJECT.WORK_ASSIGNMENT.ASSIGN",
@@ -430,7 +430,7 @@
         "skill_id": "PROJECT.WORK_ASSIGNMENT.ASSIGN",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-        "source_manifest_digest": "sha256:4318f4dc331716994531ada35e20dc0c4f5ec959ddf006a59f663c5099cad7be",
+        "source_manifest_digest": "sha256:705f6d5be9502175a9104489b0882c3fe368e40bc34fb0d7a9bfacca74c6ba11",
         "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/14",
@@ -439,9 +439,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:e7a6812c1288e3582dd8b60e6e3ea386cbe9b578ed1da0c9def414511f4bf4a4"
+        "manifest_sha256": "sha256:75885de2822bf4871f7b5b3af17f357e1df50c6bb6df11129e0a27b95944173e"
       },
-      "candidate_hash": "sha256:7d288232e2cf387ae4a9257c60d95712542c9fd92c430723a884dfd318990886"
+      "candidate_hash": "sha256:49c1f2f4cef8a6dbe593d86158ab734bd95617831907fda2cb49329943843c5a"
     },
     {
       "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
@@ -456,7 +456,7 @@
         "skill_id": "PROJECT.WORK_ASSIGNMENT.LIST",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-        "source_manifest_digest": "sha256:4318f4dc331716994531ada35e20dc0c4f5ec959ddf006a59f663c5099cad7be",
+        "source_manifest_digest": "sha256:705f6d5be9502175a9104489b0882c3fe368e40bc34fb0d7a9bfacca74c6ba11",
         "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/15",
@@ -465,9 +465,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:e7a6812c1288e3582dd8b60e6e3ea386cbe9b578ed1da0c9def414511f4bf4a4"
+        "manifest_sha256": "sha256:75885de2822bf4871f7b5b3af17f357e1df50c6bb6df11129e0a27b95944173e"
       },
-      "candidate_hash": "sha256:8ca21b3d15f024a3f13c8ea78e80e2f1a20111d677b0b09f9f0558869f47976b"
+      "candidate_hash": "sha256:e2bc3b54ea02dd7c99bea57231600778eebc3c25b53a83f8d3fb848208a4d2af"
     },
     {
       "capability_id": "PROJECT.WORK_CODE_SET.APPROVE",
@@ -482,7 +482,7 @@
         "skill_id": "PROJECT.WORK_CODE_SET.APPROVE",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-        "source_manifest_digest": "sha256:4318f4dc331716994531ada35e20dc0c4f5ec959ddf006a59f663c5099cad7be",
+        "source_manifest_digest": "sha256:705f6d5be9502175a9104489b0882c3fe368e40bc34fb0d7a9bfacca74c6ba11",
         "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/16",
@@ -491,9 +491,9 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:e7a6812c1288e3582dd8b60e6e3ea386cbe9b578ed1da0c9def414511f4bf4a4"
+        "manifest_sha256": "sha256:75885de2822bf4871f7b5b3af17f357e1df50c6bb6df11129e0a27b95944173e"
       },
-      "candidate_hash": "sha256:34c4d936242bda421b8a32c1f35e24f8bdf419c75e02d2aba21aec91241009e1"
+      "candidate_hash": "sha256:3a6aea56854db59342cbb4a7922029e310131aedef9e0b39844b3e3fc1219dfc"
     },
     {
       "capability_id": "PROJECT.WORK_CODE_SET.GET",
@@ -508,7 +508,7 @@
         "skill_id": "PROJECT.WORK_CODE_SET.GET",
         "exact_skill_version": "1.0.0",
         "source_manifest_ref": "domains/mybee/skills/d12_project/manifest.v1.json",
-        "source_manifest_digest": "sha256:4318f4dc331716994531ada35e20dc0c4f5ec959ddf006a59f663c5099cad7be",
+        "source_manifest_digest": "sha256:705f6d5be9502175a9104489b0882c3fe368e40bc34fb0d7a9bfacca74c6ba11",
         "binding_catalog_ref": "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "binding_catalog_digest": "sha256:0c4ac1a600b5ca4bd33dd9529e8a13a062721c441d70540f7167c8facc165fc4",
         "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/17",
@@ -517,10 +517,10 @@
       "bundle_lock": {
         "bundle_id": "nex-mybee-d12-project-candidate-v1",
         "manifest_ref": "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json",
-        "manifest_sha256": "sha256:e7a6812c1288e3582dd8b60e6e3ea386cbe9b578ed1da0c9def414511f4bf4a4"
+        "manifest_sha256": "sha256:75885de2822bf4871f7b5b3af17f357e1df50c6bb6df11129e0a27b95944173e"
       },
-      "candidate_hash": "sha256:4d71f61d887bf598ad0c51ca70f1839c30b89bb1cdacd2ca2c0f6532ed870cf0"
+      "candidate_hash": "sha256:e592dbbe6bb3ba03f445f0cf769dc191eb2796eb95e872fdbcd61bce1d981615"
     }
   ],
-  "registry_hash": "sha256:789263c7fff3925063bacf3e812df4e341e7bde8b46ad52760cb067fe6d190c3"
+  "registry_hash": "sha256:0082fc0604321227d5c52700c72009fe69ed0a79e617bb4dfbc5e5973e3223bc"
 }

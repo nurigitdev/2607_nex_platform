@@ -37,6 +37,8 @@ AE_TENANT_AUTHORIZATION_ADMIN_SCOPE = "tenant:authorization:admin"
 AE_TENANT_AUTHORIZATION_READ_SCOPE = "tenant:authorization:read"
 AE_TENANT_ORGANIZATION_READ_SCOPE = "tenant:organization:read"
 AE_TENANT_ORGANIZATION_ADMIN_SCOPE = "tenant:organization:admin"
+AE_TENANT_BUSINESS_FOUNDATION_READ_SCOPE = "tenant:foundation:read"
+AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE = "tenant:foundation:admin"
 AE_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
 AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant:operations:observe"
 AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform:operations:observe"
@@ -234,6 +236,12 @@ def register_administration_facade_routes(
                 "tenant_organization_admin": (
                     AE_TENANT_ORGANIZATION_ADMIN_SCOPE in scopes
                 ),
+                "tenant_business_foundation_read": (
+                    AE_TENANT_BUSINESS_FOUNDATION_READ_SCOPE in scopes
+                ),
+                "tenant_business_foundation_admin": (
+                    AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE in scopes
+                ),
                 "tenant_audit_read": AE_TENANT_AUDIT_READ_SCOPE in scopes,
                 "tenant_observe": AE_TENANT_OPERATIONS_OBSERVE_SCOPE in scopes,
             },
@@ -423,6 +431,52 @@ def register_administration_facade_routes(
             required_scope=AE_TENANT_ORGANIZATION_READ_SCOPE,
             method="GET",
             suffix="",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.post(
+        "/api/v1/administration/tenants/{tenant_id}/business-foundations",
+        response_model=None,
+    )
+    def provision_tenant_business_foundation(
+        tenant_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_eos_business_foundation_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE,
+            method="POST",
+            suffix="",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/business-foundations/"
+        "{foundation_id}",
+        response_model=None,
+    )
+    def get_tenant_business_foundation(
+        tenant_id: str,
+        foundation_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_eos_business_foundation_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_BUSINESS_FOUNDATION_READ_SCOPE,
+            method="GET",
+            suffix=_path(foundation_id),
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -800,6 +854,38 @@ def _tenant_eos_employee_forward(
         path=f"/internal/v1/admin/tenants/{_path(tenant_id)}/employee-directory",
         target_tenant_id=tenant_id,
         params=params,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _tenant_eos_business_foundation_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    tenant_id: str,
+    required_scope: str,
+    method: str,
+    suffix: str,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    tail = f"/{suffix}" if suffix else ""
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="eos",
+        required_scope=required_scope,
+        method=method,
+        path=(
+            f"/internal/v1/admin/tenants/{_path(tenant_id)}/"
+            f"business-foundations{tail}"
+        ),
+        target_tenant_id=tenant_id,
         payload=payload,
         oa_session_client=oa_session_client,
         session_mode=session_mode,

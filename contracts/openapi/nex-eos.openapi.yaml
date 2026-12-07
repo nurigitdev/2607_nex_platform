@@ -2665,6 +2665,61 @@ paths:
         "403": {description: Tenant employee-directory administration is denied.}
         "409": {description: Employee identity has conflicting semantics.}
         "422": {description: Employee profile input is invalid.}
+  /internal/v1/admin/tenants/{tenant_id}/business-foundations:
+    post:
+      operationId: TENANT.BUSINESS_FOUNDATION.PROVISION
+      tags: [Administration]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:foundation:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [foundation_id, company_id, company_code, company_name, functional_currency, presentation_currency, business_timezone, tenant_code, entity_code, effective_from, initial_period, finance_authority_subject_id, approval_proof_hash, profile_id, profile_digest]
+              properties:
+                foundation_id: {type: string, format: uuid}
+                company_id: {type: string, format: uuid}
+                company_code: {type: string}
+                company_name: {type: string}
+                functional_currency: {type: string, enum: [KRW, USD, JPY, CNY, VND, EUR]}
+                presentation_currency: {type: string, enum: [KRW, USD, JPY, CNY, VND, EUR]}
+                business_timezone: {type: string, const: Asia/Seoul}
+                tenant_code: {type: string, pattern: "^[A-Z0-9]{4}$"}
+                entity_code: {type: string, pattern: "^[A-Z0-9]{4}$"}
+                effective_from: {type: string, format: date}
+                initial_period: {type: object}
+                finance_authority_subject_id: {type: string}
+                approval_proof_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+                profile_id: {type: string}
+                profile_digest: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+      responses:
+        "200": {description: Tenant business foundation is ready or exactly replayed.}
+        "403": {description: Tenant foundation administration is denied.}
+        "409": {description: Foundation identity or authoritative semantics conflict.}
+        "422": {description: Foundation request is invalid.}
+        "503": {description: A restart-safe partial foundation remains visible for retry.}
+  /internal/v1/admin/tenants/{tenant_id}/business-foundations/{foundation_id}:
+    get:
+      operationId: TENANT.BUSINESS_FOUNDATION.GET
+      tags: [Administration]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:foundation:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: foundation_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Restart-safe foundation state and immutable step receipts.}
+        "403": {description: Tenant foundation read is denied.}
+        "404": {description: Tenant business foundation was not found.}
   /internal/v1/organization/approver-resolutions:
     post:
       operationId: resolveEosApprover

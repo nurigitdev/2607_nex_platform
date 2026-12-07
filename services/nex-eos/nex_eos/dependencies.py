@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from nex_runtime import build_service_token_admission_runtime
@@ -177,6 +178,10 @@ from .spend_executions import (
     EosSpendExecutionService,
     SqlAlchemyEosSpendExecutionRepository,
 )
+from .tenant_business_foundation import EosTenantBusinessFoundationCoordinator
+from .tenant_business_foundation_profile import (
+    load_tenant_business_foundation_profile,
+)
 from .transaction_preparation_authority import (
     EosTransactionPreparationAuthorityService,
 )
@@ -200,6 +205,7 @@ class EosDependencies:
     business_transactions: EosBusinessTransactionCoordinator | None
     organization: SqlAlchemyEosOrganizationRepository | None
     employee_directory: SqlAlchemyEosEmployeeDirectoryRepository | None
+    tenant_business_foundation: EosTenantBusinessFoundationCoordinator | None
     approver_resolution_service: EosApproverResolutionService | None
     projects: SqlAlchemyEosProjectRepository | None
     project_application_service: EosProjectApplicationService | None
@@ -293,6 +299,17 @@ def build_eos_dependencies(
         if environ.get(settings.database_env)
         else None
     )
+    tenant_business_foundation = None
+    if database_runtime is not None:
+        repository_root = Path(
+            environ.get("NEX_EOS_MYBEE_REPOSITORY_ROOT")
+            or Path(__file__).resolve().parents[3]
+        )
+        tenant_business_foundation = EosTenantBusinessFoundationCoordinator(
+            session_factory=database_runtime.session_factory,
+            repository_root=repository_root,
+            profile=load_tenant_business_foundation_profile(repository_root),
+        )
     business_transactions = (
         SqlAlchemyEosBusinessTransactionCoordinator(
             database_runtime.session_factory,
@@ -1158,6 +1175,7 @@ def build_eos_dependencies(
         business_transactions=business_transactions,
         organization=organization,
         employee_directory=employee_directory,
+        tenant_business_foundation=tenant_business_foundation,
         approver_resolution_service=approver_resolution_service,
         projects=projects,
         project_application_service=project_application_service,

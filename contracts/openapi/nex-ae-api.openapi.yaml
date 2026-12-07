@@ -259,6 +259,30 @@ paths:
       responses:
         "201": {description: Tenant employee business profile created or exactly replayed.}
         "403": {description: Tenant mismatch or employee-directory administration denied.}
+  /api/v1/administration/tenants/{tenant_id}/business-foundations:
+    post:
+      operationId: provisionAeTenantBusinessFoundation
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant:foundation:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "200": {description: Tenant business foundation provisioned or exactly replayed.}
+        "403": {description: Tenant mismatch or foundation administration denied.}
+        "409": {description: Foundation identity has conflicting semantics.}
+  /api/v1/administration/tenants/{tenant_id}/business-foundations/{foundation_id}:
+    get:
+      operationId: getAeTenantBusinessFoundation
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant:foundation:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: foundation_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Restart-safe Tenant business foundation projection.}
+        "403": {description: Tenant mismatch or foundation read denied.}
+        "404": {description: Tenant business foundation was not found.}
   /api/v1/administration/tenants/{tenant_id}/access-events:
     get:
       operationId: listAeAdministrationAccessEvents

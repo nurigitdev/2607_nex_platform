@@ -113,8 +113,13 @@ RUN python -c "import importlib.util; assert importlib.util.find_spec('nex_wc')"
 CMD ["python", "-m", "uvicorn", "nex_wc.main:app", "--host", "0.0.0.0", "--port", "8106"]
 
 FROM python-source AS eos-runtime
-ENV PYTHONPATH=/app/services/_shared:/app/services/nex-eos
-RUN python -c "import importlib.util; assert importlib.util.find_spec('nex_eos')"
+COPY --chown=65532:65532 domains/mybee/config /app/domains/mybee/config
+COPY --chown=65532:65532 domains/mybee/catalog /app/domains/mybee/catalog
+COPY --chown=65532:65532 domains/mybee/templates /app/domains/mybee/templates
+COPY --chown=65532:65532 docs/transition/MyBee_Phase1/NeX_MyBee_COA_Codebook_Candidate_v0.1.json /app/docs/transition/MyBee_Phase1/NeX_MyBee_COA_Codebook_Candidate_v0.1.json
+ENV PYTHONPATH=/app/services/_shared:/app/services/nex-eos \
+    NEX_EOS_MYBEE_REPOSITORY_ROOT=/app
+RUN python -c "import importlib.util; from pathlib import Path; from nex_eos.tenant_business_foundation_profile import load_tenant_business_foundation_profile; assert importlib.util.find_spec('nex_eos'); assert load_tenant_business_foundation_profile(Path('/app')).profile_id == 'mybee.tenant-business-foundation.standard'"
 CMD ["python", "-m", "uvicorn", "nex_eos.main:app", "--host", "0.0.0.0", "--port", "8107"]
 
 FROM python-source AS wa-runtime

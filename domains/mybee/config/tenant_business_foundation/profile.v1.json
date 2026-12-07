@@ -1,0 +1,60 @@
+{
+  "schema_version": "nex.mybee.tenant-business-foundation-profile.v1",
+  "profile_id": "mybee.tenant-business-foundation.standard",
+  "profile_version": 1,
+  "status": "PRODUCT_ADMITTED",
+  "supported_currencies": ["KRW", "USD", "JPY", "CNY", "VND", "EUR"],
+  "legal_entity_defaults": {
+    "status": "ACTIVE",
+    "business_timezone": "Asia/Seoul"
+  },
+  "numbering": {
+    "serial_width": 6,
+    "annual_reset": true,
+    "kinds": ["BUSINESS_PROPOSAL", "SPEND_EXECUTION", "VOUCHER_CANDIDATE", "POSTED_JOURNAL"]
+  },
+  "default_nvt": {
+    "code": "DEFAULT",
+    "name": "Default NVT Project"
+  },
+  "accounting_period": {
+    "initial_state": "OPEN",
+    "calendar": "GREGORIAN_MONTH"
+  },
+  "source_admissions": {
+    "coa": {
+      "catalog_id": "mybee.finance.k-ifrs-adopted-chart",
+      "catalog_version": "MYBEE-KIFRS-NFI-v1.0",
+      "source_reference": "domains/mybee/config/account_catalog/approved_standard_chart.v1.json",
+      "source_hash": "sha256:7782f96ea7445c6b0c9d82bc4d3c431175e4f32c22a968c1430aea55f736e61c",
+      "dataset_reference": "docs/transition/MyBee_Phase1/NeX_MyBee_COA_Codebook_Candidate_v0.1.json",
+      "dataset_hash": "sha256:804cbc36814397ba9a74522dc7de7ffa444e001cde8ff6cbf8b8959129893fc0",
+      "approval_proof_hash": "sha256:f16c845b752b8c6a810bc1c75f069c211030e3530996e87bb11f08fb99541d6e",
+      "node_contract_hash": "sha256:e988aaf0f5eccb9578591d8e4f678cb8d751019583389346178a427771be7c13",
+      "automatic_publication": false
+    },
+    "fx": {
+      "profile_id": "mybee.finance.fx.smbs-market-base-manual",
+      "profile_version": 1,
+      "policy_reference": "domains/mybee/config/fx/approved_rate_source_policy.json",
+      "policy_hash": "sha256:4887accb8c9e26cfc6b546b763b743ce3ae4c10ff673995a1bb00745b813adff",
+      "automatic_fetch": false
+    },
+    "d12": {
+      "catalog_id": "mybee.fl.d12.project-governance",
+      "catalog_version": "1.0.0",
+      "catalog_digest": "sha256:31e5a24a8a5e62f80fc1571a4a232723a90f9c1b628841ae80df24654848c8ba",
+      "template_id": "mybee.d12.required-five",
+      "template_version": "1.0.0",
+      "template_digest": "sha256:5476e505e33ceb2551f8edb080010b34e5425906029df3c90214751177274fe3",
+      "project_activation_required": true
+    }
+  },
+  "approval_policy_boundary": {
+    "tenant_configuration_required": true,
+    "scenario_thresholds_forbidden": true,
+    "maximum_business_stage": "CEO",
+    "requester_excluded": true
+  },
+  "profile_digest": "sha256:5befc582adb4347979ae9cfd839f0cc26a0d59cf469638ac75ee6f37a301b670"
+}

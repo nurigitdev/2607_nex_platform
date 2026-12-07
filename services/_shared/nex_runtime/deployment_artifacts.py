@@ -153,7 +153,14 @@ P8_DEMO_DEPLOYMENT_ARTIFACTS = (
         "python-service",
         "eos-runtime",
         "python-production",
-        ("services/_shared/nex_runtime", "services/nex-eos/nex_eos"),
+        (
+            "services/_shared/nex_runtime",
+            "services/nex-eos/nex_eos",
+            "domains/mybee/config",
+            "domains/mybee/catalog",
+            "domains/mybee/templates",
+            "docs/transition/MyBee_Phase1/NeX_MyBee_COA_Codebook_Candidate_v0.1.json",
+        ),
     ),
     DEFAULT_DEPLOYMENT_ARTIFACTS[-1],
 )
