@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5A COMPLETE / CORRECTED CANDIDATE NOT ADMITTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5A COMPLETE / W80-CA00I.7.5B IMPLEMENTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -136,13 +136,16 @@ Slice `.7.5A` supersedes the initial `.7.3` mixed-owner scheduling decision:
 
 ### 3.5 Post-owner dual lane and protected closure
 
-After every owner-service job passes, the Gate executes exactly two pytest
-processes concurrently:
+After every owner-service job passes, the Gate admits at most two pytest
+processes with a bounded warm-up:
 
-1. worker A runs the complete serial-integration inventory as one lane;
-2. worker B runs only manifest-admitted repository-concurrent tests;
-3. both lanes must pass before repository-protected tests start;
-4. repository-protected tests, coverage/JUnit merge, and the existing contract,
+1. worker A starts the complete serial-integration inventory as one lane;
+2. after the configured warm-up, worker B runs only manifest-admitted
+   repository-concurrent tests if integration is still active;
+3. when integration completes during warm-up, repository work starts afterward
+   without overlap; an integration failure prevents repository execution;
+4. both executed lanes must pass before repository-protected tests start;
+5. repository-protected tests, coverage/JUnit merge, and the existing contract,
    migration, smoke, Compose, Playwright, live-provider, zero-residue, and
    release closure tail remain serial.
 
@@ -168,7 +171,8 @@ OWNER TWO-PROCESS PHASE
 
 POST-OWNER TWO-PROCESS PHASE
   worker A -> cross-service integration
-  worker B -> repository-concurrent
+  bounded warm-up
+  worker B -> repository-concurrent when integration remains active
 
 SERIAL PROTECTED PHASE
   -> repository-protected tests after both post-owner lanes pass
@@ -320,6 +324,24 @@ short of admission. The initial `.7.3` implementation and both performance
 failure records remain available for rollback and audit. Evidence is documented in
 [`mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md`](../../slices/mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md).
 
+### W80-CA00I.7.5B - Bounded Warm-up Post-Owner Capacity Admission
+
+- start the complete integration lane first and preserve its startup capacity;
+- wait a bounded, evidence-recorded warm-up window before admitting
+  repository-concurrent work;
+- bypass overlap when integration finishes or fails during warm-up;
+- keep the warm-up configurable but fail closed outside `0..600s`;
+- retain the two-process maximum, exact inventory, protected ordering, and
+  rollback profile;
+- repeat the same-revision performance comparison before `.7.6` promotion.
+
+**As-Built:** IMPLEMENTED / ADMISSION PENDING. The default candidate warm-up is
+`180s` and can be overridden with
+`NEX_QUALITY_GATE_POST_OWNER_WARMUP_SECONDS`. Evidence records configured and
+elapsed warm-up, repository start reason, and whether overlap was admitted.
+Focused verification is documented in
+[`mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md).
+
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
 
 - run the canonical wrapper with no partial pytest selector;
@@ -329,9 +351,9 @@ failure records remain available for rollback and audit. Evidence is documented 
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED BY `.7.5A` PERFORMANCE ADMISSION. Do not promote the
-candidate or execute the canonical closure until a further contention-control
-decision is approved and the corrected profile meets the existing threshold.
+**Entry status:** BLOCKED pending `.7.5B` same-revision performance admission.
+Do not promote the candidate or execute the canonical closure until the
+warm-up candidate meets the existing threshold.
 
 ## 7. Acceptance Matrix
 

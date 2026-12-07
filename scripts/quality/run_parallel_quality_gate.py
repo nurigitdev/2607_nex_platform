@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -12,7 +13,12 @@ import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Mapping
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import (
+    Future,
+    ThreadPoolExecutor,
+    TimeoutError as FutureTimeoutError,
+    as_completed,
+)
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +53,9 @@ FULL_POST_OWNER_PARALLEL_LANES = (
 FULL_POST_OWNER_SERIAL_LANES = (
     REPOSITORY_PROTECTED_LANE,
 )
+POST_OWNER_WARMUP_ENV = "NEX_QUALITY_GATE_POST_OWNER_WARMUP_SECONDS"
+DEFAULT_POST_OWNER_WARMUP_SECONDS = 180.0
+MAX_POST_OWNER_WARMUP_SECONDS = 600.0
 FULL_OWNER_DURATION_HINT_SECONDS: Mapping[str, float] = {
     "nex-ae-api": 899.986,
     "nex-cx": 472.020,
@@ -753,6 +762,7 @@ def execute_post_owner_parallel_lanes(
     max_parallel: int,
     python_bin: str = "./.venv/bin/python",
     environ: Mapping[str, str] | None = None,
+    warmup_seconds: float | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, object]:
@@ -764,6 +774,11 @@ def execute_post_owner_parallel_lanes(
             "post-owner parallel lanes must be serial-integration and "
             "repository-concurrent"
         )
+    base_env = dict(os.environ if environ is None else environ)
+    admitted_warmup_seconds = _resolve_post_owner_warmup_seconds(
+        environ=base_env,
+        explicit=warmup_seconds,
+    )
     plans = [
         build_test_lane_plan(
             root=root,
@@ -781,7 +796,6 @@ def execute_post_owner_parallel_lanes(
 
     run_root = root / "reports" / "quality" / "parallel" / run_id
     started = clock()
-    base_env = dict(os.environ if environ is None else environ)
     start_events = {plan.lane: threading.Event() for plan in plans}
     results: dict[str, dict[str, object]] = {}
     actual_start_order: list[str] = []
@@ -808,21 +822,56 @@ def execute_post_owner_parallel_lanes(
             with lock:
                 active_workers -= 1
 
+    repository_start_reason = "NOT_PRESENT"
+    warmup_elapsed_seconds = 0.0
+    overlap_admitted = False
     with ThreadPoolExecutor(max_workers=2) as executor:
         futures: dict[Future[dict[str, object]], str] = {}
-        for plan in plans:
-            futures[executor.submit(execute, plan)] = plan.lane
-            if not start_events[plan.lane].wait(timeout=10):  # pragma: no cover
+        if plans:
+            integration_plan = plans[0]
+            integration_future = executor.submit(execute, integration_plan)
+            futures[integration_future] = integration_plan.lane
+            if not start_events[integration_plan.lane].wait(timeout=10):  # pragma: no cover
                 raise RuntimeError(
-                    f"{plan.lane} did not start within 10 seconds"
+                    f"{integration_plan.lane} did not start within 10 seconds"
                 )
+            warmup_started = clock()
+            try:
+                integration_result = integration_future.result(
+                    timeout=admitted_warmup_seconds
+                )
+            except FutureTimeoutError:
+                warmup_elapsed_seconds = max(0.0, clock() - warmup_started)
+                if len(plans) > 1:
+                    repository_start_reason = "WARMUP_ELAPSED"
+                    overlap_admitted = True
+                else:
+                    repository_start_reason = "NOT_PRESENT"
+            else:
+                results[integration_plan.lane] = integration_result
+                futures.pop(integration_future)
+                warmup_elapsed_seconds = max(0.0, clock() - warmup_started)
+                repository_start_reason = (
+                    "INTEGRATION_COMPLETED"
+                    if integration_result["status"] == "PASS"
+                    else "INTEGRATION_FAILED"
+                )
+
+            if len(plans) > 1 and repository_start_reason != "INTEGRATION_FAILED":
+                repository_plan = plans[1]
+                repository_future = executor.submit(execute, repository_plan)
+                futures[repository_future] = repository_plan.lane
+                if not start_events[repository_plan.lane].wait(timeout=10):  # pragma: no cover
+                    raise RuntimeError(
+                        f"{repository_plan.lane} did not start within 10 seconds"
+                    )
         for future in as_completed(futures):
             lane = futures[future]
             results[lane] = future.result()
 
-    ordered_results = [results[plan.lane] for plan in plans]
+    ordered_results = [results[plan.lane] for plan in plans if plan.lane in results]
     evidence: dict[str, object] = {
-        "schema_version": "nex.parallel_quality_post_owner_dual_lane.v1",
+        "schema_version": "nex.parallel_quality_post_owner_dual_lane.v2",
         "status": (
             "PASS" if all(item["status"] == "PASS" for item in ordered_results) else "FAIL"
         ),
@@ -834,11 +883,40 @@ def execute_post_owner_parallel_lanes(
         "lane_start_order": actual_start_order,
         "max_parallel": 2,
         "maximum_active_workers": maximum_active_workers,
+        "warmup_seconds": admitted_warmup_seconds,
+        "warmup_elapsed_seconds": round(warmup_elapsed_seconds, 3),
+        "repository_start_reason": repository_start_reason,
+        "overlap_admitted": overlap_admitted,
         "duration_seconds": round(max(0.0, clock() - started), 3),
         "lanes": ordered_results,
     }
     write_inventory(run_root / "post-owner-parallel.json", evidence)
     return evidence
+
+
+def _resolve_post_owner_warmup_seconds(
+    *,
+    environ: Mapping[str, str],
+    explicit: float | None,
+) -> float:
+    raw: object = (
+        explicit
+        if explicit is not None
+        else environ.get(
+            POST_OWNER_WARMUP_ENV,
+            str(DEFAULT_POST_OWNER_WARMUP_SECONDS),
+        )
+    )
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("post-owner warm-up must be a number") from exc
+    if not math.isfinite(value) or not 0.0 <= value <= MAX_POST_OWNER_WARMUP_SECONDS:
+        raise ValueError(
+            "post-owner warm-up must be between 0 and "
+            f"{MAX_POST_OWNER_WARMUP_SECONDS:g} seconds"
+        )
+    return value
 
 
 def execute_parallel_checkpoint_gate(

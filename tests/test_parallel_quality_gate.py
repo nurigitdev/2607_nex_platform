@@ -872,7 +872,11 @@ def test_parallel_full_test_phase_publishes_canonical_reports(
     parallel = evidence["post_owner_parallel_lanes"]
     if post_owner_parallel_count:
         assert len(parallel["lanes"]) == post_owner_parallel_count
-        assert parallel["maximum_active_workers"] == 2
+        assert parallel["maximum_active_workers"] <= 2
+        assert parallel["repository_start_reason"] in {
+            "INTEGRATION_COMPLETED",
+            "WARMUP_ELAPSED",
+        }
     else:
         assert parallel is None
     assert [item["lane"] for item in evidence["serial_lanes"]] == result_lanes
@@ -960,6 +964,7 @@ def test_post_owner_parallel_scheduler_overlaps_integration_and_repository(
         max_parallel=2,
         python_bin="python-test",
         environ={"SAFE": "1"},
+        warmup_seconds=0.01,
         runner=runner,
     )
 
@@ -970,6 +975,9 @@ def test_post_owner_parallel_scheduler_overlaps_integration_and_repository(
     ]
     assert evidence["lane_start_order"] == evidence["planned_lane_order"]
     assert evidence["maximum_active_workers"] == 2
+    assert evidence["repository_start_reason"] == "WARMUP_ELAPSED"
+    assert evidence["overlap_admitted"] is True
+    assert evidence["warmup_seconds"] == 0.01
     assert (
         root
         / "reports/quality/parallel/post-owner-parallel/post-owner-parallel.json"
@@ -981,6 +989,109 @@ def test_post_owner_parallel_scheduler_overlaps_integration_and_repository(
             inventory=inventory,
             run_id="post-owner-parallel-invalid",
             max_parallel=3,
+        )
+
+
+def test_post_owner_warmup_avoids_overlap_when_integration_finishes(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="d" * 40,
+    )
+
+    evidence = gate.execute_post_owner_parallel_lanes(
+        root=root,
+        inventory=inventory,
+        run_id="post-owner-warmup-complete",
+        max_parallel=2,
+        python_bin="python-test",
+        environ={"SAFE": "1"},
+        warmup_seconds=0.5,
+        runner=lambda command, **_kwargs: subprocess.CompletedProcess(command, 0),
+    )
+
+    assert evidence["status"] == "PASS"
+    assert evidence["repository_start_reason"] == "INTEGRATION_COMPLETED"
+    assert evidence["overlap_admitted"] is False
+    assert evidence["maximum_active_workers"] == 1
+
+
+def test_post_owner_warmup_stops_after_fast_integration_failure(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="b" * 40,
+    )
+    commands: list[tuple[str, ...]] = []
+
+    def runner(command, **_kwargs):
+        commands.append(tuple(command))
+        return subprocess.CompletedProcess(command, 1)
+
+    evidence = gate.execute_post_owner_parallel_lanes(
+        root=root,
+        inventory=inventory,
+        run_id="post-owner-warmup-failure",
+        max_parallel=2,
+        warmup_seconds=0.5,
+        runner=runner,
+    )
+
+    assert evidence["status"] == "FAIL"
+    assert evidence["repository_start_reason"] == "INTEGRATION_FAILED"
+    assert evidence["overlap_admitted"] is False
+    assert evidence["maximum_active_workers"] == 1
+    assert [item["lane"] for item in evidence["lanes"]] == [
+        gate.SERIAL_INTEGRATION_LANE
+    ]
+    assert len(commands) == 1
+
+
+@pytest.mark.parametrize("value", (-0.1, 600.1, float("inf"), float("nan")))
+def test_post_owner_warmup_rejects_out_of_range_values(
+    tmp_path: Path,
+    value: float,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="c" * 40,
+    )
+
+    with pytest.raises(ValueError, match="between 0 and 600"):
+        gate.execute_post_owner_parallel_lanes(
+            root=root,
+            inventory=inventory,
+            run_id="post-owner-warmup-invalid",
+            max_parallel=2,
+            warmup_seconds=value,
+        )
+
+
+def test_post_owner_warmup_rejects_non_numeric_environment_value(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    inventory = gate.build_test_ownership_inventory(
+        root=root,
+        tier="full",
+        revision="a" * 40,
+    )
+
+    with pytest.raises(ValueError, match="must be a number"):
+        gate.execute_post_owner_parallel_lanes(
+            root=root,
+            inventory=inventory,
+            run_id="post-owner-warmup-invalid-environment",
+            max_parallel=2,
+            environ={gate.POST_OWNER_WARMUP_ENV: "later"},
         )
 
 
