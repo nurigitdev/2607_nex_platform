@@ -1,0 +1,277 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/deployment/run_mybee_w80_ca00q1_product_provisioning.py"
+SPEC = importlib.util.spec_from_file_location("w80_ca00q1_product_provisioning", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+runner = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(runner)
+
+
+def test_source_admission_freezes_product_provisioning_boundary() -> None:
+    result = runner.run_product_provisioning({}, execute=False)
+
+    assert result["status"] == "SOURCE_ADMITTED"
+    assert result["slice"] == "W80-CA00Q.1"
+    assert result["actual_test_postgres_required"] is True
+    assert result["actual_compose_required"] is True
+    assert result["actual_playwright_required"] is True
+    assert result["remote_provider_required"] is False
+    assert result["direct_business_database_writes_admissible"] is False
+    assert result["profile_driven"] is True
+    assert result["product_scenario_residue"] == []
+
+
+def test_source_admission_rejects_missing_runner_and_package_command(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "apps/nex-ae-web/scripts").mkdir(parents=True)
+    (tmp_path / "scripts/deployment").mkdir(parents=True)
+    (tmp_path / "contracts/schemas/common").mkdir(parents=True)
+
+    with pytest.raises(runner.ProductProvisioningJourneyError) as missing:
+        runner._source_admission(tmp_path)
+    assert "source artifacts are missing" in str(missing.value)
+
+    for relative in (
+        "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs",
+        "scripts/deployment/mybee_product_live_journey.py",
+        "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n", encoding="utf-8")
+    (tmp_path / "apps/nex-ae-web/package.json").write_text(
+        json.dumps({"scripts": {}}), encoding="utf-8"
+    )
+
+    with pytest.raises(runner.ProductProvisioningJourneyError) as command:
+        runner._source_admission(tmp_path)
+    assert "Playwright command is not registered" in str(command.value)
+
+
+def test_actor_lookup_and_provision_receipt_are_fail_closed_and_redacted() -> None:
+    profile = {"actors": [{"alias": "requester", "employee_id": "EMP-1"}]}
+
+    assert runner._actor(profile, "requester")["employee_id"] == "EMP-1"
+    with pytest.raises(runner.ProductProvisioningJourneyError):
+        runner._actor(profile, "missing")
+
+    receipt = runner._redacted_provision_receipt(
+        {
+            "status": "PASS",
+            "authority": {"requester": ["scope"]},
+            "users": [{"subject_id": "EMP-1"}],
+            "organization_count": 2,
+        }
+    )
+    assert receipt == {"status": "PASS", "organization_count": 2}
+
+
+def test_credential_activation_accepts_trace_drift_and_exact_semantic_replay(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    common = {
+        "response_schema_version": "oa_tenant_user_administration.v1",
+        "operation": "INITIAL_CREDENTIAL_ACTIVATE",
+        "command_id": "ca00q1:profile:credential:requester",
+        "tenant_id": "VO00",
+        "subject_id": "EMP-1",
+        "employee_id": "EMP-1",
+        "credential_id": "credential-1",
+        "credential_status": "ACTIVE",
+        "bootstrap_ref_hash": "sha256:" + "a" * 64,
+        "secret_included": False,
+    }
+    responses = iter(
+        (
+            (200, {**common, "replay": False, "request_id": "request-1"}),
+            (200, {**common, "replay": True, "request_id": "request-2"}),
+        )
+    )
+    monkeypatch.setattr(
+        runner.installed, "_https_json", lambda *_a, **_k: next(responses)
+    )
+
+    result = runner._activate_credential(
+        runtime_dir=tmp_path,
+        token="signed-token",
+        tenant_id="VO00",
+        actor_subject_id="ADMIN-1",
+        subject_id="EMP-1",
+        employee_id="EMP-1",
+        profile_id="profile",
+        actor_alias="requester",
+        password="protected-password",
+    )
+
+    assert result["credential_status"] == "ACTIVE"
+    assert result["replay"] is True
+    assert "signed-token" not in json.dumps(result)
+    assert "protected-password" not in json.dumps(result)
+
+
+@pytest.mark.parametrize(
+    ("first_replay", "second_replay", "drift"),
+    ((True, True, False), (False, False, False), (False, True, True)),
+)
+def test_credential_activation_rejects_invalid_replay(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    first_replay: bool,
+    second_replay: bool,
+    drift: bool,
+) -> None:
+    first = {
+        "response_schema_version": "oa.v1",
+        "operation": "INITIAL_CREDENTIAL_ACTIVATE",
+        "command_id": "command",
+        "tenant_id": "VO00",
+        "subject_id": "EMP-1",
+        "employee_id": "EMP-1",
+        "credential_id": "credential-1",
+        "credential_status": "ACTIVE",
+        "bootstrap_ref_hash": "sha256:" + "a" * 64,
+        "replay": first_replay,
+        "secret_included": False,
+    }
+    second = {
+        **first,
+        "credential_id": "credential-2" if drift else "credential-1",
+        "replay": second_replay,
+    }
+    responses = iter(((200, first), (200, second)))
+    monkeypatch.setattr(
+        runner.installed, "_https_json", lambda *_a, **_k: next(responses)
+    )
+
+    with pytest.raises(runner.ProductProvisioningJourneyError) as caught:
+        runner._activate_credential(
+            runtime_dir=tmp_path,
+            token="token",
+            tenant_id="VO00",
+            actor_subject_id="ADMIN-1",
+            subject_id="EMP-1",
+            employee_id="EMP-1",
+            profile_id="profile",
+            actor_alias="requester",
+            password="password-value",
+        )
+    assert "replay" in str(caught.value)
+
+
+def test_browser_runner_rejects_invalid_and_failed_receipts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        runner.subprocess,
+        "run",
+        lambda *_a, **_k: SimpleNamespace(
+            stdout="not-json\n", stderr="browser failed", returncode=1
+        ),
+    )
+    with pytest.raises(runner.ProductProvisioningJourneyError) as invalid:
+        runner._run_browser({}, phase="platform")
+    assert "output is invalid" in str(invalid.value)
+
+    monkeypatch.setattr(
+        runner.subprocess,
+        "run",
+        lambda *_a, **_k: SimpleNamespace(
+            stdout=json.dumps({"status": "FAIL"}) + "\n",
+            stderr="",
+            returncode=1,
+        ),
+    )
+    with pytest.raises(runner.ProductProvisioningJourneyError) as failed:
+        runner._run_browser({}, phase="platform")
+    assert "Playwright failed" in str(failed.value)
+
+
+def test_browser_receipt_requires_matching_phase() -> None:
+    runner._require_pass({"status": "PASS", "phase": "verify"}, "verify")
+
+    with pytest.raises(runner.ProductProvisioningJourneyError):
+        runner._require_pass({"status": "PASS", "phase": "platform"}, "verify")
+
+
+def test_database_evidence_requires_complete_authoritative_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    values = {
+        "oa_subjects": 3,
+        "oa_tenant_memberships": 3,
+        "oa_local_credentials": 3,
+        "oa_auth_events": 3,
+        "oa_pii": 0,
+        "eos_tenant_business_foundation": 1,
+        "eos_legal_entity": 1,
+        "eos_org_unit": 2,
+        "eos_org_membership": 3,
+        "eos_position": 2,
+        "eos_position_assignment": 2,
+        "eos_employee_profile": 3,
+    }
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def scalar(self, statement, _params):
+            sql = str(statement)
+            if "metadata::text" in sql:
+                return values["oa_pii"]
+            for table, value in values.items():
+                if table in sql:
+                    return value
+            raise AssertionError(sql)
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+        def dispose(self):
+            return None
+
+    monkeypatch.setattr(runner, "create_engine", lambda *_a, **_k: Engine())
+
+    result = runner._database_evidence(
+        {"nex-oa": "postgresql://oa", "nex-eos": "postgresql://eos"},
+        tenant_id="VO00",
+        expected_actor_count=3,
+        expected_org_count=2,
+    )
+
+    assert all(result["checks"].values())
+    assert result["evidence_hash"].startswith("sha256:")
+    assert result["secret_included"] is False
+    assert result["contact_values_included"] is False
+
+
+def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() -> None:
+    source = (
+        ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert "NEX_MYBEE_LIVE_PROFILE_FILE" in source
+    assert "NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE" in source
+    assert "business-foundations" in source
+    assert "employee-directory" in source
+    for forbidden in (
+        "누리보이스",
+        "조송만",
+        "42030017",
+        "TEST_MYBEE_001",
+        "VO00",
+    ):
+        assert forbidden not in source
