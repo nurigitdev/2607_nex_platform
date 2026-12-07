@@ -2,7 +2,7 @@
 
 ## Status
 
-IMPLEMENTED / EXACT-HEAD ADMISSION PENDING
+COMPLETE / ADMITTED
 
 ## Decision
 
@@ -61,3 +61,42 @@ As-Built closure.
 
 Python compilation and the parallel/tiered quality-gate contract suites passed
 with the `300.0` default assertion included.
+
+## Exact-Head Admission Result
+
+Both profiles ran on immutable revision
+`3726cdce33f84ceb75fabe617f2b506c207c36bf` with inventory digest
+`sha256:135b1305b573f0ec0a00bf670ef044224966c55cb24c46bb8f498378de8aa92b`.
+
+| Evidence | `ca00i6` baseline | `ca00i7` candidate |
+| --- | ---: | ---: |
+| Full-test wall time | `3811.425s` | `3200.886s` |
+| Owner phase | `2164.819s` | `2005.896s` |
+| Integration | `850.190s` | `1043.173s` |
+| Repository concurrent | `639.230s` | `763.626s` |
+| Post-owner critical path | serial `1489.420s` | overlapped `1063.629s` |
+| Repository protected | `109.612s` | `90.047s` |
+| JUnit tests / skipped | `25340 / 210` | `25340 / 210` |
+| JUnit failures / errors | `0 / 0` | `0 / 0` |
+| Statement coverage | `96.005230%` | `96.005230%` |
+| Branch coverage | `94.723284%` | `94.723284%` |
+
+The candidate reduced wall time by `610.539s`, or `16.0187%`, and therefore
+passed the required `10%` admission threshold. The owner phase contributed
+`158.923s` of run-to-run improvement. Independently, the post-owner critical
+path fell by `425.791s` even though each concurrent lane ran longer, proving
+that the bounded overlap supplied the structural reduction.
+
+The candidate evidence records:
+
+```text
+warmup_seconds=300.0
+warmup_elapsed_seconds=300.0
+repository_start_reason=WARMUP_ELAPSED
+overlap_admitted=true
+maximum_active_workers=2
+```
+
+No test selection, database identity, threshold, product runtime, or protected
+ordering changed. `ca00i6` remains the canonical wrapper and immediate rollback
+until W80-CA00I.7.6 performs the explicit promotion and final As-Built closure.

@@ -378,9 +378,19 @@ is documented in
   wall-time improvement;
 - stop further timing tuning and retain `ca00i6` if the final candidate fails.
 
-**As-Built:** IMPLEMENTED / ADMISSION PENDING. The candidate default is now
-`300s`; no product code, DB migration, test selection, threshold, or protected
-ordering changed. Focused evidence is documented in
+**As-Built:** COMPLETE / ADMITTED. On exact revision `3726cdce`, both profiles
+used inventory digest
+`sha256:135b1305b573f0ec0a00bf670ef044224966c55cb24c46bb8f498378de8aa92b`
+and produced identical JUnit and coverage results: `25,340` tests, `210` skips,
+zero failures/errors, `96.005230%` statement coverage, and `94.723284%` branch
+coverage. The `.6` baseline completed in `3,811.425s`; the frozen `300s`
+candidate completed in `3,200.886s`, a `16.0187%` improvement that exceeds the
+required `10%`. The candidate recorded exactly `300.0s` elapsed warm-up,
+`WARMUP_ELAPSED` repository admission, overlap enabled, and two maximum active
+workers. The post-owner critical path fell from serial `1,489.420s` to
+overlapped `1,063.629s`. No product code, DB migration, test selection,
+threshold, or protected ordering changed. Focused and exact-head evidence is
+documented in
 [`mybee_phase1_w80_ca00i7_5d_300_second_default_exact_head_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5d_300_second_default_exact_head_admission.md).
 
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
@@ -392,8 +402,10 @@ ordering changed. Focused evidence is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED pending `.7.5D` exact-head admission. The exploratory
-`.7.5C` result is not itself a promotion receipt.
+**Entry status:** READY. `.7.5D` supplied the exact-head admission receipt on
+revision `3726cdce`. The canonical wrapper remains `.6` until this Slice
+performs the explicit promotion, unchanged protected/release tail, and final
+As-Built closure.
 
 ## 7. Acceptance Matrix
 
