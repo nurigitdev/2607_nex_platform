@@ -10,7 +10,7 @@ BRANCH_COVERAGE_MIN="${BRANCH_COVERAGE_MIN:-94}"
 REPORT_DIR="${REPORT_DIR:-reports/coverage}"
 EXECUTION_MODE="${NEX_QUALITY_GATE_EXECUTION:-parallel}"
 PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"
-FULL_PROFILE="${NEX_QUALITY_GATE_FULL_PROFILE:-ca00i6}"
+FULL_PROFILE="${NEX_QUALITY_GATE_FULL_PROFILE:-ca00i7}"
 
 export PYTHONPATH="services/_shared:services/nex-oa:services/nex-ag:services/nex-ae-api:services/nex-cx:services/nex-mo:services/nex-wc:services/nex-eos:services/nex-wa:providers/nex-compatible-provider:scripts/db:scripts/dev:scripts/smoke:scripts/quality${PYTHONPATH:+:$PYTHONPATH}"
 

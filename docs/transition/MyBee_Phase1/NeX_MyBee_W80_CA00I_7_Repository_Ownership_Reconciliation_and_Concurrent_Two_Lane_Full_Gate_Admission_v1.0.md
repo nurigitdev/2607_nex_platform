@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5C COMPLETE / W80-CA00I.7.5D IMPLEMENTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5D COMPLETE / W80-CA00I.7.6 IMPLEMENTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -406,6 +406,11 @@ documented in
 revision `3726cdce`. The canonical wrapper remains `.6` until this Slice
 performs the explicit promotion, unchanged protected/release tail, and final
 As-Built closure.
+
+**Implementation status:** EXACT-HEAD FULL GATE PENDING. The canonical shell,
+Python API, and CLI defaults now select `.7`; `.6` and monolithic serial remain
+explicit rollback profiles. Focused and final evidence is documented in
+[`mybee_phase1_w80_ca00i7_6_exact_head_full_gate_as_built_closure.md`](../../slices/mybee_phase1_w80_ca00i7_6_exact_head_full_gate_as_built_closure.md).
 
 ## 7. Acceptance Matrix
 

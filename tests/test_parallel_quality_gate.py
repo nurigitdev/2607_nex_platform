@@ -1267,7 +1267,7 @@ def test_main_parallel_full_test_phase_summary(
     assert observed["run_id"] == "full-cli"
     assert observed["report_dir"] == root / "reports/custom"
     assert observed["revision"] == "8" * 40
-    assert observed["full_profile"] == "ca00i6"
+    assert observed["full_profile"] == "ca00i7"
     assert "parallel_full_test_phase=pass tests=7 duration=3.5s" in (
         capsys.readouterr().out
     )

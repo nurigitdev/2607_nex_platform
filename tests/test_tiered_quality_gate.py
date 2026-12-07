@@ -569,7 +569,7 @@ def test_full_gate_admits_two_lane_parallel_with_serial_fallback() -> None:
     assert "run_tiered_quality_gate.py" not in full_gate
     assert 'EXECUTION_MODE="${NEX_QUALITY_GATE_EXECUTION:-parallel}"' in full_gate
     assert 'PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"' in full_gate
-    assert 'FULL_PROFILE="${NEX_QUALITY_GATE_FULL_PROFILE:-ca00i6}"' in full_gate
+    assert 'FULL_PROFILE="${NEX_QUALITY_GATE_FULL_PROFILE:-ca00i7}"' in full_gate
     assert '--full-profile "$FULL_PROFILE"' in full_gate
     assert "scripts/quality/run_parallel_quality_gate.py" in full_gate
     assert "full-test-phase" in full_gate

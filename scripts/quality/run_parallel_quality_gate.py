@@ -1187,7 +1187,7 @@ def execute_parallel_full_test_phase(
     run_id: str,
     report_dir: Path,
     max_parallel: int = 4,
-    full_profile: str = "ca00i6",
+    full_profile: str = "ca00i7",
     python_bin: str = "./.venv/bin/python",
     revision: str | None = None,
     environ: Mapping[str, str] | None = None,
@@ -1756,7 +1756,7 @@ def _parser() -> argparse.ArgumentParser:
     full_test.add_argument("--run-id")
     full_test.add_argument("--max-parallel", type=int, default=4)
     full_test.add_argument(
-        "--full-profile", choices=tuple(sorted(FULL_PROFILES)), default="ca00i6"
+        "--full-profile", choices=tuple(sorted(FULL_PROFILES)), default="ca00i7"
     )
     full_test.add_argument("--report-dir", default="reports/coverage")
     full_test.add_argument("--summary", action="store_true")
