@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.4 COMPLETE
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5 COMPLETE / CANDIDATE NOT ADMITTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -282,6 +282,20 @@ evidence is documented in
   least `10%`; the target is `15%` or more for the pytest/coverage phase;
 - preserve `.6` and monolithic serial modes as immediate rollback profiles.
 
+**As-Built:** COMPLETE / NOT ADMITTED. On revision `5a85c0c9`, both profiles
+executed the same `1,931`-file inventory
+`sha256:313d6ec65a8b7088782fdbc8e2cfc20015c22729aa184602b6a128d5a86521e2`
+and produced identical JUnit and coverage results: `25,331` tests, `210`
+skips, zero failures/errors, `96.0052%` statement coverage, and `94.7284%`
+branch coverage. The `.6` profile completed in `3,116.447s`; the `.7`
+candidate completed in `3,075.196s`, an improvement of only `1.32%` against
+the required `10%`. The mixed phase increased from `1,736.598s` to
+`2,180.273s` because repository work occupied one of the two workers before
+the long owner lanes. The candidate remains opt-in, the canonical default
+remains `.6`, and `.7.6` is blocked pending an explicit scheduling-boundary
+decision. Evidence is documented in
+[`mybee_phase1_w80_ca00i7_5_same_revision_parity_performance_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5_same_revision_parity_performance_admission.md).
+
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
 
 - run the canonical wrapper with no partial pytest selector;
@@ -290,6 +304,10 @@ evidence is documented in
   rollback evidence;
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
+
+**Entry status:** BLOCKED BY `.7.5` PERFORMANCE ADMISSION. Do not promote the
+candidate or execute the canonical closure until the two-process scheduling
+boundary is amended or the candidate meets the existing threshold.
 
 ## 7. Acceptance Matrix
 
