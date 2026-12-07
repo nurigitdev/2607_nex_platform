@@ -52,6 +52,7 @@ MyBee office-work AX Service Phase-1 program.
 45. `NeX_MyBee_W80_CA00N_Organizational_Approval_Ladder_and_Canonical_Voucher_Review_Presentation_Boundary_v1.0.md`
 46. `NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`
 47. `NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`
+48. `NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -319,6 +320,18 @@ requester. It reuses the existing EOS application, WC decision, OA identity,
 organization, and private-storage boundaries rather than creating a second
 workflow. The canonical document is
 [`NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`](NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md).
+
+W80-CA00Q promotes the installed MyBee acceptance from isolated smoke outcomes
+to one stateful, restart-safe product journey. It replaces claimed business
+seed evidence with protected provisioning; admits immutable Project and
+BusinessProposal rejection/revision/re-entry; executes independent dinner and
+taxi voucher correction and Journal posting; and reconciles both costs into
+Project P&L. Terminal approval cases remain immutable even when their owning
+business aggregate receives a new DRAFT revision. OA remains the identity and
+authorization SoR, while EOS owns the private Employee Directory business
+profile; actual identities, contacts, and credentials are restricted runtime
+inputs and never repository fixtures. The canonical document is
+[`NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md`](NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the

@@ -1,0 +1,500 @@
+# NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
+
+**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION NOT STARTED
+
+**Predecessors:** W80-CA00P.6, W80-CA00I.7.6
+
+**Boundary:** protected Tenant and company provisioning -> organization and
+employee authority -> Project rejection/revision/resubmission/approval ->
+business-proposal rejection/revision and two-/three-stage approval -> two
+independent spend/evidence/VoucherCandidate correction and Journal posting
+journeys -> Project P&L reconciliation -> restart, replay, cross-Tenant, and
+zero-residue closure
+
+## 1. Purpose
+
+The current installed Tenant-to-Journal acceptance proves many individual
+product boundaries, but it does not yet prove one realistic, restart-safe
+business lifecycle. Some prerequisite state is still established by test
+harness helpers, the Project rejection path uses a separate application instead
+of correcting the rejected request, and the protected matrix runs isolated
+approval outcomes rather than a continuous company workflow.
+
+W80-CA00Q promotes the live journey from a large smoke script to a staged
+product acceptance system. Each stage uses authenticated product APIs or UI to
+change state, records a typed checkpoint receipt, and can resume after process
+or host restart without replaying completed business mutations.
+
+The amendment does not add scenario-specific behavior to product code. It
+closes missing product contracts first and then composes them through a
+manifest-driven journey.
+
+## 2. Source-Backed Entry Findings
+
+| Capability | Current state | W80-CA00Q decision |
+| --- | --- | --- |
+| OA Tenant and first Tenant Admin | Product capability exists | Reuse and verify effective authority |
+| Legal Entity, D12 work codes, COA adoption, numbering, and approval defaults | Current journey uses direct baseline seed helpers | Replace with protected idempotent product provisioning |
+| Organization hierarchy and leadership | Product API/UI exists | Reuse with the TEST_MYBEE_001 hierarchy |
+| Employee subject, membership, Role, Group, and credential state | OA capability exists | Reuse; OA remains authorization SoR |
+| Employee phone and email | OA explicitly rejects this private profile data | EOS Employee Directory becomes business-profile SoR |
+| Project rejection and correction | Rejection is terminal; revision accepts DRAFT only | Admit rejected-application re-entry through a new revision |
+| BusinessProposal rejection and correction | EOS revision accepts DRAFT or REJECTED; Web permits DRAFT only | Promote existing backend behavior to the installed product contract |
+| Two-/three-stage business approval | Existing protected matrix proves routes independently | Reuse in one continuous journey |
+| Accounting rejection and correction | Existing latest-revision resume path exists | Reuse for both dinner and taxi vouchers |
+| Immutable Journal posting | Existing governed WRITE and EOS posting exist | Reuse with exact evidence and approval lineage |
+| Project P&L | Product projection APIs exist | Reconcile the two newly posted costs and source lineage |
+
+## 3. Canonical Decisions
+
+### 3.1 A staged journey, not one opaque script
+
+The canonical journey consists of `TEST_MYBEE_001` through
+`TEST_MYBEE_008`. All tests share one admitted run identity and one isolated
+Tenant while retaining independent stage checkpoints.
+
+Each stage has these states:
+
+```text
+NOT_STARTED -> RUNNING -> PASSED
+                       -> FAILED_RETRYABLE
+                       -> FAILED_TERMINAL
+```
+
+- `PASSED` is immutable for the same stage semantic hash.
+- retry resumes the first incomplete action from authoritative service state;
+- exact replay returns the prior business identities and one checkpoint;
+- a changed scenario manifest creates a new run and cannot mutate prior
+  evidence;
+- completed business rows are never deleted merely to make a rerun pass;
+- cleanup removes only run-owned test state after final evidence admission.
+
+The runner may orchestrate API and browser actions, but it is not a business
+authority and must not manufacture approval, evidence, Project, Journal, or
+P&L outcomes.
+
+### 3.2 Tenant and company provisioning
+
+`VO00` is the canonical TEST_MYBEE_001 Tenant code. It may be used only in
+run-isolated `nex_*_test` schemas or an explicitly admitted dedicated demo
+environment. Shared development or production data must not be reset to make
+this fixed identity available.
+
+Platform Admin starts one protected Tenant-provisioning workflow. Service
+ownership remains separated:
+
+- OA owns Tenant identity, first Tenant Admin, subjects, membership, Role,
+  Group, effective authorization, credentials, and session invalidation;
+- EOS owns the NuRiVoice Legal Entity and company business master;
+- EOS owns the reserved default NVT Project, numbering profile, required five
+  D12 WorkCodeSets, approved COA adoption, posting/FX/period prerequisites, and
+  default approval-policy bindings;
+- AE exposes the Platform Admin facade and a bounded provisioning-status
+  projection; it does not duplicate OA or EOS state.
+
+Provisioning is idempotent and restart-safe. A Tenant is not reported as
+`BUSINESS_READY` until every mandatory OA and EOS receipt is present and
+semantically matches the requested profile. Partial failure remains visible and
+resumable; it is not hidden by direct database seeding.
+
+### 3.3 Organization and employee ownership
+
+TEST_MYBEE_001 creates this hierarchy through product commands:
+
+```text
+NuRiVoice Legal Entity / company root
+  Technology Research Institute
+    Telecom Service Group
+  Manufacturing Group
+  Management Administration Team
+  Quality Management Team
+```
+
+The protected runtime profile provides the localized display labels. Stable
+organization codes, subject IDs, employee numbers, and position identities are
+used for persistence and authority.
+
+Seven employee profiles cover these business roles:
+
+1. CEO;
+2. research group lead;
+3. accounting team lead and accounting approver;
+4. research team lead;
+5. research employee and ordinary requester;
+6. telecom team lead;
+7. telecom employee.
+
+OA stores only identity, account status, memberships, groups, roles, and
+authorization metadata. EOS owns the Tenant-scoped Employee Directory business
+profile, including display name, organization assignment, position, bounded
+work responsibility, email, and phone. Contact data must not be copied into OA
+metadata, JWT claims, progress events, debug logs, screenshots, or ordinary
+test reports.
+
+Implementation must first audit whether an existing EOS structure can safely
+represent the Employee Directory. If it cannot, a minimal EOS migration and
+privacy review is required before TEST_MYBEE_001 implementation. Reusing OA
+metadata as a shortcut is prohibited.
+
+### 3.4 Protected identity and secret profile
+
+The repository contains only the versioned profile schema and synthetic
+examples. The actual TEST_MYBEE_001 identities, localized names, employee
+numbers, contact values, and initial credential are supplied through a
+restricted runtime profile referenced by `NEX_MYBEE_LIVE_PROFILE_FILE`.
+
+- the file must be owner-readable only and must not be copied into reports;
+- the common initial password is supplied through an independent secret
+  reference such as `NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE` or OpenBao;
+- command lines, process listings, structured logs, screenshots, checkpoint
+  payloads, and Git history must not contain the password;
+- reports record only the admitted profile digest, subject aliases, masked
+  contact projections where required, and authorization outcomes;
+- password rotation or forced first-login change is a separate product policy
+  and is not bypassed by this journey.
+
+### 3.5 Project rejection and re-entry
+
+This amendment supersedes only the terminal-rejection usability rule in
+W80-CA00O and W80-CA00P. The rejected committee approval case and all decisions
+remain terminal and immutable. The Project application aggregate may re-enter
+review through a new revision:
+
+```text
+DRAFT(r1) -> SUBMITTED(r1) -> REJECTED(r1)
+          -> DRAFT(r2) -> SUBMITTED(r2) -> APPROVED(r2)
+```
+
+- request code and application identity remain stable;
+- rejection timestamp, reason, approval-case identity, and rejected revision
+  remain immutable;
+- only the original applicant may create the next DRAFT revision;
+- the correction must change the application semantic hash;
+- prior approval bindings are historical and cannot authorize the new
+  revision;
+- resubmission creates a new approval case bound to the new revision hash;
+- registration Project Code is allocated only after final approval;
+- exact replay cannot allocate another Project or Project Code.
+
+Copy-to-new-application may remain as a user convenience, but it is not the
+canonical correction path for TEST_MYBEE_002.
+
+### 3.6 BusinessProposal rejection and re-entry
+
+The same separation applies to a business proposal:
+
+- the rejected BUSINESS_FORMAL case is terminal and immutable;
+- EOS appends a new proposal revision and returns the aggregate to DRAFT;
+- Web and AE facade expose owner correction only for the latest rejected
+  revision;
+- the new revision must pass policy preview and explicit submission again;
+- a new approval case and approval-line hash are required;
+- no approved envelope, SpendExecution, VoucherCandidate, or Journal may be
+  derived from the rejected revision.
+
+This promotes the existing EOS DRAFT-or-REJECTED revision capability; it does
+not create a second proposal aggregate or queue.
+
+### 3.7 Spend, evidence, voucher correction, and posting
+
+Each expense follows the existing product lineage:
+
+```text
+Approved BusinessProposal
+  -> ApprovedDocumentEnvelope
+  -> SpendExecution
+  -> admitted Evidence set
+  -> VoucherCandidate revision
+  -> accounting approval
+  -> governed NSL WRITE
+  -> immutable PostedJournal
+```
+
+TEST_MYBEE_005 and TEST_MYBEE_006 use different SpendExecution,
+VoucherCandidate, approval, and Journal identities. The first accounting
+submission includes admitted payment evidence but intentionally lacks the
+receipt required by the accounting review policy. Rejection is therefore a
+business decision, not a bypass of the `EVIDENCE_READY` creation boundary.
+
+Correction appends the receipt to a new immutable evidence-set hash, creates a
+new VoucherCandidate revision, and opens a new accounting approval case. The
+old evidence set, rejected Candidate revision, decision reason, and checkpoint
+remain immutable. Approval and posting use only the latest admitted revision.
+
+The requester and accounting approver must be different principals. Neither
+business nor accounting self-approval is allowed.
+
+### 3.8 Project P&L
+
+TEST_MYBEE_007 refreshes and reads Project P&L through product APIs after both
+Journals are POSTED. It proves:
+
+- each dinner and taxi cost is represented exactly once;
+- projection rows retain immutable source Journal and Journal-line lineage;
+- currency and accounting-period authority match the Project company;
+- a second refresh is an exact replay and does not duplicate cost;
+- unrelated Tenant, company, Project, payroll-private, and residual-allocation
+  data is absent from the requester projection;
+- aggregate totals reconcile to the admitted source lines.
+
+No direct projection-table mutation is allowed in the runner.
+
+## 4. Stateful Checkpoint Contract
+
+Every stage receipt includes only bounded, non-secret evidence:
+
+```text
+journey_run_id
+scenario_manifest_hash
+stage_id
+stage_semantic_hash
+tenant_id
+actor_aliases
+authoritative_resource_refs
+resource_versions
+authority_receipt_refs
+result_hashes
+started_at / completed_at
+evidence_manifest_ref
+terminal_status
+```
+
+The receipt never stores a password, token, raw contact profile, attachment
+bytes, raw private object reference, raw prompt, or unrestricted API payload.
+Restricted DEBUG evidence remains governed by W80-CA00 and is referenced by
+digest rather than copied into the checkpoint.
+
+Checkpoint truth never replaces service truth. At resume, the runner validates
+the receipt against current OA/EOS/WC/AE/WA state. A mismatch is reported as a
+typed reconciliation failure and fails closed.
+
+## 5. Canonical Scenarios
+
+### 5.1 TEST_MYBEE_001: Tenant and baseline product provisioning
+
+1. Platform Admin creates Tenant `VO00` and the NuRiVoice Legal Entity.
+2. The product provisions the first Tenant Admin and validates effective
+   Tenant-Admin authority.
+3. EOS provisions mandatory Tenant business master and reports
+   `BUSINESS_READY` only after exact admission.
+4. Tenant Admin creates the canonical organization hierarchy.
+5. Tenant Admin creates the seven employee subjects, Employee Directory
+   profiles, memberships, positions, Roles, Groups, and approval authority.
+6. Each user authenticates with the protected initial credential, and the
+   journey verifies role-appropriate menus and denied scopes.
+7. The stage verifies organization ancestry, leadership ladder, accounting
+   SoD, session authority, and no PII or secret residue.
+
+### 5.2 TEST_MYBEE_002: Project rejection, correction, and approval
+
+1. The requester creates one Project application with independent PM and
+   multiple initial members.
+2. The requester reviews attachments and explicitly submits revision 1.
+3. The active committee stage rejects with a mandatory reason.
+4. The requester observes the rejection receipt, corrects the same application
+   into revision 2, and explicitly resubmits.
+5. The required committee stages approve revision 2 in order.
+6. EOS allocates one Project Code and ACTIVE Project; OA entitlement and AE PA
+   synchronization reach ready state.
+7. The stage proves stable request code, distinct approval cases, immutable
+   rejected history, and no duplicate Project.
+
+### 5.3 TEST_MYBEE_003: Proposal rejection, correction, and two-stage approval
+
+1. The requester creates a Project-scoped proposal DRAFT.
+2. The requester reviews content, attachment manifest, amount, and the computed
+   two-stage route, then submits revision 1.
+3. An active approver rejects with a mandatory reason.
+4. The requester appends revision 2 and explicitly resubmits.
+5. Two distinct approvers approve in sequence.
+6. EOS creates exactly one ApprovedDocumentEnvelope for revision 2 and none for
+   revision 1.
+
+### 5.4 TEST_MYBEE_004: Independent three-stage business approval
+
+1. The requester creates a separate higher-authority proposal.
+2. Policy resolution produces an exact three-stage route from fresh
+   organization and amount authority.
+3. Three distinct active approvers decide in order; later stages remain
+   inactive until predecessor approval.
+4. The stage proves self-approval denial, stale-authority denial, replay, and
+   one approved envelope.
+
+### 5.5 TEST_MYBEE_005: Dinner expense voucher correction and posting
+
+1. The requester records dinner SpendExecution under an approved envelope.
+2. The product admits initial payment evidence and creates one VoucherCandidate
+   revision.
+3. The requester reviews and submits the voucher for accounting approval.
+4. The accounting approver rejects because the required receipt is absent or
+   insufficient and records a mandatory reason.
+5. The requester adds the receipt, appends the latest Candidate revision, and
+   resubmits.
+6. A distinct accounting approver approves; NSL WRITE posts exactly one
+   immutable Journal.
+
+### 5.6 TEST_MYBEE_006: Night taxi voucher correction and posting
+
+TEST_MYBEE_006 repeats the same product contract with a different expense,
+evidence set, Candidate, approval case, idempotency identity, and Journal. It
+must not reuse dinner-specific values or rely on ordering side effects from
+TEST_MYBEE_005.
+
+### 5.7 TEST_MYBEE_007: Project P&L reconciliation
+
+The journey refreshes the approved Project P&L and reconciles the two posted
+expense lines to their source Journals. Query replay, watermark rebuild,
+authorization, privacy, and stable totals are verified.
+
+### 5.8 TEST_MYBEE_008: Operational closure
+
+1. Restart OA, AE, WC, EOS, WA, and the admitted workers at defined stage
+   boundaries.
+2. Reconcile checkpoints and continue without duplicate business mutation.
+3. Replay create, submit, decision, evidence, resume, WRITE, publication, and
+   P&L refresh commands.
+4. Prove cross-Tenant, wrong-owner, wrong-stage, inactive-user, stale-version,
+   and SoD denial.
+5. Verify no pending RuntimeJob, WC delivery, EOS outbox, unacknowledged result,
+   or temporary private object remains.
+6. Record authenticated Playwright screenshots at every visible state change,
+   restricted DEBUG evidence, database lineage receipts, and exact image/source
+   revisions.
+
+## 6. Product and Test Separation
+
+Product code must remain independent of `TEST_MYBEE_*`, `VO00`, NuRiVoice,
+employee aliases, organization labels, fixed amounts, Project counts, approval
+outcomes, receipt filenames, and the dinner/taxi scenario.
+
+The committed runner may know stage identifiers and the profile schema. All
+business values come from the admitted runtime manifest. Product behavior is
+selected through ordinary catalog, policy, authority, and capability records.
+
+Direct database writes are allowed only for database lifecycle operations such
+as migration and run-isolated schema creation. Business setup and transitions
+must use protected product APIs or authenticated UI. SQL may be used for
+read-only evidence and residue assertions.
+
+Existing `_seed_eos`, `_seed_business_master`, synthetic Project outcomes, and
+similar helpers may remain for bounded unit or legacy regression tests, but
+they are not admissible evidence for W80-CA00Q.
+
+## 7. Evidence and Acceptance
+
+Each stage must provide:
+
+- a machine-readable receipt and evidence manifest;
+- screenshots following semantic DOM assertions for every visible transition;
+- authoritative API receipts and read-only PostgreSQL lineage assertions;
+- restricted DEBUG logs with secrets, tokens, contact PII, and attachment bytes
+  redacted;
+- exact source revision, OCI image manifest, migration inventory, provider
+  revision when used, and profile digest;
+- replay, restart, authority-denial, and residue results.
+
+Remote generation is required only for stages that exercise IA natural-
+language activation. Administrative and deterministic correction paths must
+also be testable without a provider. A provider result never substitutes for
+OA, EOS, WC, or accounting authority.
+
+The final Repository Full Gate uses the admitted W80-CA00I.7 execution profile.
+Cross-service PostgreSQL, Compose, browser, provider, restart, and zero-residue
+acceptance remains serial protected work.
+
+## 8. Slice Plan
+
+### W80-CA00Q.0: Source Reconciliation and Secure Journey Manifest
+
+- freeze product-operation inventory and gap ownership;
+- add the non-secret manifest schema, secret/profile admission, stage receipt,
+  and resume contract;
+- prohibit direct business-state seeding and scenario residue in product code.
+
+### W80-CA00Q.1: TEST_MYBEE_001 Product Provisioning
+
+- close Tenant-to-business-ready provisioning;
+- close EOS Employee Directory ownership and privacy;
+- provision and verify organization, users, authority, and credentials through
+  product paths.
+
+### W80-CA00Q.2: TEST_MYBEE_002 Project Rejection/Re-entry
+
+- admit REJECTED-to-new-DRAFT revision semantics;
+- update AE facade/Web and committee projection;
+- verify one request code, two immutable cases, and one ACTIVE Project.
+
+### W80-CA00Q.3: TEST_MYBEE_003 Proposal Rejection/Re-entry
+
+- expose existing rejected-proposal revision behavior in installed product;
+- bind new policy preview and approval case;
+- verify two-stage success after rejected revision.
+
+### W80-CA00Q.4: TEST_MYBEE_004 Three-Stage Approval
+
+- execute the independent three-stage policy and negative authority matrix;
+- preserve ordered activation, SoD, and immutable decision evidence.
+
+### W80-CA00Q.5: TEST_MYBEE_005 Dinner Voucher Journey
+
+- execute spend, evidence, accounting rejection, receipt correction, approval,
+  NSL WRITE, and immutable posting through product paths.
+
+### W80-CA00Q.6: TEST_MYBEE_006 Taxi Voucher Journey
+
+- prove a second independent corrected voucher and Journal without fixture,
+  replay-key, evidence, or lineage collision.
+
+### W80-CA00Q.7: TEST_MYBEE_007 P&L Reconciliation
+
+- refresh and reconcile Project P&L from the two posted source lines;
+- prove replay, rebuild, authorization, privacy, and query performance.
+
+### W80-CA00Q.8: TEST_MYBEE_008 Protected Operational Closure
+
+- execute restart/replay/cross-Tenant/zero-residue and screenshot acceptance;
+- run the exact-head Repository Full Gate;
+- publish the final As-Built evidence and W80 entry decision.
+
+## 9. Prohibited Shortcuts
+
+The implementation must not:
+
+- persist the supplied common password, contact data, or access token in Git,
+  reports, screenshots, logs, command lines, or checkpoint payloads;
+- place employee contact PII in OA metadata or session claims;
+- treat direct SQL seed output as product provisioning evidence;
+- create a new Project or proposal merely because an old approval case was
+  rejected;
+- mutate or reopen a terminal approval case;
+- authorize a new revision with an old case, preview, evidence, or content
+  hash;
+- bypass SpendExecution or `EVIDENCE_READY` to create a VoucherCandidate;
+- replace missing receipt correction with an in-place evidence or Candidate
+  mutation;
+- reuse a Journal, idempotency key, or approval identity across the two expense
+  scenarios;
+- calculate P&L in the browser or smoke runner;
+- add Tenant-, employee-, Project-, outcome-, or scenario-specific branches to
+  product runtime code;
+- lower coverage, contract, privacy, authority, or Full Gate thresholds.
+
+## 10. Closure Criteria
+
+W80-CA00Q closes only when:
+
+1. all nine Slices are implemented and individually recorded;
+2. TEST_MYBEE_001 through TEST_MYBEE_008 pass on one admitted isolated run;
+3. product paths replace direct business-state seeding for claimed evidence;
+4. Project and proposal correction preserve immutable rejected history and use
+   new revision/case authority;
+5. both expense Journals and the Project P&L reconcile exactly once;
+6. secrets and employee contact PII produce zero report/log/screenshot residue;
+7. restart, replay, cross-Tenant, owner, SoD, stale-version, and ACK-loss checks
+   pass;
+8. all protected screenshots and restricted evidence are hash-bound and
+   retained under the admitted policy; and
+9. the exact-head Repository Full Gate passes without threshold reduction.
+
+Until those criteria pass, this document fixes the implementation contract but
+does not claim that the product-grade live journey is complete.
