@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5C COMPLETE / 300S CHARACTERIZATION PROMISING
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5C COMPLETE / W80-CA00I.7.5D IMPLEMENTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -367,6 +367,22 @@ promising but remains below `10%` and is not an exact-head admission. Evidence
 is documented in
 [`mybee_phase1_w80_ca00i7_5c_300_second_capacity_characterization.md`](../../slices/mybee_phase1_w80_ca00i7_5c_300_second_capacity_characterization.md).
 
+### W80-CA00I.7.5D - 300-Second Default Freeze and Exact-Head Admission
+
+- freeze the candidate default warm-up at `300s` while preserving the
+  `0..600s` override and rollback contract;
+- add a focused default-value contract test;
+- commit one immutable revision before performance execution;
+- run fresh `ca00i6` and `ca00i7` profiles on that exact revision;
+- require identical inventory, JUnit, and coverage plus at least `10%`
+  wall-time improvement;
+- stop further timing tuning and retain `ca00i6` if the final candidate fails.
+
+**As-Built:** IMPLEMENTED / ADMISSION PENDING. The candidate default is now
+`300s`; no product code, DB migration, test selection, threshold, or protected
+ordering changed. Focused evidence is documented in
+[`mybee_phase1_w80_ca00i7_5d_300_second_default_exact_head_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5d_300_second_default_exact_head_admission.md).
+
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
 
 - run the canonical wrapper with no partial pytest selector;
@@ -376,9 +392,8 @@ is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED pending an explicit `300s` default-freeze and fresh
-exact-head admission decision. The exploratory `.7.5C` result is not itself a
-promotion receipt.
+**Entry status:** BLOCKED pending `.7.5D` exact-head admission. The exploratory
+`.7.5C` result is not itself a promotion receipt.
 
 ## 7. Acceptance Matrix
 

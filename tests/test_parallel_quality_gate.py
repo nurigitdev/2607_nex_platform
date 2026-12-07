@@ -1095,6 +1095,13 @@ def test_post_owner_warmup_rejects_non_numeric_environment_value(
         )
 
 
+def test_post_owner_warmup_default_is_frozen_at_300_seconds() -> None:
+    assert gate._resolve_post_owner_warmup_seconds(
+        environ={},
+        explicit=None,
+    ) == 300.0
+
+
 def test_protected_repository_database_guard_rejects_dev_and_redacts_urls(
     tmp_path: Path,
 ) -> None:
