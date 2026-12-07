@@ -1,0 +1,84 @@
+{
+  "schema_version": "mybee_product_live_profile.v1",
+  "profile_id": "synthetic-mybee-live-profile-v1",
+  "tenant": {
+    "tenant_id": "TST0",
+    "display_name": "Synthetic Company Tenant",
+    "legal_entity": {
+      "company_code": "EXCO",
+      "name": "Synthetic Example Company",
+      "functional_currency": "KRW",
+      "business_timezone": "Asia/Seoul"
+    }
+  },
+  "organizations": [
+    {"alias": "company", "organization_code": "EXCO", "display_name": "Example Company", "organization_type": "COMPANY", "parent_alias": null},
+    {"alias": "research", "organization_code": "RND", "display_name": "Research", "organization_type": "GROUP", "parent_alias": "company"},
+    {"alias": "manufacturing", "organization_code": "MFG", "display_name": "Manufacturing", "organization_type": "GROUP", "parent_alias": "company"},
+    {"alias": "telecom", "organization_code": "TEL", "display_name": "Telecom", "organization_type": "TEAM", "parent_alias": "research"},
+    {"alias": "management", "organization_code": "MGT", "display_name": "Management", "organization_type": "TEAM", "parent_alias": "company"},
+    {"alias": "quality", "organization_code": "QMS", "display_name": "Quality", "organization_type": "TEAM", "parent_alias": "company"}
+  ],
+  "actors": [
+    {"alias": "tenant_admin", "employee_id": "EX-ADMIN", "display_name": "Tenant Administrator", "organization_alias": "company", "position_type": "EMPLOYEE", "work_responsibility": "Tenant administration", "authority_profiles": ["TENANT_ADMIN"], "contact": {"email": "admin@example.invalid", "phone": "010-0000-0001"}},
+    {"alias": "ceo", "employee_id": "EX-CEO", "display_name": "Chief Executive", "organization_alias": "company", "position_type": "CEO", "work_responsibility": "Executive approval", "authority_profiles": ["ORDINARY_USER", "BUSINESS_APPROVER", "PROJECT_COMMITTEE_APPROVER"], "contact": {"email": "ceo@example.invalid", "phone": "010-0000-0002"}},
+    {"alias": "research_group_lead", "employee_id": "EX-RG", "display_name": "Research Group Lead", "organization_alias": "research", "position_type": "GROUP_LEAD", "work_responsibility": "Research leadership", "authority_profiles": ["ORDINARY_USER", "BUSINESS_APPROVER", "PROJECT_COMMITTEE_APPROVER"], "contact": {"email": "research@example.invalid", "phone": "010-0000-0003"}},
+    {"alias": "accounting_team_lead", "employee_id": "EX-ACCT", "display_name": "Accounting Team Lead", "organization_alias": "management", "position_type": "TEAM_LEAD", "work_responsibility": "Accounting approval", "authority_profiles": ["ORDINARY_USER", "ACCOUNTING_APPROVER"], "contact": {"email": "accounting@example.invalid", "phone": "010-0000-0004"}},
+    {"alias": "research_team_lead", "employee_id": "EX-RTL", "display_name": "Research Team Lead", "organization_alias": "research", "position_type": "TEAM_LEAD", "work_responsibility": "Team approval", "authority_profiles": ["ORDINARY_USER", "BUSINESS_APPROVER", "PROJECT_COMMITTEE_APPROVER"], "contact": {"email": "research-lead@example.invalid", "phone": "010-0000-0005"}},
+    {"alias": "requester", "employee_id": "EX-REQ", "display_name": "Ordinary Requester", "organization_alias": "research", "position_type": "EMPLOYEE", "work_responsibility": "Project delivery", "authority_profiles": ["ORDINARY_USER"], "contact": {"email": "requester@example.invalid", "phone": "010-0000-0006"}},
+    {"alias": "telecom_team_lead", "employee_id": "EX-TTL", "display_name": "Telecom Team Lead", "organization_alias": "telecom", "position_type": "TEAM_LEAD", "work_responsibility": "Telecom approval", "authority_profiles": ["ORDINARY_USER", "BUSINESS_APPROVER", "PROJECT_COMMITTEE_APPROVER"], "contact": {"email": "telecom-lead@example.invalid", "phone": "010-0000-0007"}},
+    {"alias": "telecom_employee", "employee_id": "EX-TEL", "display_name": "Telecom Employee", "organization_alias": "telecom", "position_type": "EMPLOYEE", "work_responsibility": "Telecom delivery", "authority_profiles": ["ORDINARY_USER"], "contact": {"email": "telecom@example.invalid", "phone": "010-0000-0008"}}
+  ],
+  "scenarios": {
+    "project": {
+      "name": "Synthetic Product Project",
+      "purpose_type": "D",
+      "overview": "Synthetic project used only to validate the public contract.",
+      "start_date": "2027-01-01",
+      "end_date": "2027-12-31",
+      "currency": "KRW",
+      "owner_alias": "requester",
+      "manager_alias": "research_team_lead",
+      "member_aliases": ["requester", "research_team_lead", "telecom_employee"],
+      "attachment_fixture_aliases": ["project_brief"]
+    },
+    "proposal_two_stage": {
+      "title": "Synthetic two-stage proposal",
+      "content": "Synthetic business content.",
+      "amount": "1000000",
+      "currency": "KRW",
+      "requester_alias": "requester",
+      "attachment_fixture_aliases": ["proposal_brief"]
+    },
+    "proposal_three_stage": {
+      "title": "Synthetic three-stage proposal",
+      "content": "Synthetic high-authority business content.",
+      "amount": "50000000",
+      "currency": "KRW",
+      "requester_alias": "requester",
+      "attachment_fixture_aliases": ["proposal_budget"]
+    },
+    "expenses": {
+      "dinner": {
+        "title": "Synthetic dinner expense",
+        "amount": "120000",
+        "currency": "KRW",
+        "expense_date": "2027-02-01",
+        "counterparty": "Synthetic Restaurant",
+        "source_kind": "CORPORATE_CARD",
+        "initial_evidence_fixture_aliases": ["dinner_card_record"],
+        "receipt_fixture_alias": "dinner_receipt"
+      },
+      "night_taxi": {
+        "title": "Synthetic night taxi expense",
+        "amount": "45000",
+        "currency": "KRW",
+        "expense_date": "2027-02-02",
+        "counterparty": "Synthetic Taxi",
+        "source_kind": "PERSONAL_REIMBURSEMENT",
+        "initial_evidence_fixture_aliases": ["taxi_payment_record"],
+        "receipt_fixture_alias": "taxi_receipt"
+      }
+    }
+  }
+}

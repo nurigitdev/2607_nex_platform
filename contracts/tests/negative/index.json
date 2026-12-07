@@ -1300,6 +1300,11 @@
       "name": "tool_contract_admission_skill_local_schema",
       "path": "tests/negative/common/tool_contract_admission.skill_local_schema.json",
       "schema": "schemas/common/tool_contract_admission.v1.schema.json"
+    },
+    {
+      "name": "mybee_product_live_profile_secret_leak",
+      "path": "tests/negative/common/mybee_product_live_profile.secret_leak.json",
+      "schema": "schemas/common/mybee_product_live_profile.v1.schema.json"
     }
   ]
 }

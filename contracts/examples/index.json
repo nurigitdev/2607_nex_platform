@@ -1609,6 +1609,11 @@
       "name": "eos_journal_reconciliation_unknown",
       "path": "examples/service/eos_journal_reconciliation.unknown.json",
       "schema": "schemas/service/nex_eos/journal_reconciliation.v1.schema.json"
+    },
+    {
+      "name": "mybee_product_live_profile_synthetic",
+      "path": "examples/common/mybee_product_live_profile.synthetic.json",
+      "schema": "schemas/common/mybee_product_live_profile.v1.schema.json"
     }
   ]
 }

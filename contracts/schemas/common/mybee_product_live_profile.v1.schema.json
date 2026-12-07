@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/common/mybee_product_live_profile.v1.schema.json",
+  "title": "NeX MyBee Product Live Journey Profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_id",
+    "tenant",
+    "organizations",
+    "actors",
+    "scenarios"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mybee_product_live_profile.v1"
+    },
+    "profile_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "tenant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenant_id", "display_name", "legal_entity"],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}$"
+        },
+        "display_name": {
+          "$ref": "#/$defs/displayText"
+        },
+        "legal_entity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "company_code",
+            "name",
+            "functional_currency",
+            "business_timezone"
+          ],
+          "properties": {
+            "company_code": {
+              "type": "string",
+              "pattern": "^[A-Z0-9][A-Z0-9_-]{1,15}$"
+            },
+            "name": {
+              "$ref": "#/$defs/displayText"
+            },
+            "functional_currency": {
+              "enum": ["KRW", "USD", "JPY", "CNY", "VND", "EUR"]
+            },
+            "business_timezone": {
+              "const": "Asia/Seoul"
+            }
+          }
+        }
+      }
+    },
+    "organizations": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alias",
+          "organization_code",
+          "display_name",
+          "organization_type",
+          "parent_alias"
+        ],
+        "properties": {
+          "alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "organization_code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$"
+          },
+          "display_name": {
+            "$ref": "#/$defs/displayText"
+          },
+          "organization_type": {
+            "enum": ["COMPANY", "GROUP", "TEAM", "PART"]
+          },
+          "parent_alias": {
+            "oneOf": [
+              {"$ref": "#/$defs/alias"},
+              {"type": "null"}
+            ]
+          }
+        }
+      }
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alias",
+          "employee_id",
+          "display_name",
+          "organization_alias",
+          "position_type",
+          "authority_profiles",
+          "contact"
+        ],
+        "properties": {
+          "alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "employee_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+          },
+          "display_name": {
+            "$ref": "#/$defs/displayText"
+          },
+          "organization_alias": {
+            "$ref": "#/$defs/alias"
+          },
+          "position_type": {
+            "enum": ["CEO", "GROUP_LEAD", "TEAM_LEAD", "PART_LEAD", "EMPLOYEE"]
+          },
+          "work_responsibility": {
+            "type": ["string", "null"],
+            "maxLength": 200
+          },
+          "authority_profiles": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "TENANT_ADMIN",
+                "ORDINARY_USER",
+                "BUSINESS_APPROVER",
+                "ACCOUNTING_APPROVER",
+                "PROJECT_COMMITTEE_APPROVER"
+              ]
+            }
+          },
+          "contact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["email", "phone"],
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 254
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^[0-9+() -]{8,32}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "proposal_two_stage", "proposal_three_stage", "expenses"],
+      "properties": {
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "purpose_type",
+            "overview",
+            "start_date",
+            "end_date",
+            "currency",
+            "owner_alias",
+            "manager_alias",
+            "member_aliases",
+            "attachment_fixture_aliases"
+          ],
+          "properties": {
+            "name": {"$ref": "#/$defs/displayText"},
+            "purpose_type": {"enum": ["D", "M", "S", "O", "I", "G"]},
+            "overview": {"type": "string", "minLength": 1, "maxLength": 4000},
+            "start_date": {"type": "string", "format": "date"},
+            "end_date": {"type": "string", "format": "date"},
+            "currency": {"$ref": "#/$defs/currency"},
+            "owner_alias": {"$ref": "#/$defs/alias"},
+            "manager_alias": {"$ref": "#/$defs/alias"},
+            "member_aliases": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/alias"}
+            },
+            "attachment_fixture_aliases": {
+              "$ref": "#/$defs/fixtureAliases"
+            }
+          }
+        },
+        "proposal_two_stage": {
+          "$ref": "#/$defs/proposal"
+        },
+        "proposal_three_stage": {
+          "$ref": "#/$defs/proposal"
+        },
+        "expenses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dinner", "night_taxi"],
+          "properties": {
+            "dinner": {"$ref": "#/$defs/expense"},
+            "night_taxi": {"$ref": "#/$defs/expense"}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+    },
+    "alias": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "displayText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "currency": {
+      "enum": ["KRW", "USD", "JPY", "CNY", "VND", "EUR"]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,2})?$"
+    },
+    "fixtureAliases": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/alias"}
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "content",
+        "amount",
+        "currency",
+        "requester_alias",
+        "attachment_fixture_aliases"
+      ],
+      "properties": {
+        "title": {"$ref": "#/$defs/displayText"},
+        "content": {"type": "string", "minLength": 1, "maxLength": 8000},
+        "amount": {"$ref": "#/$defs/amount"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "requester_alias": {"$ref": "#/$defs/alias"},
+        "attachment_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"}
+      }
+    },
+    "expense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "amount",
+        "currency",
+        "expense_date",
+        "counterparty",
+        "source_kind",
+        "initial_evidence_fixture_aliases",
+        "receipt_fixture_alias"
+      ],
+      "properties": {
+        "title": {"$ref": "#/$defs/displayText"},
+        "amount": {"$ref": "#/$defs/amount"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "expense_date": {"type": "string", "format": "date"},
+        "counterparty": {"$ref": "#/$defs/displayText"},
+        "source_kind": {"enum": ["CORPORATE_CARD", "PERSONAL_REIMBURSEMENT", "BANK_TRANSFER"]},
+        "initial_evidence_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"},
+        "receipt_fixture_alias": {"$ref": "#/$defs/alias"}
+      }
+    }
+  }
+}

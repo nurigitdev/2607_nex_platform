@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
 
-**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION NOT STARTED
+**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0` CLOSED)
 
 **Predecessors:** W80-CA00P.6, W80-CA00I.7.6
 
@@ -410,6 +410,14 @@ acceptance remains serial protected work.
 - add the non-secret manifest schema, secret/profile admission, stage receipt,
   and resume contract;
 - prohibit direct business-state seeding and scenario residue in product code.
+
+**As-Built:** CLOSED on 2026-12-07. The admitted runner validates a protected
+VO00 profile and separately protected initial-password file, creates only an
+empty ordered checkpoint store, and performs no business mutation. Stage
+receipts are atomic, replay-safe, bounded, and reject secrets, contact PII,
+raw prompts, tokens, and private object references. Existing M10 seed helpers
+remain historical test-harness evidence and are explicitly inadmissible for
+CA00Q acceptance.
 
 ### W80-CA00Q.1: TEST_MYBEE_001 Product Provisioning
 
