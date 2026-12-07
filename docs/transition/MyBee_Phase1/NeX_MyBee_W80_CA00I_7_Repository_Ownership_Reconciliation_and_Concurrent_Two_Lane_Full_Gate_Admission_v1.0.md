@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5 COMPLETE / W80-CA00I.7.5A IMPLEMENTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5A COMPLETE / CORRECTED CANDIDATE NOT ADMITTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -307,12 +307,17 @@ decision. Evidence is documented in
   admission;
 - repeat `.7.5` same-revision comparison before `.7.6` promotion.
 
-**As-Built:** IMPLEMENTED / ADMISSION PENDING. The corrected profile preserves
+**As-Built:** COMPLETE / NOT ADMITTED. The corrected profile preserves
 the `.6` owner phase, runs integration and repository-concurrent as an isolated
 post-owner dual lane, and starts protected work only after both pass. Focused
-tests and the full inventory admission pass. The initial `.7.3` implementation
-and `.7.5` failure evidence remain available for rollback and audit. Evidence
-is documented in
+tests and the full inventory admission pass. On exact revision `31e0f28f`, the
+baseline completed in `3,417.109s` and the corrected candidate in `3,149.174s`,
+an improvement of `7.84%` against the required `10%`. Inventory, JUnit, and
+coverage were identical. Concurrent integration/repository execution increased
+their durations from `811.347s`/`535.822s` to
+`1,042.495s`/`711.005s`, leaving the corrected candidate approximately `74s`
+short of admission. The initial `.7.3` implementation and both performance
+failure records remain available for rollback and audit. Evidence is documented in
 [`mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md`](../../slices/mybee_phase1_w80_ca00i7_5a_owner_preserved_post_owner_dual_lane.md).
 
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
@@ -324,9 +329,9 @@ is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED pending `.7.5A` implementation and repeated `.7.5`
-performance admission. Do not promote the candidate or execute the canonical
-closure until the corrected profile meets the existing threshold.
+**Entry status:** BLOCKED BY `.7.5A` PERFORMANCE ADMISSION. Do not promote the
+candidate or execute the canonical closure until a further contention-control
+decision is approved and the corrected profile meets the existing threshold.
 
 ## 7. Acceptance Matrix
 
