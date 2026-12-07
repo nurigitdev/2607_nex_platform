@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5A COMPLETE / W80-CA00I.7.5B IMPLEMENTED
+**Status:** IN PROGRESS / W80-CA00I.7.1-.5B COMPLETE / WARM-UP CANDIDATE NOT ADMITTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -335,11 +335,16 @@ failure records remain available for rollback and audit. Evidence is documented 
   rollback profile;
 - repeat the same-revision performance comparison before `.7.6` promotion.
 
-**As-Built:** IMPLEMENTED / ADMISSION PENDING. The default candidate warm-up is
+**As-Built:** COMPLETE / NOT ADMITTED. The default candidate warm-up is
 `180s` and can be overridden with
 `NEX_QUALITY_GATE_POST_OWNER_WARMUP_SECONDS`. Evidence records configured and
-elapsed warm-up, repository start reason, and whether overlap was admitted.
-Focused verification is documented in
+elapsed warm-up, repository start reason, and whether overlap was admitted. On
+exact revision `d27c6cd8`, the baseline completed in `3,529.723s` and the
+warm-up candidate in `3,236.750s`, an improvement of `8.30%` against the
+required `10%`. Inventory, JUnit, and coverage were identical. The `180s`
+warm-up elapsed exactly and admitted overlap, but integration remained
+`1,040.795s` and repository increased to `756.418s`; the intended contention
+relief was insufficient. Focused and live evidence is documented in
 [`mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md`](../../slices/mybee_phase1_w80_ca00i7_5b_bounded_warmup_capacity_admission.md).
 
 ### W80-CA00I.7.6 - Exact-Head Full Gate and As-Built Closure
@@ -351,9 +356,9 @@ Focused verification is documented in
 - update the parent W80-CA00I As-Built status only after the complete Gate
   passes.
 
-**Entry status:** BLOCKED pending `.7.5B` same-revision performance admission.
-Do not promote the candidate or execute the canonical closure until the
-warm-up candidate meets the existing threshold.
+**Entry status:** BLOCKED BY `.7.5B` PERFORMANCE ADMISSION. Do not promote the
+candidate or execute the canonical closure until a further capacity decision
+is approved and a candidate meets the existing threshold.
 
 ## 7. Acceptance Matrix
 

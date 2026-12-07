@@ -2,7 +2,7 @@
 
 ## Status
 
-IMPLEMENTED / SAME-REVISION ADMISSION PENDING
+COMPLETE / CANDIDATE NOT ADMITTED
 
 ## Purpose
 
@@ -75,3 +75,54 @@ Repeat `ca00i6` and warm-up `ca00i7` on one immutable revision. Inventory,
 JUnit, and coverage must be equivalent, and wall-time improvement must remain
 at least `10%`, with `15%` as the target. Until then `ca00i6` remains the
 canonical default.
+
+## Same-Revision Result
+
+- revision: `d27c6cd8`
+- inventory: `1,931` files
+- inventory digest:
+  `sha256:7e961a21fe7c3bc829b8d6b1d47dedcca3f8733dd57c489b78e913ca2a7c1460`
+- JUnit: `25,339` tests, `210` skipped, zero failures/errors
+- statement coverage: `96.0052%` for both profiles
+- branch coverage: `94.7233%` for both profiles
+- baseline `ca00i6`: `3,529.723s`
+- `180s` warm-up `ca00i7`: `3,236.750s`
+- improvement: `292.973s`, or `8.30%`
+
+| Phase | `ca00i6` | `180s` warm-up candidate |
+| --- | ---: | ---: |
+| Owner phase | 2,014.770s | 2,064.919s |
+| Integration | 836.270s | 1,040.795s |
+| Repository-concurrent | 551.066s | 756.418s |
+| Post-owner critical path | 1,387.336s sequential | 1,040.797s staggered |
+| Repository-protected | 90.818s | 91.086s |
+
+Warm-up evidence:
+
+```text
+warmup_seconds=180.0
+warmup_elapsed_seconds=180.0
+repository_start_reason=WARMUP_ELAPSED
+overlap_admitted=true
+maximum_active_workers=2
+```
+
+The warm-up candidate improved on `.7.5A` but remained below `10%`. It is not
+promoted, and `ca00i6` remains canonical.
+
+## Evidence
+
+- `reports/quality/parallel/w80-ca00i7-5b-ca00i6-20261207/full-test-phase.json`
+- `reports/quality/parallel/w80-ca00i7-5b-ca00i7-20261207/full-test-phase.json`
+- `reports/coverage/w80-ca00i7-5b-ca00i6/coverage.json`
+- `reports/coverage/w80-ca00i7-5b-ca00i6/junit.xml`
+- `reports/coverage/w80-ca00i7-5b-ca00i7/coverage.json`
+- `reports/coverage/w80-ca00i7-5b-ca00i7/junit.xml`
+
+## Next Decision
+
+Do not lower the admission threshold or introduce a third process. A further
+exploratory capacity run may use the already admitted environment override with
+a `300s` warm-up. That run should be treated as characterization, not automatic
+promotion. If it demonstrates sufficient margin, the selected default still
+requires a fresh exact-head baseline/candidate admission before `.7.6`.
