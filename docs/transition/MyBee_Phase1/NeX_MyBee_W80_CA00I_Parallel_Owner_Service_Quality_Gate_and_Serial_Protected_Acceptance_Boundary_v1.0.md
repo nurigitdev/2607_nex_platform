@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I Parallel Owner-Service Quality Gate and Serial Protected Acceptance Boundary v1.0
 
-**Status:** COMPLETE / W80-CA00I.1-.6 COMPLETE / W80-CA00I.7 PLANNED
+**Status:** COMPLETE / W80-CA00I.1-.7 COMPLETE / CA00I.7 CANONICAL
 
 **Predecessor:** W80-CA00H
 
@@ -325,6 +325,24 @@ protected-boundary, and closure tail completed with wrapper exit `0`. Serial
 rollback remains
 `NEX_QUALITY_GATE_EXECUTION=serial scripts/quality/run_quality_gate.sh`.
 
+### W80-CA00I.7 - Repository-Reconciled Bounded Post-Owner Overlap
+
+- preserve the admitted two-worker owner-service phase from `.6`;
+- explicitly classify repository tests by ownership and mutable-resource risk;
+- start serial integration first, then admit repository-concurrent work after
+  the frozen `300s` warm-up;
+- retain repository-protected work and the complete release tail serially;
+- preserve `.6` and monolithic serial execution as immediate rollback paths.
+
+**As-Built closure:** PASS. After same-revision `.6`/`.7` comparison admitted
+the candidate with a `16.0187%` improvement, revision `fdbd223c` promoted `.7`
+to the canonical shell, Python API, and CLI defaults. The no-override canonical
+wrapper executed all `1,931` files in `3,026.465s` and produced `25,340` tests,
+`210` skips, zero failures/errors, `96.005230%` statement coverage, and
+`94.723284%` branch coverage. Exact `300s` warm-up, two maximum workers,
+protected serial ordering, complete release tail, and rollback contracts all
+passed. No product API, database migration, or runtime topology changed.
+
 ## 9. Acceptance Criteria
 
 | Case | Required result |
@@ -394,8 +412,10 @@ SERIAL FALLBACK                               = REQUIRED AND SOURCE-COMPATIBLE
 PRODUCT DATABASE/API/MIGRATION CHANGE         = NONE
 ```
 
-W80-CA00I is extended through `.6` with a four-lane Checkpoint admission and an
-exact two-lane Repository Full Gate admission. Both paths preserve complete test
-inventory, isolated artifacts, unchanged coverage, deterministic results, and
-a working serial rollback. Cross-service and protected acceptance remain
+W80-CA00I is complete through `.7` with a four-lane Checkpoint admission and a
+canonical exact two-worker Repository Full Gate. The Full Gate preserves the
+`.6` owner phase and uses an admitted `300s` post-owner overlap for safe
+repository-concurrent work. Both paths preserve complete test inventory,
+isolated artifacts, unchanged coverage, deterministic results, and working
+`.6` and serial rollbacks. Cross-service and protected acceptance remain
 strictly serial.

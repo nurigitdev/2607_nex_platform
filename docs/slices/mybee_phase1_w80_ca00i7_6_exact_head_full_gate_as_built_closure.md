@@ -2,7 +2,7 @@
 
 ## Status
 
-IMPLEMENTED / EXACT-HEAD FULL GATE PENDING
+COMPLETE / PASS
 
 ## Decision
 
@@ -74,4 +74,56 @@ shell syntax / Python compilation       = PASS
 
 ## Result
 
-Pending exact-head canonical Full Gate evidence.
+The canonical wrapper completed with exit `0` on immutable implementation
+revision `fdbd223cc63874d3deb64270312f2e5d7cc9d37a`.
+
+```text
+run_id=w80-ca00i7-6-exact-head-20261207
+full_profile=ca00i7
+status=PASS
+test_file_count=1931
+inventory_digest=sha256:18077da17887db6a33262a43dcc775506240695202963c1a5cfe83565cef6157
+full_test_phase_seconds=3026.465
+owner_phase_seconds=1935.232
+post_owner_critical_path_seconds=976.904
+repository_protected_seconds=76.347
+```
+
+The bounded overlap evidence was:
+
+```text
+warmup_seconds=300.0
+warmup_elapsed_seconds=300.0
+repository_start_reason=WARMUP_ELAPSED
+overlap_admitted=true
+maximum_active_workers=2
+serial_integration=PASS / 940.595s
+repository_concurrent=PASS / 676.902s
+repository_protected=PASS / 76.347s
+```
+
+JUnit and coverage closed as follows:
+
+| Signal | Result |
+| --- | ---: |
+| Tests | `25,340` |
+| Skipped | `210` |
+| Failures / errors | `0 / 0` |
+| Statement coverage | `96.005230%` |
+| Branch coverage | `94.723284%` |
+
+Coverage thresholds, contract validation, browser/static smoke, deterministic
+PostgreSQL boundaries, deployment/package checks, production-readiness checks,
+and the release tail completed under the unchanged canonical wrapper. Opt-in
+live-provider and protected PostgreSQL commands without enabled environment
+contracts reported explicit `SKIPPED` outcomes rather than being represented
+as executed live acceptance.
+
+The protected repository lane's database admission guard passed with `13`
+referenced database environment contracts and no configured development
+database target. All `12` lane evidence files were complete after execution,
+no gate/pytest process remained, and the tracked worktree had no test residue.
+
+`ca00i7` is now the canonical Full Gate profile. `ca00i6` remains the immediate
+profile rollback, and `NEX_QUALITY_GATE_EXECUTION=serial` remains the diagnostic
+monolithic rollback.

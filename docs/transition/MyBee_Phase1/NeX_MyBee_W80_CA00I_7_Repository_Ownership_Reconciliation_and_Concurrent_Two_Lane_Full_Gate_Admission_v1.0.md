@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00I.7 Repository Ownership Reconciliation and Concurrent Two-Lane Full Gate Admission v1.0
 
-**Status:** IN PROGRESS / W80-CA00I.7.1-.5D COMPLETE / W80-CA00I.7.6 IMPLEMENTED
+**Status:** COMPLETE / W80-CA00I.7.1-.7.6 COMPLETE / CANONICAL PROFILE ADMITTED
 
 **Predecessor:** W80-CA00I.6
 
@@ -407,10 +407,20 @@ revision `3726cdce`. The canonical wrapper remains `.6` until this Slice
 performs the explicit promotion, unchanged protected/release tail, and final
 As-Built closure.
 
-**Implementation status:** EXACT-HEAD FULL GATE PENDING. The canonical shell,
-Python API, and CLI defaults now select `.7`; `.6` and monolithic serial remain
-explicit rollback profiles. Focused and final evidence is documented in
+**Implementation status:** COMPLETE. The canonical shell, Python API, and CLI
+defaults select `.7`; `.6` and monolithic serial remain explicit rollback
+profiles. Focused and final evidence is documented in
 [`mybee_phase1_w80_ca00i7_6_exact_head_full_gate_as_built_closure.md`](../../slices/mybee_phase1_w80_ca00i7_6_exact_head_full_gate_as_built_closure.md).
+
+**As-Built:** COMPLETE / PASS. The canonical wrapper selected `.7` without an
+override and completed with exit `0` on revision `fdbd223c`. The test phase ran
+all `1,931` files in `3,026.465s`, with `25,340` tests, `210` skips, zero
+failures/errors, `96.005230%` statement coverage, and `94.723284%` branch
+coverage. The post-owner scheduler recorded exactly `300s` warm-up,
+`WARMUP_ELAPSED`, overlap admitted, and two maximum workers. Contract, smoke,
+deployment, production-readiness, and release-tail commands completed; opt-in
+live/protected commands not enabled in the canonical environment remained
+explicitly skipped. All lane evidence closed and no gate process remained.
 
 ## 7. Acceptance Matrix
 
@@ -454,15 +464,15 @@ same-revision admission result is authoritative.
 The following conceptual profiles remain available throughout implementation:
 
 ```text
-W80-CA00I.6 two-lane owner-first profile       = rollback default
-W80-CA00I.7 mixed two-process profile          = candidate until admitted
+W80-CA00I.7 bounded post-owner overlap profile = canonical default
+W80-CA00I.6 two-lane owner-first profile       = immediate rollback
 monolithic serial pytest/coverage profile      = final diagnostic fallback
 ```
 
-The candidate profile must be explicitly selected until `.7.5` and `.7.6`
-pass. Failure or nondeterminism restores `.6` without source or database
-rollback. No product service, API, database migration, or deployment topology
-depends on the candidate scheduler.
+The admitted `.7` profile is selected by default. Failure or nondeterminism can
+restore `.6` through `NEX_QUALITY_GATE_FULL_PROFILE=ca00i6` without source or
+database rollback. No product service, API, database migration, or deployment
+topology depends on the admitted scheduler.
 
 ## 10. Non-Goals
 
@@ -512,6 +522,7 @@ MONOLITHIC SERIAL ROLLBACK                  = REQUIRED
 PRODUCT API / DB MIGRATION / RUNTIME CHANGE = NONE
 ```
 
-W80-CA00I.7 is admitted only when repository ownership, mutable-resource risk,
-test-database identity, exact-once execution, combined coverage, protected
-closure, and measured same-revision performance all pass together.
+W80-CA00I.7 is admitted. Repository ownership, mutable-resource risk,
+test-database guards, exact-once execution, combined coverage, protected
+closure, measured same-revision performance, canonical wrapper execution, and
+rollback preservation passed together.
