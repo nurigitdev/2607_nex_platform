@@ -95,6 +95,7 @@ from .electronic_approval_documents import (
     SqlAlchemyEosElectronicApprovalDocumentRepository,
 )
 from .electronic_approval_workflow import EosElectronicApprovalWorkflowService
+from .employee_directory import SqlAlchemyEosEmployeeDirectoryRepository
 from .fx_rates import EosFxRateService, SqlAlchemyEosFxRateRepository
 from .health import build_configuration_readiness_check
 from .journal_operations import EosJournalOperationService
@@ -198,6 +199,7 @@ class EosDependencies:
     database_runtime: EosDatabaseRuntime | None
     business_transactions: EosBusinessTransactionCoordinator | None
     organization: SqlAlchemyEosOrganizationRepository | None
+    employee_directory: SqlAlchemyEosEmployeeDirectoryRepository | None
     approver_resolution_service: EosApproverResolutionService | None
     projects: SqlAlchemyEosProjectRepository | None
     project_application_service: EosProjectApplicationService | None
@@ -952,6 +954,11 @@ def build_eos_dependencies(
         and authorization_source is not None
         else None
     )
+    employee_directory = (
+        SqlAlchemyEosEmployeeDirectoryRepository(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
     legal_entity_service = (
         EosLegalEntityService(legal_entities, authorization_source)
         if legal_entities is not None and authorization_source is not None
@@ -1150,6 +1157,7 @@ def build_eos_dependencies(
         database_runtime=database_runtime,
         business_transactions=business_transactions,
         organization=organization,
+        employee_directory=employee_directory,
         approver_resolution_service=approver_resolution_service,
         projects=projects,
         project_application_service=project_application_service,

@@ -237,6 +237,28 @@ paths:
       responses:
         "200": {description: Tenant user was suspended or reactivated without deletion.}
         "403": {description: Tenant identity authority is missing or mismatched.}
+  /api/v1/administration/tenants/{tenant_id}/employee-directory:
+    get:
+      operationId: listAeTenantEmployeeDirectory
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant:organization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: include_suspended, in: query, schema: {type: boolean, default: false}}
+        - {name: include_contact, in: query, schema: {type: boolean, default: false}}
+      responses:
+        "200": {description: Tenant-scoped employee business directory projection.}
+        "403": {description: Tenant mismatch or employee-directory read denied.}
+    post:
+      operationId: createAeTenantEmployeeProfile
+      tags: [Administration]
+      x-nex-required-user-scopes: [workspace:use, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        "201": {description: Tenant employee business profile created or exactly replayed.}
+        "403": {description: Tenant mismatch or employee-directory administration denied.}
   /api/v1/administration/tenants/{tenant_id}/access-events:
     get:
       operationId: listAeAdministrationAccessEvents

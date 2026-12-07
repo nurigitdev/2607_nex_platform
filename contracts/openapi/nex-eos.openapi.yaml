@@ -2614,6 +2614,57 @@ paths:
         "200": {description: Leadership assignment lifecycle transitioned without physical deletion.}
         "403": {description: Tenant organization administration is denied.}
         "409": {description: Leadership assignment revision is stale.}
+  /internal/v1/admin/tenants/{tenant_id}/employee-directory:
+    get:
+      operationId: listTenantEmployeeDirectory
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:read"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: include_suspended, in: query, schema: {type: boolean, default: false}}
+        - {name: include_contact, in: query, schema: {type: boolean, default: false}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Tenant-scoped EOS employee business profiles.}
+        "403": {description: Tenant employee-directory read is denied.}
+    post:
+      operationId: createTenantEmployeeProfile
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-caller: nex-ae-api
+      x-nex-required-scopes: [service:call, "tenant:organization:admin"]
+      parameters:
+        - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: X-NEX-Federated-Operator-Context, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject_id, employee_id, display_name, org_unit_id, position_name, contact]
+              properties:
+                subject_id: {type: string}
+                employee_id: {type: string}
+                display_name: {type: string}
+                org_unit_id: {type: string, format: uuid}
+                position_name: {type: string}
+                work_responsibility: {type: [string, "null"]}
+                contact:
+                  type: object
+                  additionalProperties: false
+                  required: [email, phone]
+                  properties:
+                    email: {type: string, format: email}
+                    phone: {type: string}
+      responses:
+        "201": {description: Employee profile created or exactly replayed with contact redacted.}
+        "403": {description: Tenant employee-directory administration is denied.}
+        "409": {description: Employee identity has conflicting semantics.}
+        "422": {description: Employee profile input is invalid.}
   /internal/v1/organization/approver-resolutions:
     post:
       operationId: resolveEosApprover

@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
 
-**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0` CLOSED)
+**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1A` CLOSED)
 
 **Predecessors:** W80-CA00P.6, W80-CA00I.7.6
 
@@ -425,6 +425,14 @@ CA00Q acceptance.
 - close EOS Employee Directory ownership and privacy;
 - provision and verify organization, users, authority, and credentials through
   product paths.
+
+**Entry correction:** `W80-CA00Q.1A` is CLOSED. EOS now owns a Tenant-scoped
+Employee Directory business profile while OA remains identity/authorization
+SoR, and protected PostgreSQL privacy/replay acceptance passes. The parent
+Slice remains OPEN because the historical M10 runner still establishes company
+business master through direct seed helpers. Product-grade
+Tenant-to-`BUSINESS_READY` profile selection and orchestration must be fixed
+before TEST_MYBEE_001 can be admitted.
 
 ### W80-CA00Q.2: TEST_MYBEE_002 Project Rejection/Re-entry
 

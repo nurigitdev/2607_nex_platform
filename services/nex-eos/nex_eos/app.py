@@ -21,9 +21,10 @@ from .coa_release_admin_api import register_coa_release_admin_routes
 from .config import EosSettings, load_eos_settings
 from .cost_allocation_api import register_cost_allocation_routes
 from .cost_source_pool_api import register_cost_source_pool_routes
-from .document_signoff import SqlAlchemyDocumentSignoffContextRepository
 from .dependencies import build_eos_dependencies
+from .document_signoff import SqlAlchemyDocumentSignoffContextRepository
 from .electronic_approval_api import register_electronic_approval_routes
+from .employee_directory_api import register_employee_directory_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
 from .legal_entity_api import register_legal_entity_routes
@@ -87,6 +88,7 @@ def create_eos_app(
     app.state.eos_database_runtime = dependencies.database_runtime
     app.state.eos_business_transactions = dependencies.business_transactions
     app.state.eos_organization = dependencies.organization
+    app.state.eos_employee_directory = dependencies.employee_directory
     app.state.eos_approver_resolution_service = dependencies.approver_resolution_service
     app.state.eos_projects = dependencies.projects
     app.state.eos_project_application_service = dependencies.project_application_service
@@ -233,6 +235,7 @@ def create_eos_app(
     register_accounting_display_routes(app)
     register_scoped_approval_routes(app)
     register_organization_routes(app)
+    register_employee_directory_routes(app)
     register_project_application_routes(app)
     register_project_routes(app)
     register_project_entitlement_reconciliation_routes(app)
