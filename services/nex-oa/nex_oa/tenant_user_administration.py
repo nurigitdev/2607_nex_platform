@@ -19,7 +19,10 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from nex_oa.auth_events import OaAuthEventError, OaAuthEventRepository
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
 from nex_oa.authorization_resolver import canonical_human_scope
-from nex_oa.credentials import InMemoryOaCredentialRegistry
+from nex_oa.credentials import (
+    InMemoryOaCredentialRegistry,
+    employee_id_original_from_payload,
+)
 from nex_oa.human_authority_profiles import (
     OA_AUTHORITY_PROFILE_TENANT_ADMIN,
     resolve_human_authority_profile,
@@ -42,9 +45,7 @@ OA_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
 OA_TENANT_AUDIT_READ_SERVICE_SCOPE = "tenant.audit:read"
 OA_TENANT_ADMIN_GROUP_ID = "tenant-admins"
 OA_PROJECT_APPLICATION_CREATE_SCOPE = "project:application:create"
-OA_PROJECT_APPLICATION_DIRECTORY_SCHEMA_VERSION = (
-    "oa_project_application_directory.v1"
-)
+OA_PROJECT_APPLICATION_DIRECTORY_SCHEMA_VERSION = "oa_project_application_directory.v1"
 USER_LIFECYCLE_STATES = frozenset({"ACTIVE", "SUSPENDED"})
 
 
@@ -81,6 +82,10 @@ class OaTenantUserAdministrationRepository(Protocol):
     ) -> dict[str, Any]: ...
 
     def transition_user(
+        self, command: Mapping[str, Any], *, context: Mapping[str, Any]
+    ) -> dict[str, Any]: ...
+
+    def activate_initial_credential(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]: ...
 
@@ -325,6 +330,73 @@ class InMemoryOaTenantUserAdministrationRepository:
         self._remember(command, result)
         return result
 
+    def activate_initial_credential(
+        self, command: Mapping[str, Any], *, context: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        replay = self._replay(command)
+        if replay is not None:
+            return replay
+        tenant_id = str(command["tenant_id"])
+        subject_id = str(command["subject_id"])
+        membership_snapshot = self.membership_registry.get_membership(
+            tenant_id=tenant_id, subject_id=subject_id
+        )
+        if membership_snapshot is None:
+            raise _not_found("Tenant user membership")
+        membership = membership_snapshot["membership"]
+        if membership.get("status") != "ACTIVE":
+            raise _conflict("initial credential requires an active Tenant membership")
+        metadata = membership.get("metadata") or {}
+        if (
+            metadata.get("credential_bootstrap_ref")
+            != command["credential_bootstrap_ref"]
+        ):
+            raise _conflict("credential bootstrap reference does not match membership")
+        employee_id = str(command["employee_id"])
+        existing = self.credential_registry.get_credential(
+            tenant_id=tenant_id, employee_id=employee_id
+        )
+        if existing is None:
+            for record in self.credential_registry.credentials.values():
+                if (
+                    record.get("tenant_ref", {}).get("id") == tenant_id
+                    and record.get("subject_ref", {}).get("id") == subject_id
+                ):
+                    raise _conflict("Tenant user already has a local credential")
+            existing = self.credential_registry.ensure_credential(
+                {
+                    "tenant_id": tenant_id,
+                    "subject_id": subject_id,
+                    "employee_id": employee_id,
+                    "password": command["password"],
+                    "credential_metadata": {
+                        "credential_bootstrap_ref": command["credential_bootstrap_ref"],
+                        "activation_source": "tenant_user_administration",
+                    },
+                }
+            )
+            credential_replay = False
+        else:
+            credential = existing["credential"]
+            if credential.get("subject_ref", {}).get("id") != subject_id:
+                raise _conflict("employee ID is already bound to another Tenant user")
+            if (
+                credential.get("metadata", {}).get("credential_bootstrap_ref")
+                != command["credential_bootstrap_ref"]
+            ):
+                raise _conflict(
+                    "local credential was activated by another bootstrap reference"
+                )
+            credential_replay = True
+        result = _credential_activation_result(
+            command,
+            credential_id=str(existing["credential"]["credential_id"]),
+            credential_status=str(existing["credential"]["status"]),
+            replay=credential_replay,
+        )
+        self._remember(command, result)
+        return result
+
     def _is_last_active_tenant_admin(self, tenant_id: str, subject_id: str) -> bool:
         target = self.authorization_repository.group_members.get(
             (tenant_id, OA_TENANT_ADMIN_GROUP_ID, subject_id)
@@ -398,6 +470,20 @@ class OaTenantUserAdministrationService:
             raise _conflict("Tenant Admin cannot suspend or reactivate itself")
         return self.repository.transition_user(
             build_user_transition_command(tenant_id, subject_id, payload),
+            context=context,
+        )
+
+    def activate_initial_credential(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        payload: Mapping[str, Any],
+        context: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        self._require_tenant_actor(tenant_id, context, OA_TENANT_IDENTITY_ADMIN_SCOPE)
+        return self.repository.activate_initial_credential(
+            build_initial_credential_activation_command(tenant_id, subject_id, payload),
             context=context,
         )
 
@@ -605,6 +691,37 @@ def build_user_transition_command(
     )
 
 
+def build_initial_credential_activation_command(
+    tenant_id: str, subject_id: str, payload: Mapping[str, Any]
+) -> dict[str, Any]:
+    allowed = {
+        "command_id",
+        "employee_id",
+        "credential_bootstrap_ref",
+        "initial_password",
+    }
+    _fields(payload, allowed)
+    password = _text(payload["initial_password"], "initial_password", maximum=256)
+    if len(password) < 8:
+        raise _invalid("initial_password must contain at least 8 characters")
+    command = _hash(
+        {
+            "command_type": "INITIAL_CREDENTIAL_ACTIVATE",
+            "command_id": _text(payload["command_id"], "command_id"),
+            "tenant_id": normalize_registry_id(tenant_id, field_name="tenant_id"),
+            "subject_id": normalize_registry_id(subject_id, field_name="subject_id"),
+            "employee_id": employee_id_original_from_payload(payload),
+            "credential_bootstrap_ref": _text(
+                payload["credential_bootstrap_ref"], "credential_bootstrap_ref"
+            ),
+        }
+    )
+    # The secret is intentionally attached after semantic hashing so it can
+    # never enter command identity, audit details, or replay evidence.
+    command["password"] = password
+    return command
+
+
 def register_tenant_user_administration_routes(
     app: FastAPI, *, service: OaTenantUserAdministrationService
 ) -> None:
@@ -728,6 +845,36 @@ def register_tenant_user_administration_routes(
             authorization,
             OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
             lambda: service.transition_user(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                payload=payload,
+                context=_context(request, actor_tenant_id, actor_subject_id),
+            ),
+        )
+
+    @app.post(
+        "/internal/v1/admin/tenants/{tenant_id}/users/{subject_id}/"
+        "credential-bootstrap/activate",
+        response_model=None,
+    )
+    def activate_initial_credential(
+        tenant_id: str,
+        subject_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+        actor_tenant_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Tenant-Id"
+        ),
+        actor_subject_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Subject-Id"
+        ),
+    ):
+        return _route(
+            request,
+            authorization,
+            OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
+            lambda: service.activate_initial_credential(
                 tenant_id=tenant_id,
                 subject_id=subject_id,
                 payload=payload,
@@ -869,6 +1016,33 @@ def _user_result(
         },
         "revoked_session_count": revoked_session_count,
         "disabled_group_count": disabled_group_count,
+    }
+
+
+def _credential_activation_result(
+    command: Mapping[str, Any],
+    *,
+    credential_id: str,
+    credential_status: str,
+    replay: bool,
+) -> dict[str, Any]:
+    return {
+        "response_schema_version": OA_TENANT_USER_ADMIN_SCHEMA_VERSION,
+        "operation": "INITIAL_CREDENTIAL_ACTIVATE",
+        "command_id": command["command_id"],
+        "tenant_id": command["tenant_id"],
+        "subject_id": command["subject_id"],
+        "employee_id": command["employee_id"],
+        "credential_id": credential_id,
+        "credential_status": credential_status,
+        "bootstrap_ref_hash": semantic_sha256_hash_ref(
+            {
+                "domain": "OA-CREDENTIAL-BOOTSTRAP-REF-V1",
+                "value": command["credential_bootstrap_ref"],
+            }
+        ),
+        "replay": replay,
+        "secret_included": False,
     }
 
 

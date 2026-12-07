@@ -247,6 +247,38 @@ paths:
         "409":
           description: Revision, self-action, or anti-lockout rule conflicts.
         "503": {description: OA administration persistence is unavailable.}
+  /internal/v1/admin/tenants/{tenant_id}/users/{subject_id}/credential-bootstrap/activate:
+    post:
+      operationId: activateOaTenantUserInitialCredential
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, "tenant:identity:admin"]
+      x-nex-secret-fields: [initial_password]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/SubjectId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitialCredentialActivationRequest"
+      responses:
+        "200":
+          description: Initial local credential was activated from the exact membership bootstrap reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitialCredentialActivationResponse"
+        "400": {description: Credential activation command is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant identity administration authority is missing.}
+        "404": {description: Active Tenant membership was not found.}
+        "409": {description: "Bootstrap reference, employee identity, or command identity conflicts."}
+        "503": {description: OA administration persistence is unavailable.}
   /internal/v1/admin/tenants/{tenant_id}/access-events:
     get:
       operationId: listOaTenantAccessEvents
@@ -1620,6 +1652,48 @@ components:
         expected_subject_revision: {type: integer, minimum: 1}
         expected_membership_revision: {type: integer, minimum: 1}
         reason_code: {type: string, minLength: 1, maxLength: 128}
+    InitialCredentialActivationRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, employee_id, credential_bootstrap_ref, initial_password]
+      properties:
+        command_id: {type: string, minLength: 1, maxLength: 128}
+        employee_id:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        credential_bootstrap_ref: {type: string, minLength: 1, maxLength: 128}
+        initial_password: {type: string, minLength: 8, maxLength: 256, writeOnly: true}
+    InitialCredentialActivationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - response_schema_version
+        - operation
+        - command_id
+        - tenant_id
+        - subject_id
+        - employee_id
+        - credential_id
+        - credential_status
+        - bootstrap_ref_hash
+        - replay
+        - secret_included
+        - request_id
+        - trace_id
+      properties:
+        response_schema_version: {const: oa_tenant_user_administration.v1}
+        operation: {const: INITIAL_CREDENTIAL_ACTIVATE}
+        command_id: {type: string}
+        tenant_id: {type: string}
+        subject_id: {type: string}
+        employee_id: {type: string}
+        credential_id: {type: string, format: uuid}
+        credential_status: {type: string, enum: [ACTIVE]}
+        bootstrap_ref_hash: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        replay: {type: boolean}
+        secret_included: {const: false}
+        request_id: {type: string}
+        trace_id: {type: string}
     TenantUserAdministrationResponse:
       type: object
       additionalProperties: false

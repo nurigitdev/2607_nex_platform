@@ -426,15 +426,17 @@ CA00Q acceptance.
 - provision and verify organization, users, authority, and credentials through
   product paths.
 
-**Entry correction:** `W80-CA00Q.1A` and `W80-CA00Q.1B` are CLOSED. EOS now owns a Tenant-scoped
+**Entry correction:** `W80-CA00Q.1A`, `W80-CA00Q.1B`, and `W80-CA00Q.1C` are CLOSED. EOS now owns a Tenant-scoped
 Employee Directory business profile while OA remains identity/authorization
 SoR. EOS also exposes a versioned, digest-bound Tenant Business Foundation
 profile and restart-safe protected coordinator for the authoritative business
-master boundary. Privacy, replay, partial-resume, cross-Tenant, OCI packaging,
-and PostgreSQL acceptance pass. The parent Slice remains OPEN because the
-historical M10 runner has not yet been replaced by one product-path composition
-covering Tenant, administrator, organization, employees, authority, credentials,
-and this new foundation coordinator.
+master boundary. OA now binds initial credential activation to the authoritative
+membership bootstrap reference without exposing or persisting a raw password.
+Privacy, replay, partial-resume, cross-Tenant, OCI packaging, and PostgreSQL
+acceptance pass. The parent Slice remains OPEN because the historical M10 runner
+has not yet been replaced by one product-path composition covering Tenant,
+administrator, organization, employees, authority, credentials, and this new
+foundation coordinator.
 
 ### W80-CA00Q.2: TEST_MYBEE_002 Project Rejection/Re-entry
 

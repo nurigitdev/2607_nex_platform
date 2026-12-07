@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -412,6 +413,17 @@ def test_sql_repository_provisions_and_replays_atomic_tenant(tmp_path: Path) -> 
         == provisioned
     )
     assert provisioned["tenant"]["lifecycle_state"] == "ACTIVE"
+    with engine.connect() as connection:
+        membership_metadata = connection.execute(
+            text(
+                "SELECT metadata FROM oa_tenant_memberships "
+                "WHERE tenant_id = 'tenant-one' "
+                "AND subject_id = 'tenant-admin-1'"
+            )
+        ).scalar_one()
+    assert json.loads(membership_metadata) == {
+        "credential_bootstrap_ref": "oa.invitation:invite-1"
+    }
     assert repository.count_active_platform_admins() == 1
     assert repository.has_active_platform_scope(
         subject_tenant_id="platform-home",

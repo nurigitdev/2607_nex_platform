@@ -335,7 +335,7 @@ class SqlAlchemyOaTenantAdministrationRepository:
                     roles, scopes, metadata, created_at, updated_at
                 ) VALUES (
                     :tenant_id, 'oa.user', :subject_id, 'ACTIVE',
-                    {roles}, {scopes}, '{{}}', :now, :now
+                    {roles}, {scopes}, {metadata}, :now, :now
                 )
                 """),
             {
@@ -343,6 +343,9 @@ class SqlAlchemyOaTenantAdministrationRepository:
                 "subject_id": command["first_admin_subject_id"],
                 "roles": _json_dumps(OA_TENANT_ADMIN_ROLES),
                 "scopes": _json_dumps(OA_TENANT_ADMIN_SCOPES),
+                "metadata": _json_dumps(
+                    {"credential_bootstrap_ref": command["credential_bootstrap_ref"]}
+                ),
                 "now": now,
             },
         )

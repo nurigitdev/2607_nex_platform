@@ -15,7 +15,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from nex_oa.auth_events import OaAuthEventRepository
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
 from nex_oa.authorization_resolver import canonical_human_scope
-from nex_oa.credentials import InMemoryOaCredentialRegistry
+from nex_oa.credentials import (
+    OA_LOCAL_CREDENTIAL_SCHEMA_VERSION,
+    InMemoryOaCredentialRegistry,
+    hash_password,
+    normalize_employee_id,
+    password_hash_algorithm,
+    stable_credential_id,
+)
 from nex_oa.human_authority_profiles import (
     OA_AUTHORITY_PROFILE_TENANT_ADMIN,
     resolve_human_authority_profile,
@@ -29,6 +36,7 @@ from nex_oa.tenant_user_administration import (
     OaTenantUserAdministrationError,
     OaTenantUserAdministrationRepository,
     _conflict,
+    _credential_activation_result,
     _forced_revocation_event,
     _not_found,
     _user_result,
@@ -111,8 +119,9 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
         try:
             with self._session_factory() as session:
-                rows = session.execute(
-                    text("""
+                rows = (
+                    session.execute(
+                        text("""
                         SELECT s.subject_id,
                                COALESCE(MAX(c.employee_id), s.subject_id) AS account_id,
                                s.display_name
@@ -134,8 +143,11 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                         ORDER BY account_id, s.subject_id
                         LIMIT :limit
                         """),
-                    {"tenant_id": tenant, "limit": limit},
-                ).mappings().all()
+                        {"tenant_id": tenant, "limit": limit},
+                    )
+                    .mappings()
+                    .all()
+                )
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
         return [
@@ -166,6 +178,15 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
     ) -> dict[str, Any]:
         return self._transaction(
             lambda session: self._transition_user(
+                session, command=command, context=context
+            )
+        )
+
+    def activate_initial_credential(
+        self, command: Mapping[str, Any], *, context: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        return self._transaction(
+            lambda session: self._activate_initial_credential(
                 session, command=command, context=context
             )
         )
@@ -505,6 +526,137 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
         )
         return result
 
+    def _activate_initial_credential(
+        self,
+        session: Session,
+        *,
+        command: Mapping[str, Any],
+        context: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        replay = self._replay(session, command)
+        if replay is not None:
+            return replay
+        tenant_id = str(command["tenant_id"])
+        subject_id = str(command["subject_id"])
+        current = self._select_user(session, tenant_id, subject_id)
+        if current is None:
+            raise _not_found("Tenant user membership")
+        if (
+            current["subject_status"] != "ACTIVE"
+            or current["membership_status"] != "ACTIVE"
+        ):
+            raise _conflict("initial credential requires an active Tenant membership")
+        if (
+            _json_value(current["membership_metadata"], {}).get(
+                "credential_bootstrap_ref"
+            )
+            != command["credential_bootstrap_ref"]
+        ):
+            raise _conflict("credential bootstrap reference does not match membership")
+        employee_id = str(command["employee_id"])
+        normalized_employee_id = normalize_employee_id(employee_id)
+        lock_clause = (
+            " FOR UPDATE" if session.get_bind().dialect.name == "postgresql" else ""
+        )
+        rows = (
+            session.execute(
+                text(f"""
+                SELECT credential_id, subject_id, status, metadata
+                FROM oa_local_credentials
+                WHERE tenant_id = :tenant_id
+                  AND (normalized_employee_id = :normalized_employee_id
+                       OR subject_id = :subject_id)
+                {lock_clause}
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "normalized_employee_id": normalized_employee_id,
+                    "subject_id": subject_id,
+                },
+            )
+            .mappings()
+            .all()
+        )
+        if rows:
+            existing = rows[0]
+            if len(rows) != 1 or str(existing["subject_id"]) != subject_id:
+                raise _conflict("employee ID is already bound to another Tenant user")
+            if (
+                _json_value(existing["metadata"], {}).get("credential_bootstrap_ref")
+                != command["credential_bootstrap_ref"]
+            ):
+                raise _conflict(
+                    "local credential was activated by another bootstrap reference"
+                )
+            credential_id = str(existing["credential_id"])
+            credential_status = str(existing["status"])
+            credential_replay = True
+        else:
+            now = _utc_now()
+            password_hash = hash_password(str(command["password"]))
+            credential_id = stable_credential_id(
+                tenant_id=tenant_id,
+                normalized_employee_id=normalized_employee_id,
+            )
+            credential_status = "ACTIVE"
+            session.execute(
+                text("""
+                    INSERT INTO oa_local_credentials (
+                        credential_id, credential_schema_version, tenant_id,
+                        subject_ref_type, subject_id, employee_id,
+                        normalized_employee_id, status, password_hash,
+                        password_hash_algorithm, failed_attempt_count, locked_at,
+                        password_changed_at, metadata, created_at, updated_at
+                    ) VALUES (
+                        :credential_id, :credential_schema_version, :tenant_id,
+                        'oa.user', :subject_id, :employee_id,
+                        :normalized_employee_id, 'ACTIVE', :password_hash,
+                        :password_hash_algorithm, 0, NULL,
+                        :now, :metadata, :now, :now
+                    )
+                    """),
+                {
+                    "credential_id": credential_id,
+                    "credential_schema_version": OA_LOCAL_CREDENTIAL_SCHEMA_VERSION,
+                    "tenant_id": tenant_id,
+                    "subject_id": subject_id,
+                    "employee_id": employee_id,
+                    "normalized_employee_id": normalized_employee_id,
+                    "password_hash": password_hash,
+                    "password_hash_algorithm": password_hash_algorithm(password_hash),
+                    "metadata": _json_param(
+                        session,
+                        {
+                            "credential_bootstrap_ref": command[
+                                "credential_bootstrap_ref"
+                            ],
+                            "activation_source": "tenant_user_administration",
+                        },
+                    ),
+                    "now": now,
+                },
+            )
+            credential_replay = False
+        result = _credential_activation_result(
+            command,
+            credential_id=credential_id,
+            credential_status=credential_status,
+            replay=credential_replay,
+        )
+        revision = max(
+            int(current["subject_revision"]), int(current["membership_revision"])
+        )
+        self._insert_admin_event(
+            session,
+            command=command,
+            context=context,
+            event_type="TENANT_USER_INITIAL_CREDENTIAL_ACTIVATED",
+            previous_revision=revision,
+            next_revision=revision,
+            result=result,
+        )
+        return result
+
     def _select_user(
         self, session: Session, tenant_id: str, subject_id: str
     ) -> dict[str, Any] | None:
@@ -517,7 +669,7 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
                            s.metadata AS subject_metadata,
                            m.status AS membership_status,
                            m.revision AS membership_revision,
-                           m.roles, m.scopes
+                           m.roles, m.scopes, m.metadata AS membership_metadata
                     FROM oa_subjects s
                     JOIN oa_tenant_memberships m
                       ON m.tenant_id = s.tenant_id

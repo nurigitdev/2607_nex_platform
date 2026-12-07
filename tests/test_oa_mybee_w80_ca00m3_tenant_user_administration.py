@@ -19,6 +19,7 @@ from nex_oa.tenant_user_administration import (
     InMemoryOaTenantUserAdministrationRepository,
     OaTenantUserAdministrationError,
     OaTenantUserAdministrationService,
+    build_initial_credential_activation_command,
     build_user_create_command,
     build_user_transition_command,
     build_user_update_command,
@@ -175,6 +176,187 @@ def test_user_create_update_and_exact_replay() -> None:
             tenant_id="tenant-one",
             payload=_create_payload(subject_id="user-2"),
             context=_context(),
+        )
+
+
+def test_initial_credential_activation_is_bootstrap_bound_and_secret_free() -> None:
+    service, repository, _, memberships, credentials, _, _, _ = _memory_service()
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    payload = {
+        "command_id": "activate-user-credential",
+        "employee_id": "E1001",
+        "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+        "initial_password": "StrongPass123!",
+    }
+    command = build_initial_credential_activation_command(
+        "tenant-one", "user-1", payload
+    )
+    assert "StrongPass123!" not in command["payload_hash"]
+    activated = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload=payload,
+        context=_context(),
+    )
+    assert activated["operation"] == "INITIAL_CREDENTIAL_ACTIVATE"
+    assert activated["credential_status"] == "ACTIVE"
+    assert activated["secret_included"] is False
+    assert "StrongPass123!" not in str(activated)
+    assert (
+        credentials.verify_credential(
+            {
+                "tenant_id": "tenant-one",
+                "employee_id": "E1001",
+                "password": "StrongPass123!",
+            }
+        )["subject_ref"]["id"]
+        == "user-1"
+    )
+    assert (
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload=payload,
+            context=_context(),
+        )
+        == activated
+    )
+    semantic_replay = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload={**payload, "command_id": "activate-user-credential-retry"},
+        context=_context(),
+    )
+    assert semantic_replay["replay"] is True
+    assert "password" not in str(repository.events_by_command).lower()
+
+    with pytest.raises(OaTenantUserAdministrationError, match="does not match"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={
+                **payload,
+                "command_id": "wrong-bootstrap",
+                "credential_bootstrap_ref": "oa.invitation:wrong",
+            },
+            context=_context(),
+        )
+    memberships.memberships[("tenant-one", "user-1")]["status"] = "DISABLED"
+    with pytest.raises(OaTenantUserAdministrationError, match="active Tenant"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "inactive-membership"},
+            context=_context(),
+        )
+
+
+def test_initial_credential_activation_rejects_employee_identity_collision() -> None:
+    service, _, _, _, credentials, _, _, _ = _memory_service()
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    credentials.ensure_credential(
+        {
+            "tenant_id": "tenant-one",
+            "subject_id": "other-user",
+            "employee_id": "E1001",
+            "password": "StrongPass123!",
+        }
+    )
+    with pytest.raises(OaTenantUserAdministrationError, match="another Tenant user"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={
+                "command_id": "employee-collision",
+                "employee_id": "E1001",
+                "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+                "initial_password": "StrongPass123!",
+            },
+            context=_context(),
+        )
+
+
+def test_initial_credential_activation_rejects_missing_and_duplicate_subject_binding() -> (
+    None
+):
+    service, _, _, _, credentials, _, _, _ = _memory_service()
+    payload = {
+        "command_id": "missing-membership",
+        "employee_id": "E1001",
+        "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+        "initial_password": "StrongPass123!",
+    }
+    with pytest.raises(OaTenantUserAdministrationError, match="not found"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload=payload,
+            context=_context(),
+        )
+
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    credentials.ensure_credential(
+        {
+            "tenant_id": "tenant-one",
+            "subject_id": "user-1",
+            "employee_id": "E9999",
+            "password": "StrongPass123!",
+        }
+    )
+    with pytest.raises(OaTenantUserAdministrationError, match="already has"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "duplicate-subject-binding"},
+            context=_context(),
+        )
+
+
+def test_initial_credential_activation_rejects_corrupt_existing_bootstrap() -> None:
+    service, _, _, _, credentials, _, _, _ = _memory_service()
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    payload = {
+        "command_id": "activate-before-corruption",
+        "employee_id": "E1001",
+        "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+        "initial_password": "StrongPass123!",
+    }
+    service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload=payload,
+        context=_context(),
+    )
+    credential = next(iter(credentials.credentials.values()))
+    credential["metadata"]["credential_bootstrap_ref"] = "oa.invitation:corrupt"
+    with pytest.raises(OaTenantUserAdministrationError, match="another bootstrap"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "corrupt-bootstrap-retry"},
+            context=_context(),
+        )
+
+
+def test_initial_credential_activation_rejects_short_password() -> None:
+    with pytest.raises(OaTenantUserAdministrationError, match="at least 8"):
+        build_initial_credential_activation_command(
+            "tenant-one",
+            "user-1",
+            {
+                "command_id": "short-password",
+                "employee_id": "E1001",
+                "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+                "initial_password": "short",
+            },
         )
 
 
@@ -614,6 +796,20 @@ def test_routes_require_tenant_scope_and_actor_binding() -> None:
         },
     )
     assert updated.status_code == 200
+    activated = TestClient(app).post(
+        "/internal/v1/admin/tenants/tenant-one/users/user-1/"
+        "credential-bootstrap/activate",
+        headers=headers,
+        json={
+            "command_id": "route-credential-activate",
+            "employee_id": "E1001",
+            "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+            "initial_password": "StrongPass123!",
+        },
+    )
+    assert activated.status_code == 200
+    assert activated.json()["secret_included"] is False
+    assert "StrongPass123!" not in activated.text
     suspended = TestClient(app).patch(
         "/internal/v1/admin/tenants/tenant-one/users/user-1/lifecycle",
         headers=headers,
@@ -777,7 +973,7 @@ def _create_sqlite_schema(engine) -> None:
         "CREATE TABLE oa_tenants (tenant_id TEXT PRIMARY KEY, display_name TEXT, status TEXT, lifecycle_state TEXT)",
         "CREATE TABLE oa_subjects (tenant_id TEXT, subject_ref_type TEXT, subject_id TEXT, display_name TEXT, status TEXT, revision INTEGER, metadata TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY (tenant_id, subject_ref_type, subject_id))",
         "CREATE TABLE oa_tenant_memberships (tenant_id TEXT, subject_ref_type TEXT, subject_id TEXT, status TEXT, revision INTEGER, roles TEXT, scopes TEXT, metadata TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY (tenant_id, subject_ref_type, subject_id))",
-        "CREATE TABLE oa_local_credentials (credential_id TEXT PRIMARY KEY, tenant_id TEXT, subject_ref_type TEXT, subject_id TEXT, status TEXT, updated_at TEXT)",
+        "CREATE TABLE oa_local_credentials (credential_id TEXT PRIMARY KEY, credential_schema_version TEXT, tenant_id TEXT, subject_ref_type TEXT, subject_id TEXT, employee_id TEXT, normalized_employee_id TEXT, status TEXT, password_hash TEXT, password_hash_algorithm TEXT, failed_attempt_count INTEGER, locked_at TEXT, password_changed_at TEXT, metadata TEXT, created_at TEXT, updated_at TEXT)",
         "CREATE TABLE oa_user_sessions (session_id TEXT PRIMARY KEY, tenant_id TEXT, subject_ref_type TEXT, subject_id TEXT, status TEXT, revoked_at TEXT, updated_at TEXT)",
         "CREATE TABLE oa_group_members (tenant_id TEXT, group_id TEXT, subject_ref_type TEXT, subject_id TEXT, status TEXT, revision INTEGER, updated_at TEXT, PRIMARY KEY (tenant_id, group_id, subject_id))",
         "CREATE TABLE oa_admin_event (event_id TEXT PRIMARY KEY, event_schema_version TEXT, event_type TEXT, command_id TEXT UNIQUE, target_tenant_id TEXT, target_subject_id TEXT, previous_revision INTEGER, next_revision INTEGER, actor_ref TEXT, request_id TEXT, trace_id TEXT, payload_hash TEXT, details TEXT, occurred_at TEXT)",
@@ -821,14 +1017,66 @@ def test_sql_repository_create_update_suspend_and_replay(tmp_path: Path) -> None
         tenant_id="tenant-one", payload=_create_payload(), context=_context()
     )
     assert created["user"]["lifecycle_state"] == "ACTIVE"
+    credential = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload={
+            "command_id": "sql-credential-activate",
+            "employee_id": "E1001",
+            "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+            "initial_password": "StrongPass123!",
+        },
+        context=_context(),
+    )
+    assert credential["credential_status"] == "ACTIVE"
+    assert credential["replay"] is False
+    assert (
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={
+                "command_id": "sql-credential-activate",
+                "employee_id": "E1001",
+                "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+                "initial_password": "StrongPass123!",
+            },
+            context=_context(),
+        )
+        == credential
+    )
+    credential_replay = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload={
+            "command_id": "sql-credential-activate-retry",
+            "employee_id": "E1001",
+            "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+            "initial_password": "DifferentPass123!",
+        },
+        context=_context(),
+    )
+    assert credential_replay["replay"] is True
+    with engine.connect() as connection:
+        stored = (
+            connection.execute(
+                text(
+                    "SELECT password_hash, metadata FROM oa_local_credentials "
+                    "WHERE credential_id = :credential_id"
+                ),
+                {"credential_id": credential["credential_id"]},
+            )
+            .mappings()
+            .one()
+        )
+    assert "StrongPass123!" not in str(stored["password_hash"])
+    assert "DifferentPass123!" not in str(stored["password_hash"])
+    assert "oa.invitation:invite-user-1" in str(stored["metadata"])
     assert repository.resolve_user_identities(
         tenant_id="tenant-one", subject_ids=("user-1", "missing-user", "user-1")
-    ) == {
-        "user-1": {"account_id": "user-1", "display_name": "User One"}
-    }
-    assert repository.resolve_user_identities(
-        tenant_id="tenant-one", subject_ids=()
-    ) == {}
+    ) == {"user-1": {"account_id": "user-1", "display_name": "User One"}}
+    assert (
+        repository.resolve_user_identities(tenant_id="tenant-one", subject_ids=()) == {}
+    )
     assert (
         service.create_user(
             tenant_id="tenant-one", payload=_create_payload(), context=_context()
@@ -939,13 +1187,139 @@ def test_sql_repository_create_update_suspend_and_replay(tmp_path: Path) -> None
         )
         assert (
             connection.execute(text("SELECT COUNT(*) FROM oa_admin_event")).scalar_one()
-            == 4
+            == 6
         )
         assert (
             connection.execute(
                 text("SELECT event_type FROM oa_auth_events")
             ).scalar_one()
             == "SESSION_REVOKED_ADMIN"
+        )
+
+
+def test_sql_credential_activation_rejects_invalid_membership_and_binding(
+    tmp_path: Path,
+) -> None:
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'credential-errors.db'}")
+    _create_sqlite_schema(engine)
+    repository = SqlAlchemyOaTenantUserAdministrationRepository(
+        sessionmaker(engine, expire_on_commit=False)
+    )
+    service = OaTenantUserAdministrationService(
+        repository, InMemoryOaAuthEventRepository()
+    )
+    payload = {
+        "command_id": "sql-missing-user",
+        "employee_id": "E1001",
+        "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+        "initial_password": "StrongPass123!",
+    }
+    with pytest.raises(OaTenantUserAdministrationError, match="not found"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload=payload,
+            context=_context(),
+        )
+
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE oa_tenant_memberships SET status='DISABLED' "
+                "WHERE tenant_id='tenant-one' AND subject_id='user-1'"
+            )
+        )
+    with pytest.raises(OaTenantUserAdministrationError, match="active Tenant"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "sql-inactive-user"},
+            context=_context(),
+        )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE oa_tenant_memberships SET status='ACTIVE' "
+                "WHERE tenant_id='tenant-one' AND subject_id='user-1'"
+            )
+        )
+    with pytest.raises(OaTenantUserAdministrationError, match="does not match"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={
+                **payload,
+                "command_id": "sql-bootstrap-mismatch",
+                "credential_bootstrap_ref": "oa.invitation:wrong",
+            },
+            context=_context(),
+        )
+
+    activated = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload={**payload, "command_id": "sql-valid-activation"},
+        context=_context(),
+    )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE oa_local_credentials SET subject_id='other-user' "
+                "WHERE credential_id=:credential_id"
+            ),
+            {"credential_id": activated["credential_id"]},
+        )
+    with pytest.raises(OaTenantUserAdministrationError, match="another Tenant user"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "sql-employee-collision"},
+            context=_context(),
+        )
+
+
+def test_sql_credential_activation_rejects_corrupt_existing_bootstrap(
+    tmp_path: Path,
+) -> None:
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'credential-drift.db'}")
+    _create_sqlite_schema(engine)
+    repository = SqlAlchemyOaTenantUserAdministrationRepository(
+        sessionmaker(engine, expire_on_commit=False)
+    )
+    service = OaTenantUserAdministrationService(
+        repository, InMemoryOaAuthEventRepository()
+    )
+    service.create_user(
+        tenant_id="tenant-one", payload=_create_payload(), context=_context()
+    )
+    payload = {
+        "command_id": "sql-activate-before-corruption",
+        "employee_id": "E1001",
+        "credential_bootstrap_ref": "oa.invitation:invite-user-1",
+        "initial_password": "StrongPass123!",
+    }
+    activated = service.activate_initial_credential(
+        tenant_id="tenant-one",
+        subject_id="user-1",
+        payload=payload,
+        context=_context(),
+    )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE oa_local_credentials SET metadata='{}' WHERE credential_id=:id"
+            ),
+            {"id": activated["credential_id"]},
+        )
+    with pytest.raises(OaTenantUserAdministrationError, match="another bootstrap"):
+        service.activate_initial_credential(
+            tenant_id="tenant-one",
+            subject_id="user-1",
+            payload={**payload, "command_id": "sql-corrupt-bootstrap-retry"},
+            context=_context(),
         )
 
 
@@ -1086,9 +1460,7 @@ def test_sql_last_tenant_admin_and_repository_failure_are_fail_closed(
             scope=OA_TENANT_IDENTITY_ADMIN_SCOPE,
         )
     with pytest.raises(OaTenantUserAdministrationError, match="unavailable"):
-        broken.resolve_user_identities(
-            tenant_id="tenant-one", subject_ids=("admin-1",)
-        )
+        broken.resolve_user_identities(tenant_id="tenant-one", subject_ids=("admin-1",))
     with pytest.raises(OaTenantUserAdministrationError, match="unavailable"):
         broken.create_user(
             build_user_create_command("tenant-one", _create_payload()),
