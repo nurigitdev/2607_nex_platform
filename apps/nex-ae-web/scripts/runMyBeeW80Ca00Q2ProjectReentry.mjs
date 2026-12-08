@@ -384,6 +384,7 @@ async function projectPhase(browser, value, password) {
       if (approved === null) await finalSession.page.waitForTimeout(500);
     }
     if (approved === null) throw new Error("ApprovedProjectReadinessTimeout");
+    await finalSession.page.getByRole("button", { name: "새로고침", exact: true }).click();
     const row = finalSession.page.locator("tbody tr").filter({ hasText: project.name }).first();
     await row.getByText(approved.approved_project_code, { exact: true }).waitFor();
     await row.getByText("사용 가능", { exact: true }).waitFor();
