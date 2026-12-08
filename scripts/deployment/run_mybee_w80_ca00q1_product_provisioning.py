@@ -185,7 +185,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         "NEX_AE_WEB_TENANT_ID": "platform-home",
         "NEX_DIAGNOSTIC_EVIDENCE_MODE": "LIVE_JOURNEY",
         "NEX_DIAGNOSTIC_EVIDENCE_SESSION_ID": session_id,
-        "NEX_DIAGNOSTIC_EVIDENCE_INCLUDE_RAW": "false",
+        "NEX_DIAGNOSTIC_EVIDENCE_INCLUDE_RAW": "true",
     }
     runtime_env, isolation = administration._prepare_test_database_isolation(
         runtime_env,

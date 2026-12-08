@@ -275,3 +275,10 @@ def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() 
         "VO00",
     ):
         assert forbidden not in source
+
+
+def test_installed_runner_explicitly_admits_live_journey_raw_evidence() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+
+    assert '"NEX_DIAGNOSTIC_EVIDENCE_MODE": "LIVE_JOURNEY"' in source
+    assert '"NEX_DIAGNOSTIC_EVIDENCE_INCLUDE_RAW": "true"' in source
