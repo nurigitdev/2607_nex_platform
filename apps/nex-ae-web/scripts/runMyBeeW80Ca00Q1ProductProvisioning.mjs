@@ -365,7 +365,7 @@ async function provisionPhase(browser, value, password) {
     }
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
     await page.getByRole("tab", { name: "조직도" }).click();
-    await page.getByRole("table", { name: "Tenant 조직도" }).waitFor();
+    await page.getByRole("region", { name: "Tenant 조직도" }).waitFor();
     return {
       status: "PASS",
       foundation_id: foundationId,

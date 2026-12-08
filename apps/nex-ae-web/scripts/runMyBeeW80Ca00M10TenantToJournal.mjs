@@ -615,8 +615,8 @@ async function organizationPhase(browser) {
 
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
     await page.getByRole("tab", { name: "조직도" }).click();
-    await page.getByRole("table", { name: "Tenant 조직도" }).waitFor();
-    const leadershipTable = page.getByRole("table", { name: "리더 직책 담당자" });
+    await page.getByRole("region", { name: "Tenant 조직도" }).waitFor();
+    const leadershipTable = page.getByRole("region", { name: "리더 직책 담당자" });
     for (const item of leadership) {
       await leadershipTable.getByText(item.subject_id, { exact: true }).waitFor();
     }
