@@ -52,22 +52,49 @@ organization state.
   skipped`.
 - Actual `nex_eos_test` PostgreSQL fresh migration and `2562 -> 2563 -> 2564`
   upgrade smoke: `2 passed` with isolated-schema zero residue.
-- NeX-EOS Slice Gate: `2867 passed, 80 skipped`.
-- Statement coverage: `96.78%`; one additional covered projection branch is
-  present after this recorded gate and is expected to restore at least the
-  prior `96.79%` baseline on the final exact-head run.
-- Branch coverage: `94.86%`, above the prior `94.85%` baseline.
+- NeX-EOS exact-head Slice Gate: `2868 passed, 80 skipped`.
+- Statement coverage: `96.78%`.
+- Branch coverage: `94.88%`, above the prior `94.85%` baseline.
+- `approver_resolution.py` and the organization ancestry resolver both reached
+  statement and branch coverage `100%`.
 - Ruff and `git diff --check`: PASS.
 
 ## Installed Acceptance
 
-Pending exact-head canonical image build and the parent `W80-CA00Q.2`
-Project rejection, correction, resubmission, and approval journey. The final
-receipt must prove committee visibility for resolved approvers, one stable
-request code, two immutable approval cases, one ACTIVE Project, restart/replay,
-cross-role denial, and zero residue.
+The exact-head canonical installation passed against all eight actual test
+PostgreSQL databases, 231 fresh migrations, Docker Compose, OpenBao, RustFS,
+and Playwright. The release set contained all nine canonical images plus the
+verified AE product runtime image. No remote provider was required or
+contacted.
+
+The installed journey resolved and activated `TEAM_LEAD -> GROUP_LEAD -> CEO`
+from the Project Manager's organization ancestry. Revision 2 was rejected by
+its concrete first-stage approver. The corrected revision 3 was approved by
+all three distinct bound principals. WC evidence contained concrete approver
+and organization scope for every work item.
+
+The acceptance retained one request code, two immutable approval cases, one
+ACTIVE Project, synchronized OA entitlement, and one synchronized Project
+Agent. Restart preserved Project, decision, and approval-case identity; the
+checkpoint replay was exact. Sixteen Playwright screenshots were retained and
+all eight isolated schemas were removed with residue count zero.
+
+The first installed attempt also found that the Q1 test runner incorrectly
+derived organization authority effective dates from a future Project start
+date. The runner now injects the provisioning effective date independently;
+Project schedule data cannot activate or deactivate organization authority.
+
+Evidence:
+
+- `reports/deployment/mybee-w80-ca00q2-project-reentry.json`
+- `reports/deployment/mybee-w80-ca00q2-browser-evidence.json`
+- `reports/mybee/w80-ca00q2-project-reentry/`
+- release-set digest
+  `sha256:05dd61e2b3be4861209ad9ce52bd295d0add8d64226c30ac58e1fd285974b970`
+- code/image source revision `6d3a9fb07b8f`
 
 ## Status
 
-IMPLEMENTATION LOCKED on 2026-12-08. Installed acceptance remains open before
-the parent `W80-CA00Q.2` can close.
+CLOSED on 2026-12-08. The parent `W80-CA00Q.2` installed Project rejection,
+correction, resubmission, final approval, restart, and replay journey is also
+closed.
