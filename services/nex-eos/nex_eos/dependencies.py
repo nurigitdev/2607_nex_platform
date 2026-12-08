@@ -498,8 +498,11 @@ def build_eos_dependencies(
         EosOrganizationApprovalAuthoritySource(
             organization,
             oa_membership_authority,
+            effective_authorization_source=authorization_source,
         )
-        if organization is not None and oa_membership_authority is not None
+        if organization is not None
+        and oa_membership_authority is not None
+        and authorization_source is not None
         else None
     )
     business_proposal_approval = (
@@ -895,7 +898,7 @@ def build_eos_dependencies(
     document_signoff_service = (
         EosDocumentSignoffService(
             session_factory=database_runtime.session_factory,
-            authorization_source=authorization_source,
+            authorization_source=approval_candidate_authority,
             wc_client=HttpWcApprovalWorkItemClient(
                 base_url=environ.get("NEX_WC_BASE_URL", DEFAULT_WC_BASE_URL),
                 service_token=wc_token,
@@ -911,7 +914,7 @@ def build_eos_dependencies(
             ),
         )
         if database_runtime is not None
-        and authorization_source is not None
+        and approval_candidate_authority is not None
         and wc_token
         else None
     )

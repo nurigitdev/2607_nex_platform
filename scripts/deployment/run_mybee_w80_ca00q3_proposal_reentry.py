@@ -72,7 +72,7 @@ def run_proposal_reentry(
                 project["approved_project_code"]
             ),
             "NEX_MYBEE_W80_CA00Q3_COMPANY_ID": company_id,
-            "NEX_MYBEE_W80_CA00Q3_TRANSACTION_TYPE": "PROJECT_EXPENSE",
+            "NEX_MYBEE_W80_CA00Q3_TRANSACTION_TYPE": "DOCUMENT_SIGNOFF",
             "NEX_MYBEE_W80_CA00Q3_WORK_CODE": "FL0004001",
         }
         policy = _run_browser(browser_env, phase="policy")

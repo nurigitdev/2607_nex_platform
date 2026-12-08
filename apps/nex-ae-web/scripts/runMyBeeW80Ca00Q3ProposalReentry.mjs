@@ -239,12 +239,21 @@ async function previewAndSubmit(page, proposal, approvers) {
     await selects.nth(index).selectOption(approvers[index].employee_id);
   }
   await page.getByRole("button", { name: "상신", exact: true }).click();
-  const requestPromise = page.waitForRequest(request =>
-    request.method() === "POST" && new URL(request.url()).pathname.endsWith(":submit")
+  const responsePromise = page.waitForResponse(response =>
+    response.request().method() === "POST" &&
+    new URL(response.url()).pathname.endsWith(":submit")
   );
   await page.getByRole("button", { name: "상신 확인", exact: true }).click();
-  const request = await requestPromise;
-  await page.getByText("품의서를 상신했습니다.", { exact: true }).waitFor();
+  const response = await responsePromise;
+  const responseBody = await response.json().catch(() => ({}));
+  if (!response.ok() || responseBody?.state !== "SUBMITTED") {
+    const errorCode = String(responseBody?.error_code ?? "unknown")
+      .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96);
+    const detail = String(responseBody?.detail ?? "unknown")
+      .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 192);
+    throw new Error(`ProposalSubmissionFailed:${response.status()}:${errorCode}:${detail}`);
+  }
+  const request = response.request();
   const replay = await fetchJson(page, new URL(request.url()).pathname, {
     method: "POST",
     body: JSON.stringify(request.postDataJSON())
@@ -256,7 +265,13 @@ async function previewAndSubmit(page, proposal, approvers) {
 async function waitProposal(page, proposalId, state) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
-    const result = await fetchJson(page, `/ae-api/api/v1/business-proposals/${proposalId}`);
+    let result;
+    try {
+      result = await fetchJson(page, `/ae-api/api/v1/business-proposals/${proposalId}`);
+    } catch {
+      await page.waitForTimeout(500);
+      continue;
+    }
     if (result.status === 200 && result.body?.state === state) return result.body;
     await page.waitForTimeout(500);
   }
@@ -277,7 +292,7 @@ async function decide(browser, actor, password, title, action, reason, screensho
     }
     if (await item.count() === 0) throw new Error(`ProposalDecisionGateUnavailable:${actor.alias}`);
     await item.click();
-    await page.getByText(title, { exact: true }).first().waitFor();
+    await page.getByRole("heading", { name: "승인 결정", exact: true }).waitFor();
     let observed = null;
     const observer = request => {
       const path = new URL(request.url()).pathname;
@@ -289,11 +304,27 @@ async function decide(browser, actor, password, title, action, reason, screensho
     try {
       if (action === "REJECT") {
         await page.getByLabel(/^반려 사유/).fill(reason);
-        await page.getByRole("button", { name: "반려", exact: true }).click();
-        await page.getByRole("button", { name: "반려 확정", exact: true }).click();
+        const rejectButton = page.getByRole("button", { name: "반려", exact: true });
+        await capture(page, "13a-proposal-rejection-ready.png");
+        await rejectButton.click();
+        await capture(page, "13b-proposal-rejection-triggered.png");
+        const dialog = page.getByRole("alertdialog");
+        try {
+          await dialog.waitFor();
+        } catch (error) {
+          const state = await rejectButton.evaluate(element => ({
+            ariaDisabled: element.getAttribute("aria-disabled"),
+            disabled: element instanceof HTMLButtonElement ? element.disabled : null,
+            dialogCount: document.querySelectorAll('[role="alertdialog"]').length,
+          }));
+          throw new Error(`ProposalRejectionDialogMissing:${JSON.stringify(state)}`, { cause: error });
+        }
+        await dialog.getByRole("button", { name: "반려 확정", exact: true }).click();
       } else {
         await page.getByRole("button", { name: "승인", exact: true }).click();
-        await page.getByRole("button", { name: "승인 확정", exact: true }).click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.waitFor();
+        await dialog.getByRole("button", { name: "승인 확정", exact: true }).click();
       }
       await page.getByRole("heading", { name: "결정이 기록되었습니다", exact: true }).waitFor({ timeout: 60_000 });
       if (!observed) throw new Error("ProposalDecisionRequestMissing");
@@ -505,12 +536,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     console.log(JSON.stringify(await run()));
   } catch (error) {
+    const stackLocation = error instanceof Error
+      ? (error.stack ?? "")
+        .split("\n")
+        .filter(line => line.includes(".mjs:"))
+        .slice(0, 3)
+        .join("|")
+      : "";
+    const diagnostic = error instanceof Error
+      ? `${error.message}|${stackLocation}`
+      : "UnknownError";
     console.log(JSON.stringify({
       schema_version: "mybee_w80_ca00q3_proposal_reentry_browser.v1",
       status: "FAIL",
-      failure_code: error instanceof Error
-        ? error.message.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 512)
-        : "UnknownError",
+      failure_code: diagnostic.replace(/[^A-Za-z0-9_./:|()-]/g, "_").slice(0, 768),
       secret_included: false,
       contact_values_included: false
     }));

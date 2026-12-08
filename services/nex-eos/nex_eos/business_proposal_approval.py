@@ -90,6 +90,15 @@ class ApprovalRequesterAuthoritySource(Protocol):
     ) -> Mapping[str, Any]: ...
 
 
+class EffectiveAuthorizationSource(Protocol):
+    def effective_authorization(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+    ) -> Mapping[str, Any]: ...
+
+
 class ApprovalOrganizationSource(Protocol):
     def resolve_active_approver_assignment_in_ancestry(
         self,
@@ -221,9 +230,14 @@ class EosOrganizationApprovalAuthoritySource:
         self,
         organization: ApprovalOrganizationSource,
         oa_authority: ApprovalRequesterAuthoritySource,
+        *,
+        effective_authorization_source: EffectiveAuthorizationSource | None = None,
+        clock=None,
     ) -> None:
         self._organization = organization
         self._oa_authority = oa_authority
+        self._effective_authorization_source = effective_authorization_source
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     def list_eligible_candidates(
         self,
@@ -309,22 +323,11 @@ class EosOrganizationApprovalAuthoritySource:
                 effective_at=at,
             )
         )
-        leadership_positions: list[str] = []
-        for position_type in _BUSINESS_APPROVAL_LADDER:
-            assignment = (
-                self._organization.resolve_active_approver_assignment_in_ancestry(
-                    tenant_id=tenant_id,
-                    scope_subject_id=subject_id,
-                    position_type=position_type,
-                    effective_at=at,
-                )
-            )
-            if (
-                assignment is not None
-                and assignment.get("principal_ref_type") == "oa.user"
-                and str(assignment.get("principal_id")) == subject_id
-            ):
-                leadership_positions.append(position_type)
+        leadership_positions = self._leadership_positions(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            effective_at=at,
+        )
         evidence = {
             key: value for key, value in authority.items() if key != "authority_hash"
         }
@@ -333,6 +336,55 @@ class EosOrganizationApprovalAuthoritySource:
             **evidence,
             "authority_hash": semantic_sha256_hash_ref(evidence),
         }
+
+    def effective_authorization(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+    ) -> Mapping[str, Any]:
+        if self._effective_authorization_source is None:
+            raise RuntimeError("OA effective authorization source is not configured")
+        authority = dict(
+            self._effective_authorization_source.effective_authorization(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+        )
+        effective_at = self._clock()
+        if not isinstance(effective_at, datetime) or effective_at.tzinfo is None:
+            raise TypeError("organization authority clock must be timezone-aware")
+        authority["leadership_position_types"] = self._leadership_positions(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            effective_at=effective_at.astimezone(UTC),
+        )
+        return authority
+
+    def _leadership_positions(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        effective_at: datetime,
+    ) -> list[str]:
+        positions: list[str] = []
+        for position_type in _BUSINESS_APPROVAL_LADDER:
+            assignment = (
+                self._organization.resolve_active_approver_assignment_in_ancestry(
+                    tenant_id=tenant_id,
+                    scope_subject_id=subject_id,
+                    position_type=position_type,
+                    effective_at=effective_at,
+                )
+            )
+            if (
+                assignment is not None
+                and assignment.get("principal_ref_type") == "oa.user"
+                and str(assignment.get("principal_id")) == subject_id
+            ):
+                positions.append(position_type)
+        return positions
 
 
 class EosBusinessProposalApprovalError(RuntimeError):

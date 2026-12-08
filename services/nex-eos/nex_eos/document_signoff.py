@@ -921,9 +921,18 @@ def _require_current_authorization(value, *, case, decided_by) -> None:
         "scopes", value.get("scopes")
     ):
         raise _denied("Current approval:decide scope is required")
-    roles = {item.lower() for item in _string_set("roles", value.get("roles"))}
+    authority_positions = value.get("leadership_position_types")
+    role_field = (
+        "leadership_position_types" if authority_positions is not None else "roles"
+    )
+    roles = {
+        item.lower()
+        for item in _string_set(role_field, value.get(role_field))
+    }
     if str(case["target_role_ref"]).lower() not in roles:
-        raise _denied("Current OA role does not match the document policy stage")
+        raise _denied(
+            "Current organization authority does not match the document policy stage"
+        )
     if case.get("target_approver_ref") not in (None, decided_by):
         raise _denied("Current approver does not match the nominated principal")
     company_ids = value.get("company_ids")

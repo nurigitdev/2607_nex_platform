@@ -1447,6 +1447,34 @@ def test_bare_oa_revision_digest_is_normalized_in_persisted_evidence():
     )
 
 
+def test_document_signoff_uses_current_organization_position_over_generic_oa_role():
+    _sessions, scoped, _finalizer, router, auth, _wc, _accounting = _runtime()
+    item = _create_case(scoped)["wc_publication"]["work_item"]
+    auth.overrides = {
+        "roles": ["business_approver", "employee"],
+        "leadership_position_types": ["TEAM_LEAD"],
+    }
+
+    result = router.ingest_wc_delivery(_delivery(item))
+
+    assert result["case_state"] == "APPROVED"
+    assert result["document_signoff_evidence"]["proof_hash"].startswith("sha256:")
+
+
+def test_document_signoff_rejects_stale_organization_position_even_with_oa_role():
+    _sessions, scoped, _finalizer, router, auth, _wc, _accounting = _runtime()
+    item = _create_case(scoped)["wc_publication"]["work_item"]
+    auth.overrides = {
+        "roles": ["TEAM_LEAD", "business_approver"],
+        "leadership_position_types": [],
+    }
+
+    with pytest.raises(EosDocumentSignoffError) as error:
+        router.ingest_wc_delivery(_delivery(item))
+
+    assert error.value.status_code == 403
+
+
 @pytest.mark.parametrize("mode", ("unavailable", "malformed"))
 def test_next_stage_wc_recovery_fails_closed_after_committed_decision(mode):
     _sessions, scoped, _finalizer, router, _auth, wc, _accounting = _runtime(

@@ -380,7 +380,13 @@ async function projectPhase(browser, value, password) {
     const deadline = Date.now() + 180_000;
     let approved = null;
     while (Date.now() < deadline && approved === null) {
-      const response = await fetchJson(finalSession.page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+      let response;
+      try {
+        response = await fetchJson(finalSession.page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+      } catch {
+        await finalSession.page.waitForTimeout(500);
+        continue;
+      }
       if (response.status !== 200) throw new Error(`ApprovedProjectListStatus${response.status}`);
       approved = (response.body?.items ?? []).find(item =>
         item.project_request_code === draft.code &&

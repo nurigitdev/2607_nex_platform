@@ -361,6 +361,16 @@ class _OaMembershipAuthority:
         return {**semantic, "authority_hash": semantic_sha256_hash_ref(semantic)}
 
 
+class _EffectiveAuthorizationAuthority:
+    def __init__(self, value):
+        self.value = value
+        self.calls = []
+
+    def effective_authorization(self, **kwargs):
+        self.calls.append(kwargs)
+        return copy.deepcopy(self.value)
+
+
 def _organization_assignment(position_type, subject_id, marker):
     return {
         "position_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"position:{marker}")),
@@ -500,6 +510,68 @@ def test_organization_authority_derives_requester_leadership_without_oa_role_cop
     assert authority["roles"] == ["employee"]
     assert authority["leadership_position_types"] == ["TEAM_LEAD"]
     assert authority["authority_hash"].startswith("sha256:")
+
+
+def test_organization_authority_enriches_fresh_oa_authorization_for_signoff():
+    organization = _OrganizationAuthority(
+        {
+            "PART_LEAD": None,
+            "TEAM_LEAD": _organization_assignment(
+                "TEAM_LEAD", "team-lead", "team"
+            ),
+            "GROUP_LEAD": _organization_assignment(
+                "GROUP_LEAD", "another-lead", "group"
+            ),
+            "CEO": None,
+        }
+    )
+    effective = _EffectiveAuthorizationAuthority(
+        {
+            "active": True,
+            "tenant_id": TENANT,
+            "subject_id": "team-lead",
+            "roles": ["business_approver", "employee"],
+            "scopes": ["approval:decide"],
+            "revision_hash": "b" * 64,
+        }
+    )
+    source = EosOrganizationApprovalAuthoritySource(
+        organization,
+        _OaMembershipAuthority({}),
+        effective_authorization_source=effective,
+        clock=lambda: NOW,
+    )
+
+    authority = source.effective_authorization(
+        tenant_id=TENANT,
+        subject_id="team-lead",
+    )
+
+    assert authority["roles"] == ["business_approver", "employee"]
+    assert authority["leadership_position_types"] == ["TEAM_LEAD"]
+    assert effective.calls == [{"tenant_id": TENANT, "subject_id": "team-lead"}]
+    assert all(call["effective_at"] == NOW for call in organization.calls)
+
+
+def test_organization_effective_authority_fails_closed_without_source_or_clock():
+    source = EosOrganizationApprovalAuthoritySource(
+        _OrganizationAuthority({}),
+        _OaMembershipAuthority({}),
+    )
+    with pytest.raises(RuntimeError, match="not configured"):
+        source.effective_authorization(tenant_id=TENANT, subject_id="team-lead")
+
+    malformed_clock = EosOrganizationApprovalAuthoritySource(
+        _OrganizationAuthority({}),
+        _OaMembershipAuthority({}),
+        effective_authorization_source=_EffectiveAuthorizationAuthority({}),
+        clock=lambda: NOW.replace(tzinfo=None),
+    )
+    with pytest.raises(TypeError, match="timezone-aware"):
+        malformed_clock.effective_authorization(
+            tenant_id=TENANT,
+            subject_id="team-lead",
+        )
 
 
 def test_identity_currency_preview_and_exact_line_selection_are_deterministic():
