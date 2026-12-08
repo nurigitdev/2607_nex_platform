@@ -223,6 +223,27 @@ class SqlAlchemyEosApprovalPolicyRepository:
             raise _persistence_error() from exc
         return _projection(policy, stages)
 
+    def register_policy(self, value: ApprovalPolicyInput) -> dict[str, Any]:
+        expected_policy, _ = _policy_records(value)
+        existing = self.get_policy(
+            tenant_id=str(expected_policy["tenant_id"]),
+            approval_policy_id=str(expected_policy["approval_policy_id"]),
+        )
+        if existing is not None:
+            return _require_registration_replay(existing, expected_policy)
+        try:
+            return {**self.create_policy(value), "replay": False}
+        except EosApprovalPolicyError as exc:
+            if exc.error_code != "EOS_APPROVAL_POLICY_CONFLICT":
+                raise
+            existing = self.get_policy(
+                tenant_id=str(expected_policy["tenant_id"]),
+                approval_policy_id=str(expected_policy["approval_policy_id"]),
+            )
+            if existing is None:
+                raise
+            return _require_registration_replay(existing, expected_policy)
+
     def get_policy(
         self, *, tenant_id: str, approval_policy_id: str
     ) -> dict[str, Any] | None:
@@ -556,6 +577,18 @@ def _projection(
         ],
         "policy_hash": policy["policy_hash"],
     }
+
+
+def _require_registration_replay(
+    existing: Mapping[str, Any], expected_policy: Mapping[str, Any]
+) -> dict[str, Any]:
+    if existing.get("policy_hash") != expected_policy["policy_hash"]:
+        raise EosApprovalPolicyError(
+            "EOS_APPROVAL_POLICY_CONFLICT",
+            "Approval policy registration replay changed immutable semantics",
+            status_code=409,
+        )
+    return {**dict(existing), "replay": True}
 
 
 def _period(start: datetime, end: datetime | None) -> tuple[datetime, datetime | None]:

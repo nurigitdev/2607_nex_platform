@@ -1,0 +1,449 @@
+#!/usr/bin/env node
+import { createHash } from "node:crypto";
+import { chmod, mkdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+import { chromium } from "@playwright/test";
+
+import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
+
+const PHASES = new Set(["policy", "project", "post-restart"]);
+const POSITION_ORDER = new Map([
+  ["PART_LEAD", 1],
+  ["TEAM_LEAD", 2],
+  ["GROUP_LEAD", 3],
+  ["CEO", 4]
+]);
+
+function required(name) {
+  const value = String(process.env[name] ?? "").trim();
+  if (!value) throw new Error(`MissingEnvironment:${name}`);
+  return value;
+}
+
+async function protectedText(name) {
+  return (await readFile(required(name), "utf8")).replace(/[\r\n]+$/u, "");
+}
+
+async function profile() {
+  return JSON.parse(await protectedText("NEX_MYBEE_LIVE_PROFILE_FILE"));
+}
+
+function actorByAlias(value, alias) {
+  const actor = value.actors.find(item => item.alias === alias);
+  if (!actor) throw new Error(`ProfileActorMissing:${alias}`);
+  return actor;
+}
+
+function projectCommittee(value) {
+  const project = value.scenarios.project;
+  const manager = actorByAlias(value, project.manager_alias);
+  const organizations = new Map(value.organizations.map(item => [item.alias, item]));
+  const ancestry = new Set();
+  let alias = manager.organization_alias;
+  while (alias) {
+    if (ancestry.has(alias)) throw new Error("OrganizationHierarchyCycle");
+    ancestry.add(alias);
+    alias = organizations.get(alias)?.parent_alias ?? null;
+  }
+  const admitted = value.actors
+    .filter(actor => actor.authority_profiles.includes("PROJECT_COMMITTEE_APPROVER"))
+    .filter(actor => ancestry.has(actor.organization_alias))
+    .filter(actor => POSITION_ORDER.has(actor.position_type))
+    .sort((left, right) => POSITION_ORDER.get(left.position_type) - POSITION_ORDER.get(right.position_type));
+  const positions = new Set();
+  const stages = admitted.filter(actor => {
+    if (positions.has(actor.position_type)) return false;
+    positions.add(actor.position_type);
+    return true;
+  });
+  if (stages.length < 1 || stages.length > 5) throw new Error("ProjectCommitteeStageSetInvalid");
+  return stages;
+}
+
+function stableUuid(domain, ...values) {
+  const hex = createHash("sha256")
+    .update([domain, ...values].join("\u001f"), "utf8")
+    .digest("hex")
+    .slice(0, 32)
+    .split("");
+  hex[12] = "5";
+  hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const value = hex.join("");
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
+}
+
+async function capture(page, name) {
+  const directory = resolve(required("NEX_MYBEE_W80_CA00Q2_SCREENSHOT_DIR"));
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await chmod(directory, 0o700);
+  const target = resolve(directory, name);
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  });
+  const skip = page.getByRole("link", { name: "본문으로 건너뛰기", exact: true });
+  if (await skip.count() > 0 && await skip.isVisible()) throw new Error("SkipLinkVisibleDuringCapture");
+  await page.screenshot({ path: target, fullPage: true, animations: "disabled" });
+  await chmod(target, 0o600);
+  return target;
+}
+
+async function fetchJson(page, path, options = {}) {
+  return page.evaluate(async ({ requestPath, requestOptions }) => {
+    const response = await fetch(requestPath, {
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(requestOptions.headers ?? {})
+      },
+      ...requestOptions
+    });
+    let body = {};
+    try { body = await response.json(); } catch { body = {}; }
+    return { status: response.status, body };
+  }, { requestPath: path, requestOptions: options });
+}
+
+async function authenticatedPage(browser, employeeId, password) {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1440, height: 1050 }
+  });
+  const page = await context.newPage();
+  await page.goto(required("NEX_MYBEE_W80_CA00Q2_WEB_URL"), {
+    waitUntil: "domcontentloaded",
+    timeout: 60_000
+  });
+  await login(page, {
+    tenantId: required("NEX_MYBEE_W80_CA00Q2_TENANT_ID"),
+    employeeId,
+    password,
+    timeout: 60_000
+  });
+  return { context, page };
+}
+
+async function openProjectApplications(page) {
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("link", { name: "Project 신청", exact: true }).click();
+  await page.getByRole("heading", { name: "Project 신청", exact: true }).waitFor();
+}
+
+async function openApprovalInbox(page) {
+  await page.getByRole("button", { name: "전자결재", exact: true }).click();
+  await page.getByRole("link", { name: "승인함", exact: true }).click();
+  await page.getByRole("heading", { name: "승인함", exact: true }).waitFor();
+}
+
+async function policyPhase(browser, value, password) {
+  const tenantId = value.tenant.tenant_id;
+  const admin = actorByAlias(value, "tenant_admin");
+  const committee = projectCommittee(value);
+  const policyId = stableUuid("ca00q2-project-policy", value.profile_id, tenantId);
+  const payload = {
+    approval_policy_id: policyId,
+    policy_key: "project.application.committee",
+    version: 1,
+    name: `${value.tenant.display_name} Project 승인위원회`,
+    approval_domain: "BUSINESS_FORMAL",
+    transaction_type: "PROJECT_APPLICATION",
+    status: "ACTIVE",
+    effective_from: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+    stages: committee.map(actor => ({
+      position_type: actor.position_type,
+      quorum_count: 1,
+      separation_policy: "REQUESTER_EXCLUDED"
+    }))
+  };
+  const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
+  try {
+    const path = `/ae-api/api/v1/administration/tenants/${tenantId}/approval-policies`;
+    const created = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
+    const replay = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
+    if (created.status !== 200 || replay.status !== 200 || created.body?.replay !== false || replay.body?.replay !== true) {
+      throw new Error(`ProjectPolicyRegistrationFailed:${created.status}:${replay.status}`);
+    }
+    if (created.body?.policy_hash !== replay.body?.policy_hash) throw new Error("ProjectPolicyReplayDrift");
+    return {
+      status: "PASS",
+      policy_id: policyId,
+      policy_hash: created.body.policy_hash,
+      stages: committee.map(actor => ({ alias: actor.alias, position_type: actor.position_type })),
+      replay: true,
+      screenshots: [await capture(page, "01-project-policy-registered.png")]
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function createDraft(page, value) {
+  const project = value.scenarios.project;
+  const owner = actorByAlias(value, project.owner_alias);
+  const manager = actorByAlias(value, project.manager_alias);
+  await openProjectApplications(page);
+  await page.getByRole("button", { name: "신청서 작성", exact: true }).click();
+  await page.getByLabel("Project 이름").fill(project.name);
+  if (await page.getByLabel("Project Owner 계정").inputValue() !== owner.employee_id) {
+    throw new Error("ProjectOwnerAuthorityDefaultMismatch");
+  }
+  await page.getByLabel("목적 유형").selectOption(project.purpose_type);
+  await page.getByLabel("Project Manager").selectOption(manager.employee_id);
+  await page.getByLabel("시작일").fill(project.start_date.replaceAll("-", "/"));
+  await page.getByLabel("종료일").fill(project.end_date.replaceAll("-", "/"));
+  await page.getByLabel("통화").selectOption(project.currency);
+  await page.getByLabel("Project 개요").fill(project.overview);
+  for (const alias of project.member_aliases.filter(item => ![project.owner_alias, project.manager_alias].includes(item))) {
+    await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
+    await page.getByLabel("사용자").last().selectOption(actorByAlias(value, alias).employee_id);
+  }
+  const responsePromise = page.waitForResponse(response =>
+    response.request().method() === "POST" &&
+    new URL(response.url()).pathname.endsWith("/api/v1/project-applications")
+  );
+  await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+  const response = await responsePromise;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok()) throw new Error(`ProjectDraftCreateFailed:${response.status()}`);
+  const code = body.project_request_code;
+  if (!/^[A-Z0-9]{4}R[0-9]{6}$/.test(code)) throw new Error("ProjectRequestCodeInvalid");
+  const row = page.locator("tbody tr").filter({ hasText: project.name }).first();
+  await row.waitFor();
+  await row.getByRole("button", { name: "수정", exact: true }).click();
+  const fixtureAlias = project.attachment_fixture_aliases[0] ?? "project-evidence";
+  const attachmentName = `${fixtureAlias}.pdf`;
+  await page.getByLabel("첨부파일 선택").setInputFiles({
+    name: attachmentName,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(`%PDF-1.4\n% ${fixtureAlias}\n%%EOF\n`)
+  });
+  const revisePromise = page.waitForResponse(candidate =>
+    candidate.request().method() === "PATCH" &&
+    new URL(candidate.url()).pathname.endsWith(`/api/v1/project-applications/${code}`)
+  );
+  await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+  const revised = await revisePromise;
+  if (!revised.ok()) throw new Error(`ProjectAttachmentSaveFailed:${revised.status()}`);
+  await page.getByText(attachmentName, { exact: true }).waitFor();
+  return { code, attachmentName };
+}
+
+async function submitForApproval(page, projectName) {
+  await page.getByRole("button", { name: "닫기", exact: true }).click().catch(() => null);
+  const row = page.locator("tbody tr").filter({ hasText: projectName }).first();
+  const receiptPromise = page.waitForResponse(response =>
+    response.request().method() === "POST" && response.url().endsWith(":request-approval")
+  );
+  await row.getByRole("button", { name: "결재 상신", exact: true }).click();
+  const receiptResponse = await receiptPromise;
+  const receipt = await receiptResponse.json().catch(() => ({}));
+  if (!receiptResponse.ok()) {
+    const errorCode = String(receipt.error_code ?? "unknown")
+      .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
+      .slice(0, 96);
+    throw new Error(`ProjectApprovalRequestFailed:${receiptResponse.status()}:${errorCode}`);
+  }
+  if (!receipt.approval_case_id || !Number.isInteger(receipt.application_revision)) {
+    throw new Error("ProjectApprovalLineageMissing");
+  }
+  await row.getByText("결재 진행", { exact: true }).waitFor();
+  return receipt;
+}
+
+async function decide(browser, actor, password, projectName, action, reason, screenshotName) {
+  const { context, page } = await authenticatedPage(browser, actor.employee_id, password);
+  try {
+    await openApprovalInbox(page);
+    const deadline = Date.now() + 180_000;
+    let item = page.getByRole("button").filter({ hasText: projectName }).first();
+    while (Date.now() < deadline && await item.count() === 0) {
+      await page.getByRole("button", { name: "새로고침", exact: true }).click();
+      await page.waitForTimeout(500);
+      item = page.getByRole("button").filter({ hasText: projectName }).first();
+    }
+    if (await item.count() === 0) throw new Error(`ProjectDecisionGateUnavailable:${actor.alias}`);
+    await item.click();
+    await page.getByRole("heading", { name: "Project 신청 내용", exact: true }).waitFor();
+    if (action === "REJECT") {
+      await page.getByLabel(/반려 사유/).fill(reason);
+      await page.getByRole("button", { name: "반려", exact: true }).click();
+      await page.getByRole("alertdialog").waitFor();
+      await page.getByRole("button", { name: "반려 확정", exact: true }).click();
+      await page.getByText("반려됨", { exact: true }).waitFor();
+    } else {
+      await page.getByRole("button", { name: "승인", exact: true }).click();
+      await page.getByRole("alertdialog", { name: "이 요청을 승인하시겠습니까?" }).waitFor();
+      await page.getByRole("button", { name: "승인 확정", exact: true }).click();
+    }
+    await page.getByRole("heading", { name: "결정이 기록되었습니다" }).waitFor();
+    return await capture(page, screenshotName);
+  } finally {
+    await context.close();
+  }
+}
+
+async function projectPhase(browser, value, password) {
+  const project = value.scenarios.project;
+  const owner = actorByAlias(value, project.owner_alias);
+  const committee = projectCommittee(value);
+  const screenshots = [];
+  const ownerSession = await authenticatedPage(browser, owner.employee_id, password);
+  let draft;
+  let firstReceipt;
+  try {
+    draft = await createDraft(ownerSession.page, value);
+    screenshots.push(await capture(ownerSession.page, "02-project-initial-draft.png"));
+    firstReceipt = await submitForApproval(ownerSession.page, project.name);
+    if (firstReceipt.application_revision < 1) throw new Error("ProjectFirstRevisionMismatch");
+    screenshots.push(await capture(ownerSession.page, "03-project-initial-submitted.png"));
+  } finally {
+    await ownerSession.context.close();
+  }
+
+  const rejectionReason = `${project.name} 범위와 증적을 보완해 주세요.`;
+  screenshots.push(await decide(
+    browser, committee[0], password, project.name, "REJECT", rejectionReason,
+    "04-project-initial-rejected.png"
+  ));
+
+  const correction = await authenticatedPage(browser, owner.employee_id, password);
+  let secondReceipt;
+  try {
+    await openProjectApplications(correction.page);
+    const row = correction.page.locator("tbody tr").filter({ hasText: project.name }).first();
+    await row.getByText(rejectionReason, { exact: true }).waitFor({ timeout: 180_000 });
+    await row.getByRole("button", { name: "보완", exact: true }).click();
+    await correction.page.getByText("내용을 변경해 새 revision으로 저장한 뒤 다시 상신할 수 있습니다.", { exact: true }).waitFor();
+    const correctedOverview = `${project.overview}\n반려 의견을 반영해 범위와 증적을 보완했습니다.`;
+    await correction.page.getByLabel("Project 개요").fill(correctedOverview);
+    const revisionPromise = correction.page.waitForResponse(response =>
+      response.request().method() === "PATCH" &&
+      new URL(response.url()).pathname.endsWith(`/api/v1/project-applications/${draft.code}`)
+    );
+    await correction.page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    const revisionResponse = await revisionPromise;
+    const revision = await revisionResponse.json().catch(() => ({}));
+    if (
+      !revisionResponse.ok() ||
+      revision.current_revision !== firstReceipt.application_revision + 1 ||
+      revision.project_request_code !== draft.code
+    ) {
+      throw new Error("ProjectCorrectionRevisionInvalid");
+    }
+    screenshots.push(await capture(correction.page, "05-project-corrected-draft.png"));
+    secondReceipt = await submitForApproval(correction.page, project.name);
+    if (
+      secondReceipt.application_revision !== firstReceipt.application_revision + 1 ||
+      secondReceipt.approval_case_id === firstReceipt.approval_case_id
+    ) {
+      throw new Error("ProjectApprovalCaseNotRevisionScoped");
+    }
+    screenshots.push(await capture(correction.page, "06-project-corrected-submitted.png"));
+  } finally {
+    await correction.context.close();
+  }
+
+  for (let index = 0; index < committee.length; index += 1) {
+    screenshots.push(await decide(
+      browser,
+      committee[index],
+      password,
+      project.name,
+      "APPROVE",
+      "",
+      `07-project-corrected-stage-${index + 1}-approved.png`
+    ));
+  }
+
+  const finalSession = await authenticatedPage(browser, owner.employee_id, password);
+  try {
+    await openProjectApplications(finalSession.page);
+    const deadline = Date.now() + 180_000;
+    let approved = null;
+    while (Date.now() < deadline && approved === null) {
+      const response = await fetchJson(finalSession.page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+      if (response.status !== 200) throw new Error(`ApprovedProjectListStatus${response.status}`);
+      approved = (response.body?.items ?? []).find(item =>
+        item.project_request_code === draft.code &&
+        item.current_revision === secondReceipt.application_revision &&
+        item.handoff_readiness?.downstream_ready === true
+      ) ?? null;
+      if (approved === null) await finalSession.page.waitForTimeout(500);
+    }
+    if (approved === null) throw new Error("ApprovedProjectReadinessTimeout");
+    const row = finalSession.page.locator("tbody tr").filter({ hasText: project.name }).first();
+    await row.getByText(approved.approved_project_code, { exact: true }).waitFor();
+    await row.getByText("사용 가능", { exact: true }).waitFor();
+    screenshots.push(await capture(finalSession.page, "08-project-corrected-approved-ready.png"));
+    return {
+      status: "PASS",
+      project_request_code: draft.code,
+      approved_project_code: approved.approved_project_code,
+      first_case_id: firstReceipt.approval_case_id,
+      second_case_id: secondReceipt.approval_case_id,
+      first_revision: firstReceipt.application_revision,
+      second_revision: secondReceipt.application_revision,
+      committee_stage_count: committee.length,
+      rejection_reason: rejectionReason,
+      downstream_ready: true,
+      screenshots
+    };
+  } finally {
+    await finalSession.context.close();
+  }
+}
+
+async function postRestartPhase(browser, value, password) {
+  const project = value.scenarios.project;
+  const owner = actorByAlias(value, project.owner_alias);
+  const { context, page } = await authenticatedPage(browser, owner.employee_id, password);
+  try {
+    await openProjectApplications(page);
+    const response = await fetchJson(page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+    const admitted = (response.body?.items ?? []).filter(item =>
+      item.name === project.name && item.current_revision >= 2 && item.handoff_readiness?.downstream_ready === true
+    );
+    if (response.status !== 200 || admitted.length !== 1) throw new Error("ProjectRestartRecoveryInvalid");
+    return {
+      status: "PASS",
+      project_request_code: admitted[0].project_request_code,
+      approved_project_code: admitted[0].approved_project_code,
+      current_revision: admitted[0].current_revision,
+      downstream_ready: true,
+      screenshots: [await capture(page, "09-project-post-restart.png")]
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const phase = required("NEX_MYBEE_W80_CA00Q2_PHASE");
+  if (!PHASES.has(phase)) throw new Error(`UnsupportedPhase:${phase}`);
+  const value = await profile();
+  const password = await protectedText("NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE");
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--host-resolver-rules=MAP ae.nex-staging.test 127.0.0.1"],
+    ...(process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE
+      ? { executablePath: process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+      : {})
+  });
+  try {
+    const result = phase === "policy"
+      ? await policyPhase(browser, value, password)
+      : phase === "project"
+        ? await projectPhase(browser, value, password)
+        : await postRestartPhase(browser, value, password);
+    console.log(JSON.stringify({ ...result, phase, secret_included: false, contact_values_included: false }));
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => {
+  console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+  process.exitCode = 1;
+});

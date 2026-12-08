@@ -39,3 +39,29 @@ def test_foundation_facade_forwards_only_admitted_tenant_authority() -> None:
     assert source.calls[1]["path"].endswith(
         "/T001/business-foundations/foundation-id"
     )
+
+
+def test_approval_policy_registration_uses_foundation_admin_authority() -> None:
+    client, source = _app()
+    path = "/api/v1/administration/tenants/T001/approval-policies"
+    payload = {"approval_policy_id": "policy-id"}
+
+    missing = client.post(path, headers=_headers("T001"), json=payload)
+    cross_tenant = client.post(
+        path,
+        headers=_headers("OTHER", AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE),
+        json=payload,
+    )
+    created = client.post(
+        path,
+        headers=_headers("T001", AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE),
+        json=payload,
+    )
+
+    assert missing.status_code == 401
+    assert cross_tenant.status_code == 403
+    assert created.status_code == 200
+    assert len(source.calls) == 1
+    assert source.calls[0]["authority"] == "eos"
+    assert source.calls[0]["method"] == "POST"
+    assert source.calls[0]["path"].endswith("/T001/approval-policies")

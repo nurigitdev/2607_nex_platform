@@ -49,6 +49,7 @@
     "smoke:mybee-w80-ca00m9-installed-administration": "node scripts/runMyBeeW80Ca00M9InstalledAdministration.mjs",
     "smoke:mybee-w80-ca00m10-tenant-to-journal": "node scripts/runMyBeeW80Ca00M10TenantToJournal.mjs",
     "smoke:mybee-w80-ca00q1-product-provisioning": "node scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs",
+    "smoke:mybee-w80-ca00q2-project-reentry": "node scripts/runMyBeeW80Ca00Q2ProjectReentry.mjs",
     "smoke:mybee-w80-ca00n6-protected-acceptance": "node scripts/runMyBeeW80Ca00N6ProtectedAcceptance.mjs --summary",
     "smoke:voucher-attachment-playwright": "node scripts/runVoucherAttachmentPlaywrightSmoke.mjs --summary",
     "smoke:playwright-readiness": "node scripts/runCredentialLoginPlaywrightReadiness.mjs --summary",

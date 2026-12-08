@@ -105,6 +105,8 @@ export interface ProjectApplicationDraftInput {
 
 export interface ProjectApplicationApprovalReceipt {
   readonly projectRequestCode: string;
+  readonly approvalCaseId: string;
+  readonly applicationRevision: number;
   readonly applicationState: "SUBMITTED" | "APPROVED" | "REJECTED";
   readonly approvalState: "PENDING" | "APPROVED" | "REJECTED";
   readonly activeStageOrder: number | null;
@@ -214,10 +216,21 @@ export function createProjectApplicationClient({
       },
       async revise(code: string, expectedVersion: number, input: ProjectApplicationDraftInput) {
         const existing = values.find(value => value.projectRequestCode === code);
-        if (!existing || existing.state !== "DRAFT" || existing.version !== expectedVersion) {
+        if (!existing || !["DRAFT", "REJECTED"].includes(existing.state) || existing.version !== expectedVersion) {
           throw new ProjectApplicationClientError("수정 가능한 Project 신청이 아닙니다.", "PROJECT_APPLICATION_CONFLICT", 409);
         }
-        const value = Object.freeze({ ...existing, ...projectDraftFields(input), currentRevision: existing.currentRevision + 1, version: existing.version + 1 });
+        const value = Object.freeze({
+          ...existing,
+          ...projectDraftFields(input),
+          state: "DRAFT" as const,
+          currentRevision: existing.currentRevision + 1,
+          version: existing.version + 1,
+          approvedProjectCode: null,
+          handoffReadiness: null,
+          rejectionReceipt: null,
+          submittedAt: null,
+          decidedAt: null,
+        });
         values = values.map(item => item.projectRequestCode === code ? value : item);
         return value;
       },
@@ -237,6 +250,10 @@ export function createProjectApplicationClient({
         }
         return Object.freeze({
           projectRequestCode: code,
+          approvalCaseId: existing.currentRevision === 1
+            ? "00000000-0000-4000-8000-000000000001"
+            : "00000000-0000-4000-8000-000000000002",
+          applicationRevision: existing.currentRevision,
           applicationState: "SUBMITTED" as const,
           approvalState: "PENDING" as const,
           activeStageOrder: 1,
@@ -328,6 +345,8 @@ export function projectApplicationApprovalReceipt(value: unknown): ProjectApplic
   const activeStageOrder = value.active_stage_order === null ? null : positiveInteger(value.active_stage_order);
   return Object.freeze({
     projectRequestCode: requiredRequestCode(value.project_request_code),
+    approvalCaseId: requiredUuid(value.approval_case_id),
+    applicationRevision: positiveInteger(value.application_revision),
     applicationState: requiredEnum(value.application_state, ["SUBMITTED", "APPROVED", "REJECTED"] as const),
     approvalState: requiredEnum(value.approval_state, ["PENDING", "APPROVED", "REJECTED"] as const),
     activeStageOrder,

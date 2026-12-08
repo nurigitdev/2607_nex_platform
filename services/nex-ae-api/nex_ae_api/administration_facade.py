@@ -458,6 +458,32 @@ def register_administration_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.post(
+        "/api/v1/administration/tenants/{tenant_id}/approval-policies",
+        response_model=None,
+    )
+    def register_tenant_approval_policy(
+        tenant_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _forward(
+            request,
+            authorization,
+            client,
+            authority="eos",
+            required_scope=AE_TENANT_BUSINESS_FOUNDATION_ADMIN_SCOPE,
+            method="POST",
+            path=(
+                f"/internal/v1/admin/tenants/{_path(tenant_id)}/approval-policies"
+            ),
+            target_tenant_id=tenant_id,
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
     @app.get(
         "/api/v1/administration/tenants/{tenant_id}/business-foundations/"
         "{foundation_id}",

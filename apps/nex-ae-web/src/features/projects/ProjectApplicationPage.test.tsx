@@ -93,11 +93,20 @@ describe("Project application page", () => {
     const user = userEvent.setup();
     renderPage(source);
     expect(await screen.findByText("사업 범위를 보완해 주세요.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "보기" }));
+    await user.click(screen.getByRole("button", { name: "보완" }));
+    expect(screen.getByText("반려 보완")).toBeInTheDocument();
+    expect(screen.getByText(/내용을 변경해 새 revision/)).toBeInTheDocument();
     expect(screen.getByLabelText("시작일")).toHaveValue("2027/01/01");
     expect(screen.getByLabelText("Project 개요")).toHaveValue("기존 Project 개요");
     expect(screen.getByLabelText("통화")).toContainHTML("EUR");
     expect(screen.queryByLabelText("신청자")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Project 개요"), { target: { value: "보완된 Project 개요" } });
+    await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
+    expect(source.revise).toHaveBeenCalledWith(
+      "VO00R260001",
+      3,
+      expect.objectContaining({ overview: "보완된 Project 개요" }),
+    );
   });
 });
 
@@ -111,7 +120,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
   const revise = vi.fn(async () => ({ ...APPLICATION, attachmentManifest: ATTACHMENT_MANIFEST, version: 4 }));
   const uploadAttachments = vi.fn(async () => ATTACHMENT_MANIFEST);
   const submit = vi.fn(async () => ({ ...APPLICATION, state: "SUBMITTED" as const, version: 4 }));
-  const requestApproval = vi.fn(async () => ({ projectRequestCode: "VO00R260001", applicationState: "SUBMITTED" as const, approvalState: "PENDING" as const, activeStageOrder: 1, stageCount: 2 }));
+  const requestApproval = vi.fn(async () => ({ projectRequestCode: "VO00R260001", approvalCaseId: "00000000-0000-4000-8000-000000000001", applicationRevision: 1, applicationState: "SUBMITTED" as const, approvalState: "PENDING" as const, activeStageOrder: 1, stageCount: 2 }));
   return {
     clientMode: "fetch",
     list: async () => [APPLICATION],

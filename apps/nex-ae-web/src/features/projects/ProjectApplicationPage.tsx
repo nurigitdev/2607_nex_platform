@@ -35,6 +35,8 @@ interface DraftState {
   readonly attachmentManifest: ProjectApplicationAttachmentManifest | null;
   readonly pendingFiles: readonly File[];
   readonly members: readonly MemberDraft[];
+  readonly sourceState: ProjectApplicationState | null;
+  readonly rejectionReceipt: ProjectApplication["rejectionReceipt"];
 }
 
 export function ProjectApplicationPage({ client }: { readonly client: ProjectApplicationClientPort | null }) {
@@ -125,7 +127,7 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>상태</th><th>상신일</th><th>등록코드</th><th>활성화 준비</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
           <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{subjectDisplay(item.projectManagerSubjectId, subjects.data ?? [])}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill>{item.rejectionReceipt ? <div className={styles.rejection}><time>{formatDateTime(item.rejectionReceipt.rejectedAt)}</time><span>{item.rejectionReceipt.rejectionReason}</span></div> : null}</td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{readinessProjection(item)}</td>
-          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}</>}</div></td>
+          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
     </section>
@@ -146,6 +148,7 @@ function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, 
   const updateMember = (rowId: string, patch: Partial<MemberDraft>) => update("members", draft.members.map(member => member.rowId === rowId ? { ...member, ...patch } : member));
   return <form className={styles.editor} onSubmit={event => { event.preventDefault(); onSave(); }}>
     <header className={styles.editorHeader}><div><p>{draft.projectRequestCode ?? "신규 신청"}</p><h2>Project 신청서</h2></div><div className={styles.headerActions}><Button type="button" size="sm" variant="ghost" onClick={onCancel}>닫기</Button>{!readOnly ? <Button type="submit" size="sm" disabled={pending}>{pending ? "저장 중" : "DRAFT 저장"}</Button> : null}</div></header>
+    {draft.sourceState === "REJECTED" && draft.rejectionReceipt ? <div className={styles.notice} role="status"><strong>반려 보완</strong><span>{formatDateTime(draft.rejectionReceipt.rejectedAt)} · {draft.rejectionReceipt.rejectionReason}</span><small>내용을 변경해 새 revision으로 저장한 뒤 다시 상신할 수 있습니다.</small></div> : null}
     <div className={styles.formGrid}>
       <Input label="Project 이름" value={draft.name} required readOnly={readOnly} onChange={event => update("name", event.target.value)} />
       <Select label="목적 유형" value={draft.purposeType} disabled={readOnly} onChange={event => update("purposeType", event.target.value as ProjectApplicationPurpose)}><option value="D">개발</option><option value="M">제조</option><option value="S">영업</option><option value="O">운영</option><option value="I">투자</option><option value="G">경영</option></Select>
@@ -170,11 +173,11 @@ function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, 
 }
 
 function emptyDraft(applicant: string): DraftState {
-  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [] };
+  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], sourceState: null, rejectionReceipt: null };
 }
 
 function toDraft(value: ProjectApplication): DraftState {
-  return { projectRequestCode: value.projectRequestCode, expectedVersion: value.state === "DRAFT" ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })) };
+  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt };
 }
 
 function draftInput(value: DraftState): ProjectApplicationDraftInput {

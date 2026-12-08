@@ -12,6 +12,9 @@ from .accounting_display_api import register_accounting_display_routes
 from .accounting_period_api import register_accounting_period_routes
 from .allocation_plan_api import register_allocation_plan_routes
 from .approval_decision_api import register_approval_decision_routes
+from .approval_policy_administration_api import (
+    register_approval_policy_administration_routes,
+)
 from .approved_document_api import register_approved_document_routes
 from .budget_api import register_budget_routes
 from .business_proposal_api import register_business_proposal_routes
@@ -233,6 +236,7 @@ def create_eos_app(
     register_project_expense_routes(app)
     register_project_pnl_refresh_routes(app)
     register_approval_decision_routes(app)
+    register_approval_policy_administration_routes(app)
     register_approved_document_routes(app)
     register_business_proposal_routes(app)
     register_spend_execution_routes(app)

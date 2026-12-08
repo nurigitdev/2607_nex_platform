@@ -29,7 +29,10 @@ describe("project application client port", () => {
     expect((await client.listCompanies())[0]).toEqual({ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" });
     expect((await client.listSubjects())[0]).toEqual({ subjectId: "employee-3", accountId: "1003", displayName: "홍길동", departmentCode: "DEV", departmentName: "개발팀" });
     await client.create(INPUT);
-    await client.requestApproval("VO00R260001", 2);
+    await expect(client.requestApproval("VO00R260001", 2)).resolves.toMatchObject({
+      approvalCaseId: "00000000-0000-4000-8000-000000000001",
+      applicationRevision: 1,
+    });
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications", expect.objectContaining({ method: "POST", body: JSON.stringify(INPUT) }));
     expect(fetchImpl).toHaveBeenCalledWith(
@@ -97,6 +100,38 @@ describe("project application client port", () => {
       },
     })).toThrow(ProjectApplicationClientError);
   });
+
+  it("turns a rejected application into a clean new draft revision", async () => {
+    const rejected = {
+      ...projectApplication(APPLICATION),
+      state: "REJECTED" as const,
+      currentRevision: 1,
+      version: 4,
+      submittedAt: "2026-12-01T00:00:00Z",
+      decidedAt: "2026-12-02T00:00:00Z",
+      rejectionReceipt: {
+        rejectedAt: "2026-12-02T00:00:00Z",
+        rejectionReason: "범위를 보완해 주세요.",
+        stageOrder: 1,
+      },
+    };
+    const client = createProjectApplicationClient({
+      mode: "mock",
+      applications: [rejected],
+    });
+
+    const revised = await client.revise(
+      rejected.projectRequestCode,
+      rejected.version,
+      { ...INPUT, overview: "보완된 범위" },
+    );
+
+    expect(revised.state).toBe("DRAFT");
+    expect(revised.currentRevision).toBe(2);
+    expect(revised.rejectionReceipt).toBeNull();
+    expect(revised.submittedAt).toBeNull();
+    expect(revised.decidedAt).toBeNull();
+  });
 });
 
 const NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da";
@@ -143,7 +178,9 @@ const APPLICATION = {
 };
 const APPROVAL_RECEIPT = {
   schema_version: "eos_project_application_approval_receipt.v1",
+  approval_case_id: "00000000-0000-4000-8000-000000000001",
   project_request_code: "VO00R260001",
+  application_revision: 1,
   application_state: "SUBMITTED",
   approval_state: "PENDING",
   active_stage_order: 1,
