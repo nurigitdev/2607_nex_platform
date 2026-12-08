@@ -141,6 +141,7 @@ def _execute(
     screenshot_dir: Path | None = None,
     report_path: Path = DEFAULT_REPORT,
     browser_report_path: Path = DEFAULT_BROWSER_REPORT,
+    additional_services: Sequence[str] = ("nex-ae-web",),
 ) -> dict[str, Any]:
     admitted = admit_live_profile(
         env,
@@ -523,14 +524,14 @@ def _execute(
                 root=root,
                 image_report_path=installed.DEFAULT_IMAGE_REPORT,
                 ae_image_report_path=installed.DEFAULT_AE_IMAGE_REPORT,
-                additional_services=("nex-ae-web",),
+                additional_services=tuple(additional_services),
                 live_hook=live_hook,
                 restart_services=(
                     "nex-oa",
                     "nex-ae-api",
                     "nex-wc",
                     "nex-eos",
-                    "nex-ae-web",
+                    *additional_services,
                     *installed.CURRENT_DOMAIN_PROCESSES,
                 ),
                 post_restart_hook=post_restart_hook,

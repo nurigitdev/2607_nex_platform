@@ -170,7 +170,8 @@ export async function runProtectedMatrix({
   expectedScenarioCount = 6,
   checkResults = protectedMatrixChecks,
   schemaVersion = W80_CA00G7_SCHEMA_VERSION,
-  screenPrefix = "w80-ca00g7"
+  screenPrefix = "w80-ca00g7",
+  beforeScenarios = null
 } = {}) {
   const required = Object.values(ENV);
   const missing = required.filter(name => !environ[name]);
@@ -205,6 +206,17 @@ export async function runProtectedMatrix({
   try {
     const playwright = await importPlaywright();
     browser = await launchBrowser(playwright, environ);
+    let preparation = null;
+    if (beforeScenarios !== null) {
+      if (typeof beforeScenarios !== "function") {
+        throw new Error("ProtectedMatrixPreparationHookInvalid");
+      }
+      stage = "preparation";
+      preparation = await beforeScenarios({ browser, environ, actionTimeout });
+      if (preparation?.status !== "PASS") {
+        throw new Error("ProtectedMatrixPreparationFailed");
+      }
+    }
     requester = await newAuthenticatedPage(
       browser,
       contexts,
@@ -263,6 +275,7 @@ export async function runProtectedMatrix({
       scenario_count: results.length,
       scenarios: results,
       checks,
+      preparation,
       observations: { authenticated_http_response_count: responses.length },
       raw_prompt_included: false,
       private_payload_included: false
@@ -676,6 +689,17 @@ export function protectedSpendEvidenceFile(scenarioId) {
   };
 }
 
+export function protectedCorrectionEvidenceFile(scenarioId) {
+  return {
+    name: `corrected-receipt-${scenarioId}.pdf`,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% corrected ${scenarioId}\n%%EOF\n`,
+      "utf8"
+    )
+  };
+}
+
 export function splitSpendAmount(value, currency, count) {
   if (!Number.isInteger(count) || count < 1) throw new Error("SpendAllocationCountInvalid");
   const precision = ["KRW", "JPY", "VND"].includes(String(currency).toUpperCase()) ? 0 : 2;
@@ -817,6 +841,15 @@ async function reviewAndSubmitVoucher({
   await assertProtectedEvidenceResource(page, evidenceLink);
   const description = page.getByLabel(/^1번 적요/);
   await description.fill(`${await description.inputValue()} · ${scenario.scenarioId}${correction ? " · correction" : ""}`);
+  if (correction) {
+    const correctionFile = protectedCorrectionEvidenceFile(scenario.scenarioId);
+    await page.getByLabel("보완 증빙 파일", { exact: true })
+      .setInputFiles(correctionFile);
+    await page.getByText(
+      `${correctionFile.name} · revision 저장 시 함께 반영`,
+      { exact: true }
+    ).waitFor({ timeout: actionTimeout });
+  }
   const saveRequest = await clickAndCaptureRequest(
     page,
     () => page.getByRole("button", { name: "revision 저장", exact: true }).click(),

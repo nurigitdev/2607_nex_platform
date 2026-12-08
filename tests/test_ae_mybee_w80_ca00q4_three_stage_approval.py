@@ -39,3 +39,5 @@ def test_ca00q4_browser_contract_covers_order_and_negative_authority() -> None:
     assert "NonNominatedApprovalGateVisible" in source
     assert "LaterApprovalStageActivatedEarly" in source
     assert "proposal_three_stage" in source
+    assert "const precedingTier = value.scenarios.proposal_two_stage" in source
+    assert "minimum_amount: exclusiveMoneyUpperBound(precedingTier.amount)" in source

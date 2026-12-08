@@ -6,7 +6,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,13 @@ def run_three_stage_approval(
     *,
     execute: bool = False,
     root: Path = ROOT,
+    extension_live_hook: Callable[..., Mapping[str, Any]] | None = None,
+    extension_post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
+    schema_prefix: str = "w80_ca00q4",
+    screenshot_dir: Path = SCREENSHOT_DIR,
+    report_path: Path = DEFAULT_REPORT,
+    browser_report_path: Path = DEFAULT_BROWSER_REPORT,
+    additional_services: Sequence[str] = ("nex-ae-web",),
 ) -> dict[str, Any]:
     env = dict(os.environ if environ is None else environ)
     source = _source_admission(root)
@@ -144,7 +151,7 @@ def run_three_stage_approval(
                 "policy": str(q3_policy["policy_hash"]),
                 "database": str(q3_database["evidence_hash"]),
             },
-            evidence_manifest_ref=str(DEFAULT_BROWSER_REPORT.relative_to(root)),
+            evidence_manifest_ref=str(browser_report_path.relative_to(root)),
         )
         q3_browser_env["NEX_MYBEE_W80_CA00Q3_PROPOSAL_ID"] = str(
             q3_proposal["proposal_id"]
@@ -219,7 +226,7 @@ def run_three_stage_approval(
                 "policy": str(policy["policy_hash"]),
                 "database": str(database["evidence_hash"]),
             },
-            evidence_manifest_ref=str(DEFAULT_BROWSER_REPORT.relative_to(root)),
+            evidence_manifest_ref=str(browser_report_path.relative_to(root)),
         )
         browser_env["NEX_MYBEE_W80_CA00Q4_PROPOSAL_ID"] = str(
             approval["proposal_id"]
@@ -234,6 +241,11 @@ def run_three_stage_approval(
             approval=approval,
             database=database,
         )
+        extension = (
+            dict(extension_live_hook(**values))
+            if extension_live_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "predecessor": {
@@ -247,6 +259,7 @@ def run_three_stage_approval(
             "approval": approval,
             "database": database,
             "checkpoint": completed,
+            "extension": extension,
             "actual_postgres": True,
             "actual_playwright": True,
             "remote_provider_contacted": False,
@@ -337,6 +350,11 @@ def run_three_stage_approval(
             raise ThreeStageApprovalJourneyError(
                 "CA00Q.4 post-restart invariants failed: " + ",".join(failed)
             )
+        extension = (
+            dict(extension_post_restart_hook(**values))
+            if extension_post_restart_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "predecessor": {
@@ -348,6 +366,7 @@ def run_three_stage_approval(
             "checks": checks,
             "browser": recovered,
             "database": database,
+            "extension": extension,
             "secret_included": False,
             "contact_values_included": False,
         }
@@ -357,10 +376,11 @@ def run_three_stage_approval(
         root=root,
         extension_live_hook=live_extension,
         extension_post_restart_hook=post_restart_extension,
-        schema_prefix="w80_ca00q4",
-        screenshot_dir=SCREENSHOT_DIR,
-        report_path=DEFAULT_REPORT,
-        browser_report_path=DEFAULT_BROWSER_REPORT,
+        schema_prefix=schema_prefix,
+        screenshot_dir=screenshot_dir,
+        report_path=report_path,
+        browser_report_path=browser_report_path,
+        additional_services=additional_services,
     )
     return {
         **source,

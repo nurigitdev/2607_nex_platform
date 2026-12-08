@@ -179,6 +179,25 @@ def test_profile_admission_requires_canonical_actor_inventory(tmp_path: Path) ->
     assert caught.value.error_code == "mybee_live_profile.actor_alias_missing"
 
 
+def test_profile_admission_rejects_expense_outside_project_window(
+    tmp_path: Path,
+) -> None:
+    environ, _ = _protected_inputs(tmp_path)
+    path = Path(environ[PROFILE_FILE_ENV])
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    profile["scenarios"]["expenses"]["dinner"]["expense_date"] = "2026-12-31"
+    path.write_text(json.dumps(profile), encoding="utf-8")
+    path.chmod(0o600)
+
+    with pytest.raises(ProductLiveJourneyError) as caught:
+        admit_live_profile(environ, schema_path=SCHEMA)
+
+    assert (
+        caught.value.error_code
+        == "mybee_live_profile.expense_outside_project_window"
+    )
+
+
 def test_checkpoint_store_persists_pass_and_exact_replay(tmp_path: Path) -> None:
     store = _store(tmp_path)
     started = store.begin_stage(

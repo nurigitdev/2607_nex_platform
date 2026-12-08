@@ -6,7 +6,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +127,7 @@ def admit_live_profile(
     _require_alias_inventory(
         profile["actors"], required=REQUIRED_ACTOR_ALIASES, kind="actor"
     )
+    _require_expenses_within_project_window(profile)
     password = password_path.read_text(encoding="utf-8").rstrip("\r\n")
     if not 8 <= len(password) <= 512 or password.strip() != password:
         raise ProductLiveJourneyError(
@@ -141,6 +142,19 @@ def admit_live_profile(
         profile_hash=profile_hash,
         initial_password=password,
     )
+
+
+def _require_expenses_within_project_window(profile: Mapping[str, Any]) -> None:
+    project = profile["scenarios"]["project"]
+    start_date = date.fromisoformat(str(project["start_date"]))
+    end_date = date.fromisoformat(str(project["end_date"]))
+    for expense_id, expense in profile["scenarios"]["expenses"].items():
+        expense_date = date.fromisoformat(str(expense["expense_date"]))
+        if not start_date <= expense_date <= end_date:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.expense_outside_project_window",
+                f"expense {expense_id} is outside the Project operating window",
+            )
 
 
 def validate_profile_contract(

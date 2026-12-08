@@ -181,7 +181,9 @@ export function createBusinessVoucherClient({
             description: line.description,
             evidence_hash: line.evidence_hash,
           })),
-          evidence_additions: evidenceAdditions,
+          ...(evidenceAdditions.length > 0
+            ? { evidence_additions: evidenceAdditions }
+            : {}),
         }),
       }), baseUrl);
     },

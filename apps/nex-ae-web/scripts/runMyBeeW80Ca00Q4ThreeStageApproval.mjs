@@ -69,6 +69,7 @@ async function policyPhase(browser, value, password) {
   const tenantId = value.tenant.tenant_id;
   const admin = actorByAlias(value, "tenant_admin");
   const scenario = value.scenarios.proposal_three_stage;
+  const precedingTier = value.scenarios.proposal_two_stage;
   const policyId = stableUuid("ca00q4-proposal-policy", value.profile_id, tenantId);
   const payload = {
     approval_policy_id: policyId,
@@ -76,6 +77,7 @@ async function policyPhase(browser, value, password) {
     version: 1,
     name: `${value.tenant.display_name} Project 비용 품의 3단 결재`,
     approval_domain: "BUSINESS_FORMAL",
+    minimum_amount: exclusiveMoneyUpperBound(precedingTier.amount),
     maximum_amount: exclusiveMoneyUpperBound(scenario.amount),
     transaction_type: required("NEX_MYBEE_W80_CA00Q4_TRANSACTION_TYPE"),
     status: "ACTIVE",

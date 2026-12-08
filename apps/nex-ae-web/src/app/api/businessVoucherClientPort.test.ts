@@ -108,6 +108,23 @@ describe("business voucher client port", () => {
       }),
     ]);
   });
+
+  it("omits correction evidence additions from an ordinary draft revision", async () => {
+    const fetchImpl = vi.fn(async () => response(DRAFT));
+    const client = createBusinessVoucherClient({
+      mode: "fetch",
+      baseUrl: "/ae-api",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    await client.revise(DRAFT, {
+      recognitionDate: DRAFT.recognition_date,
+      lines: DRAFT.lines,
+    });
+
+    const command = JSON.parse(String(fetchImpl.mock.calls[0][1].body));
+    expect(command).not.toHaveProperty("evidence_additions");
+  });
 });
 
 const DRAFT: BusinessVoucherDraft = {
