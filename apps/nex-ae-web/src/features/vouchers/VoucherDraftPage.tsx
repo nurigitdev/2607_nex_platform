@@ -91,6 +91,7 @@ function DraftEditor({ accountCatalogClient, client, draft, onChanged }: {
   const [pending, setPending] = useState<"save" | "validate" | "submit" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [correctionEvidenceFile, setCorrectionEvidenceFile] = useState<File | null>(null);
   const editable = draft.state === "DRAFT" || draft.state === "RETURNED_FOR_CORRECTION";
   const catalog = useQuery({
     queryKey: ["business-account-catalog", draft.company_id, recognitionDate, draft.transaction_currency],
@@ -115,7 +116,10 @@ function DraftEditor({ accountCatalogClient, client, draft, onChanged }: {
   async function run(kind: "save" | "validate" | "submit") {
     setPending(kind); setMessage(null);
     try {
-      if (kind === "save") await client.revise(draft, { recognitionDate, lines });
+      if (kind === "save") {
+        await client.revise(draft, { recognitionDate, lines, correctionEvidenceFile });
+        setCorrectionEvidenceFile(null);
+      }
       else if (kind === "validate") await client.validate(draft);
       else await client.submit(draft);
       setMessage(kind === "save" ? "새 revision으로 저장했습니다." : kind === "validate" ? "현재 revision 검증을 통과했습니다." : "회계 검토를 요청했습니다.");
@@ -148,6 +152,11 @@ function DraftEditor({ accountCatalogClient, client, draft, onChanged }: {
           </span>
         </li>)}
       </ul> : <p>등록된 지출 증빙이 없습니다.</p>}
+      {draft.state === "RETURNED_FOR_CORRECTION" ? <label className={styles.evidenceUpload}>
+        <span>보완 증빙 추가</span>
+        <input aria-label="보완 증빙 파일" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.zip" onChange={event => setCorrectionEvidenceFile(event.currentTarget.files?.[0] ?? null)} />
+        <small>{correctionEvidenceFile ? `${correctionEvidenceFile.name} · revision 저장 시 함께 반영` : "반려 사유를 보완할 영수증 또는 세금계산서를 선택합니다."}</small>
+      </label> : null}
     </section>
     <div className={styles.lineTable} role="table" aria-label="전표 라인">
       <div className={styles.lineHeader} role="row"><span>계정과목</span><span>적요</span><span>차변</span><span>대변</span></div>

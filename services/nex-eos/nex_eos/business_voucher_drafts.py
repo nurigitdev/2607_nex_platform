@@ -30,6 +30,7 @@ from .candidate_review import (
 from .candidate_validation import EosCandidateValidationService
 from .projects import SqlAlchemyEosProjectRepository
 from .scoped_approvals import EosScopedApprovalService, scoped_approval_payload_hash
+from .spend_executions import EosSpendExecutionError, SpendEvidenceInput
 from .voucher_candidate_commands import (
     EosCreateVoucherCandidateService,
     ParsedVoucherCandidateCreateCommand,
@@ -40,6 +41,7 @@ from .voucher_candidates import (
     SqlAlchemyEosVoucherCandidateRepository,
     VoucherCandidateLineInput,
     VoucherCandidateRevisionInput,
+    select_revision_evidence,
     spend_evidence_set_hash,
 )
 from .voucher_commands import EosServiceCaller
@@ -237,6 +239,21 @@ class EosBusinessVoucherDraftService:
         if candidate["state"] not in {"DRAFT", "RETURNED_FOR_CORRECTION"}:
             raise _conflict("Only a DRAFT or returned VoucherCandidate may be revised.")
         correction_reentry = candidate["state"] == "RETURNED_FOR_CORRECTION"
+        evidence_additions = _evidence_additions(payload.get("evidence_additions"))
+        if evidence_additions and not correction_reentry:
+            raise _conflict(
+                "Correction evidence may be added only after accounting rejection."
+            )
+        if evidence_additions and candidate.get("spend_execution_id") is None:
+            raise _conflict(
+                "Correction evidence requires a SpendExecution-bound VoucherCandidate."
+            )
+        if evidence_additions and self._spend_executions is None:
+            raise _conflict("SpendExecution evidence persistence is unavailable.")
+        resolved_evidence = tuple(
+            self._spend_executions.resolve_evidence(tenant_id=tenant_id, value=item)
+            for item in evidence_additions
+        )
         command_id = _uuid("client_command_id", payload.get("client_command_id"))
         expected_version = _positive_int(
             "expected_version", payload.get("expected_version")
@@ -264,6 +281,9 @@ class EosBusinessVoucherDraftService:
             "expected_candidate_hash": expected_hash,
             "recognition_date": recognition_date.isoformat(),
             "lines": [_line_semantics(line) for line in lines],
+            "evidence_additions": [
+                _resolved_evidence_semantics(item) for item in resolved_evidence
+            ],
         }
         payload_hash = semantic_sha256_hash_ref(
             {"domain": "EOS-BUSINESS-VOUCHER-DRAFT-REVISION-V1", **semantics}
@@ -276,19 +296,6 @@ class EosBusinessVoucherDraftService:
                     "Voucher draft revision requires a database transaction.",
                     status_code=500,
                 )
-            revision_input = VoucherCandidateRevisionInput(
-                tenant_id=tenant_id,
-                candidate_id=candidate_id,
-                revision_id=str(
-                    uuid5(NAMESPACE_URL, f"{tenant_id}:{command_id}:revision")
-                ),
-                expected_candidate_version=expected_version,
-                expected_revision_no=expected_revision,
-                expected_candidate_hash=expected_hash,
-                actor_subject_id=subject_id,
-                recognition_date=recognition_date,
-                lines=lines,
-            )
             try:
                 if correction_reentry:
                     self._candidate_reviews.require_latest_return_event_in_session(
@@ -297,6 +304,34 @@ class EosBusinessVoucherDraftService:
                         candidate_id=candidate_id,
                         candidate_revision=expected_revision,
                     )
+                evidence_set_hash = None
+                for evidence in resolved_evidence:
+                    execution = self._spend_executions.append_correction_evidence_in_session(
+                        session,
+                        tenant_id=tenant_id,
+                        execution_id=str(candidate["spend_execution_id"]),
+                        actor_subject_id=subject_id,
+                        evidence=evidence,
+                        updated_at=self._clock(),
+                    )
+                    evidence_set_hash = spend_evidence_set_hash(
+                        str(candidate["spend_execution_id"]), execution["evidence"]
+                    )
+                revision_input = VoucherCandidateRevisionInput(
+                    tenant_id=tenant_id,
+                    candidate_id=candidate_id,
+                    revision_id=str(
+                        uuid5(NAMESPACE_URL, f"{tenant_id}:{command_id}:revision")
+                    ),
+                    expected_candidate_version=expected_version,
+                    expected_revision_no=expected_revision,
+                    expected_candidate_hash=expected_hash,
+                    actor_subject_id=subject_id,
+                    recognition_date=recognition_date,
+                    lines=lines,
+                    evidence_set_hash=evidence_set_hash,
+                )
+                if correction_reentry:
                     revised = self._candidates.append_revision_in_session(
                         session, revision_input
                     )
@@ -304,7 +339,11 @@ class EosBusinessVoucherDraftService:
                     revised = self._candidates.append_draft_revision_in_session(
                         session, revision_input
                     )
-            except (EosCandidateReviewError, EosVoucherCandidateError) as exc:
+            except (
+                EosCandidateReviewError,
+                EosSpendExecutionError,
+                EosVoucherCandidateError,
+            ) as exc:
                 raise EosBusinessOperationError(
                     exc.error_code,
                     exc.detail,
@@ -611,7 +650,10 @@ class EosBusinessVoucherDraftService:
                     "bound_amount": format(
                         Decimal(str(candidate["bound_execution_amount"])), ".4f"
                     ),
-                    "evidence_set_hash": str(candidate["evidence_set_hash"]),
+                    "evidence_set_hash": str(
+                        candidate["revision"].get("evidence_set_hash")
+                        or candidate["evidence_set_hash"]
+                    ),
                     "evidence": self._spend_evidence(candidate),
                 }
                 if candidate.get("spend_execution_id") is not None
@@ -656,14 +698,16 @@ class EosBusinessVoucherDraftService:
             raise _conflict("SpendExecution evidence projection is invalid.")
         if not all(isinstance(item, Mapping) for item in evidence):
             raise _conflict("SpendExecution evidence projection is invalid.")
-        if (
-            spend_evidence_set_hash(str(execution_id), evidence)
-            != candidate.get("evidence_set_hash")
-        ):
-            raise _conflict(
-                "VoucherCandidate evidence lineage differs from SpendExecution."
+        try:
+            selected = select_revision_evidence(
+                str(execution_id),
+                candidate.get("revision", {}),
+                evidence,
+                legacy_evidence_set_hash=candidate.get("evidence_set_hash"),
             )
-        return [dict(item) for item in evidence]
+        except EosVoucherCandidateError as exc:
+            raise _conflict(exc.detail) from exc
+        return selected
 
     def _project_revision(
         self, tenant_id: str, revision: Mapping[str, Any]
@@ -672,6 +716,8 @@ class EosBusinessVoucherDraftService:
             "revision_no": int(revision["revision_no"]),
             "revision_id": str(revision["revision_id"]),
             "candidate_hash": str(revision["candidate_hash"]),
+            "evidence_set_hash": revision.get("evidence_set_hash"),
+            "evidence_snapshot": revision.get("evidence_snapshot"),
             "recognition_date": revision["recognition_date"].isoformat(),
             "actor_subject_id": str(revision["created_by"]),
             "lines": [
@@ -729,6 +775,74 @@ def _draft_lines(value: object) -> tuple[DraftLineInput, ...]:
     if debit_total <= 0 or debit_total != credit_total:
         raise _invalid("Voucher lines must be balanced with a positive amount.")
     return tuple(result)
+
+
+def _evidence_additions(value: object) -> tuple[SpendEvidenceInput, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not 1 <= len(value) <= 20:
+        raise _invalid("evidence_additions must contain 1..20 items.")
+    result = []
+    for item in value:
+        if not isinstance(item, Mapping):
+            raise _invalid("Each evidence addition must be an object.")
+        issue_date = (
+            _date("issue_date", item.get("issue_date"))
+            if item.get("issue_date") is not None
+            else None
+        )
+        amount = (
+            _money("evidence_amount", item.get("evidence_amount"))
+            if item.get("evidence_amount") is not None
+            else None
+        )
+        currency = (
+            _currency("evidence_currency", item.get("evidence_currency"))
+            if item.get("evidence_currency") is not None
+            else None
+        )
+        if (amount is None) != (currency is None):
+            raise _invalid(
+                "evidence_amount and evidence_currency must be supplied together."
+            )
+        result.append(
+            SpendEvidenceInput(
+                evidence_id=_uuid("evidence_id", item.get("evidence_id")),
+                evidence_type=_code("evidence_type", item.get("evidence_type")),
+                object_ref=_text("object_ref", item.get("object_ref"), 512),
+                display_name=_text("display_name", item.get("display_name"), 512),
+                media_type=_text("media_type", item.get("media_type"), 128),
+                size_bytes=_nonnegative_int("size_bytes", item.get("size_bytes")),
+                content_sha256=_sha256_digest(
+                    "content_sha256", item.get("content_sha256")
+                ),
+                source_identity=_optional_text(
+                    "source_identity", item.get("source_identity"), 256
+                ),
+                external_document_no=_optional_text(
+                    "external_document_no",
+                    item.get("external_document_no"),
+                    256,
+                ),
+                issue_date=issue_date,
+                evidence_amount=amount,
+                evidence_currency=currency,
+            )
+        )
+    return tuple(result)
+
+
+def _resolved_evidence_semantics(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        key: (
+            item.isoformat()
+            if isinstance(item, date)
+            else format(item, ".4f")
+            if isinstance(item, Decimal)
+            else item
+        )
+        for key, item in value.items()
+    }
 
 
 def _require_amount_within_envelope(
@@ -800,6 +914,12 @@ def _positive_int(field: str, value: object) -> int:
     return value
 
 
+def _nonnegative_int(field: str, value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise _invalid(f"{field} must be a non-negative integer.")
+    return value
+
+
 def _money(field: str, value: object) -> Decimal:
     try:
         admitted = Decimal(str(value)).quantize(Decimal("0.0001"))
@@ -808,6 +928,30 @@ def _money(field: str, value: object) -> Decimal:
     if admitted < 0:
         raise _invalid(f"{field} cannot be negative.")
     return admitted
+
+
+def _currency(field: str, value: object) -> str:
+    admitted = str(value or "").strip().upper()
+    if len(admitted) != 3 or not admitted.isalpha():
+        raise _invalid(f"{field} must be an ISO-style currency code.")
+    return admitted
+
+
+def _sha256_digest(field: str, value: object) -> str:
+    admitted = str(value or "").strip().lower()
+    if len(admitted) != 64:
+        raise _invalid(f"{field} must be a SHA-256 digest.")
+    try:
+        int(admitted, 16)
+    except ValueError as exc:
+        raise _invalid(f"{field} must be a SHA-256 digest.") from exc
+    return admitted
+
+
+def _optional_text(field: str, value: object, maximum: int) -> str | None:
+    if value is None:
+        return None
+    return _text(field, value, maximum)
 
 
 def _project_code(value: object) -> str:

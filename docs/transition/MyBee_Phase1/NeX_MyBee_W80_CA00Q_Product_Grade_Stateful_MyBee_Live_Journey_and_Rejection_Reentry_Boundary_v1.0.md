@@ -518,6 +518,18 @@ branch was required. Detailed evidence is fixed in
 - execute spend, evidence, accounting rejection, receipt correction, approval,
   NSL WRITE, and immutable posting through product paths.
 
+**Corrective As-Built:** `W80-CA00Q.5A` CLOSED on 2026-12-08. EOS now admits
+correction evidence only in `RETURNED_FOR_CORRECTION`, appends the evidence and
+new VoucherCandidate revision atomically, and binds every new revision to an
+immutable evidence-set hash and identity/hash snapshot. Historical revisions,
+rejection evidence, and the legacy header binding remain immutable; malformed,
+cross-owner, non-latest, or drifted evidence fails closed. Migration `2565`
+extends the existing revision table without adding a table or queue. The EOS
+Slice Gate passed with `2897 passed`, statement `96.80%`, and branch `94.91%`.
+The parent installed journey may resume; it is not closed by this corrective
+slice. Detailed evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q5a_accounting_rejection_evidence_amendment.md`.
+
 ### W80-CA00Q.6: TEST_MYBEE_006 Taxi Voucher Journey
 
 - prove a second independent corrected voucher and Journal without fixture,

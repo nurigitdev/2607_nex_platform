@@ -77,7 +77,11 @@ export interface BusinessVoucherClientPort {
   }) => Promise<BusinessVoucherDraft>;
   readonly revise: (
     draft: BusinessVoucherDraft,
-    input: { readonly recognitionDate: string; readonly lines: readonly BusinessVoucherLine[] },
+    input: {
+      readonly recognitionDate: string;
+      readonly lines: readonly BusinessVoucherLine[];
+      readonly correctionEvidenceFile?: File | null;
+    },
   ) => Promise<BusinessVoucherDraft>;
   readonly validate: (draft: BusinessVoucherDraft) => Promise<Record<string, unknown>>;
   readonly submit: (draft: BusinessVoucherDraft) => Promise<Record<string, unknown>>;
@@ -151,10 +155,20 @@ export function createBusinessVoucherClient({
       }), baseUrl);
     },
     async revise(draft, input) {
+      const commandId = crypto.randomUUID();
+      const evidenceAdditions = input.correctionEvidenceFile
+        ? [await uploadCorrectionEvidence({
+            baseUrl,
+            fetchImpl,
+            draft,
+            file: input.correctionEvidenceFile,
+            commandId,
+          })]
+        : [];
       return projectDraft(await request(`/api/v1/business-voucher-drafts/${encodeURIComponent(draft.candidate_id)}`, {
         method: "PATCH",
         body: JSON.stringify({
-          client_command_id: crypto.randomUUID(),
+          client_command_id: commandId,
           expected_version: draft.version,
           expected_revision: draft.current_revision_no,
           expected_candidate_hash: draft.candidate_hash,
@@ -167,6 +181,7 @@ export function createBusinessVoucherClient({
             description: line.description,
             evidence_hash: line.evidence_hash,
           })),
+          evidence_additions: evidenceAdditions,
         }),
       }), baseUrl);
     },
@@ -190,6 +205,86 @@ export function createBusinessVoucherClient({
     },
   };
   return Object.freeze(client);
+}
+
+async function uploadCorrectionEvidence({
+  baseUrl,
+  fetchImpl,
+  draft,
+  file,
+  commandId,
+}: {
+  readonly baseUrl: string;
+  readonly fetchImpl: typeof globalThis.fetch;
+  readonly draft: BusinessVoucherDraft;
+  readonly file: File;
+  readonly commandId: string;
+}) {
+  const batchId = crypto.randomUUID();
+  const evidenceId = crypto.randomUUID();
+  await jsonFetch(fetchImpl, baseUrl, "/api/v1/voucher-attachments/batches", {
+    method: "POST",
+    body: JSON.stringify({
+      attachment_batch_id: batchId,
+      conversation_id: draft.candidate_id,
+      interaction_id: commandId,
+    }),
+  });
+  const form = new FormData();
+  form.append("attachment_id", evidenceId);
+  form.append("file", file);
+  const uploadedResponse = await fetchImpl(
+    `${baseUrl}/api/v1/voucher-attachments/batches/${encodeURIComponent(batchId)}/items`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      body: form,
+    },
+  );
+  const uploaded = await readJson(uploadedResponse);
+  if (!uploadedResponse.ok) throw requestError(uploaded, uploadedResponse.status);
+  await jsonFetch(fetchImpl, baseUrl, `/api/v1/voucher-attachments/batches/${encodeURIComponent(batchId)}/finalize`, { method: "POST" });
+  await jsonFetch(fetchImpl, baseUrl, `/api/v1/voucher-attachments/batches/${encodeURIComponent(batchId)}/lock`, { method: "POST" });
+  if (!isObject(uploaded.attachment) || !isObject(uploaded.resolution)) throw invalidResponse();
+  return {
+    evidence_id: evidenceId,
+    evidence_type: "RECEIPT",
+    object_ref: text(uploaded.resolution.object_ref),
+    display_name: file.name,
+    media_type: text(uploaded.attachment.media_type),
+    size_bytes: integer(uploaded.attachment.size_bytes),
+    content_sha256: text(uploaded.attachment.content_sha256),
+    source_identity: null,
+    external_document_no: null,
+    issue_date: null,
+    evidence_amount: null,
+    evidence_currency: null,
+  };
+}
+
+async function jsonFetch(
+  fetchImpl: typeof globalThis.fetch,
+  baseUrl: string,
+  path: string,
+  init: RequestInit,
+) {
+  const response = await fetchImpl(`${baseUrl}${path}`, {
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    ...init,
+  });
+  const payload = await readJson(response);
+  if (!response.ok) throw requestError(payload, response.status);
+  return payload;
+}
+
+function requestError(payload: Record<string, unknown>, statusCode: number) {
+  return new BusinessVoucherClientError(
+    text(payload.detail, "전표 요청을 처리하지 못했습니다."),
+    text(payload.error_code, "BUSINESS_VOUCHER_REQUEST_FAILED"),
+    statusCode,
+  );
 }
 
 function createMockClient(): BusinessVoucherClientPort {

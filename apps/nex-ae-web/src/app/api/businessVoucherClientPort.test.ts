@@ -63,6 +63,51 @@ describe("business voucher client port", () => {
       download_route: expect.stringContaining("download=true"),
     });
   });
+
+  it("uploads correction evidence before revising a returned candidate", async () => {
+    const returned = { ...DRAFT, state: "RETURNED_FOR_CORRECTION" as const };
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response({ attachment_batch_id: "batch-1" }, 201))
+      .mockResolvedValueOnce(response({
+        attachment: {
+          media_type: "application/pdf",
+          size_bytes: 7,
+          content_sha256: "d".repeat(64),
+        },
+        resolution: { object_ref: `objref:ae:voucher:${"e".repeat(64)}` },
+      }, 201))
+      .mockResolvedValueOnce(response({ state: "READY" }))
+      .mockResolvedValueOnce(response({ state: "LOCKED" }))
+      .mockResolvedValueOnce(response(returned));
+    const client = createBusinessVoucherClient({
+      mode: "fetch",
+      baseUrl: "/ae-api",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    await client.revise(returned, {
+      recognitionDate: returned.recognition_date,
+      lines: returned.lines,
+      correctionEvidenceFile: new File(["receipt"], "corrected.pdf", { type: "application/pdf" }),
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
+    expect(fetchImpl.mock.calls.map(call => String(call[0]))).toEqual([
+      "/ae-api/api/v1/voucher-attachments/batches",
+      expect.stringContaining("/items"),
+      expect.stringContaining("/finalize"),
+      expect.stringContaining("/lock"),
+      `/ae-api/api/v1/business-voucher-drafts/${returned.candidate_id}`,
+    ]);
+    const command = JSON.parse(String(fetchImpl.mock.calls[4][1].body));
+    expect(command.evidence_additions).toEqual([
+      expect.objectContaining({
+        evidence_type: "RECEIPT",
+        display_name: "corrected.pdf",
+        content_sha256: "d".repeat(64),
+      }),
+    ]);
+  });
 });
 
 const DRAFT: BusinessVoucherDraft = {

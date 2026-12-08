@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    JSON,
     Numeric,
     String,
     Table,
@@ -177,6 +178,8 @@ EOS_VOUCHER_CANDIDATE_REVISION_TABLE = Table(
     Column("source_evidence_hash", String(71), nullable=False),
     Column("approved_document_hash", String(71), nullable=False),
     Column("attachment_manifest_hash", String(71), nullable=False),
+    Column("evidence_set_hash", String(71), nullable=True),
+    Column("evidence_snapshot", JSON(none_as_null=True), nullable=True),
     Column("recognition_date", Date, nullable=False),
     Column("fx_rate_set_hash", String(71), nullable=True),
     Column("posting_rule_release_hash", String(71), nullable=True),
@@ -192,6 +195,11 @@ EOS_VOUCHER_CANDIDATE_REVISION_TABLE = Table(
         ondelete="RESTRICT",
     ),
     CheckConstraint("revision_no > 0", name="ck_eos_candidate_revision_no"),
+    CheckConstraint(
+        "((evidence_set_hash IS NULL AND evidence_snapshot IS NULL) OR "
+        "(evidence_set_hash IS NOT NULL AND evidence_snapshot IS NOT NULL))",
+        name="ck_eos_candidate_revision_evidence_snapshot",
+    ),
 )
 
 EOS_VOUCHER_CANDIDATE_LINE_TABLE = Table(
@@ -303,6 +311,7 @@ class VoucherCandidateRevisionInput:
     actor_subject_id: str
     lines: Sequence[VoucherCandidateLineInput]
     recognition_date: date | None = None
+    evidence_set_hash: str | None = None
 
 
 class SqlAlchemyEosVoucherCandidateRepository:
@@ -359,6 +368,16 @@ class SqlAlchemyEosVoucherCandidateRepository:
             session,
             semantics=semantics,
             document=document,
+        )
+        evidence_snapshot = (
+            self._evidence_snapshot(
+                session,
+                tenant_id=semantics["tenant_id"],
+                execution_id=spend_binding["spend_execution_id"],
+                expected_hash=spend_binding["evidence_set_hash"],
+            )
+            if spend_binding is not None
+            else None
         )
 
         source_evidence_hash = _hash_ref(
@@ -421,6 +440,10 @@ class SqlAlchemyEosVoucherCandidateRepository:
             "source_evidence_hash": source_evidence_hash,
             "approved_document_hash": semantics["approved_document_hash"],
             "attachment_manifest_hash": semantics["attachment_manifest_hash"],
+            "evidence_set_hash": (
+                spend_binding["evidence_set_hash"] if spend_binding else None
+            ),
+            "evidence_snapshot": evidence_snapshot,
             "recognition_date": semantics["recognition_date"],
             "fx_rate_set_hash": None,
             "posting_rule_release_hash": None,
@@ -791,7 +814,12 @@ class SqlAlchemyEosVoucherCandidateRepository:
                     "bound_execution_amount": _stored_money(
                         candidate["bound_execution_amount"]
                     ),
-                    "evidence_set_hash": str(candidate["evidence_set_hash"]),
+                    "evidence_set_hash": _hash_ref(
+                        "evidence_set_hash",
+                        value.evidence_set_hash
+                        or current_revision.get("evidence_set_hash")
+                        or candidate["evidence_set_hash"],
+                    ),
                 }
                 if candidate["spend_execution_id"] is not None
                 else None
@@ -803,7 +831,9 @@ class SqlAlchemyEosVoucherCandidateRepository:
         )
         project = self._require_project(session, semantics=semantics)
         self._require_accounts(session, semantics=semantics)
-        self._validate_spend_revision(session, semantics=semantics)
+        evidence_snapshot = self._validate_spend_revision(
+            session, semantics=semantics
+        )
         source_evidence_hash = _hash_ref(
             "source_evidence_hash", admitted_document["business_proof_hash"]
         )
@@ -834,6 +864,12 @@ class SqlAlchemyEosVoucherCandidateRepository:
             "source_evidence_hash": source_evidence_hash,
             "approved_document_hash": semantics["approved_document_hash"],
             "attachment_manifest_hash": semantics["attachment_manifest_hash"],
+            "evidence_set_hash": (
+                semantics["spend_binding"]["evidence_set_hash"]
+                if semantics["spend_binding"] is not None
+                else None
+            ),
+            "evidence_snapshot": evidence_snapshot,
             "recognition_date": semantics["recognition_date"],
             "fx_rate_set_hash": None,
             "posting_rule_release_hash": None,
@@ -1113,10 +1149,10 @@ class SqlAlchemyEosVoucherCandidateRepository:
         session: Session,
         *,
         semantics: Mapping[str, Any],
-    ) -> None:
+    ) -> list[dict[str, str]] | None:
         binding = semantics.get("spend_binding")
         if binding is None:
-            return
+            return None
         execution = (
             session.execute(
                 select(EOS_SPEND_EXECUTION_TABLE)
@@ -1179,6 +1215,31 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 "Voucher revision lines require admitted execution evidence.",
                 status_code=409,
             )
+        return _evidence_snapshot(evidence)
+
+    @staticmethod
+    def _evidence_snapshot(
+        session: Session,
+        *,
+        tenant_id: str,
+        execution_id: str,
+        expected_hash: str,
+    ) -> list[dict[str, str]]:
+        evidence = session.execute(
+            select(EOS_SPEND_EVIDENCE_TABLE)
+            .where(
+                EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == tenant_id,
+                EOS_SPEND_EVIDENCE_TABLE.c.execution_id == execution_id,
+            )
+            .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
+        ).mappings().all()
+        if spend_evidence_set_hash(execution_id, evidence) != expected_hash:
+            raise EosVoucherCandidateError(
+                "EOS_VOUCHER_SPEND_EVIDENCE_DRIFT",
+                "SpendExecution evidence set does not match the Candidate binding.",
+                status_code=409,
+            )
+        return _evidence_snapshot(evidence)
 
     @staticmethod
     def _mark_spend_voucher_linked(
@@ -1506,6 +1567,82 @@ def spend_evidence_set_hash(
             "spend_execution_id": execution_id,
             "evidence": records,
         }
+    )
+
+
+def select_revision_evidence(
+    spend_execution_id: object,
+    revision: Mapping[str, Any],
+    evidence: Sequence[Mapping[str, Any]],
+    *,
+    legacy_evidence_set_hash: object | None = None,
+) -> list[dict[str, Any]]:
+    snapshot = revision.get("evidence_snapshot")
+    expected_hash = revision.get("evidence_set_hash")
+    if snapshot is None and expected_hash is None:
+        expected_hash = legacy_evidence_set_hash
+        selected = [dict(item) for item in evidence]
+    else:
+        if not isinstance(snapshot, list) or expected_hash is None or not snapshot:
+            raise EosVoucherCandidateError(
+                "EOS_VOUCHER_REVISION_EVIDENCE_INVALID",
+                "VoucherCandidate revision evidence snapshot is invalid.",
+                status_code=409,
+            )
+        available = {
+            _uuid("evidence_id", item.get("evidence_id")): item for item in evidence
+        }
+        selected = []
+        seen: set[str] = set()
+        for binding in snapshot:
+            if not isinstance(binding, Mapping):
+                raise EosVoucherCandidateError(
+                    "EOS_VOUCHER_REVISION_EVIDENCE_INVALID",
+                    "VoucherCandidate revision evidence snapshot is invalid.",
+                    status_code=409,
+                )
+            evidence_id = _uuid("evidence_id", binding.get("evidence_id"))
+            evidence_hash = _hash_ref(
+                "evidence_hash", binding.get("evidence_hash")
+            )
+            item = available.get(evidence_id)
+            if (
+                evidence_id in seen
+                or item is None
+                or _hash_ref("evidence_hash", item.get("evidence_hash"))
+                != evidence_hash
+            ):
+                raise EosVoucherCandidateError(
+                    "EOS_VOUCHER_REVISION_EVIDENCE_DRIFT",
+                    "VoucherCandidate evidence lineage differs from SpendExecution.",
+                    status_code=409,
+                )
+            seen.add(evidence_id)
+            selected.append(dict(item))
+    admitted_hash = _hash_ref("evidence_set_hash", expected_hash)
+    if spend_evidence_set_hash(spend_execution_id, selected) != admitted_hash:
+        raise EosVoucherCandidateError(
+            "EOS_VOUCHER_REVISION_EVIDENCE_DRIFT",
+            "VoucherCandidate evidence lineage differs from SpendExecution.",
+            status_code=409,
+        )
+    return selected
+
+
+def _evidence_snapshot(
+    evidence: Sequence[Mapping[str, Any]],
+) -> list[dict[str, str]]:
+    return sorted(
+        (
+            {
+                "evidence_id": _uuid("evidence_id", item.get("evidence_id")),
+                "evidence_hash": _hash_ref(
+                    "evidence_hash", item.get("evidence_hash")
+                ),
+            }
+            for item in evidence
+        ),
+        key=lambda item: item["evidence_id"],
     )
 
 

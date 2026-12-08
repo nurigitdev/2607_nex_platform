@@ -36,7 +36,7 @@ from nex_eos.project_authorization import EosProjectAuthorizationEvidence
 from nex_eos.spend_execution_api import register_spend_execution_routes
 from nex_runtime import DEFAULT_SERVICE_SCOPE, issue_mock_service_token
 from run_migrations import load_migrations
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -416,6 +416,122 @@ def test_evidence_is_private_object_bound_duplicate_safe_and_restart_safe(runtim
             ),
         )
     assert unavailable.value.retryable is True
+
+
+def test_returned_voucher_correction_evidence_is_append_only_and_cas_safe(runtime) -> None:
+    sessions, _resolver, repository, _authorizer, service = runtime
+    service.create_draft(_draft())
+    service.record(
+        tenant_id=TENANT,
+        execution_id=_draft().execution_id,
+        actor_subject_id=RECORDER,
+        correlation_id="correction-evidence",
+    )
+    service.attach_evidence(
+        tenant_id=TENANT,
+        execution_id=_draft().execution_id,
+        actor_subject_id=RECORDER,
+        value=_evidence(),
+        created_at=NOW,
+    )
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_SPEND_EXECUTION_TABLE)
+            .where(EOS_SPEND_EXECUTION_TABLE.c.execution_id == _draft().execution_id)
+            .values(state="VOUCHER_LINKED")
+        )
+    addition = replace(
+        _evidence(),
+        evidence_id="e4000000-0000-4000-8000-000000000009",
+        object_ref="obj_w80_ca00l4_000009",
+        external_document_no="INV-2026-009",
+    )
+    resolved = repository.resolve_evidence(tenant_id=TENANT, value=addition)
+
+    with sessions.begin() as session:
+        amended = repository.append_correction_evidence_in_session(
+            session,
+            tenant_id=TENANT,
+            execution_id=_draft().execution_id,
+            actor_subject_id=RECORDER,
+            evidence=resolved,
+            updated_at=NOW + timedelta(seconds=1),
+        )
+    assert amended["state"] == "VOUCHER_LINKED"
+    assert len(amended["evidence"]) == 2
+
+    with sessions.begin() as session:
+        replay = repository.append_correction_evidence_in_session(
+            session,
+            tenant_id=TENANT,
+            execution_id=_draft().execution_id,
+            actor_subject_id=RECORDER,
+            evidence=resolved,
+            updated_at=NOW + timedelta(seconds=2),
+        )
+    assert len(replay["evidence"]) == 2
+
+    with sessions.begin() as session:
+        with pytest.raises(EosSpendExecutionError, match="Only the spend recorder"):
+            repository.append_correction_evidence_in_session(
+                session,
+                tenant_id=TENANT,
+                execution_id=_draft().execution_id,
+                actor_subject_id="employee-other",
+                evidence=resolved,
+            )
+    tampered = {**resolved, "evidence_hash": "sha256:" + "f" * 64}
+    with pytest.raises(EosSpendExecutionError, match="hash is invalid"):
+        spend_module._resolved_evidence(tampered)
+
+
+def test_correction_evidence_rejects_unlinked_and_cross_execution_identity(runtime) -> None:
+    sessions, _resolver, repository, _authorizer, service = runtime
+    service.create_draft(_draft())
+    service.record(
+        tenant_id=TENANT,
+        execution_id=_draft().execution_id,
+        actor_subject_id=RECORDER,
+        correlation_id="unlinked-correction",
+    )
+    resolved = repository.resolve_evidence(tenant_id=TENANT, value=_evidence())
+    with sessions.begin() as session:
+        with pytest.raises(EosSpendExecutionError, match="linked VoucherCandidate"):
+            repository.append_correction_evidence_in_session(
+                session,
+                tenant_id=TENANT,
+                execution_id=_draft().execution_id,
+                actor_subject_id=RECORDER,
+                evidence=resolved,
+            )
+
+    service.attach_evidence(
+        tenant_id=TENANT,
+        execution_id=_draft().execution_id,
+        actor_subject_id=RECORDER,
+        value=_evidence(),
+    )
+    service.create_draft(_draft(2, "400"))
+    service.record(
+        tenant_id=TENANT,
+        execution_id=_draft(2, "400").execution_id,
+        actor_subject_id=RECORDER,
+        correlation_id="cross-execution-correction",
+    )
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_SPEND_EXECUTION_TABLE)
+            .where(EOS_SPEND_EXECUTION_TABLE.c.execution_id == _draft(2, "400").execution_id)
+            .values(state="VOUCHER_LINKED")
+        )
+        with pytest.raises(EosSpendExecutionError, match="different semantics"):
+            repository.append_correction_evidence_in_session(
+                session,
+                tenant_id=TENANT,
+                execution_id=_draft(2, "400").execution_id,
+                actor_subject_id=RECORDER,
+                evidence=resolved,
+            )
 
 
 def test_owner_boundary_and_replay_semantics(runtime) -> None:

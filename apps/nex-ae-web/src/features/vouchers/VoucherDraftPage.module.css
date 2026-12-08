@@ -30,6 +30,9 @@
 .evidenceActions { gap: 12px; flex: 0 0 auto; }
 .evidenceActions a { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-link); }
 .evidence p { margin: 0; }
+.evidenceUpload { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--color-border); }
+.evidenceUpload > span { font-size: 13px; font-weight: 600; }
+.evidenceUpload > small { color: var(--color-text-muted); font-size: 12px; }
 .lineTable { display: grid; overflow-x: auto; border: 1px solid var(--color-border); }
 .lineHeader, .line { display: grid; grid-template-columns: minmax(130px, .8fr) minmax(180px, 1.5fr) minmax(120px, .7fr) minmax(120px, .7fr); gap: 8px; min-width: 640px; padding: 8px; }
 .lineHeader { background: var(--color-surface-subtle); color: var(--color-text-muted); font-size: 12px; }

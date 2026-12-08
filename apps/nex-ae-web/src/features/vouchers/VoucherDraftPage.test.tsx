@@ -53,6 +53,23 @@ describe("voucher draft review workspace", () => {
     expect(revise.mock.calls[0][1].lines[0].account_code).toBe("510200");
   });
 
+  it("adds correction evidence only through the returned revision save", async () => {
+    const user = userEvent.setup();
+    const returned = { ...DRAFT, state: "RETURNED_FOR_CORRECTION" as const };
+    const revise = vi.fn(async () => returned);
+    renderPage(voucherClient({ list: async () => [returned], revise }));
+
+    const file = new File(["receipt"], "corrected-receipt.pdf", {
+      type: "application/pdf",
+    });
+    await user.upload(await screen.findByLabelText("보완 증빙 파일"), file);
+    expect(screen.getByText(/corrected-receipt.pdf/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "revision 저장" }));
+
+    await waitFor(() => expect(revise).toHaveBeenCalledTimes(1));
+    expect(revise.mock.calls[0][1].correctionEvidenceFile).toBe(file);
+  });
+
   it("visibly and automatically binds the only approved Project", async () => {
     const user = userEvent.setup();
     const create = vi.fn(async () => DRAFT);

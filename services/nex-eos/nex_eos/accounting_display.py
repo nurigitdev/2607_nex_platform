@@ -11,8 +11,9 @@ from .accounting_approval import SqlAlchemyAccountingReviewContextRepository
 from .accounts import SqlAlchemyEosAccountRepository
 from .scoped_approvals import SqlAlchemyEosScopedApprovalRepository
 from .voucher_candidates import (
+    EosVoucherCandidateError,
     SqlAlchemyEosVoucherCandidateRepository,
-    spend_evidence_set_hash,
+    select_revision_evidence,
 )
 
 ACCOUNTING_DOCUMENT_PROJECTION_SCHEMA = "eos_accounting_document_projection.v1"
@@ -213,14 +214,16 @@ class EosAccountingDisplayService:
             raise _conflict("SpendExecution evidence projection is invalid.")
         if not all(isinstance(item, Mapping) for item in evidence):
             raise _conflict("SpendExecution evidence projection is invalid.")
-        if (
-            spend_evidence_set_hash(str(execution_id), evidence)
-            != candidate.get("evidence_set_hash")
-        ):
-            raise _conflict(
-                "VoucherCandidate evidence lineage differs from SpendExecution."
+        try:
+            selected = select_revision_evidence(
+                str(execution_id),
+                candidate.get("revision", {}),
+                evidence,
+                legacy_evidence_set_hash=candidate.get("evidence_set_hash"),
             )
-        return [_evidence_item(item) for item in evidence]
+        except EosVoucherCandidateError as exc:
+            raise _conflict(exc.detail) from exc
+        return [_evidence_item(item) for item in selected]
 
 
 def _text(field: str, value: object, maximum: int) -> str:

@@ -523,6 +523,86 @@ class SqlAlchemyEosSpendExecutionRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def resolve_evidence(
+        self, *, tenant_id: str, value: SpendEvidenceInput
+    ) -> dict[str, Any]:
+        return self._resolve_evidence(
+            tenant_id=_scoped_id("tenant_id", tenant_id),
+            value=value,
+        )
+
+    def append_correction_evidence_in_session(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        execution_id: str,
+        actor_subject_id: str,
+        evidence: Mapping[str, Any],
+        updated_at: datetime | None = None,
+    ) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        execution = _uuid("execution_id", execution_id)
+        actor = _scoped_id("actor_subject_id", actor_subject_id)
+        now = _instant(updated_at or datetime.now(UTC))
+        current = self._required_execution(
+            session,
+            tenant_id=tenant,
+            execution_id=execution,
+            for_update=True,
+        )
+        self._require_owner(current, actor)
+        if current["state"] != "VOUCHER_LINKED":
+            raise _conflict(
+                "Correction evidence requires a linked VoucherCandidate execution"
+            )
+        resolved = _resolved_evidence(evidence)
+        existing = session.execute(
+            select(EOS_SPEND_EVIDENCE_TABLE).where(
+                EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == tenant,
+                EOS_SPEND_EVIDENCE_TABLE.c.evidence_id
+                == resolved["evidence_id"],
+            )
+        ).mappings().one_or_none()
+        if existing is not None:
+            if (
+                str(existing["execution_id"]) == execution
+                and existing["evidence_hash"] == resolved["evidence_hash"]
+            ):
+                return self._projection(session, current)
+            raise _conflict("Spend evidence identity has different semantics")
+        session.execute(
+            EOS_SPEND_EVIDENCE_TABLE.insert().values(
+                tenant_id=tenant,
+                company_id=str(current["company_id"]),
+                execution_id=execution,
+                **{
+                    key: value
+                    for key, value in resolved.items()
+                    if key != "schema_version"
+                },
+                created_by_subject_id=actor,
+                created_at=now,
+            )
+        )
+        changed = {
+            "version": int(current["version"]) + 1,
+            "updated_at": now,
+        }
+        result = session.execute(
+            update(EOS_SPEND_EXECUTION_TABLE)
+            .where(
+                EOS_SPEND_EXECUTION_TABLE.c.tenant_id == tenant,
+                EOS_SPEND_EXECUTION_TABLE.c.execution_id == execution,
+                EOS_SPEND_EXECUTION_TABLE.c.state == "VOUCHER_LINKED",
+                EOS_SPEND_EXECUTION_TABLE.c.version == current["version"],
+            )
+            .values(**changed)
+        )
+        if result.rowcount != 1:
+            raise _conflict("Spend execution correction evidence update conflicted")
+        return self._projection(session, {**dict(current), **changed})
+
     def cancel(
         self,
         *,
@@ -1064,6 +1144,52 @@ def _wire(value: Mapping[str, Any]) -> dict[str, Any]:
         else:
             result[key] = item
     return result
+
+
+def _resolved_evidence(value: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _invalid("resolved evidence must be an object")
+    amount, currency = _optional_money(
+        value.get("evidence_amount"), value.get("evidence_currency")
+    )
+    issue_date = value.get("issue_date")
+    if issue_date is not None:
+        issue_date = _date("issue_date", issue_date)
+    normalized = {
+        "schema_version": "eos_spend_evidence.v1",
+        "evidence_id": _uuid("evidence_id", value.get("evidence_id")),
+        "evidence_type": _choice(
+            "evidence_type", value.get("evidence_type"), SPEND_EVIDENCE_TYPES
+        ),
+        "source_identity": _optional_text(value.get("source_identity"), 256),
+        "external_document_no": _optional_text(
+            value.get("external_document_no"), 256
+        ),
+        "issue_date": issue_date,
+        "evidence_amount": amount,
+        "evidence_currency": currency,
+        "object_ref": _object_ref(value.get("object_ref")),
+        "storage_owner": _scoped_id("storage_owner", value.get("storage_owner")),
+        "object_version_ref": _optional_text(
+            value.get("object_version_ref"), 128
+        ),
+        "display_name": _text("display_name", value.get("display_name"), 512),
+        "media_type": _media_type(value.get("media_type")),
+        "size_bytes": _non_negative_int("size_bytes", value.get("size_bytes")),
+        "content_sha256": _sha256(value.get("content_sha256")),
+        "source_fingerprint": _hash_ref(
+            "source_fingerprint", value.get("source_fingerprint")
+        ),
+    }
+    semantics = {
+        **normalized,
+        "issue_date": issue_date.isoformat() if issue_date else None,
+        "evidence_amount": _decimal_text(amount) if amount is not None else None,
+    }
+    expected_hash = semantic_sha256_hash_ref(semantics)
+    if _hash_ref("evidence_hash", value.get("evidence_hash")) != expected_hash:
+        raise _invalid("resolved evidence hash is invalid")
+    return {**normalized, "evidence_hash": expected_hash}
 
 
 def _uuid(field: str, value: object) -> str:
