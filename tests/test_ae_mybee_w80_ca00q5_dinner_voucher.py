@@ -110,6 +110,8 @@ def test_ca00q5_provisions_generic_accounting_policy_before_live_prompt() -> Non
     assert 'policy_key: "finance.accounting-posting.default"' in browser
     assert 'position_type: positionType' in browser
     assert 'separation_policy: "REQUESTER_EXCLUDED"' in browser
+    assert 'routing_mode: "AUTHORITY_ROLE"' in browser
+    assert 'authority_role: "finance_approver"' in browser
     assert "created.body?.replay !== false" in browser
     assert "replay.body?.replay !== true" in browser
     assert "project_id" not in browser

@@ -18,6 +18,7 @@ from .approval_policies import (
 )
 from .approved_documents import SqlAlchemyEosApprovedDocumentRepository
 from .business_journeys import project_voucher_journey
+from .business_proposal_approval import ApprovalCandidateAuthoritySource
 from .business_transactions import (
     EosBusinessOperationError,
     EosBusinessOperationRequest,
@@ -92,6 +93,7 @@ class EosBusinessVoucherDraftService:
         approved_documents: SqlAlchemyEosApprovedDocumentRepository,
         projects: SqlAlchemyEosProjectRepository,
         accounts: SqlAlchemyEosAccountRepository,
+        approval_candidate_authority: ApprovalCandidateAuthoritySource | None = None,
         spend_executions=None,
         clock=None,
     ) -> None:
@@ -105,6 +107,7 @@ class EosBusinessVoucherDraftService:
         self._approved_documents = approved_documents
         self._projects = projects
         self._accounts = accounts
+        self._approval_candidate_authority = approval_candidate_authority
         self._spend_executions = spend_executions
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -475,6 +478,14 @@ class EosBusinessVoucherDraftService:
                 "No fresh accounting approval policy matches the VoucherCandidate.",
                 status_code=409,
             )
+        stage_nominations = self._resolve_accounting_route(
+            tenant_id=tenant_id,
+            company_id=str(candidate["company_id"]),
+            project_id=str(candidate["project_id"]),
+            requester_subject_id=subject_id,
+            policy=policy,
+            effective_at=now,
+        )
         envelope = self._require_envelope(
             tenant_id, str(candidate["document_envelope_id"])
         )
@@ -524,6 +535,7 @@ class EosBusinessVoucherDraftService:
             ),
             "expires_at": _timestamp(now + timedelta(days=7)),
             "accounting_review": review,
+            "stage_nominations": stage_nominations,
         }
         request = {
             "tenant_id": tenant_id,
@@ -534,6 +546,93 @@ class EosBusinessVoucherDraftService:
         }
         request["payload_hash"] = scoped_approval_payload_hash(request)
         return self._scoped_approvals.request_case(request, caller=caller)
+
+    def _resolve_accounting_route(
+        self,
+        *,
+        tenant_id: str,
+        company_id: str,
+        project_id: str,
+        requester_subject_id: str,
+        policy: Mapping[str, Any],
+        effective_at: datetime,
+    ) -> list[dict[str, Any]]:
+        stages = policy.get("stages")
+        if stages is None:
+            return []
+        if not isinstance(stages, list) or len(stages) != 1:
+            raise _conflict("Accounting approval policy must contain one stage.")
+        stage = stages[0]
+        routing_mode = str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
+        if routing_mode != "AUTHORITY_ROLE":
+            return []
+        authority_role = str(stage.get("authority_role") or "").strip()
+        if not authority_role or self._approval_candidate_authority is None:
+            raise _conflict("Accounting approval authority routing is unavailable.")
+        try:
+            raw = self._approval_candidate_authority.list_eligible_candidates(
+                tenant_id=tenant_id,
+                company_id=company_id,
+                project_ids=(project_id,),
+                position_type=authority_role,
+                effective_at=effective_at,
+                requester_subject_id=requester_subject_id,
+            )
+        except Exception as exc:
+            raise EosBusinessVoucherDraftError(
+                "EOS_ACCOUNTING_APPROVER_AUTHORITY_UNAVAILABLE",
+                "Fresh OA accounting approver authority is unavailable.",
+                status_code=503,
+                retryable=True,
+            ) from exc
+        candidates: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for value in raw:
+            if not isinstance(value, Mapping) or value.get("active") is not True:
+                continue
+            subject_id = str(value.get("subject_id") or "").strip()
+            if (
+                not subject_id
+                or subject_id in seen
+                or subject_id == requester_subject_id
+                or str(value.get("position_type")) != authority_role
+            ):
+                continue
+            authority_hash = str(value.get("authority_hash") or "")
+            if not authority_hash.startswith("sha256:"):
+                raise _conflict("Accounting approver authority evidence is malformed.")
+            seen.add(subject_id)
+            candidates.append(
+                {"subject_id": subject_id, "authority_hash": authority_hash}
+            )
+        candidates.sort(key=lambda item: item["subject_id"])
+        if not candidates:
+            raise EosBusinessVoucherDraftError(
+                "EOS_ACCOUNTING_APPROVER_NOT_FOUND",
+                "No active finance approver is available outside requester SoD.",
+                status_code=409,
+            )
+        if len(candidates) > 1:
+            return []
+        selected = candidates[0]
+        line_semantics = {
+            "schema_version": "eos_accounting_authority_route.v1",
+            "tenant_id": tenant_id,
+            "approval_policy_id": str(policy["approval_policy_id"]),
+            "approval_policy_hash": str(policy["policy_hash"]),
+            "authority_role": authority_role,
+            "subject_id": selected["subject_id"],
+            "authority_hash": selected["authority_hash"],
+        }
+        return [
+            {
+                "stage_order": 1,
+                "position_type": str(stage["position_type"]),
+                "subject_id": selected["subject_id"],
+                "authority_hash": selected["authority_hash"],
+                "approval_line_hash": semantic_sha256_hash_ref(line_semantics),
+            }
+        ]
 
     def _require_owner(
         self, tenant_id: str, subject_id: str, candidate_id: str

@@ -3,6 +3,8 @@ export const WC_APPROVAL_GATE_DETAIL_SCHEMA_VERSION =
   "wc_approval_gate_detail.v1";
 export const WC_APPROVAL_DECISION_REQUEST_SCHEMA_VERSION =
   "wc_approval_decision_request.v1";
+export const WC_APPROVAL_CLAIM_REQUEST_SCHEMA_VERSION =
+  "wc_approval_claim_request.v1";
 export const HUMAN_GATE_VIEW_SCHEMA_VERSION = "human_gate_view.p8.v1";
 export const AE_USER_APPROVAL_PROJECTION_SCHEMA_VERSION =
   "ae_user_approval_projection.v1";
@@ -63,6 +65,10 @@ export function approvalGateRoute(gateId) {
 
 export function approvalDecisionRoute(gateId) {
   return `${approvalGateRoute(gateId)}/decisions`;
+}
+
+export function approvalClaimRoute(gateId) {
+  return `${approvalGateRoute(gateId)}/claim`;
 }
 
 export function approvalProjectionRoute(gateId) {
@@ -134,6 +140,19 @@ export function createFetchApprovalClient({ baseUrl = "", fetchImpl } = {}) {
         body: JSON.stringify(normalizeDecisionRequest(requestPayload))
       });
       return normalizeApprovalDecision(payload, { clientMode: "fetch", route });
+    },
+    async claimApprovalGate(gateId, clientCommandId) {
+      const route = approvalClaimRoute(gateId);
+      const payload = await fetchJson(request, `${normalizedBaseUrl}${route}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          schema_version: WC_APPROVAL_CLAIM_REQUEST_SCHEMA_VERSION,
+          client_command_id: requiredGateId(clientCommandId)
+        })
+      });
+      return normalizeApprovalClaim(payload);
     },
     async correctAccountingAccounts(gateId, requestPayload) {
       const route = approvalAccountCorrectionRoute(gateId);
@@ -285,6 +304,28 @@ export function createMockApprovalClient({
           : {})
       });
       return structuredClone(decision);
+    },
+    async claimApprovalGate(gateId, clientCommandId) {
+      const admittedId = requiredGateId(gateId);
+      requiredGateId(clientCommandId);
+      const gate = records.get(admittedId);
+      if (!gate) {
+        throw new ApprovalClientError("Approval gate was not found.", {
+          status: "APPROVAL_GATE_NOT_FOUND",
+          httpStatus: 404
+        });
+      }
+      gate.assignment = {
+        ...gate.assignment,
+        claim_state: "CLAIMED",
+        claimed_by: "mock-current-user",
+        claimed_at: now().toISOString()
+      };
+      return {
+        approval_work_item_id: admittedId,
+        claimed_by: "mock-current-user",
+        claimed_at: gate.assignment.claimed_at
+      };
     },
     async correctAccountingAccounts(gateId, requestPayload) {
       const admittedId = requiredGateId(gateId);
@@ -870,6 +911,7 @@ function normalizeHumanGate(gate) {
     created_at: optionalText(gate.created_at),
     expires_at: optionalText(gate.expires_at)
   };
+  normalized.assignment = normalizeApprovalAssignment(gate.assignment);
   const attachmentManifest =
     gate.attachment_manifest || attachmentIdentityFromSummary(normalized.summary);
   if (attachmentManifest != null) {
@@ -897,6 +939,53 @@ function normalizeHumanGate(gate) {
     });
   }
   return normalized;
+}
+
+function normalizeApprovalAssignment(value) {
+  if (value == null) {
+    return {
+      routing_mode: "LEGACY_TARGETS",
+      required_role: null,
+      claim_state: "UNCLAIMED",
+      claimed_by: null,
+      claimed_at: null
+    };
+  }
+  if (!isObject(value)) {
+    throw new ApprovalClientError("Approval assignment is invalid.", {
+      status: "APPROVAL_ASSIGNMENT_INVALID"
+    });
+  }
+  const routingMode = requiredText(value.routing_mode, "routing_mode");
+  const claimState = requiredText(value.claim_state, "claim_state");
+  if (
+    !["LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"].includes(routingMode) ||
+    !["UNCLAIMED", "CLAIMED"].includes(claimState)
+  ) {
+    throw new ApprovalClientError("Approval assignment is invalid.", {
+      status: "APPROVAL_ASSIGNMENT_INVALID"
+    });
+  }
+  return {
+    routing_mode: routingMode,
+    required_role: optionalText(value.required_role),
+    claim_state: claimState,
+    claimed_by: optionalText(value.claimed_by),
+    claimed_at: optionalText(value.claimed_at)
+  };
+}
+
+function normalizeApprovalClaim(value) {
+  if (!isObject(value)) {
+    throw new ApprovalClientError("Approval claim response is invalid.", {
+      status: "APPROVAL_CLAIM_INVALID"
+    });
+  }
+  return {
+    approval_work_item_id: requiredGateId(value.approval_work_item_id),
+    claimed_by: requiredText(value.claimed_by, "claimed_by"),
+    claimed_at: requiredText(value.claimed_at, "claimed_at")
+  };
 }
 
 export function normalizeAttachmentReviewManifest(value) {

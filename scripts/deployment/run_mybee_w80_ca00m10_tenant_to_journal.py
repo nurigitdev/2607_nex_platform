@@ -1045,7 +1045,9 @@ def _seed_business_master(
                 transaction_type="ACCOUNTING_POSTING",
                 stages=(
                     ApprovalPolicyStageInput(
-                        support.M1_ACCOUNTING_APPROVAL_POSITION_TYPE
+                        support.M1_ACCOUNTING_APPROVAL_POSITION_TYPE,
+                        routing_mode="AUTHORITY_ROLE",
+                        authority_role="finance_approver",
                     ),
                 ),
             )

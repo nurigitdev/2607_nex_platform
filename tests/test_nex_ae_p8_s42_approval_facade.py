@@ -198,6 +198,24 @@ class FakeWcClient:
             (_decision(), 201),
         )
 
+    def claim_gate(self, approval_work_item_id, payload, **kwargs):
+        return self._result(
+            "claim",
+            {
+                "approval_work_item_id": approval_work_item_id,
+                "payload": dict(payload),
+                **kwargs,
+            },
+            (
+                {
+                    "approval_work_item_id": approval_work_item_id,
+                    "claimed_by": "approver-s42",
+                    "claimed_at": "2026-10-22T09:00:00Z",
+                },
+                201,
+            ),
+        )
+
 
 @dataclass
 class FakeDocumentSignoffWcClient(FakeWcClient):
@@ -423,6 +441,37 @@ def test_browser_facade_derives_identity_for_list_and_detail() -> None:
     assert wc.calls[0][1]["limit"] == 25
     assert wc.calls[0][1]["request_id"] == "request-s42"
     assert wc.calls[1][1]["approval_work_item_id"] == GATE_ID
+
+
+def test_browser_facade_claims_role_pool_with_server_derived_identity() -> None:
+    client, wc = _client()
+    command_id = "42200000-0000-4000-8000-000000000001"
+
+    response = client.post(
+        f"/api/v1/approval-gates/{GATE_ID}/claim",
+        headers=_user_headers(),
+        json={
+            "schema_version": "wc_approval_claim_request.v1",
+            "client_command_id": command_id,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["claimed_by"] == "approver-s42"
+    assert wc.calls[-1] == (
+        "claim",
+        {
+            "approval_work_item_id": GATE_ID,
+            "payload": {
+                "schema_version": "wc_approval_claim_request.v1",
+                "client_command_id": command_id,
+            },
+            "tenant_id": "tenant-s42",
+            "subject_id": "approver-s42",
+            "request_id": wc.calls[-1][1]["request_id"],
+            "trace_id": wc.calls[-1][1]["trace_id"],
+        },
+    )
 
 
 def test_document_signoff_detail_projects_title_content_and_authorized_attachment() -> (

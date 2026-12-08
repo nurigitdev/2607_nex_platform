@@ -83,6 +83,17 @@ class WcApprovalClient(Protocol):
         trace_id: str,
     ) -> tuple[Mapping[str, Any], int]: ...
 
+    def claim_gate(
+        self,
+        approval_work_item_id: str,
+        payload: Mapping[str, Any],
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> tuple[Mapping[str, Any], int]: ...
+
 
 class EosAccountingDisplayClient(Protocol):
     def get_project_application_review_display(
@@ -221,6 +232,34 @@ class HttpWcApprovalClient:
             json=dict(payload),
         )
         _require_safe_approval_decision(body)
+        return body, status_code
+
+    def claim_gate(
+        self,
+        approval_work_item_id: str,
+        payload: Mapping[str, Any],
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        trace_id: str,
+    ) -> tuple[Mapping[str, Any], int]:
+        body, status_code = self._request(
+            "POST",
+            f"/api/v1/approval-gates/{approval_work_item_id}/claim",
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            request_id=request_id,
+            trace_id=trace_id,
+            json=dict(payload),
+        )
+        if body.get("approval_work_item_id") != approval_work_item_id:
+            raise ApprovalFacadeError(
+                502,
+                "ae.wc_approval_claim_response_invalid",
+                "WC approval claim response is invalid.",
+                True,
+            )
         return body, status_code
 
     def _request(
@@ -723,6 +762,46 @@ def register_approval_facade_routes(
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    @app.post(
+        "/api/v1/approval-gates/{approval_work_item_id}/claim",
+        response_model=None,
+    )
+    def claim_approval_gate(
+        approval_work_item_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _browser_approval_context(
+            request,
+            authorization,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        try:
+            if (
+                set(payload) != {"schema_version", "client_command_id"}
+                or payload.get("schema_version") != "wc_approval_claim_request.v1"
+            ):
+                raise ApprovalFacadeError(
+                    422,
+                    "ae.approval_claim_request_invalid",
+                    "Approval claim request is invalid.",
+                )
+            result, status_code = client.claim_gate(
+                approval_work_item_id,
+                payload,
+                tenant_id=auth.browser_context.tenant_id,
+                subject_id=auth.browser_context.user_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
+            return JSONResponse(result, status_code=status_code)
+        except ApprovalFacadeError as exc:
+            return _approval_problem(request, exc)
 
     @app.post(
         "/api/v1/approval-gates/{approval_work_item_id}/decisions",

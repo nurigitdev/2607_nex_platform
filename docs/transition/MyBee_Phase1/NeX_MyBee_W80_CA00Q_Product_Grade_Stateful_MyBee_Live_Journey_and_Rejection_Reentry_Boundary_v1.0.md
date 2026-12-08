@@ -530,6 +530,17 @@ The parent installed journey may resume; it is not closed by this corrective
 slice. Detailed evidence is fixed in
 `docs/slices/mybee_phase1_w80_ca00q5a_accounting_rejection_evidence_amendment.md`.
 
+**Corrective implementation:** `W80-CA00Q.5B` introduces product accounting
+approval routing through a fresh OA `finance_approver` authority set. One
+eligible principal is targeted directly; multiple principals receive one WC
+role pool with an append-only first-claim-wins human assignment. Project
+identity remains accounting lineage rather than an approver-membership gate,
+and fresh role, SoD, revocation, replay, and restart checks are enforced at the
+claim and decision boundaries. Existing organization approvals and their
+semantic hashes remain compatible. Protected installed acceptance remains
+open until the parent Q5 journey is rerun. Detailed evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00q5b_accounting_approval_claim.md`.
+
 ### W80-CA00Q.6: TEST_MYBEE_006 Taxi Voucher Journey
 
 - prove a second independent corrected voucher and Journal without fixture,

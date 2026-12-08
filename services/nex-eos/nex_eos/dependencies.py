@@ -1154,6 +1154,7 @@ def build_eos_dependencies(
             approved_documents=approved_documents,
             projects=projects,
             accounts=accounts,
+            approval_candidate_authority=oa_membership_authority,
             spend_executions=spend_executions,
         )
         if business_transactions is not None
@@ -1166,6 +1167,7 @@ def build_eos_dependencies(
         and approved_documents is not None
         and projects is not None
         and accounts is not None
+        and oa_membership_authority is not None
         and spend_executions is not None
         else None
     )

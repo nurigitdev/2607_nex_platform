@@ -92,7 +92,7 @@ EOS_SCOPED_APPROVAL_CASE_TABLE = Table(
     Column("state", String(16), nullable=False),
     Column("active_stage_order", Integer, nullable=True),
     Column("stage_count", Integer, nullable=False),
-    Column("target_role_ref", String(32), nullable=True),
+    Column("target_role_ref", String(64), nullable=True),
     Column("target_approver_ref", String(128), nullable=True),
     Column("version", Integer, nullable=False),
     Column("case_hash", String(71), nullable=False),
@@ -1006,6 +1006,21 @@ def scoped_approval_work_item(
         "stage_count": scoped_case["stage_count"],
         "target_role_ref": scoped_case["target_role_ref"],
         "target_approver_ref": scoped_case.get("target_approver_ref"),
+        "requester_subject_ref": scoped_case["requester_ref"]["id"],
+        "routing_mode": (
+            "DIRECT_PRINCIPAL"
+            if scoped_case.get("target_approver_ref") is not None
+            else (
+                "AUTHORITY_ROLE_POOL"
+                if scoped_case["purpose"] == "ACCOUNTING_POSTING"
+                else "LEGACY_TARGETS"
+            )
+        ),
+        "required_authority_role_ref": (
+            scoped_case["target_role_ref"]
+            if scoped_case["purpose"] == "ACCOUNTING_POSTING"
+            else None
+        ),
         "target_project_scope_ref": target_project_scope_ref,
         "authorization_revision_hash": scoped_case["authorization_revision_hash"],
     }
@@ -1100,6 +1115,11 @@ def scoped_approval_work_item(
         "approval_target_ref": f"eos.scoped-approval-case:{scoped_case['case_id']}",
         "target_approver_ref": scoped_case.get("target_approver_ref"),
         "target_role_ref": scoped_case["target_role_ref"],
+        "requester_subject_ref": scoped_case["requester_ref"]["id"],
+        "routing_mode": semantic["routing_mode"],
+        "required_authority_role_ref": semantic[
+            "required_authority_role_ref"
+        ],
         "target_org_scope_ref": None,
         # EOS persists internal UUID lineage, while OA authorization is keyed
         # by the stable, user-facing Project Code.
@@ -1378,7 +1398,11 @@ def _case_record(
         "state": "PENDING",
         "active_stage_order": 1,
         "stage_count": len(stages),
-        "target_role_ref": stages[0]["position_type"],
+        "target_role_ref": (
+            stages[0].get("authority_role")
+            if stages[0].get("routing_mode") == "AUTHORITY_ROLE"
+            else stages[0]["position_type"]
+        ),
         "target_approver_ref": (
             request["stage_nominations"][0]["subject_id"]
             if request.get("stage_nominations")

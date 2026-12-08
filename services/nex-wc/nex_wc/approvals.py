@@ -51,6 +51,9 @@ _REQUIRED_FIELDS = frozenset(
 )
 _OPTIONAL_FIELDS = frozenset(
     {
+        "routing_mode",
+        "required_authority_role_ref",
+        "requester_subject_ref",
         "target_approver_ref",
         "target_role_ref",
         "target_org_scope_ref",
@@ -63,6 +66,9 @@ _OPTIONAL_FIELDS = frozenset(
         "protected_request_ref",
         "expires_at",
     }
+)
+APPROVAL_ROUTING_MODES = frozenset(
+    {"LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"}
 )
 _DOMAIN_BINDINGS = {
     "NSL_WRITE": frozenset(
@@ -165,6 +171,12 @@ class ApprovalWorkItemRepository(Protocol):
     def list_pending_approval_events(
         self, *, limit: int
     ) -> Sequence[Mapping[str, Any]]: ...
+
+
+class ApprovalClaimSource(Protocol):
+    def get(
+        self, *, tenant_id: str, approval_work_item_id: str
+    ) -> Mapping[str, Any] | None: ...
 
 
 class InMemoryApprovalWorkItemRepository:
@@ -317,6 +329,7 @@ class SqlAlchemyApprovalWorkItemRepository:
         params = {
             field: record.get(field) for field in _REQUIRED_FIELDS | _OPTIONAL_FIELDS
         }
+        params["routing_mode"] = record.get("routing_mode") or "LEGACY_TARGETS"
         try:
             with self._session_factory() as session:
                 session.execute(text(_INSERT_SQL), params)
@@ -348,6 +361,7 @@ class SqlAlchemyApprovalWorkItemRepository:
         params = {
             field: record.get(field) for field in _REQUIRED_FIELDS | _OPTIONAL_FIELDS
         }
+        params["routing_mode"] = record.get("routing_mode") or "LEGACY_TARGETS"
         try:
             with self._session_factory() as session:
                 inserted = session.execute(text(_INSERT_BY_SOURCE_SQL), params)
@@ -535,10 +549,12 @@ class ApprovalInboxService:
         repository: ApprovalWorkItemRepository,
         *,
         authorization_source: AuthorizationSource,
+        claim_source: ApprovalClaimSource | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._repository = repository
         self._authorization_source = authorization_source
+        self._claim_source = claim_source
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def list_pending(
@@ -585,15 +601,18 @@ class ApprovalInboxService:
                 and _as_datetime(item["expires_at"]) <= effective_now
             ):
                 continue
+            claim = self._claim_for(item)
             try:
                 _require_target_compatibility(
                     item,
                     authorization,
                     principal=admitted_subject,
+                    claim=claim,
+                    require_pool_claim=False,
                 )
             except AuthorizationSubjectDenied:
                 continue
-            gates.append(_human_gate_view(item))
+            gates.append(_human_gate_view(item, claim=claim))
             if len(gates) == admitted_limit:
                 break
 
@@ -607,6 +626,14 @@ class ApprovalInboxService:
             "scan_truncated": len(candidates) == APPROVAL_INBOX_SCAN_LIMIT,
         }
 
+    def _claim_for(self, item: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        if self._claim_source is None or item.get("routing_mode") != "AUTHORITY_ROLE_POOL":
+            return None
+        return self._claim_source.get(
+            tenant_id=str(item["tenant_id"]),
+            approval_work_item_id=str(item["approval_work_item_id"]),
+        )
+
 
 class ApprovalDetailService:
     def __init__(
@@ -614,10 +641,12 @@ class ApprovalDetailService:
         repository: ApprovalWorkItemRepository,
         *,
         authorization_source: AuthorizationSource,
+        claim_source: ApprovalClaimSource | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._repository = repository
         self._authorization_source = authorization_source
+        self._claim_source = claim_source
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def get(
@@ -654,11 +683,22 @@ class ApprovalDetailService:
         if item is None:
             raise _gate_not_found()
         record = validate_approval_work_item(item)
+        claim = (
+            self._claim_source.get(
+                tenant_id=admitted_tenant,
+                approval_work_item_id=admitted_work_item_id,
+            )
+            if self._claim_source is not None
+            and record.get("routing_mode") == "AUTHORITY_ROLE_POOL"
+            else None
+        )
         try:
             _require_target_compatibility(
                 record,
                 authorization,
                 principal=admitted_subject,
+                claim=claim,
+                require_pool_claim=False,
             )
         except AuthorizationSubjectDenied as exc:
             raise _gate_not_found() from exc
@@ -671,17 +711,19 @@ class ApprovalDetailService:
             and _as_datetime(record["expires_at"]) <= now.astimezone(UTC)
         ):
             raise _gate_not_found()
-        return _approval_gate_detail(record)
+        return _approval_gate_detail(record, claim=claim)
 
 
 class ApprovalDecisionAuthorizer:
     def __init__(
         self,
         authorization_source: AuthorizationSource,
+        claim_source: ApprovalClaimSource | None = None,
         *,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._authorization_source = authorization_source
+        self._claim_source = claim_source
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def authorize(
@@ -713,7 +755,22 @@ class ApprovalDecisionAuthorizer:
                 tenant_id=item["tenant_id"],
                 principal=principal,
             )
-            _require_target_compatibility(item, authorization, principal=principal)
+            claim = (
+                self._claim_source.get(
+                    tenant_id=str(item["tenant_id"]),
+                    approval_work_item_id=str(item["approval_work_item_id"]),
+                )
+                if self._claim_source is not None
+                and item.get("routing_mode") == "AUTHORITY_ROLE_POOL"
+                else None
+            )
+            _require_target_compatibility(
+                item,
+                authorization,
+                principal=principal,
+                claim=claim,
+                require_pool_claim=True,
+            )
             revision_hash_ref = _authorization_hash_ref(revision_hash)
             decision_ref = _authorization_decision_ref(
                 authorization, revision_hash_ref=revision_hash_ref
@@ -874,6 +931,12 @@ def validate_approval_work_item(value: Mapping[str, Any]) -> dict[str, Any]:
     if record["approval_provider_type"] != APPROVAL_PROVIDERS[domain]:
         raise _invalid("ApprovalWorkItem provider does not match approval_domain.")
 
+    routing_mode = record.get("routing_mode") or "LEGACY_TARGETS"
+    if routing_mode not in APPROVAL_ROUTING_MODES:
+        raise _invalid("ApprovalWorkItem routing_mode is invalid.")
+    if "routing_mode" in record:
+        record["routing_mode"] = routing_mode
+
     record["source_ref"] = _bounded("source_ref", record["source_ref"], 256)
     record["approval_target_ref"] = _bounded(
         "approval_target_ref", record["approval_target_ref"], 256
@@ -893,6 +956,19 @@ def validate_approval_work_item(value: Mapping[str, Any]) -> dict[str, Any]:
     for field in _OPTIONAL_FIELDS - {"expires_at", "protected_request_ref"}:
         if record.get(field) is not None:
             record[field] = _scoped(field, record[field])
+    if routing_mode in {"DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"}:
+        if record.get("required_authority_role_ref") is None:
+            raise _invalid(
+                "ApprovalWorkItem authority routing requires a role reference."
+            )
+        if record.get("requester_subject_ref") is None:
+            raise _invalid(
+                "ApprovalWorkItem authority routing requires requester lineage."
+            )
+    if routing_mode == "DIRECT_PRINCIPAL" and record.get("target_approver_ref") is None:
+        raise _invalid("DIRECT_PRINCIPAL routing requires target_approver_ref.")
+    if routing_mode == "AUTHORITY_ROLE_POOL" and record.get("target_approver_ref") is not None:
+        raise _invalid("AUTHORITY_ROLE_POOL routing cannot target one principal.")
     if record.get("protected_request_ref") is not None:
         record["protected_request_ref"] = _bounded(
             "protected_request_ref", record["protected_request_ref"], 512
@@ -1080,6 +1156,14 @@ def _work_item_from_row(row: Mapping[str, Any]) -> dict[str, Any]:
     stored_fields = (_REQUIRED_FIELDS - {"schema_version"}) | _OPTIONAL_FIELDS
     record = {field: row[field] for field in stored_fields}
     record["schema_version"] = "wc_approval_work_item.v1"
+    if (
+        record.get("routing_mode") == "LEGACY_TARGETS"
+        and record.get("required_authority_role_ref") is None
+        and record.get("requester_subject_ref") is None
+    ):
+        record.pop("routing_mode", None)
+        record.pop("required_authority_role_ref", None)
+        record.pop("requester_subject_ref", None)
     record["approval_work_item_id"] = str(record["approval_work_item_id"])
     record["created_at"] = _timestamp("created_at", record["created_at"])
     if record["expires_at"] is not None:
@@ -1149,7 +1233,32 @@ def _require_target_compatibility(
     authorization: Mapping[str, Any],
     *,
     principal: str,
+    claim: Mapping[str, Any] | None = None,
+    require_pool_claim: bool = False,
 ) -> None:
+    requester = work_item.get("requester_subject_ref")
+    if requester is not None and requester == principal:
+        raise AuthorizationSubjectDenied(
+            "Approval requester cannot approve the same work item."
+        )
+    required_role = work_item.get("required_authority_role_ref")
+    if required_role is not None and not _authorization_has_role(
+        authorization, str(required_role)
+    ):
+        raise AuthorizationSubjectDenied(
+            "Decision principal does not hold the required authority role."
+        )
+    routing_mode = work_item.get("routing_mode") or "LEGACY_TARGETS"
+    if routing_mode == "AUTHORITY_ROLE_POOL":
+        if claim is not None and claim.get("claimed_by") != principal:
+            raise AuthorizationSubjectDenied(
+                "Approval role-pool work item is assigned to another principal."
+            )
+        if require_pool_claim and claim is None:
+            raise AuthorizationSubjectDenied(
+                "Approval role-pool work item must be claimed before decision."
+            )
+        return
     target_principal = work_item.get("target_approver_ref")
     if target_principal is not None:
         if target_principal != principal:
@@ -1184,7 +1293,18 @@ def _require_target_compatibility(
         raise AuthorizationSubjectDenied("ApprovalWorkItem has no decision target.")
 
 
-def _human_gate_view(work_item: Mapping[str, Any]) -> dict[str, Any]:
+def _authorization_has_role(
+    authorization: Mapping[str, Any], required_role: str
+) -> bool:
+    roles = authorization.get("roles")
+    return isinstance(roles, (list, tuple)) and required_role.casefold() in {
+        str(item).casefold() for item in roles
+    }
+
+
+def _human_gate_view(
+    work_item: Mapping[str, Any], *, claim: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     item = validate_approval_work_item(work_item)
     view = {
         "schema_version": "human_gate_view.p8.v1",
@@ -1199,6 +1319,13 @@ def _human_gate_view(work_item: Mapping[str, Any]) -> dict[str, Any]:
         "business_operation_id": item.get("business_operation_id"),
         "created_at": item["created_at"],
         "expires_at": item.get("expires_at"),
+        "assignment": {
+            "routing_mode": item.get("routing_mode") or "LEGACY_TARGETS",
+            "required_role": item.get("required_authority_role_ref"),
+            "claim_state": "CLAIMED" if claim is not None else "UNCLAIMED",
+            "claimed_by": claim.get("claimed_by") if claim is not None else None,
+            "claimed_at": claim.get("claimed_at") if claim is not None else None,
+        },
     }
     if item["approval_domain"] == "BUSINESS_FORMAL":
         view["formal_approval"] = _business_formal_gate_view(item)
@@ -1257,11 +1384,13 @@ def _business_formal_gate_view(item: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _approval_gate_detail(work_item: Mapping[str, Any]) -> dict[str, Any]:
+def _approval_gate_detail(
+    work_item: Mapping[str, Any], *, claim: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     item = validate_approval_work_item(work_item)
     return {
         "schema_version": "wc_approval_gate_detail.v1",
-        "gate": _human_gate_view(item),
+        "gate": _human_gate_view(item, claim=claim),
         "created_at": item["created_at"],
         "version": item["version"],
         "decision_options": ["APPROVE", "REJECT"],
@@ -1613,7 +1742,8 @@ INSERT INTO wc_approval_work_item (
     tenant_id, approval_work_item_id, approval_domain, source_ref,
     semantic_hash, title, display_safe_summary, approval_provider_type,
     approval_target_ref, target_approver_ref, target_role_ref,
-    target_org_scope_ref, target_project_scope_ref, agent_execution_id,
+    target_org_scope_ref, target_project_scope_ref, routing_mode,
+    required_authority_role_ref, requester_subject_ref, agent_execution_id,
     executable_step_id, nsl_execution_id, business_operation_id,
     approval_request_id, protected_request_ref, resume_target_ref, state,
     created_at, expires_at, version
@@ -1621,7 +1751,8 @@ INSERT INTO wc_approval_work_item (
     :tenant_id, :approval_work_item_id, :approval_domain, :source_ref,
     :semantic_hash, :title, :display_safe_summary, :approval_provider_type,
     :approval_target_ref, :target_approver_ref, :target_role_ref,
-    :target_org_scope_ref, :target_project_scope_ref, :agent_execution_id,
+    :target_org_scope_ref, :target_project_scope_ref, :routing_mode,
+    :required_authority_role_ref, :requester_subject_ref, :agent_execution_id,
     :executable_step_id, :nsl_execution_id, :business_operation_id,
     :approval_request_id, :protected_request_ref, :resume_target_ref, :state,
     :created_at, :expires_at, :version
@@ -1639,7 +1770,8 @@ _SELECT_SQL = """
 SELECT tenant_id, approval_work_item_id, approval_domain, source_ref,
        semantic_hash, title, display_safe_summary, approval_provider_type,
        approval_target_ref, target_approver_ref, target_role_ref,
-       target_org_scope_ref, target_project_scope_ref, agent_execution_id,
+       target_org_scope_ref, target_project_scope_ref, routing_mode,
+       required_authority_role_ref, requester_subject_ref, agent_execution_id,
        executable_step_id, nsl_execution_id, business_operation_id,
        approval_request_id, protected_request_ref, resume_target_ref, state,
        created_at, expires_at, version
@@ -1652,7 +1784,8 @@ _SELECT_BY_SOURCE_SQL = """
 SELECT tenant_id, approval_work_item_id, approval_domain, source_ref,
        semantic_hash, title, display_safe_summary, approval_provider_type,
        approval_target_ref, target_approver_ref, target_role_ref,
-       target_org_scope_ref, target_project_scope_ref, agent_execution_id,
+       target_org_scope_ref, target_project_scope_ref, routing_mode,
+       required_authority_role_ref, requester_subject_ref, agent_execution_id,
        executable_step_id, nsl_execution_id, business_operation_id,
        approval_request_id, protected_request_ref, resume_target_ref, state,
        created_at, expires_at, version
@@ -1666,7 +1799,8 @@ _SELECT_PENDING_WORK_ITEMS_SQL = """
 SELECT tenant_id, approval_work_item_id, approval_domain, source_ref,
        semantic_hash, title, display_safe_summary, approval_provider_type,
        approval_target_ref, target_approver_ref, target_role_ref,
-       target_org_scope_ref, target_project_scope_ref, agent_execution_id,
+       target_org_scope_ref, target_project_scope_ref, routing_mode,
+       required_authority_role_ref, requester_subject_ref, agent_execution_id,
        executable_step_id, nsl_execution_id, business_operation_id,
        approval_request_id, protected_request_ref, resume_target_ref, state,
        created_at, expires_at, version

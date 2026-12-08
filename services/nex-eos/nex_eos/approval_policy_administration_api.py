@@ -115,6 +115,10 @@ def _stage(value: object) -> ApprovalPolicyStageInput:
         separation_policy=(
             _optional_text(value, "separation_policy") or "REQUESTER_EXCLUDED"
         ),
+        routing_mode=(
+            _optional_text(value, "routing_mode") or "ORGANIZATION_LADDER"
+        ),
+        authority_role=_optional_text(value, "authority_role"),
     )
 
 

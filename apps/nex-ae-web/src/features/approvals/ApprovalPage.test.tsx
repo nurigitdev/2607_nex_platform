@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApprovalClientPort, ApprovalInbox } from "../../app/api/approvalClientPort";
-import { createMockApprovalClient } from "../../approvalClient.js";
+import {
+  buildDefaultMockApprovalInbox,
+  createMockApprovalClient,
+} from "../../approvalClient.js";
 import { ApprovalPage } from "./ApprovalPage";
 
 afterEach(cleanup);
@@ -202,6 +205,29 @@ describe("Approval Inbox React surface", () => {
     );
     await user.click(screen.getByRole("button", { name: "다음 요청 검토" }));
     expect(await screen.findByRole("heading", { name: "Agent 공식 작업 승인" })).toBeInTheDocument();
+  });
+
+  it("requires an atomic role-pool claim before accounting decision", async () => {
+    const user = userEvent.setup();
+    const inbox = buildDefaultMockApprovalInbox();
+    inbox.gates[0].assignment = {
+      routing_mode: "AUTHORITY_ROLE_POOL",
+      required_role: "finance_approver",
+      claim_state: "UNCLAIMED",
+      claimed_by: null,
+      claimed_at: null,
+    };
+    const base = createMockApprovalClient({ inbox, now: NOW }) as unknown as ApprovalClientPort;
+    const claimApprovalGate = vi.fn(base.claimApprovalGate);
+    renderPage({ ...base, claimApprovalGate });
+
+    await screen.findByRole("heading", { name: "보호된 WRITE 승인" });
+    expect(screen.queryByRole("button", { name: /^승인$/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "담당하기" }));
+
+    await waitFor(() => expect(claimApprovalGate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/현재 계정에 배정되었습니다/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^승인$/ })).toBeInTheDocument();
   });
 
   it("requires a rejection reason and confirms a rejection accessibly", async () => {

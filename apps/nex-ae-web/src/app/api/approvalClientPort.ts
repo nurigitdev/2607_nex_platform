@@ -43,6 +43,13 @@ export interface ApprovalGate {
   readonly approval_target_ref: string | null;
   readonly business_operation_id: string | null;
   readonly created_at: string | null;
+  readonly assignment: {
+    readonly routing_mode: "LEGACY_TARGETS" | "DIRECT_PRINCIPAL" | "AUTHORITY_ROLE_POOL";
+    readonly required_role: string | null;
+    readonly claim_state: "UNCLAIMED" | "CLAIMED";
+    readonly claimed_by: string | null;
+    readonly claimed_at: string | null;
+  };
   readonly attachment_manifest?: ApprovalAttachmentManifest;
   readonly formal_approval?: FormalApprovalProgress;
 }
@@ -230,6 +237,14 @@ export interface ApprovalClientPort {
     gateId: string,
     request: ApprovalDecisionRequest,
   ) => Promise<ApprovalDecisionResult>;
+  readonly claimApprovalGate: (
+    gateId: string,
+    clientCommandId: string,
+  ) => Promise<{
+    readonly approval_work_item_id: string;
+    readonly claimed_by: string;
+    readonly claimed_at: string;
+  }>;
   readonly correctAccountingAccounts: (
     gateId: string,
     request: AccountingAccountCorrectionRequest,

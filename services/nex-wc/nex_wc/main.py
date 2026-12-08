@@ -10,6 +10,11 @@ from nex_runtime import (
 )
 
 from nex_wc.approval_api import register_approval_routes
+from nex_wc.approval_claims import (
+    ApprovalClaimService,
+    InMemoryApprovalClaimRepository,
+    SqlAlchemyApprovalClaimRepository,
+)
 from nex_wc.approvals import (
     ApprovalDecisionAuthorizer,
     ApprovalDecisionService,
@@ -66,24 +71,40 @@ APPROVAL_REPOSITORY = (
     if SERVICE_PERSISTENCE.api_session_factory is not None
     else InMemoryApprovalWorkItemRepository()
 )
+APPROVAL_CLAIM_REPOSITORY = (
+    SqlAlchemyApprovalClaimRepository(SERVICE_PERSISTENCE.api_session_factory)
+    if SERVICE_PERSISTENCE.api_session_factory is not None
+    else InMemoryApprovalClaimRepository()
+)
 APPROVAL_INBOX = ApprovalInboxService(
     APPROVAL_REPOSITORY,
     authorization_source=AUTHORIZATION_SOURCE,
+    claim_source=APPROVAL_CLAIM_REPOSITORY,
 )
 APPROVAL_WORK_ITEMS = ApprovalWorkItemService(APPROVAL_REPOSITORY)
 APPROVAL_DETAIL = ApprovalDetailService(
     APPROVAL_REPOSITORY,
     authorization_source=AUTHORIZATION_SOURCE,
+    claim_source=APPROVAL_CLAIM_REPOSITORY,
 )
 APPROVAL_DECISIONS = ApprovalDecisionService(
     APPROVAL_REPOSITORY,
-    authorizer=ApprovalDecisionAuthorizer(AUTHORIZATION_SOURCE),
+    authorizer=ApprovalDecisionAuthorizer(
+        AUTHORIZATION_SOURCE,
+        claim_source=APPROVAL_CLAIM_REPOSITORY,
+    ),
+)
+APPROVAL_CLAIMS = ApprovalClaimService(
+    APPROVAL_REPOSITORY,
+    APPROVAL_CLAIM_REPOSITORY,
+    authorization_source=AUTHORIZATION_SOURCE,
 )
 app.state.wc_approval_repository = APPROVAL_REPOSITORY
 app.state.wc_approval_work_items = APPROVAL_WORK_ITEMS
 app.state.wc_approval_inbox = APPROVAL_INBOX
 app.state.wc_approval_detail = APPROVAL_DETAIL
 app.state.wc_approval_decisions = APPROVAL_DECISIONS
+app.state.wc_approval_claims = APPROVAL_CLAIMS
 WORK_ITEM_REPOSITORY = (
     SqlAlchemyWorkItemRepository(SERVICE_PERSISTENCE.api_session_factory)
     if SERVICE_PERSISTENCE.api_session_factory is not None
@@ -158,4 +179,5 @@ register_approval_routes(
     work_item_service=APPROVAL_WORK_ITEMS,
     detail_service=APPROVAL_DETAIL,
     decision_service=APPROVAL_DECISIONS,
+    claim_service=APPROVAL_CLAIMS,
 )

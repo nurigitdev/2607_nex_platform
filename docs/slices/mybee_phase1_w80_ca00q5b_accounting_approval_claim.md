@@ -1,0 +1,72 @@
+# W80-CA00Q.5B Accounting Approval Direct/Role-Pool Claim
+
+## Objective
+
+Route accounting approval to active OA `finance_approver` authorities without
+requiring Project membership. A single eligible authority is targeted
+directly; multiple eligible authorities share one role pool whose first
+successful atomic claim owns the decision.
+
+## Product Contract
+
+- EOS approval policy stages retain `ORGANIZATION_LADDER` as the backward-
+  compatible default. Accounting policies opt into `AUTHORITY_ROLE` with
+  `authority_role=finance_approver`.
+- EOS resolves the active OA candidate set at VoucherCandidate submission.
+  Zero eligible candidates fails closed, one produces `DIRECT_PRINCIPAL`, and
+  more than one produces `AUTHORITY_ROLE_POOL`.
+- The VoucherCandidate requester is excluded before routing. Project Code and
+  Project UUID remain immutable accounting lineage, but Project membership is
+  not an accounting approval eligibility condition.
+- WC stores one append-only `wc_approval_claim` for each role-pool approval
+  work item. There is no release, transfer, defer, or lease operation. A stuck
+  assignment is resolved by rejecting/cancelling and resubmitting a new
+  revision-scoped approval case.
+- The same claimant may replay a claim. A competing claimant receives `409`.
+  Only the claimant may approve or reject.
+- Both direct and pool decisions revalidate fresh OA `approval:decide`, the
+  required authority role, tenant identity, requester SoD, and active status.
+  Revocation after claim denies the terminal decision.
+- Existing organizational, NSL WRITE, and Agent formal approval behavior stays
+  on the legacy target contract. Their semantic policy hashes remain stable.
+- AE exposes the WC claim facade without accepting browser-supplied tenant or
+  subject identity. AE Web shows `담당하기` only for an unclaimed role pool and
+  enables decision controls only after the current principal owns the claim.
+- No Tenant, Project, employee, amount, account, TEST_MYBEE, or scenario value
+  is embedded in product runtime code.
+
+## Persistence
+
+- EOS migration `2566_eos_approval_authority_role_routing` adds policy-stage
+  routing metadata and widens the scoped-case role reference.
+- WC migration `1008_wc_accounting_approval_role_pool_claim` adds routing and
+  requester lineage to `wc_approval_work_item` and creates the dedicated
+  append-only `wc_approval_claim` table.
+- Existing `wc_claim` remains the Agent assignment/lease aggregate and is not
+  reused for human accounting ownership.
+
+## Verification
+
+- legacy WC approval regression: `147 passed`, `2 skipped`
+- focused EOS/WC/Q5 tests: `43 passed`
+- AE approval facade regression: `50 passed`
+- AE Web approval React tests: `23 passed`
+- actual `nex_wc_test` PostgreSQL concurrent claim/restart smoke: `4 passed`
+- actual migrations applied to `nex_wc_test` and `nex_eos_test`: PASS
+- WC Slice Gate: `777 passed`, `28 skipped`; statement `97.27%`, branch
+  `94.08%`
+- EOS Slice Gate: `2901 passed`, `80 skipped`; statement `96.76%`, branch
+  `94.81%`
+- AE API Slice Gate: `7505 passed`, `57 skipped`; statement `96.38%`,
+  branch `94.39%`
+- AE Web Slice Gate: `297 passed`; statement `97.78%`, branch `97.28%`
+- first protected parent Q5 installed attempt: fail-closed before business
+  mutation because the previously admitted WC image predates migration `1008`;
+  cleanup reported `zero_residue=true`
+- protected parent Q5 installed journey: pending exact-head canonical image
+  rebuild and replay
+
+## Status
+
+IMPLEMENTED; protected installed acceptance and parent `W80-CA00Q.5` resume
+remain open.

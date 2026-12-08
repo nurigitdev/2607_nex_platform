@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Paperclip, RefreshCw } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Paperclip, RefreshCw, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type {
@@ -305,6 +305,7 @@ function ApprovalDetailContent({
   readonly now: () => Date;
   readonly onDecisionComplete: () => Promise<void>;
 }) {
+  const queryClient = useQueryClient();
   const [accountCorrectionCompleted, setAccountCorrectionCompleted] = useState(false);
   const gate = detail.gate;
   const state = approvalStateForGate(gate, now());
@@ -317,6 +318,24 @@ function ApprovalDetailContent({
   const accountingReview = projection.approval_domain === "NSL_WRITE"
     || projection.title === "전표 회계 승인"
     || projection.accounting_document?.status === "AVAILABLE";
+  const rolePool = gate.assignment.routing_mode === "AUTHORITY_ROLE_POOL";
+  const claimed = gate.assignment.claim_state === "CLAIMED";
+  const decisionActionable = state.outcome === "pending" && (!rolePool || claimed);
+  const claimMutation = useMutation({
+    mutationFn: () => client.claimApprovalGate(gate.gate_id, crypto.randomUUID()),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["approval-detail", client.clientMode, gate.gate_id],
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["approval-inbox", client.clientMode],
+          exact: true,
+        }),
+      ]);
+    },
+  });
 
   return (
     <article className={styles.detailPane} aria-labelledby="approval-detail-title">
@@ -354,12 +373,39 @@ function ApprovalDetailContent({
         manifest={gate.attachment_manifest}
         resolveResourceRoute={client.resolveResourceRoute}
       />
+      {rolePool ? (
+        <section className={styles.decisionPanel} aria-label="회계 승인 담당 배정">
+          <div>
+            <h3>회계 승인 담당</h3>
+            <p>
+              {claimed
+                ? "이 요청은 현재 계정에 배정되었습니다. 승인 또는 반려를 결정해 주세요."
+                : "먼저 담당하기를 선택한 회계 승인자에게 요청이 원자적으로 배정됩니다."}
+            </p>
+          </div>
+          {!claimed ? (
+            <Button
+              leadingIcon={<UserCheck aria-hidden="true" size={17} />}
+              loading={claimMutation.isPending}
+              disabled={claimMutation.isPending}
+              onClick={() => claimMutation.mutate()}
+            >
+              담당하기
+            </Button>
+          ) : null}
+          {claimMutation.isError ? (
+            <div role="alert" className={styles.decisionError}>
+              다른 회계 승인자가 먼저 담당했거나 현재 권한을 확인할 수 없습니다.
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       {accountingReview && projection.accounting_document ? (
         <AccountingAccountCorrectionPanel
           client={client}
           gateId={gate.gate_id}
           document={projection.accounting_document}
-          actionable={state.outcome === "pending"}
+          actionable={decisionActionable}
           onCorrected={() => setAccountCorrectionCompleted(true)}
           onNext={onDecisionComplete}
         />
@@ -368,7 +414,7 @@ function ApprovalDetailContent({
         <ApprovalDecisionPanel
           client={client}
           gateId={gate.gate_id}
-          actionable={state.outcome === "pending"}
+          actionable={decisionActionable}
           onNext={onDecisionComplete}
         />
       ) : null}

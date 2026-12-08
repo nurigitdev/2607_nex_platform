@@ -64,7 +64,9 @@ export async function registerAccountingApprovalPolicy({
       stages: [{
         position_type: positionType,
         quorum_count: 1,
-        separation_policy: "REQUESTER_EXCLUDED"
+        separation_policy: "REQUESTER_EXCLUDED",
+        routing_mode: "AUTHORITY_ROLE",
+        authority_role: "finance_approver"
       }]
     };
     const path =
@@ -86,6 +88,7 @@ export async function registerAccountingApprovalPolicy({
       policy_hash: created.body.policy_hash,
       transaction_type: payload.transaction_type,
       position_type: positionType,
+      authority_role: "finance_approver",
       exact_replay: true
     };
   } finally {

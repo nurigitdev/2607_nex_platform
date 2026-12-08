@@ -4,9 +4,11 @@ import re
 from typing import Any
 
 from fastapi import FastAPI, Header, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from nex_runtime import problem_response
 
+from nex_wc.approval_claims import ApprovalClaimError, ApprovalClaimService
 from nex_wc.approvals import (
     ApprovalDecisionAuthorizationError,
     ApprovalDecisionError,
@@ -29,6 +31,7 @@ def register_approval_routes(
     work_item_service: ApprovalWorkItemService | None = None,
     detail_service: ApprovalDetailService | None = None,
     decision_service: ApprovalDecisionService | None = None,
+    claim_service: ApprovalClaimService | None = None,
 ) -> None:
     @app.post("/api/v1/approval-work-items", response_model=None)
     def create_approval_work_item(
@@ -97,6 +100,37 @@ def register_approval_routes(
             return _approval_problem(
                 request, exc, title="WC approval detail request failed"
             )
+
+    @app.post(
+        "/api/v1/approval-gates/{approval_work_item_id}/claim",
+        response_model=None,
+    )
+    def claim_approval_gate(
+        approval_work_item_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        denied = _authorize(request, authorization)
+        if denied is not None:
+            return denied
+        if claim_service is None:
+            return _dependency_unavailable(request, "claim")
+        try:
+            result = claim_service.claim(
+                tenant_id=tenant_id,
+                approval_work_item_id=approval_work_item_id,
+                claimed_by=subject_id,
+                client_command_id=_claim_request(payload),
+            )
+        except ApprovalClaimError as exc:
+            return _approval_problem(request, exc, title="WC approval claim failed")
+        return JSONResponse(
+            jsonable_encoder(result["claim"]),
+            status_code=201 if result["created"] else 200,
+        )
 
     @app.post(
         "/api/v1/approval-gates/{approval_work_item_id}/decisions",
@@ -187,6 +221,21 @@ def _decision_request(payload: object) -> dict[str, Any]:
     return dict(payload)
 
 
+def _claim_request(payload: object) -> str:
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != {"schema_version", "client_command_id"}
+        or payload.get("schema_version") != "wc_approval_claim_request.v1"
+    ):
+        raise ApprovalClaimError(
+            "wc.approval_claim_request_invalid",
+            "Approval claim request fields are invalid.",
+            422,
+        )
+    command_id = str(payload.get("client_command_id") or "")
+    return command_id
+
+
 def _approval_problem(
     request: Request,
     exc: (
@@ -194,6 +243,7 @@ def _approval_problem(
         | ApprovalDecisionError
         | ApprovalDecisionAuthorizationError
         | ApprovalWorkItemError
+        | ApprovalClaimError
     ),
     *,
     title: str,

@@ -40,6 +40,9 @@ from .projects import EOS_PROJECT_TABLE
 
 EOS_APPROVAL_POLICY_STATUSES = frozenset({"ACTIVE", "INACTIVE"})
 EOS_APPROVAL_SEPARATION_POLICIES = frozenset({"REQUESTER_EXCLUDED"})
+EOS_APPROVAL_ROUTING_MODES = frozenset(
+    {"ORGANIZATION_LADDER", "AUTHORITY_ROLE"}
+)
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _TRANSACTION_TYPE = re.compile(r"^[A-Z][A-Z0-9_.]{0,127}$")
 _MONEY_QUANTUM = Decimal("0.01")
@@ -113,6 +116,13 @@ EOS_APPROVAL_POLICY_STAGE_TABLE = Table(
     Column("approval_policy_id", Uuid(as_uuid=False), primary_key=True),
     Column("stage_order", Integer, primary_key=True),
     Column("position_type", String(32), nullable=False),
+    Column(
+        "routing_mode",
+        String(32),
+        nullable=False,
+        default="ORGANIZATION_LADDER",
+    ),
+    Column("authority_role", String(64), nullable=True),
     Column("quorum_count", Integer, nullable=False),
     Column("separation_policy", String(32), nullable=False),
     ForeignKeyConstraint(
@@ -151,6 +161,8 @@ class ApprovalPolicyStageInput:
     position_type: str
     quorum_count: int = 1
     separation_policy: str = "REQUESTER_EXCLUDED"
+    routing_mode: str = "ORGANIZATION_LADDER"
+    authority_role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -496,14 +508,36 @@ def _stages(values: Sequence[ApprovalPolicyStageInput]) -> list[dict[str, Any]]:
             value.separation_policy,
             EOS_APPROVAL_SEPARATION_POLICIES,
         )
-        ladder_positions.append(EOS_APPROVAL_LADDER.index(position_type))
-        result.append(
-            {
-                "position_type": position_type,
-                "quorum_count": quorum_count,
-                "separation_policy": separation_policy,
-            }
+        routing_mode = _choice(
+            "routing_mode", value.routing_mode, EOS_APPROVAL_ROUTING_MODES
         )
+        authority_role = (
+            _scoped_id("authority_role", value.authority_role)
+            if value.authority_role is not None
+            else None
+        )
+        if routing_mode == "ORGANIZATION_LADDER" and authority_role is not None:
+            raise _invalid(
+                "authority_role",
+                "must be omitted for ORGANIZATION_LADDER routing",
+            )
+        if routing_mode == "AUTHORITY_ROLE" and authority_role is None:
+            raise _invalid(
+                "authority_role",
+                "is required for AUTHORITY_ROLE routing",
+            )
+        ladder_positions.append(EOS_APPROVAL_LADDER.index(position_type))
+        stage = {
+            "position_type": position_type,
+            "quorum_count": quorum_count,
+            "separation_policy": separation_policy,
+        }
+        if routing_mode == "AUTHORITY_ROLE":
+            stage.update(
+                routing_mode=routing_mode,
+                authority_role=authority_role,
+            )
+        result.append(stage)
     if ladder_positions != sorted(set(ladder_positions)):
         raise _invalid("stages", "must be a unique ordered leadership subset")
     return result
@@ -566,17 +600,24 @@ def _projection(
             if policy["effective_until"] is not None
             else None
         ),
-        "stages": [
-            {
-                "stage_order": stage["stage_order"],
-                "position_type": stage["position_type"],
-                "quorum_count": stage["quorum_count"],
-                "separation_policy": stage["separation_policy"],
-            }
-            for stage in stages
-        ],
+        "stages": [_stage_projection(stage) for stage in stages],
         "policy_hash": policy["policy_hash"],
     }
+
+
+def _stage_projection(stage: Mapping[str, Any]) -> dict[str, Any]:
+    result = {
+        "stage_order": stage["stage_order"],
+        "position_type": stage["position_type"],
+        "quorum_count": stage["quorum_count"],
+        "separation_policy": stage["separation_policy"],
+    }
+    if stage.get("routing_mode") == "AUTHORITY_ROLE":
+        result.update(
+            routing_mode="AUTHORITY_ROLE",
+            authority_role=stage.get("authority_role"),
+        )
+    return result
 
 
 def _require_registration_replay(
