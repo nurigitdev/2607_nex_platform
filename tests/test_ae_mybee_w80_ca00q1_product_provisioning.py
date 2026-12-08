@@ -358,3 +358,4 @@ def test_installed_runner_explicitly_admits_live_journey_raw_evidence() -> None:
 
     assert '"NEX_DIAGNOSTIC_EVIDENCE_MODE": "LIVE_JOURNEY"' in source
     assert '"NEX_DIAGNOSTIC_EVIDENCE_INCLUDE_RAW": "true"' in source
+    assert "*installed.CURRENT_DOMAIN_PROCESSES" in source

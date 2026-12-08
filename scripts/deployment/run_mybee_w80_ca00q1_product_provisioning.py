@@ -408,6 +408,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                     "nex-ae-api",
                     "nex-eos",
                     "nex-ae-web",
+                    *installed.CURRENT_DOMAIN_PROCESSES,
                 ),
                 post_restart_hook=post_restart_hook,
                 worker_inventory=CURRENT_JOURNEY_WORKERS,
