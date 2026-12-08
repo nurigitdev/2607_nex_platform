@@ -253,13 +253,6 @@ class EosProductApprovalReceiptAdmission:
         )
         if authority is None or authority["authority_state"] == "PENDING":
             return dict(receipt)
-        if self._product_events is None:
-            raise ApprovalDecisionEventError(
-                "ae.product_approval_resume_unavailable",
-                "The active Product authority event admission is unavailable.",
-                status_code=503,
-                retryable=True,
-            )
         try:
             context = self._wait_contexts.resolve_product_wait_context(
                 tenant_id=authority["tenant_id"],
@@ -269,9 +262,18 @@ class EosProductApprovalReceiptAdmission:
         except Exception as exc:
             raise _product_resume_error(exc) from exc
         if context is None:
+            return {
+                **dict(receipt),
+                "product_resume": {
+                    "matched": False,
+                    "authority_kind": authority["authority_kind"],
+                    "authority_ref": authority["authority_ref"],
+                },
+            }
+        if self._product_events is None:
             raise ApprovalDecisionEventError(
-                "ae.product_approval_wait_not_found",
-                "No Product wait matches the EOS approval authority receipt.",
+                "ae.product_approval_resume_unavailable",
+                "The active Product authority event admission is unavailable.",
                 status_code=503,
                 retryable=True,
             )
@@ -311,7 +313,10 @@ class EosProductApprovalReceiptAdmission:
             )
         except Exception as exc:
             raise _product_resume_error(exc) from exc
-        return {**dict(receipt), "product_resume": dict(resumed)}
+        return {
+            **dict(receipt),
+            "product_resume": {"matched": True, **dict(resumed)},
+        }
 
 
 class ApprovalDecisionEventRouter:

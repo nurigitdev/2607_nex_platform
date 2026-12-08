@@ -171,6 +171,7 @@ def test_7f_document_approval_binds_wait_and_replays_exactly() -> None:
     replay = admission.ingest(_delivery())
 
     assert first == replay
+    assert first["product_resume"]["matched"] is True
     assert first["product_resume"]["resume_runtime_job_id"] == "resume-job-1"
     assert eos.calls == 2
     assert (
@@ -240,13 +241,21 @@ def test_7f_generic_business_receipt_remains_outside_product_resume() -> None:
     assert events.calls == []
 
 
-def test_7f_fails_closed_for_missing_or_drifted_product_wait() -> None:
+def test_7f_terminal_receipt_without_product_wait_remains_a_valid_manual_flow() -> None:
     missing, *_ = _admission(_document_receipt(), context=None)
     missing._wait_contexts.context = None
-    with pytest.raises(ApprovalDecisionEventError, match="No Product wait") as exc:
-        missing.ingest(_delivery())
-    assert exc.value.status_code == 503
-    assert exc.value.retryable is True
+
+    receipt = missing.ingest(_delivery())
+
+    assert receipt["case_state"] == "APPROVED"
+    assert receipt["product_resume"] == {
+        "matched": False,
+        "authority_kind": "BUSINESS_FORMAL",
+        "authority_ref": CASE_ID,
+    }
+
+
+def test_7f_fails_closed_for_drifted_product_wait() -> None:
 
     drifted_context = _wait_context()
     drifted_context["product_binding"]["authority_ref"] = "another-case"
