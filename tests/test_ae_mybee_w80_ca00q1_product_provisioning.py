@@ -294,6 +294,8 @@ def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() 
     assert "employee-directory" in source
     assert 'foundation.body?.state !== "FOUNDATION_READY"' in source
     assert "foundation.body?.result?.state" not in source
+    assert 'new Date(`${date}T00:00:00Z`)' in source
+    assert source.count("effective_from: organizationEffectiveFrom") == 3
     for forbidden in (
         "누리보이스",
         "조송만",

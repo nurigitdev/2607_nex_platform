@@ -69,6 +69,12 @@ function initialPeriod(value) {
   };
 }
 
+function effectiveTimestamp(date) {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) throw new Error("InvalidEffectiveDate");
+  return parsed.toISOString();
+}
+
 async function capture(page, name) {
   const directory = resolve(required("NEX_MYBEE_W80_CA00Q1_SCREENSHOT_DIR"));
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -188,6 +194,7 @@ async function provisionPhase(browser, value, password) {
   try {
     const company = tenant.legal_entity;
     const period = initialPeriod(value);
+    const organizationEffectiveFrom = effectiveTimestamp(period.start_date);
     const foundationId = stableUuid("ca00q1-foundation", value.profile_id, tenantId);
     const foundation = await fetchJson(
       page,
@@ -233,7 +240,7 @@ async function provisionPhase(browser, value, password) {
             name: organization.display_name,
             org_unit_type: organization.organization_type,
             parent_org_unit_id: organization.parent_alias === null ? null : orgIds.get(organization.parent_alias),
-            effective_from: period.start_date
+            effective_from: organizationEffectiveFrom
           })
         });
         if (![200, 201].includes(response.status)) {
@@ -276,7 +283,7 @@ async function provisionPhase(browser, value, password) {
           org_unit_id: orgUnitId,
           principal_ref: { type: "oa.user", id: actor.employee_id },
           membership_kind: "PRIMARY",
-          effective_from: period.start_date
+          effective_from: organizationEffectiveFrom
         })
       });
       if (![200, 201].includes(membership.status)) {
@@ -302,7 +309,7 @@ async function provisionPhase(browser, value, password) {
             position_assignment_id: stableUuid("ca00q1-position-assignment", value.profile_id, tenantId, actor.alias),
             position_id: positionId,
             principal_ref: { type: "oa.user", id: actor.employee_id },
-            effective_from: period.start_date
+            effective_from: organizationEffectiveFrom
           })
         });
         if (![200, 201].includes(assignment.status)) {
