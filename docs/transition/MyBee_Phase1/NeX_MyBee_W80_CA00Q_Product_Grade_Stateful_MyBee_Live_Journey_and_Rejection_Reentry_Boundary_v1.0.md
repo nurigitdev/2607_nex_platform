@@ -458,6 +458,15 @@ continuous rejection/re-entry journey remain owned by the parent `.2` Slice.
 Detailed evidence is fixed in
 `docs/slices/mybee_phase1_w80_ca00q2a_revision_scoped_project_approval_case_persistence.md`.
 
+**Authority corrective As-Built:** `W80-CA00Q.2B` implementation was locked on
+2026-12-08. EOS now resolves every committee stage from the Project Manager's
+active organization ancestry, persists an immutable concrete-approver binding,
+and publishes the exact principal and organization scope to WC. OA position
+roles are not duplicated; OA continues to validate active identity and fresh
+`approval:decide` authority. Installed acceptance remains required before the
+parent `.2` Slice closes. Detailed evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q2b_project_committee_approver_authority.md`.
+
 ### W80-CA00Q.3: TEST_MYBEE_003 Proposal Rejection/Re-entry
 
 - expose existing rejected-proposal revision behavior in installed product;

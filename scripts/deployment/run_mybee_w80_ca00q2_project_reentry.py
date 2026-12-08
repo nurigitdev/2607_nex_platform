@@ -469,6 +469,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         }
 
     execution_error: Exception | None = None
+    failure_diagnostic: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
     try:
         result = dict(
@@ -495,10 +496,20 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         )
     except Exception as exc:  # noqa: BLE001 - cleanup must always run
         execution_error = exc
+        failure_diagnostic = _failure_database_diagnostic(
+            {
+                item.target.service_id: item.database_url
+                for item in isolation["targets"]
+            },
+            tenant_id=tenant_id,
+            actors=admitted.profile["actors"],
+        )
     cleanup = administration._drop_isolated_schemas(isolation["handles"])
     if execution_error is not None:
         raise ProjectReentryJourneyError(
-            f"{execution_error}; zero_residue={cleanup['zero_residue']}"
+            f"{execution_error}; diagnostic="
+            f"{json.dumps(failure_diagnostic, sort_keys=True)}; "
+            f"zero_residue={cleanup['zero_residue']}"
         ) from execution_error
     if result is None or not cleanup["zero_residue"]:
         raise ProjectReentryJourneyError(
@@ -544,6 +555,96 @@ def _run_browser(env: Mapping[str, str], *, phase: str) -> dict[str, Any]:
             f"CA00Q.2 {phase} Playwright failed: " + completed.stderr[-2000:]
         )
     return result
+
+
+def _failure_database_diagnostic(
+    urls: Mapping[str, str],
+    *,
+    tenant_id: str,
+    actors: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Capture bounded authority state before isolated acceptance cleanup."""
+    diagnostic: dict[str, Any] = {
+        "schema_version": "mybee_w80_ca00q2_failure_diagnostic.v1",
+        "approval_cases": [],
+        "wc_work_items": [],
+        "actor_authority": [],
+    }
+    alias_by_subject = {
+        str(actor["employee_id"]): str(actor["alias"])
+        for actor in actors
+    }
+    try:
+        eos = create_engine(
+            sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool
+        )
+        with eos.connect() as connection:
+            diagnostic["approval_cases"] = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT a.application_revision, a.state, "
+                        "a.active_stage_order, a.stage_count, a.target_role_ref "
+                        "FROM eos_project_app_approval a "
+                        "JOIN eos_project_application p "
+                        "ON p.tenant_id=a.tenant_id "
+                        "AND p.application_id=a.application_id "
+                        "WHERE a.tenant_id=:tenant "
+                        "ORDER BY a.application_revision"
+                    ),
+                    {"tenant": tenant_id},
+                ).mappings()
+            ]
+        eos.dispose()
+    except Exception as exc:  # noqa: BLE001 - diagnostic must not mask failure
+        diagnostic["eos_diagnostic_error"] = type(exc).__name__
+    try:
+        wc = create_engine(
+            sqlalchemy_database_url(urls["nex-wc"]), poolclass=NullPool
+        )
+        with wc.connect() as connection:
+            diagnostic["wc_work_items"] = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT state, target_role_ref, "
+                        "target_approver_ref IS NOT NULL AS has_target_approver, "
+                        "target_org_scope_ref IS NOT NULL AS has_org_scope "
+                        "FROM wc_approval_work_item "
+                        "WHERE tenant_id=:tenant AND approval_domain='BUSINESS_FORMAL' "
+                        "ORDER BY created_at"
+                    ),
+                    {"tenant": tenant_id},
+                ).mappings()
+            ]
+        wc.dispose()
+    except Exception as exc:  # noqa: BLE001 - diagnostic must not mask failure
+        diagnostic["wc_diagnostic_error"] = type(exc).__name__
+    try:
+        oa = create_engine(
+            sqlalchemy_database_url(urls["nex-oa"]), poolclass=NullPool
+        )
+        with oa.connect() as connection:
+            rows = connection.execute(
+                text(
+                    "SELECT subject_id, status, roles FROM oa_tenant_memberships "
+                    "WHERE tenant_id=:tenant AND subject_id = ANY(:subjects) "
+                    "ORDER BY subject_id"
+                ),
+                {"tenant": tenant_id, "subjects": list(alias_by_subject)},
+            ).mappings()
+            diagnostic["actor_authority"] = [
+                {
+                    "actor_alias": alias_by_subject.get(str(row["subject_id"]), "unknown"),
+                    "status": row["status"],
+                    "roles": sorted(str(role) for role in (row["roles"] or [])),
+                }
+                for row in rows
+            ]
+        oa.dispose()
+    except Exception as exc:  # noqa: BLE001 - diagnostic must not mask failure
+        diagnostic["oa_diagnostic_error"] = type(exc).__name__
+    return diagnostic
 
 
 def _require_pass(result: Mapping[str, Any], phase: str) -> None:

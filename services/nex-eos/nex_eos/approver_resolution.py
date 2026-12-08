@@ -35,6 +35,15 @@ class ApproverAssignmentRepository(Protocol):
         effective_at: datetime,
     ) -> dict[str, Any] | None: ...
 
+    def resolve_active_approver_assignment_in_ancestry(
+        self,
+        *,
+        tenant_id: str,
+        scope_subject_id: str,
+        position_type: str,
+        effective_at: datetime,
+    ) -> dict[str, Any] | None: ...
+
 
 class EosApproverResolutionError(RuntimeError):
     def __init__(self, error_code: str, detail: str, *, status_code: int) -> None:
@@ -183,6 +192,105 @@ class EosApproverResolutionService:
             "project_ref": request["project_ref"],
             "resolution_ref": (
                 "eos.leadership-stage-resolution:"
+                + resolution_hash.removeprefix("sha256:")
+            ),
+            "resolution_hash": resolution_hash,
+            "resolved_at": resolved_at.isoformat().replace("+00:00", "Z"),
+            "security_authorization": False,
+        }
+
+    def resolve_project_committee_stage(
+        self,
+        *,
+        tenant_id: str,
+        scope_subject_id: str,
+        requester_subject_id: str,
+        position_type: str,
+        stage_order: int,
+        stage_count: int,
+    ) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        scope_subject = _scoped_id("scope_subject_id", scope_subject_id)
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        position = _leadership_position("position_type", position_type)
+        order = _positive_int("stage_order", stage_order)
+        count = _positive_int("stage_count", stage_count)
+        if count > len(EOS_APPROVAL_LADDER):
+            raise _invalid("stage_count", "exceeds the leadership ladder")
+        if order > count:
+            raise _invalid("stage_order", "must not exceed stage_count")
+        resolved_at = _aware_datetime("resolved_at", self._clock())
+        try:
+            assignment = (
+                self._repository.resolve_active_approver_assignment_in_ancestry(
+                    tenant_id=tenant,
+                    scope_subject_id=scope_subject,
+                    position_type=position,
+                    effective_at=resolved_at,
+                )
+            )
+        except EosApproverResolutionError:
+            raise
+        except Exception as exc:
+            if getattr(exc, "status_code", None) == 503:
+                raise EosApproverResolutionError(
+                    "EOS_PROJECT_COMMITTEE_RESOLUTION_UNAVAILABLE",
+                    "Project committee organization lookup is unavailable",
+                    status_code=503,
+                ) from exc
+            raise
+        if assignment is None:
+            raise EosApproverResolutionError(
+                "EOS_PROJECT_COMMITTEE_APPROVER_NOT_FOUND",
+                "No effective Project committee assignment exists in the organization ancestry",
+                status_code=409,
+            )
+        principal_ref = {
+            "type": assignment["principal_ref_type"],
+            "id": assignment["principal_id"],
+        }
+        if principal_ref["id"] == requester:
+            raise EosApproverResolutionError(
+                "EOS_PROJECT_COMMITTEE_SELF_ASSIGNMENT",
+                "Project applicant cannot approve the same application",
+                status_code=409,
+            )
+        semantic = {
+            "schema_version": "eos_project_committee_stage_resolution_binding.v1",
+            "tenant_id": tenant,
+            "scope_subject_id": scope_subject,
+            "requester_subject_id": requester,
+            "stage_order": order,
+            "stage_count": count,
+            "position_type": position,
+            "principal_ref": principal_ref,
+            "org_unit_ref": {
+                "type": "eos.org_unit",
+                "id": assignment["org_unit_id"],
+            },
+            "org_unit_version": assignment["org_unit_version"],
+            "position_ref": {
+                "type": "eos.position",
+                "id": assignment["position_id"],
+            },
+            "position_assignment_ref": {
+                "type": "eos.position_assignment",
+                "id": assignment["position_assignment_id"],
+            },
+            "position_assignment_version": assignment["position_assignment_version"],
+            "scope_membership_ref": {
+                "type": "eos.org_membership",
+                "id": assignment["scope_membership_id"],
+            },
+            "scope_membership_version": assignment["scope_membership_version"],
+            "ancestry_depth": assignment["ancestry_depth"],
+        }
+        resolution_hash = semantic_sha256_hash_ref(semantic)
+        return {
+            **semantic,
+            "schema_version": "eos_project_committee_stage_resolution.v1",
+            "resolution_ref": (
+                "eos.project-committee-resolution:"
                 + resolution_hash.removeprefix("sha256:")
             ),
             "resolution_hash": resolution_hash,

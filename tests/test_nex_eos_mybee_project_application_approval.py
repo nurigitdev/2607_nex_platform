@@ -25,8 +25,10 @@ from nex_eos import (
     EOS_PROJECT_COMPANY_BINDING_TABLE,
     EOS_PROJECT_MEMBER_TABLE,
     EOS_PROJECT_TABLE,
+    PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX,
     ApprovalPolicyInput,
     ApprovalPolicyStageInput,
+    EosApproverResolutionError,
     EosGovernedProjectError,
     EosGovernedProjectService,
     EosProjectApplicationApprovalError,
@@ -49,11 +51,15 @@ from nex_eos import (
     project_applications,
 )
 from nex_eos.authorization import AuthorizationSubjectDenied
-from nex_eos.project_application_approvals import _project_parties
+from nex_eos.project_application_approvals import (
+    _parse_approval_resume_target,
+    _project_parties,
+)
 from nex_eos.project_applications import _project_handoff_readiness
 from nex_runtime import issue_mock_service_token, psycopg_database_url
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
-from run_migrations import run_service_migrations
+from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine, delete, func, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -123,6 +129,77 @@ class WcClient:
         item = dict(value)
         existing = self.items.setdefault(item["approval_work_item_id"], item)
         return {"work_item": dict(existing), "created": existing is item}
+
+
+class ApproverResolver:
+    def __init__(
+        self,
+        *,
+        error: Exception | None = None,
+        mutation: dict | None = None,
+    ) -> None:
+        self.principals = {"TEAM_LEAD": TEAM_LEAD, "CEO": CEO}
+        self.error = error
+        self.mutation = mutation or {}
+
+    def resolve_project_committee_stage(
+        self,
+        *,
+        tenant_id: str,
+        scope_subject_id: str,
+        requester_subject_id: str,
+        position_type: str,
+        stage_order: int,
+        stage_count: int,
+    ) -> dict:
+        if self.error is not None:
+            raise self.error
+        principal = self.principals[position_type]
+        namespace = uuid.UUID(APPLICATION_ID)
+        semantic = {
+            "schema_version": "eos_project_committee_stage_resolution_binding.v1",
+            "tenant_id": tenant_id,
+            "scope_subject_id": scope_subject_id,
+            "requester_subject_id": requester_subject_id,
+            "position_type": position_type,
+            "stage_order": stage_order,
+            "stage_count": stage_count,
+            "principal_ref": {"type": "oa.user", "id": principal},
+            "org_unit_ref": {
+                "type": "eos.org_unit",
+                "id": str(uuid.uuid5(namespace, f"org-{position_type}")),
+            },
+            "org_unit_version": 1,
+            "position_ref": {
+                "type": "eos.position",
+                "id": str(uuid.uuid5(namespace, f"position-{position_type}")),
+            },
+            "position_assignment_ref": {
+                "type": "eos.position_assignment",
+                "id": str(uuid.uuid5(namespace, f"assignment-{position_type}")),
+            },
+            "position_assignment_version": 1,
+            "scope_membership_ref": {
+                "type": "eos.org_membership",
+                "id": str(uuid.uuid5(namespace, "manager-membership")),
+            },
+            "scope_membership_version": 1,
+            "ancestry_depth": stage_order - 1,
+        }
+        resolution_hash = semantic_sha256_hash_ref(semantic)
+        result = {
+            **semantic,
+            "schema_version": "eos_project_committee_stage_resolution.v1",
+            "resolution_ref": (
+                "eos.project-committee-resolution:"
+                + resolution_hash.removeprefix("sha256:")
+            ),
+            "resolution_hash": resolution_hash,
+            "resolved_at": NOW.isoformat(),
+            "security_authorization": False,
+        }
+        result.update(self.mutation)
+        return result
 
 
 @pytest.fixture
@@ -195,6 +272,7 @@ def runtime():
         session_factory=sessions,
         authorization_source=auth,
         wc_client=wc,
+        approver_resolver=ApproverResolver(),
         project_agent_profile_policy_ref=PROJECT_AGENT_POLICY_REF,
         clock=lambda: NOW,
     )
@@ -441,7 +519,7 @@ def test_project_approval_helpers_reject_non_publishable_and_invalid_authority()
             {"active": False},
             tenant_id=TENANT,
             decided_by=TEAM_LEAD,
-            target_role="TEAM_LEAD",
+            target_approver=TEAM_LEAD,
         )
     with pytest.raises(EosProjectApplicationApprovalError, match="identity"):
         project_application_approvals._require_approver_authorization(
@@ -452,7 +530,7 @@ def test_project_approval_helpers_reject_non_publishable_and_invalid_authority()
             },
             tenant_id=TENANT,
             decided_by=TEAM_LEAD,
-            target_role="TEAM_LEAD",
+            target_approver=TEAM_LEAD,
         )
 
 
@@ -703,14 +781,14 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
         assert project["agent_sync_state"] == "PENDING"
         assert project["project_owner_subject_id"] == PROJECT_OWNER
         assert project["project_manager_subject_id"] == PROJECT_MANAGER
-        company_binding = session.execute(
-            select(EOS_PROJECT_COMPANY_BINDING_TABLE)
-        ).mappings().one()
+        company_binding = (
+            session.execute(select(EOS_PROJECT_COMPANY_BINDING_TABLE)).mappings().one()
+        )
         assert company_binding["project_id"] == project["project_id"]
         assert company_binding["company_id"] == COMPANY_ID
-        assert company_binding["approved_proof_hash"] == project[
-            "approval_evidence_hash"
-        ]
+        assert (
+            company_binding["approved_proof_hash"] == project["approval_evidence_hash"]
+        )
         lifecycle = (
             session.execute(
                 select(EOS_OUTBOX_TABLE).where(
@@ -800,9 +878,7 @@ def test_project_application_review_display_projects_private_attachment_refs() -
                         {"subject_id": PROJECT_OWNER, "member_role": "OWNER"}
                     ],
                     "attachment_manifest": {
-                        "attachment_batch_id": (
-                            "b4000000-0000-4000-8000-000000000071"
-                        ),
+                        "attachment_batch_id": ("b4000000-0000-4000-8000-000000000071"),
                         "attachment_manifest_hash": "sha256:" + "2" * 64,
                         "items": [
                             {
@@ -822,9 +898,7 @@ def test_project_application_review_display_projects_private_attachment_refs() -
         }
     )
 
-    assert display["attachment_batch_id"] == (
-        "b4000000-0000-4000-8000-000000000071"
-    )
+    assert display["attachment_batch_id"] == ("b4000000-0000-4000-8000-000000000071")
     assert display["attachments"] == [
         {
             "attachment_id": "b4000000-0000-4000-8000-000000000072",
@@ -951,8 +1025,10 @@ def test_rejected_application_appends_revision_scoped_approval_case(runtime) -> 
         actor_subject_id=APPLICANT,
     )
     second_request = _request(service, submitted)
-    expected_case_id = project_application_approvals.project_application_approval_case_id(
-        APPLICATION_ID, 2
+    expected_case_id = (
+        project_application_approvals.project_application_approval_case_id(
+            APPLICATION_ID, 2
+        )
     )
     assert second_request["approval_case_id"] == expected_case_id
     assert second_request["application_revision"] == 2
@@ -1006,9 +1082,7 @@ def test_rejected_application_appends_revision_scoped_approval_case(runtime) -> 
 def test_committee_rejection_requires_non_empty_comment(runtime) -> None:
     _sessions, application, _auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
-    delivery = _delivery(
-        item, principal=TEAM_LEAD, decision="REJECT", suffix="4"
-    )
+    delivery = _delivery(item, principal=TEAM_LEAD, decision="REJECT", suffix="4")
     delivery["decision"]["decision_comment"] = None
     with pytest.raises(EosProjectApplicationApprovalError, match="requires"):
         service.ingest_wc_delivery(delivery)
@@ -1146,14 +1220,169 @@ def test_request_and_delivery_fail_closed_on_drift_and_sod(runtime) -> None:
 
     item = requested["wc_publication"]["work_item"]
     auth.roles[APPLICANT] = ["TEAM_LEAD"]
-    with pytest.raises(EosProjectApplicationApprovalError, match="applicant"):
+    with pytest.raises(
+        EosProjectApplicationApprovalError, match="resolved Project approver"
+    ):
         service.ingest_wc_delivery(
             _delivery(item, principal=APPLICANT, decision="APPROVE", suffix="4")
         )
-    with pytest.raises(EosProjectApplicationApprovalError, match="role"):
+    with pytest.raises(
+        EosProjectApplicationApprovalError, match="resolved Project approver"
+    ):
         service.ingest_wc_delivery(
             _delivery(item, principal=CEO, decision="APPROVE", suffix="5")
         )
+
+
+@pytest.mark.parametrize(
+    ("resolver", "expected_status", "message"),
+    (
+        (
+            ApproverResolver(
+                error=EosApproverResolutionError(
+                    "EOS_PROJECT_COMMITTEE_RESOLUTION_UNAVAILABLE",
+                    "organization unavailable",
+                    status_code=503,
+                )
+            ),
+            503,
+            "organization unavailable",
+        ),
+        (
+            ApproverResolver(
+                error=EosApproverResolutionError(
+                    "EOS_PROJECT_COMMITTEE_APPROVER_NOT_FOUND",
+                    "approver missing",
+                    status_code=409,
+                )
+            ),
+            409,
+            "approver missing",
+        ),
+        (
+            ApproverResolver(mutation={"tenant_id": "other-tenant"}),
+            409,
+            "resolution lineage differs",
+        ),
+        (
+            ApproverResolver(mutation={"resolution_hash": "sha256:" + "f" * 64}),
+            409,
+            "resolution integrity differs",
+        ),
+        (
+            ApproverResolver(mutation={"schema_version": "unexpected.v1"}),
+            409,
+            "resolution is malformed",
+        ),
+        (
+            ApproverResolver(
+                mutation={"principal_ref": {"type": "oa.service", "id": TEAM_LEAD}}
+            ),
+            409,
+            "resolution references differ",
+        ),
+    ),
+)
+def test_project_committee_resolution_admission_fails_closed(
+    runtime,
+    resolver,
+    expected_status: int,
+    message: str,
+) -> None:
+    sessions, application, auth, wc, _service = runtime
+    service = EosProjectApplicationApprovalService(
+        session_factory=sessions,
+        authorization_source=auth,
+        wc_client=wc,
+        approver_resolver=resolver,
+        project_agent_profile_policy_ref=PROJECT_AGENT_POLICY_REF,
+        clock=lambda: NOW,
+    )
+
+    with pytest.raises(EosProjectApplicationApprovalError, match=message) as error:
+        _request(service, application)
+
+    assert error.value.status_code == expected_status
+    with sessions() as session:
+        assert (
+            session.scalar(
+                select(func.count()).select_from(EOS_PROJECT_APP_APPROVAL_TABLE)
+            )
+            == 0
+        )
+
+
+def test_pending_project_committee_case_requires_immutable_stage_binding(
+    runtime,
+) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    requested = _request(service, application)
+    with sessions.begin() as session:
+        session.execute(
+            delete(
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE
+            ).where(
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.approval_case_id
+                == requested["approval_case_id"],
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.stage_order
+                == 1,
+            )
+        )
+
+    with pytest.raises(
+        EosProjectApplicationApprovalError,
+        match="active stage binding is unavailable",
+    ):
+        service.get_review_display(
+            tenant_id=TENANT,
+            project_request_code=application["project_request_code"],
+        )
+
+
+def test_project_committee_stage_advance_requires_prebound_next_approver(
+    runtime,
+) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    requested = _request(service, application)
+    item = requested["wc_publication"]["work_item"]
+    with sessions.begin() as session:
+        session.execute(
+            delete(
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE
+            ).where(
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.approval_case_id
+                == requested["approval_case_id"],
+                project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.stage_order
+                == 2,
+            )
+        )
+
+    with pytest.raises(
+        EosProjectApplicationApprovalError,
+        match="next stage binding is unavailable",
+    ):
+        service.ingest_wc_delivery(
+            _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="43")
+        )
+
+
+@pytest.mark.parametrize(
+    "target",
+    (
+        f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{APPLICATION_ID}",
+        (
+            f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{APPLICATION_ID}"
+            ":revision:2:stage:1"
+        ),
+        (
+            f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{APPLICATION_ID}"
+            f":revision:2:case:{APPLICATION_ID}:stage:1"
+        ),
+    ),
+)
+def test_revision_scoped_resume_target_rejects_malformed_lineage(target: str) -> None:
+    with pytest.raises(EosProjectApplicationApprovalError):
+        _parse_approval_resume_target(target)
 
 
 def test_automatic_policy_resolution_fails_closed_when_ambiguous(runtime) -> None:
@@ -1203,16 +1432,15 @@ def test_request_contract_rejects_malformed_boundary_values(
         service.request_approval(**values)
 
 
-@pytest.mark.parametrize("roles", (None, [""]))
-def test_project_committee_rejects_malformed_oa_role_projection(runtime, roles) -> None:
+def test_project_committee_uses_concrete_principal_not_position_role(runtime) -> None:
     _sessions, application, auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
-    auth.roles[TEAM_LEAD] = roles
+    auth.roles[TEAM_LEAD] = ["business_approver"]
 
-    with pytest.raises(EosProjectApplicationApprovalError, match="roles"):
-        service.ingest_wc_delivery(
-            _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="6")
-        )
+    receipt = service.ingest_wc_delivery(
+        _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="6")
+    )
+    assert receipt["active_stage_order"] == 2
 
 
 @pytest.mark.parametrize("payload", (None, [], "not-an-object"))
@@ -1641,7 +1869,9 @@ def test_approval_identity_helpers_reject_ambiguous_or_malformed_values() -> Non
             state="REJECTED",
             decided_at=NOW,
         )
-    with pytest.raises(EosProjectApplicationApprovalError, match="application decision"):
+    with pytest.raises(
+        EosProjectApplicationApprovalError, match="application decision"
+    ):
         project_application_approvals._update_application_terminal(
             stale_session,
             application,
@@ -1665,7 +1895,9 @@ def test_approval_delivery_rejects_missing_state_and_next_stage(runtime) -> None
         )
 
 
-def test_approval_delivery_rejects_absent_next_policy_stage(runtime) -> None:
+def test_approval_delivery_uses_immutable_stage_binding_after_policy_change(
+    runtime,
+) -> None:
     sessions, application, _auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
     with sessions.begin() as session:
@@ -1675,10 +1907,11 @@ def test_approval_delivery_rejects_absent_next_policy_stage(runtime) -> None:
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 2,
             )
         )
-    with pytest.raises(EosProjectApplicationApprovalError, match="next stage"):
-        service.ingest_wc_delivery(
-            _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="44")
-        )
+    receipt = service.ingest_wc_delivery(
+        _delivery(item, principal=TEAM_LEAD, decision="APPROVE", suffix="44")
+    )
+    assert receipt["active_stage_order"] == 2
+    assert receipt["wc_publication"]["work_item"]["target_approver_ref"] == CEO
 
 
 @pytest.mark.parametrize("changed", (False, True))
@@ -1714,7 +1947,9 @@ def test_approval_delivery_handles_race_discovered_replay(
         assert receipt["created"] is False
 
 
-def test_approval_replay_requires_application_and_approval(runtime, monkeypatch) -> None:
+def test_approval_replay_requires_application_and_approval(
+    runtime, monkeypatch
+) -> None:
     sessions, application, _auth, _wc, service = runtime
     item = _request(service, application)["wc_publication"]["work_item"]
     delivery = _delivery(
@@ -1881,6 +2116,13 @@ def test_project_approval_migration_and_operation_contract_are_admitted() -> Non
     assert "2563_eos_project_application_revision_scoped_approval" in (
         revision_case_migration
     )
+    stage_binding_migration = Path(
+        "database/nex-eos/migrations/2564_eos_project_committee_stage_binding.sql"
+    ).read_text(encoding="utf-8")
+    assert "eos_project_app_stage_binding" in stage_binding_migration
+    assert "target_approver_ref" in stage_binding_migration
+    assert "resolution_hash" in stage_binding_migration
+    assert "eos_guard_project_app_stage_binding_immutable" in (stage_binding_migration)
     assert is_project_application_approval_delivery({}) is False
 
 
@@ -1970,6 +2212,7 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
             session_factory=database.session_factory,
             authorization_source=AuthorizationSource(),
             wc_client=WcClient(),
+            approver_resolver=ApproverResolver(),
             project_agent_profile_policy_ref=PROJECT_AGENT_POLICY_REF,
             clock=lambda: NOW,
         )
@@ -2003,9 +2246,7 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
             )
             assert (
                 session.scalar(
-                    select(func.count()).select_from(
-                        EOS_PROJECT_COMPANY_BINDING_TABLE
-                    )
+                    select(func.count()).select_from(EOS_PROJECT_COMPANY_BINDING_TABLE)
                 )
                 == 1
             )
@@ -2047,9 +2288,7 @@ def test_actual_postgres_revision_scoped_project_approval_and_zero_residue() -> 
         migrated = run_service_migrations(
             "nex-eos", database_url=scoped_url, profile="test"
         )
-        assert migrated.applied[-1] == (
-            "2563_eos_project_application_revision_scoped_approval"
-        )
+        assert migrated.applied[-1] == load_migrations("nex-eos")[-1].version
         database = build_eos_database_runtime(
             environ={"NEX_EOS_TEST_DATABASE_URL": scoped_url},
             database_env="NEX_EOS_TEST_DATABASE_URL",
@@ -2113,6 +2352,7 @@ def test_actual_postgres_revision_scoped_project_approval_and_zero_residue() -> 
             session_factory=database.session_factory,
             authorization_source=AuthorizationSource(),
             wc_client=WcClient(),
+            approver_resolver=ApproverResolver(),
             project_agent_profile_policy_ref=PROJECT_AGENT_POLICY_REF,
             clock=lambda: NOW,
         )
@@ -2187,9 +2427,7 @@ def test_actual_postgres_revision_scoped_project_approval_and_zero_residue() -> 
                         EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id
                         == APPLICATION_ID,
                     )
-                    .order_by(
-                        EOS_PROJECT_APP_APPROVAL_TABLE.c.application_revision
-                    )
+                    .order_by(EOS_PROJECT_APP_APPROVAL_TABLE.c.application_revision)
                 ).mappings()
             )
             assert [(row["application_revision"], row["state"]) for row in cases] == [
@@ -2205,6 +2443,25 @@ def test_actual_postgres_revision_scoped_project_approval_and_zero_residue() -> 
                 )
                 == 2
             )
+            bindings = list(
+                session.execute(
+                    select(
+                        project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE
+                    )
+                    .where(
+                        project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.tenant_id
+                        == TENANT,
+                        project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.application_id
+                        == APPLICATION_ID,
+                    )
+                    .order_by(
+                        project_application_approvals.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.application_revision
+                    )
+                ).mappings()
+            )
+            assert [row["application_revision"] for row in bindings] == [1, 2]
+            assert {row["target_approver_ref"] for row in bindings} == {TEAM_LEAD}
+            assert all(row["resolution_hash"] for row in bindings)
         database.engine.dispose()
     finally:
         with (
@@ -2232,8 +2489,12 @@ def test_actual_postgres_revision_case_migration_backfills_existing_lineage(
     old_database_root = tmp_path / "database"
     old_migrations = old_database_root / "nex-eos" / "migrations"
     old_migrations.mkdir(parents=True)
+    excluded_migrations = {
+        "2563_eos_project_application_revision_scoped_approval.sql",
+        "2564_eos_project_committee_stage_binding.sql",
+    }
     for source in Path("database/nex-eos/migrations").glob("*.sql"):
-        if source.name != "2563_eos_project_application_revision_scoped_approval.sql":
+        if source.name not in excluded_migrations:
             shutil.copy2(source, old_migrations / source.name)
     with (
         psycopg.connect(psycopg_url, autocommit=True) as connection,
@@ -2405,6 +2666,7 @@ def test_actual_postgres_revision_case_migration_backfills_existing_lineage(
         )
         assert upgraded.applied == (
             "2563_eos_project_application_revision_scoped_approval",
+            "2564_eos_project_committee_stage_binding",
         )
         with database.engine.connect() as connection:
             approval = connection.execute(

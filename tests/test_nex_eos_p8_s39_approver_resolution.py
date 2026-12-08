@@ -11,14 +11,16 @@ from nex_eos import (
     EosApproverResolutionError,
     EosApproverResolutionService,
     EosOrganizationError,
+    OrganizationMembershipInput,
     OrgUnitInput,
     PositionAssignmentInput,
     PositionInput,
     SqlAlchemyEosOrganizationRepository,
 )
 from nex_eos.app import create_eos_app
+from nex_eos.organization import EOS_ORG_UNIT_TABLE, _wire
 from nex_runtime import issue_mock_service_token
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -29,6 +31,9 @@ ORG_ID = "10000000-0000-4000-8000-000000000001"
 PROJECT_ID = "40000000-0000-4000-8000-000000000001"
 POSITION_ID = "20000000-0000-4000-8000-000000000001"
 ASSIGNMENT_ID = "30000000-0000-4000-8000-000000000001"
+CHILD_ORG_ID = "10000000-0000-4000-8000-000000000002"
+EMPTY_ORG_ID = "10000000-0000-4000-8000-000000000003"
+MEMBERSHIP_ID = "50000000-0000-4000-8000-000000000001"
 
 
 def _repository() -> SqlAlchemyEosOrganizationRepository:
@@ -82,6 +87,12 @@ class StubRepository:
             raise self.error
         return self.result
 
+    def resolve_active_approver_assignment_in_ancestry(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        return self.result
+
 
 @pytest.mark.parametrize(
     ("risk_level", "position_type"),
@@ -99,9 +110,7 @@ def test_default_policy_resolves_risk_to_effective_position(
     repository = StubRepository(_assignment(position_type))
     service = EosApproverResolutionService(repository, clock=lambda: NOW)
 
-    result = service.resolve(
-        _request(risk_level=risk_level), tenant_id="tenant-a"
-    )
+    result = service.resolve(_request(risk_level=risk_level), tenant_id="tenant-a")
 
     assert repository.calls == [
         {
@@ -124,9 +133,9 @@ def test_default_policy_resolves_risk_to_effective_position(
 
 def test_resolution_hash_is_stable_across_resolution_times() -> None:
     repository = StubRepository(_assignment("GROUP_LEAD"))
-    first = EosApproverResolutionService(
-        repository, clock=lambda: NOW
-    ).resolve(_request(), tenant_id="tenant-a")
+    first = EosApproverResolutionService(repository, clock=lambda: NOW).resolve(
+        _request(), tenant_id="tenant-a"
+    )
     second = EosApproverResolutionService(
         repository, clock=lambda: NOW + timedelta(minutes=5)
     ).resolve(_request(), tenant_id="tenant-a")
@@ -203,11 +212,299 @@ def test_sql_repository_resolves_only_effective_tenant_scoped_assignment() -> No
     )
 
 
+def test_project_committee_resolution_follows_primary_organization_ancestry() -> None:
+    repository = _repository()
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            org_unit_code="GROUP-A",
+            name="Group A",
+            org_unit_type="GROUP",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=CHILD_ORG_ID,
+            org_unit_code="TEAM-A",
+            name="Team A",
+            org_unit_type="TEAM",
+            effective_from=NOW - timedelta(days=1),
+            parent_org_unit_id=ORG_ID,
+        )
+    )
+    repository.assign_membership(
+        OrganizationMembershipInput(
+            tenant_id="tenant-a",
+            org_membership_id=MEMBERSHIP_ID,
+            org_unit_id=CHILD_ORG_ID,
+            principal_ref={"type": "oa.user", "id": "project-manager"},
+            effective_from=NOW - timedelta(hours=1),
+        )
+    )
+    repository.create_position(
+        PositionInput(
+            tenant_id="tenant-a",
+            position_id=POSITION_ID,
+            position_type="GROUP_LEAD",
+            org_unit_id=ORG_ID,
+        )
+    )
+    repository.assign_position(
+        PositionAssignmentInput(
+            tenant_id="tenant-a",
+            position_assignment_id=ASSIGNMENT_ID,
+            position_id=POSITION_ID,
+            principal_ref={"type": "oa.user", "id": "group-lead"},
+            effective_from=NOW - timedelta(hours=1),
+        )
+    )
+
+    result = EosApproverResolutionService(
+        repository, clock=lambda: NOW
+    ).resolve_project_committee_stage(
+        tenant_id="tenant-a",
+        scope_subject_id="project-manager",
+        requester_subject_id="requester",
+        position_type="GROUP_LEAD",
+        stage_order=2,
+        stage_count=3,
+    )
+
+    assert result["principal_ref"] == {"type": "oa.user", "id": "group-lead"}
+    assert result["org_unit_ref"]["id"] == ORG_ID
+    assert result["scope_membership_ref"]["id"] == MEMBERSHIP_ID
+    assert result["ancestry_depth"] == 1
+    assert result["resolution_ref"].endswith(
+        result["resolution_hash"].removeprefix("sha256:")
+    )
+
+
+def test_project_committee_resolution_fails_closed_on_missing_and_self_assignment() -> (
+    None
+):
+    missing = StubRepository()
+    with pytest.raises(EosApproverResolutionError) as missing_error:
+        EosApproverResolutionService(
+            missing, clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=1,
+            stage_count=1,
+        )
+    assert missing_error.value.error_code == "EOS_PROJECT_COMMITTEE_APPROVER_NOT_FOUND"
+
+    assignment = {
+        **_assignment("TEAM_LEAD", "requester"),
+        "scope_membership_id": MEMBERSHIP_ID,
+        "scope_membership_version": 1,
+        "ancestry_depth": 0,
+    }
+    with pytest.raises(EosApproverResolutionError) as self_error:
+        EosApproverResolutionService(
+            StubRepository(assignment), clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=1,
+            stage_count=1,
+        )
+    assert self_error.value.error_code == "EOS_PROJECT_COMMITTEE_SELF_ASSIGNMENT"
+
+
+@pytest.mark.parametrize(
+    ("stage_order", "stage_count"),
+    ((2, 1), (1, 6)),
+)
+def test_project_committee_resolution_rejects_invalid_stage_bounds(
+    stage_order: int,
+    stage_count: int,
+) -> None:
+    with pytest.raises(EosApproverResolutionError) as error:
+        EosApproverResolutionService(
+            StubRepository(_assignment("TEAM_LEAD")), clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=stage_order,
+            stage_count=stage_count,
+        )
+    assert error.value.error_code == "EOS_APPROVER_RESOLUTION_INVALID"
+
+
+def test_project_committee_resolution_redacts_unavailable_repository() -> None:
+    unavailable = EosOrganizationError(
+        "EOS_ORGANIZATION_QUERY_FAILED",
+        "private detail",
+        status_code=503,
+    )
+    with pytest.raises(EosApproverResolutionError) as error:
+        EosApproverResolutionService(
+            StubRepository(error=unavailable), clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=1,
+            stage_count=1,
+        )
+    assert error.value.error_code == "EOS_PROJECT_COMMITTEE_RESOLUTION_UNAVAILABLE"
+    assert "private detail" not in error.value.detail
+
+    expected = EosApproverResolutionError("EXPECTED", "expected", status_code=409)
+    with pytest.raises(EosApproverResolutionError) as propagated:
+        EosApproverResolutionService(
+            StubRepository(error=expected), clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=1,
+            stage_count=1,
+        )
+    assert propagated.value is expected
+
+    with pytest.raises(ValueError, match="unexpected"):
+        EosApproverResolutionService(
+            StubRepository(error=ValueError("unexpected")), clock=lambda: NOW
+        ).resolve_project_committee_stage(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            requester_subject_id="requester",
+            position_type="TEAM_LEAD",
+            stage_order=1,
+            stage_count=1,
+        )
+
+
+def test_project_committee_repository_fails_closed_without_scope_or_approver() -> None:
+    repository = _repository()
+    assert (
+        repository.resolve_active_approver_assignment_in_ancestry(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+        is None
+    )
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            org_unit_code="TEAM-A",
+            name="Team A",
+            org_unit_type="TEAM",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.assign_membership(
+        OrganizationMembershipInput(
+            tenant_id="tenant-a",
+            org_membership_id=MEMBERSHIP_ID,
+            org_unit_id=ORG_ID,
+            principal_ref={"type": "oa.user", "id": "project-manager"},
+            effective_from=NOW - timedelta(hours=1),
+        )
+    )
+    assert (
+        repository.resolve_active_approver_assignment_in_ancestry(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+        is None
+    )
+
+
+def test_project_committee_repository_rejects_cyclic_and_inactive_ancestry() -> None:
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    EOS_METADATA.create_all(engine)
+    sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    repository = SqlAlchemyEosOrganizationRepository(sessions)
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            org_unit_code="GROUP-A",
+            name="Group A",
+            org_unit_type="GROUP",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=CHILD_ORG_ID,
+            org_unit_code="TEAM-A",
+            name="Team A",
+            org_unit_type="TEAM",
+            parent_org_unit_id=ORG_ID,
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.assign_membership(
+        OrganizationMembershipInput(
+            tenant_id="tenant-a",
+            org_membership_id=MEMBERSHIP_ID,
+            org_unit_id=CHILD_ORG_ID,
+            principal_ref={"type": "oa.user", "id": "project-manager"},
+            effective_from=NOW - timedelta(hours=1),
+        )
+    )
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == ORG_ID)
+            .values(parent_org_unit_id=CHILD_ORG_ID)
+        )
+    with pytest.raises(EosOrganizationError) as cycle:
+        repository.resolve_active_approver_assignment_in_ancestry(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            position_type="CEO",
+            effective_at=NOW,
+        )
+    assert cycle.value.error_code == "EOS_ORGANIZATION_ANCESTRY_INVALID"
+
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_ORG_UNIT_TABLE)
+            .where(EOS_ORG_UNIT_TABLE.c.org_unit_id == CHILD_ORG_ID)
+            .values(status="INACTIVE")
+        )
+    assert (
+        repository.resolve_active_approver_assignment_in_ancestry(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+        is None
+    )
+
+
 def test_resolution_denies_missing_assignment_and_self_approval() -> None:
     with pytest.raises(EosApproverResolutionError) as missing:
-        EosApproverResolutionService(
-            StubRepository(), clock=lambda: NOW
-        ).resolve(_request(), tenant_id="tenant-a")
+        EosApproverResolutionService(StubRepository(), clock=lambda: NOW).resolve(
+            _request(), tenant_id="tenant-a"
+        )
     assert (missing.value.error_code, missing.value.status_code) == (
         "EOS_APPROVER_NOT_FOUND",
         404,
@@ -311,6 +608,115 @@ def test_repository_query_failure_is_redacted() -> None:
     assert error.value.error_code == "EOS_ORGANIZATION_QUERY_FAILED"
     assert "private database detail" not in error.value.detail
 
+    with pytest.raises(EosOrganizationError) as snapshot_error:
+        repository.organization_snapshot(tenant_id="tenant-a")
+    assert snapshot_error.value.error_code == "EOS_ORGANIZATION_QUERY_FAILED"
+
+    with pytest.raises(EosOrganizationError) as ancestry_error:
+        repository.resolve_active_approver_assignment_in_ancestry(
+            tenant_id="tenant-a",
+            scope_subject_id="project-manager",
+            position_type="TEAM_LEAD",
+            effective_at=NOW,
+        )
+    assert ancestry_error.value.error_code == "EOS_ORGANIZATION_QUERY_FAILED"
+
+
+def test_organization_revision_and_transition_boundaries() -> None:
+    repository = _repository()
+    with pytest.raises(EosOrganizationError) as missing:
+        repository.revise_org_unit(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            expected_version=1,
+            name="Missing",
+        )
+    assert missing.value.error_code == "EOS_ORG_UNIT_NOT_FOUND"
+
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            org_unit_code="GROUP-A",
+            name="Group A",
+            org_unit_type="GROUP",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=CHILD_ORG_ID,
+            org_unit_code="TEAM-A",
+            name="Team A",
+            org_unit_type="TEAM",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    repository.create_org_unit(
+        OrgUnitInput(
+            tenant_id="tenant-a",
+            org_unit_id=EMPTY_ORG_ID,
+            org_unit_code="TEAM-B",
+            name="Team B",
+            org_unit_type="TEAM",
+            effective_from=NOW - timedelta(days=1),
+        )
+    )
+    with pytest.raises(EosOrganizationError) as stale:
+        repository.revise_org_unit(
+            tenant_id="tenant-a",
+            org_unit_id=ORG_ID,
+            expected_version=2,
+            name="Stale",
+        )
+    assert stale.value.error_code == "EOS_ORGANIZATION_VERSION_CONFLICT"
+
+    revised = repository.revise_org_unit(
+        tenant_id="tenant-a",
+        org_unit_id=CHILD_ORG_ID,
+        expected_version=1,
+        parent_org_unit_id=ORG_ID,
+    )
+    assert revised["parent_org_unit_id"] == ORG_ID
+    with pytest.raises(EosOrganizationError, match="must not reference itself"):
+        repository.revise_org_unit(
+            tenant_id="tenant-a",
+            org_unit_id=CHILD_ORG_ID,
+            expected_version=2,
+            parent_org_unit_id=CHILD_ORG_ID,
+        )
+    active = repository.revise_org_unit(
+        tenant_id="tenant-a",
+        org_unit_id=ORG_ID,
+        expected_version=1,
+        status="ACTIVE",
+    )
+    assert active["status"] == "ACTIVE"
+    inactive = repository.revise_org_unit(
+        tenant_id="tenant-a",
+        org_unit_id=EMPTY_ORG_ID,
+        expected_version=1,
+        status="INACTIVE",
+    )
+    assert inactive["status"] == "INACTIVE"
+
+    with pytest.raises(EosOrganizationError) as missing_membership:
+        repository.transition_membership(
+            tenant_id="tenant-a",
+            org_membership_id=MEMBERSHIP_ID,
+            expected_version=1,
+            status="INACTIVE",
+        )
+    assert missing_membership.value.error_code == "EOS_ORG_MEMBERSHIP_NOT_FOUND"
+
+
+def test_organization_projection_recursively_wires_plain_dicts() -> None:
+    assert _wire({"at": NOW, "nested": {"value": "ok"}}) == {
+        "at": "2026-10-22T01:00:00Z",
+        "nested": {"value": "ok"},
+    }
+
 
 def _app():
     return create_eos_app(
@@ -325,9 +731,7 @@ def _app():
 
 
 def _headers():
-    token = issue_mock_service_token(
-        service_id="nex-ae-api", audience="nex-eos"
-    )
+    token = issue_mock_service_token(service_id="nex-ae-api", audience="nex-eos")
     return {
         "Authorization": f"Bearer {token.access_token}",
         "X-NeX-Tenant-Id": "tenant-a",
@@ -341,11 +745,14 @@ def test_protected_approver_resolution_api() -> None:
     )
     client = TestClient(app)
 
-    assert client.post(
-        "/internal/v1/organization/approver-resolutions",
-        json=_request(),
-        headers={"X-NeX-Tenant-Id": "tenant-a"},
-    ).status_code == 401
+    assert (
+        client.post(
+            "/internal/v1/organization/approver-resolutions",
+            json=_request(),
+            headers={"X-NeX-Tenant-Id": "tenant-a"},
+        ).status_code
+        == 401
+    )
     response = client.post(
         "/internal/v1/organization/approver-resolutions",
         json=_request(),
@@ -393,20 +800,16 @@ def test_contract_examples_validate_and_negative_is_rejected() -> None:
 
     for schema_name, example_name in pairs:
         schema = json.loads(
-            (
-                ROOT
-                / "contracts/schemas/service/nex_eos"
-                / schema_name
-            ).read_text(encoding="utf-8")
+            (ROOT / "contracts/schemas/service/nex_eos" / schema_name).read_text(
+                encoding="utf-8"
+            )
         )
         example = json.loads(
             (ROOT / "contracts/examples/service" / example_name).read_text(
                 encoding="utf-8"
             )
         )
-        Draft202012Validator(
-            schema, format_checker=FormatChecker()
-        ).validate(example)
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(example)
 
     request_schema = json.loads(
         (

@@ -561,12 +561,14 @@ def build_eos_dependencies(
                 base_url=environ.get("NEX_WC_BASE_URL", DEFAULT_WC_BASE_URL),
                 service_token=wc_token,
             ),
+            approver_resolver=approver_resolution_service,
             project_agent_profile_policy_ref=environ[
                 "NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF"
             ],
         )
         if database_runtime is not None
         and authorization_source is not None
+        and approver_resolution_service is not None
         and wc_token
         and environ.get("NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF", "").strip()
         else None

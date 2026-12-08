@@ -21,6 +21,17 @@ function required(name) {
   return value;
 }
 
+function decisionGateTimeoutMs() {
+  const seconds = Number.parseInt(
+    String(process.env.NEX_MYBEE_W80_CA00Q2_DECISION_GATE_TIMEOUT_SECONDS ?? "180"),
+    10
+  );
+  if (!Number.isInteger(seconds) || seconds < 5 || seconds > 600) {
+    throw new Error("InvalidDecisionGateTimeout");
+  }
+  return seconds * 1000;
+}
+
 async function protectedText(name) {
   return (await readFile(required(name), "utf8")).replace(/[\r\n]+$/u, "");
 }
@@ -256,7 +267,7 @@ async function decide(browser, actor, password, projectName, action, reason, scr
   const { context, page } = await authenticatedPage(browser, actor.employee_id, password);
   try {
     await openApprovalInbox(page);
-    const deadline = Date.now() + 180_000;
+    const deadline = Date.now() + decisionGateTimeoutMs();
     let item = page.getByRole("button").filter({ hasText: projectName }).first();
     while (Date.now() < deadline && await item.count() === 0) {
       await page.getByRole("button", { name: "새로고침", exact: true }).click();
