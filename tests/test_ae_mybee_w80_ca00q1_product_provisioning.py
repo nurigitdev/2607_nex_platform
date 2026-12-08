@@ -292,6 +292,8 @@ def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() 
     assert "NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE" in source
     assert "business-foundations" in source
     assert "employee-directory" in source
+    assert 'foundation.body?.state !== "FOUNDATION_READY"' in source
+    assert "foundation.body?.result?.state" not in source
     for forbidden in (
         "누리보이스",
         "조송만",

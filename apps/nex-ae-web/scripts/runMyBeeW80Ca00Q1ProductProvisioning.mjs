@@ -213,7 +213,7 @@ async function provisionPhase(browser, value, password) {
         })
       }
     );
-    if (![200, 201].includes(foundation.status) || foundation.body?.result?.state !== "FOUNDATION_READY") {
+    if (![200, 201].includes(foundation.status) || foundation.body?.state !== "FOUNDATION_READY") {
       throw new Error(`TenantFoundationStatus${foundation.status}`);
     }
 
@@ -362,7 +362,7 @@ async function provisionPhase(browser, value, password) {
     return {
       status: "PASS",
       foundation_id: foundationId,
-      foundation_state: foundation.body.result.state,
+      foundation_state: foundation.body.state,
       organization_count: orgIds.size,
       user_count: users.length,
       employee_profile_count: directory.body?.items?.length ?? 0,
