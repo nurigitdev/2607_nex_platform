@@ -371,16 +371,17 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                 str(actor["alias"]) for actor in admitted.profile["actors"]
             ),
         )
-        checks = {
-            "all_users_reauthenticated": recovered["authenticated_actor_count"]
-            == len(admitted.profile["actors"]),
-            "database_stable": database["counts"] == state["database"]["counts"],
-            "database_checks_pass": all(database["checks"].values()),
-            "checkpoint_exact_replay": replay.get("replay") is True,
-        }
+        checks = _post_restart_checks(
+            initial=state["database"],
+            recovered=database,
+            authenticated_actor_count=int(recovered["authenticated_actor_count"]),
+            expected_actor_count=len(admitted.profile["actors"]),
+            checkpoint_replay=replay.get("replay"),
+        )
         if not all(checks.values()):
             raise ProductProvisioningJourneyError(
-                "CA00Q.1 post-restart invariants failed"
+                "CA00Q.1 post-restart invariants failed: "
+                + ",".join(key for key, passed in checks.items() if not passed)
             )
         return {
             "status": "PASS",
@@ -699,6 +700,33 @@ def _database_evidence(
         "evidence_hash": _json_hash({"tenant_id": tenant_id, "counts": counts}),
         "secret_included": False,
         "contact_values_included": False,
+    }
+
+
+def _post_restart_checks(
+    *,
+    initial: Mapping[str, Any],
+    recovered: Mapping[str, Any],
+    authenticated_actor_count: int,
+    expected_actor_count: int,
+    checkpoint_replay: object,
+) -> dict[str, bool]:
+    initial_counts = dict(initial["counts"])
+    recovered_counts = dict(recovered["counts"])
+    initial_oa = dict(initial_counts["oa"])
+    recovered_oa = dict(recovered_counts["oa"])
+    initial_login_events = int(initial_oa.pop("login_events"))
+    recovered_login_events = int(recovered_oa.pop("login_events"))
+    return {
+        "all_users_reauthenticated": authenticated_actor_count
+        == expected_actor_count,
+        "identity_state_stable": recovered_oa == initial_oa,
+        "business_state_stable": recovered_counts["eos"]
+        == initial_counts["eos"],
+        "login_audit_advanced": recovered_login_events
+        >= initial_login_events + expected_actor_count,
+        "database_checks_pass": all(recovered["checks"].values()),
+        "checkpoint_exact_replay": checkpoint_replay is True,
     }
 
 

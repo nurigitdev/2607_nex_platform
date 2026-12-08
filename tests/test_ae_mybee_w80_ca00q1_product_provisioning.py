@@ -283,6 +283,50 @@ def test_database_evidence_requires_complete_authoritative_state(
     assert result["contact_values_included"] is False
 
 
+def test_post_restart_checks_separate_stable_state_from_growing_login_audit() -> None:
+    initial = {
+        "counts": {
+            "oa": {
+                "subjects": 2,
+                "memberships": 2,
+                "credentials": 2,
+                "login_events": 3,
+            },
+            "eos": {"foundations": 1, "org_units": 2},
+        }
+    }
+    recovered = {
+        "counts": {
+            "oa": {
+                "subjects": 2,
+                "memberships": 2,
+                "credentials": 2,
+                "login_events": 5,
+            },
+            "eos": {"foundations": 1, "org_units": 2},
+        },
+        "checks": {"identity": True, "organization": True},
+    }
+
+    checks = runner._post_restart_checks(
+        initial=initial,
+        recovered=recovered,
+        authenticated_actor_count=2,
+        expected_actor_count=2,
+        checkpoint_replay=True,
+    )
+
+    assert all(checks.values())
+    recovered["counts"]["oa"]["credentials"] = 3
+    assert runner._post_restart_checks(
+        initial=initial,
+        recovered=recovered,
+        authenticated_actor_count=2,
+        expected_actor_count=2,
+        checkpoint_replay=True,
+    )["identity_state_stable"] is False
+
+
 def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() -> None:
     source = (
         ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs"
