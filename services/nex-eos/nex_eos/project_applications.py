@@ -588,12 +588,18 @@ class SqlAlchemyEosProjectApplicationRepository:
                     for_update=True,
                 )
                 self._require_applicant(current, actor)
-                if current["state"] != "DRAFT":
-                    raise _conflict("Only a DRAFT Project application can be revised")
+                if current["state"] not in {"DRAFT", "REJECTED"}:
+                    raise _conflict(
+                        "Only a DRAFT or REJECTED Project application can be revised"
+                    )
                 if int(current["version"]) != expected:
                     raise _version_conflict()
                 current_projection = self._projection(session, current)
                 if current_projection["request_hash"] == request_hash:
+                    if current["state"] == "REJECTED":
+                        raise _conflict(
+                            "A rejected Project application requires changed revision semantics"
+                        )
                     return current_projection
                 _require_project_application_attachment_binding(
                     payload,
@@ -606,9 +612,14 @@ class SqlAlchemyEosProjectApplicationRepository:
                     "purpose_type": payload["purpose_type"],
                     "project_owner_subject_id": payload["project_owner_subject_id"],
                     "project_manager_subject_id": payload["project_manager_subject_id"],
+                    "state": "DRAFT",
                     "current_revision": revision,
+                    "approved_project_id": None,
+                    "approved_project_code": None,
                     "version": expected + 1,
                     "updated_at": now,
+                    "submitted_at": None,
+                    "decided_at": None,
                 }
                 result = session.execute(
                     update(EOS_PROJECT_APPLICATION_TABLE)

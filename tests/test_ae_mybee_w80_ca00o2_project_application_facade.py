@@ -22,6 +22,7 @@ PROJECT_CODE = "VO00D260001"
 NVT_ID = "47e623c0-2bb4-4c63-ac4f-2026eef209da"
 COMPANY_ID = "3c746864-fc1a-4df1-adab-eb7f9087b725"
 POLICY_ID = "71f0f978-11b0-4134-9a95-76b41a30ed5c"
+APPROVAL_CASE_ID = "73d19ba6-17c0-4f44-a0de-8d22e3547dc2"
 
 
 def _approval_receipt() -> dict[str, Any]:
@@ -29,7 +30,9 @@ def _approval_receipt() -> dict[str, Any]:
         "schema_version": "eos_project_application_approval_receipt.v1",
         "created": True,
         "approval_domain": "BUSINESS_FORMAL",
+        "approval_case_id": APPROVAL_CASE_ID,
         "project_request_code": REQUEST_CODE,
+        "application_revision": 1,
         "application_state": "SUBMITTED",
         "approval_state": "PENDING",
         "active_stage_order": 1,
@@ -574,7 +577,9 @@ def test_facade_get_revise_submit_and_request_approval() -> None:
         "schema_version": "eos_project_application_approval_receipt.v1",
         "created": True,
         "approval_domain": "BUSINESS_FORMAL",
+        "approval_case_id": APPROVAL_CASE_ID,
         "project_request_code": REQUEST_CODE,
+        "application_revision": 1,
         "application_state": "SUBMITTED",
         "approval_state": "PENDING",
         "active_stage_order": 1,

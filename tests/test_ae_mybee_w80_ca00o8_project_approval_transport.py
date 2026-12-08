@@ -8,9 +8,9 @@ from nex_ae_api.approval_decision_event_api import (
     HttpEosBusinessApprovalDecisionClient,
 )
 
-
 OUTBOX_ID = "6875d742-0858-4f47-a04e-7c58dc7a15f1"
 EVENT_ID = "d04a36a1-c0b1-44f4-bd22-530ee47651a5"
+APPROVAL_CASE_ID = "bd2a00f9-a9b4-4cf5-bec7-4bd682bdf06e"
 
 
 class _Response:
@@ -61,7 +61,9 @@ def _receipt(**overrides: object) -> dict[str, object]:
         "schema_version": "eos_project_application_approval_receipt.v1",
         "created": True,
         "approval_domain": "BUSINESS_FORMAL",
+        "approval_case_id": APPROVAL_CASE_ID,
         "project_request_code": "VO00R260001",
+        "application_revision": 1,
         "application_state": "APPROVED",
         "approval_state": "APPROVED",
         "active_stage_order": None,

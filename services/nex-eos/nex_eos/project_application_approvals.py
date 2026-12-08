@@ -71,7 +71,9 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
     "eos_project_app_approval",
     EOS_METADATA,
     Column("tenant_id", String(128), primary_key=True),
-    Column("application_id", Uuid(as_uuid=False), primary_key=True),
+    Column("approval_case_id", Uuid(as_uuid=False), primary_key=True),
+    Column("application_id", Uuid(as_uuid=False), nullable=False),
+    Column("application_revision", Integer, nullable=False),
     Column("approval_policy_id", Uuid(as_uuid=False), nullable=False),
     Column("policy_version", Integer, nullable=False),
     Column("policy_hash", String(71), nullable=False),
@@ -98,6 +100,19 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
         ("eos_approval_policy.tenant_id", "eos_approval_policy.approval_policy_id"),
         name="fk_eos_project_app_approval_policy",
     ),
+    UniqueConstraint(
+        "tenant_id",
+        "application_id",
+        "application_revision",
+        name="ux_eos_project_app_approval_revision",
+    ),
+    UniqueConstraint(
+        "tenant_id",
+        "approval_case_id",
+        "application_id",
+        "application_revision",
+        name="ux_eos_project_app_approval_case_lineage",
+    ),
     CheckConstraint(
         "state IN ('PENDING', 'APPROVED', 'REJECTED')",
         name="ck_eos_project_app_approval_state",
@@ -107,13 +122,19 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
         name="ck_eos_project_app_approval_stage_count",
     ),
     CheckConstraint("version > 0", name="ck_eos_project_app_approval_version"),
+    CheckConstraint(
+        "application_revision > 0",
+        name="ck_eos_project_app_approval_revision",
+    ),
 )
 
 EOS_PROJECT_APP_DECISION_TABLE = Table(
     "eos_project_app_decision",
     EOS_METADATA,
     Column("tenant_id", String(128), primary_key=True),
-    Column("application_id", Uuid(as_uuid=False), primary_key=True),
+    Column("approval_case_id", Uuid(as_uuid=False), primary_key=True),
+    Column("application_id", Uuid(as_uuid=False), nullable=False),
+    Column("application_revision", Integer, nullable=False),
     Column("stage_order", Integer, primary_key=True),
     Column("wc_work_item_id", Uuid(as_uuid=False), nullable=False),
     Column("wc_decision_id", Uuid(as_uuid=False), nullable=False),
@@ -132,10 +153,17 @@ EOS_PROJECT_APP_DECISION_TABLE = Table(
     Column("decision_hash", String(71), nullable=False),
     Column("recorded_at", DateTime(timezone=True), nullable=False),
     ForeignKeyConstraint(
-        ("tenant_id", "application_id"),
+        (
+            "tenant_id",
+            "approval_case_id",
+            "application_id",
+            "application_revision",
+        ),
         (
             "eos_project_app_approval.tenant_id",
+            "eos_project_app_approval.approval_case_id",
             "eos_project_app_approval.application_id",
+            "eos_project_app_approval.application_revision",
         ),
         name="fk_eos_project_app_decision_approval",
     ),
@@ -160,6 +188,10 @@ EOS_PROJECT_APP_DECISION_TABLE = Table(
         name="ck_eos_project_app_decision_stage",
     ),
     CheckConstraint("decision_version = 1", name="ck_eos_project_app_decision_version"),
+    CheckConstraint(
+        "application_revision > 0",
+        name="ck_eos_project_app_decision_revision",
+    ),
 )
 
 
@@ -177,6 +209,16 @@ class EosProjectApplicationApprovalError(RuntimeError):
         self.status_code = status_code
         self.retryable = retryable
         super().__init__(detail)
+
+
+def project_application_approval_case_id(
+    application_id: str, application_revision: int
+) -> str:
+    identity = _uuid("application_id", application_id)
+    revision = _positive_int("application_revision", application_revision)
+    if revision == 1:
+        return identity
+    return str(uuid5(uuid.UUID(identity), f"approval-case:{revision}"))
 
 
 class EosProjectApplicationApprovalService:
@@ -247,6 +289,7 @@ class EosProjectApplicationApprovalService:
                     session,
                     tenant_id=tenant,
                     application_id=str(application["application_id"]),
+                    application_revision=int(application["current_revision"]),
                     for_update=True,
                 )
                 if existing is not None:
@@ -297,7 +340,14 @@ class EosProjectApplicationApprovalService:
                     )
                     record = {
                         "tenant_id": tenant,
+                        "approval_case_id": project_application_approval_case_id(
+                            str(application["application_id"]),
+                            int(application["current_revision"]),
+                        ),
                         "application_id": str(application["application_id"]),
+                        "application_revision": int(
+                            application["current_revision"]
+                        ),
                         "approval_policy_id": policy_id,
                         "policy_version": policy["version"],
                         "policy_hash": policy["policy_hash"],
@@ -349,6 +399,7 @@ class EosProjectApplicationApprovalService:
                     session,
                     tenant_id=tenant,
                     application_id=str(application["application_id"]),
+                    application_revision=int(application["current_revision"]),
                 )
                 if approval is None:
                     raise _not_found("Project application approval was not found")
@@ -404,10 +455,6 @@ class EosProjectApplicationApprovalService:
                         raise _denied(
                             "Project rejection receipt is outside requester scope"
                         )
-                    if application["state"] != "REJECTED":
-                        raise _conflict(
-                            "Project application does not have a terminal rejection"
-                        )
                     decision = (
                         session.execute(
                             select(EOS_PROJECT_APP_DECISION_TABLE).where(
@@ -416,13 +463,30 @@ class EosProjectApplicationApprovalService:
                                 == application["application_id"],
                                 EOS_PROJECT_APP_DECISION_TABLE.c.decision == "REJECT",
                             )
+                            .order_by(
+                                EOS_PROJECT_APP_DECISION_TABLE.c.application_revision.desc(),
+                                EOS_PROJECT_APP_DECISION_TABLE.c.stage_order.desc(),
+                            )
                         )
                         .mappings()
-                        .one_or_none()
+                        .first()
                     )
                     if decision is None:
+                        if application["state"] == "REJECTED":
+                            raise _unavailable(
+                                "Project application rejection receipt is unavailable"
+                            )
+                        raise _conflict(
+                            "Project application does not have a terminal rejection"
+                        )
+                    approval = _load_approval(
+                        session,
+                        tenant_id=tenant,
+                        approval_case_id=str(decision["approval_case_id"]),
+                    )
+                    if approval is None or approval["state"] != "REJECTED":
                         raise _unavailable(
-                            "Project application rejection receipt is unavailable"
+                            "Project application rejection case is unavailable"
                         )
                     reason = _optional_text(
                         "decision_comment", decision["decision_comment"], 2000
@@ -431,7 +495,14 @@ class EosProjectApplicationApprovalService:
                         raise _unavailable(
                             "Project application rejection reason is unavailable"
                         )
-                    if application["decided_at"] != decision["decided_at"]:
+                    if approval["decided_at"] != decision["decided_at"]:
+                        raise _unavailable(
+                            "Project application rejection timestamp is inconsistent"
+                        )
+                    if (
+                        application["state"] == "REJECTED"
+                        and application["decided_at"] != decision["decided_at"]
+                    ):
                         raise _unavailable(
                             "Project application rejection timestamp is inconsistent"
                         )
@@ -478,7 +549,7 @@ class EosProjectApplicationApprovalService:
                 approval = _load_approval(
                     session,
                     tenant_id=admitted["tenant_id"],
-                    application_id=admitted["application_id"],
+                    approval_case_id=admitted["approval_case_id"],
                     for_update=True,
                 )
                 if application is None or approval is None:
@@ -616,7 +687,7 @@ class EosProjectApplicationApprovalService:
                 approval = _load_approval(
                     session,
                     tenant_id=admitted["tenant_id"],
-                    application_id=admitted["application_id"],
+                    approval_case_id=admitted["approval_case_id"],
                 )
                 if application is None or approval is None:
                     raise _not_found("Project application approval was not found")
@@ -638,7 +709,9 @@ class EosProjectApplicationApprovalService:
             approval = _load_approval(
                 session,
                 tenant_id=admitted["tenant_id"],
-                application_id=admitted["application_id"],
+                approval_case_id=admitted.get(
+                    "approval_case_id", admitted["application_id"]
+                ),
             )
             if application is None or approval is None:
                 raise _not_found("Project application approval was not found")
@@ -663,14 +736,21 @@ class EosProjectApplicationApprovalService:
                 ) from exc
             _require_wc_publication(publication, expected)
         application = state["application"]
+        application_state = (
+            "REJECTED"
+            if approval["state"] == "REJECTED"
+            else application["state"]
+        )
         outbox_id = admitted["wc_outbox_id"] if admitted else None
         event_id = admitted["wc_event_id"] if admitted else None
         return {
             "schema_version": "eos_project_application_approval_receipt.v1",
             "created": created,
             "approval_domain": "BUSINESS_FORMAL",
+            "approval_case_id": str(approval["approval_case_id"]),
             "project_request_code": application["project_request_code"],
-            "application_state": application["state"],
+            "application_revision": approval["application_revision"],
+            "application_state": application_state,
             "approval_state": approval["state"],
             "active_stage_order": approval["active_stage_order"],
             "stage_count": approval["stage_count"],
@@ -699,16 +779,13 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
     stage = approval["active_stage_order"]
     if approval["state"] != "PENDING" or stage is None:
         raise _conflict("Project application approval has no publishable stage")
-    source_ref = (
-        f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{application['application_id']}:"
-        f"stage:{stage}"
-    )
+    source_ref = _approval_resume_target(application, approval, int(stage))
     semantic = {
         "schema_version": "eos_project_application_wc_binding.v1",
         "tenant_id": application["tenant_id"],
         "application_id": str(application["application_id"]),
         "project_request_code": application["project_request_code"],
-        "application_revision": application["current_revision"],
+        "application_revision": approval["application_revision"],
         "application_request_hash": state["revision"]["request_hash"],
         "approval_hash": approval["approval_hash"],
         "approval_policy_id": str(approval["approval_policy_id"]),
@@ -718,6 +795,8 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "target_role_ref": approval["target_role_ref"],
         "requester_subject_id": approval["requester_subject_id"],
     }
+    if not _is_legacy_revision_one_case(application, approval):
+        semantic["approval_case_id"] = str(approval["approval_case_id"])
     summary = canonical_json(
         {
             "purpose": "PROJECT_APPLICATION",
@@ -738,7 +817,7 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
             uuid5(
                 NAMESPACE_URL,
                 "https://nex-platform.local/wc/project-application/"
-                f"{application['tenant_id']}/{application['application_id']}/{stage}",
+                f"{application['tenant_id']}/{approval['approval_case_id']}/{stage}",
             )
         ),
         "approval_domain": "BUSINESS_FORMAL",
@@ -758,7 +837,7 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "executable_step_id": None,
         "nsl_execution_id": None,
         "business_operation_id": str(application["application_id"]),
-        "approval_request_id": str(application["application_id"]),
+        "approval_request_id": str(approval["approval_case_id"]),
         "protected_request_ref": application["project_request_code"],
         "resume_target_ref": source_ref,
         "state": "PENDING",
@@ -766,6 +845,32 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "expires_at": None,
         "version": approval["version"],
     }
+
+
+def _approval_resume_target(
+    application: Mapping[str, Any], approval: Mapping[str, Any], stage_order: int
+) -> str:
+    application_id = str(application["application_id"])
+    approval_case_id = str(approval["approval_case_id"])
+    application_revision = int(approval["application_revision"])
+    if _is_legacy_revision_one_case(application, approval):
+        return (
+            f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{application_id}:"
+            f"stage:{stage_order}"
+        )
+    return (
+        f"{PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX}{application_id}:"
+        f"revision:{application_revision}:case:{approval_case_id}:stage:{stage_order}"
+    )
+
+
+def _is_legacy_revision_one_case(
+    application: Mapping[str, Any], approval: Mapping[str, Any]
+) -> bool:
+    return (
+        int(approval["application_revision"]) == 1
+        and str(approval["approval_case_id"]) == str(application["application_id"])
+    )
 
 
 def _project_application_review_display(
@@ -792,11 +897,14 @@ def _project_application_review_display(
             }
             for item in manifest["items"]
         ]
+    application_revision = int(
+        approval.get("application_revision", application["current_revision"])
+    )
     return {
         "schema_version": "eos_project_application_review_display.v1",
         "tenant_id": application["tenant_id"],
         "project_request_code": application["project_request_code"],
-        "application_revision": application["current_revision"],
+        "application_revision": application_revision,
         "application_request_hash": state["revision"]["request_hash"],
         "application_state": application["state"],
         "approval_state": approval["state"],
@@ -860,8 +968,8 @@ def _advance_approval(
             update(EOS_PROJECT_APP_APPROVAL_TABLE)
             .where(
                 EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == approval["tenant_id"],
-                EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id
-                == approval["application_id"],
+                EOS_PROJECT_APP_APPROVAL_TABLE.c.approval_case_id
+                == approval["approval_case_id"],
                 EOS_PROJECT_APP_APPROVAL_TABLE.c.state == "PENDING",
                 EOS_PROJECT_APP_APPROVAL_TABLE.c.version == approval["version"],
             )
@@ -890,8 +998,8 @@ def _advance_approval(
             select(EOS_PROJECT_APP_DECISION_TABLE.c.decision_hash)
             .where(
                 EOS_PROJECT_APP_DECISION_TABLE.c.tenant_id == application["tenant_id"],
-                EOS_PROJECT_APP_DECISION_TABLE.c.application_id
-                == application["application_id"],
+                EOS_PROJECT_APP_DECISION_TABLE.c.approval_case_id
+                == approval["approval_case_id"],
             )
             .order_by(EOS_PROJECT_APP_DECISION_TABLE.c.stage_order)
         ).scalars()
@@ -1076,8 +1184,8 @@ def _update_approval_terminal(
         update(EOS_PROJECT_APP_APPROVAL_TABLE)
         .where(
             EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == approval["tenant_id"],
-            EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id
-            == approval["application_id"],
+            EOS_PROJECT_APP_APPROVAL_TABLE.c.approval_case_id
+            == approval.get("approval_case_id", approval["application_id"]),
             EOS_PROJECT_APP_APPROVAL_TABLE.c.state == "PENDING",
             EOS_PROJECT_APP_APPROVAL_TABLE.c.version == approval["version"],
         )
@@ -1140,11 +1248,12 @@ def _admit_delivery(value: Mapping[str, Any]) -> dict[str, Any]:
         or ":stage:" not in target
     ):
         raise _invalid("WC delivery does not target a Project application")
-    identity, _, stage_text = target.removeprefix(
-        PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX
-    ).partition(":stage:")
-    application_id = _uuid("application_id", identity)
-    stage_order = _positive_int("stage_order", stage_text)
+    (
+        application_id,
+        application_revision,
+        approval_case_id,
+        stage_order,
+    ) = _parse_approval_resume_target(target)
     tenant_id = _tenant_id(event.get("tenant_id"))
     work_item_id = _uuid("approval_work_item_id", event.get("approval_work_item_id"))
     decision_id = _uuid("decision_id", event.get("decision_id"))
@@ -1195,7 +1304,9 @@ def _admit_delivery(value: Mapping[str, Any]) -> dict[str, Any]:
         raise _invalid("WC decision and event timestamps differ")
     admitted = {
         "tenant_id": tenant_id,
+        "approval_case_id": approval_case_id,
         "application_id": application_id,
+        "application_revision": application_revision,
         "stage_order": stage_order,
         "wc_work_item_id": work_item_id,
         "wc_decision_id": decision_id,
@@ -1228,34 +1339,66 @@ def _admit_delivery(value: Mapping[str, Any]) -> dict[str, Any]:
         raise _invalid("WC decision version is unsupported")
     if admitted["decision"] == "REJECT" and admitted["decision_comment"] is None:
         raise _invalid("WC Project rejection requires a decision comment")
+    decision_binding_fields = [
+        "tenant_id",
+        "application_id",
+        "stage_order",
+        "wc_work_item_id",
+        "wc_decision_id",
+        "wc_event_id",
+        "wc_outbox_id",
+        "decision",
+        "decision_version",
+        "decided_by",
+        "decision_comment",
+        "wc_oa_decision_ref",
+        "wc_authorization_revision_hash",
+        "correlation_id",
+        "causation_id",
+    ]
+    if not (
+        application_revision == 1 and approval_case_id == application_id
+    ):
+        decision_binding_fields[1:1] = [
+            "approval_case_id",
+            "application_revision",
+        ]
     admitted["decision_hash"] = semantic_sha256_hash_ref(
         {
             "schema_version": "eos_project_application_decision_binding.v1",
             **{
                 key: admitted[key]
-                for key in (
-                    "tenant_id",
-                    "application_id",
-                    "stage_order",
-                    "wc_work_item_id",
-                    "wc_decision_id",
-                    "wc_event_id",
-                    "wc_outbox_id",
-                    "decision",
-                    "decision_version",
-                    "decided_by",
-                    "decision_comment",
-                    "wc_oa_decision_ref",
-                    "wc_authorization_revision_hash",
-                    "correlation_id",
-                    "causation_id",
-                )
+                for key in decision_binding_fields
             },
             "work_item_semantic_hash": work_item.get("semantic_hash"),
             "decided_at": decided_at.isoformat(),
         }
     )
     return admitted
+
+
+def _parse_approval_resume_target(target: str) -> tuple[str, int, str, int]:
+    suffix = target.removeprefix(PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX)
+    identity, separator, stage_text = suffix.rpartition(":stage:")
+    if not separator:
+        raise _invalid("WC Project committee target stage is invalid")
+    stage_order = _positive_int("stage_order", stage_text)
+    if ":revision:" not in identity:
+        application_id = _uuid("application_id", identity)
+        return application_id, 1, application_id, stage_order
+    application_text, separator, case_binding = identity.partition(":revision:")
+    revision_text, separator, case_text = case_binding.partition(":case:")
+    if not separator:
+        raise _invalid("WC Project committee target case is invalid")
+    application_id = _uuid("application_id", application_text)
+    application_revision = _positive_int("application_revision", revision_text)
+    approval_case_id = _uuid("approval_case_id", case_text)
+    expected_case_id = project_application_approval_case_id(
+        application_id, application_revision
+    )
+    if approval_case_id != expected_case_id:
+        raise _invalid("WC Project committee target case lineage differs")
+    return application_id, application_revision, approval_case_id, stage_order
 
 
 def _require_delivery_boundary(
@@ -1265,6 +1408,14 @@ def _require_delivery_boundary(
     approval = state["approval"]
     if application["state"] != "SUBMITTED" or approval["state"] != "PENDING":
         raise _conflict("Project application approval is terminal or unavailable")
+    if (
+        str(approval["approval_case_id"]) != admitted["approval_case_id"]
+        or int(approval["application_revision"])
+        != admitted["application_revision"]
+        or int(application["current_revision"])
+        != int(approval["application_revision"])
+    ):
+        raise _conflict("WC Project committee approval case lineage differs")
     if approval["active_stage_order"] != admitted["stage_order"]:
         raise _conflict("WC Project committee decision is delayed or out of order")
     expected = project_application_approval_work_item(state)
@@ -1315,7 +1466,9 @@ def _decision_record(
             key: admitted[key]
             for key in (
                 "tenant_id",
+                "approval_case_id",
                 "application_id",
+                "application_revision",
                 "stage_order",
                 "wc_work_item_id",
                 "wc_decision_id",
@@ -1341,15 +1494,25 @@ def _decision_record(
 def _load_state(
     session: Session, application: Mapping[str, Any], approval: Mapping[str, Any]
 ) -> dict[str, Any]:
+    if str(approval["application_id"]) != str(application["application_id"]):
+        raise _conflict("Project application approval case lineage differs")
     return {
         "application": dict(application),
         "approval": dict(approval),
-        "revision": _load_current_revision(session, application),
+        "revision": _load_revision(
+            session, application, int(approval["application_revision"])
+        ),
     }
 
 
 def _load_current_revision(
     session: Session, application: Mapping[str, Any]
+) -> dict[str, Any]:
+    return _load_revision(session, application, int(application["current_revision"]))
+
+
+def _load_revision(
+    session: Session, application: Mapping[str, Any], application_revision: int
 ) -> dict[str, Any]:
     row = (
         session.execute(
@@ -1358,14 +1521,14 @@ def _load_current_revision(
                 EOS_PROJECT_APP_REVISION_TABLE.c.application_id
                 == application["application_id"],
                 EOS_PROJECT_APP_REVISION_TABLE.c.revision
-                == application["current_revision"],
+                == application_revision,
             )
         )
         .mappings()
         .one_or_none()
     )
     if row is None:
-        raise _conflict("Project application current revision is unavailable")
+        raise _conflict("Project application approval revision is unavailable")
     return {**dict(row), "payload": json.loads(row["payload_json"])}
 
 
@@ -1396,12 +1559,29 @@ def _load_application_by_id(
 
 
 def _load_approval(
-    session: Session, *, tenant_id: str, application_id: str, for_update: bool = False
+    session: Session,
+    *,
+    tenant_id: str,
+    application_id: str | None = None,
+    application_revision: int | None = None,
+    approval_case_id: str | None = None,
+    for_update: bool = False,
 ):
     statement = select(EOS_PROJECT_APP_APPROVAL_TABLE).where(
-        EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == tenant_id,
-        EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id == application_id,
+        EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == tenant_id
     )
+    if approval_case_id is not None:
+        statement = statement.where(
+            EOS_PROJECT_APP_APPROVAL_TABLE.c.approval_case_id == approval_case_id
+        )
+    elif application_id is not None and application_revision is not None:
+        statement = statement.where(
+            EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id == application_id,
+            EOS_PROJECT_APP_APPROVAL_TABLE.c.application_revision
+            == application_revision,
+        )
+    else:
+        raise _invalid("Project approval case selector is incomplete")
     if for_update:
         statement = statement.with_for_update()
     row = session.execute(statement).mappings().one_or_none()

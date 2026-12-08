@@ -89,10 +89,16 @@ def run_smoke(environ: dict[str, str] | None = None) -> dict[str, object]:
                     "eos_fx_rate_policy",
                 )
             }
+        expected_migration_head = max(
+            path.stem
+            for path in (ROOT / "database/nex-eos/migrations").glob("*.sql")
+        )
         checks = {
             "database_identity": identity == ("nex_eos_test", "nex_eos_user"),
-            "migration_head": migration.applied[-1]
-            == "2562_eos_tenant_business_foundation",
+            "migration_head": migration.applied[-1] == expected_migration_head,
+            "foundation_migration_admitted": (
+                "2562_eos_tenant_business_foundation" in migration.applied
+            ),
             "foundation_ready": created["state"] == "FOUNDATION_READY",
             "exact_replay": replay["request_hash"] == created["request_hash"],
             "eight_step_receipts": counts["eos_tenant_foundation_step"] == 8,

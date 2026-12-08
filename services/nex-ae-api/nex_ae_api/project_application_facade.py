@@ -865,6 +865,8 @@ def _project_application_approval_receipt(
         raise _invalid_response()
     if _required_text(body, "approval_domain") != "BUSINESS_FORMAL":
         raise _invalid_response()
+    approval_case_id = _required_uuid(body, "approval_case_id")
+    application_revision = _positive_projection_int(body, "application_revision")
     application_state = _enum(body, "application_state", _APPLICATION_STATES)
     approval_state = _enum(
         body, "approval_state", frozenset({"PENDING", "APPROVED", "REJECTED"})
@@ -900,7 +902,9 @@ def _project_application_approval_receipt(
         "schema_version": PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION,
         "created": created,
         "approval_domain": "BUSINESS_FORMAL",
+        "approval_case_id": approval_case_id,
         "project_request_code": request_code,
+        "application_revision": application_revision,
         "application_state": application_state,
         "approval_state": approval_state,
         "active_stage_order": active_stage_order,

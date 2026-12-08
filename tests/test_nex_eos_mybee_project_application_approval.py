@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import uuid
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
@@ -53,7 +54,7 @@ from nex_eos.project_applications import _project_handoff_readiness
 from nex_runtime import issue_mock_service_token, psycopg_database_url
 from psycopg import sql
 from run_migrations import run_service_migrations
-from sqlalchemy import create_engine, delete, func, select, update
+from sqlalchemy import create_engine, delete, func, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
@@ -73,6 +74,9 @@ APPLICATION_ID = "b4000000-0000-4000-8000-000000000002"
 POLICY_ID = "b4000000-0000-4000-8000-000000000003"
 DATABASE_URL = os.getenv("NEX_EOS_TEST_DATABASE_URL", "")
 POSTGRES_SMOKE = os.getenv("NEX_EOS_MYBEE_W30_S00B_POSTGRES_SMOKE") == "1"
+REVISION_CASE_POSTGRES_SMOKE = (
+    os.getenv("NEX_EOS_MYBEE_W80_CA00Q2A_POSTGRES_SMOKE") == "1"
+)
 PROJECT_AGENT_POLICY_REF = "policy://nex-platform/project-agent-lifecycle/v1"
 
 
@@ -878,6 +882,125 @@ def test_committee_rejection_retains_application_without_project(runtime) -> Non
             session.scalar(select(func.count()).select_from(EOS_PROJECT_MEMBER_TABLE))
             == 0
         )
+
+
+def test_rejected_application_appends_revision_scoped_approval_case(runtime) -> None:
+    sessions, application, _auth, _wc, service = runtime
+    applications = SqlAlchemyEosProjectApplicationRepository(sessions)
+
+    first_request = _request(service, application)
+    first_item = first_request["wc_publication"]["work_item"]
+    first_rejection = _delivery(
+        first_item,
+        principal=TEAM_LEAD,
+        decision="REJECT",
+        suffix="31",
+    )
+    rejected = service.ingest_wc_delivery(first_rejection)
+    assert rejected["approval_case_id"] == APPLICATION_ID
+    assert rejected["application_revision"] == 1
+
+    rejected_application = applications.get_by_request_code(
+        tenant_id=TENANT,
+        project_request_code=application["project_request_code"],
+    )
+    assert rejected_application is not None
+    rejected_payload = rejected_application["payload"]
+
+    def revision(overview: str) -> ProjectApplicationDraft:
+        return ProjectApplicationDraft(
+            tenant_id=TENANT,
+            application_id=APPLICATION_ID,
+            purpose_type=rejected_application["purpose_type"],
+            applicant_subject_id=APPLICANT,
+            name=rejected_payload["name"],
+            project_owner_subject_id=PROJECT_OWNER,
+            project_manager_subject_id=PROJECT_MANAGER,
+            initial_members=tuple(
+                ProjectApplicationMember(item["subject_id"], item["member_role"])
+                for item in rejected_payload["initial_members"]
+                if item["member_role"] not in {"OWNER", "MANAGER"}
+            ),
+            nvt_project_id=NVT_ID,
+            company_id=COMPANY_ID,
+            currency="KRW",
+            overview=overview,
+        )
+
+    with pytest.raises(EosProjectApplicationError, match="changed revision semantics"):
+        applications.revise_draft(
+            revision(rejected_payload["overview"]),
+            expected_version=rejected_application["version"],
+            actor_subject_id=APPLICANT,
+        )
+
+    corrected = applications.revise_draft(
+        revision("Corrected committee review overview"),
+        expected_version=rejected_application["version"],
+        actor_subject_id=APPLICANT,
+    )
+    assert corrected["project_request_code"] == application["project_request_code"]
+    assert corrected["state"] == "DRAFT"
+    assert corrected["current_revision"] == 2
+    assert corrected["decided_at"] is None
+
+    submitted = applications.submit(
+        tenant_id=TENANT,
+        project_request_code=application["project_request_code"],
+        expected_version=corrected["version"],
+        actor_subject_id=APPLICANT,
+    )
+    second_request = _request(service, submitted)
+    expected_case_id = project_application_approvals.project_application_approval_case_id(
+        APPLICATION_ID, 2
+    )
+    assert second_request["approval_case_id"] == expected_case_id
+    assert second_request["application_revision"] == 2
+    second_item = second_request["wc_publication"]["work_item"]
+    assert ":revision:2:case:" in second_item["resume_target_ref"]
+    assert second_item["approval_request_id"] == expected_case_id
+    assert second_item["approval_work_item_id"] != first_item["approval_work_item_id"]
+
+    stage_one = service.ingest_wc_delivery(
+        _delivery(
+            second_item,
+            principal=TEAM_LEAD,
+            decision="APPROVE",
+            suffix="32",
+        )
+    )
+    final = service.ingest_wc_delivery(
+        _delivery(
+            stage_one["wc_publication"]["work_item"],
+            principal=CEO,
+            decision="APPROVE",
+            suffix="33",
+        )
+    )
+    assert final["application_state"] == "APPROVED"
+    assert final["approval_state"] == "APPROVED"
+    assert final["application_revision"] == 2
+    assert final["approved_project_code"] is not None
+
+    replay = service.ingest_wc_delivery(first_rejection)
+    assert replay["approval_state"] == "REJECTED"
+    assert replay["application_revision"] == 1
+    with sessions() as session:
+        cases = list(
+            session.execute(
+                select(EOS_PROJECT_APP_APPROVAL_TABLE)
+                .where(
+                    EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == TENANT,
+                    EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id == APPLICATION_ID,
+                )
+                .order_by(EOS_PROJECT_APP_APPROVAL_TABLE.c.application_revision)
+            ).mappings()
+        )
+        assert [(row["application_revision"], row["state"]) for row in cases] == [
+            (1, "REJECTED"),
+            (2, "APPROVED"),
+        ]
+        assert session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 1
 
 
 def test_committee_rejection_requires_non_empty_comment(runtime) -> None:
@@ -1747,6 +1870,17 @@ def test_project_approval_migration_and_operation_contract_are_admitted() -> Non
     assert "project_owner_subject_id" in parties_migration
     assert "ck_eos_project_approved_parties" in parties_migration
     assert "2537_eos_project_approved_parties" in parties_migration
+    revision_case_migration = Path(
+        "database/nex-eos/migrations/"
+        "2563_eos_project_application_revision_scoped_approval.sql"
+    ).read_text(encoding="utf-8")
+    assert "approval_case_id" in revision_case_migration
+    assert "application_revision" in revision_case_migration
+    assert "ux_eos_project_app_approval_revision" in revision_case_migration
+    assert "fk_eos_project_app_decision_approval" in revision_case_migration
+    assert "2563_eos_project_application_revision_scoped_approval" in (
+        revision_case_migration
+    )
     assert is_project_application_approval_delivery({}) is False
 
 
@@ -1875,6 +2009,427 @@ def test_actual_postgres_project_committee_finalization_and_zero_residue() -> No
                 )
                 == 1
             )
+        database.engine.dispose()
+    finally:
+        with (
+            psycopg.connect(psycopg_url, autocommit=True) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute(
+                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
+                    sql.Identifier(schema_name)
+                )
+            )
+            cursor.execute("SELECT to_regnamespace(%s)", (schema_name,))
+            assert cursor.fetchone() == (None,)
+
+
+@pytest.mark.skipif(
+    not DATABASE_URL or not REVISION_CASE_POSTGRES_SMOKE,
+    reason="Protected W80-CA00Q.2A EOS PostgreSQL smoke is disabled",
+)
+def test_actual_postgres_revision_scoped_project_approval_and_zero_residue() -> None:
+    schema_name = f"mybee_w80ca00q2a_{uuid.uuid4().hex}"
+    psycopg_url = psycopg_database_url(DATABASE_URL)
+    with (
+        psycopg.connect(psycopg_url, autocommit=True) as connection,
+        connection.cursor() as cursor,
+    ):
+        cursor.execute("SELECT current_database(), current_user")
+        assert cursor.fetchone() == ("nex_eos_test", "nex_eos_user")
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema_name)))
+    scoped_url = (
+        make_url(DATABASE_URL)
+        .update_query_dict({"options": f"-csearch_path={schema_name}"})
+        .render_as_string(hide_password=False)
+    )
+    try:
+        migrated = run_service_migrations(
+            "nex-eos", database_url=scoped_url, profile="test"
+        )
+        assert migrated.applied[-1] == (
+            "2563_eos_project_application_revision_scoped_approval"
+        )
+        database = build_eos_database_runtime(
+            environ={"NEX_EOS_TEST_DATABASE_URL": scoped_url},
+            database_env="NEX_EOS_TEST_DATABASE_URL",
+        )
+        projects = SqlAlchemyEosProjectRepository(database.session_factory)
+        SqlAlchemyEosLegalEntityRepository(
+            database.session_factory
+        ).create_legal_entity(
+            LegalEntityInput(
+                TENANT,
+                COMPANY_ID,
+                "VO00",
+                "VO00 Company",
+                "KRW",
+                "KRW",
+                "Asia/Seoul",
+                NOW.date(),
+            )
+        )
+        projects.create_nvt_project(
+            NvtProjectInput(TENANT, NVT_ID, "NVT-Q2A", "Q2A Portfolio")
+        )
+        SqlAlchemyEosApprovalPolicyRepository(database.session_factory).create_policy(
+            ApprovalPolicyInput(
+                tenant_id=TENANT,
+                approval_policy_id=POLICY_ID,
+                policy_key="mybee.project-application.revision-case",
+                name="Revision-scoped Project Committee",
+                approval_domain="BUSINESS_FORMAL",
+                effective_from=NOW - timedelta(days=1),
+                transaction_type="PROJECT_APPLICATION",
+                stages=(ApprovalPolicyStageInput("TEAM_LEAD"),),
+            )
+        )
+        applications = SqlAlchemyEosProjectApplicationRepository(
+            database.session_factory
+        )
+        created = applications.create_draft(
+            ProjectApplicationDraft(
+                tenant_id=TENANT,
+                application_id=APPLICATION_ID,
+                purpose_type="D",
+                applicant_subject_id=APPLICANT,
+                name="Revision-scoped PostgreSQL Project",
+                project_owner_subject_id=PROJECT_OWNER,
+                project_manager_subject_id=PROJECT_MANAGER,
+                initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
+                nvt_project_id=NVT_ID,
+                company_id=COMPANY_ID,
+                overview="Initial committee scope",
+            ),
+            issued_at=NOW,
+        )
+        submitted = applications.submit(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+            expected_version=created["version"],
+            actor_subject_id=APPLICANT,
+        )
+        service = EosProjectApplicationApprovalService(
+            session_factory=database.session_factory,
+            authorization_source=AuthorizationSource(),
+            wc_client=WcClient(),
+            project_agent_profile_policy_ref=PROJECT_AGENT_POLICY_REF,
+            clock=lambda: NOW,
+        )
+        first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY_ID,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )
+        first_delivery = _delivery(
+            first["wc_publication"]["work_item"],
+            principal=TEAM_LEAD,
+            decision="REJECT",
+            suffix="41",
+        )
+        service.ingest_wc_delivery(first_delivery)
+        rejected = applications.get_by_request_code(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+        )
+        assert rejected is not None
+        corrected = applications.revise_draft(
+            ProjectApplicationDraft(
+                tenant_id=TENANT,
+                application_id=APPLICATION_ID,
+                purpose_type="D",
+                applicant_subject_id=APPLICANT,
+                name="Revision-scoped PostgreSQL Project",
+                project_owner_subject_id=PROJECT_OWNER,
+                project_manager_subject_id=PROJECT_MANAGER,
+                initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
+                nvt_project_id=NVT_ID,
+                company_id=COMPANY_ID,
+                overview="Corrected committee scope",
+            ),
+            expected_version=rejected["version"],
+            actor_subject_id=APPLICANT,
+        )
+        resubmitted = applications.submit(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+            expected_version=corrected["version"],
+            actor_subject_id=APPLICANT,
+        )
+        second = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=resubmitted["project_request_code"],
+            approval_policy_id=POLICY_ID,
+            expected_version=resubmitted["version"],
+            requester_subject_id=APPLICANT,
+        )
+        second_delivery = _delivery(
+            second["wc_publication"]["work_item"],
+            principal=TEAM_LEAD,
+            decision="APPROVE",
+            suffix="42",
+        )
+        approved = service.ingest_wc_delivery(second_delivery)
+        assert approved["application_revision"] == 2
+        assert approved["approved_project_code"] == "VO00D260001"
+        assert service.ingest_wc_delivery(first_delivery)["approval_state"] == (
+            "REJECTED"
+        )
+        assert service.ingest_wc_delivery(second_delivery)["created"] is False
+        with database.session_factory() as session:
+            cases = list(
+                session.execute(
+                    select(EOS_PROJECT_APP_APPROVAL_TABLE)
+                    .where(
+                        EOS_PROJECT_APP_APPROVAL_TABLE.c.tenant_id == TENANT,
+                        EOS_PROJECT_APP_APPROVAL_TABLE.c.application_id
+                        == APPLICATION_ID,
+                    )
+                    .order_by(
+                        EOS_PROJECT_APP_APPROVAL_TABLE.c.application_revision
+                    )
+                ).mappings()
+            )
+            assert [(row["application_revision"], row["state"]) for row in cases] == [
+                (1, "REJECTED"),
+                (2, "APPROVED"),
+            ]
+            assert (
+                session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 1
+            )
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(EOS_PROJECT_APP_DECISION_TABLE)
+                )
+                == 2
+            )
+        database.engine.dispose()
+    finally:
+        with (
+            psycopg.connect(psycopg_url, autocommit=True) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute(
+                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
+                    sql.Identifier(schema_name)
+                )
+            )
+            cursor.execute("SELECT to_regnamespace(%s)", (schema_name,))
+            assert cursor.fetchone() == (None,)
+
+
+@pytest.mark.skipif(
+    not DATABASE_URL or not REVISION_CASE_POSTGRES_SMOKE,
+    reason="Protected W80-CA00Q.2A EOS PostgreSQL smoke is disabled",
+)
+def test_actual_postgres_revision_case_migration_backfills_existing_lineage(
+    tmp_path: Path,
+) -> None:
+    schema_name = f"mybee_w80ca00q2a_upgrade_{uuid.uuid4().hex}"
+    psycopg_url = psycopg_database_url(DATABASE_URL)
+    old_database_root = tmp_path / "database"
+    old_migrations = old_database_root / "nex-eos" / "migrations"
+    old_migrations.mkdir(parents=True)
+    for source in Path("database/nex-eos/migrations").glob("*.sql"):
+        if source.name != "2563_eos_project_application_revision_scoped_approval.sql":
+            shutil.copy2(source, old_migrations / source.name)
+    with (
+        psycopg.connect(psycopg_url, autocommit=True) as connection,
+        connection.cursor() as cursor,
+    ):
+        cursor.execute("SELECT current_database(), current_user")
+        assert cursor.fetchone() == ("nex_eos_test", "nex_eos_user")
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema_name)))
+    scoped_url = (
+        make_url(DATABASE_URL)
+        .update_query_dict({"options": f"-csearch_path={schema_name}"})
+        .render_as_string(hide_password=False)
+    )
+    try:
+        old = run_service_migrations(
+            "nex-eos",
+            database_url=scoped_url,
+            database_root=old_database_root,
+            profile="test",
+        )
+        assert old.applied[-1] == "2562_eos_tenant_business_foundation"
+        database = build_eos_database_runtime(
+            environ={"NEX_EOS_TEST_DATABASE_URL": scoped_url},
+            database_env="NEX_EOS_TEST_DATABASE_URL",
+        )
+        projects = SqlAlchemyEosProjectRepository(database.session_factory)
+        SqlAlchemyEosLegalEntityRepository(
+            database.session_factory
+        ).create_legal_entity(
+            LegalEntityInput(
+                TENANT,
+                COMPANY_ID,
+                "VO00",
+                "VO00 Company",
+                "KRW",
+                "KRW",
+                "Asia/Seoul",
+                NOW.date(),
+            )
+        )
+        projects.create_nvt_project(
+            NvtProjectInput(TENANT, NVT_ID, "NVT-Q2A-UPGRADE", "Q2A Upgrade")
+        )
+        policy = SqlAlchemyEosApprovalPolicyRepository(
+            database.session_factory
+        ).create_policy(
+            ApprovalPolicyInput(
+                tenant_id=TENANT,
+                approval_policy_id=POLICY_ID,
+                policy_key="mybee.project-application.upgrade-case",
+                name="Upgrade Project Committee",
+                approval_domain="BUSINESS_FORMAL",
+                effective_from=NOW - timedelta(days=1),
+                transaction_type="PROJECT_APPLICATION",
+                stages=(ApprovalPolicyStageInput("TEAM_LEAD"),),
+            )
+        )
+        applications = SqlAlchemyEosProjectApplicationRepository(
+            database.session_factory
+        )
+        created = applications.create_draft(
+            ProjectApplicationDraft(
+                tenant_id=TENANT,
+                application_id=APPLICATION_ID,
+                purpose_type="D",
+                applicant_subject_id=APPLICANT,
+                name="Pre-migration Project",
+                project_owner_subject_id=PROJECT_OWNER,
+                project_manager_subject_id=PROJECT_MANAGER,
+                initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
+                nvt_project_id=NVT_ID,
+                company_id=COMPANY_ID,
+            ),
+            issued_at=NOW,
+        )
+        submitted = applications.submit(
+            tenant_id=TENANT,
+            project_request_code=created["project_request_code"],
+            expected_version=created["version"],
+            actor_subject_id=APPLICANT,
+        )
+        decided_at = NOW + timedelta(minutes=51)
+        work_item_id = str(uuid.uuid5(uuid.UUID(APPLICATION_ID), "upgrade-work-item"))
+        decision_id = str(uuid.uuid5(uuid.UUID(APPLICATION_ID), "upgrade-decision"))
+        event_id = str(uuid.uuid5(uuid.UUID(APPLICATION_ID), "upgrade-event"))
+        outbox_id = str(uuid.uuid5(uuid.UUID(APPLICATION_ID), "upgrade-outbox"))
+        with database.engine.begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    UPDATE eos_project_application
+                    SET state = 'REJECTED', version = version + 1,
+                        updated_at = :decided_at, decided_at = :decided_at
+                    WHERE tenant_id = :tenant_id AND application_id = :application_id
+                    """
+                ),
+                {
+                    "tenant_id": TENANT,
+                    "application_id": APPLICATION_ID,
+                    "decided_at": decided_at,
+                },
+            )
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO eos_project_app_approval (
+                        tenant_id, application_id, approval_policy_id,
+                        policy_version, policy_hash, approval_hash,
+                        requester_subject_id, state, active_stage_order,
+                        stage_count, target_role_ref, version, created_at,
+                        updated_at, decided_at
+                    ) VALUES (
+                        :tenant_id, :application_id, :approval_policy_id,
+                        :policy_version, :policy_hash, :approval_hash,
+                        :requester_subject_id, 'REJECTED', NULL,
+                        1, NULL, 2, :created_at, :decided_at, :decided_at
+                    )
+                    """
+                ),
+                {
+                    "tenant_id": TENANT,
+                    "application_id": APPLICATION_ID,
+                    "approval_policy_id": POLICY_ID,
+                    "policy_version": policy["version"],
+                    "policy_hash": policy["policy_hash"],
+                    "approval_hash": "sha256:" + "c" * 64,
+                    "requester_subject_id": APPLICANT,
+                    "created_at": NOW,
+                    "decided_at": decided_at,
+                },
+            )
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO eos_project_app_decision (
+                        tenant_id, application_id, stage_order,
+                        wc_work_item_id, wc_decision_id, wc_event_id, wc_outbox_id,
+                        decision, decision_version, decided_by, decision_comment,
+                        wc_oa_decision_ref, wc_authorization_revision_hash,
+                        oa_decision_ref, authorization_revision_hash,
+                        authorization_checked_at, decided_at, decision_hash,
+                        recorded_at
+                    ) VALUES (
+                        :tenant_id, :application_id, 1,
+                        :work_item_id, :decision_id, :event_id, :outbox_id,
+                        'REJECT', 1, :decided_by, 'pre-migration rejection',
+                        'oa-wc:upgrade', :wc_revision,
+                        'oa-authz:upgrade', :oa_revision,
+                        :decided_at, :decided_at, :decision_hash, :decided_at
+                    )
+                    """
+                ),
+                {
+                    "tenant_id": TENANT,
+                    "application_id": APPLICATION_ID,
+                    "work_item_id": work_item_id,
+                    "decision_id": decision_id,
+                    "event_id": event_id,
+                    "outbox_id": outbox_id,
+                    "decided_by": TEAM_LEAD,
+                    "wc_revision": "sha256:" + "d" * 64,
+                    "oa_revision": "sha256:" + "e" * 64,
+                    "decided_at": decided_at,
+                    "decision_hash": "sha256:" + "f" * 64,
+                },
+            )
+        upgraded = run_service_migrations(
+            "nex-eos", database_url=scoped_url, profile="test"
+        )
+        assert upgraded.applied == (
+            "2563_eos_project_application_revision_scoped_approval",
+        )
+        with database.engine.connect() as connection:
+            approval = connection.execute(
+                text(
+                    """
+                    SELECT approval_case_id::text, application_revision, state
+                    FROM eos_project_app_approval
+                    WHERE tenant_id = :tenant_id AND application_id = :application_id
+                    """
+                ),
+                {"tenant_id": TENANT, "application_id": APPLICATION_ID},
+            ).one()
+            decision = connection.execute(
+                text(
+                    """
+                    SELECT approval_case_id::text, application_revision, decision
+                    FROM eos_project_app_decision
+                    WHERE tenant_id = :tenant_id AND application_id = :application_id
+                    """
+                ),
+                {"tenant_id": TENANT, "application_id": APPLICATION_ID},
+            ).one()
+        assert tuple(approval) == (APPLICATION_ID, 1, "REJECTED")
+        assert tuple(decision) == (APPLICATION_ID, 1, "REJECT")
+        assert submitted["current_revision"] == 1
         database.engine.dispose()
     finally:
         with (

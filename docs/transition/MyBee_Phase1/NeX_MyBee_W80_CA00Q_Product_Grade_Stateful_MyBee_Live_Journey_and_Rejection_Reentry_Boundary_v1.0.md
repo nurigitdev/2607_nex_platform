@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
 
-**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1A`, `.1B` CLOSED)
+**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1`, `.2A` CLOSED)
 
 **Predecessors:** W80-CA00P.6, W80-CA00I.7.6
 
@@ -446,6 +446,17 @@ closure. Source and evidence details are fixed in
 - admit REJECTED-to-new-DRAFT revision semantics;
 - update AE facade/Web and committee projection;
 - verify one request code, two immutable cases, and one ACTIVE Project.
+
+**Storage prerequisite As-Built:** `W80-CA00Q.2A` CLOSED on 2026-12-08.
+Migration `2563` makes Project approval cases revision-scoped, binds every
+decision to its complete case lineage, preserves rejected cases as immutable
+terminal evidence, and permits only a changed new DRAFT revision under the same
+request identity. Revision 1 keeps its historical identity and WC binding;
+later revisions use deterministic case identities. Fresh and `2562 -> 2563`
+actual PostgreSQL paths passed with zero schema residue. The installed UI and
+continuous rejection/re-entry journey remain owned by the parent `.2` Slice.
+Detailed evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q2a_revision_scoped_project_approval_case_persistence.md`.
 
 ### W80-CA00Q.3: TEST_MYBEE_003 Proposal Rejection/Re-entry
 
