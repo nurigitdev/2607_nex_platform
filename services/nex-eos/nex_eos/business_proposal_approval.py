@@ -76,6 +76,7 @@ class ApprovalCandidateAuthoritySource(Protocol):
         project_ids: Sequence[str],
         position_type: str,
         effective_at: datetime,
+        requester_subject_id: str | None = None,
     ) -> Sequence[Mapping[str, Any]]: ...
 
 
@@ -85,7 +86,19 @@ class ApprovalRequesterAuthoritySource(Protocol):
         *,
         tenant_id: str,
         subject_id: str,
+        effective_at: datetime | None = None,
     ) -> Mapping[str, Any]: ...
+
+
+class ApprovalOrganizationSource(Protocol):
+    def resolve_active_approver_assignment_in_ancestry(
+        self,
+        *,
+        tenant_id: str,
+        scope_subject_id: str,
+        position_type: str,
+        effective_at: datetime,
+    ) -> Mapping[str, Any] | None: ...
 
 
 class HttpOaApprovalCandidateAuthoritySource:
@@ -108,8 +121,9 @@ class HttpOaApprovalCandidateAuthoritySource:
         project_ids: Sequence[str],
         position_type: str,
         effective_at: datetime,
+        requester_subject_id: str | None = None,
     ) -> Sequence[Mapping[str, Any]]:
-        del company_id, project_ids, effective_at
+        del company_id, project_ids, effective_at, requester_subject_id
         if not self._service_token:
             raise RuntimeError("OA service token is not configured")
         query = urlencode({"position_type": position_type, "limit": 100})
@@ -138,7 +152,9 @@ class HttpOaApprovalCandidateAuthoritySource:
         *,
         tenant_id: str,
         subject_id: str,
+        effective_at: datetime | None = None,
     ) -> Mapping[str, Any]:
+        del effective_at
         if not self._service_token:
             raise RuntimeError("OA service token is not configured")
         request = Request(
@@ -169,19 +185,153 @@ class HttpOaApprovalCandidateAuthoritySource:
             raise TypeError("OA requester authority response is malformed")
         membership = payload["membership"]
         roles = membership.get("roles")
-        if not isinstance(roles, list):
-            raise TypeError("OA requester authority roles are malformed")
+        scopes = membership.get("scopes")
+        subject_snapshot = payload.get("subject_registry_snapshot")
+        subject = (
+            subject_snapshot.get("subject")
+            if isinstance(subject_snapshot, Mapping)
+            else None
+        )
+        if not isinstance(roles, list) or not isinstance(scopes, list):
+            raise TypeError("OA requester authority roles or scopes are malformed")
+        if not isinstance(subject, Mapping):
+            raise TypeError("OA requester authority subject is malformed")
         authority = {
             "schema_version": "oa_requester_leadership_authority.v1",
             "tenant_id": tenant_id,
             "subject_id": subject_id,
+            "display_name": _bounded(
+                "subject.display_name", subject.get("display_name"), 256
+            ),
             "membership_revision": membership.get("revision"),
             "status": membership.get("status"),
             "roles": sorted(str(item) for item in roles),
+            "scopes": sorted(str(item) for item in scopes),
         }
         return {
             **authority,
             "authority_hash": semantic_sha256_hash_ref(authority),
+        }
+
+
+class EosOrganizationApprovalAuthoritySource:
+    """Resolve leadership from EOS while retaining OA as identity authority."""
+
+    def __init__(
+        self,
+        organization: ApprovalOrganizationSource,
+        oa_authority: ApprovalRequesterAuthoritySource,
+    ) -> None:
+        self._organization = organization
+        self._oa_authority = oa_authority
+
+    def list_eligible_candidates(
+        self,
+        *,
+        tenant_id: str,
+        company_id: str,
+        project_ids: Sequence[str],
+        position_type: str,
+        effective_at: datetime,
+        requester_subject_id: str | None = None,
+    ) -> Sequence[Mapping[str, Any]]:
+        del company_id, project_ids
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        assignment = self._organization.resolve_active_approver_assignment_in_ancestry(
+            tenant_id=tenant_id,
+            scope_subject_id=requester,
+            position_type=position_type,
+            effective_at=effective_at,
+        )
+        if assignment is None or assignment.get("principal_ref_type") != "oa.user":
+            return ()
+        subject_id = _scoped_id("candidate.subject_id", assignment.get("principal_id"))
+        authority = self._oa_authority.get_requester_authority(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            effective_at=effective_at,
+        )
+        if authority.get("status") != "ACTIVE":
+            return ()
+        scopes = authority.get("scopes")
+        if (
+            not isinstance(scopes, Sequence)
+            or isinstance(scopes, (str, bytes))
+            or "approval:decide" not in scopes
+        ):
+            return ()
+        evidence = {
+            "schema_version": "eos_organization_approval_candidate_authority.v1",
+            "tenant_id": tenant_id,
+            "subject_id": subject_id,
+            "position_type": position_type,
+            "position_id": str(assignment.get("position_id")),
+            "position_assignment_id": str(
+                assignment.get("position_assignment_id")
+            ),
+            "position_assignment_version": int(
+                assignment.get("position_assignment_version", 0)
+            ),
+            "org_unit_id": str(assignment.get("org_unit_id")),
+            "org_unit_version": int(assignment.get("org_unit_version", 0)),
+            "scope_membership_id": str(assignment.get("scope_membership_id")),
+            "scope_membership_version": int(
+                assignment.get("scope_membership_version", 0)
+            ),
+            "oa_authority_hash": _hash_ref(
+                "oa_authority_hash", authority.get("authority_hash")
+            ),
+        }
+        return (
+            {
+                "subject_id": subject_id,
+                "display_name": _bounded(
+                    "candidate.display_name", authority.get("display_name"), 256
+                ),
+                "position_type": position_type,
+                "active": True,
+                "authority_hash": semantic_sha256_hash_ref(evidence),
+            },
+        )
+
+    def get_requester_authority(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        effective_at: datetime | None = None,
+    ) -> Mapping[str, Any]:
+        at = _instant(effective_at)
+        authority = dict(
+            self._oa_authority.get_requester_authority(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                effective_at=at,
+            )
+        )
+        leadership_positions: list[str] = []
+        for position_type in _BUSINESS_APPROVAL_LADDER:
+            assignment = (
+                self._organization.resolve_active_approver_assignment_in_ancestry(
+                    tenant_id=tenant_id,
+                    scope_subject_id=subject_id,
+                    position_type=position_type,
+                    effective_at=at,
+                )
+            )
+            if (
+                assignment is not None
+                and assignment.get("principal_ref_type") == "oa.user"
+                and str(assignment.get("principal_id")) == subject_id
+            ):
+                leadership_positions.append(position_type)
+        evidence = {
+            key: value for key, value in authority.items() if key != "authority_hash"
+        }
+        evidence["leadership_position_types"] = leadership_positions
+        return {
+            **evidence,
+            "authority_hash": semantic_sha256_hash_ref(evidence),
         }
 
 
@@ -278,6 +428,7 @@ class EosBusinessProposalApprovalService:
             tenant_id=tenant,
             requester_subject_id=requester,
             stages=stages,
+            effective_at=at,
         )
         candidate_stages: list[dict[str, Any]] = []
         project_ids = tuple(str(item) for item in revision["project_ids"])
@@ -407,6 +558,7 @@ class EosBusinessProposalApprovalService:
         tenant_id: str,
         requester_subject_id: str,
         stages: Sequence[Mapping[str, Any]],
+        effective_at: datetime,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         if self._requester_authority is None:
             return [dict(stage) for stage in stages], {
@@ -419,6 +571,7 @@ class EosBusinessProposalApprovalService:
             authority = self._requester_authority.get_requester_authority(
                 tenant_id=tenant_id,
                 subject_id=requester_subject_id,
+                effective_at=effective_at,
             )
         except Exception as exc:
             if isinstance(exc, EosBusinessProposalApprovalError):
@@ -426,7 +579,7 @@ class EosBusinessProposalApprovalService:
             raise _unavailable("OA requester leadership authority is unavailable") from exc
         if authority.get("status") != "ACTIVE":
             raise _denied("Requester membership is not active")
-        roles = authority.get("roles")
+        roles = authority.get("leadership_position_types", authority.get("roles"))
         if not isinstance(roles, Sequence) or isinstance(roles, (str, bytes)):
             raise _unavailable("OA requester leadership authority is malformed")
         leadership = sorted(
@@ -588,6 +741,7 @@ class EosBusinessProposalApprovalService:
                 project_ids=project_ids,
                 position_type=str(stage["position_type"]),
                 effective_at=effective_at,
+                requester_subject_id=requester_subject_id,
             )
         except Exception as exc:
             if isinstance(exc, EosBusinessProposalApprovalError):

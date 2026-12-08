@@ -87,6 +87,43 @@ describe("proposal review workspace", () => {
     expect(screen.getByText("계약 금액과 첨부 견적을 다시 확인해 주세요.")).toBeInTheDocument();
   });
 
+  it("allows a rejected proposal to create a correction revision", async () => {
+    const user = userEvent.setup();
+    const revise = vi.fn(async () => ({
+      ...PROPOSAL,
+      state: "DRAFT" as const,
+      version: 5,
+      current_revision_no: 2,
+    }));
+    renderPage(client({
+      list: async () => [{
+        ...PROPOSAL,
+        state: "REJECTED",
+        version: 4,
+        rejection_reason: "업무 범위와 견적을 보완해 주세요.",
+      }],
+      revise,
+    }));
+
+    expect(await screen.findByRole(
+      "heading",
+      { name: "반려 사유" },
+      ASYNC_RENDER_OPTIONS,
+    )).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/내용/));
+    await user.type(screen.getByLabelText(/내용/), "반려 의견을 반영한 보완 내용");
+    await user.click(screen.getByRole("button", { name: "revision 저장" }));
+
+    await waitFor(() => expect(revise).toHaveBeenCalledTimes(1));
+    expect(revise.mock.calls[0][1]).toMatchObject({
+      expected_version: 4,
+      expected_revision: 1,
+      purpose: "반려 의견을 반영한 보완 내용",
+      business_justification: "반려 의견을 반영한 보완 내용",
+    });
+    expect(await screen.findByText("새 revision으로 저장했습니다.")).toBeInTheDocument();
+  });
+
   it("requires explicit spend allocation and evidence review after approval", async () => {
     const user = userEvent.setup();
     const recordEvidence = vi.fn(async () => ({

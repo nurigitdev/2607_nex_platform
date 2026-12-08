@@ -323,8 +323,14 @@ async function projectPhase(browser, value, password) {
   let secondReceipt;
   try {
     await openProjectApplications(correction.page);
-    const row = correction.page.locator("tbody tr").filter({ hasText: project.name }).first();
-    await row.getByText(rejectionReason, { exact: true }).waitFor({ timeout: 180_000 });
+    const deadline = Date.now() + 180_000;
+    let row = correction.page.locator("tbody tr").filter({ hasText: project.name }).first();
+    while (!(await row.getByText(rejectionReason, { exact: true }).isVisible().catch(() => false))) {
+      if (Date.now() >= deadline) throw new Error("ProjectRejectionReceiptTimeout");
+      await correction.page.waitForTimeout(1_000);
+      await correction.page.reload({ waitUntil: "networkidle" });
+      row = correction.page.locator("tbody tr").filter({ hasText: project.name }).first();
+    }
     await row.getByRole("button", { name: "보완", exact: true }).click();
     await correction.page.getByText("내용을 변경해 새 revision으로 저장한 뒤 다시 상신할 수 있습니다.", { exact: true }).waitFor();
     const correctedOverview = `${project.overview}\n반려 의견을 반영해 범위와 증적을 보완했습니다.`;
@@ -392,7 +398,9 @@ async function projectPhase(browser, value, password) {
     return {
       status: "PASS",
       project_request_code: draft.code,
+      approved_project_id: approved.project_id,
       approved_project_code: approved.approved_project_code,
+      company_id: approved.company_id,
       first_case_id: firstReceipt.approval_case_id,
       second_case_id: secondReceipt.approval_case_id,
       first_revision: firstReceipt.application_revision,
@@ -421,7 +429,9 @@ async function postRestartPhase(browser, value, password) {
     return {
       status: "PASS",
       project_request_code: admitted[0].project_request_code,
+      approved_project_id: admitted[0].project_id,
       approved_project_code: admitted[0].approved_project_code,
+      company_id: admitted[0].company_id,
       current_revision: admitted[0].current_revision,
       downstream_ready: true,
       screenshots: [await capture(page, "09-project-post-restart.png")]

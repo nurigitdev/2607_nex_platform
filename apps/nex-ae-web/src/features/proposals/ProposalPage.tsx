@@ -150,7 +150,7 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
       revision.project_ids.length === 1 && index === 0 ? revision.requested_amount : "",
     ])),
   }));
-  const editable = proposal.state === "DRAFT";
+  const editable = proposal.state === "DRAFT" || proposal.state === "REJECTED";
   const selections = useMemo(() => preview?.required_stages.map(stage => ({
     stage_order: stage.stage_order,
     subject_id: approvers[stage.stage_order] ?? "",

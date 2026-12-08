@@ -7,7 +7,7 @@ import os
 import secrets
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -131,7 +131,17 @@ def _source_admission(root: Path) -> dict[str, Any]:
     }
 
 
-def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
+def _execute(
+    env: Mapping[str, str],
+    *,
+    root: Path,
+    extension_live_hook: Callable[..., Mapping[str, Any]] | None = None,
+    extension_post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
+    schema_prefix: str = "w80_ca00q2",
+    screenshot_dir: Path | None = None,
+    report_path: Path = DEFAULT_REPORT,
+    browser_report_path: Path = DEFAULT_BROWSER_REPORT,
+) -> dict[str, Any]:
     admitted = admit_live_profile(
         env,
         schema_path=root
@@ -167,10 +177,10 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     }
     runtime_env, isolation = administration._prepare_test_database_isolation(
         runtime_env,
-        schema_prefix="w80_ca00q2",
+        schema_prefix=schema_prefix,
         evidence_schema_version="mybee_w80_ca00q2_test_database_set.v1",
     )
-    screenshot_dir = Path(
+    screenshot_dir = screenshot_dir or Path(
         env.get("NEX_MYBEE_W80_CA00Q2_SCREENSHOT_DIR") or SCREENSHOT_DIR
     )
     screenshot_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -312,9 +322,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                 "foundation_profile": foundation_profile.profile_digest,
                 "database": str(foundation_database["evidence_hash"]),
             },
-            evidence_manifest_ref=(
-                "reports/deployment/mybee-w80-ca00q2-browser-evidence.json"
-            ),
+            evidence_manifest_ref=str(browser_report_path.relative_to(root)),
         )
 
         policy = _run_browser(q2_browser_env, phase="policy")
@@ -378,9 +386,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                 "policy": str(policy["policy_hash"]),
                 "database": str(database["evidence_hash"]),
             },
-            evidence_manifest_ref=(
-                "reports/deployment/mybee-w80-ca00q2-browser-evidence.json"
-            ),
+            evidence_manifest_ref=str(browser_report_path.relative_to(root)),
         )
         state.update(
             foundation_database=foundation_database,
@@ -399,13 +405,33 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "secret_included": False,
             "contact_values_included": False,
         }
-        installed._write_report(DEFAULT_BROWSER_REPORT, browser_receipt)
+        extension = (
+            dict(
+                extension_live_hook(
+                    urls=urls,
+                    runtime_env=installed_runtime_env,
+                    runtime_dir=runtime_dir,
+                    materials=materials,
+                    admitted=admitted,
+                    store=store,
+                    state=state,
+                    screenshot_dir=screenshot_dir,
+                    browser_env=common_browser_env,
+                )
+            )
+            if extension_live_hook is not None
+            else None
+        )
+        if extension is not None:
+            browser_receipt["extension"] = extension
+        installed._write_report(browser_report_path, browser_receipt)
         return {
             "status": "PASS",
             "provisioning_checkpoint": provisioning_completed,
             "project_checkpoint": project_completed,
             "browser": browser_receipt,
             "database": database,
+            "extension": extension,
             "actual_postgres": True,
             "actual_playwright": True,
             "remote_provider_contacted": False,
@@ -460,11 +486,29 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             raise ProjectReentryJourneyError(
                 "CA00Q.2 post-restart invariants failed: " + ",".join(failed)
             )
+        extension = (
+            dict(
+                extension_post_restart_hook(
+                    urls=urls,
+                    runtime_env=values["runtime_env"],
+                    runtime_dir=Path(values["runtime_dir"]),
+                    materials=values["materials"],
+                    admitted=admitted,
+                    store=store,
+                    state=state,
+                    screenshot_dir=screenshot_dir,
+                    browser_env=common_browser_env,
+                )
+            )
+            if extension_post_restart_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "checks": checks,
             "browser": recovered,
             "database": database,
+            "extension": extension,
             "secret_included": False,
             "contact_values_included": False,
         }
@@ -529,7 +573,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         contact_values_included=False,
     )
     installed._assert_redacted(result, {admitted.initial_password})
-    installed._write_report(DEFAULT_REPORT, result)
+    installed._write_report(report_path, result)
     return result
 
 
@@ -727,10 +771,13 @@ def _project_database_evidence(
             )
             project = connection.execute(
                 text(
-                    "SELECT project_id::text, project_code, project_request_code, "
-                    "status, version, authorization_sync_state, agent_sync_state "
-                    "FROM eos_project WHERE tenant_id=:tenant "
-                    "AND project_request_code=:code"
+                    "SELECT p.project_id::text, b.company_id::text, p.project_code, "
+                    "p.project_request_code, p.status, p.version, "
+                    "p.authorization_sync_state, p.agent_sync_state "
+                    "FROM eos_project p JOIN eos_project_company_binding b "
+                    "ON b.tenant_id=p.tenant_id AND b.project_id=p.project_id "
+                    "AND b.state='APPROVED' WHERE p.tenant_id=:tenant "
+                    "AND p.project_request_code=:code"
                 ),
                 {"tenant": tenant_id, "code": project_request_code},
             ).mappings().one_or_none()

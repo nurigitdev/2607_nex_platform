@@ -197,6 +197,7 @@ from .business_proposal_approval import (
     ApprovalLineSelectionInput,
     EosBusinessProposalApprovalError,
     EosBusinessProposalApprovalService,
+    EosOrganizationApprovalAuthoritySource,
     HttpOaApprovalCandidateAuthoritySource,
 )
 from .business_proposal_lifecycle import EosBusinessProposalLifecycleService
@@ -1382,6 +1383,7 @@ __all__ = (
     "EosVoucherCommandError",
     "EosVoucherError",
     "EosVoucherVerificationError",
+    "EosOrganizationApprovalAuthoritySource",
     "FxRatePolicyInput",
     "FxRateSnapshotInput",
     "HttpAeVoucherAttachmentResolver",

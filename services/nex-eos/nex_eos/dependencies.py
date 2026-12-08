@@ -53,6 +53,7 @@ from .business_formal_wc import (
 from .business_numbers import EosBusinessNumberService
 from .business_proposal_approval import (
     EosBusinessProposalApprovalService,
+    EosOrganizationApprovalAuthoritySource,
     HttpOaApprovalCandidateAuthoritySource,
 )
 from .business_proposal_lifecycle import EosBusinessProposalLifecycleService
@@ -482,7 +483,7 @@ def build_eos_dependencies(
         if oa_token
         else None
     )
-    approval_candidate_authority = (
+    oa_membership_authority = (
         HttpOaApprovalCandidateAuthoritySource(
             base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
             service_token=oa_token,
@@ -491,6 +492,14 @@ def build_eos_dependencies(
             ),
         )
         if oa_token
+        else None
+    )
+    approval_candidate_authority = (
+        EosOrganizationApprovalAuthoritySource(
+            organization,
+            oa_membership_authority,
+        )
+        if organization is not None and oa_membership_authority is not None
         else None
     )
     business_proposal_approval = (

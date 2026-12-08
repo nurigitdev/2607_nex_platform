@@ -14,7 +14,10 @@ from nex_eos import (
     EosBusinessProposalApprovalError,
     EosBusinessProposalApprovalService,
 )
-from nex_eos.business_proposal_approval import HttpOaApprovalCandidateAuthoritySource
+from nex_eos.business_proposal_approval import (
+    EosOrganizationApprovalAuthoritySource,
+    HttpOaApprovalCandidateAuthoritySource,
+)
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 TENANT = "VO00"
@@ -231,7 +234,11 @@ def test_http_oa_authority_source_admits_candidates_and_requester(monkeypatch):
                     "revision": 9,
                     "status": "ACTIVE",
                     "roles": ["TEAM_LEAD", "employee"],
-                }
+                    "scopes": ["approval:decide", "approval:read"],
+                },
+                "subject_registry_snapshot": {
+                    "subject": {"display_name": "Team Lead"}
+                },
             },
         )
     )
@@ -259,6 +266,8 @@ def test_http_oa_authority_source_admits_candidates_and_requester(monkeypatch):
 
     assert candidates[0]["subject_id"] == "approver-team"
     assert authority["roles"] == ["TEAM_LEAD", "employee"]
+    assert authority["scopes"] == ["approval:decide", "approval:read"]
+    assert authority["display_name"] == "Team Lead"
     assert authority["authority_hash"] == semantic_sha256_hash_ref(
         {key: value for key, value in authority.items() if key != "authority_hash"}
     )
@@ -327,6 +336,170 @@ def test_http_oa_authority_source_fails_closed_for_token_transport_and_shapes(
         admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
     with pytest.raises(TypeError, match="roles"):
         admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
+
+
+class _OrganizationAuthority:
+    def __init__(self, assignments):
+        self.assignments = assignments
+        self.calls = []
+
+    def resolve_active_approver_assignment_in_ancestry(self, **kwargs):
+        self.calls.append(kwargs)
+        value = self.assignments.get(kwargs["position_type"])
+        return copy.deepcopy(value)
+
+
+class _OaMembershipAuthority:
+    def __init__(self, values):
+        self.values = values
+        self.calls = []
+
+    def get_requester_authority(self, **kwargs):
+        self.calls.append(kwargs)
+        value = copy.deepcopy(self.values[kwargs["subject_id"]])
+        semantic = {key: item for key, item in value.items() if key != "authority_hash"}
+        return {**semantic, "authority_hash": semantic_sha256_hash_ref(semantic)}
+
+
+def _organization_assignment(position_type, subject_id, marker):
+    return {
+        "position_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"position:{marker}")),
+        "position_type": position_type,
+        "org_unit_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"unit:{marker}")),
+        "position_assignment_id": str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"assignment:{marker}")
+        ),
+        "principal_ref_type": "oa.user",
+        "principal_id": subject_id,
+        "position_assignment_version": 4,
+        "org_unit_version": 3,
+        "scope_membership_id": str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"membership:{marker}")
+        ),
+        "scope_membership_version": 2,
+    }
+
+
+def test_organization_authority_resolves_leader_and_keeps_oa_as_identity_sor():
+    organization = _OrganizationAuthority(
+        {
+            "TEAM_LEAD": _organization_assignment(
+                "TEAM_LEAD", "team-lead", "team"
+            )
+        }
+    )
+    oa = _OaMembershipAuthority(
+        {
+            "team-lead": {
+                "tenant_id": TENANT,
+                "subject_id": "team-lead",
+                "display_name": "김 팀장",
+                "membership_revision": 7,
+                "status": "ACTIVE",
+                "roles": ["business_approver", "employee"],
+                "scopes": ["approval:decide", "approval:read"],
+            }
+        }
+    )
+    source = EosOrganizationApprovalAuthoritySource(organization, oa)
+
+    candidates = source.list_eligible_candidates(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        project_ids=(PROJECT_A,),
+        position_type="TEAM_LEAD",
+        effective_at=NOW,
+        requester_subject_id=REQUESTER,
+    )
+
+    assert len(candidates) == 1
+    assert candidates[0]["subject_id"] == "team-lead"
+    assert candidates[0]["position_type"] == "TEAM_LEAD"
+    assert candidates[0]["display_name"] == "김 팀장"
+    assert candidates[0]["authority_hash"].startswith("sha256:")
+    assert organization.calls[0]["scope_subject_id"] == REQUESTER
+    assert oa.calls[0]["subject_id"] == "team-lead"
+
+
+@pytest.mark.parametrize(
+    "status,scopes",
+    (("DISABLED", ["approval:decide"]), ("ACTIVE", ["approval:read"])),
+)
+def test_organization_authority_rejects_inactive_or_unauthorized_leader(
+    status, scopes
+):
+    source = EosOrganizationApprovalAuthoritySource(
+        _OrganizationAuthority(
+            {
+                "TEAM_LEAD": _organization_assignment(
+                    "TEAM_LEAD", "team-lead", "team"
+                )
+            }
+        ),
+        _OaMembershipAuthority(
+            {
+                "team-lead": {
+                    "tenant_id": TENANT,
+                    "subject_id": "team-lead",
+                    "display_name": "김 팀장",
+                    "membership_revision": 7,
+                    "status": status,
+                    "roles": ["business_approver"],
+                    "scopes": scopes,
+                }
+            }
+        ),
+    )
+
+    assert source.list_eligible_candidates(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        project_ids=(),
+        position_type="TEAM_LEAD",
+        effective_at=NOW,
+        requester_subject_id=REQUESTER,
+    ) == ()
+
+
+def test_organization_authority_derives_requester_leadership_without_oa_role_copy():
+    organization = _OrganizationAuthority(
+        {
+            "PART_LEAD": None,
+            "TEAM_LEAD": _organization_assignment(
+                "TEAM_LEAD", REQUESTER, "team"
+            ),
+            "GROUP_LEAD": _organization_assignment(
+                "GROUP_LEAD", "group-lead", "group"
+            ),
+            "CEO": _organization_assignment("CEO", "ceo", "company"),
+        }
+    )
+    source = EosOrganizationApprovalAuthoritySource(
+        organization,
+        _OaMembershipAuthority(
+            {
+                REQUESTER: {
+                    "tenant_id": TENANT,
+                    "subject_id": REQUESTER,
+                    "display_name": "요청 팀장",
+                    "membership_revision": 11,
+                    "status": "ACTIVE",
+                    "roles": ["employee"],
+                    "scopes": ["workspace:use"],
+                }
+            }
+        ),
+    )
+
+    authority = source.get_requester_authority(
+        tenant_id=TENANT,
+        subject_id=REQUESTER,
+        effective_at=NOW,
+    )
+
+    assert authority["roles"] == ["employee"]
+    assert authority["leadership_position_types"] == ["TEAM_LEAD"]
+    assert authority["authority_hash"].startswith("sha256:")
 
 
 def test_identity_currency_preview_and_exact_line_selection_are_deterministic():
@@ -409,7 +582,11 @@ def test_requester_relative_route_starts_above_fresh_oa_leadership(
         expected_route
     )
     assert authority.calls == [
-        {"tenant_id": TENANT, "subject_id": REQUESTER}
+            {
+                "tenant_id": TENANT,
+                "subject_id": REQUESTER,
+                "effective_at": NOW,
+            }
     ]
 
 
