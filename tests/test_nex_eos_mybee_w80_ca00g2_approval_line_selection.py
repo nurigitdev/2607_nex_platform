@@ -317,6 +317,15 @@ def test_http_oa_authority_source_fails_closed_for_token_transport_and_shapes(
             {"items": {}},
             {"membership": []},
             {"membership": {"roles": "TEAM_LEAD"}},
+            {
+                "membership": {
+                    "revision": 9,
+                    "status": "ACTIVE",
+                    "roles": ["employee"],
+                    "scopes": ["workspace:use"],
+                },
+                "subject_registry_snapshot": {},
+            },
         )
     )
     monkeypatch.setattr(
@@ -335,6 +344,8 @@ def test_http_oa_authority_source_fails_closed_for_token_transport_and_shapes(
     with pytest.raises(TypeError, match="authority response"):
         admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
     with pytest.raises(TypeError, match="roles"):
+        admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
+    with pytest.raises(TypeError, match="subject"):
         admitted.get_requester_authority(tenant_id=TENANT, subject_id=REQUESTER)
 
 
@@ -459,6 +470,32 @@ def test_organization_authority_rejects_inactive_or_unauthorized_leader(
                 }
             }
         ),
+    )
+
+    assert source.list_eligible_candidates(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        project_ids=(),
+        position_type="TEAM_LEAD",
+        effective_at=NOW,
+        requester_subject_id=REQUESTER,
+    ) == ()
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    (
+        None,
+        {
+            **_organization_assignment("TEAM_LEAD", "team-lead", "team"),
+            "principal_ref_type": "external.user",
+        },
+    ),
+)
+def test_organization_authority_rejects_missing_or_non_oa_assignment(assignment):
+    source = EosOrganizationApprovalAuthoritySource(
+        _OrganizationAuthority({"TEAM_LEAD": assignment}),
+        _OaMembershipAuthority({}),
     )
 
     assert source.list_eligible_candidates(

@@ -479,6 +479,21 @@ The parent journey evidence is fixed in
 - bind new policy preview and approval case;
 - verify two-stage success after rejected revision.
 
+**As-Built:** CLOSED on 2026-12-08. The installed journey preserved revision 2
+and its rejected approval case as immutable evidence, appended corrected DRAFT
+revision 3, created a distinct revision-scoped case, and approved it through
+ordered `TEAM_LEAD -> GROUP_LEAD` stages. EOS organization ancestry supplies
+leadership positions while OA remains the fresh identity and scope authority;
+organization positions are not copied into OA roles. Terminal approval
+receipts resume a registered Product wait but remain valid manual/menu flow
+receipts when no Product wait exists. The exact-head acceptance passed against
+all eight actual test PostgreSQL databases and 231 current migrations with
+canonical Compose, OpenBao, RustFS, Playwright, signed workers, restart, exact
+replay, 28 retained screenshots, and zero residue. AE statement coverage rose
+to `96.39846%` and branch coverage remained `94.41686%`; EOS rose to
+`96.78922%` statement and `94.88978%` branch. Detailed evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q3_proposal_rejection_reentry.md`.
+
 ### W80-CA00Q.4: TEST_MYBEE_004 Three-Stage Approval
 
 - execute the independent three-stage policy and negative authority matrix;
