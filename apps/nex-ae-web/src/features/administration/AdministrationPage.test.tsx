@@ -52,6 +52,16 @@ describe("role-aware administration pages", () => {
     expect(document.body.textContent).not.toMatch(/endpoint|model_revision|service_token|object_ref/i);
   });
 
+  it("keeps organization administration available when an optional projection fails", async () => {
+    const source = client({ getObservability: vi.fn(async () => { throw new Error("observability unavailable"); }) });
+    render(<TenantAdministrationPage client={source} />);
+    expect(await screen.findByRole("heading", { name: "Tenant 관리" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("observability unavailable");
+    await userEvent.click(screen.getByRole("tab", { name: "조직도" }));
+    expect(screen.getByText("VO00 회사")).toBeInTheDocument();
+    expect(screen.getAllByText("재무팀").length).toBeGreaterThan(0);
+  });
+
   it("creates a user and explains soft suspension", async () => {
     const source = client();
     const user = userEvent.setup();

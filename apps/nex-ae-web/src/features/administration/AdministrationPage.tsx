@@ -95,13 +95,22 @@ export function TenantAdministrationPage({ client }: { readonly client: Administ
     try {
       const next = await client.getCapabilities();
       setCapabilities(next);
-      const [auth, events, status, org] = await Promise.all([
-        next.tenantAuthorizationRead ? client.getAuthorization(next.tenantId) : Promise.resolve(null),
-        next.tenantAuditRead ? client.getAccessEvents(next.tenantId) : Promise.resolve([]),
-        next.tenantObserve ? client.getObservability(next.tenantId) : Promise.resolve(null),
-        next.tenantOrganizationRead ? client.getOrganization(next.tenantId) : Promise.resolve(null),
+      const results = await Promise.allSettled([
+        next.tenantAuthorizationRead
+          ? client.getAuthorization(next.tenantId).then(setAuthorization)
+          : Promise.resolve(setAuthorization(null)),
+        next.tenantAuditRead
+          ? client.getAccessEvents(next.tenantId).then(setAccessEvents)
+          : Promise.resolve(setAccessEvents([])),
+        next.tenantObserve
+          ? client.getObservability(next.tenantId).then(setObservability)
+          : Promise.resolve(setObservability(null)),
+        next.tenantOrganizationRead
+          ? client.getOrganization(next.tenantId).then(setOrganization)
+          : Promise.resolve(setOrganization(null)),
       ]);
-      setAuthorization(auth); setAccessEvents(events); setObservability(status); setOrganization(org);
+      const failure = results.find(result => result.status === "rejected");
+      if (failure?.status === "rejected") setError(errorMessage(failure.reason));
     } catch (cause) { setError(errorMessage(cause)); }
   }
   useEffect(() => { void refresh(); }, [client]);
