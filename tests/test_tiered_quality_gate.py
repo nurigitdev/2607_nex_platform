@@ -458,6 +458,8 @@ def test_execute_plan_success_and_helpers(tmp_path: Path) -> None:
     assert gate._deduplicated(("a", "b", "a")) == ["a", "b"]
     assert gate._format_threshold(95.0) == "95"
     assert gate._format_threshold(94.5) == "94.5"
+    assert gate._format_threshold(96.3984625512306) == "96.3984625512306"
+    assert gate._format_threshold(94.41685679774527) == "94.41685679774527"
     assert gate._plan_payload(plan)["commands"] == [["first"], ["second"]]
     assert (
         gate._coverage_source_argument("services/nex-cx/nex_cx/generation.py")

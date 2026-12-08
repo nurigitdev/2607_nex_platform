@@ -499,6 +499,20 @@ to `96.39846%` and branch coverage remained `94.41686%`; EOS rose to
 - execute the independent three-stage policy and negative authority matrix;
 - preserve ordered activation, SoD, and immutable decision evidence.
 
+**As-Built:** CLOSED on 2026-12-08. The installed product journey registered a
+separate organization-backed three-stage policy and approved a reviewed
+BusinessProposal through ordered `TEAM_LEAD -> GROUP_LEAD -> CEO` gates owned
+by three distinct active principals. The requester, an active non-nominated
+approver, and inactive later stages could not inspect or decide an unauthorized
+gate. All three decisions replayed exactly, one revision-scoped case produced
+one ACTIVE approved-document envelope, and restart preserved the same terminal
+state. The exact-head acceptance passed against all eight actual test
+PostgreSQL databases and 231 current migrations with canonical Compose,
+OpenBao, RustFS, Playwright, signed workers, 36 retained screenshots, and zero
+residue. No remote provider, product migration, or scenario-specific runtime
+branch was required. Detailed evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q4_three_stage_approval.md`.
+
 ### W80-CA00Q.5: TEST_MYBEE_005 Dinner Voucher Journey
 
 - execute spend, evidence, accounting rejection, receipt correction, approval,

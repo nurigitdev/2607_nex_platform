@@ -488,7 +488,9 @@ def _deduplicated(values: Sequence[str]) -> list[str]:
 
 
 def _format_threshold(value: float) -> str:
-    return f"{value:g}"
+    if value.is_integer():
+        return str(int(value))
+    return repr(value)
 
 
 def _run_command(command: Sequence[str], root: Path, environ: Mapping[str, str]) -> int:

@@ -11,21 +11,21 @@ import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 const PHASES = new Set(["policy", "proposal", "post-restart"]);
 const STAGES = ["TEAM_LEAD", "GROUP_LEAD"];
 
-function required(name) {
+export function required(name) {
   const value = String(process.env[name] ?? "").trim();
   if (!value) throw new Error(`MissingEnvironment:${name}`);
   return value;
 }
 
-async function protectedText(name) {
+export async function protectedText(name) {
   return (await readFile(required(name), "utf8")).replace(/[\r\n]+$/u, "");
 }
 
-async function profile() {
+export async function profile() {
   return JSON.parse(await protectedText("NEX_MYBEE_LIVE_PROFILE_FILE"));
 }
 
-function actorByAlias(value, alias) {
+export function actorByAlias(value, alias) {
   const actor = value.actors.find(item => item.alias === alias);
   if (!actor) throw new Error(`ProfileActorMissing:${alias}`);
   return actor;
@@ -56,7 +56,7 @@ function proposalActors(value) {
   return { requester, approvers };
 }
 
-function stableUuid(domain, ...values) {
+export function stableUuid(domain, ...values) {
   const hex = createHash("sha256")
     .update([domain, ...values].join("\u001f"), "utf8")
     .digest("hex")
@@ -68,7 +68,7 @@ function stableUuid(domain, ...values) {
   return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
 }
 
-function exclusiveMoneyUpperBound(value) {
+export function exclusiveMoneyUpperBound(value) {
   const match = String(value).trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
   if (!match) throw new Error("ProposalAmountInvalid");
   const minor = BigInt(match[1]) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
@@ -76,7 +76,7 @@ function exclusiveMoneyUpperBound(value) {
   return `${upper / 100n}.${String(upper % 100n).padStart(2, "0")}`;
 }
 
-async function capture(page, name) {
+export async function capture(page, name) {
   const directory = resolve(required("NEX_MYBEE_W80_CA00Q3_SCREENSHOT_DIR"));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await chmod(directory, 0o700);
@@ -94,7 +94,7 @@ async function capture(page, name) {
   return target;
 }
 
-async function fetchJson(page, path, options = {}) {
+export async function fetchJson(page, path, options = {}) {
   return page.evaluate(async ({ requestPath, requestOptions }) => {
     const response = await fetch(requestPath, {
       credentials: "same-origin",
@@ -111,7 +111,7 @@ async function fetchJson(page, path, options = {}) {
   }, { requestPath: path, requestOptions: options });
 }
 
-async function authenticatedPage(browser, employeeId, password) {
+export async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
     viewport: { width: 1440, height: 1050 }
@@ -130,7 +130,7 @@ async function authenticatedPage(browser, employeeId, password) {
   return { context, page };
 }
 
-async function gotoRoute(page, route) {
+export async function gotoRoute(page, route) {
   await page.goto(`${required("NEX_MYBEE_W80_CA00Q3_WEB_URL")}${route}`, {
     waitUntil: "domcontentloaded",
     timeout: 60_000
@@ -179,7 +179,7 @@ async function policyPhase(browser, value, password) {
   }
 }
 
-async function openProposal(page, title) {
+export async function openProposal(page, title) {
   await gotoRoute(page, "/proposals");
   await page.getByRole("heading", { name: "품의서", exact: true }).waitFor();
   const item = page.getByLabel("품의서 목록").getByRole("button").filter({ hasText: title }).first();
@@ -188,7 +188,7 @@ async function openProposal(page, title) {
   await page.getByRole("heading", { name: title, exact: true }).waitFor();
 }
 
-async function saveReviewedRevision(page, title, content, attachmentName) {
+export async function saveReviewedRevision(page, title, content, attachmentName) {
   await openProposal(page, title);
   const editor = page.getByRole("article");
   await editor.getByLabel(/^내용/).fill(content);
@@ -209,7 +209,7 @@ async function saveReviewedRevision(page, title, content, attachmentName) {
   return body;
 }
 
-async function previewAndSubmit(page, proposal, approvers) {
+export async function previewAndSubmit(page, proposal, approvers) {
   await openProposal(page, proposal.current_revision.title);
   const previewResponse = page.waitForResponse(response =>
     response.request().method() === "POST" &&
@@ -262,7 +262,7 @@ async function previewAndSubmit(page, proposal, approvers) {
   return { replay_status: replay.status };
 }
 
-async function waitProposal(page, proposalId, state) {
+export async function waitProposal(page, proposalId, state) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
     let result;
@@ -278,7 +278,7 @@ async function waitProposal(page, proposalId, state) {
   throw new Error(`ProposalStateTimeout:${state}`);
 }
 
-async function decide(browser, actor, password, title, action, reason, screenshotName) {
+export async function decide(browser, actor, password, title, action, reason, screenshotName) {
   const { context, page } = await authenticatedPage(browser, actor.employee_id, password);
   try {
     await gotoRoute(page, "/approvals");
