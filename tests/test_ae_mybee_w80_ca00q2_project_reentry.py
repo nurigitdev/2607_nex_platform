@@ -51,3 +51,4 @@ def test_ca00q2_runner_keeps_scenario_values_out_of_product_runtime() -> None:
     assert "approval_case_id" in source
     assert "application_revision" in source
     assert "eos_project_app_revision" in source
+    assert "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE" in source

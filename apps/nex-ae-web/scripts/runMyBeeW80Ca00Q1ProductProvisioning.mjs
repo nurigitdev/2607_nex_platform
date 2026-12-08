@@ -57,7 +57,10 @@ function hashRef(value) {
 }
 
 function initialPeriod(value) {
-  const source = value.scenarios?.project?.start_date ?? new Date().toISOString().slice(0, 10);
+  const source = required("NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE");
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(source)) {
+    throw new Error("InvalidProvisioningEffectiveDate");
+  }
   const start = new Date(`${source.slice(0, 7)}-01T00:00:00Z`);
   const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
   return {

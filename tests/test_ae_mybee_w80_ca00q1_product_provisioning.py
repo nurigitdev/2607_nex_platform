@@ -28,6 +28,13 @@ def test_source_admission_freezes_product_provisioning_boundary() -> None:
     assert result["profile_driven"] is True
     assert result["product_scenario_residue"] == []
 
+    browser_source = (
+        ROOT
+        / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs"
+    ).read_text(encoding="utf-8")
+    assert "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE" in browser_source
+    assert "value.scenarios?.project?.start_date" not in browser_source
+
 
 def test_source_admission_rejects_missing_runner_and_package_command(
     tmp_path: Path,

@@ -204,6 +204,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         "NEX_MYBEE_W80_CA00Q1_WEB_URL": "https://ae.nex-staging.test:8443",
         "NEX_MYBEE_W80_CA00Q1_SCREENSHOT_DIR": str(screenshot_dir),
         "NEX_MYBEE_W80_CA00Q1_TENANT_ID": tenant_id,
+        "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE": datetime.now(UTC).date().isoformat(),
         "NEX_MYBEE_W80_CA00Q1_PLATFORM_EMPLOYEE_ID": "CA00Q1-PLATFORM",
         "NEX_MYBEE_W80_CA00Q1_FOUNDATION_PROFILE_ID": foundation_profile.profile_id,
         "NEX_MYBEE_W80_CA00Q1_FOUNDATION_PROFILE_DIGEST": (
