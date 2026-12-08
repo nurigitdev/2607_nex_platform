@@ -118,7 +118,7 @@ def test_credential_activation_accepts_trace_drift_and_exact_semantic_replay(
     responses = iter(
         (
             (200, {**common, "replay": False, "request_id": "request-1"}),
-            (200, {**common, "replay": True, "request_id": "request-2"}),
+            (200, {**common, "replay": False, "request_id": "request-2"}),
         )
     )
     monkeypatch.setattr(
@@ -145,7 +145,7 @@ def test_credential_activation_accepts_trace_drift_and_exact_semantic_replay(
 
 @pytest.mark.parametrize(
     ("first_replay", "second_replay", "drift"),
-    ((True, True, False), (False, False, False), (False, True, True)),
+    ((True, False, False), (False, True, False), (False, False, True)),
 )
 def test_credential_activation_rejects_invalid_replay(
     monkeypatch: pytest.MonkeyPatch,

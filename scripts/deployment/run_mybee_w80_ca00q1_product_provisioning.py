@@ -539,7 +539,13 @@ def _activate_credential(
         raise ProductProvisioningJourneyError(
             f"credential activation replay drifted for {actor_alias}"
         )
-    if response.get("replay") is not False or replay.get("replay") is not True:
+    first_replay = response.get("replay")
+    second_replay = replay.get("replay")
+    if (
+        not isinstance(first_replay, bool)
+        or not isinstance(second_replay, bool)
+        or first_replay is not second_replay
+    ):
         raise ProductProvisioningJourneyError(
             f"credential activation replay state is invalid for {actor_alias}"
         )
