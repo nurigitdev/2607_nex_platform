@@ -75,6 +75,31 @@ def test_actor_lookup_and_provision_receipt_are_fail_closed_and_redacted() -> No
     assert receipt == {"status": "PASS", "organization_count": 2}
 
 
+def test_service_token_requests_only_required_oa_admin_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    observed = {}
+
+    def exchange(*_args, **kwargs):
+        observed.update(kwargs["body"])
+        return 200, {"access_token": "signed-token"}
+
+    monkeypatch.setattr(runner.installed, "_https_json", exchange)
+    materials = {
+        "nex-ae-api": SimpleNamespace(
+            credential_id="credential-id", client_secret="client-secret"
+        )
+    }
+
+    token = runner._issue_service_token(
+        runtime_dir=tmp_path, materials=materials, audience="nex-oa"
+    )
+
+    assert token == "signed-token"
+    assert observed["audience"] == "nex-oa"
+    assert observed["scope"].split() == ["service:call", "tenant:identity:admin"]
+
+
 def test_credential_activation_accepts_trace_drift_and_exact_semantic_replay(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

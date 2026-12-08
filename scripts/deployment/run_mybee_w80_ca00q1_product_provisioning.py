@@ -463,7 +463,7 @@ def _issue_service_token(
             "credential_id": material.credential_id,
             "client_secret": material.client_secret,
             "audience": audience,
-            "scope": "service:call",
+            "scope": "service:call tenant:identity:admin",
         },
     )
     token = payload.get("access_token")
