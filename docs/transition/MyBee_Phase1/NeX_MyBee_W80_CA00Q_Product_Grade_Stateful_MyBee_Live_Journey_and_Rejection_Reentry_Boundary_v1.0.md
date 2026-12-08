@@ -426,17 +426,20 @@ CA00Q acceptance.
 - provision and verify organization, users, authority, and credentials through
   product paths.
 
-**Entry correction:** `W80-CA00Q.1A`, `W80-CA00Q.1B`, and `W80-CA00Q.1C` are CLOSED. EOS now owns a Tenant-scoped
-Employee Directory business profile while OA remains identity/authorization
-SoR. EOS also exposes a versioned, digest-bound Tenant Business Foundation
-profile and restart-safe protected coordinator for the authoritative business
-master boundary. OA now binds initial credential activation to the authoritative
-membership bootstrap reference without exposing or persisting a raw password.
-Privacy, replay, partial-resume, cross-Tenant, OCI packaging, and PostgreSQL
-acceptance pass. The parent Slice remains OPEN because the historical M10 runner
-has not yet been replaced by one product-path composition covering Tenant,
-administrator, organization, employees, authority, credentials, and this new
-foundation coordinator.
+**As-Built:** CLOSED on 2026-12-08. `W80-CA00Q.1A`, `W80-CA00Q.1B`, and
+`W80-CA00Q.1C` close Employee Directory ownership, Tenant Business Foundation,
+and bootstrap-bound initial credential activation respectively. The parent
+Slice now composes them through installed product paths: Platform Admin creates
+the Tenant and first administrator; Tenant Admin creates the admitted business
+foundation, organization hierarchy, users, leadership, authority, credentials,
+and Employee Directory profiles. The exact-head acceptance passed against all
+8 actual test PostgreSQL databases and 229 current migrations with canonical
+Compose, OpenBao, RustFS, Playwright, signed workers, restart, exact replay,
+cross-role SoD, and zero residue. Eight actors authenticated before and after
+restart; 8 screenshots were retained. No remote provider was required or
+contacted. Historical M10 direct business-state seeds are not evidence for this
+closure. Source and evidence details are fixed in
+`docs/slices/mybee_phase1_w80_ca00q1_product_provisioning.md`.
 
 ### W80-CA00Q.2: TEST_MYBEE_002 Project Rejection/Re-entry
 

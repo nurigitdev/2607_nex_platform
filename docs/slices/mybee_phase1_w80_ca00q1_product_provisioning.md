@@ -45,20 +45,41 @@ permissions.
 
 ## Verification
 
-- Focused Python tests: PASS, 29 tests including the CA00Q.0 compatibility
-  baseline.
-- AE Web TypeScript check: PASS.
-- AE Web Node tests: PASS, 434 tests.
-- AE Web React tests: PASS, 231 tests.
-- Ruff check and format: PASS.
-- Source admission: PASS.
-- Canonical OCI build, actual PostgreSQL, Compose, Playwright, restart/replay,
-  Slice Gate, and zero-residue evidence: pending the source-bound installed
-  execution.
+- Focused Python tests: PASS, 14 tests.
+- AE API Slice Gate: PASS, 7,486 passed and 57 protected opt-in tests skipped;
+  statement coverage `96.40%`, branch coverage `94.42%`.
+- `administration_facade.py` focused coverage: statement `99.55%`, branch
+  `96.43%`.
+- AE Web Slice Gate: PASS, 297 tests; statement coverage `97.78%`, branch
+  coverage `97.28%`.
+- Ruff, TypeScript, contract, ownership, dependency, and source-admission
+  checks: PASS.
+- Canonical OCI release set: PASS, 9/9 images, complete-release-set digest
+  `sha256:b837b102e0759d5e287aefc31b626d005e0aeada924794ab27f1e2949ebbf4a5`.
+- AE product runtime image: PASS, image ID
+  `sha256:0722d402aead2bbd1223562d2c700f63e9e1025d194a3045f81bc6070d8e284f`.
+- Installed acceptance: PASS against all 8 actual test PostgreSQL databases
+  with 229 current migrations, canonical Compose, OpenBao, RustFS, and
+  Playwright.
+- Product provisioning: PASS with 1 Tenant, 1 legal entity, 6 organization
+  units, 8 users and memberships, 8 credentials, 8 employee profiles, and 5
+  leadership position assignments.
+- Authority and SoD: PASS for requester, business approver, and accounting
+  approver separation.
+- Restart/replay: PASS. All 8 users reauthenticated, identity and business
+  state remained stable, the login audit advanced from 9 to 17 records, the
+  stage receipt exact-replayed, and signed worker token bootstrap/heartbeat
+  renewed.
+- Queue and cleanup: PASS. AE runtime, WC delivery, and EOS outbox counts
+  remained zero; isolated schemas were removed with zero residue.
+- Evidence: PASS, 8 protected screenshots and sanitized reports at
+  `reports/mybee/w80-ca00q1-product-provisioning/` and
+  `reports/deployment/mybee-w80-ca00q1-product-provisioning.json`.
 
 ## Status
 
-IMPLEMENTED, INSTALLED ACCEPTANCE PENDING. The implementation commit is
-created before OCI build because the canonical builder correctly rejects a
-dirty build context. The final As-Built update records the immutable image and
-installed acceptance receipts.
+CLOSED on 2026-12-08 at source head `aa8ccd4051cf`. `TEST_MYBEE_001` is now a
+product-path installation receipt rather than historical seed evidence. The
+profile remains data-driven, no remote provider was required or contacted,
+and no Tenant, employee, organization, or scenario value was introduced into
+product runtime code.
