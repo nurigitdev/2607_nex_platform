@@ -296,6 +296,7 @@ def test_javascript_runner_is_profile_driven_and_contains_no_business_fixture() 
     assert "foundation.body?.result?.state" not in source
     assert 'new Date(`${date}T00:00:00Z`)' in source
     assert source.count("effective_from: organizationEffectiveFrom") == 3
+    assert 'getByRole("button", { name: "새로고침", exact: true })' in source
     assert 'getByRole("region", { name: "Tenant 조직도" })' in source
     for forbidden in (
         "누리보이스",

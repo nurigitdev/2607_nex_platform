@@ -364,6 +364,12 @@ async function provisionPhase(browser, value, password) {
       throw new Error(`EmployeeDirectoryProjectionStatus${directory.status}`);
     }
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
+    const refreshPromise = page.waitForResponse(response =>
+      response.url().includes(`/api/v1/administration/tenants/${tenantId}/organization`) &&
+      response.request().method() === "GET"
+    );
+    await page.getByRole("button", { name: "새로고침", exact: true }).click();
+    await refreshPromise;
     await page.getByRole("tab", { name: "조직도" }).click();
     await page.getByRole("region", { name: "Tenant 조직도" }).waitFor();
     return {
