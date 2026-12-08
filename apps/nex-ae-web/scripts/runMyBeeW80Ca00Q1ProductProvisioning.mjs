@@ -363,6 +363,14 @@ async function provisionPhase(browser, value, password) {
     if (directory.status !== 200 || directory.body?.contact_redacted !== true) {
       throw new Error(`EmployeeDirectoryProjectionStatus${directory.status}`);
     }
+    const organizationSnapshot = await fetchJson(page, organizationBase);
+    if (
+      organizationSnapshot.status !== 200 ||
+      !Array.isArray(organizationSnapshot.body?.org_units) ||
+      organizationSnapshot.body.org_units.length !== orgIds.size
+    ) {
+      throw new Error(`OrganizationSnapshotStatus${organizationSnapshot.status}`);
+    }
     await openAdministration(page, "Tenant 관리", "Tenant 관리");
     const refreshPromise = page.waitForResponse(response =>
       response.url().includes(`/api/v1/administration/tenants/${tenantId}/organization`) &&
@@ -371,7 +379,12 @@ async function provisionPhase(browser, value, password) {
     await page.getByRole("button", { name: "새로고침", exact: true }).click();
     await refreshPromise;
     await page.getByRole("tab", { name: "조직도" }).click();
-    await page.getByRole("region", { name: "Tenant 조직도" }).waitFor();
+    try {
+      await page.getByRole("region", { name: "Tenant 조직도" }).waitFor();
+    } catch (error) {
+      await capture(page, "02-tenant-product-provisioning-failed.png");
+      throw error;
+    }
     return {
       status: "PASS",
       foundation_id: foundationId,
