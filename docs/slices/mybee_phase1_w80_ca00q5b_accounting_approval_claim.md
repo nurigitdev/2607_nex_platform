@@ -147,10 +147,25 @@ successful atomic claim owns the decision.
   `2 skipped`
 - post-separation EOS Slice Gate: `2905 passed`, `80 skipped`; statement
   `96.76%`, branch `94.81%`; all five gate commands PASS
-- protected parent Q5 installed journey: pending exact-head canonical image
-  rebuild and replay
+- final exact-head installed replay used source revision `5008366e`, a complete
+  nine-image canonical release set, and the verified AE product runtime. It
+  passed `TEST_MYBEE_001` through `TEST_MYBEE_004`, then completed the
+  accounting rejection, revision-scoped evidence amendment, resubmission,
+  `finance_approver` approval, bounded Posting admission, and immutable
+  Journal execution in `TEST_MYBEE_005`. Worker evidence reported no runtime
+  execution failure and successfully finalized/published the background
+  result, proving the Q5B authority boundary end to end.
+- the resumed parent journey then stopped at a separate post-Posting boundary.
+  The installed PA D12 execution had produced
+  `ae.nsl_eos_project_work_code.rejected`, yielding a FAILED WorkResult; IA
+  correctly refused to publish that FAILED result to the owner Workspace with
+  `ae.workspace_result_lineage_invalid/RESULT_STATUS`. Cleanup again reported
+  `zero_residue=true` and removed every canonical container.
+- parent `W80-CA00Q.5` therefore remains open at PA WorkResult success semantics
+  and IA result-publication alignment; it is no longer blocked by accounting
+  approval routing, claim ownership, correction evidence, or Posting.
 
 ## Status
 
-IMPLEMENTED; protected installed acceptance and parent `W80-CA00Q.5` resume
-remain open.
+COMPLETE for `W80-CA00Q.5B`. Parent `W80-CA00Q.5` was resumed and reached the
+separate PA WorkResult/IA publication blocker documented above.
