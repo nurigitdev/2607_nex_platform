@@ -454,6 +454,7 @@ async function executeScenario({
     return publicScenario({
       scenario,
       interactionId,
+      proposalId: proposal.proposal_id,
       businessDecisions,
       accountingDecisions,
       decisionReplayStatuses,
@@ -464,7 +465,10 @@ async function executeScenario({
       rejectedStage: rejectAt,
       proposalRevision: rejected.current_revision_no,
       terminalStatus: "REJECTED",
-      correctionCycle: 0
+      correctionCycle: 0,
+      approvedEnvelopeId: null,
+      spendExecutionId: null,
+      candidateId: null
     });
   }
 
@@ -502,6 +506,7 @@ async function executeScenario({
     return publicScenario({
       scenario,
       interactionId,
+      proposalId: proposal.proposal_id,
       businessDecisions,
       accountingDecisions,
       decisionReplayStatuses,
@@ -512,7 +517,10 @@ async function executeScenario({
       rejectedStage: null,
       proposalRevision: approved.current_revision_no,
       terminalStatus: "WAITING_VOUCHER_REVIEW",
-      correctionCycle: 0
+      correctionCycle: 0,
+      approvedEnvelopeId: approved.approved_envelope_id,
+      spendExecutionId: spendReview.execution_id,
+      candidateId: voucher.candidate_id
     });
   }
 
@@ -592,6 +600,7 @@ async function executeScenario({
   return publicScenario({
     scenario,
     interactionId,
+    proposalId: proposal.proposal_id,
     businessDecisions,
     accountingDecisions,
     decisionReplayStatuses,
@@ -602,7 +611,10 @@ async function executeScenario({
     rejectedStage: null,
     proposalRevision: approved.current_revision_no,
     terminalStatus: result.result?.status || "UNKNOWN",
-    correctionCycle
+    correctionCycle,
+    approvedEnvelopeId: approved.approved_envelope_id,
+    spendExecutionId: spendReview.execution_id,
+    candidateId: voucher.candidate_id
   });
 }
 
@@ -1311,6 +1323,7 @@ async function newAuthenticatedPage(browser, contexts, responses, environ, emplo
 function publicScenario({
   scenario,
   interactionId,
+  proposalId,
   businessDecisions,
   accountingDecisions = [],
   decisionReplayStatuses,
@@ -1321,12 +1334,19 @@ function publicScenario({
   rejectedStage,
   proposalRevision,
   terminalStatus,
-  correctionCycle
+  correctionCycle,
+  approvedEnvelopeId,
+  spendExecutionId,
+  candidateId
 }) {
   return {
     scenario_id: scenario.scenarioId,
     outcome: scenario.outcome,
     interaction_id: interactionId,
+    proposal_id: proposalId,
+    approved_envelope_id: approvedEnvelopeId,
+    spend_execution_id: spendExecutionId,
+    candidate_id: candidateId,
     business_stage_count: businessDecisions.length,
     business_decisions: businessDecisions.map(item => ({
       approval_domain: item.approval_domain,

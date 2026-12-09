@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 for relative in ("services/_shared", "scripts/deployment"):
     sys.path.insert(0, str(ROOT / relative))
 
-import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_canonical_platform_installed_acceptance as installed
+import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_mybee_w80_ca00q4_three_stage_approval as q4
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.database import sqlalchemy_database_url
@@ -141,6 +141,7 @@ def run_dinner_voucher(
             values["urls"],
             tenant_id=str(profile["tenant"]["tenant_id"]),
             interaction_id=str(browser["scenarios"][0]["interaction_id"]),
+            candidate_id=str(browser["scenarios"][0]["candidate_id"]),
             project_code=project_code,
         )
         if not all(database["checks"].values()):
@@ -198,6 +199,7 @@ def run_dinner_voucher(
             values["urls"],
             tenant_id=str(admitted.profile["tenant"]["tenant_id"]),
             interaction_id=str(state["browser"]["scenarios"][0]["interaction_id"]),
+            candidate_id=str(state["browser"]["scenarios"][0]["candidate_id"]),
             project_code=str(values["state"]["project"]["approved_project_code"]),
         )
         replay = values["store"].begin_stage(
@@ -209,6 +211,8 @@ def run_dinner_voucher(
         checks = {
             "database_checks_pass": all(current["checks"].values()),
             "candidate_stable": current["candidate"] == state["database"]["candidate"],
+            "spend_execution_stable": current["spend_execution"]
+            == state["database"]["spend_execution"],
             "revisions_stable": current["revisions"] == state["database"]["revisions"],
             "evidence_stable": current["spend_evidence"] == state["database"]["spend_evidence"],
             "journal_stable": current["journal"] == state["database"]["journal"],
@@ -365,6 +369,7 @@ def _database_evidence(
     *,
     tenant_id: str,
     interaction_id: str,
+    candidate_id: str,
     project_code: str,
 ) -> dict[str, Any]:
     eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
@@ -376,16 +381,36 @@ def _database_evidence(
                 for row in connection.execute(
                     text(
                         "SELECT candidate_id::text, state, project_code, "
-                        "current_revision_no, spend_execution_id::text "
-                        "FROM eos_voucher_candidate WHERE tenant_id=:tenant"
+                        "current_revision_no, spend_execution_id::text, source_kind "
+                        "FROM eos_voucher_candidate WHERE tenant_id=:tenant "
+                        "AND candidate_id=:candidate"
                     ),
-                    {"tenant": tenant_id},
+                    {"tenant": tenant_id, "candidate": candidate_id},
                 ).mappings()
             ]
             if len(candidates) != 1:
-                raise DinnerVoucherJourneyError("CA00Q.5 expected one VoucherCandidate")
+                raise DinnerVoucherJourneyError(
+                    "CA00Q.5 expected the browser-bound VoucherCandidate"
+                )
             candidate = candidates[0]
-            candidate_id = str(candidate["candidate_id"])
+            if str(candidate["candidate_id"]) != candidate_id:
+                raise DinnerVoucherJourneyError("CA00Q.5 Candidate identity drift")
+            spend_rows = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT execution_id::text, envelope_id::text, state, "
+                        "execution_date, original_currency, executed_amount, "
+                        "source_type, source_ref, replay_key, semantic_hash "
+                        "FROM eos_spend_execution WHERE tenant_id=:tenant "
+                        "AND execution_id=:execution"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "execution": str(candidate["spend_execution_id"]),
+                    },
+                ).mappings()
+            ]
             revisions = [
                 dict(row)
                 for row in connection.execute(
@@ -457,7 +482,12 @@ def _database_evidence(
     rejected = [item for item in cases if item["state"] == "REJECTED"]
     approved = [item for item in cases if item["state"] == "APPROVED"]
     journal = journal_rows[0] if len(journal_rows) == 1 else {}
+    spend = spend_rows[0] if len(spend_rows) == 1 else {}
     checks = {
+        "browser_bound_candidate_resolved": str(candidate["candidate_id"])
+        == candidate_id,
+        "one_bound_spend_execution": len(spend_rows) == 1
+        and spend.get("state") == "POSTED",
         "candidate_posted": candidate["state"] == "POSTED",
         "project_attribution_preserved": candidate["project_code"] == project_code,
         "revision_history_append_only": len(revisions) >= 3
@@ -483,6 +513,7 @@ def _database_evidence(
         "schema_version": "mybee_w80_ca00q5_database_evidence.v1",
         "counts": {
             "candidate": len(candidates),
+            "spend_execution": len(spend_rows),
             "candidate_revision": len(revisions),
             "spend_evidence": len(spend_evidence),
             "accounting_case": len(cases),
@@ -498,6 +529,7 @@ def _database_evidence(
             "journal_no": str(journal.get("journal_no") or ""),
         },
         "candidate": candidate,
+        "spend_execution": spend,
         "revisions": revisions,
         "spend_evidence": spend_evidence,
         "accounting_cases": cases,

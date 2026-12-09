@@ -142,6 +142,24 @@ export async function runDinnerVoucherJourney({
   environ = process.env,
   importPlaywright
 } = {}) {
+  return runExpenseVoucherJourneys({
+    environ,
+    importPlaywright,
+    expectedScenarioCount: 1,
+    checkResults: q5Checks,
+    schemaVersion: W80_CA00Q5_SCHEMA_VERSION,
+    screenPrefix: "w80-ca00q5"
+  });
+}
+
+export async function runExpenseVoucherJourneys({
+  environ = process.env,
+  importPlaywright,
+  expectedScenarioCount,
+  checkResults,
+  schemaVersion,
+  screenPrefix
+}) {
   const scenarios = required(environ, "NEX_MYBEE_W80_CA00Q5_SCENARIOS_JSON");
   const businessApprovers = required(
     environ,
@@ -199,10 +217,10 @@ export async function runDinnerVoucherJourney({
   return runProtectedMatrix({
     environ: mapped,
     importPlaywright,
-    expectedScenarioCount: 1,
-    checkResults: q5Checks,
-    schemaVersion: W80_CA00Q5_SCHEMA_VERSION,
-    screenPrefix: "w80-ca00q5",
+    expectedScenarioCount,
+    checkResults,
+    schemaVersion,
+    screenPrefix,
     beforeScenarios: registerAccountingApprovalPolicy
   });
 }
