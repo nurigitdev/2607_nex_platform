@@ -1849,7 +1849,14 @@ _HUMAN_GATE_FIELDS = {
     "business_operation_id",
     "expires_at",
 }
-_HUMAN_GATE_OPTIONAL_FIELDS = {"created_at"}
+_HUMAN_GATE_OPTIONAL_FIELDS = {"created_at", "assignment"}
+_APPROVAL_ASSIGNMENT_FIELDS = {
+    "routing_mode",
+    "required_role",
+    "claim_state",
+    "claimed_by",
+    "claimed_at",
+}
 _BUSINESS_FORMAL_FIELDS = {
     "schema_version",
     "current_stage",
@@ -1924,11 +1931,14 @@ def _require_safe_human_gate(value: object) -> None:
         if is_business_formal
         else _HUMAN_GATE_FIELDS
     )
-    if frozenset(value) not in {
-        frozenset(expected_fields),
-        frozenset(expected_fields | _HUMAN_GATE_OPTIONAL_FIELDS),
-    }:
+    observed_fields = set(value)
+    if not expected_fields.issubset(observed_fields) or not observed_fields.issubset(
+        expected_fields | _HUMAN_GATE_OPTIONAL_FIELDS
+    ):
         _raise_unsafe_wc_response()
+    assignment = value.get("assignment")
+    if assignment is not None:
+        _require_safe_approval_assignment(assignment)
     if not is_business_formal:
         return
     formal = value.get("formal_approval")
@@ -1955,6 +1965,42 @@ def _require_safe_human_gate(value: object) -> None:
         _raise_unsafe_wc_response()
     expected_terminal = None if value.get("state") == "PENDING" else value.get("state")
     if formal.get("terminal_state") != expected_terminal:
+        _raise_unsafe_wc_response()
+
+
+def _require_safe_approval_assignment(value: object) -> None:
+    _require_exact_fields(value, _APPROVAL_ASSIGNMENT_FIELDS)
+    routing_mode = value.get("routing_mode")
+    required_role = value.get("required_role")
+    claim_state = value.get("claim_state")
+    claimed_by = value.get("claimed_by")
+    claimed_at = value.get("claimed_at")
+    if routing_mode not in {
+        "LEGACY_TARGETS",
+        "DIRECT_PRINCIPAL",
+        "AUTHORITY_ROLE_POOL",
+    }:
+        _raise_unsafe_wc_response()
+    if required_role is not None and (
+        not isinstance(required_role, str) or not required_role.strip()
+    ):
+        _raise_unsafe_wc_response()
+    if routing_mode in {"DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"} and not isinstance(
+        required_role, str
+    ):
+        _raise_unsafe_wc_response()
+    if claim_state == "UNCLAIMED":
+        if claimed_by is not None or claimed_at is not None:
+            _raise_unsafe_wc_response()
+        return
+    if claim_state != "CLAIMED" or routing_mode != "AUTHORITY_ROLE_POOL":
+        _raise_unsafe_wc_response()
+    if (
+        not isinstance(claimed_by, str)
+        or not claimed_by.strip()
+        or not isinstance(claimed_at, str)
+        or not claimed_at.strip()
+    ):
         _raise_unsafe_wc_response()
 
 

@@ -63,6 +63,17 @@ successful atomic claim owns the decision.
 - first protected parent Q5 installed attempt: fail-closed before business
   mutation because the previously admitted WC image predates migration `1008`;
   cleanup reported `zero_residue=true`
+- exact-head image replay reached the existing Project approval flow and found
+  that AE's fail-closed WC response admission had not yet admitted the new
+  `assignment` projection. WC retained the direct-target PENDING item and the
+  runner again cleaned up with `zero_residue=true`.
+- corrective AE projection admission: legacy responses remain compatible;
+  present assignment metadata is exact-field and semantic validated for
+  `LEGACY_TARGETS`, `DIRECT_PRINCIPAL`, and `AUTHORITY_ROLE_POOL`.
+- corrective focused regression: `58 passed`; all new assignment-validator
+  lines and branches covered
+- corrective AE API Slice Gate: `7513 passed`, `57 skipped`; statement
+  `96.38%`, branch `94.40%`; contracts and ownership audits PASS
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

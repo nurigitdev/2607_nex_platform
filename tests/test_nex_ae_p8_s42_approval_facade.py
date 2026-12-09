@@ -792,6 +792,146 @@ def test_http_wc_client_uses_ae_service_identity_and_subject_headers(
     assert "approver-s42" not in str(captured[0].get("json"))
 
 
+def test_http_wc_client_admits_role_pool_assignment_projection(monkeypatch) -> None:
+    gate = {
+        **_formal_gate(),
+        "assignment": {
+            "routing_mode": "AUTHORITY_ROLE_POOL",
+            "required_role": "finance_approver",
+            "claim_state": "CLAIMED",
+            "claimed_by": "approver-s42",
+            "claimed_at": "2026-12-09T09:30:00Z",
+        },
+    }
+    monkeypatch.setattr(
+        approval_facade.httpx,
+        "request",
+        lambda *args, **kwargs: httpx.Response(
+            200,
+            json={**_inbox(), "gates": [gate]},
+        ),
+    )
+    client = HttpWcApprovalClient(service_token="signed-token")
+
+    projected = client.list_gates(
+        tenant_id="tenant-s42",
+        subject_id="approver-s42",
+        limit=10,
+        request_id="request-q5b",
+        trace_id="b" * 32,
+    )["gates"][0]
+
+    assert projected["assignment"]["routing_mode"] == "AUTHORITY_ROLE_POOL"
+    assert projected["assignment"]["claimed_by"] == "approver-s42"
+
+
+def test_http_wc_client_admits_unclaimed_direct_assignment_projection(
+    monkeypatch,
+) -> None:
+    gate = {
+        **_formal_gate(),
+        "assignment": {
+            "routing_mode": "DIRECT_PRINCIPAL",
+            "required_role": "finance_approver",
+            "claim_state": "UNCLAIMED",
+            "claimed_by": None,
+            "claimed_at": None,
+        },
+    }
+    monkeypatch.setattr(
+        approval_facade.httpx,
+        "request",
+        lambda *args, **kwargs: httpx.Response(
+            200,
+            json={**_inbox(), "gates": [gate]},
+        ),
+    )
+    client = HttpWcApprovalClient(service_token="signed-token")
+
+    projected = client.list_gates(
+        tenant_id="tenant-s42",
+        subject_id="approver-s42",
+        limit=10,
+        request_id="request-q5b-direct",
+        trace_id="d" * 32,
+    )["gates"][0]
+
+    assert projected["assignment"]["routing_mode"] == "DIRECT_PRINCIPAL"
+    assert projected["assignment"]["claim_state"] == "UNCLAIMED"
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    (
+        {
+            "routing_mode": "UNKNOWN",
+            "required_role": None,
+            "claim_state": "UNCLAIMED",
+            "claimed_by": None,
+            "claimed_at": None,
+        },
+        {
+            "routing_mode": "LEGACY_TARGETS",
+            "required_role": 42,
+            "claim_state": "UNCLAIMED",
+            "claimed_by": None,
+            "claimed_at": None,
+        },
+        {
+            "routing_mode": "AUTHORITY_ROLE_POOL",
+            "required_role": "finance_approver",
+            "claim_state": "UNCLAIMED",
+            "claimed_by": "approver-s42",
+            "claimed_at": None,
+        },
+        {
+            "routing_mode": "DIRECT_PRINCIPAL",
+            "required_role": None,
+            "claim_state": "UNCLAIMED",
+            "claimed_by": None,
+            "claimed_at": None,
+        },
+        {
+            "routing_mode": "DIRECT_PRINCIPAL",
+            "required_role": "finance_approver",
+            "claim_state": "CLAIMED",
+            "claimed_by": "approver-s42",
+            "claimed_at": "2026-12-09T09:30:00Z",
+        },
+        {
+            "routing_mode": "AUTHORITY_ROLE_POOL",
+            "required_role": "finance_approver",
+            "claim_state": "CLAIMED",
+            "claimed_by": "",
+            "claimed_at": "2026-12-09T09:30:00Z",
+        },
+    ),
+)
+def test_http_wc_client_rejects_unsafe_assignment_projection(
+    monkeypatch, assignment
+) -> None:
+    monkeypatch.setattr(
+        approval_facade.httpx,
+        "request",
+        lambda *args, **kwargs: httpx.Response(
+            200,
+            json={**_inbox(), "gates": [{**_formal_gate(), "assignment": assignment}]},
+        ),
+    )
+    client = HttpWcApprovalClient(service_token="signed-token")
+
+    with pytest.raises(ApprovalFacadeError) as unsafe:
+        client.list_gates(
+            tenant_id="tenant-s42",
+            subject_id="approver-s42",
+            limit=10,
+            request_id="request-q5b",
+            trace_id="c" * 32,
+        )
+
+    assert unsafe.value.error_code == "ae.wc_approval_response_unsafe"
+
+
 def test_http_wc_client_admits_business_formal_projection_only_in_its_domain(
     monkeypatch,
 ) -> None:
