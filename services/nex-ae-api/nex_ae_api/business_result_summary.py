@@ -7,6 +7,7 @@ from typing import Any
 BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION = "ae_business_result_summary.v1"
 VOUCHER_DRAFT_RESULT_TYPE = "FINANCE.VOUCHER_DRAFT"
 PROJECT_ALLOCATION_RESULT_TYPE = "FINANCE.PROJECT_ALLOCATION"
+PROJECT_PNL_RESULT_TYPE = "FINANCE.PROJECT_PNL"
 _VOUCHER_OUTCOMES = frozenset(
     {"COMMITTED", "NOT_COMMITTED", "UNKNOWN_COMMIT_STATE"}
 )
@@ -71,6 +72,8 @@ def admit_business_result_summary(
     result_type = value.get("result_type")
     if result_type == PROJECT_ALLOCATION_RESULT_TYPE:
         return _admit_project_allocation_summary(value)
+    if result_type == PROJECT_PNL_RESULT_TYPE:
+        return _admit_project_pnl_summary(value)
     if result_type != VOUCHER_DRAFT_RESULT_TYPE:
         return None
     if set(value) != {"result_type", "summary_schema_version", "summary"}:
@@ -176,6 +179,46 @@ def build_project_allocation_summary(
     return admitted
 
 
+def build_project_pnl_summary(
+    financial_result: Mapping[str, Any],
+) -> dict[str, Any]:
+    period = financial_result.get("accounting_period")
+    projection = financial_result.get("projection")
+    pools = financial_result.get("direct_source_pools")
+    if (
+        not isinstance(period, Mapping)
+        or not isinstance(projection, Mapping)
+        or not isinstance(pools, Sequence)
+        or isinstance(pools, (str, bytes))
+    ):
+        raise BusinessResultSummaryError(
+            "Project P&L result requires period, projection, and source pools."
+        )
+    summary = {
+        "result_type": PROJECT_PNL_RESULT_TYPE,
+        "summary_schema_version": BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION,
+        "summary": {
+            "outcome": "RECONCILED_AND_VERIFIED",
+            "project_code": financial_result.get("project_code"),
+            "fiscal_year": period.get("fiscal_year"),
+            "period_no": period.get("period_no"),
+            "functional_currency": projection.get("functional_currency"),
+            "posted_revenue": projection.get("posted_revenue"),
+            "posted_direct_cost": projection.get("posted_direct_cost"),
+            "posted_allocated_cost": projection.get("posted_allocated_cost"),
+            "posted_operating_result": projection.get("posted_operating_result"),
+            "reconciliation_status": projection.get("reconciliation_status"),
+            "freshness_status": projection.get("freshness_status"),
+            "projection_version": projection.get("projection_version"),
+            "projection_hash": projection.get("projection_hash"),
+            "direct_source_pool_count": len(pools),
+        },
+    }
+    admitted = admit_business_result_summary(summary, strict=True)
+    assert admitted is not None
+    return admitted
+
+
 def _admit_project_allocation_summary(value: Mapping[str, Any]) -> dict[str, Any]:
     if set(value) != {"result_type", "summary_schema_version", "summary"}:
         raise BusinessResultSummaryError(
@@ -242,6 +285,80 @@ def _admit_project_allocation_summary(value: Mapping[str, Any]) -> dict[str, Any
                 "pnl_refresh_hash", summary.get("pnl_refresh_hash")
             ),
             "project_projections": admitted_projects,
+        },
+    }
+
+
+def _admit_project_pnl_summary(value: Mapping[str, Any]) -> dict[str, Any]:
+    if set(value) != {"result_type", "summary_schema_version", "summary"}:
+        raise BusinessResultSummaryError(
+            "Project P&L result summary fields are invalid."
+        )
+    if value.get("summary_schema_version") != BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION:
+        raise BusinessResultSummaryError(
+            "Project P&L result schema version is invalid."
+        )
+    summary = value.get("summary")
+    expected = {
+        "outcome",
+        "project_code",
+        "fiscal_year",
+        "period_no",
+        "functional_currency",
+        "posted_revenue",
+        "posted_direct_cost",
+        "posted_allocated_cost",
+        "posted_operating_result",
+        "reconciliation_status",
+        "freshness_status",
+        "projection_version",
+        "projection_hash",
+        "direct_source_pool_count",
+    }
+    if not isinstance(summary, Mapping) or set(summary) != expected:
+        raise BusinessResultSummaryError("Project P&L result payload is invalid.")
+    if summary.get("outcome") != "RECONCILED_AND_VERIFIED":
+        raise BusinessResultSummaryError("Project P&L outcome is invalid.")
+    return {
+        "result_type": PROJECT_PNL_RESULT_TYPE,
+        "summary_schema_version": BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION,
+        "summary": {
+            "outcome": "RECONCILED_AND_VERIFIED",
+            "project_code": _required_text(
+                "project_code", summary.get("project_code"), 128
+            ),
+            "fiscal_year": _positive_int("fiscal_year", summary.get("fiscal_year")),
+            "period_no": _positive_int("period_no", summary.get("period_no")),
+            "functional_currency": _required_text(
+                "functional_currency", summary.get("functional_currency"), 16
+            ).upper(),
+            "posted_revenue": _signed_amount(
+                "posted_revenue", summary.get("posted_revenue")
+            ),
+            "posted_direct_cost": _signed_amount(
+                "posted_direct_cost", summary.get("posted_direct_cost")
+            ),
+            "posted_allocated_cost": _signed_amount(
+                "posted_allocated_cost", summary.get("posted_allocated_cost")
+            ),
+            "posted_operating_result": _signed_amount(
+                "posted_operating_result", summary.get("posted_operating_result")
+            ),
+            "reconciliation_status": _required_text(
+                "reconciliation_status", summary.get("reconciliation_status"), 32
+            ),
+            "freshness_status": _required_text(
+                "freshness_status", summary.get("freshness_status"), 32
+            ),
+            "projection_version": _positive_int(
+                "projection_version", summary.get("projection_version")
+            ),
+            "projection_hash": _hash_ref(
+                "projection_hash", summary.get("projection_hash")
+            ),
+            "direct_source_pool_count": _positive_int(
+                "direct_source_pool_count", summary.get("direct_source_pool_count")
+            ),
         },
     }
 
@@ -325,6 +442,20 @@ def _amount(value: object) -> str:
     if amount <= 0:
         raise BusinessResultSummaryError("amount must be positive.")
     return f"{amount:.2f}"
+
+
+def _signed_amount(name: str, value: object) -> str:
+    try:
+        amount = Decimal(str(value)).quantize(Decimal("0.0000"))
+    except (InvalidOperation, ValueError) as exc:
+        raise BusinessResultSummaryError(f"{name} must be a decimal value.") from exc
+    return f"{amount:.4f}"
+
+
+def _positive_int(name: str, value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise BusinessResultSummaryError(f"{name} must be a positive integer.")
+    return value
 
 
 def _enum(name: str, value: object, allowed: frozenset[str]) -> str:

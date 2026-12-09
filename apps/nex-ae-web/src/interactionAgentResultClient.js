@@ -132,6 +132,9 @@ export function projectBusinessResultSummary(value) {
   if (value.result_type === "FINANCE.PROJECT_ALLOCATION") {
     return projectProjectAllocationSummary(value);
   }
+  if (value.result_type === "FINANCE.PROJECT_PNL") {
+    return projectProjectPnlSummary(value);
+  }
   if (value.result_type !== "FINANCE.VOUCHER_DRAFT") return null;
   if (
     value.summary_schema_version !== "ae_business_result_summary.v1" ||
@@ -184,6 +187,85 @@ export function projectBusinessResultSummary(value) {
     accountCodes: Object.freeze(accountCodes),
     projectCode,
     businessObjectLink: null
+  });
+}
+
+function projectProjectPnlSummary(value) {
+  if (
+    !hasExactKeys(value, ["result_type", "summary_schema_version", "summary"]) ||
+    value.summary_schema_version !== "ae_business_result_summary.v1" ||
+    !value.summary ||
+    typeof value.summary !== "object"
+  ) {
+    throw invalidBusinessSummary();
+  }
+  const summary = value.summary;
+  if (!hasExactKeys(summary, [
+    "outcome",
+    "project_code",
+    "fiscal_year",
+    "period_no",
+    "functional_currency",
+    "posted_revenue",
+    "posted_direct_cost",
+    "posted_allocated_cost",
+    "posted_operating_result",
+    "reconciliation_status",
+    "freshness_status",
+    "projection_version",
+    "projection_hash",
+    "direct_source_pool_count"
+  ]) || summary.outcome !== "RECONCILED_AND_VERIFIED") {
+    throw invalidBusinessSummary();
+  }
+  const projectCode = requiredBoundedText(summary.project_code, 128);
+  const functionalCurrency = requiredBoundedText(summary.functional_currency, 16);
+  const reconciliationStatus = requiredBoundedText(
+    summary.reconciliation_status,
+    32
+  );
+  const freshnessStatus = requiredBoundedText(summary.freshness_status, 32);
+  const projectionHash = hashRef(summary.projection_hash);
+  const amounts = [
+    summary.posted_revenue,
+    summary.posted_direct_cost,
+    summary.posted_allocated_cost,
+    summary.posted_operating_result
+  ].map(signedDecimalText);
+  const positiveIntegers = [
+    summary.fiscal_year,
+    summary.period_no,
+    summary.projection_version,
+    summary.direct_source_pool_count
+  ];
+  if (
+    !projectCode ||
+    !functionalCurrency ||
+    !reconciliationStatus ||
+    !freshnessStatus ||
+    !projectionHash ||
+    amounts.some(item => item === null) ||
+    positiveIntegers.some(item => !Number.isInteger(item) || item < 1)
+  ) {
+    throw invalidBusinessSummary();
+  }
+  return Object.freeze({
+    resultType: "FINANCE.PROJECT_PNL",
+    schemaVersion: "ae_business_result_summary.v1",
+    outcome: "RECONCILED_AND_VERIFIED",
+    projectCode,
+    fiscalYear: summary.fiscal_year,
+    periodNo: summary.period_no,
+    functionalCurrency: functionalCurrency.toUpperCase(),
+    postedRevenue: amounts[0],
+    postedDirectCost: amounts[1],
+    postedAllocatedCost: amounts[2],
+    postedOperatingResult: amounts[3],
+    reconciliationStatus,
+    freshnessStatus,
+    projectionVersion: summary.projection_version,
+    projectionHash,
+    directSourcePoolCount: summary.direct_source_pool_count
   });
 }
 
@@ -359,6 +441,13 @@ function enumText(value, allowed) {
 function decimalText(value) {
   const normalized = requiredBoundedText(value, 64);
   return normalized && /^(?:0|[1-9][0-9]*)(?:\.[0-9]{2})$/.test(normalized)
+    ? normalized
+    : null;
+}
+
+function signedDecimalText(value) {
+  const normalized = requiredBoundedText(value, 64);
+  return normalized && /^-?(?:0|[1-9][0-9]*)\.[0-9]{4}$/.test(normalized)
     ? normalized
     : null;
 }

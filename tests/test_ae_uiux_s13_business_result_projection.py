@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 from nex_ae_api.business_result_summary import (
     BusinessResultSummaryError,
     admit_business_result_summary,
+    build_project_pnl_summary,
     build_voucher_draft_summary,
     summary_from_step_results,
 )
@@ -117,6 +118,40 @@ def test_unknown_type_is_generic_but_known_malformed_type_fails_closed() -> None
     malformed["summary"] = {**malformed["summary"], "prompt": "private"}  # type: ignore[index]
     with pytest.raises(BusinessResultSummaryError, match="fields"):
         admit_business_result_summary(malformed)
+
+
+def test_project_pnl_summary_is_owner_safe_and_schema_admitted() -> None:
+    summary = build_project_pnl_summary(
+        {
+            "project_code": "VO00D260001",
+            "accounting_period": {"fiscal_year": 2026, "period_no": 12},
+            "direct_source_pools": [{"pool_id": "pool-1"}, {"pool_id": "pool-2"}],
+            "projection": {
+                "functional_currency": "KRW",
+                "posted_revenue": "0.0000",
+                "posted_direct_cost": "165000.0000",
+                "posted_allocated_cost": "0.0000",
+                "posted_operating_result": "-165000.0000",
+                "reconciliation_status": "VERIFIED",
+                "freshness_status": "CURRENT",
+                "projection_version": 1,
+                "projection_hash": "sha256:" + "f" * 64,
+                "project_id": "private-project-id",
+            },
+        }
+    )
+    schema = json.loads(
+        (
+            ROOT
+            / "contracts/schemas/service/nex_ae_api/business_result_summary.v1.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+    Draft202012Validator(schema).validate(summary)
+
+    assert summary["result_type"] == "FINANCE.PROJECT_PNL"
+    assert summary["summary"]["posted_operating_result"] == "-165000.0000"
+    assert summary["summary"]["direct_source_pool_count"] == 2
+    assert "project_id" not in json.dumps(summary)
 
 
 def test_optional_voucher_number_is_allowed_but_link_is_not_invented() -> None:

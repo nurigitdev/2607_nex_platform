@@ -87,11 +87,19 @@ export async function runProjectPnlJourney({
     if (terminal?.result?.status !== "SUCCEEDED") {
       throw new Error("ProjectPnlResultNotSucceeded");
     }
+    const projectCode = required(environ, ENV.projectCode);
     await page.goto(
       `${required(environ, ENV.webUrl)}/workspace?interaction_id=${encodeURIComponent(interactionId)}`,
       { waitUntil: "domcontentloaded", timeout: actionTimeout }
     );
-    await page.locator('[data-ux-region="primary-result"]').waitFor({
+    const resultRegion = page.locator('[data-ux-region="primary-result"]');
+    await resultRegion.waitFor({
+      timeout: resultTimeout
+    });
+    await resultRegion.getByRole("heading", { name: "Project 손익 결과" }).waitFor({
+      timeout: resultTimeout
+    });
+    await resultRegion.getByText(projectCode, { exact: true }).waitFor({
       timeout: resultTimeout
     });
     await captures.capture(page, "result", {
@@ -100,7 +108,6 @@ export async function runProjectPnlJourney({
       interactionId
     });
     const serialized = JSON.stringify(terminal);
-    const projectCode = required(environ, ENV.projectCode);
     return {
       schema_version: W80_CA00Q7A_SCHEMA_VERSION,
       status: "PASS",
@@ -109,6 +116,7 @@ export async function runProjectPnlJourney({
       result_status: terminal.result.status,
       project_code_present: serialized.includes(projectCode),
       operation_present: serialized.includes("FINANCE.PROJECT_PNL.RECONCILE"),
+      project_pnl_summary_present: true,
       semantic_stages:
         admitted.payload.generation.semantic_planning.stages ?? [],
       screen_evidence: captures.evidence(),

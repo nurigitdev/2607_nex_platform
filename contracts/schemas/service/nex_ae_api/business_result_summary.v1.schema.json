@@ -2,64 +2,127 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nex-platform.local/schemas/service/nex_ae_api/business_result_summary.v1.schema.json",
   "title": "AE Business Result Summary v1",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["result_type", "summary_schema_version", "summary"],
-  "properties": {
-    "result_type": {"const": "FINANCE.VOUCHER_DRAFT"},
-    "summary_schema_version": {"const": "ae_business_result_summary.v1"},
-    "summary": {
+  "oneOf": [
+    {"$ref": "#/$defs/voucher"},
+    {"$ref": "#/$defs/projectAllocation"},
+    {"$ref": "#/$defs/projectPnl"}
+  ],
+  "$defs": {
+    "voucher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result_type", "summary_schema_version", "summary"],
+      "properties": {
+        "result_type": {"const": "FINANCE.VOUCHER_DRAFT"},
+        "summary_schema_version": {"const": "ae_business_result_summary.v1"},
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outcome", "verification_status", "approval_state",
+            "business_operation_id", "voucher_number", "amount", "currency",
+            "account_codes", "project_code", "business_object_link"
+          ],
+          "properties": {
+            "outcome": {"enum": ["COMMITTED", "NOT_COMMITTED", "UNKNOWN_COMMIT_STATE"]},
+            "verification_status": {"type": ["string", "null"], "minLength": 1, "maxLength": 64},
+            "approval_state": {"enum": ["APPROVED", "DENIED", "NOT_REQUIRED", "UNKNOWN"]},
+            "business_operation_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            "voucher_number": {"type": ["string", "null"], "minLength": 1, "maxLength": 128},
+            "amount": {"type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$"},
+            "currency": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,15}$"},
+            "account_codes": {
+              "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1, "maxLength": 64}
+            },
+            "project_code": {"type": "string", "minLength": 1, "maxLength": 128},
+            "business_object_link": {"type": "null"}
+          }
+        }
+      }
+    },
+    "projectAllocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result_type", "summary_schema_version", "summary"],
+      "properties": {
+        "result_type": {"const": "FINANCE.PROJECT_ALLOCATION"},
+        "summary_schema_version": {"const": "ae_business_result_summary.v1"},
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outcome", "journal_ref", "source_pool_ref", "source_pool_hash",
+            "allocation_batch_ref", "allocation_reconciliation_hash",
+            "pnl_refresh_hash", "project_projections"
+          ],
+          "properties": {
+            "outcome": {"const": "ALLOCATED_AND_VERIFIED"},
+            "journal_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+            "source_pool_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+            "source_pool_hash": {"$ref": "#/$defs/hashRef"},
+            "allocation_batch_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+            "allocation_reconciliation_hash": {"$ref": "#/$defs/hashRef"},
+            "pnl_refresh_hash": {"$ref": "#/$defs/hashRef"},
+            "project_projections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/projectProjection"}}
+          }
+        }
+      }
+    },
+    "projectPnl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result_type", "summary_schema_version", "summary"],
+      "properties": {
+        "result_type": {"const": "FINANCE.PROJECT_PNL"},
+        "summary_schema_version": {"const": "ae_business_result_summary.v1"},
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outcome", "project_code", "fiscal_year", "period_no",
+            "functional_currency", "posted_revenue", "posted_direct_cost",
+            "posted_allocated_cost", "posted_operating_result",
+            "reconciliation_status", "freshness_status", "projection_version",
+            "projection_hash", "direct_source_pool_count"
+          ],
+          "properties": {
+            "outcome": {"const": "RECONCILED_AND_VERIFIED"},
+            "project_code": {"type": "string", "minLength": 1, "maxLength": 128},
+            "fiscal_year": {"type": "integer", "minimum": 1},
+            "period_no": {"type": "integer", "minimum": 1},
+            "functional_currency": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,15}$"},
+            "posted_revenue": {"$ref": "#/$defs/signedAmount"},
+            "posted_direct_cost": {"$ref": "#/$defs/signedAmount"},
+            "posted_allocated_cost": {"$ref": "#/$defs/signedAmount"},
+            "posted_operating_result": {"$ref": "#/$defs/signedAmount"},
+            "reconciliation_status": {"type": "string", "minLength": 1, "maxLength": 32},
+            "freshness_status": {"type": "string", "minLength": 1, "maxLength": 32},
+            "projection_version": {"type": "integer", "minimum": 1},
+            "projection_hash": {"$ref": "#/$defs/hashRef"},
+            "direct_source_pool_count": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+    "projectProjection": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "outcome", "verification_status", "approval_state",
-        "business_operation_id", "voucher_number", "amount", "currency",
-        "account_codes", "project_code", "business_object_link"
+        "project_code", "projection_id", "projection_version", "projection_hash",
+        "reconciliation_status", "freshness_status", "data_classification"
       ],
       "properties": {
-        "outcome": {
-          "enum": ["COMMITTED", "NOT_COMMITTED", "UNKNOWN_COMMIT_STATE"]
-        },
-        "verification_status": {
-          "type": ["string", "null"],
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "approval_state": {
-          "enum": ["APPROVED", "DENIED", "NOT_REQUIRED", "UNKNOWN"]
-        },
-        "business_operation_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "voucher_number": {
-          "type": ["string", "null"],
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "amount": {
-          "type": "string",
-          "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
-        },
-        "currency": {
-          "type": "string",
-          "pattern": "^[A-Z][A-Z0-9]{0,15}$"
-        },
-        "account_codes": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 8,
-          "uniqueItems": true,
-          "items": {"type": "string", "minLength": 1, "maxLength": 64}
-        },
-        "project_code": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "business_object_link": {"type": "null"}
+        "project_code": {"type": "string", "minLength": 1, "maxLength": 128},
+        "projection_id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "projection_version": {"type": "integer", "minimum": 1},
+        "projection_hash": {"$ref": "#/$defs/hashRef"},
+        "reconciliation_status": {"type": "string", "minLength": 1, "maxLength": 32},
+        "freshness_status": {"type": "string", "minLength": 1, "maxLength": 32},
+        "data_classification": {"type": "string", "minLength": 1, "maxLength": 64}
       }
-    }
+    },
+    "hashRef": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "signedAmount": {"type": "string", "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{4}$"}
   }
 }

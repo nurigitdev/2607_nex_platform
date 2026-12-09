@@ -14,6 +14,7 @@ from typing import Any
 from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
+    M1_PROJECT_PNL_CAPABILITY_ID,
     HttpCostAllocationProviderTransport,
     HttpProjectPnlProviderTransport,
     HttpProjectPnlRefreshProviderTransport,
@@ -44,7 +45,10 @@ from nex_ae_api.accounting_allocation_plan import (
 from nex_ae_api.allocation_plan_resolution_runtime import (
     InstalledApprovedAllocationPlanResolution,
 )
-from nex_ae_api.business_result_summary import build_voucher_draft_summary
+from nex_ae_api.business_result_summary import (
+    build_project_pnl_summary,
+    build_voucher_draft_summary,
+)
 from nex_ae_api.controlled_skill_runtime import (
     ControlledExecutionAuthority,
     ControlledSkillRuntime,
@@ -616,6 +620,14 @@ class M1InstalledSkillRuntime:
         if data.get("status") != "COMPLETED" or len(data.get("outputs", ())) != 1:
             raise _worker_error("Product READ Skill did not complete exactly once.")
         payload = {item["name"]: item["value"] for item in data["outputs"][0]["fields"]}
+        if selection.capability.capability_id == M1_PROJECT_PNL_CAPABILITY_ID:
+            payload["business_summary"] = _read_stage(
+                "ae.product_project_pnl_summary_invalid",
+                "Project P&L result summary projection failed.",
+                lambda: build_project_pnl_summary(
+                    json.loads(str(payload["project_pnl_result_json"]))
+                ),
+            )
         result_hash = semantic_sha256_hash_ref(payload)
         dependencies.binding_repository.mark_result_terminal(
             tenant_id=context.job["tenant_id"],

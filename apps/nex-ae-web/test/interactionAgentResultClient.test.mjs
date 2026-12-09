@@ -173,6 +173,57 @@ test("project-allocation projection rejects unordered, tampered, and extended pa
   );
 });
 
+test("projects a bounded Project P&L result with signed financial values", () => {
+  const summary = projectBusinessResultSummary(projectPnlSummary());
+
+  assert.equal(summary.resultType, "FINANCE.PROJECT_PNL");
+  assert.equal(summary.projectCode, "VO00D260001");
+  assert.equal(summary.periodNo, 12);
+  assert.equal(summary.postedDirectCost, "165000.0000");
+  assert.equal(summary.postedOperatingResult, "-165000.0000");
+  assert.equal(summary.directSourcePoolCount, 2);
+  assert.equal(JSON.stringify(summary).includes("project_id"), false);
+});
+
+test("Project P&L projection rejects malformed values and extended payloads", () => {
+  const malformed = projectPnlSummary();
+  malformed.summary.posted_operating_result = "-165000.00";
+  assert.throws(
+    () => projectBusinessResultSummary(malformed),
+    error => error.status === "BUSINESS_RESULT_SUMMARY_INVALID"
+  );
+
+  const extended = projectPnlSummary();
+  extended.summary.project_id = "private";
+  assert.throws(
+    () => projectBusinessResultSummary(extended),
+    error => error.status === "BUSINESS_RESULT_SUMMARY_INVALID"
+  );
+});
+
+function projectPnlSummary() {
+  return {
+    result_type: "FINANCE.PROJECT_PNL",
+    summary_schema_version: "ae_business_result_summary.v1",
+    summary: {
+      outcome: "RECONCILED_AND_VERIFIED",
+      project_code: "VO00D260001",
+      fiscal_year: 2026,
+      period_no: 12,
+      functional_currency: "KRW",
+      posted_revenue: "0.0000",
+      posted_direct_cost: "165000.0000",
+      posted_allocated_cost: "0.0000",
+      posted_operating_result: "-165000.0000",
+      reconciliation_status: "VERIFIED",
+      freshness_status: "CURRENT",
+      projection_version: 1,
+      projection_hash: `sha256:${"f".repeat(64)}`,
+      direct_source_pool_count: 2
+    }
+  };
+}
+
 function projectAllocationSummary() {
   return {
     result_type: "FINANCE.PROJECT_ALLOCATION",

@@ -4,6 +4,7 @@ import { Card, StatusPill } from "../../design-system/components";
 import {
   presentBusinessResult,
   type ProjectAllocationResultPresentation,
+  type ProjectPnlResultPresentation,
   type VoucherResultPresentation,
 } from "./businessResultPresentation";
 import styles from "./BusinessResultCard.module.css";
@@ -46,9 +47,29 @@ export interface ProjectAllocationBusinessSummary {
   readonly projectProjections: readonly ProjectAllocationProjection[];
 }
 
+export interface ProjectPnlBusinessSummary {
+  readonly resultType: "FINANCE.PROJECT_PNL";
+  readonly schemaVersion: "ae_business_result_summary.v1";
+  readonly outcome: "RECONCILED_AND_VERIFIED";
+  readonly projectCode: string;
+  readonly fiscalYear: number;
+  readonly periodNo: number;
+  readonly functionalCurrency: string;
+  readonly postedRevenue: string;
+  readonly postedDirectCost: string;
+  readonly postedAllocatedCost: string;
+  readonly postedOperatingResult: string;
+  readonly reconciliationStatus: string;
+  readonly freshnessStatus: string;
+  readonly projectionVersion: number;
+  readonly projectionHash: string;
+  readonly directSourcePoolCount: number;
+}
+
 export type BusinessSummary =
   | VoucherBusinessSummary
-  | ProjectAllocationBusinessSummary;
+  | ProjectAllocationBusinessSummary
+  | ProjectPnlBusinessSummary;
 
 export interface WorkspaceResultProjection {
   readonly status: string;
@@ -82,6 +103,8 @@ export function BusinessResultCard({ result }: { readonly result: WorkspaceResul
         <VoucherSummary presentation={presentation} />
       ) : presentation.kind === "project-allocation" ? (
         <ProjectAllocationSummary presentation={presentation} />
+      ) : presentation.kind === "project-pnl" ? (
+        <ProjectPnlSummary presentation={presentation} />
       ) : (
         <p className={styles.genericMessage}>업무 결과 요약이 준비되지 않았습니다.</p>
       )}
@@ -95,6 +118,30 @@ export function BusinessResultCard({ result }: { readonly result: WorkspaceResul
         </ul>
       ) : null}
     </Card>
+  );
+}
+
+function ProjectPnlSummary({
+  presentation,
+}: {
+  readonly presentation: ProjectPnlResultPresentation;
+}) {
+  return (
+    <div className={styles.summary}>
+      <div className={styles.allocationIdentity}>
+        <ChartNoAxesCombined aria-hidden="true" size={20} />
+        <span>Project</span>
+        <strong>{presentation.projectCode}</strong>
+      </div>
+      <dl className={styles.fields}>
+        <div><dt>회계기간</dt><dd>{presentation.periodLabel}</dd></div>
+        <div><dt>상태</dt><dd>{presentation.stateLabel}</dd></div>
+        <div><dt>매출</dt><dd className={styles.money}>{presentation.revenue}</dd></div>
+        <div><dt>직접비</dt><dd className={styles.money}>{presentation.directCost}</dd></div>
+        <div><dt>배부비</dt><dd className={styles.money}>{presentation.allocatedCost}</dd></div>
+        <div><dt>영업손익</dt><dd className={styles.money}>{presentation.operatingResult}</dd></div>
+      </dl>
+    </div>
   );
 }
 

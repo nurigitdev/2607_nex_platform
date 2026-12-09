@@ -1,6 +1,7 @@
 import type {
   BusinessSummary,
   ProjectAllocationBusinessSummary,
+  ProjectPnlBusinessSummary,
   VoucherBusinessSummary,
   WorkspaceResultProjection,
 } from "./BusinessResultCard";
@@ -45,9 +46,21 @@ export interface GenericResultPresentation extends CommonBusinessResultPresentat
   readonly kind: "generic";
 }
 
+export interface ProjectPnlResultPresentation extends CommonBusinessResultPresentation {
+  readonly kind: "project-pnl";
+  readonly projectCode: string;
+  readonly periodLabel: string;
+  readonly stateLabel: string;
+  readonly revenue: string;
+  readonly directCost: string;
+  readonly allocatedCost: string;
+  readonly operatingResult: string;
+}
+
 export type BusinessResultPresentation =
   | VoucherResultPresentation
   | ProjectAllocationResultPresentation
+  | ProjectPnlResultPresentation
   | GenericResultPresentation;
 
 export function presentBusinessResult(
@@ -61,6 +74,9 @@ export function presentBusinessResult(
   if (summary?.resultType === "FINANCE.PROJECT_ALLOCATION") {
     return presentProjectAllocation(summary, common);
   }
+  if (summary?.resultType === "FINANCE.PROJECT_PNL") {
+    return presentProjectPnl(summary, common);
+  }
   return {
     ...common,
     kind: "generic",
@@ -68,6 +84,34 @@ export function presentBusinessResult(
     description: common.successful
       ? "요청 처리가 끝났습니다. 표시 가능한 업무 요약을 확인해 주세요."
       : "요청을 완료하지 못했습니다. 아래 안내를 확인해 주세요.",
+  };
+}
+
+function presentProjectPnl(
+  summary: ProjectPnlBusinessSummary,
+  common: CommonBusinessResultPresentation,
+): ProjectPnlResultPresentation {
+  return {
+    ...common,
+    kind: "project-pnl",
+    title: "Project 손익 결과",
+    description: "Project 손익 재계산과 검증이 완료되었습니다.",
+    projectCode: summary.projectCode,
+    periodLabel: `${summary.fiscalYear}년 ${summary.periodNo}월`,
+    stateLabel: projectionStateLabel(
+      summary.reconciliationStatus,
+      summary.freshnessStatus,
+    ),
+    revenue: formatMoneyNumber(summary.postedRevenue, summary.functionalCurrency),
+    directCost: formatMoneyNumber(summary.postedDirectCost, summary.functionalCurrency),
+    allocatedCost: formatMoneyNumber(
+      summary.postedAllocatedCost,
+      summary.functionalCurrency,
+    ),
+    operatingResult: formatMoneyNumber(
+      summary.postedOperatingResult,
+      summary.functionalCurrency,
+    ),
   };
 }
 
@@ -158,6 +202,7 @@ function resultStatusLabel(status: string): string {
 function businessResultTitle(summary: BusinessSummary | null): string {
   if (summary?.resultType === "FINANCE.VOUCHER_DRAFT") return "전표 등록 결과";
   if (summary?.resultType === "FINANCE.PROJECT_ALLOCATION") return "프로젝트 배부 결과";
+  if (summary?.resultType === "FINANCE.PROJECT_PNL") return "Project 손익 결과";
   return "요청 처리 결과";
 }
 

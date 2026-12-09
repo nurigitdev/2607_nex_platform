@@ -351,9 +351,10 @@ def test_installed_signed_skill_executes_exact_typed_inputs(monkeypatch, tmp_pat
 
     def handler(arguments):
         calls.append(dict(arguments))
+        response = _response()
         return {
             "project_pnl_result_json": json.dumps(
-                {"project_code": "V101D260001", "period_no": 11},
+                response,
                 sort_keys=True,
             ),
             "result_hash": "sha256:" + "c" * 64,
@@ -379,4 +380,20 @@ def test_installed_signed_skill_executes_exact_typed_inputs(monkeypatch, tmp_pat
     assert result.state == "SUCCEEDED"
     assert calls == [input_values]
     assert result.result_payload["result_hash"] == "sha256:" + "c" * 64
+    assert result.result_payload["business_summary"]["summary"] == {
+        "outcome": "RECONCILED_AND_VERIFIED",
+        "project_code": PROJECT_CODE,
+        "fiscal_year": 2026,
+        "period_no": 11,
+        "functional_currency": "KRW",
+        "posted_revenue": "1000.0000",
+        "posted_direct_cost": "100.0000",
+        "posted_allocated_cost": "300.0000",
+        "posted_operating_result": "600.0000",
+        "reconciliation_status": "VERIFIED",
+        "freshness_status": "CURRENT",
+        "projection_version": 1,
+        "projection_hash": _response()["projection"]["projection_hash"],
+        "direct_source_pool_count": 1,
+    }
     assert bindings.states == ["REQUEST_BOUND", "RUNNING", "SUCCEEDED"]
