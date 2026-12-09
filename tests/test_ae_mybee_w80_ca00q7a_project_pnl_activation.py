@@ -22,7 +22,6 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 TENANT = "VO00"
 SUBJECT = "41063541"
-PROJECT_ID = "71000000-0000-4000-8000-000000000001"
 PROJECT_CODE = "VO00D260001"
 EXECUTION_ID = "71000000-0000-4000-8000-000000000002"
 WORK_INTENT_ID = "71000000-0000-4000-8000-000000000003"
@@ -38,7 +37,6 @@ class _Eos:
         )
         return {
             "tenant_id": TENANT,
-            "project_id": PROJECT_ID,
             "project_code": PROJECT_CODE,
             "status": "ACTIVE",
             "version": 7,
@@ -163,7 +161,7 @@ def test_q7a_admits_hash_bound_inputs_and_project_neutral_ia_context():
         )
     )
     assert context.project_ref is None
-    assert context.resolved_entities[0]["resource_ref"]["resource_id"] == PROJECT_ID
+    assert context.resolved_entities[0]["resource_ref"]["resource_id"] == PROJECT_CODE
     assert [item["kind"] for item in context.context_manifest] == [
         "EOS_PROJECT_RESOLUTION",
         "OA_PROJECT_AUTHORIZATION",

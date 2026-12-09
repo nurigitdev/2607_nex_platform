@@ -161,13 +161,12 @@ class ProjectPnlContextResolver:
             or (agent_type != "IA" and request.source_type != "CLAIMED_WORKITEM")
         ):
             raise _invalid("Project P&L context scope does not match execution.")
-        project_id = str(self.project["project_id"])
         project_code = str(self.project["project_code"])
         version = str(self.project["version"])
         project_ref = {
             "system": "nex-eos",
             "resource_type": "PROJECT",
-            "resource_id": project_id,
+            "resource_id": project_code,
             "version": version,
         }
         decision_ref = str(self.decision["decision_ref"])
