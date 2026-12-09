@@ -550,6 +550,31 @@ def test_two_stage_human_decision_creates_exact_evidence_and_replays() -> None:
     assert len(wc.items) == 2
 
 
+def test_next_accounting_stage_uses_authority_role_routing() -> None:
+    sessions, scoped, decisions, _auth, _wc = _build_runtime()
+    first_item = _create_case(scoped)["wc_publication"]["work_item"]
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_APPROVAL_POLICY_STAGE_TABLE)
+            .where(
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id == POLICY_ID,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 2,
+            )
+            .values(
+                routing_mode="AUTHORITY_ROLE",
+                authority_role="finance_approver",
+            )
+        )
+
+    first = decisions.ingest_wc_delivery(
+        _delivery(first_item, decided_by="accountant-lead", suffix="7")
+    )
+
+    assert first["next_stage_publication"]["work_item"]["target_role_ref"] == (
+        "finance_approver"
+    )
+
+
 def test_business_rejection_never_publishes_accounting_stage() -> None:
     sessions, scoped, decisions, _auth, wc = _build_runtime()
     request_receipt = _create_case(scoped)

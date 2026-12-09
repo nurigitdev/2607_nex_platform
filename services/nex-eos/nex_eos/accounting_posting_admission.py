@@ -18,7 +18,10 @@ from .accounting_approval import (
     EOS_ACCOUNTING_REVIEW_CONTEXT_TABLE,
     EOS_SCOPED_APPROVAL_DECISION_TABLE,
 )
-from .approval_policies import EOS_APPROVAL_POLICY_STAGE_TABLE
+from .approval_policies import (
+    EOS_APPROVAL_POLICY_STAGE_TABLE,
+    approval_stage_role_ref,
+)
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .candidate_review import EOS_CANDIDATE_REVIEW_EVENT_TABLE
 from .project_authorization import (
@@ -279,14 +282,15 @@ def _load_snapshot_in_session(
             == evidence["wc_final_decision_id"],
         ),
     )
-    final_role = session.execute(
-        select(EOS_APPROVAL_POLICY_STAGE_TABLE.c.position_type).where(
+    final_stage = session.execute(
+        select(EOS_APPROVAL_POLICY_STAGE_TABLE).where(
             EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == request["tenant_id"],
             EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id
             == case["approval_policy_id"],
             EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == case["stage_count"],
         )
-    ).scalar_one_or_none()
+    ).mappings().one_or_none()
+    final_role = approval_stage_role_ref(final_stage) if final_stage else None
     if (
         revision is None
         or submitted is None

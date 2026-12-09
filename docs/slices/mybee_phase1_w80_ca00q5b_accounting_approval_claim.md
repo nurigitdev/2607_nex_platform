@@ -55,7 +55,7 @@ successful atomic claim owns the decision.
 - actual migrations applied to `nex_wc_test` and `nex_eos_test`: PASS
 - WC Slice Gate: `777 passed`, `28 skipped`; statement `97.27%`, branch
   `94.08%`
-- EOS Slice Gate: `2901 passed`, `80 skipped`; statement `96.76%`, branch
+- EOS Slice Gate: `2905 passed`, `80 skipped`; statement `96.76%`, branch
   `94.81%`
 - AE API Slice Gate: `7505 passed`, `57 skipped`; statement `96.38%`,
   branch `94.39%`
@@ -112,6 +112,20 @@ successful atomic claim owns the decision.
   least one attachment must exist and every rendered attachment must expose
   authenticated open and download resources. Harness regression: Node
   `10 passed`; Q5 Python contract regression: `8 passed`.
+- the next exact-head replay passed `TEST_MYBEE_001` through
+  `TEST_MYBEE_004`, completed the revision-scoped evidence correction and
+  accounting approval path in `TEST_MYBEE_005`, and then failed closed at
+  Posting admission with `EOS_ACCOUNTING_OA_SCOPE_DENIED`. DEBUG evidence
+  identified that final-stage OA revalidation still selected the legacy
+  `position_type` even though the admitted policy used
+  `AUTHORITY_ROLE/finance_approver`. Cleanup reported `zero_residue=true`.
+- routing-aware stage-role resolution now uses `authority_role` only for an
+  `AUTHORITY_ROLE` stage and retains `position_type` for legacy stages. The
+  same resolver governs next-stage publication and final Posting OA
+  revalidation, preventing contract drift between approval and settlement.
+- authority-role focused regression: `113 passed`, `1 skipped`
+- latest EOS Slice Gate: `2905 passed`, `80 skipped`; statement `96.76%`,
+  branch `94.81%`; contracts and product dependency audits PASS
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

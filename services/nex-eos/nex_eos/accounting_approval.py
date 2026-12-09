@@ -28,7 +28,10 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from .approval_policies import EOS_APPROVAL_POLICY_STAGE_TABLE
+from .approval_policies import (
+    EOS_APPROVAL_POLICY_STAGE_TABLE,
+    approval_stage_role_ref,
+)
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_formal_wc import WcApprovalWorkItemClient
 from .business_transactions import EOS_METADATA
@@ -969,14 +972,15 @@ def _advance_case(
         }
     elif admitted["stage_order"] < int(case["stage_count"]):
         next_order = admitted["stage_order"] + 1
-        next_role = session.execute(
-            select(EOS_APPROVAL_POLICY_STAGE_TABLE.c.position_type).where(
+        next_stage = session.execute(
+            select(EOS_APPROVAL_POLICY_STAGE_TABLE).where(
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == case["tenant_id"],
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id
                 == case["approval_policy_id"],
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == next_order,
             )
-        ).scalar_one_or_none()
+        ).mappings().one_or_none()
+        next_role = approval_stage_role_ref(next_stage) if next_stage else None
         if next_role is None:
             raise _conflict("Accounting approval policy next stage is unavailable")
         values = {

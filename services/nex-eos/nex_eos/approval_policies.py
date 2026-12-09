@@ -48,6 +48,16 @@ _TRANSACTION_TYPE = re.compile(r"^[A-Z][A-Z0-9_.]{0,127}$")
 _MONEY_QUANTUM = Decimal("0.01")
 _MAX_MONEY = Decimal("999999999999999999.99")
 
+
+def approval_stage_role_ref(stage: Mapping[str, Any]) -> str | None:
+    value = (
+        stage.get("authority_role")
+        if stage.get("routing_mode") == "AUTHORITY_ROLE"
+        else stage.get("position_type")
+    )
+    normalized = str(value).strip() if value is not None else ""
+    return normalized or None
+
 EOS_APPROVAL_POLICY_TABLE = Table(
     "eos_approval_policy",
     EOS_METADATA,

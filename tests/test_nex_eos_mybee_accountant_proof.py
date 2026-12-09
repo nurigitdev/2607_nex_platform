@@ -344,6 +344,50 @@ def test_exact_proof_and_fresh_oa_issue_bounded_posting_admission() -> None:
         assert service.require_current_in_session(session, receipt) == receipt
 
 
+def test_authority_role_policy_revalidates_the_routing_authority() -> None:
+    sessions, service, authorization, _project_authorizer = _runtime()
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_APPROVAL_POLICY_STAGE_TABLE)
+            .where(
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == TENANT,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id == POLICY_ID,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 1,
+            )
+            .values(
+                routing_mode="AUTHORITY_ROLE",
+                authority_role="finance_approver",
+            )
+        )
+    authorization.overrides = {"roles": ["finance_approver"]}
+
+    receipt = service.admit(CANDIDATE_ID, _request())
+
+    assert receipt["fresh_oa_revision_hash"] == "sha256:" + "1" * 64
+
+
+def test_authority_role_policy_does_not_fall_back_to_position_type() -> None:
+    sessions, service, _authorization, _project_authorizer = _runtime()
+    with sessions.begin() as session:
+        session.execute(
+            update(EOS_APPROVAL_POLICY_STAGE_TABLE)
+            .where(
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == TENANT,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id == POLICY_ID,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 1,
+            )
+            .values(
+                routing_mode="AUTHORITY_ROLE",
+                authority_role="finance_approver",
+            )
+        )
+
+    with pytest.raises(EosAccountingPostingAdmissionError) as denied:
+        service.admit(CANDIDATE_ID, _request())
+
+    assert denied.value.error_code == "EOS_ACCOUNTING_OA_SCOPE_DENIED"
+
+
 @pytest.mark.parametrize(
     ("overrides", "error_code"),
     [
