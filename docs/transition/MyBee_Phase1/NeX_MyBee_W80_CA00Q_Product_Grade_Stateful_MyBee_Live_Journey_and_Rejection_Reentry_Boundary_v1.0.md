@@ -530,27 +530,41 @@ The parent installed journey may resume; it is not closed by this corrective
 slice. Detailed evidence is fixed in
 `docs/slices/mybee_phase1_w80_ca00q5a_accounting_rejection_evidence_amendment.md`.
 
-**Corrective implementation:** `W80-CA00Q.5B` introduces product accounting
+**Corrective As-Built:** `W80-CA00Q.5B` CLOSED on 2026-12-09. Product accounting
 approval routing through a fresh OA `finance_approver` authority set. One
 eligible principal is targeted directly; multiple principals receive one WC
 role pool with an append-only first-claim-wins human assignment. Project
 identity remains accounting lineage rather than an approver-membership gate,
 and fresh role, SoD, revocation, replay, and restart checks are enforced at the
 claim and decision boundaries. Existing organization approvals and their
-semantic hashes remain compatible. Protected installed acceptance remains
-open until the parent Q5 journey is rerun. Detailed evidence is recorded in
+semantic hashes remain compatible. The parent Q5 installed journey proved one
+immutable rejected case, one approved case, latest-revision posting, and exact
+restart replay. Detailed evidence is recorded in
 `docs/slices/mybee_phase1_w80_ca00q5b_accounting_approval_claim.md`.
 
-**Corrective implementation:** `W80-CA00Q.5C` preserves the existing
+**Corrective As-Built:** `W80-CA00Q.5C` CLOSED on 2026-12-09. It preserves the existing
 fail-closed WC WorkResult and IA publication semantics and corrects the actual
 upstream cause of the post-Posting failure. The stateful Project journey now
 uses the same product-neutral signed D12 WorkCodeSet activation and exact
 business-readiness replay boundary as the earlier installed acceptance before
 Q3-Q5 extensions begin. No failed result is promoted to success, and no
-scenario value, table, or queue is added. Protected exact-head acceptance
-remains open until D12/D04, PA WorkResult, IA publication, restart/replay, and
-zero residue pass together. Detailed evidence is recorded in
+scenario value, table, or queue is added. The exact-head acceptance used the
+canonical nine-image release set, actual PostgreSQL, signed trust, Playwright,
+and `Qwen3.8-Flash-Next`; it produced one `SUCCEEDED` AgentResult, published one
+IA terminal result, posted one immutable Journal, preserved all state through
+restart/exact replay, retained 13 ordered Q5 captures, and returned
+`zero_residue=true`. The selected PM capability remains separate from the
+Project `MANAGER` entitlement and was admitted through the existing Tenant
+Administration Role/Group APIs. Detailed evidence is recorded in
 `docs/slices/mybee_phase1_w80_ca00q5c_pa_work_result_ia_publication.md`.
+
+**Parent As-Built:** `W80-CA00Q.5` CLOSED on 2026-12-09. The continuous product
+journey completed two-stage business approval, spend and evidence review,
+accounting rejection, evidence-bound correction revision, accounting approval,
+NSL WRITE, immutable Journal Posting, PA result finalization, and IA owner
+publication. Actual database checks, restart/replay checks, and cleanup all
+passed without direct business-state writes or scenario-specific runtime
+branches.
 
 ### W80-CA00Q.6: TEST_MYBEE_006 Taxi Voucher Journey
 

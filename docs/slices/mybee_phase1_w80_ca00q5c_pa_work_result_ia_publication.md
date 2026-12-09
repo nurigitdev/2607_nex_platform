@@ -2,7 +2,7 @@
 
 ## Status
 
-- State: IMPLEMENTED; protected installed acceptance in progress
+- State: CLOSED
 - Date: 2026-12-09
 - Database migration: none
 - New table or queue: none
@@ -71,7 +71,7 @@ the Project grant is still created only by the approved Project handoff.
 - coverage evidence:
   `reports/quality/w80-ca00q5c-ae-slice-gate.json`
 
-## Remaining Acceptance
+## Acceptance Criteria
 
 The exact-head canonical installed Q5 journey must prove:
 
@@ -84,4 +84,34 @@ The exact-head canonical installed Q5 journey must prove:
    delivery, VoucherCandidate, or Journal;
 6. all isolated PostgreSQL schemas and canonical containers return to zero
    residue.
+
+## Protected Installed Acceptance
+
+The exact-head acceptance closed on source revision
+`a205575080a73108eac31b722d85fa3d495ee925`.
+
+- canonical release set: 9 images, release digest
+  `sha256:3b6e2f29d0a982b4c769065cfc82d874161fe77657c8b973962d4008ed9009d8`;
+- AE product runtime image:
+  `sha256:5a66e31d2d33685cf2bd66e2024ca9d3058ad820b32d6ae376cc206bfa41a3da`;
+- actual PostgreSQL, canonical Compose, OpenBao, RustFS, signed trust,
+  Playwright, and remote `Qwen3.8-Flash-Next` generation: PASS;
+- D12 business-readiness activation and exact replay: PASS;
+- VoucherCandidate: one POSTED candidate with three immutable revisions;
+- accounting cases: one immutable rejected case and one approved case;
+- evidence: two immutable spend-evidence rows, with historical snapshot
+  preservation and a changed latest evidence hash;
+- PA/IA result boundary: exactly one `SUCCEEDED` AgentResult and
+  `ia_result_published=true`;
+- Journal: one immutable posted Journal linked to the latest Candidate revision
+  and approved Project Code;
+- restart/replay: candidate, revisions, evidence, Journal, and checkpoint were
+  stable and the checkpoint replay was exact;
+- retained Q5 browser evidence: 13 ordered captures through terminal result;
+- cleanup: `zero_residue=true`.
+
+The first denied run and the successful replay together prove that missing PM
+capability fails closed, while the admitted PM capability plus Project
+entitlement permits only the exact Project operation. WC and IA result
+semantics were not relaxed.
 
