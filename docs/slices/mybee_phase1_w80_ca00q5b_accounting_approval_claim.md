@@ -85,6 +85,24 @@ successful atomic claim owns the decision.
 - corrective EOS/WC focused regression: `43 passed`, `2 skipped`
 - corrective EOS Slice Gate: `2902 passed`, `80 skipped`; statement `96.76%`,
   branch `94.81%`; contracts and product dependency audits PASS
+- third exact-head replay failed before remote generation because the live
+  runner process did not receive `NEX_MO_VLLM_API_KEY`. The authenticated
+  provider preflight returned `Qwen3.8-Flash-Next` immediately; no product
+  mutation occurred and the isolated runtime was removed.
+- authenticated replay completed four live generation calls and reached the
+  installed PA handoff. DEBUG evidence then exposed a separate authority-time
+  defect: `DOCUMENT_SIGNOFF` policy selection reused the historical expense
+  recognition date even though the proposal was being submitted under the
+  current approval authority.
+- transaction preparation now resolves business and accounting approval
+  policies at one fresh, aware authority clock instant. LegalEntity, Project
+  binding, COA account, and AccountingPeriod resolution remain bounded to the
+  transaction recognition date.
+- authority-time focused regression: `38 passed`; Q5/authority-client
+  regression: `30 passed`
+- post-correction EOS Slice Gate: `2902 passed`, `80 skipped`; statement
+  `96.76%`, branch `94.81%`; contracts, transition audit, and product
+  dependency audit PASS
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

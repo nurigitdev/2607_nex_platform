@@ -244,6 +244,10 @@ def test_authority_resolution_is_bounded_hash_bound_and_read_only(
         selection.risk_level is None
         for selection in dependencies["approval_policies"].selections
     )
+    assert all(
+        selection.effective_at == NOW
+        for selection in dependencies["approval_policies"].selections
+    )
     business_selection, accounting_selection = (
         dependencies["approval_policies"].selections
     )

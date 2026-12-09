@@ -190,10 +190,11 @@ class EosTransactionPreparationAuthorityService:
             str(primary_project["project_id"]) if len(projects) == 1 else None
         )
         amount = Decimal(request["amount"])
+        authority_effective_at = _aware(self._clock())
         business_policy = self._resolve_policy(
             tenant_id=tenant_id,
             amount=amount,
-            effective_at=_effective_at(recognition_date),
+            effective_at=authority_effective_at,
             transaction_type="DOCUMENT_SIGNOFF",
             project_id=business_policy_project_id,
             account_ids=(),
@@ -201,7 +202,7 @@ class EosTransactionPreparationAuthorityService:
         accounting_policy = self._resolve_policy(
             tenant_id=tenant_id,
             amount=amount,
-            effective_at=_effective_at(recognition_date),
+            effective_at=authority_effective_at,
             transaction_type="ACCOUNTING_POSTING",
             project_id=str(primary_project["project_id"]),
             account_ids=(
@@ -209,7 +210,6 @@ class EosTransactionPreparationAuthorityService:
                 str(credit["account_ref"]["id"]),
             ),
         )
-        authority_effective_at = _aware(self._clock())
         authority = _authority_projection(
             request=request,
             company=company,
@@ -518,10 +518,6 @@ def _amount(value: object) -> Decimal:
     if not amount.is_finite() or amount <= 0 or amount != canonical:
         raise _invalid("Amount must be a positive value with two decimals")
     return amount
-
-
-def _effective_at(value: date) -> datetime:
-    return datetime(value.year, value.month, value.day, 12, tzinfo=UTC)
 
 
 def _aware(value: datetime) -> datetime:
