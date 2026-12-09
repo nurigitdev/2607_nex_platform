@@ -571,6 +571,26 @@ branches.
 - prove a second independent corrected voucher and Journal without fixture,
   replay-key, evidence, or lineage collision.
 
+**As-Built:** `W80-CA00Q.6` CLOSED on 2026-12-09. The exact-head installed
+journey completed `TEST_MYBEE_005` before admitting `TEST_MYBEE_006`, then ran
+the night-taxi expense through the same generic product path: two-stage
+business approval, explicit SpendExecution and evidence review,
+VoucherCandidate submission, accounting rejection, immutable evidence-bound
+revision, accounting approval, governed NSL WRITE, immutable Journal Posting,
+and IA result publication. Q5 and Q6 each produced one SpendExecution, one
+Candidate with three immutable revisions, two evidence rows, one rejected and
+one approved accounting case, one PostedJournal, and one `SUCCEEDED` IA
+result. All cross-scenario business, replay, evidence, approval, interaction,
+and Journal identities were distinct. Actual PostgreSQL, canonical Compose,
+signed trust, OpenBao, RustFS, Playwright, and `Qwen3.8-Flash-Next` generation
+passed; both checkpoints replayed exactly, identities remained stable after
+restart, `62` ordered screen captures were retained, and cleanup returned
+`zero_residue=true`. No migration, table, queue, direct business-state write,
+fixture-specific runtime branch, or scenario fallback was added. Detailed
+evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00q6_taxi_voucher.md` and
+`reports/deployment/mybee-w80-ca00q6-taxi-voucher.json`.
+
 ### W80-CA00Q.7: TEST_MYBEE_007 P&L Reconciliation
 
 - refresh and reconcile Project P&L from the two posted source lines;

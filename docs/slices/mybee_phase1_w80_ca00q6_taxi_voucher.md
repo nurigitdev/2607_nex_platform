@@ -2,11 +2,11 @@
 
 ## Status
 
-- State: IMPLEMENTED, protected installed acceptance pending
+- State: CLOSED
 - Date: 2026-12-09
 - Database migration: none
 - New table or queue: none
-- Remote provider: required for protected installed acceptance
+- Remote provider: actual Qwen3.8 generation used
 
 ## Objective
 
@@ -60,14 +60,42 @@ true.
 - contract, Golden Journey transition, product dependency, and AE coverage
   ownership audits: PASS
 - coverage evidence: `reports/quality/w80-ca00q6-ae-slice-gate.json`
-- exact-head PostgreSQL, Compose, Playwright, remote provider, restart, and
-  zero-residue acceptance: pending
+- exact-head canonical release set: PASS (`9` images, `12` background process
+  checks, non-root `9/9`)
+- actual PostgreSQL, Compose, OpenBao, RustFS, Playwright, and Qwen3.8 remote
+  generation acceptance: PASS
+- Q5 and Q6 checkpoint exact replay and post-restart identity stability: PASS
+- cross-scenario independence matrix: PASS (`13/13`)
+- screen evidence: `62` captures in the full stateful journey, including `13`
+  ordered Q5 and `13` ordered Q6 captures
+- cleanup: PASS (`zero_residue=true`)
 
 ## Acceptance Evidence
 
-The protected acceptance will record its public evidence in
+The protected acceptance records its public evidence in
 `reports/deployment/mybee-w80-ca00q6-taxi-voucher.json`, browser evidence in
 `reports/deployment/mybee-w80-ca00q6-browser-evidence.json`, and ordered screen
 captures under `reports/mybee/w80-ca00q6-taxi-voucher/`. Private failure logs,
 when needed, remain mode `0600` under `reports/private/` and are not release
 evidence.
+
+The accepted provider was `Qwen3.8-Flash-Next` at immutable revision
+`hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`. Both expense journeys produced
+one SpendExecution, one browser-bound VoucherCandidate, three immutable
+Candidate revisions, two immutable evidence rows, one rejected and one
+approved accounting case, one immutable PostedJournal, and one `SUCCEEDED` IA
+result. Q5 posted `VO00-NVTX-JE-2026-000001`; Q6 posted
+`VO00-NVTX-JE-2026-000002`. Their SpendExecution, Candidate, rejected case,
+approved case, Journal, interaction, replay-key, semantic-hash, and evidence
+identities were all distinct.
+
+Three fail-closed attempts preceded closure and each ended with zero residue:
+
+1. checkpoint ordering rejected Q6 before Q5 completion;
+2. the verifier exposed a non-canonical Decimal evidence serialization;
+3. the sequential journey exposed a harness assumption that an already
+   admitted accounting policy could not be returned as an exact replay.
+
+The corrections generalized stage sequencing, canonical evidence projection,
+and immutable policy replay admission. They did not add scenario-specific
+runtime behavior, a database migration, a table, or a queue.
