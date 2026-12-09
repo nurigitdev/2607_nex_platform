@@ -25,8 +25,8 @@ from nex_eos import (
 from nex_eos.authorization import AuthorizationSubjectDenied
 from nex_eos.finance_v2_api import register_finance_v2_routes
 from nex_eos.project_authorization import (
+    EosProjectAuthorizationContext,
     EosProjectAuthorizationError,
-    EosProjectAuthorizationEvidence,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import create_engine, delete, update
@@ -89,19 +89,17 @@ class ProjectAuthorizer:
         self.error: EosProjectAuthorizationError | None = None
         self.project_status = "ACTIVE"
 
-    def authorize(self, **kwargs):
+    def require_context(self, **kwargs):
         self.calls.append(dict(kwargs))
         if self.error is not None:
             raise self.error
-        return EosProjectAuthorizationEvidence(
-            decision_ref=HASH_D,
+        return EosProjectAuthorizationContext(
+            tenant_id=TENANT,
+            project_id=PROJECT_ID,
             project_code=PROJECT_CODE,
-            project_role="ACCOUNTANT",
             project_status=self.project_status,
-            source_version=3,
-            projection_event_hash=HASH_E,
-            authorization_revision_hash=HASH_F,
-            decided_at=NOW.isoformat(),
+            authorization_sync_state="IN_SYNC",
+            authorization_version=3,
         )
 
 
@@ -337,9 +335,18 @@ def test_exact_proof_and_fresh_oa_issue_bounded_posting_admission() -> None:
     assert receipt["accounting_proof_hash"] == HASH_F
     assert receipt["fresh_oa_revision_hash"] == "sha256:" + "1" * 64
     assert receipt["fresh_project_authorization"]["project_code"] == PROJECT_CODE
+    assert receipt["fresh_project_authorization"]["project_role"] == (
+        "AUTHORITY_ROLE:CEO"
+    )
     assert receipt["admission_hash"].startswith("sha256:")
     assert authorization.calls == [(TENANT, "accountant-cfo")]
-    assert project_authorizer.calls[0]["action"] == "finance:journal:approve"
+    assert project_authorizer.calls == [
+        {
+            "tenant_id": TENANT,
+            "project_id": PROJECT_ID,
+            "expected_project_code": PROJECT_CODE,
+        }
+    ]
     with sessions.begin() as session:
         assert service.require_current_in_session(session, receipt) == receipt
 
@@ -364,6 +371,9 @@ def test_authority_role_policy_revalidates_the_routing_authority() -> None:
     receipt = service.admit(CANDIDATE_ID, _request())
 
     assert receipt["fresh_oa_revision_hash"] == "sha256:" + "1" * 64
+    assert receipt["fresh_project_authorization"]["project_role"] == (
+        "AUTHORITY_ROLE:finance_approver"
+    )
 
 
 def test_authority_role_policy_does_not_fall_back_to_position_type() -> None:

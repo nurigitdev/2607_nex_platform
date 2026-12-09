@@ -105,6 +105,7 @@ class EosAccountingPostingAdmissionService:
         authorization = self._fresh_authorization(before)
         project_authorization = self._fresh_project_authorization(
             before,
+            authorization=authorization,
             correlation_id=request["correlation_id"],
         )
         admitted_at = _aware_datetime("clock", self._clock())
@@ -186,32 +187,50 @@ class EosAccountingPostingAdmissionService:
         self,
         snapshot: Mapping[str, Any],
         *,
+        authorization: Mapping[str, Any],
         correlation_id: str,
     ) -> dict[str, Any]:
         try:
-            evidence = self._project_authorizer.authorize(
+            context = self._project_authorizer.require_context(
                 tenant_id=snapshot["tenant_id"],
-                subject_id=snapshot["approver_subject_id"],
                 project_id=snapshot["project_id"],
-                action=ACCOUNTING_APPROVAL_SCOPE,
-                correlation_id=correlation_id,
                 expected_project_code=snapshot["project_code"],
             )
         except EosProjectAuthorizationError as exc:
             if exc.status_code == 403:
-                raise _denied("OA denied the exact Project accounting action") from exc
-            raise _unavailable("Project authorization is unavailable") from exc
-        if evidence.project_status not in {"ACTIVE", "CLOSING"}:
+                raise _denied("EOS denied the exact Project accounting context") from exc
+            raise _unavailable("Project accounting context is unavailable") from exc
+        if context.project_status not in {"ACTIVE", "CLOSING"}:
             raise _denied("Project is not eligible for accounting Posting")
+        decided_at = _aware_datetime("clock", self._clock()).isoformat()
+        projection_semantics = {
+            "schema_version": "eos_project_accounting_context.v1",
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "project_code": context.project_code,
+            "project_status": context.project_status,
+            "authorization_sync_state": context.authorization_sync_state,
+            "authorization_version": context.authorization_version,
+        }
+        projection_hash = semantic_sha256_hash_ref(projection_semantics)
+        evidence_semantics = {
+            "schema_version": "eos_accounting_project_authority.v1",
+            **projection_semantics,
+            "subject_id": snapshot["approver_subject_id"],
+            "authority_role": snapshot["final_role"],
+            "authorization_revision_hash": authorization["revision_hash"],
+            "correlation_id": correlation_id,
+            "decided_at": decided_at,
+        }
         return {
-            "decision_ref": evidence.decision_ref,
-            "project_code": evidence.project_code,
-            "project_role": evidence.project_role,
-            "project_status": evidence.project_status,
-            "source_version": evidence.source_version,
-            "projection_event_hash": evidence.projection_event_hash,
-            "authorization_revision_hash": evidence.authorization_revision_hash,
-            "decided_at": evidence.decided_at,
+            "decision_ref": semantic_sha256_hash_ref(evidence_semantics),
+            "project_code": context.project_code,
+            "project_role": f"AUTHORITY_ROLE:{snapshot['final_role']}",
+            "project_status": context.project_status,
+            "source_version": context.authorization_version,
+            "projection_event_hash": projection_hash,
+            "authorization_revision_hash": authorization["revision_hash"],
+            "decided_at": decided_at,
         }
 
 

@@ -126,6 +126,27 @@ successful atomic claim owns the decision.
 - authority-role focused regression: `113 passed`, `1 skipped`
 - latest EOS Slice Gate: `2905 passed`, `80 skipped`; statement `96.76%`,
   branch `94.81%`; contracts and product dependency audits PASS
+- the following exact-head replay again passed `TEST_MYBEE_001` through
+  `TEST_MYBEE_004` and the complete correction/accounting-approval UI path in
+  `TEST_MYBEE_005`. Final Posting then failed closed because the legacy
+  admission gate required the global `finance_approver` to also hold an
+  OWNER/MANAGER/MEMBER Project grant. This contradicted the frozen routing
+  contract; cleanup reported `zero_residue=true` and removed every container.
+- accounting Posting now separates authority dimensions without weakening
+  either boundary: fresh OA validates the Human principal, company, global
+  `finance:journal:approve` scope, and final `finance_approver` role, while
+  EOS independently validates the exact Project ID/Code, ACTIVE or CLOSING
+  state, synchronized authorization projection, and source version. Ordinary
+  Project actions still require their existing subject Project grant.
+- the existing v1 Posting receipt remains wire-compatible. Its nested Project
+  evidence records `AUTHORITY_ROLE:<role>` rather than pretending that the
+  accounting approver is a Project member, and hashes the exact EOS Project
+  context together with the fresh OA authorization revision.
+- Project-context and downstream accounting focused regression: `221 passed`,
+  `9 skipped`; combined authority/approval focused regression: `151 passed`,
+  `2 skipped`
+- post-separation EOS Slice Gate: `2905 passed`, `80 skipped`; statement
+  `96.76%`, branch `94.81%`; all five gate commands PASS
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

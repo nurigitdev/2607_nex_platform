@@ -183,29 +183,11 @@ class EosProjectAuthorizationGate:
         correlation_id = _scoped_id("correlation_id", correlation_id)
         if expected_project_code is not None:
             expected_project_code = _project_code(expected_project_code)
-        try:
-            context = self._context_source.resolve(
-                tenant_id=tenant_id,
-                project_id=project_id,
-            )
-        except EosProjectAuthorizationError:
-            raise
-        except Exception as exc:
-            raise _unavailable(
-                "EOS Project authorization context is unavailable"
-            ) from exc
-        if context is None:
-            raise _denied("PROJECT_NOT_FOUND")
-        if (
-            expected_project_code is not None
-            and context.project_code != expected_project_code
-        ):
-            raise _denied("PROJECT_CODE_MISMATCH")
-        if (
-            context.authorization_sync_state != "IN_SYNC"
-            or context.authorization_version < 1
-        ):
-            raise _denied("PROJECT_AUTHORIZATION_NOT_SYNCHRONIZED")
+        context = self.require_context(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            expected_project_code=expected_project_code,
+        )
         request = {
             "tenant_id": tenant_id,
             "subject_id": subject_id,
@@ -235,6 +217,42 @@ class EosProjectAuthorizationGate:
             ),
             decided_at=str(decision["decided_at"]),
         )
+
+    def require_context(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        expected_project_code: str | None = None,
+    ) -> EosProjectAuthorizationContext:
+        tenant_id = _scoped_id("tenant_id", tenant_id)
+        project_id = _scoped_id("project_id", project_id)
+        if expected_project_code is not None:
+            expected_project_code = _project_code(expected_project_code)
+        try:
+            context = self._context_source.resolve(
+                tenant_id=tenant_id,
+                project_id=project_id,
+            )
+        except EosProjectAuthorizationError:
+            raise
+        except Exception as exc:
+            raise _unavailable(
+                "EOS Project authorization context is unavailable"
+            ) from exc
+        if context is None:
+            raise _denied("PROJECT_NOT_FOUND")
+        if (
+            expected_project_code is not None
+            and context.project_code != expected_project_code
+        ):
+            raise _denied("PROJECT_CODE_MISMATCH")
+        if (
+            context.authorization_sync_state != "IN_SYNC"
+            or context.authorization_version < 1
+        ):
+            raise _denied("PROJECT_AUTHORIZATION_NOT_SYNCHRONIZED")
+        return context
 
 
 def _admit_decision(

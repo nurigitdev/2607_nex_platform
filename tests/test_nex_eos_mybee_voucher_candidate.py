@@ -91,7 +91,7 @@ from nex_eos.approved_documents import SqlAlchemyEosApprovedDocumentRepository
 from nex_eos.business_journeys import project_voucher_journey
 from nex_eos.business_voucher_drafts import EosBusinessVoucherDraftService
 from nex_eos.finance_v2_api import register_finance_v2_routes
-from nex_eos.project_authorization import EosProjectAuthorizationEvidence
+from nex_eos.project_authorization import EosProjectAuthorizationContext
 from nex_runtime import psycopg_database_url
 from psycopg import sql
 from run_migrations import load_migrations, run_service_migrations
@@ -3111,16 +3111,14 @@ def test_actual_postgres_accounting_proof_and_fresh_oa_admission() -> None:
                 }
 
         class FreshProjectGate:
-            def authorize(self, **_kwargs):
-                return EosProjectAuthorizationEvidence(
-                    decision_ref=PROOF_HASH,
+            def require_context(self, **_kwargs):
+                return EosProjectAuthorizationContext(
+                    tenant_id=TENANT,
+                    project_id=PROJECT_ID,
                     project_code=PROJECT_CODE,
-                    project_role="ACCOUNTANT",
                     project_status="ACTIVE",
-                    source_version=1,
-                    projection_event_hash=POLICY_HASH,
-                    authorization_revision_hash=PAYLOAD_HASH,
-                    decided_at=NOW.isoformat(),
+                    authorization_sync_state="IN_SYNC",
+                    authorization_version=1,
                 )
 
         fresh_oa = FreshOa()
@@ -3413,16 +3411,14 @@ def _prepare_atomic_posting(
             }
 
     class FreshProjectGate:
-        def authorize(self, **_kwargs):
-            return EosProjectAuthorizationEvidence(
-                decision_ref=PROOF_HASH,
+        def require_context(self, **_kwargs):
+            return EosProjectAuthorizationContext(
+                tenant_id=TENANT,
+                project_id=PROJECT_ID,
                 project_code=PROJECT_CODE,
-                project_role="ACCOUNTANT",
                 project_status="ACTIVE",
-                source_version=1,
-                projection_event_hash=POLICY_HASH,
-                authorization_revision_hash=PAYLOAD_HASH,
-                decided_at=NOW.isoformat(),
+                authorization_sync_state="IN_SYNC",
+                authorization_version=1,
             )
 
     admission = EosAccountingPostingAdmissionService(
