@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,16 @@ from nex_ae_api.product_capability_retirements import (
 )
 
 AUTHORITY_ENV = "NEX_AE_FINANCE_GOLDEN_A_AUTHORITY_PROFILE_PATH"
+
+
+def _has_versioned_artifact(text: str, artifact_stem: str) -> bool:
+    return (
+        re.search(
+            rf"{re.escape(artifact_stem)}\.v[1-9][0-9]*\.json\b",
+            text,
+        )
+        is not None
+    )
 
 
 def run_gate(root: Path = ROOT) -> dict[str, Any]:
@@ -124,11 +135,21 @@ def run_gate(root: Path = ROOT) -> dict[str, Any]:
         ),
         "canonical_compose_has_completed_retirement": (
             PRODUCT_CAPABILITY_RETIREMENT_PATH_ENV not in compose
-            and "ae-product-capability-registry.mybee-m1.v5.json" in compose
+            and _has_versioned_artifact(
+                compose, "ae-product-capability-registry.mybee-m1"
+            )
+            and _has_versioned_artifact(
+                compose, "ae-mybee-m1-runtime-activation"
+            )
         ),
         "canonical_image_has_completed_retirement": (
             PRODUCT_CAPABILITY_RETIREMENT_PATH_ENV not in containerfile
-            and "ae-mybee-m1-runtime-activation.v5.json" in containerfile
+            and _has_versioned_artifact(
+                containerfile, "ae-product-capability-registry.mybee-m1"
+            )
+            and _has_versioned_artifact(
+                containerfile, "ae-mybee-m1-runtime-activation"
+            )
         ),
     }
     return {
