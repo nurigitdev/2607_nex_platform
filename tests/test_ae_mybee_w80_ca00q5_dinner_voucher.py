@@ -115,8 +115,9 @@ def test_ca00q5_provisions_generic_accounting_policy_before_live_prompt() -> Non
     assert 'separation_policy: "REQUESTER_EXCLUDED"' in browser
     assert 'routing_mode: "AUTHORITY_ROLE"' in browser
     assert 'authority_role: "finance_approver"' in browser
-    assert "created.body?.replay !== false" in browser
+    assert 'typeof created.body?.replay !== "boolean"' in browser
     assert "replay.body?.replay !== true" in browser
+    assert "created.body.policy_hash !== replay.body?.policy_hash" in browser
     assert "project_id" not in browser
     assert "minimum_amount" not in browser
     assert "maximum_amount" not in browser

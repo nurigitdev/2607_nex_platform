@@ -75,7 +75,10 @@ export async function registerAccountingApprovalPolicy({
     const replay = await fetchJson(page, path, payload);
     if (
       created.status !== 200 || replay.status !== 200 ||
-      created.body?.replay !== false || replay.body?.replay !== true
+      typeof created.body?.replay !== "boolean" ||
+      replay.body?.replay !== true ||
+      typeof created.body?.policy_hash !== "string" ||
+      created.body.policy_hash !== replay.body?.policy_hash
     ) {
       throw new Error(
         `AccountingPolicyRegistrationFailed:${created.status}:${replay.status}`
@@ -89,6 +92,7 @@ export async function registerAccountingApprovalPolicy({
       transaction_type: payload.transaction_type,
       position_type: positionType,
       authority_role: "finance_approver",
+      initially_created: created.body.replay === false,
       exact_replay: true
     };
   } finally {
