@@ -113,6 +113,31 @@ def test_w70_tool_contract_admission_matches_schema_sources_and_inventory() -> N
     assert missing.value.code == "TOOL_CONTRACT_NOT_ADMITTED"
 
 
+def test_w70_frozen_openapi_additions_are_explicitly_portable(
+    tmp_path: Path,
+) -> None:
+    openapi = _openapi_json()
+    openapi["paths"]["/internal/v2/additive-installed-probe"] = {
+        "get": {
+            "operationId": "additiveInstalledProbe",
+            "responses": {"204": {"description": "No content"}},
+        }
+    }
+    installed_openapi = _write_openapi(tmp_path, openapi)
+
+    with pytest.raises(ToolContractAdmissionError) as strict:
+        load_tool_contract_catalog(openapi_path=installed_openapi)
+    assert strict.value.code == "SOURCE_REF_DIGEST_MISMATCH"
+
+    catalog = load_tool_contract_catalog(
+        openapi_path=installed_openapi,
+        allow_frozen_openapi_additions=True,
+    )
+
+    assert len(catalog.contracts) == 18
+    assert catalog.openapi_digest == _admission_json()["openapi"]["sha256"]
+
+
 def test_w70_tool_contract_admission_preserves_typed_and_status_only_boundaries() -> None:
     catalog = load_tool_contract_catalog()
 

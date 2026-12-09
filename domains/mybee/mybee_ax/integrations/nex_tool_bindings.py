@@ -476,6 +476,7 @@ def _verify_candidate_bindings(
         / "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json",
         openapi_path=repository_root / "contracts/openapi/nex-eos.openapi.yaml",
         inventory=inventory,
+        allow_frozen_openapi_additions=True,
     )
     candidates = {
         binding.canonical_operation_id: binding

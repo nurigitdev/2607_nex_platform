@@ -153,6 +153,7 @@ def load_tool_contract_catalog(
     *,
     openapi_path: Path = DEFAULT_EOS_OPENAPI_PATH,
     inventory: ToolInventory | None = None,
+    allow_frozen_openapi_additions: bool = False,
 ) -> ToolContractCatalog:
     raw = _load_json(path)
     admission = _object(raw, "$")
@@ -170,7 +171,7 @@ def load_tool_contract_catalog(
         actual_digest=admitted_inventory.content_digest,
     )
     additive_default_openapi = (
-        openapi_path == DEFAULT_EOS_OPENAPI_PATH
+        (openapi_path == DEFAULT_EOS_OPENAPI_PATH or allow_frozen_openapi_additions)
         and isinstance(admission.get("openapi"), Mapping)
         and admission["openapi"].get("sha256") == _W70_FROZEN_OPENAPI_SHA256
     )
