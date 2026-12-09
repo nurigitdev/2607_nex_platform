@@ -144,3 +144,6 @@ def test_shared_browser_runner_uploads_distinct_correction_evidence() -> None:
     assert 'getByLabel("보완 증빙 파일"' in source
     assert "corrected-receipt-${scenarioId}.pdf" in source
     assert "VOUCHER_CORRECTION_SUBMITTED" in source
+    assert 'locator("strong").allInnerTexts()' in source
+    assert "protected_evidence_verified: true" in source
+    assert "evidenceNames.length === 0" in source

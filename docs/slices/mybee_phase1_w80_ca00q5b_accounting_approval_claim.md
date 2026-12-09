@@ -103,6 +103,15 @@ successful atomic claim owns the decision.
 - post-correction EOS Slice Gate: `2902 passed`, `80 skipped`; statement
   `96.76%`, branch `94.81%`; contracts, transition audit, and product
   dependency audit PASS
+- exact-head replay passed `TEST_MYBEE_001` through `TEST_MYBEE_004` and
+  reached the accounting correction cycle in `TEST_MYBEE_005`. The installed
+  projection correctly exposed both the original and revision-scoped
+  correction evidence, but the shared browser harness incorrectly required
+  the first rendered file name to match `receipt-*.pdf`.
+- the protected evidence acceptance is now filename- and ordering-neutral: at
+  least one attachment must exist and every rendered attachment must expose
+  authenticated open and download resources. Harness regression: Node
+  `10 passed`; Q5 Python contract regression: `8 passed`.
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

@@ -146,6 +146,12 @@ test("matrix checks require tier routes, terminal rejections, correction, replay
           project_code: "T001D260001",
           line_count: 2,
           evidence_name: `receipt-${scenario.scenario_id}.pdf`,
+          evidence_names: [
+            `corrected-receipt-${scenario.scenario_id}.pdf`,
+            `receipt-${scenario.scenario_id}.pdf`
+          ],
+          evidence_count: 2,
+          protected_evidence_verified: true,
           balanced: true,
           document_identity: "T001D260001:Candidate rev. 3"
         },
@@ -154,6 +160,9 @@ test("matrix checks require tier routes, terminal rejections, correction, replay
           project_code: "T001D260001",
           line_count: 2,
           evidence_name: `receipt-${scenario.scenario_id}.pdf`,
+          evidence_names: [`receipt-${scenario.scenario_id}.pdf`],
+          evidence_count: 1,
+          protected_evidence_verified: true,
           balanced: true,
           document_identity: "T001D260001:Candidate rev. 3"
         }

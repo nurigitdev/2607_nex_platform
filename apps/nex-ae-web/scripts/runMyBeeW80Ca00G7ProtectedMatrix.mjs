@@ -153,7 +153,13 @@ export function protectedMatrixChecks(results) {
               document.balanced === true &&
               document.line_count >= 2 &&
               document.project_code.length > 0 &&
-              /^receipt-.+\.pdf$/.test(document.evidence_name)
+              document.evidence_count >= 1 &&
+              Array.isArray(document.evidence_names) &&
+              document.evidence_names.length === document.evidence_count &&
+              document.evidence_names.every(name =>
+                typeof name === "string" && name.trim().length > 0
+              ) &&
+              document.protected_evidence_verified === true
             ) &&
             finalPair.map(document => document.approval_domain).join(",") ===
               "BUSINESS_FORMAL,NSL_WRITE" &&
@@ -1102,18 +1108,24 @@ async function inspectAccountingDocument({
   const evidenceSection = page.locator('section[aria-labelledby="attachment-summary-title"]');
   await evidenceSection.getByRole("heading", { name: "첨부 근거", exact: true })
     .waitFor({ timeout: actionTimeout });
-  const evidenceName = (await evidenceSection.locator("strong").first().innerText()).trim();
-  if (!/^receipt-.+\.pdf$/.test(evidenceName)) {
+  const evidenceNames = (await evidenceSection.locator("strong").allInnerTexts())
+    .map(name => name.trim())
+    .filter(Boolean);
+  if (evidenceNames.length === 0) {
     throw new Error("AccountingEvidenceAttachmentMissing");
   }
-  const evidenceLink = evidenceSection.getByRole("link", {
-    name: `${evidenceName} 열기`,
-    exact: true
-  });
-  await evidenceLink.waitFor({ timeout: actionTimeout });
-  await evidenceSection.getByRole("link", { name: `${evidenceName} 다운로드`, exact: true })
-    .waitFor({ timeout: actionTimeout });
-  await assertProtectedEvidenceResource(page, evidenceLink);
+  for (const evidenceName of evidenceNames) {
+    const evidenceLink = evidenceSection.getByRole("link", {
+      name: `${evidenceName} 열기`,
+      exact: true
+    });
+    await evidenceLink.waitFor({ timeout: actionTimeout });
+    await evidenceSection.getByRole("link", {
+      name: `${evidenceName} 다운로드`,
+      exact: true
+    }).waitFor({ timeout: actionTimeout });
+    await assertProtectedEvidenceResource(page, evidenceLink);
+  }
   await captures.capture(page, `${label}-accounting-document`, {
     expectedState: "ACCOUNTING_DOCUMENT_REVIEW",
     assertion: "voucher-shaped-authoritative-document-visible",
@@ -1124,7 +1136,10 @@ async function inspectAccountingDocument({
     approval_domain: approvalDomain,
     project_code: projectCode,
     line_count: lineCount,
-    evidence_name: evidenceName,
+    evidence_name: evidenceNames[0],
+    evidence_names: evidenceNames,
+    evidence_count: evidenceNames.length,
+    protected_evidence_verified: true,
     balanced: true,
     document_identity: `${projectCode}:${revisionLabel.split("·")[0].trim()}`
   };
