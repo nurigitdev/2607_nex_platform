@@ -74,6 +74,17 @@ successful atomic claim owns the decision.
   lines and branches covered
 - corrective AE API Slice Gate: `7513 passed`, `57 skipped`; statement
   `96.38%`, branch `94.40%`; contracts and ownership audits PASS
+- second exact-head replay completed the Project rejection/revision/three-stage
+  approval flow, then exposed a purpose-classification drift: named business
+  document approvers were incorrectly emitted as accounting
+  `DIRECT_PRINCIPAL` routes without an accounting authority role. Cleanup again
+  reported `zero_residue=true`.
+- purpose-scoped routing correction: only `ACCOUNTING_POSTING` selects
+  `DIRECT_PRINCIPAL` or `AUTHORITY_ROLE_POOL`; named `DOCUMENT_SIGNOFF` and
+  existing committee targets remain `LEGACY_TARGETS`.
+- corrective EOS/WC focused regression: `43 passed`, `2 skipped`
+- corrective EOS Slice Gate: `2902 passed`, `80 skipped`; statement `96.76%`,
+  branch `94.81%`; contracts and product dependency audits PASS
 - protected parent Q5 installed journey: pending exact-head canonical image
   rebuild and replay
 

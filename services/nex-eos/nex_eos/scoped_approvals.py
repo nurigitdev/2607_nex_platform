@@ -1008,13 +1008,13 @@ def scoped_approval_work_item(
         "target_approver_ref": scoped_case.get("target_approver_ref"),
         "requester_subject_ref": scoped_case["requester_ref"]["id"],
         "routing_mode": (
-            "DIRECT_PRINCIPAL"
-            if scoped_case.get("target_approver_ref") is not None
-            else (
-                "AUTHORITY_ROLE_POOL"
-                if scoped_case["purpose"] == "ACCOUNTING_POSTING"
-                else "LEGACY_TARGETS"
+            (
+                "DIRECT_PRINCIPAL"
+                if scoped_case.get("target_approver_ref") is not None
+                else "AUTHORITY_ROLE_POOL"
             )
+            if scoped_case["purpose"] == "ACCOUNTING_POSTING"
+            else "LEGACY_TARGETS"
         ),
         "required_authority_role_ref": (
             scoped_case["target_role_ref"]

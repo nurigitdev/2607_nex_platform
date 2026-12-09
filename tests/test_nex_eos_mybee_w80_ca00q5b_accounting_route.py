@@ -7,6 +7,7 @@ from nex_eos.business_voucher_drafts import (
     EosBusinessVoucherDraftError,
     EosBusinessVoucherDraftService,
 )
+from nex_eos.scoped_approvals import scoped_approval_work_item
 
 NOW = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
 HASH = "sha256:" + "a" * 64
@@ -87,3 +88,42 @@ def test_missing_or_requester_only_finance_approver_fails_closed() -> None:
     assert missing.value.error_code == "EOS_ACCOUNTING_APPROVER_NOT_FOUND"
     with pytest.raises(EosBusinessVoucherDraftError):
         _resolve(["requester-q5b"])
+
+
+def test_named_document_approver_remains_on_legacy_target_routing() -> None:
+    work_item = scoped_approval_work_item(
+        {
+            "tenant_id": "tenant-q5b",
+            "case_id": "86000000-0000-4000-8000-000000000010",
+            "case_hash": HASH,
+            "company_id": "86000000-0000-4000-8000-000000000002",
+            "purpose": "DOCUMENT_SIGNOFF",
+            "scope_type": "PROJECT",
+            "project_set_hash": HASH,
+            "project_ids": ["86000000-0000-4000-8000-000000000003"],
+            "subject_ref": "eos.approved-document-envelope:proposal-q5b",
+            "subject_revision": 1,
+            "subject_hash": HASH,
+            "requester_ref": {"type": "oa.user", "id": "requester-q5b"},
+            "approval_policy_ref": {
+                "approval_policy_id": POLICY["approval_policy_id"],
+                "policy_hash": HASH,
+            },
+            "active_stage_order": 1,
+            "stage_count": 2,
+            "target_role_ref": "TEAM_LEAD",
+            "target_approver_ref": "business-approver-q5b",
+            "authorization_revision_hash": HASH,
+            "created_business_operation_id": (
+                "86000000-0000-4000-8000-000000000011"
+            ),
+            "state": "PENDING",
+            "created_at": NOW,
+            "expires_at": None,
+            "version": 1,
+        }
+    )
+
+    assert work_item["routing_mode"] == "LEGACY_TARGETS"
+    assert work_item["required_authority_role_ref"] is None
+    assert work_item["target_approver_ref"] == "business-approver-q5b"
