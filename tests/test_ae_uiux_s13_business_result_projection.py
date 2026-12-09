@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -73,6 +76,26 @@ def _projection_row(summary: object) -> dict[str, object]:
     }
 
 
+def _project_pnl_result() -> dict[str, Any]:
+    return {
+        "project_code": "VO00D260001",
+        "accounting_period": {"fiscal_year": 2026, "period_no": 12},
+        "direct_source_pools": [{"pool_id": "pool-1"}, {"pool_id": "pool-2"}],
+        "projection": {
+            "functional_currency": "KRW",
+            "posted_revenue": "0.0000",
+            "posted_direct_cost": "165000.0000",
+            "posted_allocated_cost": "0.0000",
+            "posted_operating_result": "-165000.0000",
+            "reconciliation_status": "VERIFIED",
+            "freshness_status": "CURRENT",
+            "projection_version": 1,
+            "projection_hash": "sha256:" + "f" * 64,
+            "project_id": "private-project-id",
+        },
+    }
+
+
 def test_voucher_summary_is_typed_bounded_and_redacted() -> None:
     projected = _voucher_summary()
 
@@ -121,25 +144,7 @@ def test_unknown_type_is_generic_but_known_malformed_type_fails_closed() -> None
 
 
 def test_project_pnl_summary_is_owner_safe_and_schema_admitted() -> None:
-    summary = build_project_pnl_summary(
-        {
-            "project_code": "VO00D260001",
-            "accounting_period": {"fiscal_year": 2026, "period_no": 12},
-            "direct_source_pools": [{"pool_id": "pool-1"}, {"pool_id": "pool-2"}],
-            "projection": {
-                "functional_currency": "KRW",
-                "posted_revenue": "0.0000",
-                "posted_direct_cost": "165000.0000",
-                "posted_allocated_cost": "0.0000",
-                "posted_operating_result": "-165000.0000",
-                "reconciliation_status": "VERIFIED",
-                "freshness_status": "CURRENT",
-                "projection_version": 1,
-                "projection_hash": "sha256:" + "f" * 64,
-                "project_id": "private-project-id",
-            },
-        }
-    )
+    summary = build_project_pnl_summary(_project_pnl_result())
     schema = json.loads(
         (
             ROOT
@@ -152,6 +157,67 @@ def test_project_pnl_summary_is_owner_safe_and_schema_admitted() -> None:
     assert summary["summary"]["posted_operating_result"] == "-165000.0000"
     assert summary["summary"]["direct_source_pool_count"] == 2
     assert "project_id" not in json.dumps(summary)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    (
+        ("accounting_period", None),
+        ("projection", None),
+        ("direct_source_pools", "not-a-list"),
+    ),
+)
+def test_project_pnl_builder_rejects_missing_source_boundaries(
+    field: str, invalid: object
+) -> None:
+    result = _project_pnl_result()
+    result[field] = invalid
+
+    with pytest.raises(BusinessResultSummaryError, match="requires period"):
+        build_project_pnl_summary(result)
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    (
+        (lambda value: value.update(extra="unexpected"), "fields"),
+        (
+            lambda value: value.update(summary_schema_version="unknown.v1"),
+            "schema version",
+        ),
+        (lambda value: value.update(summary=[]), "payload"),
+        (
+            lambda value: value["summary"].update(outcome="PARTIAL"),
+            "outcome",
+        ),
+        (
+            lambda value: value["summary"].update(period_no=0),
+            "positive integer",
+        ),
+        (
+            lambda value: value["summary"].update(posted_revenue="invalid"),
+            "decimal value",
+        ),
+        (
+            lambda value: value["summary"].update(projection_hash="md5:invalid"),
+            "SHA-256 reference",
+        ),
+        (
+            lambda value: value["summary"].update(
+                projection_hash="sha256:" + "z" * 64
+            ),
+            "SHA-256 reference",
+        ),
+    ),
+)
+def test_project_pnl_admission_fails_closed_for_malformed_owner_summary(
+    mutation: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    summary = deepcopy(build_project_pnl_summary(_project_pnl_result()))
+    mutation(summary)
+
+    with pytest.raises(BusinessResultSummaryError, match=message):
+        admit_business_result_summary(summary, strict=True)
 
 
 def test_optional_voucher_number_is_allowed_but_link_is_not_invented() -> None:

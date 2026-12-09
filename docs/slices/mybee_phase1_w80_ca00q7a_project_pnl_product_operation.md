@@ -2,11 +2,11 @@
 
 ## Status
 
-- State: IMPLEMENTED, protected live acceptance pending
+- State: CLOSED
 - Date: 2026-12-09
 - Database migration: none
 - New table or queue: none
-- Remote provider: required only for the final natural-language IA acceptance
+- Remote provider: Qwen3.8-Flash-Next protected acceptance completed
 
 ## Objective
 
@@ -71,9 +71,34 @@ checkpoint replay, and a second successful IA result.
 - contract validation: PASS (`284` schemas, `323` examples, `261` negative
   examples, `10` OpenAPI documents)
 - Python and Node syntax validation: PASS
-- EOS Slice Gate: pending
-- AE Slice Gate: pending
-- actual installed PostgreSQL/Playwright/Qwen3.8 journey: pending DGX execution
+- EOS Slice Gate: PASS (`2926 passed`, `81 skipped`; statement `96.74%`,
+  branch `94.70%`)
+- AE Slice Gate: PASS (`7671 passed`, `57 skipped`; statement `96.34%`,
+  branch `94.28%`)
+- AE product coverage: statement `96.89%`, branch `94.54%`; both branch
+  measures remain above the pre-Slice baselines (`94.27%` overall and
+  `94.53%` product)
+- actual installed PostgreSQL/Playwright/Qwen3.8 journey: PASS
+  (`w80ca00q7a-20261209-14`)
+- semantic generation: INTENT, CONTEXT, and PLAN all `ADMITTED` using immutable
+  revision `hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`
+- database projection: Project `VO00D260001`, 2026 period 12, two direct
+  PostedJournal SourcePools, direct cost `165000.0000`, operating result
+  `-165000.0000`, `VERIFIED/CURRENT`
+- restart/replay: stable projection hash, version, and SourcePool count; exact
+  checkpoint replay; cross-Tenant projection absent
+- owner-facing result projection: initial live inspection found the generic
+  fallback card, so `FINANCE.PROJECT_PNL` was added to the typed
+  `ae_business_result_summary.v1` contract. The repeated live and post-restart
+  screenshots both show Project Code, period, revenue, direct cost, allocated
+  cost, and operating result.
+- release checks: Project P&L Skill release, registry, runtime admission, and
+  activation locks all PASS without drift
+- canonical OCI release: nine-image set complete; AE runtime
+  `sha256:def49265aec2fdebb0dc750e48d375a03478c6757aa09e78bc0c46a53c3b393b`;
+  AE product runtime
+  `sha256:4f818a129d108d804def8b14cffbe368bf624ce858aeea2578f1f76483f4bb2c`
+- cleanup: `zero_residue=true`
 - `git diff --check`: PASS
 
 ## Evidence Paths
@@ -86,5 +111,5 @@ checkpoint replay, and a second successful IA result.
   `reports/deployment/mybee-w80-ca00q7a-browser-evidence.json`
 - screenshots: `reports/mybee/w80-ca00q7a-project-pnl/`
 
-The Slice remains open until both formal Slice Gates and the protected natural
-language IA journey pass on the exact repository head.
+The Slice is closed. No migration, new table, queue, fallback Project,
+scenario-specific runtime branch, or browser-side P&L calculation was added.

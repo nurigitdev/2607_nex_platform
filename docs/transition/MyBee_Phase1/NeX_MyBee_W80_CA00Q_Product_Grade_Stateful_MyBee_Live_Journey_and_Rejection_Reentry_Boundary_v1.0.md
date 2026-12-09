@@ -596,6 +596,25 @@ evidence is recorded in
 - refresh and reconcile Project P&L from the two posted source lines;
 - prove replay, rebuild, authorization, privacy, and query performance.
 
+**As-Built:** `W80-CA00Q.7` and corrective product activation Slice
+`W80-CA00Q.7A` CLOSED on 2026-12-09. The canonical
+`FINANCE.PROJECT_PNL.RECONCILE` READ operation resolves Project Code and
+accounting period inside EOS, admits the two immutable posted expense Journals
+as deterministic direct SourcePools, rebuilds the existing Project P&L
+projection, and returns an owner-safe typed result through the signed D04 Skill
+and installed product runtime. Fresh `finance:report:read` authority,
+cross-Tenant denial, payroll-detail privacy, replay, restart, and rebuild
+boundaries passed. The protected natural-language IA journey used admitted
+Qwen3.8-Flash-Next INTENT/CONTEXT/PLAN stages and displayed Project
+`VO00D260001`, 2026 period 12, direct cost `165000.0000`, and operating result
+`-165000.0000` in both initial and post-restart Playwright screens. Actual
+PostgreSQL, canonical Compose, signed trust, OpenBao, RustFS, exact checkpoint
+replay, and zero-residue cleanup passed. No migration, new table, queue,
+scenario-specific fallback, or browser-side P&L calculation was introduced.
+Detailed evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00q7a_project_pnl_product_operation.md` and
+`reports/deployment/mybee-w80-ca00q7a-project-pnl.json`.
+
 ### W80-CA00Q.8: TEST_MYBEE_008 Protected Operational Closure
 
 - execute restart/replay/cross-Tenant/zero-residue and screenshot acceptance;
