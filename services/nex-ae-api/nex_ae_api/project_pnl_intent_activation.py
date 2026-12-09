@@ -268,7 +268,7 @@ def _activate_work_intent(
         {
             "intent_label": profile.capability_id,
             "goal": "Reconcile the authorized Project P&L for one accounting period.",
-            "work_class": "INFORMATION_REQUEST",
+            "work_class": "REPORTING",
             "required_capability_hints": [profile.capability_id],
             "constraints": [
                 *existing_constraints,

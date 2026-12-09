@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
@@ -75,3 +76,21 @@ def test_q7a_check_guard_reports_failed_invariants():
     journey._require_checks({"first": True, "second": True}, "live")
     with pytest.raises(journey.ProjectPnlLiveJourneyError, match="first"):
         journey._require_checks({"first": False, "second": True}, "post-restart")
+
+
+def test_q7a_runtime_failure_diagnostic_is_owner_private(monkeypatch, tmp_path):
+    target = tmp_path / "reports/private/q7a.log"
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_LOG", target)
+    monkeypatch.setattr(
+        journey.installed,
+        "_compose",
+        lambda *_args, **_kwargs: SimpleNamespace(stdout="bounded diagnostic\n"),
+    )
+
+    evidence = journey._capture_runtime_failure_logs({}, root=tmp_path)
+
+    assert evidence["status"] == "CAPTURED"
+    assert evidence["secret_included"] is False
+    assert evidence["log_ref"] == "reports/private/q7a.log"
+    assert target.read_text(encoding="utf-8") == "bounded diagnostic\n"
+    assert target.stat().st_mode & 0o777 == 0o600

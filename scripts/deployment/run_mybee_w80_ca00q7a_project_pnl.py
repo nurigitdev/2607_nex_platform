@@ -21,6 +21,7 @@ for relative in ("services/_shared", "scripts/deployment"):
 
 import run_mybee_w80_ca00q5_dinner_voucher as q5
 import run_mybee_w80_ca00q6_taxi_voucher as q6
+import run_canonical_platform_installed_acceptance as installed
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.database import sqlalchemy_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -35,6 +36,7 @@ DEFAULT_BROWSER_REPORT = ROOT / (
     "reports/deployment/mybee-w80-ca00q7a-browser-evidence.json"
 )
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00q7a-project-pnl"
+PRIVATE_FAILURE_LOG = ROOT / "reports/private/mybee-w80-ca00q7a-runtime-failure.log"
 
 
 class ProjectPnlLiveJourneyError(RuntimeError):
@@ -76,18 +78,26 @@ def run_project_pnl(
             tenant_id=tenant_id,
             actor_aliases=(str(requester["alias"]),),
         )
-        browser = _run_browser(
-            _browser_environment(
-                values["browser_env"],
-                profile=profile,
-                initial_password=values["admitted"].initial_password,
-                requester=requester,
-                project_code=project_code,
-                fiscal_year=fiscal_year,
-                period_no=period_no,
-                phase="live",
+        try:
+            browser = _run_browser(
+                _browser_environment(
+                    values["browser_env"],
+                    profile=profile,
+                    initial_password=values["admitted"].initial_password,
+                    requester=requester,
+                    project_code=project_code,
+                    fiscal_year=fiscal_year,
+                    period_no=period_no,
+                    phase="live",
+                )
             )
-        )
+        except ProjectPnlLiveJourneyError as exc:
+            diagnostic = _capture_runtime_failure_logs(
+                values["runtime_env"], root=root
+            )
+            raise ProjectPnlLiveJourneyError(
+                f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
+            ) from exc
         database = _database_evidence(
             values["urls"],
             tenant_id=tenant_id,
@@ -468,6 +478,37 @@ def _run_browser(environ: Mapping[str, str]) -> dict[str, Any]:
             "CA00Q.7A Playwright failed: " + completed.stderr[-2000:]
         )
     return result
+
+
+def _capture_runtime_failure_logs(
+    runtime_env: Mapping[str, str], *, root: Path
+) -> dict[str, Any]:
+    completed = installed._compose(
+        runtime_env,
+        root=root,
+        arguments=(
+            "logs",
+            "--no-color",
+            "--tail",
+            "700",
+            "nex-ae-api",
+            "nex-ae-agent-runtime-worker",
+            "nex-mo",
+        ),
+        check=False,
+    )
+    PRIVATE_FAILURE_LOG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    PRIVATE_FAILURE_LOG.write_text(completed.stdout, encoding="utf-8")
+    PRIVATE_FAILURE_LOG.chmod(0o600)
+    return {
+        "schema_version": "mybee_w80_ca00q7a_runtime_failure_diagnostic.v1",
+        "status": "CAPTURED" if completed.stdout.strip() else "EMPTY",
+        "services": ["nex-ae-api", "nex-ae-agent-runtime-worker", "nex-mo"],
+        "log_ref": str(PRIVATE_FAILURE_LOG.relative_to(root)),
+        "log_bytes": len(completed.stdout.encode("utf-8")),
+        "protected_evidence": True,
+        "secret_included": False,
+    }
 
 
 def _require_checks(checks: Mapping[str, bool], phase: str) -> None:

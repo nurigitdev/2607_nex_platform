@@ -146,6 +146,7 @@ def test_q7a_admits_hash_bound_inputs_and_project_neutral_ia_context():
     )
 
     assert binding["capability_id"] == PROJECT_PNL_RECONCILE_OPERATION
+    assert intent["work_class"] == "REPORTING"
     assert binding["arguments"] == {
         "fiscal_year": 2026,
         "period_no": 11,

@@ -73,7 +73,9 @@ export async function runProjectPnlJourney({
       admitted.payload?.generation?.semantic_planning?.status !== "COMPILED" ||
       !interactionId
     ) {
-      throw new Error(`ProjectPnlAdmissionFailed:${admitted.status}`);
+      throw new Error(
+        `ProjectPnlAdmissionFailed:${admitted.status}:${admissionFailureCode(admitted.payload)}`
+      );
     }
     await page.getByText(prompt, { exact: true }).waitFor({ timeout: actionTimeout });
     await captures.capture(page, "submitted", {
@@ -124,6 +126,20 @@ export async function runProjectPnlJourney({
     await context?.close();
     await browser?.close();
   }
+}
+
+export function admissionFailureCode(payload) {
+  const candidates = [
+    payload?.error_code,
+    payload?.code,
+    payload?.detail?.error_code,
+    payload?.detail?.code,
+    payload?.generation?.semantic_planning?.error_code
+  ];
+  const selected = candidates.find(
+    value => typeof value === "string" && /^[A-Z0-9_.-]{1,96}$/.test(value)
+  );
+  return selected || "UNKNOWN";
 }
 
 function required(environ, name) {
