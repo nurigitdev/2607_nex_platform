@@ -28,21 +28,37 @@ const ENV_SUFFIXES = [
   "POLICY_EFFECTIVE_FROM"
 ];
 
+function correctedVoucher(item) {
+  const finalPair = (item.accounting_documents ?? []).slice(-2);
+  return item.outcome === "ACCOUNTING_CORRECTION" &&
+    item.correction_cycle === 1 &&
+    item.approved_envelope_present === true &&
+    item.spend_evidence_ready === true &&
+    item.voucher_created === true &&
+    item.terminal_status === "SUCCEEDED" &&
+    item.decision_replay_statuses?.every(status => status === 200) === true &&
+    finalPair.map(document => document.approval_domain).join(",") ===
+      "BUSINESS_FORMAL,NSL_WRITE" &&
+    item.screen_capture_count > 0;
+}
+
 export function q6Checks(results) {
-  const identities = key => results.map(item => item[key]);
-  const successfulCorrection = item => {
-    const finalPair = (item.accounting_documents ?? []).slice(-2);
-    return item.outcome === "ACCOUNTING_CORRECTION" &&
-      item.correction_cycle === 1 &&
-      item.approved_envelope_present === true &&
-      item.spend_evidence_ready === true &&
-      item.voucher_created === true &&
-      item.terminal_status === "SUCCEEDED" &&
-      item.decision_replay_statuses?.every(status => status === 200) === true &&
-      finalPair.map(document => document.approval_domain).join(",") ===
-        "BUSINESS_FORMAL,NSL_WRITE" &&
-      item.screen_capture_count > 0;
+  const item = results[0] ?? {};
+  return {
+    one_product_voucher_journey: results.length === 1,
+    correction_and_posting_completed: correctedVoucher(item),
+    bounded_product_identities_returned: [
+      "proposal_id",
+      "approved_envelope_id",
+      "spend_execution_id",
+      "candidate_id",
+      "interaction_id"
+    ].every(key => typeof item[key] === "string" && item[key].length > 0)
   };
+}
+
+export function q6PairChecks(results) {
+  const identities = key => results.map(item => item[key]);
   const independentlyIdentified = key => {
     const values = identities(key);
     return values.every(value => typeof value === "string" && value.length > 0) &&
@@ -51,7 +67,7 @@ export function q6Checks(results) {
   return {
     dinner_and_taxi_completed: results.length === 2 &&
       new Set(results.map(item => item.scenario_id)).size === 2,
-    both_follow_product_correction_contract: results.every(successfulCorrection),
+    both_follow_product_correction_contract: results.every(correctedVoucher),
     independent_proposals: independentlyIdentified("proposal_id"),
     independent_approved_envelopes: independentlyIdentified("approved_envelope_id"),
     independent_spend_executions: independentlyIdentified("spend_execution_id"),
@@ -78,7 +94,7 @@ export async function runTaxiVoucherJourney({
   return runExpenseVoucherJourneys({
     environ: mapQ6Environment(environ),
     importPlaywright,
-    expectedScenarioCount: 2,
+    expectedScenarioCount: 1,
     checkResults: q6Checks,
     schemaVersion: W80_CA00Q6_SCHEMA_VERSION,
     screenPrefix: "w80-ca00q6"

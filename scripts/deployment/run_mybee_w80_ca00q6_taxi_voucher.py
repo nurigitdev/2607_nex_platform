@@ -68,15 +68,6 @@ def run_taxi_voucher(
             ("TEST_MYBEE_005", "dinner", "dinner-expense"),
             ("TEST_MYBEE_006", "night_taxi", "night-taxi-expense"),
         )
-        scenarios = [
-            _scenario(
-                expense=profile["scenarios"]["expenses"][expense_key],
-                scenario_id=scenario_id,
-                project_code=project_code,
-                company_code=company_code,
-            )
-            for _, expense_key, scenario_id in expense_specs
-        ]
         actors = (requester, *approvers, accounting)
         actor_aliases = tuple(str(actor["alias"]) for actor in actors)
         semantics = {
@@ -91,45 +82,51 @@ def run_taxi_voucher(
             }
             for stage, expense_key, scenario_id in expense_specs
         }
-        started = {
-            stage: values["store"].begin_stage(
+        database: dict[str, dict[str, Any]] = {}
+        checkpoints: dict[str, dict[str, Any]] = {}
+        browsers: dict[str, dict[str, Any]] = {}
+        browser_scenarios: list[dict[str, Any]] = []
+        for stage, expense_key, scenario_id in expense_specs:
+            started = values["store"].begin_stage(
                 stage,
                 stage_semantics=semantics[stage],
                 tenant_id=str(profile["tenant"]["tenant_id"]),
                 actor_aliases=actor_aliases,
             )
-            for stage, _, _ in expense_specs
-        }
-        browser_env = _browser_environment(
-            values["browser_env"],
-            profile=profile,
-            initial_password=admitted.initial_password,
-            requester=requester,
-            approvers=approvers,
-            accounting=accounting,
-            tenant_admin=tenant_admin,
-            scenarios=scenarios,
-            screenshot_dir=values["screenshot_dir"],
-        )
-        try:
-            browser = _run_browser(browser_env)
-        except TaxiVoucherJourneyError as exc:
-            diagnostic = _capture_runtime_failure_logs(
-                values["runtime_env"], root=root
+            scenario = _scenario(
+                expense=profile["scenarios"]["expenses"][expense_key],
+                scenario_id=scenario_id,
+                project_code=project_code,
+                company_code=company_code,
             )
-            raise TaxiVoucherJourneyError(
-                f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
-            ) from exc
-        browser_by_scenario = {
-            str(item["scenario_id"]): item for item in browser["scenarios"]
-        }
-        database: dict[str, dict[str, Any]] = {}
-        checkpoints: dict[str, dict[str, Any]] = {}
-        for stage, _, scenario_id in expense_specs:
-            scenario_result = browser_by_scenario.get(scenario_id)
-            if scenario_result is None:
+            browser_env = _browser_environment(
+                values["browser_env"],
+                profile=profile,
+                initial_password=admitted.initial_password,
+                requester=requester,
+                approvers=approvers,
+                accounting=accounting,
+                tenant_admin=tenant_admin,
+                scenarios=(scenario,),
+                screenshot_dir=values["screenshot_dir"],
+            )
+            try:
+                browser = _run_browser(browser_env)
+            except TaxiVoucherJourneyError as exc:
+                diagnostic = _capture_runtime_failure_logs(
+                    values["runtime_env"], root=root
+                )
                 raise TaxiVoucherJourneyError(
-                    f"CA00Q.6 browser scenario is missing: {scenario_id}"
+                    f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
+                ) from exc
+            if len(browser["scenarios"]) != 1:
+                raise TaxiVoucherJourneyError(
+                    f"CA00Q.6 browser scenario count drifted: {scenario_id}"
+                )
+            scenario_result = browser["scenarios"][0]
+            if str(scenario_result["scenario_id"]) != scenario_id:
+                raise TaxiVoucherJourneyError(
+                    f"CA00Q.6 browser scenario identity drifted: {scenario_id}"
                 )
             evidence = q5._database_evidence(
                 values["urls"],
@@ -147,15 +144,17 @@ def run_taxi_voucher(
                     + ",".join(failed)
                 )
             database[stage] = evidence
+            browsers[stage] = browser
+            browser_scenarios.append(dict(scenario_result))
             checkpoints[stage] = _complete_stage(
                 values["store"],
                 stage=stage,
-                started=started[stage],
+                started=started,
                 browser=browser,
                 database=evidence,
                 root=root,
             )
-        independence = _independence_checks(database, browser["scenarios"])
+        independence = _independence_checks(database, browser_scenarios)
         if not all(independence.values()):
             failed = sorted(name for name, passed in independence.items() if not passed)
             raise TaxiVoucherJourneyError(
@@ -164,13 +163,18 @@ def run_taxi_voucher(
         state.update(
             semantics=semantics,
             actor_aliases=actor_aliases,
-            browser=browser,
+            browsers=browsers,
+            browser_scenarios=browser_scenarios,
             database=database,
             independence=independence,
         )
         return {
             "status": "PASS",
-            "browser": browser,
+            "browser": {
+                "status": "PASS",
+                "scenarios": browser_scenarios,
+                "stage_runs": browsers,
+            },
             "database": database,
             "checkpoints": checkpoints,
             "independence_checks": independence,
@@ -188,7 +192,7 @@ def run_taxi_voucher(
         project_code = str(values["state"]["project"]["approved_project_code"])
         current: dict[str, dict[str, Any]] = {}
         browser_by_scenario = {
-            str(item["scenario_id"]): item for item in state["browser"]["scenarios"]
+            str(item["scenario_id"]): item for item in state["browser_scenarios"]
         }
         stage_scenarios = {
             "TEST_MYBEE_005": "dinner-expense",
@@ -237,7 +241,7 @@ def run_taxi_voucher(
                 replay.get("replay") is True
             )
         checks["independent_lineage_stable"] = all(
-            _independence_checks(current, state["browser"]["scenarios"]).values()
+            _independence_checks(current, state["browser_scenarios"]).values()
         )
         if not all(checks.values()):
             raise TaxiVoucherJourneyError(

@@ -113,8 +113,8 @@ def test_ca00q6_browser_contract_requires_independent_product_identities() -> No
         },
     ]
     command = f"""
-import {{ q6Checks }} from {json.dumps(script.as_uri())};
-console.log(JSON.stringify(q6Checks({json.dumps(results)})));
+import {{ q6PairChecks }} from {json.dumps(script.as_uri())};
+console.log(JSON.stringify(q6PairChecks({json.dumps(results)})));
 """
     completed = subprocess.run(
         ("node", "--input-type=module", "--eval", command),
@@ -130,7 +130,7 @@ console.log(JSON.stringify(q6Checks({json.dumps(results)})));
 def test_ca00q6_browser_contract_rejects_candidate_collision() -> None:
     script = ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs"
     command = f"""
-import {{ q6Checks }} from {json.dumps(script.as_uri())};
+import {{ q6PairChecks }} from {json.dumps(script.as_uri())};
 const base = {{
   outcome: "ACCOUNTING_CORRECTION", correction_cycle: 1,
   approved_envelope_present: true, spend_evidence_ready: true,
@@ -142,7 +142,7 @@ const base = {{
   approved_envelope_id: "envelope", spend_execution_id: "spend",
   candidate_id: "same-candidate", interaction_id: "interaction"
 }};
-console.log(JSON.stringify(q6Checks([
+console.log(JSON.stringify(q6PairChecks([
   {{...base, scenario_id: "a", proposal_id: "proposal-a"}},
   {{...base, scenario_id: "b", proposal_id: "proposal-b"}}
 ])));
@@ -190,7 +190,7 @@ def test_ca00q6_reuses_generic_q5_browser_composition() -> None:
     ).read_text(encoding="utf-8")
 
     assert "runExpenseVoucherJourneys" in q6_browser
-    assert "expectedScenarioCount: 2" in q6_browser
+    assert "expectedScenarioCount: 1" in q6_browser
     assert "export async function runExpenseVoucherJourneys" in q5_browser
     assert "spend_execution_id: spendExecutionId" in shared
     assert "candidate_id: candidateId" in shared
