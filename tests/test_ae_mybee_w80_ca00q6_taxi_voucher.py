@@ -198,6 +198,9 @@ def test_ca00q6_reuses_generic_q5_browser_composition() -> None:
 
 def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> None:
     source = RUNNER.read_text(encoding="utf-8")
+    q5_source = (
+        ROOT / "scripts/deployment/run_mybee_w80_ca00q5_dinner_voucher.py"
+    ).read_text(encoding="utf-8")
     lowered = source.lower()
 
     assert "insert into eos_" not in lowered
@@ -207,3 +210,5 @@ def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> No
     assert "default_ratio" not in lowered
     assert 'profile["scenarios"]["expenses"][expense_key]' in source
     assert "q5._database_evidence" in source
+    assert "execution_date::text" in q5_source
+    assert "executed_amount::text" in q5_source

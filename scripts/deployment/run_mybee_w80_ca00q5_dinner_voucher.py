@@ -400,7 +400,8 @@ def _database_evidence(
                 for row in connection.execute(
                     text(
                         "SELECT execution_id::text, envelope_id::text, state, "
-                        "execution_date, original_currency, executed_amount, "
+                        "execution_date::text, original_currency, "
+                        "executed_amount::text, "
                         "source_type, source_ref, replay_key, semantic_hash "
                         "FROM eos_spend_execution WHERE tenant_id=:tenant "
                         "AND execution_id=:execution"
