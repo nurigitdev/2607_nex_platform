@@ -106,6 +106,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
         'name: "보완"',
         "application_revision",
         "approval_case_id",
+        "project:work-code:approve",
+        "project_manager_capability_isolated",
     )
     absent = [marker for marker in markers if marker not in source]
     if absent:
@@ -337,6 +339,9 @@ def _execute(
             "operation": "project-rejection-revision-approval",
             "profile_hash": admitted.profile_hash,
             "policy_hash": str(policy["policy_hash"]),
+            "project_manager_capability_hash": str(
+                policy["project_manager_capability_hash"]
+            ),
             "project_input_hash": semantic_sha256_hash_ref(
                 admitted.profile["scenarios"]["project"]
             ),
@@ -399,6 +404,9 @@ def _execute(
             authority_receipt_refs={
                 "rejected_case": str(project["first_case_id"]),
                 "approved_case": str(project["second_case_id"]),
+                "project_manager_capability": str(
+                    policy["project_manager_capability_hash"]
+                ),
                 "project_work_code_operation": str(
                     project_business_readiness["operation_id"]
                 ),

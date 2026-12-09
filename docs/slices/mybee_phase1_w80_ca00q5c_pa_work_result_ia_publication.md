@@ -2,7 +2,7 @@
 
 ## Status
 
-- State: IMPLEMENTED; protected installed acceptance pending
+- State: IMPLEMENTED; protected installed acceptance in progress
 - Date: 2026-12-09
 - Database migration: none
 - New table or queue: none
@@ -43,6 +43,21 @@ business-readiness authority required by the deterministic D12/D04 PA plan.
    silently published.
 6. WC WorkResult outcome mapping and IA Workspace result lineage validation are
    unchanged. A genuine PA step failure remains terminal and fail closed.
+
+## Installed Project Authority Reconciliation
+
+The first exact-head installed replay correctly denied D12 WorkCodeSet
+activation because the selected Project Manager had the Project `MANAGER`
+entitlement but not the separate tenant-level
+`project:work-code:approve` capability. The denial confirms that EOS continues
+to require both fresh OA dimensions.
+
+The product-grade Q2 prerequisite now uses the existing Tenant Administration
+Role/Group APIs to bind the canonical Project Manager capability to the
+profile-selected PM before Project submission. It verifies effective authority
+and proves that a distinct Project owner does not inherit the capability. No
+tenant, employee, Project, or scenario identity is embedded in product code;
+the Project grant is still created only by the approved Project handoff.
 
 ## Verification
 

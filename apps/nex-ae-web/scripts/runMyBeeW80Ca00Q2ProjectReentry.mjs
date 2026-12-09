@@ -148,6 +148,91 @@ async function openApprovalInbox(page) {
   await page.getByRole("heading", { name: "승인함", exact: true }).waitFor();
 }
 
+async function bindProjectManagerCapability(page, value) {
+  const tenantId = value.tenant.tenant_id;
+  const project = value.scenarios.project;
+  const manager = actorByAlias(value, project.manager_alias);
+  const owner = actorByAlias(value, project.owner_alias);
+  const roleId = "project-manager";
+  const groupId = "project-managers";
+  const scope = "project:work-code:approve";
+  const requests = [
+    [
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/roles/${roleId}`,
+      {
+        command_id: crypto.randomUUID(),
+        display_name: "Project Manager Capability",
+        status: "ACTIVE",
+        scopes: [scope],
+        metadata: {}
+      }
+    ],
+    [
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}`,
+      {
+        command_id: crypto.randomUUID(),
+        display_name: "Project Managers",
+        status: "ACTIVE",
+        metadata: {}
+      }
+    ],
+    [
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}/members/${encodeURIComponent(manager.employee_id)}`,
+      {
+        command_id: crypto.randomUUID(),
+        status: "ACTIVE",
+        expected_revision: 0
+      }
+    ],
+    [
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/groups/${groupId}/roles/${roleId}`,
+      {
+        command_id: crypto.randomUUID(),
+        status: "ACTIVE",
+        expected_revision: 0
+      }
+    ]
+  ];
+  for (const [path, body] of requests) {
+    const response = await fetchJson(page, path, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+    if (response.status !== 200) {
+      throw new Error(`ProjectManagerCapabilityBindingFailed:${response.status}`);
+    }
+  }
+  const managerAuthority = await fetchJson(
+    page,
+    `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/subjects/${encodeURIComponent(manager.employee_id)}/effective-authorization`
+  );
+  const managerScopes = managerAuthority.body?.authorization?.scopes;
+  if (
+    managerAuthority.status !== 200 ||
+    !Array.isArray(managerScopes) ||
+    !managerScopes.includes(scope)
+  ) {
+    throw new Error("ProjectManagerCapabilityUnavailable");
+  }
+  if (owner.employee_id !== manager.employee_id) {
+    const ownerAuthority = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/authorization/subjects/${encodeURIComponent(owner.employee_id)}/effective-authorization`
+    );
+    const ownerScopes = ownerAuthority.body?.authorization?.scopes;
+    if (
+      ownerAuthority.status !== 200 ||
+      !Array.isArray(ownerScopes) ||
+      ownerScopes.includes(scope)
+    ) {
+      throw new Error("ProjectManagerCapabilityIsolationFailed");
+    }
+  }
+  return createHash("sha256")
+    .update(JSON.stringify({ group_id: groupId, role_id: roleId, scope }), "utf8")
+    .digest("hex");
+}
+
 async function policyPhase(browser, value, password) {
   const tenantId = value.tenant.tenant_id;
   const admin = actorByAlias(value, "tenant_admin");
@@ -170,6 +255,7 @@ async function policyPhase(browser, value, password) {
   };
   const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
   try {
+    const projectManagerCapabilityHash = await bindProjectManagerCapability(page, value);
     const path = `/ae-api/api/v1/administration/tenants/${tenantId}/approval-policies`;
     const created = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
     const replay = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
@@ -181,6 +267,8 @@ async function policyPhase(browser, value, password) {
       status: "PASS",
       policy_id: policyId,
       policy_hash: created.body.policy_hash,
+      project_manager_capability_hash: `sha256:${projectManagerCapabilityHash}`,
+      project_manager_capability_isolated: true,
       stages: committee.map(actor => ({ alias: actor.alias, position_type: actor.position_type })),
       replay: true,
       screenshots: [await capture(page, "01-project-policy-registered.png")]

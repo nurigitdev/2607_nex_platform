@@ -55,3 +55,9 @@ def test_ca00q2_runner_keeps_scenario_values_out_of_product_runtime() -> None:
     assert "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE" in source
     assert "activate_project_business_readiness" in source
     assert "project_business_readiness_activated" in source
+    browser_source = module.PLAYWRIGHT_RUNNER.read_text(encoding="utf-8")
+    assert 'const roleId = "project-manager"' in browser_source
+    assert 'const groupId = "project-managers"' in browser_source
+    assert 'const scope = "project:work-code:approve"' in browser_source
+    assert "ProjectManagerCapabilityIsolationFailed" in browser_source
+    assert "project_manager_capability_hash" in source
