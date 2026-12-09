@@ -18,8 +18,8 @@ def test_demo_ae_runtime_containerfile_admits_every_embedded_asset_path() -> Non
         "NEX_AE_NSL_PLATFORM_LOCK=/app/deployment/product/repository/"
         "deployment/locks/python-production.lock"
     ) in source
-    assert "ae-mybee-m1-runtime-activation.v5.json" in source
-    assert "mybee-m1-d04-d12-allocation.v4.nsp" in source
+    assert "ae-mybee-m1-runtime-activation.v6.json" in source
+    assert "mybee-m1-d04-d12-allocation-pnl.v5.nsp" in source
     assert (
         "install -d -o 65532 -g 65532 -m 0700 /var/lib/nex-platform/ae-runtime/nsl"
     ) in source
@@ -61,14 +61,15 @@ def test_demo_ae_runtime_image_dry_run_requires_locked_bundle() -> None:
     assert result["active_runtime_profile"] == "VERIFIED_PRODUCT_RELEASE"
     assert result["verified_product_release"] == {
         "activation_state": "ACTIVE_GENERALIZED",
-        "activation_hash": "sha256:a391a324a5c10a41505a2197300eef4e0befcc331cdc90b3f0af4312fd8e6e20",
-        "admission_hash": "sha256:a3b105b029f1f62de3d65e1d95fac5781ea75eeea0135f69bfc74b0a00b2234f",
-        "release_id": "nex-mybee-m1-d04-d12-allocation-checkpoint-v4",
-        "release_hash": "sha256:228296ee2f4df8019a4d47ab66fa53d9ceaf26f00030bd0ab0ab1acabfcf5de0",
-        "package_hash": "sha256:78b7a009c1c15e040aa7b8d9fe2cf0ab15f86cacd58f77c8411549aecf76fea6",
-        "skill_catalog_hash": "sha256:d412fdaa3baf6ec8feb9ab68edbd2c6c9cc45246eed4295e16641378f9ec1a98",
+        "activation_hash": "sha256:1e91dd137ea1272a3472d989a7cce8cd79b3fa57fc51474475cea396930d03c5",
+        "admission_hash": "sha256:8f0d7f22cd95cbcaad35816929a5898876d0dc50e1561c577175b1c2bd1ef881",
+        "release_id": "nex-mybee-m1-d04-d12-allocation-pnl-checkpoint-v5",
+        "release_hash": "sha256:f1969b43343734a113a1584480609da26a6c5e7015dadddca0903b4223d27a05",
+        "package_hash": "sha256:0cd1720882021fe782350dea2ec5b59c7a9a73234691c5fb8629ee51555ce2e8",
+        "skill_catalog_hash": "sha256:588e412612700943649e9602c192ac0af7ecc91d5a1e74340fc5a9b219a51bc9",
         "runtime_selectable_capabilities": [
             "FINANCE.COST_ALLOCATION.RUN",
+            "FINANCE.PROJECT_PNL.RECONCILE",
             "FINANCE.VOUCHER.APPROVE_AND_POST",
             "PROJECT.WORK_CODE_SET.GET",
         ],

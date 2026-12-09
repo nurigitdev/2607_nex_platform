@@ -1,0 +1,32 @@
+{
+  "activation_state": "ACTIVE",
+  "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
+  "content_hash": "sha256:105eb11f693b699c2a864a8e357f9d0283323840af2f81494860a7ecdff7c908",
+  "content_included": false,
+  "coordinator": {
+    "coordinator_id": "MYBEE.ACCOUNTING.ALLOCATION",
+    "coordinator_version": "1.0.0",
+    "registration_hash": "sha256:ca00db2774af7fed3f4fd032c9a7c46e5b54df07bd943612bc271812fdb27b97"
+  },
+  "materializer_source_identity": "nex-ae:accounting-allocation-plan-materializer:ae.accounting_allocation_plan.v1",
+  "preparation_adapter_source_identity": "nex-ae:accounting-allocation-immediate-preparation:v1",
+  "product_capability_registry_hash": "sha256:8bfa75dded0f4c17c66dd7ce8fcd87a0f0ebaa8e844ada0c261a5ca1614585ca",
+  "rollback_receipt_hash": "sha256:5db8c1f95788cc5e96f5cef51878440eac6a7b2f013d2f074473900b198d84d7",
+  "runtime_assignment_handlers": [
+    "EXECUTABLE_STEP"
+  ],
+  "schema_version": "ae.accounting_allocation_coordinator_activation.v1",
+  "secret_included": false,
+  "skill_bundle_locks": [
+    {
+      "bundle_id": "nex-mybee-m1-d04-d12-allocation-pnl-checkpoint-v5",
+      "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v5",
+      "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+      "capability_registration_hash": "sha256:c55b1938b9a13cefc346c0f19d7c61efdf4e4e9feaffe9eb8b92db52c17cd758",
+      "capability_version": "1.0.0",
+      "exact_skill_version": "1.0.0",
+      "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+      "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd"
+    }
+  ]
+}

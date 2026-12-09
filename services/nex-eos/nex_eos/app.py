@@ -40,6 +40,7 @@ from .project_entitlement_reconciliation_api import (
 )
 from .project_expense_api import register_project_expense_routes
 from .project_pnl_api import register_project_pnl_routes
+from .project_pnl_reconcile_api import register_project_pnl_reconcile_routes
 from .project_pnl_refresh_api import register_project_pnl_refresh_routes
 from .project_work_assignment_api import register_project_work_assignment_routes
 from .reporting_map_api import register_reporting_map_routes
@@ -148,6 +149,9 @@ def create_eos_app(
     app.state.eos_project_pnl_projector = dependencies.project_pnl_projector
     app.state.eos_pnl_privacy_repository = dependencies.pnl_privacy_repository
     app.state.eos_project_pnl_query_service = dependencies.project_pnl_query_service
+    app.state.eos_project_pnl_reconcile_service = (
+        dependencies.project_pnl_reconcile_service
+    )
     app.state.eos_project_expense_query_service = (
         dependencies.project_expense_query_service
     )
@@ -235,6 +239,7 @@ def create_eos_app(
     register_project_pnl_routes(app)
     register_project_expense_routes(app)
     register_project_pnl_refresh_routes(app)
+    register_project_pnl_reconcile_routes(app)
     register_approval_decision_routes(app)
     register_approval_policy_administration_routes(app)
     register_approved_document_routes(app)

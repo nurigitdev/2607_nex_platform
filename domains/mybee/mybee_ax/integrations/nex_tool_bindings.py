@@ -31,6 +31,7 @@ M1_CHECKPOINT_ID = "CP-M1-MB8-01"
 M1_D04_WORK_CODE_ID = "FL0004009"
 M1_D12_WORK_CODE_ID = "FL0012005"
 M1_ALLOCATION_CAPABILITY_ID = "FINANCE.COST_ALLOCATION.RUN"
+M1_PROJECT_PNL_CAPABILITY_ID = "FINANCE.PROJECT_PNL.RECONCILE"
 M1_D04_CAPABILITY_ID = "FINANCE.VOUCHER.APPROVE_AND_POST"
 M1_D12_CAPABILITY_ID = "PROJECT.WORK_CODE_SET.GET"
 
@@ -190,6 +191,11 @@ def load_m1_signed_skill_release(
         *(
             (M1_ALLOCATION_CAPABILITY_ID,)
             if int(lock.get("release_version") or 0) >= 4
+            else ()
+        ),
+        *(
+            (M1_PROJECT_PNL_CAPABILITY_ID,)
+            if int(lock.get("release_version") or 0) >= 5
             else ()
         ),
     }
@@ -407,6 +413,8 @@ def _admit_skill(
     catalog: Any,
     package_skills: Mapping[str, Any],
 ) -> AdmittedM1Skill:
+    if record.get("capability_id") == M1_PROJECT_PNL_CAPABILITY_ID:
+        _verify_project_pnl_operation_admission(record, repository_root)
     source_path = _verify_ref(repository_root, record, "source_ref", "source_sha256")
     try:
         compiled = NslCompiler(catalog).compile(source_path.read_text(encoding="utf-8"))
@@ -480,10 +488,48 @@ def _verify_candidate_bindings(
         for binding in manifest.bindings
     }
     for skill in skills:
+        if skill.capability_id == M1_PROJECT_PNL_CAPABILITY_ID:
+            continue
         candidate = candidates.get(skill.capability_id)
         if candidate is None:
             _fail("M1_CANDIDATE_BINDING_MISSING", skill.capability_id)
         _verify_candidate_binding(skill, candidate)
+
+
+def _verify_project_pnl_operation_admission(
+    record: Mapping[str, Any], repository_root: Path
+) -> None:
+    expected_ref = (
+        "contracts/admissions/nex_eos/"
+        "w80_project_pnl_operation_admission.v1.json#/operation"
+    )
+    if record.get("contract_admission_ref") != expected_ref:
+        _fail(
+            "M1_PROJECT_PNL_ADMISSION_REF_INVALID",
+            str(record.get("contract_admission_ref")),
+        )
+    admission_path = repository_root / expected_ref.split("#", 1)[0]
+    admission = _json(admission_path, "M1_PROJECT_PNL_ADMISSION_UNAVAILABLE")
+    supplied_hash = admission.get("content_hash")
+    unsigned = {key: value for key, value in admission.items() if key != "content_hash"}
+    observed_hash = semantic_sha256_hash_ref(unsigned)
+    if supplied_hash != observed_hash or record.get("contract_admission_hash") != observed_hash:
+        _fail("M1_PROJECT_PNL_ADMISSION_HASH_MISMATCH", str(supplied_hash))
+    operation = _mapping(admission.get("operation"), "operation")
+    expected = {
+        "canonical_operation_id": M1_PROJECT_PNL_CAPABILITY_ID,
+        "provider_operation_id": M1_PROJECT_PNL_CAPABILITY_ID,
+        "invocation_semantics": "READ",
+        "service_scope": "service:call",
+        "oa_action": "finance:report:read",
+        "method": "POST",
+    }
+    for field, value in expected.items():
+        if operation.get(field) != value:
+            _fail(
+                "M1_PROJECT_PNL_ADMISSION_OPERATION_INVALID",
+                f"{field}={operation.get(field)!r}",
+            )
 
 
 def _verify_candidate_binding(

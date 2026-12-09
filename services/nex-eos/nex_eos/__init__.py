@@ -667,6 +667,16 @@ from .project_pnl_query import (
     EosProjectPnlQueryError,
     EosProjectPnlQueryService,
 )
+from .project_pnl_reconcile import (
+    PROJECT_PNL_RECONCILE_ACTION,
+    PROJECT_PNL_RECONCILE_OPERATION,
+    PROJECT_PNL_RECONCILE_SCHEMA,
+    DirectJournalComponent,
+    EosProjectPnlReconcileError,
+    EosProjectPnlReconcileService,
+    ProjectPeriodAuthority,
+    SqlAlchemyEosProjectPnlReconcileSource,
+)
 from .project_pnl_refresh import (
     PROJECT_PNL_REFRESH_OPERATION,
     PROJECT_PNL_REFRESH_SCHEMA,

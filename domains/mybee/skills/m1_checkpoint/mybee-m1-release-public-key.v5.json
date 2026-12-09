@@ -1,0 +1,8 @@
+{
+  "schema_version": "nex.mybee.nsp-trust-key.v1",
+  "algorithm": "Ed25519",
+  "key_id": "release:nex-mybee-m1-checkpoint-2026-12-v5",
+  "public_key_base64": "_GNJJM7rGan2FF1G7WesqnYNipgcIMR9go7iAxrY9xw",
+  "usage": "VERIFY_ONLY",
+  "private_key_persisted": false
+}

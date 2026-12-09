@@ -171,7 +171,7 @@ def test_ca00f5_admits_signed_allocation_capability_without_changing_old_skills(
     assert allocation.build_adapters(SimpleNamespace()).write_port is None
 
 
-def test_ca00f5_runtime_locks_and_installed_topology_select_exact_v4_release():
+def test_ca00f5_historical_locks_remain_exact_while_topology_selects_current_release():
     admission = json.loads(
         (ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v5.json").read_text()
     )
@@ -189,11 +189,11 @@ def test_ca00f5_runtime_locks_and_installed_topology_select_exact_v4_release():
         ROOT / "deployment/oci/canonical-platform-ae-runtime.Containerfile"
     ).read_text()
     for value in (
-        "ae-mybee-m1-signed-skill-checkpoint.v4.json",
-        "ae-mybee-m1-runtime-admission.v5.json",
-        "ae-mybee-m1-runtime-activation.v5.json",
-        "ae-product-capability-registry.mybee-m1.v5.json",
-        "tool_catalog.v2.json",
+        "ae-mybee-m1-signed-skill-checkpoint.v5.json",
+        "ae-mybee-m1-runtime-admission.v6.json",
+        "ae-mybee-m1-runtime-activation.v6.json",
+        "ae-product-capability-registry.mybee-m1.v6.json",
+        "tool_catalog.v3.json",
     ):
         assert value in compose
         assert value in image

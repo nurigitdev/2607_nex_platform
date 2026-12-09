@@ -29,6 +29,11 @@ from nex_ae_api.product_capabilities import ProductCapabilityRegistry
 from nex_ae_api.product_capability_retirements import (
     ProductCapabilityRetirementProjection,
 )
+from nex_ae_api.project_pnl_intent_activation import (
+    PROJECT_PNL_INTENT_PROFILE_VERSION,
+    PROJECT_PNL_RECONCILE_OPERATION,
+    build_http_project_pnl_intent_activator,
+)
 from nex_ae_api.project_delegation_planning import (
     M1_PROJECT_DELEGATION_CAPABILITY_ID,
     M1_PROJECT_DELEGATION_PROFILE_VERSION,
@@ -110,6 +115,32 @@ def build_active_product_domain_intent_activator_registry(
                     )
                 ),
                 activator=allocation_activator,
+            )
+        )
+    project_pnl_capability = None
+    if not retirement_projection.is_new_selection_denied(
+        PROJECT_PNL_RECONCILE_OPERATION
+    ):
+        project_pnl_capability = product_capability_registry.resolve(
+            PROJECT_PNL_RECONCILE_OPERATION,
+            required=False,
+        )
+    if project_pnl_capability is not None:
+        project_pnl_activator = build_http_project_pnl_intent_activator(environ)
+        if project_pnl_activator is None:
+            raise ValueError(
+                "Active Project P&L capability requires EOS/OA activation configuration."
+            )
+        registrations.append(
+            DomainIntentActivatorRegistration(
+                capability_id=PROJECT_PNL_RECONCILE_OPERATION,
+                version=PROJECT_PNL_INTENT_PROFILE_VERSION,
+                source_identity=(
+                    project_pnl_activator.profile.source_identity
+                    + ":"
+                    + project_pnl_capability.source_identity
+                ),
+                activator=project_pnl_activator,
             )
         )
     return DomainIntentActivatorRegistry.from_registrations(registrations)

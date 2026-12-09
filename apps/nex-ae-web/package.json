@@ -54,6 +54,7 @@
     "smoke:mybee-w80-ca00q4-three-stage-approval": "node scripts/runMyBeeW80Ca00Q4ThreeStageApproval.mjs",
     "smoke:mybee-w80-ca00q5-dinner-voucher": "node scripts/runMyBeeW80Ca00Q5DinnerVoucher.mjs",
     "smoke:mybee-w80-ca00q6-taxi-voucher": "node scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs",
+    "smoke:mybee-w80-ca00q7a-project-pnl": "node scripts/runMyBeeW80Ca00Q7aProjectPnl.mjs",
     "smoke:mybee-w80-ca00n6-protected-acceptance": "node scripts/runMyBeeW80Ca00N6ProtectedAcceptance.mjs --summary",
     "smoke:voucher-attachment-playwright": "node scripts/runVoucherAttachmentPlaywrightSmoke.mjs --summary",
     "smoke:playwright-readiness": "node scripts/runCredentialLoginPlaywrightReadiness.mjs --summary",

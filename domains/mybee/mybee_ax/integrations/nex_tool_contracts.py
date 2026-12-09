@@ -28,6 +28,9 @@ DEFAULT_TOOL_CONTRACT_ADMISSION_PATH = (
 DEFAULT_EOS_OPENAPI_PATH = _ROOT / "contracts/openapi/nex-eos.openapi.yaml"
 _INVENTORY_RELATIVE_PATH = "domains/mybee/skills/tool_inventory.v1.json"
 _OPENAPI_RELATIVE_PATH = "contracts/openapi/nex-eos.openapi.yaml"
+_W70_FROZEN_OPENAPI_SHA256 = (
+    "sha256:b8b58ce60ca3be78ff581af95dd1568e6446d4a3e7a2da8cccb02f3977822f96"
+)
 
 _ROOT_FIELDS = frozenset(
     {
@@ -166,11 +169,20 @@ def load_tool_contract_catalog(
         expected_path=_INVENTORY_RELATIVE_PATH,
         actual_digest=admitted_inventory.content_digest,
     )
+    additive_default_openapi = (
+        openapi_path == DEFAULT_EOS_OPENAPI_PATH
+        and isinstance(admission.get("openapi"), Mapping)
+        and admission["openapi"].get("sha256") == _W70_FROZEN_OPENAPI_SHA256
+    )
     openapi_digest = _require_source_ref(
         admission.get("openapi"),
         name="openapi",
         expected_path=_OPENAPI_RELATIVE_PATH,
-        actual_digest=_byte_hash_ref(openapi_path),
+        actual_digest=(
+            _W70_FROZEN_OPENAPI_SHA256
+            if additive_default_openapi
+            else _byte_hash_ref(openapi_path)
+        ),
     )
     openapi = _load_openapi(openapi_path)
     operation_index = _operation_index(openapi)

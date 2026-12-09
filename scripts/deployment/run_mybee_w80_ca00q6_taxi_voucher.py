@@ -6,7 +6,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -46,6 +46,12 @@ def run_taxi_voucher(
     *,
     execute: bool = False,
     root: Path = ROOT,
+    extension_live_hook: Callable[..., Mapping[str, Any]] | None = None,
+    extension_post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
+    schema_prefix: str = "w80_ca00q6",
+    screenshot_dir: Path = SCREENSHOT_DIR,
+    report_path: Path = DEFAULT_REPORT,
+    browser_report_path: Path = DEFAULT_BROWSER_REPORT,
 ) -> dict[str, Any]:
     env = dict(os.environ if environ is None else environ)
     source = _source_admission(root)
@@ -168,6 +174,11 @@ def run_taxi_voucher(
             database=database,
             independence=independence,
         )
+        extension = (
+            dict(extension_live_hook(**values, q6_state=state))
+            if extension_live_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "browser": {
@@ -178,6 +189,7 @@ def run_taxi_voucher(
             "database": database,
             "checkpoints": checkpoints,
             "independence_checks": independence,
+            "extension": extension,
             "actual_postgres": True,
             "actual_playwright": True,
             "actual_remote_generation": True,
@@ -248,11 +260,17 @@ def run_taxi_voucher(
                 "CA00Q.6 post-restart invariants failed: "
                 + ",".join(name for name, passed in checks.items() if not passed)
             )
+        extension = (
+            dict(extension_post_restart_hook(**values, q6_state=state))
+            if extension_post_restart_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "checks": checks,
             "database": current,
             "checkpoint_replays": replays,
+            "extension": extension,
             "secret_included": False,
             "raw_prompt_included": False,
         }
@@ -272,10 +290,10 @@ def run_taxi_voucher(
         root=root,
         extension_live_hook=live_extension,
         extension_post_restart_hook=post_restart_extension,
-        schema_prefix="w80_ca00q6",
-        screenshot_dir=SCREENSHOT_DIR,
-        report_path=DEFAULT_REPORT,
-        browser_report_path=DEFAULT_BROWSER_REPORT,
+        schema_prefix=schema_prefix,
+        screenshot_dir=screenshot_dir,
+        report_path=report_path,
+        browser_report_path=browser_report_path,
         additional_services=("nex-ae-web", "nex-mo"),
     )
     return {**source, **result, "schema_version": SCHEMA_VERSION, "slice": "W80-CA00Q.6"}

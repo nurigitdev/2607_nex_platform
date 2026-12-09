@@ -32,6 +32,14 @@ def _inventory_json() -> dict:
     return json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
 
 
+def _tool(value: dict, operation_id: str) -> dict:
+    return next(
+        item
+        for item in value["tools"]
+        if item["canonical_operation_id"] == operation_id
+    )
+
+
 def _rehash(value: dict) -> dict:
     value["release_attestation"]["content_digest"] = (
         calculate_tool_inventory_digest(value)
@@ -279,7 +287,7 @@ def test_w70_inventory_loader_fails_closed_for_semantic_drift(
     elif mutation == "tool_aliases_type":
         value["tools"][0]["compatibility_aliases"] = {}
     elif mutation == "tool_aliases_duplicate":
-        value["tools"][11]["compatibility_aliases"] = [
+        _tool(value, "FINANCE.VOUCHER_DRAFT.CREATE")["compatibility_aliases"] = [
             "FINANCE.CREATE_VOUCHER_DRAFT",
             "FINANCE.CREATE_VOUCHER_DRAFT",
         ]
@@ -292,18 +300,18 @@ def test_w70_inventory_loader_fails_closed_for_semantic_drift(
             "FINANCE.GET_VOUCHER_DRAFT"
         ]
     elif mutation == "provider_alias_missing":
-        value["tools"][11]["compatibility_aliases"] = [
+        _tool(value, "FINANCE.VOUCHER_DRAFT.CREATE")["compatibility_aliases"] = [
             "FINANCE.CREATE_VOUCHER_DRAFT"
         ]
     elif mutation == "compatibility_alias_required":
-        value["tools"][11]["provider_operation_id"] = (
+        _tool(value, "FINANCE.VOUCHER_DRAFT.CREATE")["provider_operation_id"] = (
             "FINANCE.VOUCHER_DRAFT.CREATE"
         )
-        value["tools"][11]["compatibility_aliases"] = []
+        _tool(value, "FINANCE.VOUCHER_DRAFT.CREATE")["compatibility_aliases"] = []
     elif mutation == "tool_order":
         value["tools"].reverse()
     elif mutation == "alias_inventory":
-        value["tools"][11]["compatibility_aliases"].remove(
+        _tool(value, "FINANCE.VOUCHER_DRAFT.CREATE")["compatibility_aliases"].remove(
             "FINANCE.CREATE_VOUCHER_DRAFT"
         )
     elif mutation == "attestation_fields":

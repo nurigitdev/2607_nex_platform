@@ -7,6 +7,7 @@ from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
     M1_D12_CAPABILITY_ID,
+    M1_PROJECT_PNL_CAPABILITY_ID,
     load_m1_signed_skill_release,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -26,6 +27,10 @@ from nex_ae_api.nsl_eos_project_work_code_read import (
     EOS_PROJECT_WORK_CODE_GET_OPERATION,
     HttpEosProjectWorkCodeReadAdapter,
 )
+from nex_ae_api.nsl_eos_project_pnl_reconcile import (
+    EOS_PROJECT_PNL_RECONCILE_OPERATION,
+    HttpEosProjectPnlReconcileAdapter,
+)
 from nex_ae_api.product_capabilities import load_product_capability_registry
 from nex_ae_api.product_skill_catalog import (
     ProductOperationAdapterContext,
@@ -44,7 +49,7 @@ DEFAULT_M1_RELEASE_LOCK = (
 
 
 def build_mybee_m1_operation_adapter_registry(
-    *, include_allocation: bool = False
+    *, include_allocation: bool = False, include_project_pnl: bool = False
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -78,6 +83,17 @@ def build_mybee_m1_operation_adapter_registry(
                 factory=_build_allocation_adapters,
             )
         )
+    if include_project_pnl:
+        registrations.append(
+            ProductOperationAdapterRegistration(
+                capability_id=M1_PROJECT_PNL_CAPABILITY_ID,
+                operation_semantics="READ",
+                backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                adapter_id="nex-ae:eos-project-pnl-reconcile-read:v1",
+                operation_ids=(EOS_PROJECT_PNL_RECONCILE_OPERATION,),
+                factory=_build_project_pnl_adapters,
+            )
+        )
     return ProductOperationAdapterRegistry(registrations)
 
 
@@ -89,6 +105,30 @@ def _build_allocation_adapters(
     return ProductOperationAdapterSet()
 
 
+def _build_project_pnl_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url = str(context.environ.get("NEX_EOS_BASE_URL") or "").strip()
+    if not base_url:
+        raise ProductSkillCatalogError(
+            "PRODUCT_OPERATION_CONFIGURATION_REQUIRED",
+            "NEX_EOS_BASE_URL is required for Project P&L reconciliation.",
+        )
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            EOS_PROJECT_PNL_RECONCILE_OPERATION: HttpEosProjectPnlReconcileAdapter(
+                base_url=base_url,
+                service_token=(
+                    str(
+                        context.environ.get("NEX_AE_TO_EOS_SERVICE_TOKEN") or ""
+                    ).strip()
+                    or None
+                ),
+            )
+        }
+    )
+
+
 def build_mybee_m1_verified_skill_catalog(
     environ: Mapping[str, str],
 ) -> VerifiedProductSkillCatalog:
@@ -98,7 +138,8 @@ def build_mybee_m1_verified_skill_catalog(
         release=release,
         capability_registry=capabilities,
         operation_registry=build_mybee_m1_operation_adapter_registry(
-            include_allocation=_release_has_allocation(release)
+            include_allocation=_release_has_allocation(release),
+            include_project_pnl=_release_has_project_pnl(release),
         ),
     )
 
@@ -109,7 +150,8 @@ def build_mybee_m1_runtime_admission(
     capabilities = load_product_capability_registry(environ)
     release = load_mybee_m1_signed_release(environ)
     operations = build_mybee_m1_operation_adapter_registry(
-        include_allocation=_release_has_allocation(release)
+        include_allocation=_release_has_allocation(release),
+        include_project_pnl=_release_has_project_pnl(release),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -152,6 +194,13 @@ def load_mybee_m1_signed_release(environ: Mapping[str, str]):
 def _release_has_allocation(release: object) -> bool:
     return any(
         skill.capability_id == M1_ALLOCATION_CAPABILITY_ID
+        for skill in getattr(release, "skills", ())
+    )
+
+
+def _release_has_project_pnl(release: object) -> bool:
+    return any(
+        skill.capability_id == M1_PROJECT_PNL_CAPABILITY_ID
         for skill in getattr(release, "skills", ())
     )
 

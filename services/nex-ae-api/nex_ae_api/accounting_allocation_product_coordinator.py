@@ -59,6 +59,14 @@ DEFAULT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
     ROOT
     / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v1.json"
 )
+CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
+    ROOT
+    / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v2.json"
+)
+CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
+    ROOT
+    / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v2.json"
+)
 ACCOUNTING_ALLOCATION_PLANNING_POLICY = ProductPlanningPolicy(
     mode="DETERMINISTIC_ONLY",
     proposal_schema_version="ae.product_planning_proposal.v1",
@@ -457,6 +465,8 @@ __all__ = [
     "ACCOUNTING_ALLOCATION_COORDINATOR_ID",
     "ACCOUNTING_ALLOCATION_COORDINATOR_VERSION",
     "ACCOUNTING_ALLOCATION_READY_STATE",
+    "CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH",
+    "CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH",
     "AccountingAllocationCoordinatorAdmission",
     "AccountingAllocationProductCoordinatorError",
     "InstalledAccountingAllocationProductCoordinator",

@@ -32,10 +32,10 @@ ROOT = Path(__file__).resolve().parents[3]
 ACTIVATION_SCHEMA_VERSION = "ae.product_coordinator_activation.v1"
 ROLLBACK_SCHEMA_VERSION = "ae.product_coordinator_rollback_receipt.v1"
 DEFAULT_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v6.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v7.json"
 )
 DEFAULT_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v6.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v7.json"
 )
 AUTHORITY_IMPLEMENTATION_REF = (
     "nex_ae_api.m1_preparation_authority_source:HttpM1PreparationAuthoritySource"
@@ -71,7 +71,12 @@ def build_product_coordinator_activation_documents(
     *,
     product_capabilities: ProductCapabilityRegistry,
     repository_root: Path = ROOT,
+    release_version: int = 7,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    if isinstance(release_version, bool) or not isinstance(release_version, int):
+        raise TypeError("Product coordinator release version must be an integer.")
+    if release_version < 1:
+        raise ValueError("Product coordinator release version must be positive.")
     preparation = load_m1_transaction_preparation_registration()
     active = build_m1_product_planning_coordinator_registry(
         product_capabilities=product_capabilities,
@@ -89,7 +94,7 @@ def build_product_coordinator_activation_documents(
     rollback = {
         "schema_version": ROLLBACK_SCHEMA_VERSION,
         "receipt_id": "mybee-m1-product-coordinator-contract-only",
-        "receipt_version": 6,
+        "receipt_version": release_version,
         "rollback_state": "CONTRACT_ONLY",
         "coordinator_registry_hash": contract.registry_hash,
         "coordinator_registration_hash": contract_registration.registration_hash,
@@ -103,7 +108,9 @@ def build_product_coordinator_activation_documents(
     rollback["content_hash"] = semantic_sha256_hash_ref(rollback)
     activation = {
         "schema_version": ACTIVATION_SCHEMA_VERSION,
-        "activation_id": "mybee-m1-product-coordinator-active-v6",
+        "activation_id": (
+            f"mybee-m1-product-coordinator-active-v{release_version}"
+        ),
         "activation_state": "ACTIVE",
         "coordinator_registry": {
             "registry_id": active.registry_id,
@@ -140,7 +147,8 @@ def build_product_coordinator_activation_documents(
         "process_identities": list(PROCESS_IDENTITIES),
         "rollback_receipt": {
             "receipt_ref": (
-                "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v6.json"
+                "deployment/locks/ae-mybee-m1-product-coordinator-rollback."
+                f"v{release_version}.json"
             ),
             "receipt_hash": rollback["content_hash"],
         },
@@ -173,10 +181,18 @@ def load_product_coordinator_activation(
     rollback = _json_object(rollback_path)
     if _contains_forbidden_key(activation) or _contains_forbidden_key(rollback):
         raise ValueError("Product coordinator deployment lock contains business data.")
+    release_version = rollback.get("receipt_version")
+    if (
+        isinstance(release_version, bool)
+        or not isinstance(release_version, int)
+        or release_version < 1
+    ):
+        raise ValueError("Product coordinator rollback receipt has drifted.")
     expected_activation, expected_rollback = (
         build_product_coordinator_activation_documents(
             product_capabilities=product_capabilities,
             repository_root=repository_root,
+            release_version=release_version,
         )
     )
     if activation != expected_activation:

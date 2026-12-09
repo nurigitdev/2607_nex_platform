@@ -1,0 +1,39 @@
+{
+  "schema_version": "eos_project_pnl_reconcile.v1",
+  "operation": "FINANCE.PROJECT_PNL.RECONCILE",
+  "disposition": "CREATED",
+  "tenant_id": "VO00",
+  "company_id": "81000000-0000-4000-8000-000000000001",
+  "project_id": "81000000-0000-4000-8000-000000000002",
+  "project_code": "VO00D260701",
+  "accounting_period": {
+    "period_id": "81000000-0000-4000-8000-000000000003",
+    "fiscal_year": 2026,
+    "period_no": 12
+  },
+  "direct_source_pools": [
+    {
+      "pool_id": "81000000-0000-4000-8000-000000000004",
+      "journal_id": "81000000-0000-4000-8000-000000000005",
+      "journal_line_no": 1,
+      "source_kind": "OTHER",
+      "source_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "disposition": "CREATED"
+    }
+  ],
+  "projection": {
+    "schema_version": "eos_project_pnl_projection.v1",
+    "project_id": "81000000-0000-4000-8000-000000000002",
+    "project_code": "VO00D260701",
+    "period_id": "81000000-0000-4000-8000-000000000003",
+    "projection_version": 1,
+    "functional_currency": "KRW",
+    "reconciliation_status": "VERIFIED",
+    "freshness_status": "CURRENT",
+    "posted_revenue": "0.0000",
+    "posted_direct_cost": "135000.0000",
+    "posted_allocated_cost": "0.0000",
+    "posted_operating_result": "-135000.0000",
+    "projection_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  }
+}

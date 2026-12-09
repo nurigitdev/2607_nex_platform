@@ -66,6 +66,17 @@ from .nex_pnl_client import (
     admit_project_pnl_projection,
     build_project_pnl_request,
 )
+from .nex_project_pnl_reconcile_client import (
+    PROJECT_PNL_RECONCILE_OPERATION,
+    PROJECT_PNL_RECONCILE_PATH,
+    PROJECT_PNL_RECONCILE_SCHEMA,
+    HttpProjectPnlReconcileProviderTransport,
+    NexProjectPnlReconcileClient,
+    ProjectPnlReconcileConsumerError,
+    ProjectPnlReconcileProviderRequest,
+    admit_project_pnl_reconciliation,
+    build_project_pnl_reconcile_request,
+)
 from .nex_project_pnl_refresh_client import (
     PROJECT_PNL_REFRESH_OPERATION,
     PROJECT_PNL_REFRESH_PATH,
@@ -77,23 +88,6 @@ from .nex_project_pnl_refresh_client import (
     ProjectPnlRefreshProviderTransport,
     admit_project_pnl_refresh_result,
     build_project_pnl_refresh_request,
-)
-from .nex_spend_execution_client import (
-    ATTACH_EVIDENCE_OPERATION as SPEND_EXECUTION_ATTACH_EVIDENCE_OPERATION,
-    CREATE_OPERATION as SPEND_EXECUTION_CREATE_OPERATION,
-    GET_OPERATION as SPEND_EXECUTION_GET_OPERATION,
-    RECORD_OPERATION as SPEND_EXECUTION_RECORD_OPERATION,
-    HttpSpendExecutionProviderTransport,
-    NexSpendExecutionClient,
-    SpendAllocation,
-    SpendEvidence,
-    SpendExecutionConsumerError,
-    SpendExecutionDraft,
-    SpendExecutionProviderRequest,
-    SpendExecutionProviderTransport,
-    admit_spend_execution,
-    spend_evidence_set_hash,
-    spend_execution_voucher_binding,
 )
 from .nex_skill_packs import (
     DEFAULT_SKILL_PACK_ROOT,
@@ -111,6 +105,31 @@ from .nex_skill_packs import (
     calculate_skill_pack_manifest_digest,
     load_skill_pack_manifests,
 )
+from .nex_spend_execution_client import (
+    ATTACH_EVIDENCE_OPERATION as SPEND_EXECUTION_ATTACH_EVIDENCE_OPERATION,
+)
+from .nex_spend_execution_client import (
+    CREATE_OPERATION as SPEND_EXECUTION_CREATE_OPERATION,
+)
+from .nex_spend_execution_client import (
+    GET_OPERATION as SPEND_EXECUTION_GET_OPERATION,
+)
+from .nex_spend_execution_client import (
+    RECORD_OPERATION as SPEND_EXECUTION_RECORD_OPERATION,
+)
+from .nex_spend_execution_client import (
+    HttpSpendExecutionProviderTransport,
+    NexSpendExecutionClient,
+    SpendAllocation,
+    SpendEvidence,
+    SpendExecutionConsumerError,
+    SpendExecutionDraft,
+    SpendExecutionProviderRequest,
+    SpendExecutionProviderTransport,
+    admit_spend_execution,
+    spend_evidence_set_hash,
+    spend_execution_voucher_binding,
+)
 from .nex_tool_bindings import (
     DEFAULT_M1_SIGNED_SKILL_LOCK,
     M1_ALLOCATION_CAPABILITY_ID,
@@ -120,6 +139,7 @@ from .nex_tool_bindings import (
     M1_D12_CAPABILITY_ID,
     M1_D12_WORK_CODE_ID,
     M1_PA_PLAN_SCHEMA_VERSION,
+    M1_PROJECT_PNL_CAPABILITY_ID,
     M1_SIGNED_SKILL_SCHEMA_VERSION,
     AdmittedM1FlBinding,
     AdmittedM1SignedSkillRelease,
@@ -214,10 +234,14 @@ __all__ = [
     "M1_D12_CAPABILITY_ID",
     "M1_D12_WORK_CODE_ID",
     "M1_PA_PLAN_SCHEMA_VERSION",
+    "M1_PROJECT_PNL_CAPABILITY_ID",
     "M1_SIGNED_SKILL_SCHEMA_VERSION",
     "POSTING_ADMISSION_OPERATION",
     "PROJECT_PNL_GET_OPERATION",
     "PROJECT_PNL_GET_PATH",
+    "PROJECT_PNL_RECONCILE_OPERATION",
+    "PROJECT_PNL_RECONCILE_PATH",
+    "PROJECT_PNL_RECONCILE_SCHEMA",
     "PROJECT_PNL_REFRESH_OPERATION",
     "PROJECT_PNL_REFRESH_PATH",
     "PROJECT_PNL_REFRESH_SCHEMA",
@@ -231,8 +255,8 @@ __all__ = [
     "SKILL_VERSION",
     "SMBS_TODAY_URL",
     "SOURCE_POOL_ADMIT_OPERATION",
-    "SPEND_EXECUTION_CREATE_OPERATION",
     "SPEND_EXECUTION_ATTACH_EVIDENCE_OPERATION",
+    "SPEND_EXECUTION_CREATE_OPERATION",
     "SPEND_EXECUTION_GET_OPERATION",
     "SPEND_EXECUTION_RECORD_OPERATION",
     "TOOL_CONTRACT_ADMISSION_ID",
@@ -267,6 +291,7 @@ __all__ = [
     "HttpCostAllocationProviderTransport",
     "HttpEosFinanceInputTransport",
     "HttpProjectPnlProviderTransport",
+    "HttpProjectPnlReconcileProviderTransport",
     "HttpProjectPnlRefreshProviderTransport",
     "HttpSpendExecutionProviderTransport",
     "HttpVoucherCandidateProviderTransport",
@@ -275,12 +300,15 @@ __all__ = [
     "NexBusinessApprovalClient",
     "NexCostAllocationClient",
     "NexProjectPnlClient",
+    "NexProjectPnlReconcileClient",
     "NexProjectPnlRefreshClient",
     "NexSpendExecutionClient",
     "NexVoucherCandidateClient",
     "ProjectPnlConsumerError",
     "ProjectPnlProviderRequest",
     "ProjectPnlProviderTransport",
+    "ProjectPnlReconcileConsumerError",
+    "ProjectPnlReconcileProviderRequest",
     "ProjectPnlRefreshConsumerError",
     "ProjectPnlRefreshProviderRequest",
     "ProjectPnlRefreshProviderTransport",
@@ -316,6 +344,7 @@ __all__ = [
     "admit_candidate_validation_result",
     "admit_posting_admission_result",
     "admit_project_pnl_projection",
+    "admit_project_pnl_reconciliation",
     "admit_project_pnl_refresh_result",
     "admit_scoped_approval_receipt",
     "admit_spend_execution",
@@ -328,6 +357,7 @@ __all__ = [
     "build_cost_allocation_run",
     "build_pa_nsl_invocation_plan",
     "build_posting_admission_request",
+    "build_project_pnl_reconcile_request",
     "build_project_pnl_refresh_request",
     "build_project_pnl_request",
     "build_scoped_approval_request",

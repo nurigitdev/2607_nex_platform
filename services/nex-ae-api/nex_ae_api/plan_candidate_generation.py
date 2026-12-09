@@ -41,6 +41,7 @@ from nex_ae_api.semantic_candidates import (
     SemanticCandidateStageError,
     semantic_candidate_diagnostic_code,
 )
+from nex_ae_api.typed_operation_binding import literal_bindings_for_capability
 from nex_ae_api.voucher_attachment_manifest import work_intent_manifest_binding
 
 PLAN_CANDIDATE_SCHEMA_VERSION = "p65.plan_candidate.v1"
@@ -787,6 +788,12 @@ def _bind_step(
         }
         for index, dependency in enumerate(step["depends_on"], start=1)
     ]
+    if step_type == "LOCAL_CAPABILITY":
+        input_bindings.extend(
+            literal_bindings_for_capability(
+                work_intent, capability_id=str(required_capability)
+            )
+        )
     attachment_manifest = work_intent_manifest_binding(work_intent)
     if attachment_manifest is not None and step_type == "LOCAL_CAPABILITY":
         input_bindings.append(

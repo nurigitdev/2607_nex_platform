@@ -34,7 +34,7 @@ def _capabilities():
         {
             "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
                 ROOT / "deployment/environments/"
-                "ae-product-capability-registry.mybee-m1.v5.json"
+                "ae-product-capability-registry.mybee-m1.v6.json"
             )
         }
     )
@@ -45,6 +45,16 @@ def _environment(**values: str) -> dict[str, str]:
         "NEX_EOS_BASE_URL": "https://eos.example",
         "NEX_AE_TO_EOS_SERVICE_TOKEN": "eos-service-token",
         "NEX_AE_MYBEE_EOS_TIMEOUT_SECONDS": "15",
+        "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH": str(
+            ROOT
+            / "deployment/locks/"
+            "ae-accounting-allocation-product-coordinator-activation.v2.json"
+        ),
+        "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH": str(
+            ROOT
+            / "deployment/locks/"
+            "ae-accounting-allocation-product-coordinator-rollback.v2.json"
+        ),
         **values,
     }
 

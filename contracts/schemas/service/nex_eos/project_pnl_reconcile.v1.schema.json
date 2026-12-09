@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json",
+  "title": "EOS Project P&L Reconcile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "operation",
+    "disposition",
+    "tenant_id",
+    "company_id",
+    "project_id",
+    "project_code",
+    "accounting_period",
+    "direct_source_pools",
+    "projection"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_project_pnl_reconcile.v1"},
+    "operation": {"const": "FINANCE.PROJECT_PNL.RECONCILE"},
+    "disposition": {"enum": ["CREATED", "EXACT_REPLAY"]},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "company_id": {"type": "string", "format": "uuid"},
+    "project_id": {"type": "string", "format": "uuid"},
+    "project_code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"
+    },
+    "accounting_period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["period_id", "fiscal_year", "period_no"],
+      "properties": {
+        "period_id": {"type": "string", "format": "uuid"},
+        "fiscal_year": {"type": "integer", "minimum": 1900, "maximum": 9999},
+        "period_no": {"type": "integer", "minimum": 1, "maximum": 99}
+      }
+    },
+    "direct_source_pools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pool_id",
+          "journal_id",
+          "journal_line_no",
+          "source_kind",
+          "source_hash",
+          "disposition"
+        ],
+        "properties": {
+          "pool_id": {"type": "string", "format": "uuid"},
+          "journal_id": {"type": "string", "format": "uuid"},
+          "journal_line_no": {"type": "integer", "minimum": 1},
+          "source_kind": {
+            "enum": [
+              "PAYROLL",
+              "PURCHASE",
+              "SERVICE",
+              "SHARED_EXPENSE",
+              "REVENUE",
+              "FX_GAIN_LOSS",
+              "OTHER"
+            ]
+          },
+          "source_hash": {"$ref": "#/$defs/hash_ref"},
+          "disposition": {"enum": ["CREATED", "EXACT_REPLAY"]}
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "project_id",
+        "project_code",
+        "period_id",
+        "projection_version",
+        "functional_currency",
+        "reconciliation_status",
+        "freshness_status",
+        "posted_revenue",
+        "posted_direct_cost",
+        "posted_allocated_cost",
+        "posted_operating_result",
+        "projection_hash"
+      ],
+      "properties": {
+        "schema_version": {"const": "eos_project_pnl_projection.v1"},
+        "project_id": {"type": "string", "format": "uuid"},
+        "project_code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"
+        },
+        "period_id": {"type": "string", "format": "uuid"},
+        "projection_version": {"type": "integer", "minimum": 1},
+        "functional_currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "reconciliation_status": {
+          "enum": ["VERIFIED", "PENDING", "BLOCKED", "PARTIAL"]
+        },
+        "freshness_status": {"enum": ["CURRENT", "STALE", "UNKNOWN"]},
+        "posted_revenue": {"$ref": "#/$defs/amount"},
+        "posted_direct_cost": {"$ref": "#/$defs/amount"},
+        "posted_allocated_cost": {"$ref": "#/$defs/amount"},
+        "posted_operating_result": {"$ref": "#/$defs/amount"},
+        "projection_hash": {"$ref": "#/$defs/hash_ref"}
+      }
+    }
+  },
+  "$defs": {
+    "amount": {"type": "string", "pattern": "^-?[0-9]+\\.[0-9]{4}$"},
+    "hash_ref": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+  }
+}

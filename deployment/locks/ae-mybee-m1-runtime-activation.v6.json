@@ -1,0 +1,34 @@
+{
+  "schema_version": "ae.verified_product_runtime_activation.v2",
+  "decision_id": "W80-CA00Q.7A-PROJECT-PNL-ACTIVATION",
+  "decided_at": "2026-12-09T00:00:00Z",
+  "activation_state": "ACTIVE_GENERALIZED",
+  "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
+  "runtime_admission_ref": "deployment/locks/ae-mybee-m1-runtime-admission.v6.json",
+  "runtime_admission_hash": "sha256:8f0d7f22cd95cbcaad35816929a5898876d0dc50e1561c577175b1c2bd1ef881",
+  "signed_release_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json",
+  "signed_release_hash": "sha256:f1969b43343734a113a1584480609da26a6c5e7015dadddca0903b4223d27a05",
+  "product_registry_ref": "deployment/environments/ae-product-capability-registry.mybee-m1.v6.json",
+  "product_registry_hash": "sha256:8bfa75dded0f4c17c66dd7ce8fcd87a0f0ebaa8e844ada0c261a5ca1614585ca",
+  "runtime_selectable_capabilities": [
+    "FINANCE.COST_ALLOCATION.RUN",
+    "FINANCE.PROJECT_PNL.RECONCILE",
+    "FINANCE.VOUCHER.APPROVE_AND_POST",
+    "PROJECT.WORK_CODE_SET.GET"
+  ],
+  "rollback_target": {
+    "profile": "VERIFIED_PRODUCT_RELEASE",
+    "receipt_ref": "deployment/locks/ae-mybee-m1-generalized-rollback.v3.json",
+    "receipt_sha256": "sha256:8be845b058be0b33673b528d64f569c5bd35e42cc819c7ac5d2410a2067397f2",
+    "runtime_admission_hash": "sha256:812f68e387069654f7598bb891d14626107631008d8520f75bf3aa26612a905a",
+    "golden_a_dependency": false
+  },
+  "readiness": {
+    "exact_signed_release_required": true,
+    "exact_registry_required": true,
+    "exact_operation_registry_required": true,
+    "actual_postgresql_gate_required": true,
+    "remote_provider_required": true
+  },
+  "content_hash": "sha256:1e91dd137ea1272a3472d989a7cce8cd79b3fa57fc51474475cea396930d03c5"
+}

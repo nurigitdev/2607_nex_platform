@@ -1,0 +1,43 @@
+language NSL "0.2";
+
+skill MYBEE.D04.PROJECT_PNL_RECONCILE {
+    version "1.0.0";
+    risk READ_ONLY;
+
+    requires {
+        tool FINANCE.PROJECT_PNL.RECONCILE version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 64;
+    }
+
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification CONFIDENTIAL;
+        project_code: String classification INTERNAL;
+        fiscal_year: Int classification INTERNAL;
+        period_no: Int classification INTERNAL;
+    }
+
+    output {
+        project_pnl_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    let result = read FINANCE.PROJECT_PNL.RECONCILE(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        project_code: project_code,
+        fiscal_year: fiscal_year,
+        period_no: period_no
+    );
+
+    emit {
+        project_pnl_result_json: result.project_pnl_result_json;
+        result_hash: result.result_hash;
+    }
+}

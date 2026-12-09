@@ -14,8 +14,8 @@ for source in (
     sys.path.insert(0, str(source))
 
 from nex_ae_api.accounting_allocation_product_coordinator import (
-    DEFAULT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
-    DEFAULT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
+    CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
+    CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
     build_accounting_allocation_activation_documents,
 )
 from nex_ae_api.product_capabilities import load_product_capability_registry
@@ -31,7 +31,7 @@ def main() -> int:
         {
             "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
                 ROOT / "deployment/environments/"
-                "ae-product-capability-registry.mybee-m1.v5.json"
+                "ae-product-capability-registry.mybee-m1.v6.json"
             )
         }
     )
@@ -48,11 +48,11 @@ def main() -> int:
         (DEFAULT_ACTIVATION_PATH, activation),
         (DEFAULT_ROLLBACK_PATH, rollback),
         (
-            DEFAULT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
+            CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
             allocation_activation,
         ),
         (
-            DEFAULT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
+            CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
             allocation_rollback,
         ),
     ):

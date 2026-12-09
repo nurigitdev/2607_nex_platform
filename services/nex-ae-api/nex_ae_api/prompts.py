@@ -259,6 +259,20 @@ _MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT = (
     "true and ask the user to name the active document type and missing fields."
 )
 
+_MYBEE_W80_PROJECT_PNL_RECONCILE_INTENT_V16_CONTENT = (
+    _MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT
+    + " For a request to calculate, refresh, reconcile, or view one Project's "
+    "profit and loss for one accounting period, use the canonical intent_label "
+    "FINANCE.PROJECT_PNL.RECONCILE. Emit exactly project_code, fiscal_year, and "
+    "period_no as parameter candidates. project_code must be the explicit "
+    "canonical 11-character registered Project Code; fiscal_year and period_no "
+    "must be explicit integers. Never emit tenant, requester, Project UUID, "
+    "company, period UUID, OA authority, account detail, payroll detail, source "
+    "pool, projection version, or hidden reasoning. If Project Code, fiscal year, "
+    "or period is absent or ambiguous, set clarification.required true and ask "
+    "for the missing value instead of inventing it."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -394,6 +408,30 @@ _MYBEE_PROJECT_DELEGATION_PLAN_V3_CONTENT = (
 )
 
 AE_HISTORICAL_PROMPT_SEEDS = [
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v15",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "W80-CA00J.6A",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "electronic_approval_draft": (
+                "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE"
+            ),
+            "catalog_authority": "active_eos_definition_only",
+            "automatic_submission": "forbidden",
+            "status": "REPLAY_ONLY",
+        },
+    ),
     PromptSeed(
         service_id="nex-ae-api",
         purpose="intent_resolution",
@@ -803,14 +841,14 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v15",
+        version="v16",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_ELECTRONIC_APPROVAL_DRAFT_INTENT_V15_CONTENT,
+        content=_MYBEE_W80_PROJECT_PNL_RECONCILE_INTENT_V16_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
-            "slice": "W80-CA00J.6A",
+            "slice": "PROJECT_PNL_PRODUCT_OPERATION_V1",
             "candidate_schema": "p65.intent_candidate.v1",
             "authority": "untrusted_candidate_only",
             "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
@@ -822,6 +860,8 @@ AE_PROMPT_SEEDS = [
             ),
             "catalog_authority": "active_eos_definition_only",
             "automatic_submission": "forbidden",
+            "project_pnl_reconcile": "FINANCE.PROJECT_PNL.RECONCILE",
+            "project_pnl_authority": "runtime_oa_eos_only",
         },
     ),
     PromptSeed(
@@ -1017,8 +1057,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 electronic approval draft intent activation",
-        correlation_id="w80-ca00j6a-intent-prompt-v15",
+        reason="W80 Project P&L product operation intent activation",
+        correlation_id="project-pnl-intent-prompt-v16",
     )
 
 

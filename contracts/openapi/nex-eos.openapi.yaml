@@ -2297,6 +2297,63 @@ paths:
         "409": {description: "AllocationBatch is unverified, reversed, or has lineage drift."}
         "422": {description: Refresh identity is malformed.}
         "503": {description: Allocation verification or Project P&L persistence is unavailable.}
+  /internal/v2/finance/projects/by-code/{project_code}/pnl/{fiscal_year}/{period_no}:reconcile:
+    post:
+      operationId: FINANCE.PROJECT_PNL.RECONCILE
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:report:read
+      x-nex-side-effect-free: true
+      x-nex-request-selector: PROJECT_CODE_AND_ACCOUNTING_PERIOD_ONLY
+      x-nex-payroll-privacy-policy: project-pnl-privacy.v1
+      parameters:
+        - name: project_code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"
+        - name: fiscal_year
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1900, maximum: 9999}
+        - name: period_no
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 99}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Subject-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Correlation-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "201":
+          description: Direct PostedJournal sources and a new immutable P&L projection were admitted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPnlReconcile"
+        "200":
+          description: Exact replay of the Project and accounting-period reconciliation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPnlReconcile"
+        "400": {description: "Request body, query, or selector shape is invalid."}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh OA finance report authority was denied.}
+        "404": {description: "Project, period, or eligible direct Journal source was not found."}
+        "409": {description: "Project-company binding or existing SourcePool semantics conflict."}
+        "503": {description: "Authority, source, privacy, or projection dependency is unavailable."}
   /internal/v2/finance/business-operations/{business_operation_id}/journal-status:
     get:
       operationId: FINANCE.JOURNAL.RECONCILE
@@ -3765,6 +3822,9 @@ components:
     ProjectPnlRefreshFromAllocation:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_refresh_from_allocation.v1.schema.json
+    ProjectPnlReconcile:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json
     CostAllocationCommittedEvent:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/cost_allocation_committed_event.v1.schema.json

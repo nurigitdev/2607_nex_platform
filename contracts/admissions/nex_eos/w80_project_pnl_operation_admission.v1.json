@@ -1,0 +1,44 @@
+{
+  "schema_version": "nex.eos.operation-admission.v1",
+  "admission_id": "w80-ca00q7a-project-pnl-reconcile",
+  "admission_version": 1,
+  "operation": {
+    "canonical_operation_id": "FINANCE.PROJECT_PNL.RECONCILE",
+    "provider_operation_id": "FINANCE.PROJECT_PNL.RECONCILE",
+    "invocation_semantics": "READ",
+    "service_scope": "service:call",
+    "oa_action": "finance:report:read",
+    "method": "POST",
+    "path": "/internal/v2/finance/projects/by-code/{project_code}/pnl/{fiscal_year}/{period_no}:reconcile",
+    "openapi_operation_ref": "#/paths/~1internal~1v2~1finance~1projects~1by-code~1{project_code}~1pnl~1{fiscal_year}~1{period_no}:reconcile/post",
+    "required_parameters": [
+      "header:X-NeX-Correlation-Id",
+      "header:X-NeX-Subject-Id",
+      "header:X-NeX-Tenant-Id",
+      "path:fiscal_year",
+      "path:period_no",
+      "path:project_code"
+    ],
+    "success_statuses": [
+      "200",
+      "201"
+    ],
+    "response_schema_ref": "contracts/schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json"
+  },
+  "sources": {
+    "openapi": {
+      "path": "contracts/openapi/nex-eos.openapi.yaml",
+      "sha256": "sha256:41982a3ac21fed37a737fd61f5fe573f4d0f6561d40a95cfc8370d53791bc3ff"
+    },
+    "response_schema": {
+      "path": "contracts/schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json",
+      "sha256": "sha256:f659e35f312bb35deb799da436bd29f7a864f5786a2e061b6fda202565b8c72a"
+    },
+    "nsl_source": {
+      "path": "domains/mybee/skills/d04_accounting/project_pnl_reconcile.v1.ns",
+      "sha256": "sha256:16ab1d708a46dd4a3c09f44a56137ff0c8fb7a225b5ac0f26a28c48a49c69f6c"
+    }
+  },
+  "status": "ADMITTED",
+  "content_hash": "sha256:b1a593a5e4f097c0fd9edc53f934f538fc0559238160d767b2379bffbdd8ed8c"
+}
