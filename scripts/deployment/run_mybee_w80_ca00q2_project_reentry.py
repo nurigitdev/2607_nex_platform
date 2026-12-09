@@ -27,6 +27,9 @@ from mybee_product_live_journey import (
     ProductLiveJourneyCheckpointStore,
     admit_live_profile,
 )
+from mybee_project_business_readiness_activation import (
+    activate_project_business_readiness,
+)
 from nex_eos.tenant_business_foundation_profile import (
     load_tenant_business_foundation_profile,
 )
@@ -78,6 +81,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
     required = (
         root / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q2ProjectReentry.mjs",
         root / "scripts/deployment/run_mybee_w80_ca00q1_product_provisioning.py",
+        root / "scripts/deployment/mybee_project_business_readiness_activation.py",
         root / "services/nex-eos/nex_eos/approval_policy_administration_api.py",
         root / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
     )
@@ -124,6 +128,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "direct_business_database_writes_admissible": False,
         "profile_driven": True,
         "revision_scoped_approval_required": True,
+        "project_business_readiness_required": True,
         "restart_replay_required": True,
         "product_scenario_residue": product_residue,
         "secret_included": False,
@@ -352,6 +357,18 @@ def _execute(
         )
         project = _run_browser(q2_browser_env, phase="project")
         _require_pass(project, "project")
+        approved_project = _approved_project_authority(
+            urls["nex-eos"],
+            tenant_id=tenant_id,
+            project_request_code=str(project["project_request_code"]),
+        )
+        project_business_readiness = activate_project_business_readiness(
+            runtime_dir=runtime_dir,
+            materials=materials,
+            ae_database_url=urls["nex-ae-api"],
+            tenant_id=tenant_id,
+            approved_project=approved_project,
+        )
         database = _project_database_evidence(
             urls,
             tenant_id=tenant_id,
@@ -382,10 +399,16 @@ def _execute(
             authority_receipt_refs={
                 "rejected_case": str(project["first_case_id"]),
                 "approved_case": str(project["second_case_id"]),
+                "project_work_code_operation": str(
+                    project_business_readiness["operation_id"]
+                ),
             },
             result_hashes={
                 "policy": str(policy["policy_hash"]),
                 "database": str(database["evidence_hash"]),
+                "project_business_readiness": str(
+                    project_business_readiness["readiness_source_hash"]
+                ),
             },
             evidence_manifest_ref=str(browser_report_path.relative_to(root)),
         )
@@ -394,6 +417,7 @@ def _execute(
             database=database,
             project=project,
             project_semantics=project_semantics,
+            project_business_readiness=project_business_readiness,
         )
         browser_receipt = {
             "schema_version": "mybee_w80_ca00q2_browser_evidence.v1",
@@ -402,6 +426,7 @@ def _execute(
             "verify": verify,
             "policy": policy,
             "project": project,
+            "project_business_readiness": project_business_readiness,
             "activation_count": len(activations),
             "secret_included": False,
             "contact_values_included": False,
@@ -782,6 +807,20 @@ def _project_database_evidence(
                 ),
                 {"tenant": tenant_id, "code": project_request_code},
             ).mappings().one_or_none()
+            work_code_set_count = int(
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM eos_project_work_code_set "
+                        "WHERE tenant_id=:tenant AND project_id=:project "
+                        "AND state='APPROVED'"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "project": None if project is None else project["project_id"],
+                    },
+                )
+                or 0
+            )
         with ae.connect() as connection:
             project_agent_count = int(
                 connection.scalar(
@@ -856,6 +895,7 @@ def _project_database_evidence(
             and project_value["agent_sync_state"] == "IN_SYNC"
             and project_agent_count == 1
         ),
+        "project_business_readiness_activated": work_code_set_count == 1,
     }
     evidence = {
         "schema_version": "mybee_w80_ca00q2_database_evidence.v1",
@@ -866,6 +906,7 @@ def _project_database_evidence(
         "revision_count": revision_count,
         "project": project_value,
         "project_agent_count": project_agent_count,
+        "project_work_code_set_count": work_code_set_count,
         "secret_included": False,
         "contact_values_included": False,
     }
@@ -873,6 +914,41 @@ def _project_database_evidence(
         **evidence,
         "evidence_hash": semantic_sha256_hash_ref(evidence),
     }
+
+
+def _approved_project_authority(
+    eos_database_url: str,
+    *,
+    tenant_id: str,
+    project_request_code: str,
+) -> dict[str, Any]:
+    engine = create_engine(
+        sqlalchemy_database_url(eos_database_url), poolclass=NullPool
+    )
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    "SELECT project_id::text, project_code, project_request_code, "
+                    "status, start_date, project_manager_subject_id, "
+                    "approval_evidence_hash FROM eos_project "
+                    "WHERE tenant_id=:tenant AND project_request_code=:code"
+                ),
+                {"tenant": tenant_id, "code": project_request_code},
+            ).mappings().one_or_none()
+    finally:
+        engine.dispose()
+    if (
+        row is None
+        or row["status"] != "ACTIVE"
+        or row["start_date"] is None
+        or not row["project_manager_subject_id"]
+        or not row["approval_evidence_hash"]
+    ):
+        raise ProjectReentryJourneyError(
+            "CA00Q.2 approved Project authority is incomplete"
+        )
+    return dict(row)
 
 
 def summary_line(result: Mapping[str, Any]) -> str:

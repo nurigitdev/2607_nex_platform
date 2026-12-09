@@ -29,6 +29,9 @@ def test_ca00q5_source_admission_requires_product_correction_and_posting() -> No
     assert result["immutable_posting_required"] is True
     assert result["remote_provider_required"] is True
     assert result["direct_business_database_writes_admissible"] is False
+    source = RUNNER.read_text(encoding="utf-8")
+    assert '"ia_result_published": result_count == 1' in source
+    assert "r.status='SUCCEEDED'" in source
 
 
 def test_ca00q4_exposes_bounded_extension_composition_without_product_branch() -> None:

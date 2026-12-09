@@ -32,6 +32,7 @@ for relative in (
     sys.path.insert(0, str(ROOT / relative))
 
 import mybee_m1_product_acceptance_support as support
+import mybee_project_business_readiness_activation as project_readiness
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_mybee_w80_ca00m9_installed_administration as administration
@@ -49,7 +50,6 @@ from nex_oa.memberships import SqlAlchemyOaTenantMembershipRegistry
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.current_platform_installation import CURRENT_JOURNEY_WORKERS
 from nex_runtime.database import sqlalchemy_database_url
-from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 EXECUTION_ENV = "NEX_MYBEE_W80_CA00M10_LIVE"
 SCHEMA_VERSION = "mybee_w80_ca00m10_tenant_to_journal.v1"
@@ -816,119 +816,19 @@ def _activate_project_business_readiness(
     tenant_id: str,
     approved_project: Mapping[str, Any],
 ) -> dict[str, Any]:
-    project_id = str(approved_project["project_id"])
-    subject_id = str(approved_project["project_manager_subject_id"])
-    agent = _project_agent_binding(
-        ae_database_url,
-        tenant_id=tenant_id,
-        project_id=project_id,
-    )
-    template = load_d12_project_template()
-    operation_id = str(
-        uuid5(NAMESPACE_URL, f"{tenant_id}:{project_id}:d12-work-code-set:v1")
-    )
-    request = template.approval_request(
-        tenant_id=tenant_id,
-        project_id=project_id,
-        subject_id=subject_id,
-        business_operation_id=operation_id,
-        idempotency_key=f"project-work-code-set:{project_id}:v1",
-        work_set_id=str(
-            uuid5(NAMESPACE_URL, f"{tenant_id}:{project_id}:d12-required-five:v1")
-        ),
-        revision=1,
-        approved_proof_hash=str(approved_project["approval_evidence_hash"]),
-        pm_subject_id=subject_id,
-        pa_agent_id=str(agent["agent_id"]),
-        pa_identity_evidence_hash=semantic_sha256_hash_ref(
-            {
-                "schema_version": "ae_project_agent_identity_evidence.v1",
-                "tenant_id": tenant_id,
-                "project_id": project_id,
-                "agent_id": str(agent["agent_id"]),
-                "profile_policy_hash": str(agent["profile_policy_hash"]),
-                "lifecycle_event_payload_hash": str(
-                    agent["last_event_payload_hash"]
-                ),
-            }
-        ),
-        effective_from=approved_project["start_date"],
-    )
-    token = _issue_eos_service_token(runtime_dir=runtime_dir, materials=materials)
-    headers = {"Authorization": f"Bearer {token}"}
-    status, response = installed._https_json(
-        "eos.nex-staging.test",
-        request.path,
-        ca_file=runtime_dir / "tls/platform-ca.crt",
-        method=request.method,
-        headers=headers,
-        body=request.payload,
-    )
-    if status not in {200, 201} or not isinstance(response.get("result"), Mapping):
-        error_code = str(response.get("error_code") or "INVALID_RESPONSE")
-        raise TenantToJournalJourneyError(
-            "Approved Project D12 WorkCodeSet activation failed "
-            f"(status={status}, error_code={error_code})"
+    try:
+        return project_readiness.activate_project_business_readiness(
+            runtime_dir=runtime_dir,
+            materials=materials,
+            ae_database_url=ae_database_url,
+            tenant_id=tenant_id,
+            approved_project=approved_project,
+            template_source=load_d12_project_template,
+            project_agent_source=_project_agent_binding,
+            service_token_source=_issue_eos_service_token,
         )
-    work_set = template.admit_work_set(
-        response["result"].get("work_set"),
-        tenant_id=tenant_id,
-        project_id=project_id,
-    )
-    replay_status, replay = installed._https_json(
-        "eos.nex-staging.test",
-        request.path,
-        ca_file=runtime_dir / "tls/platform-ca.crt",
-        method=request.method,
-        headers=headers,
-        body=request.payload,
-    )
-    replay_result = replay.get("result")
-    if replay_status != 200 or not isinstance(replay_result, Mapping):
-        error_code = str(replay.get("error_code") or "INVALID_RESPONSE")
-        raise TenantToJournalJourneyError(
-            "D12 WorkCodeSet replay did not converge "
-            f"(status={replay_status}, error_code={error_code})"
-        )
-    replay_set = template.admit_work_set(
-        replay_result.get("work_set"),
-        tenant_id=tenant_id,
-        project_id=project_id,
-    )
-    if replay_set["work_set_hash"] != work_set["work_set_hash"]:
-        raise TenantToJournalJourneyError("D12 WorkCodeSet replay changed semantics")
-    effective_on = approved_project["start_date"].isoformat()
-    readiness_status, readiness_payload = installed._https_json(
-        "eos.nex-staging.test",
-        f"/internal/v2/projects/{project_id}/business-readiness"
-        f"?effective_on={effective_on}",
-        ca_file=runtime_dir / "tls/platform-ca.crt",
-        headers={
-            **headers,
-            "X-NeX-Tenant-Id": tenant_id,
-            "X-NeX-Subject-Id": subject_id,
-        },
-    )
-    if readiness_status != 200:
-        error_code = str(readiness_payload.get("error_code") or "INVALID_RESPONSE")
-        raise TenantToJournalJourneyError(
-            "Approved Project business readiness lookup failed "
-            f"(status={readiness_status}, error_code={error_code})"
-        )
-    readiness = template.require_business_ready(
-        readiness_payload,
-        tenant_id=tenant_id,
-        project_id=project_id,
-    )
-    return {
-        "status": "PASS",
-        "operation_id": request.operation_id,
-        "project_id": project_id,
-        "work_set_hash": readiness.work_set_hash,
-        "readiness_source_hash": readiness.source_hash,
-        "replay_status": replay_status,
-        "secret_included": False,
-    }
+    except project_readiness.ProjectBusinessReadinessActivationError as exc:
+        raise TenantToJournalJourneyError(str(exc)) from exc
 
 
 def _project_agent_binding(

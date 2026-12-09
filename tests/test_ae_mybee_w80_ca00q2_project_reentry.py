@@ -29,6 +29,7 @@ def test_ca00q2_source_admission_requires_productized_installed_boundaries() -> 
     assert result["remote_provider_required"] is False
     assert result["direct_business_database_writes_admissible"] is False
     assert result["revision_scoped_approval_required"] is True
+    assert result["project_business_readiness_required"] is True
     assert result["product_scenario_residue"] == []
 
 
@@ -52,3 +53,5 @@ def test_ca00q2_runner_keeps_scenario_values_out_of_product_runtime() -> None:
     assert "application_revision" in source
     assert "eos_project_app_revision" in source
     assert "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE" in source
+    assert "activate_project_business_readiness" in source
+    assert "project_business_readiness_activated" in source

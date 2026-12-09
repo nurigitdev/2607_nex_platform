@@ -541,6 +541,17 @@ semantic hashes remain compatible. Protected installed acceptance remains
 open until the parent Q5 journey is rerun. Detailed evidence is recorded in
 `docs/slices/mybee_phase1_w80_ca00q5b_accounting_approval_claim.md`.
 
+**Corrective implementation:** `W80-CA00Q.5C` preserves the existing
+fail-closed WC WorkResult and IA publication semantics and corrects the actual
+upstream cause of the post-Posting failure. The stateful Project journey now
+uses the same product-neutral signed D12 WorkCodeSet activation and exact
+business-readiness replay boundary as the earlier installed acceptance before
+Q3-Q5 extensions begin. No failed result is promoted to success, and no
+scenario value, table, or queue is added. Protected exact-head acceptance
+remains open until D12/D04, PA WorkResult, IA publication, restart/replay, and
+zero residue pass together. Detailed evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00q5c_pa_work_result_ia_publication.md`.
+
 ### W80-CA00Q.6: TEST_MYBEE_006 Taxi Voucher Journey
 
 - prove a second independent corrected voucher and Journal without fixture,
