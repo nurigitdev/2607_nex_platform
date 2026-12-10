@@ -41,6 +41,16 @@ _D04_REFERENCE_FIELDS = {
     "posting_admission_hash",
     "posting_admission_expires_at",
 }
+_ACCOUNT_SEMANTIC_SELECTION_FIELDS = {
+    "policy_id",
+    "policy_version",
+    "policy_hash",
+    "rule_id",
+    "selection_mode",
+    "debit_semantic_key",
+    "credit_semantic_key",
+    "selection_hash",
+}
 _M1_PREPARATION_INPUT = "m1_preparation_checkpoint"
 
 
@@ -329,6 +339,7 @@ def _preparation(value: Mapping[str, Any]) -> Mapping[str, Any]:
         "authority_hash",
         "authority",
         "adapter_identity",
+        "account_semantic_selection",
         "identities",
         "references",
         "preparation_hash",
@@ -348,10 +359,13 @@ def _preparation(value: Mapping[str, Any]) -> Mapping[str, Any]:
         {key: item for key, item in record.items() if key != "preparation_hash"}
     )
     authority = record.get("authority")
+    account_selection = record.get("account_semantic_selection")
     references = record.get("references")
     if (
         record.get("preparation_hash") != expected
         or not isinstance(authority, Mapping)
+        or not isinstance(account_selection, Mapping)
+        or set(account_selection) != _ACCOUNT_SEMANTIC_SELECTION_FIELDS
         or not isinstance(references, Mapping)
         or not _D04_REFERENCE_FIELDS.issubset(references)
     ):
@@ -370,6 +384,38 @@ def _preparation(value: Mapping[str, Any]) -> Mapping[str, Any]:
             "M1_PLAN_AUTHORITY_INTEGRITY_INVALID",
             "M1 preparation authority integrity is invalid.",
         )
+    selection_semantics = {
+        key: item
+        for key, item in account_selection.items()
+        if key != "selection_hash"
+    }
+    expected_selection_hash = semantic_sha256_hash_ref(
+        {"domain": "MYBEE-EXPENSE-ACCOUNT-SELECTION-V1", **selection_semantics}
+    )
+    if (
+        account_selection.get("selection_hash") != expected_selection_hash
+        or account_selection.get("debit_semantic_key")
+        != authority.get("debit_semantic_key")
+        or account_selection.get("credit_semantic_key")
+        != authority.get("credit_semantic_key")
+        or any(
+            not isinstance(account_selection.get(field), str)
+            or not str(account_selection[field]).strip()
+            for field in _ACCOUNT_SEMANTIC_SELECTION_FIELDS - {"selection_hash"}
+        )
+    ):
+        raise _invalid(
+            "M1_PLAN_ACCOUNT_SEMANTIC_SELECTION_INVALID",
+            "M1 preparation Account semantic selection is invalid or stale.",
+        )
+    for field in ("policy_hash", "selection_hash"):
+        try:
+            validate_hash_ref(account_selection[field])
+        except (TypeError, ValueError) as exc:
+            raise _invalid(
+                "M1_PLAN_ACCOUNT_SEMANTIC_SELECTION_INVALID",
+                f"M1 preparation Account semantic {field} is invalid.",
+            ) from exc
     for field in (
         "candidate_hash",
         "accounting_proof_hash",

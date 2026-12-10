@@ -7,8 +7,10 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import mybee_m1_product_acceptance_support as support
 import pytest
-
+import run_mybee_w80_ca00m9_installed_administration as m9
+import run_mybee_w80_ca00m10_tenant_to_journal as m10
 import run_mybee_w80_ca00q1_product_provisioning as q1
 import run_mybee_w80_ca00q2_project_reentry as q2
 import run_mybee_w80_ca00q3_proposal_reentry as q3
@@ -17,9 +19,6 @@ import run_mybee_w80_ca00q5_dinner_voucher as q5
 import run_mybee_w80_ca00q6_taxi_voucher as q6
 import run_mybee_w80_ca00q7a_project_pnl as q7
 import run_mybee_w80_ca00q8_operational_closure as q8
-import run_mybee_w80_ca00m10_tenant_to_journal as m10
-import run_mybee_w80_ca00m9_installed_administration as m9
-import mybee_m1_product_acceptance_support as support
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -788,6 +787,11 @@ def test_q5_database_evidence_rejects_missing_browser_bound_candidate(monkeypatc
 
 def test_q6_executes_two_independent_voucher_lineages_and_restart(monkeypatch):
     _q4_composition(q6, monkeypatch)
+    monkeypatch.setattr(
+        q6,
+        "_generation_provider_readiness",
+        lambda **_values: {"checks": {"live_canonical_route": True}},
+    )
 
     def browser(env):
         scenario = json.loads(env["NEX_MYBEE_W80_CA00Q6_SCENARIOS_JSON"])[0]
@@ -812,7 +816,9 @@ def test_q6_executes_two_independent_voucher_lineages_and_restart(monkeypatch):
     seen = []
 
     result = q6.run_taxi_voucher(
-        {q6.EXECUTION_ENV: "1"}, execute=True, root=ROOT,
+        {q6.EXECUTION_ENV: "1", "NEX_MO_VLLM_API_KEY": "protected-test-value"},
+        execute=True,
+        root=ROOT,
         extension_live_hook=lambda **values: seen.append(tuple(values["q6_state"]["database"])) or {"status": "PASS"},
         extension_post_restart_hook=lambda **_values: seen.append("restart") or {"status": "PASS"},
     )

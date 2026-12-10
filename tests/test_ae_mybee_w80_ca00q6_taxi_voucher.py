@@ -6,6 +6,8 @@ import subprocess
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "scripts/deployment/run_mybee_w80_ca00q6_taxi_voucher.py"
 PROFILE = ROOT / "contracts/examples/common/mybee_product_live_profile.synthetic.json"
@@ -51,6 +53,17 @@ def test_ca00q6_source_admission_requires_two_independent_product_journeys() -> 
     assert result["scenario_specific_runtime_branch_admissible"] is False
     assert result["direct_business_database_writes_admissible"] is False
     assert result["remote_provider_required"] is True
+
+
+def test_ca00q6_live_execution_requires_generation_secret() -> None:
+    module = _module()
+
+    with pytest.raises(module.TaxiVoucherJourneyError, match="VLLM_API_KEY"):
+        module.run_taxi_voucher(
+            {module.EXECUTION_ENV: "1"},
+            execute=True,
+            root=ROOT,
+        )
 
 
 def test_ca00q6_builds_profile_driven_dinner_and_taxi_scenarios() -> None:
@@ -100,6 +113,92 @@ def test_ca00q6_profile_account_semantics_select_distinct_debit_accounts() -> No
         == taxi.credit_semantic_key
         == "MB-COA-OTHER-PAYABLES"
     )
+
+
+def test_ca00q6_generation_readiness_requires_live_canonical_route(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    module = _module()
+    monkeypatch.setattr(module.q1, "_issue_service_token", lambda **_kwargs: "token")
+    monkeypatch.setattr(
+        module.installed,
+        "_https_json",
+        lambda *_args, **_kwargs: (
+            200,
+            {
+                "provider_mode": "live",
+                "readiness_status": "READY",
+                "ok": True,
+                "cache_status": "FRESH",
+                "failure_code": None,
+                "routes": [
+                    {
+                        "provider_capability": "generation",
+                        "status": "READY",
+                        "source": "active_preflight",
+                        "degraded": False,
+                        "failure_code": None,
+                        "model_revision": (
+                            module.CANONICAL_GENERATION_BINDING.model_revision
+                        ),
+                    }
+                ],
+            },
+        ),
+    )
+
+    result = module._generation_provider_readiness(
+        runtime_dir=tmp_path,
+        materials={"nex-ae-api": object()},
+    )
+
+    assert all(result["checks"].values())
+    assert result["secret_included"] is False
+    assert result["endpoint_included"] is False
+
+
+def test_ca00q6_generation_readiness_preserves_safe_failure_diagnostics(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    module = _module()
+    monkeypatch.setattr(module.q1, "_issue_service_token", lambda **_kwargs: "token")
+    monkeypatch.setattr(
+        module.installed,
+        "_https_json",
+        lambda *_args, **_kwargs: (
+            200,
+            {
+                "provider_mode": "live",
+                "readiness_status": "NOT_READY",
+                "ok": False,
+                "cache_status": "FRESH",
+                "failure_code": "provider_route_not_ready",
+                "routes": [
+                    {
+                        "provider_capability": "generation",
+                        "status": "DEGRADED",
+                        "source": "active_preflight",
+                        "degraded": True,
+                        "failure_code": "ConnectTimeout",
+                        "model_revision": (
+                            module.CANONICAL_GENERATION_BINDING.model_revision
+                        ),
+                    }
+                ],
+            },
+        ),
+    )
+
+    result = module._generation_provider_readiness(
+        runtime_dir=tmp_path,
+        materials={"nex-ae-api": object()},
+    )
+
+    assert result["checks"]["live_ready"] is False
+    assert result["checks"]["active_preflight_ready"] is False
+    assert result["route_failure_code"] == "ConnectTimeout"
 
 
 def test_ca00q6_browser_contract_requires_independent_product_identities() -> None:
@@ -222,6 +321,7 @@ def test_ca00q6_reuses_generic_q5_browser_composition() -> None:
     assert "export async function runExpenseVoucherJourneys" in q5_browser
     assert "spend_execution_id: spendExecutionId" in shared
     assert "candidate_id: candidateId" in shared
+    assert "ProtectedMatrixAdmissionFailed-${admitted.status}-${errorCode}" in shared
 
 
 def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> None:

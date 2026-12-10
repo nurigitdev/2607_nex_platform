@@ -18,6 +18,7 @@ from mybee_ax.orchestration import (
     M1TransactionPreparationAdapter,
     load_m1_transaction_preparation_registration,
 )
+from nex_ae_api.m1_plan_materialization import _preparation as admit_plan_preparation
 from nex_ae_api.m1_transaction_preparation_runtime import (
     InstalledM1TransactionPreparationError,
     build_installed_m1_transaction_preparation,
@@ -520,6 +521,24 @@ def test_w80_ca00r4_typed_account_proposal_is_bound_to_checkpoint_and_draft() ->
         DEBIT_ACCOUNT_ID,
         CREDIT_ACCOUNT_ID,
     ]
+    accounting_wait = adapter.continue_after_voucher_review(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+        candidate_id=CANDIDATE_ID,
+    )
+    ready = adapter.continue_after_accounting_approval(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+        candidate_id=CANDIDATE_ID,
+        accounting_approval_evidence_id=ACCOUNTING_POLICY_ID,
+    )
+
+    assert accounting_wait["account_semantic_selection"] == selection
+    assert admit_plan_preparation(ready)["account_semantic_selection"] == selection
 
 
 def test_w80_ca00r4_rejects_account_proposal_drift_before_candidate_creation() -> None:

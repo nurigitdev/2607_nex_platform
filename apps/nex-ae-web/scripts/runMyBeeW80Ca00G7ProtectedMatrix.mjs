@@ -412,7 +412,7 @@ async function executeScenario({
     const errorCode = String(
       admitted.payload?.error_code ?? admitted.payload?.code ?? "unknown"
     ).replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96);
-    throw new Error(`ProtectedMatrixAdmissionFailed:${admitted.status}:${errorCode}`);
+    throw new Error(`ProtectedMatrixAdmissionFailed-${admitted.status}-${errorCode}`);
   }
   const interactionId = admitted.payload.interaction_id;
   const proposal = await waitForNewItem(

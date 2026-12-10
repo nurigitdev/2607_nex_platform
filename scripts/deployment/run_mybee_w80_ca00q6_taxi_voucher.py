@@ -17,6 +17,7 @@ for relative in ("services/_shared", "scripts/deployment"):
 
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
+import run_mybee_w80_ca00q1_product_provisioning as q1
 import run_mybee_w80_ca00q4_three_stage_approval as q4
 import run_mybee_w80_ca00q5_dinner_voucher as q5
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
@@ -53,6 +54,7 @@ def run_taxi_voucher(
     source = _source_admission(root)
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {**source, "status": "SOURCE_ADMITTED", "executed": False}
+    _require_generation_provider_environment(env)
     state: dict[str, Any] = {}
 
     def live_extension(**values: Any) -> Mapping[str, Any]:
@@ -88,6 +90,15 @@ def run_taxi_voucher(
         checkpoints: dict[str, dict[str, Any]] = {}
         browsers: dict[str, dict[str, Any]] = {}
         browser_scenarios: list[dict[str, Any]] = []
+        provider_readiness = _generation_provider_readiness(
+            runtime_dir=Path(values["runtime_dir"]),
+            materials=values["materials"],
+        )
+        if not all(provider_readiness["checks"].values()):
+            raise TaxiVoucherJourneyError(
+                "CA00Q.6 generation provider admission failed: "
+                + json.dumps(provider_readiness, sort_keys=True)
+            )
         for stage, expense_key, scenario_id in expense_specs:
             started = values["store"].begin_stage(
                 stage,
@@ -191,6 +202,7 @@ def run_taxi_voucher(
             "actual_postgres": True,
             "actual_playwright": True,
             "actual_remote_generation": True,
+            "provider_readiness": provider_readiness,
             "provider_model_ref": CANONICAL_GENERATION_BINDING.model_name,
             "provider_model_revision": CANONICAL_GENERATION_BINDING.model_revision,
             "secret_included": False,
@@ -320,6 +332,76 @@ def _scenario(
         project_code=project_code,
         company_code=company_code,
     )
+
+
+def _require_generation_provider_environment(env: Mapping[str, str]) -> None:
+    required = ("NEX_MO_VLLM_API_KEY",)
+    missing = [name for name in required if not str(env.get(name) or "").strip()]
+    if missing:
+        raise TaxiVoucherJourneyError(
+            "CA00Q.6 protected generation configuration is missing: "
+            + ",".join(missing)
+        )
+
+
+def _generation_provider_readiness(
+    *,
+    runtime_dir: Path,
+    materials: Mapping[str, Any],
+) -> dict[str, Any]:
+    token = q1._issue_service_token(
+        runtime_dir=runtime_dir,
+        materials=materials,
+        audience="nex-mo",
+    )
+    status, payload = installed._https_json(
+        "mo.nex-staging.test",
+        "/api/v1/provider-route-health?capability=generation",
+        ca_file=runtime_dir / "tls/platform-ca.crt",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    routes = payload.get("routes")
+    generation_routes = [
+        route
+        for route in (routes if isinstance(routes, list) else [])
+        if isinstance(route, dict)
+        and route.get("provider_capability") == "generation"
+    ]
+    route = generation_routes[0] if len(generation_routes) == 1 else {}
+    evidence = {
+        "schema_version": "mybee_w80_ca00q6_generation_readiness.v1",
+        "http_status": status,
+        "provider_mode": payload.get("provider_mode"),
+        "readiness_status": payload.get("readiness_status"),
+        "cache_status": payload.get("cache_status"),
+        "failure_code": payload.get("failure_code"),
+        "route_status": route.get("status"),
+        "route_source": route.get("source"),
+        "route_degraded": route.get("degraded"),
+        "route_failure_code": route.get("failure_code"),
+        "model_revision": route.get("model_revision"),
+        "checks": {
+            "http_ok": status == 200,
+            "live_ready": (
+                payload.get("provider_mode") == "live"
+                and payload.get("readiness_status") == "READY"
+                and payload.get("ok") is True
+            ),
+            "single_generation_route": len(generation_routes) == 1,
+            "active_preflight_ready": (
+                route.get("status") == "READY"
+                and route.get("source") == "active_preflight"
+                and route.get("degraded") is False
+            ),
+            "canonical_revision": (
+                route.get("model_revision")
+                == CANONICAL_GENERATION_BINDING.model_revision
+            ),
+        },
+        "secret_included": False,
+        "endpoint_included": False,
+    }
+    return evidence
 
 
 def _browser_environment(

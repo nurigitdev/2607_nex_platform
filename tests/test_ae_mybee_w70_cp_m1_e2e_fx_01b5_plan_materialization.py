@@ -177,6 +177,7 @@ def _preparation(work_intent: dict) -> dict:
         "authority_hash": authority["authority_hash"],
         "authority": authority,
         "adapter_identity": "mybee:m1-preparation:installed:v1",
+        "account_semantic_selection": _account_semantic_selection(authority),
         "identities": {
             "proposal_id": "41000000-0000-4000-8000-000000000020",
         },
@@ -193,6 +194,24 @@ def _preparation(work_intent: dict) -> dict:
         },
     }
     return {**semantics, "preparation_hash": semantic_sha256_hash_ref(semantics)}
+
+
+def _account_semantic_selection(authority: dict) -> dict:
+    semantics = {
+        "policy_id": "mybee-expense-account-semantic-policy",
+        "policy_version": "1.0.0",
+        "policy_hash": HASH_C,
+        "rule_id": "legacy-account-pair",
+        "selection_mode": "HISTORICAL_REPLAY",
+        "debit_semantic_key": authority["debit_semantic_key"],
+        "credit_semantic_key": authority["credit_semantic_key"],
+    }
+    return {
+        **semantics,
+        "selection_hash": semantic_sha256_hash_ref(
+            {"domain": "MYBEE-EXPENSE-ACCOUNT-SELECTION-V1", **semantics}
+        ),
+    }
 
 
 def _installed(runtime: M1InstalledSkillRuntime) -> dict:
@@ -272,6 +291,9 @@ def test_01b5_materializes_d12_then_d04_through_existing_compiler() -> None:
     ("mutation", "expected_code"),
     (
         ("stage", "M1_PLAN_READY_CHECKPOINT_REQUIRED"),
+        ("legacy_checkpoint", "M1_PLAN_READY_CHECKPOINT_REQUIRED"),
+        ("account_selection", "M1_PLAN_ACCOUNT_SEMANTIC_SELECTION_INVALID"),
+        ("account_policy_hash", "M1_PLAN_ACCOUNT_SEMANTIC_SELECTION_INVALID"),
         ("authority", "M1_PLAN_PREPARATION_INTEGRITY_INVALID"),
         ("context", "M1_PLAN_WORK_INTENT_INVALID"),
         ("lineage", "M1_PLAN_IDENTITY_MISMATCH"),
@@ -288,6 +310,27 @@ def test_01b5_rejects_stale_or_tampered_authority_before_compile(
 
     if mutation == "stage":
         preparation["stage"] = "WAITING_ACCOUNTING_APPROVAL"
+    elif mutation == "legacy_checkpoint":
+        preparation.pop("account_semantic_selection")
+    elif mutation == "account_selection":
+        preparation["account_semantic_selection"]["debit_semantic_key"] = (
+            "MB-COA-DRIFTED"
+        )
+        _rehash_preparation(preparation)
+    elif mutation == "account_policy_hash":
+        selection = preparation["account_semantic_selection"]
+        selection["policy_hash"] = "not-a-hash"
+        selection["selection_hash"] = semantic_sha256_hash_ref(
+            {
+                "domain": "MYBEE-EXPENSE-ACCOUNT-SELECTION-V1",
+                **{
+                    key: value
+                    for key, value in selection.items()
+                    if key != "selection_hash"
+                },
+            }
+        )
+        _rehash_preparation(preparation)
     elif mutation == "authority":
         preparation["authority"]["project_authorization_revision_hash"] = HASH_A
     elif mutation == "context":
