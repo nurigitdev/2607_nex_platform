@@ -1,6 +1,6 @@
 # R14-S02 — Python Primary / Rust Shadow READ
 
-Status: source qualification complete; additive admission prepared; original-release CI pending.
+Status: COMPLETE for R14-S02 READ Shadow; Python remains Primary.
 
 The explicit AE READ comparison facade accepts one canonical PlanStep request,
 its bound ContextProjection and verified Skill artifact. The Python Primary
@@ -103,13 +103,14 @@ this separate executable. Its new denominator is never hidden inside frozen Core
 
 | Requirement | Status / Slice | Verification boundary |
 | --- | --- | --- |
-| NSL-RUST-CUT-001 | IN PROGRESS / R14-S02 | Explicit Python Primary / Rust Shadow READ facade |
-| NSL-RUST-CUT-008 | IN PROGRESS / R14-S02 | Semantic/status/diagnostic/authority equality and deliberate drift rejection |
-| NSL-RUST-ART-001..005 | IN PROGRESS / R14-S02 additive host | Exact source/build/bundle/admission and tampering controls |
+| NSL-RUST-CUT-001 | READ PORTION VERIFIED / R14-S02 | Explicit Python Primary / Rust Shadow READ facade; WRITE acceptance remains separate |
+| NSL-RUST-CUT-008 | READ CASES VERIFIED / R14-S02 | Semantic/status/diagnostic/authority equality; deliberate data drift is reported without Primary replacement |
+| NSL-RUST-ART-001..005 | ADDITIVE READ BINDINGS VERIFIED / R14-S02 | Exact source/build/bundle/admission and tampering controls; original version/corpus identities preserved through parent lock |
 | NSL-RUST-ART-006..007 | PRESERVED / R14-S02 | Original wheel/Oracle/parity/bundle identities |
 
-Final gate counts, producer/admission identities and CI links are added only
-after their actual completion. Detailed reports remain under ignored reports/.
+The verified producer and admission CI identities below refer to their original
+commits. Final evidence-only documentation does not relabel those binaries.
+Detailed reports remain under ignored reports/.
 
 
 Local qualification: Platform Checkpoint **23,265 passed / 0 failed / 192 protected
@@ -135,7 +136,10 @@ Both original artifact ZIP digests, exact inventory/source/binary/parent hashes
 and independent byte-identical tar repacks were verified locally. The actual
 Linux producer binary also passed all **122** boundary tests on Ubuntu 20.04
 (glibc 2.31, maximum required symbol version 2.30). Original-binary admission CI
-is pending; there is no default backend switch or production Primary admission.
+[48469289721](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48469289721)
+at commit `8ae6cd32ac153609070031668d6c1a8817c09b94` passed on Linux and Windows.
+Each OS ran **122 PASS**, without rebuilding or replacing the producer binary.
+There is no default backend switch or production Primary admission.
 
 
 Historical wheel reproduction is explicitly pinned to CPython 3.12.3 on Ubuntu
@@ -145,3 +149,22 @@ the admitted 194,319-byte wheel SHA-256 was preserved. A separate test-only
 repair canonicalizes the native fixture root, matching `ReadHost::load` and
 Windows verbatim paths. Production host code and rejection rules did not change.
 Failed producer candidates are retained as evidence and are not admitted.
+
+
+The approved prerequisite is the separate bounded commit
+`7e2e8536ccabe8083193515011a89656383856ff`: opt-in GB2 synthetic unit inputs and
+portable historical admitted examples replace dependencies on untracked local
+reports in unit tests only. Original live reports, production validators,
+operator approvals and evidence admission rules remain intact. Synthetic input
+is explicitly not live acceptance evidence. The original baseline `10a2b1a`
+reproduced the missing-report failure before this patch.
+
+Final Slice acceptance: same PlanStep / structured input is executed by the
+historical Python Primary and immutable native Runtime through two independent
+current-authority READs. Matching cases preserve semantic results, status,
+diagnostics and authority; intentional data drift remains visible. Real EOS
+HTTP integration covers successful and 403-denied current authorization. Both
+runtime paths preserve principal and tenant/resource bindings. Live WRITE
+provider calls are **0**. NSL 0.1 and 0.2 frozen signed READ Result envelopes
+match Oracle `28a949e` byte-for-byte and by SHA-256. Stage 1 WRITE Shadow,
+production shadow acceptance and cutover remain later Slices.
