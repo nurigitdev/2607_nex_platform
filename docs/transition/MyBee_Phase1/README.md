@@ -53,6 +53,8 @@ MyBee office-work AX Service Phase-1 program.
 46. `NeX_MyBee_W80_CA00O_Project_Application_Committee_Approval_and_Active_Project_Handoff_Closure_v1.0.md`
 47. `NeX_MyBee_W80_CA00P_Project_Application_Authority_Derived_Defaults_Evidence_and_Rejection_Closure_v1.0.md`
 48. `NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md`
+49. `NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md`
+50. `NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -341,6 +343,18 @@ defaults and prohibits direct database correction or scenario-specific Account
 selection:
 
 [`NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md`](NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md).
+
+W80-CA00S defines the annual Company budget and Project-level control boundary.
+It reuses the existing immutable EOS Budget and Project Budget binding as the
+approved authority, adds an annual Mother Project and Account-level request
+workflow, and separates reservation/commitment from immutable accounting facts.
+`CHILD_ONLY` is the default posting policy, while approved `MOTHER_AND_CHILD`
+supports small-Company direct Mother posting through an explicit limit. Mother
+direct, child allocation, and unallocated authority are non-overlapping
+partitions. PostedJournal remains actual accounting truth, while Budget
+execution and direct/child/consolidated Project P&L stay rebuildable
+projections. The canonical document is
+[`NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md`](NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
