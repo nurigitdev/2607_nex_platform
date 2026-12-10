@@ -1,0 +1,141 @@
+{
+  "status": "PASS",
+  "scope": "Synthetic in-memory fixture providers only; no operational authority or live business WRITE",
+  "method": "perf_counter_ns; one warmup plus ten fresh cases per group; nearest-rank p95",
+  "environment": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "python": "3.12.15",
+    "logical_cpu_count": 32,
+    "concurrent_full_platform_checkpoint": true
+  },
+  "production_latency_or_speedup_claim": false,
+  "protected_write_operation_latency_measured": false,
+  "observations": [
+    {
+      "kind": "read",
+      "variant": "0.1",
+      "warmup_samples": 1,
+      "samples": 10,
+      "metric": "whole Python Primary + original native Shadow comparison wall time; fixture setup excluded",
+      "samples_ms": [
+        73.5571,
+        72.2369,
+        72.7266,
+        73.4659,
+        72.3178,
+        73.207,
+        110.9344,
+        71.7089,
+        72.9419,
+        72.1864
+      ],
+      "minimum_ms": 71.71,
+      "median_ms": 72.83,
+      "p95_nearest_rank_ms": 110.93,
+      "maximum_ms": 110.93,
+      "all_comparisons_pass": true,
+      "original_binary_sha256": "sha256:0b3e3dab7c372c2474b12206aa5fceedf86d40f1c84153ed5e34db2e4ac2baa1"
+    },
+    {
+      "kind": "read",
+      "variant": "0.2",
+      "warmup_samples": 1,
+      "samples": 10,
+      "metric": "whole Python Primary + original native Shadow comparison wall time; fixture setup excluded",
+      "samples_ms": [
+        72.1903,
+        71.7774,
+        70.9433,
+        74.2242,
+        72.05,
+        72.2641,
+        73.8638,
+        73.826,
+        72.4546,
+        74.4931
+      ],
+      "minimum_ms": 70.94,
+      "median_ms": 72.36,
+      "p95_nearest_rank_ms": 74.49,
+      "maximum_ms": 74.49,
+      "all_comparisons_pass": true,
+      "original_binary_sha256": "sha256:0b3e3dab7c372c2474b12206aa5fceedf86d40f1c84153ed5e34db2e4ac2baa1"
+    },
+    {
+      "kind": "write",
+      "variant": "CREATE",
+      "warmup_samples": 1,
+      "samples": 10,
+      "metric": "whole Python Primary + original native Shadow comparison wall time; fixture setup excluded",
+      "samples_ms": [
+        19.8489,
+        18.4627,
+        19.754,
+        18.2152,
+        18.7439,
+        18.8544,
+        18.1399,
+        19.8332,
+        18.6439,
+        18.7038
+      ],
+      "minimum_ms": 18.14,
+      "median_ms": 18.72,
+      "p95_nearest_rank_ms": 19.85,
+      "maximum_ms": 19.85,
+      "all_comparisons_pass": true,
+      "original_binary_sha256": "sha256:afc68dccf5ae1cbe4529522395ec9c684275eb0ddb37ded4bed31d452e5e7830"
+    },
+    {
+      "kind": "write",
+      "variant": "CREATE_DRAFT",
+      "warmup_samples": 1,
+      "samples": 10,
+      "metric": "whole Python Primary + original native Shadow comparison wall time; fixture setup excluded",
+      "samples_ms": [
+        19.7178,
+        18.1534,
+        19.3626,
+        17.4802,
+        18.5953,
+        19.3299,
+        18.2724,
+        18.9797,
+        19.1393,
+        17.9092
+      ],
+      "minimum_ms": 17.48,
+      "median_ms": 18.79,
+      "p95_nearest_rank_ms": 19.72,
+      "maximum_ms": 19.72,
+      "all_comparisons_pass": true,
+      "original_binary_sha256": "sha256:afc68dccf5ae1cbe4529522395ec9c684275eb0ddb37ded4bed31d452e5e7830"
+    },
+    {
+      "kind": "write",
+      "variant": "UPDATE",
+      "warmup_samples": 1,
+      "samples": 10,
+      "metric": "whole Python Primary + original native Shadow comparison wall time; fixture setup excluded",
+      "samples_ms": [
+        18.5843,
+        18.5012,
+        17.2279,
+        18.7551,
+        19.9956,
+        18.3774,
+        18.1601,
+        17.8278,
+        19.9844,
+        19.0089
+      ],
+      "minimum_ms": 17.23,
+      "median_ms": 18.54,
+      "p95_nearest_rank_ms": 20.0,
+      "maximum_ms": 20.0,
+      "all_comparisons_pass": true,
+      "original_binary_sha256": "sha256:afc68dccf5ae1cbe4529522395ec9c684275eb0ddb37ded4bed31d452e5e7830"
+    }
+  ]
+}

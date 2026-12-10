@@ -1,0 +1,1456 @@
+{
+  "schema_version": "nsl_rust_shadow_acceptance.v1",
+  "slice": "R14-S05",
+  "status": "ACCEPTED",
+  "report_date": "2026-12-11",
+  "report_timezone": "Asia/Seoul",
+  "recorded_at_utc": "2026-12-10T23:41:36.727064+00:00",
+  "acceptance_scope": "R14 qualified READ/WRITE Shadow and protected test-environment native WRITE; bounded fixtures and specified service flows",
+  "platform": {
+    "repository": "nurigitdev/2607_nex_platform",
+    "evidence_baseline_commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+    "ordinary_primary": "PYTHON",
+    "production_cutover": false,
+    "python_retirement": false
+  },
+  "immutable_baselines": {
+    "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+    "oracle_tree": "2bec603fddd8eb27db437540ca70bbea1a922e06",
+    "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+    "nsl_evidence_head": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+    "nsl_file_sha256": {
+      "rust-transition/baseline/python-oracle-lock.json": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+      "rust-transition/baseline/rust-parity-lock.json": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+      "rust/Cargo.lock": "851c8d351ab34bd3327f706c6e461bb1689bc0e91a004cab7ba2b66023010837"
+    },
+    "primary_wheel_source": "d53658ec2ab0b42e995fe0ebe80badd53218feec",
+    "primary_wheel_sha256": "a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb",
+    "original_platform_locks_preserved": 50,
+    "original_lock_sha256": {
+      "deployment/locks/README.md": "b04a4cbfaabcc38e14fc2225309a621dcd2f11d9b04211d32d109e2152d79144",
+      "deployment/locks/ae-mybee-d04-accounting-candidate-bundle.v1.json": "a2dc94ccf931d37e81810e2db4075c5a9ce4d795106c6bdaf540e92312a47990",
+      "deployment/locks/ae-mybee-d12-project-candidate-bundle.v1.json": "112dad51bef89be3b166d774545a8b168aaac329cf12d5d855fe7efa66bbdcb5",
+      "deployment/locks/ae-mybee-m1-generalized-rollback.v1.json": "bd50833137a2501ec291c5b5893ba4fcfc2ec7ac30b6ea5b454a92607cf65472",
+      "deployment/locks/ae-mybee-m1-generalized-rollback.v2.json": "73357d1311a154dea76a74ef673d8cc32a83e8f9a3e9d4548205cba74c654a75",
+      "deployment/locks/ae-mybee-m1-generalized-rollback.v3.json": "8be845b058be0b33673b528d64f569c5bd35e42cc819c7ac5d2410a2067397f2",
+      "deployment/locks/ae-mybee-m1-product-coordinator-activation.v1.json": "8dd7fe10fe663aabd7f64595e8ce2e195b2d7f9626f6f8fa64fec71473991c4e",
+      "deployment/locks/ae-mybee-m1-product-coordinator-activation.v2.json": "276a182344519e62b31cf312cc4c8f8a78ef3ec7aef334d536514201f58a8a23",
+      "deployment/locks/ae-mybee-m1-product-coordinator-activation.v3.json": "35ddc3048df18e14bed9ed4b372786976cbf2f3f11ed022ae97fbcbf0f659e83",
+      "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v1.json": "197da03558ec413537f57e643e38bf8209094a1b3b4a25c93407fbe746dd52dc",
+      "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v2.json": "77d684f8e7a3b03a5c30c908a6101f553d9ec15f0e1e64a1eac8cd6ae952b458",
+      "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v3.json": "0c92106db5454792aba964804bb2c60ce114f6e8176a25496d62f6e5214adb92",
+      "deployment/locks/ae-mybee-m1-runtime-activation.v1.json": "c19002e67b7901367e0bbc41ba06c59b6ffbd572b14b4b0f32f70944f34776ec",
+      "deployment/locks/ae-mybee-m1-runtime-activation.v2.json": "e1d6404ca1a647ac61ad8c4bb74821263e11a1db2a62675e782b17d0a21736fe",
+      "deployment/locks/ae-mybee-m1-runtime-activation.v3.json": "865b4c1c9fcba17b403e9e99395d7aa603a6346a108cc24d36fbd18b0afe0f74",
+      "deployment/locks/ae-mybee-m1-runtime-activation.v4.json": "23a4f04122824b43047f78697f0cc55690d7ad48fb7f17a3103181853f30242f",
+      "deployment/locks/ae-mybee-m1-runtime-admission.v1.json": "d3d5cf47a44a347e5c52dcf19f93829a8f0e2ab4410419a032d8b078fab4d447",
+      "deployment/locks/ae-mybee-m1-runtime-admission.v2.json": "6e754fce0ba05d598990be464eb5edea50092ccde91fa6d65ccab2c8518c47ef",
+      "deployment/locks/ae-mybee-m1-runtime-admission.v3.json": "0e2926f1d48046c49a6877be9d47e840d1a1d1455e46d6885f6828606d5268e5",
+      "deployment/locks/ae-mybee-m1-runtime-admission.v4.json": "335aff7d1849306a722657a0081ee0852eb90bf3193ed76ed90d3ac5ae2ef25b",
+      "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v1.json": "e05f4d4e06f52facf2f3b47602a68c63133384e72897f2e3ff9f492f03077283",
+      "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v2.json": "70f7f3e4c0ede92876b9732003a5ec1570d1b3c5d533622c0004ec886ed68bdd",
+      "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v3.json": "c19f277eee5c23b7a4fc215265ff5b989f8ed60913995215d2cba4621c095f7e",
+      "deployment/locks/ae-product-nsl-runtime-bundle.v1.json": "f5f7ab97aaa5abc3642a734b153313b5af6c695790c4974a9d3b2ed8f897e27c",
+      "deployment/locks/ae-product-nsl-runtime-bundles.v2.json": "36c76a9ed8f1d70eb8b444178bf31b871420863ebd4a811b6582e2d15ddafa35",
+      "deployment/locks/nsl-rust-protected-write-v1-746a610db053b123a419aa00559ef81a41f29982.json": "e08646ad397593f1ba29872e091b6f53432a51c768b239d34a540b3855833a0f",
+      "deployment/locks/nsl-rust-read-shadow-v1-4a179d9df3bf589733fac9d322e12252157b41b3.json": "98538421868efe7269dd7248eb1bc472c906cb2c960005e807ce0b4ff644c719",
+      "deployment/locks/nsl-rust-v0.2.1-8352c9eefd89d28ca242198fc2d14316a342b5fd.json": "99aca476e453140130913cfad2d72e39c3136e00da5c1470bfb08e7639af7d3d",
+      "deployment/locks/nsl-rust-write-shadow-v1-1f206d1ef30b380be5846363b6a8335af45f29f8.json": "868180f94a3df20385c7205115b6af5f80cfd383d16d7e43a0902e11d744e81f",
+      "deployment/locks/nsl-v0.1-wheel.json": "316ae0d3bd426ebe9d50ae5313ac641439b62f0f02549c6feffc4bab8e85ed14",
+      "deployment/locks/nsl-v0.2-wheel.json": "1bf3bee5cf0f921d1d125fe9cd61f61e9405453d61bd448fb8e5655b830f9a66",
+      "deployment/locks/nsl-v0.2.1-wheel.json": "7efa6376602f1c89951657ba170a51ae7157189a0f46e607cebbb9ef949964ea",
+      "deployment/locks/p8-demo-nsl-runtime-bundle.v1.json": "124a51558de93ecd53900279b892bc72964b8cd5630d3f06a51f3b72bfd839ed",
+      "deployment/locks/python-production.lock": "4921d3104651bba369876c2edecd4a5ae05a01353e6ce4c4def453a90eac3417",
+      "deployment/locks/rust-protected-write/746a610db053b123a419aa00559ef81a41f29982/x86_64-pc-windows-msvc/protected-write-host-manifest.json": "21f20a754a128468d583f5df8bbd1ea5d24f360385e66fee1d2286dee03c8407",
+      "deployment/locks/rust-protected-write/746a610db053b123a419aa00559ef81a41f29982/x86_64-pc-windows-msvc/protected-write-host-manifest.sha256": "1d1b5a48dc734b3ea112fbf65aa8101d08b85e4ec14b31972928bb50143f6f24",
+      "deployment/locks/rust-protected-write/746a610db053b123a419aa00559ef81a41f29982/x86_64-unknown-linux-gnu/protected-write-host-manifest.json": "1cdce58477d615f003bd8d08c49cb74ef6a7d46a06f1a45e4296160cba157c8f",
+      "deployment/locks/rust-protected-write/746a610db053b123a419aa00559ef81a41f29982/x86_64-unknown-linux-gnu/protected-write-host-manifest.sha256": "06bc966e27db7c8ca452e4ebb1fc451bd559b08ab2838e4ebd5885b59ccda473",
+      "deployment/locks/rust-read-shadow/4a179d9df3bf589733fac9d322e12252157b41b3/x86_64-pc-windows-msvc/read-host-manifest.json": "a33d557ab6be362c33914ef564aaf557b768c8bf5d5b108d3bd91dfefdde35a3",
+      "deployment/locks/rust-read-shadow/4a179d9df3bf589733fac9d322e12252157b41b3/x86_64-pc-windows-msvc/read-host-manifest.sha256": "b10d33d010f795cd3b3c897f44c3d4b7d6cd09766e8c1a4db63bbaa71132386c",
+      "deployment/locks/rust-read-shadow/4a179d9df3bf589733fac9d322e12252157b41b3/x86_64-unknown-linux-gnu/read-host-manifest.json": "8c1fcaf1805661b18e225e6f46a39196aba8bbb0ada531a4fb7c3288ffc3bc26",
+      "deployment/locks/rust-read-shadow/4a179d9df3bf589733fac9d322e12252157b41b3/x86_64-unknown-linux-gnu/read-host-manifest.sha256": "e796218c5edddda46b6bcc67fd0bfe7d8fda54c84d2c3ee13c620fd65d85d8d6",
+      "deployment/locks/rust-write-shadow/1f206d1ef30b380be5846363b6a8335af45f29f8/x86_64-pc-windows-msvc/write-shadow-host-manifest.json": "293a942ec685e8a13c73dd6a5f3664a165bc3a7eda4fc83e71e9ce0025a6b7d5",
+      "deployment/locks/rust-write-shadow/1f206d1ef30b380be5846363b6a8335af45f29f8/x86_64-pc-windows-msvc/write-shadow-host-manifest.sha256": "8c511b5ef8a9719ad7f183904143be01dc5f779572c73a434b4d005e7d6e0b84",
+      "deployment/locks/rust-write-shadow/1f206d1ef30b380be5846363b6a8335af45f29f8/x86_64-unknown-linux-gnu/write-shadow-host-manifest.json": "818ee77588beaa41558aec67c8d8ae11d8ffae728f81deac3abb8abf3285025b",
+      "deployment/locks/rust-write-shadow/1f206d1ef30b380be5846363b6a8335af45f29f8/x86_64-unknown-linux-gnu/write-shadow-host-manifest.sha256": "f8f81506d99e7939c3e21de6719b3e6bf9098e6946007497810864a704aacc2a",
+      "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/compatibility-manifest.json": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+      "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/rust-parity-lock.json": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+      "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/runtime-manifest.json": "79d83d49d1cba17a59c8fbe51412065efee0e78ef0fca489a8178a09bea74a5b",
+      "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/runtime-manifest.json": "dade79fc0c50584872eb96380382840cf3433977f6cf8069e6096a3ad2c12c51"
+    }
+  },
+  "acceptance_gates": {
+    "unresolved_P0": 0,
+    "unresolved_P1": 0,
+    "externally_relevant_unapproved_semantic_differences": 0,
+    "new_R14_S05_semantic_differences": [],
+    "result": "PASS",
+    "basis": "Explicit R14 defect/exception inventory, empty open GitHub issue searches, frozen corpus controls, original-artifact conformance CI and full quality gates; no universal correctness claim"
+  },
+  "read_comparisons": {
+    "languages": [
+      "0.1",
+      "0.2"
+    ],
+    "primary": "PYTHON",
+    "shadow": "RUST",
+    "independent_reads_per_scope_admitted_attempt": {
+      "primary": 1,
+      "shadow": 1
+    },
+    "live_write_calls": 0,
+    "equality": [
+      "typed/classified values and completeness",
+      "status",
+      "diagnostics",
+      "CHECK/resource evidence",
+      "principal/scopes/full provider call identity"
+    ],
+    "semantic_view_exclusions": [
+      "runtime schema version",
+      "execution identity, validated independently",
+      "observation-specific provenance"
+    ],
+    "execution_and_provider_identities_validated_independently": true,
+    "frozen_oracle_cases": 2,
+    "exact_result_bytes_and_sha256": true,
+    "vectors": {
+      "repository": "nurigitdev/2607_nex_platform",
+      "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "path": "tests/data/r14-s02-read-oracle.jsonl",
+      "sha256": "1ab02a15facff7b4f70f17c9b9ba6cbddf6e7cd6ca9fd0960fd8d87c90694860"
+    },
+    "provenance": {
+      "repository": "nurigitdev/2607_nex_platform",
+      "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "path": "tests/data/r14-s02-read-oracle-provenance.json",
+      "sha256": "5f00051d9cbdf10f29b9476e7f5ea75200d30776da19fa5184cf5c3086bad737"
+    },
+    "controls": [
+      "No READ scope",
+      "No execute scope",
+      "CHECK failure",
+      "Safe provider error",
+      "Independent real EOS GETs with SQLite/current OA authority",
+      "Deliberate data drift reports MISMATCH without replacing Primary",
+      "Explicit cancellation and cleanup",
+      "Credentials and identity/tenant/contract splicing rejected"
+    ],
+    "expected_injected_data_drift_is_a_detection_control": true,
+    "verification_tests": [
+      "test_actual_worker_child_status_diagnostics_and_authority_match",
+      "test_full_result_bytes_and_hash_match_fixed_28a949e_signed_read_oracle",
+      "test_independent_real_platform_http_reads_and_current_authority"
+    ]
+  },
+  "write_pre_invocation_comparisons": {
+    "mode": "POST_EXECUTION_STRICT_RECORDED_READ",
+    "primary": "PYTHON",
+    "shadow": "RUST",
+    "fixed_oracle_cases": 24,
+    "vectors": {
+      "repository": "nurigitdev/2607_nex_platform",
+      "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "path": "tests/data/r14-s03-write-oracle.json",
+      "sha256": "c7fca06038621ecc9fc19714ac5c2cc70b0cf0e05f62d7f5d7fdea5c62642148"
+    },
+    "provenance": {
+      "repository": "nurigitdev/2607_nex_platform",
+      "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "path": "tests/data/r14-s03-write-oracle-provenance.json",
+      "sha256": "ea1f7d67d142db18806b0361090e318aed1c9e8920e6ae018043957c351e0c3f"
+    },
+    "operations": [
+      "CREATE",
+      "CREATE_DRAFT",
+      "UPDATE"
+    ],
+    "comparison": "Complete canonical candidate request, argument envelopes, IDs, approval/policy/precondition/intent/retention/reservation bindings and READ/CHECK prefix",
+    "live_shadow_write_calls": 0,
+    "shadow_reservations": 0,
+    "shadow_claims": 0,
+    "shadow_evidence_writes": 0,
+    "automatic_write_retries": 0,
+    "primary_result_and_exception_preserved": true,
+    "blocked_candidate_is_not_executable": true,
+    "existing_approved_difference_cases": [
+      {
+        "case": "create-reused",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      },
+      {
+        "case": "create-pending",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      },
+      {
+        "case": "create_draft-reused",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      },
+      {
+        "case": "create_draft-pending",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      },
+      {
+        "case": "update-reused",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      },
+      {
+        "case": "update-pending",
+        "difference": "R8-S04-RESERVATION-DISPOSITION"
+      }
+    ],
+    "approved_difference_scope": "Only exact REUSED/PENDING dispositions under frozen R8-S04 policy; all native guards and independent comparison model must match Primary candidate",
+    "verification_tests": [
+      "test_actual_primary_models_are_compared_without_duplicate_write",
+      "test_actual_platform_evidence_tables_are_not_reserved_or_written_by_shadow",
+      "test_exact_oracle_source_archive_and_request_observations",
+      "test_reused_reservations_preserve_only_the_original_approved_difference"
+    ]
+  },
+  "protected_write": {
+    "mode": "PROTECTED_WRITE_TEST_ONLY",
+    "sole_business_dispatch_owner": "RUST",
+    "ordinary_primary": "PYTHON",
+    "required_flows": [
+      "Voucher Draft CREATE",
+      "Current Project Application CREATE/SUBMIT/REQUEST_APPROVAL plus actual TEAM_LEAD/CEO decisions and Project materialization",
+      "Project UPDATE/deactivate",
+      "Membership ADD",
+      "Membership ADD_MANY",
+      "Membership REMOVE",
+      "Approval suspend/resume",
+      "Duplicate idempotency/payload conflict",
+      "Actual commit response-loss injection",
+      "Verification mismatch/revoked authority",
+      "Trust failure"
+    ],
+    "protected_postgresql_cases": 10,
+    "python_parallel_live_write_calls": 0,
+    "automatic_write_retries": 0,
+    "successful_native_provider_dispatch_count": 1,
+    "pre_dispatch_failure_provider_calls": 0,
+    "unknown_commit": {
+      "business_state_retained": true,
+      "result": "RECONCILIATION_REQUIRED",
+      "commit_state": "UNKNOWN_COMMIT_STATE"
+    },
+    "verification_failure_retains_committed_state": true,
+    "requested_and_outcome_durable_receipts": true,
+    "oracle_cases": {
+      "fixed": 9,
+      "fresh_linux": 9,
+      "source_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a"
+    },
+    "owning_services": "Actual EOS HTTP applications via ASGI; PostgreSQL business transactions and actual OA/WC service implementations",
+    "postgres_coverage": "Local historical original-binary acceptance plus fresh Linux admission CI; Windows ten explicit protected skips are not acceptance",
+    "isolated_test_installation": "AE-owned hash-pinned test-only installer; ordinary migration inventory unchanged",
+    "residue": "Expected business state asserted before per-case owned-schema cleanup; local main prototype environment removed; fresh Linux CI owned container/volume removal verified",
+    "historical_verification": {
+      "repository": "nurigitdev/2607_nex_platform",
+      "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "path": "docs/slices/r14_s04_verification.json",
+      "sha256": "6cf345716a962d3445372bc065e9c8b895e24affd6cca0ba9217f8e2d8d4dbe8"
+    }
+  },
+  "known_exceptions": {
+    "frozen_core_policy": {
+      "compiler": {
+        "path": "rust/qualification/snapshots/compiler.json",
+        "sha256": "65234c68fb0023c075a141d12674241cb29790809394a1da0aac4f9b38a0b446",
+        "existing_boundaries": {
+          "duration_numeric_abort": "R4-S02: codeless typed duration conversion error with original span",
+          "parser_numeric_nesting": "R4-S03: caller nesting budget; codeless numeric/nesting errors",
+          "include_identity": "R4-S04: relative logical paths; exact path/SourceId/content identity",
+          "optional_contract": "R5-S02: model permits Optional; canonical identity rejects it",
+          "bounds_format_abort": "R5-S05: codeless >4300-digit diagnostic formatting error with span",
+          "compiler_output_limits": "R5-S08: explicit inclusive output byte/depth/node limits",
+          "diagnostic_protection": "R5-S09: original code/phase/span; shared Oracle redaction"
+        },
+        "existing_rules": {},
+        "new_approved_differences": [],
+        "approved_collection_rules": {}
+      },
+      "runtime": {
+        "path": "rust/qualification/snapshots/runtime.json",
+        "sha256": "6b56e1646dc2486c7f7223dfb83589064f62367277c5fbb10c8e2fc631c5f7bf",
+        "existing_boundaries": {},
+        "existing_rules": {
+          "R6-S03": "Int division declaration mismatch is a codeless typed evaluation error",
+          "R6-S04": "Actual READ capability/scope and resolved-contract authority precede effects",
+          "R6-S06": "Recursive FOREACH/EMIT type admission precedes body/output publication",
+          "R6-S07": "Input/Context admission; preserve CHECK/measurement evidence on typed summary termination",
+          "R7-S01": "Approval summary is integer-only, including nested values",
+          "R7-S02": "Strict checkpoint state and caller resource limits",
+          "R7-S03": "Retry payload/intent binding before state/storage/publication",
+          "R7-S04": "Verified current principal and claimed identity/version; release on mismatch",
+          "R8-S01": "Independent snapshot metadata limits and protected temporal encoding",
+          "R8-S03": "Current principal/scope and actual contract authority",
+          "R8-S04": "Conflict/reuse/pending reservations cannot create a fresh durable handoff",
+          "R8-S05": "Admitted Skill must match the declared current contract hash",
+          "R9-S02": "Explicit cancellation/cleanup preserves outcomes; zero automatic WRITE retry",
+          "R9-S04": "Original contract before READ; pre-commit observation unknown with committed state retained",
+          "R9-S05": "Verification failure/unknown retains committed evidence and reconciliation terminal state",
+          "R10-S02": "Existing strict weak-key Ed25519 rejection",
+          "R10-S05": "Typed trust expiry overflow at the existing safe path",
+          "R11-S01": "Audit metadata credentials and noninteger/nonfinite numbers rejected before mutation",
+          "R11-S02": "Aware clock and atomic Snapshot preparation",
+          "R11-S03": "Validate actual Tool Contract response before Snapshot/record append",
+          "R11-S04": "Complete WRITE lifecycle identities and business references at save/load/session entry",
+          "R11-S05": "Preserve first READ replay error and block later execution/completion",
+          "R12-S01": "Credential screen over complete Result wire before output",
+          "R12-S02": "Public Job 1.0 unchanged; DEVELOPMENT_MOCK stays READ-only",
+          "R12-S03": "One lifecycle deadline including input/output/child exit; preserve cleanup failure",
+          "R12-S04": "Skill/Result/progress bindings before execution/terminal publication/storage",
+          "R12-S05": "Default-off allowlisted synthetic WRITE host; real native flow, mock provider exactly once"
+        },
+        "new_approved_differences": [
+          "R13-S02-CHECKPOINT-BASE64-ENV"
+        ],
+        "approved_collection_rules": {
+          "R13-S02-WRITE-GOLDEN-POSIX": "Separate collector emits POSIX file labels; unchanged Oracle model/canonical bytes/hashes and original generator/corpus",
+          "R13-S02-SYNTHETIC-ZIP-UNIX": "Separate static Trust/Package collectors explicitly set fixture creator OS 3 and preserve original raw member names; original Oracle/stdlib/generators/corpora unchanged; no output normalization"
+        }
+      },
+      "security": {
+        "path": "rust/qualification/snapshots/security.json",
+        "sha256": "f9f68cabf5ce2ca3b9b1cdd17e2c1327f4ee80cb08484e360612ae8b115d3684",
+        "existing_boundaries": {},
+        "existing_rules": {},
+        "new_approved_differences": [],
+        "approved_collection_rules": {}
+      }
+    },
+    "R14_boundary_approvals": [
+      {
+        "slice": "R14-S02",
+        "decision": "Separate READ-only host/admission; same principal and current READ authority; no WRITE port",
+        "source": {
+          "repository": "nurigitdev/2607_nex_platform",
+          "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+          "path": "docs/slices/r14_s02_read_shadow.md",
+          "sha256": "62fc7b7968cac67b69b5de3cf1bdea4a32fdab08911b3ec288139dd33e3379f8"
+        }
+      },
+      {
+        "slice": "R14-S02",
+        "decision": "Credential-screen provider error codes before event/result publication; concrete NSL imports stay outside AE public API boundary",
+        "source": {
+          "repository": "nurigitdev/2607_nex_platform",
+          "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+          "path": "docs/slices/r14_s02_read_shadow.md",
+          "sha256": "62fc7b7968cac67b69b5de3cf1bdea4a32fdab08911b3ec288139dd33e3379f8"
+        }
+      },
+      {
+        "slice": "R14-S03",
+        "decision": "Post-execution observation with recorded READs; no new reservation/claim/storage/provider call; Primary output unchanged",
+        "source": {
+          "repository": "nurigitdev/2607_nex_platform",
+          "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+          "path": "docs/slices/r14_s03_write_shadow.md",
+          "sha256": "1b9fa8e47e8988a9fbb2c7eab5c9d8db1cfdb69602f5ce24263afc75dad83f71"
+        }
+      },
+      {
+        "slice": "R14-S04",
+        "decision": "Separate test-only host, real isolated PostgreSQL ports, current Project Application workflow, post-evidence evaluation time and single-use policy snapshot revalidation, separate AE test schema installer",
+        "source": {
+          "repository": "nurigitdev/2607_nex_platform",
+          "commit": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+          "path": "docs/slices/r14_s04_protected_write.md",
+          "sha256": "430af14631c17c30098d9b693b2552b8f13aaee09ce07215a184c4f8c954b534"
+        }
+      }
+    ],
+    "newly_approved_by_this_report": [],
+    "unapproved_differences": []
+  },
+  "defects": {
+    "scope": "R14 Slice observations and linked frozen acceptance evidence; repository issue snapshot is additional evidence",
+    "issue_queries": [
+      {
+        "repository": "nurigitdev/2608_nsl",
+        "query": "repo:nurigitdev/2608_nsl is:issue is:open",
+        "maximum_results": 100,
+        "matched_issue_count": 0,
+        "issues": [],
+        "observed_at_utc": "2026-12-10 23:25:09 UTC"
+      },
+      {
+        "repository": "nurigitdev/2607_nex_platform",
+        "query": "repo:nurigitdev/2607_nex_platform is:issue is:open",
+        "maximum_results": 100,
+        "matched_issue_count": 0,
+        "issues": [],
+        "observed_at_utc": "2026-12-10 23:25:09 UTC"
+      }
+    ],
+    "resolved": [
+      {
+        "id": "R14-S02-GB2-UNIT-INPUTS",
+        "status": "RESOLVED",
+        "observation": "Untracked historical reports blocked existing unit fixtures",
+        "resolution_commit": "7e2e8536ccabe8083193515011a89656383856ff",
+        "resolution": "Explicit synthetic unit inputs; operational admission unchanged"
+      },
+      {
+        "id": "R14-S02-WHEEL-REPRODUCTION",
+        "status": "RESOLVED",
+        "observation": "Initial historical wheel build did not match admitted bytes",
+        "resolution_commit": "f8ed24bd73dffd78ee5125ebd1e8d3bf4c92fa91",
+        "resolution": "Preserved exact historical wheel SHA-256 and build recipe"
+      },
+      {
+        "id": "R14-S02-WINDOWS-FIXTURE-PATH",
+        "status": "RESOLVED",
+        "observation": "Unit path was not canonical on Windows",
+        "resolution_commit": "4a179d9df3bf589733fac9d322e12252157b41b3",
+        "resolution": "Unit fixture canonicalization; production rejection rules unchanged"
+      },
+      {
+        "id": "R14-S03-WINDOWS-EOL",
+        "status": "RESOLVED",
+        "observation": "Checkout changed an owned source digest",
+        "resolution_commit": "f229d1e04692ed1b612066195095125c231a0e9d",
+        "resolution": "Explicit LF checkout; producer and admission bytes preserved"
+      },
+      {
+        "id": "R14-S04-ORDINARY-MIGRATION-INVENTORY",
+        "status": "RESOLVED",
+        "observation": "Prototype migration changed existing activation inventory",
+        "resolution_commit": "5b7a6eb87688ed4f99a572e884df89f9370f7de1",
+        "resolution": "Approved separate test-only installer and hash-bound ledger; ordinary head2517 preserved"
+      },
+      {
+        "id": "R14-S04-WINDOWS-UNIT-SOCKET",
+        "status": "RESOLVED",
+        "observation": "Unit server inherited nonblocking socket behavior",
+        "resolution_commit": "882b58ca7ee5dd85b284c798a981750f62a09311",
+        "resolution": "Explicit blocking test sockets and bounded stop; production sources unchanged"
+      },
+      {
+        "id": "R14-S04-EXACT-ORACLE-BLOBS",
+        "status": "RESOLVED",
+        "observation": "Windows CRLF checkout broke raw Oracle byte attestation",
+        "resolution_commit": "746a610db053b123a419aa00559ef81a41f29982",
+        "resolution": "Separate fixed Git-blob materializer; original checkout/corpus unchanged"
+      }
+    ],
+    "unresolved": [],
+    "rejected_producer_artifacts_never_admitted": true
+  },
+  "performance_observations": {
+    "path": "rust-transition/evidence/r14-shadow-performance.json",
+    "sha256": "ea8dec3d66b9e50cbeefb703688baaabbe4f2399cc2dd53051dfd0cfe775d975",
+    "metric": "Whole Primary + original Shadow comparison; fixture setup excluded",
+    "measured_samples": 50,
+    "warmup_samples": 5,
+    "synthetic_provider_only": true,
+    "concurrent_full_checkpoint": true,
+    "production_SLO_or_speedup_claim": false,
+    "protected_operation_latency_measured": false,
+    "summaries": [
+      {
+        "kind": "read",
+        "variant": "0.1",
+        "samples": 10,
+        "minimum_ms": 71.71,
+        "median_ms": 72.83,
+        "p95_nearest_rank_ms": 110.93,
+        "maximum_ms": 110.93
+      },
+      {
+        "kind": "read",
+        "variant": "0.2",
+        "samples": 10,
+        "minimum_ms": 70.94,
+        "median_ms": 72.36,
+        "p95_nearest_rank_ms": 74.49,
+        "maximum_ms": 74.49
+      },
+      {
+        "kind": "write",
+        "variant": "CREATE",
+        "samples": 10,
+        "minimum_ms": 18.14,
+        "median_ms": 18.72,
+        "p95_nearest_rank_ms": 19.85,
+        "maximum_ms": 19.85
+      },
+      {
+        "kind": "write",
+        "variant": "CREATE_DRAFT",
+        "samples": 10,
+        "minimum_ms": 17.48,
+        "median_ms": 18.79,
+        "p95_nearest_rank_ms": 19.72,
+        "maximum_ms": 19.72
+      },
+      {
+        "kind": "write",
+        "variant": "UPDATE",
+        "samples": 10,
+        "minimum_ms": 17.23,
+        "median_ms": 18.54,
+        "p95_nearest_rank_ms": 20.0,
+        "maximum_ms": 20.0
+      }
+    ],
+    "ci_suite_log_observations": {
+      "read_linux": {
+        "job_id": 149596242629,
+        "lines": [
+          "2026-12-10T23:17:56.7069085Z 122 passed, 1 warning in 13.89s"
+        ]
+      },
+      "read_windows": {
+        "job_id": 149596243093,
+        "lines": [
+          "2026-12-10T23:18:46.9300559Z 122 passed, 1 warning in 20.33s\r"
+        ]
+      },
+      "write_linux": {
+        "job_id": 149596257915,
+        "lines": [
+          "2026-12-10T23:18:01.3621635Z 115 passed, 4 warnings in 8.55s"
+        ]
+      },
+      "write_windows": {
+        "job_id": 149596257475,
+        "lines": [
+          "2026-12-10T23:18:39.7773510Z 115 passed, 4 warnings in 14.38s\r"
+        ]
+      },
+      "protected_linux": {
+        "job_id": 149596275662,
+        "lines": [
+          "2026-12-10T23:18:54.7055633Z 217 passed, 4 warnings in 46.73s"
+        ]
+      },
+      "protected_windows": {
+        "job_id": 149596275053,
+        "lines": [
+          "2026-12-10T23:19:21.5255703Z 207 passed, 10 skipped, 4 warnings in 55.34s\r"
+        ]
+      },
+      "python_linux": {
+        "job_id": 149596225868,
+        "lines": [
+          "2026-12-10T23:18:34.3826139Z ======================= 2391 passed in 66.60s (0:01:06) ========================",
+          "2026-12-10T23:18:34.3826810Z Quality gate: statement=99.27% (required 99.00%), branch=98.08% (required 98.00%)"
+        ]
+      },
+      "python_windows": {
+        "job_id": 149596225241,
+        "lines": [
+          "2026-12-10T23:19:03.9006390Z ======================= 2391 passed in 75.11s (0:01:15) =======================\r",
+          "2026-12-10T23:19:03.9007051Z Quality gate: statement=99.29% (required 99.00%), branch=98.14% (required 98.00%)\r"
+        ]
+      }
+    }
+  },
+  "quality": {
+    "nsl_local": {
+      "passed": 2391,
+      "statement": "99.28",
+      "branch": "98.11",
+      "local_invocations": 1,
+      "status": "PASS"
+    },
+    "platform_checkpoint": {
+      "status": "PASS",
+      "passed": 23527,
+      "failed": 0,
+      "skipped": 202,
+      "statement": "98.29",
+      "branch": "96.79",
+      "commands": "6/6",
+      "duration_seconds": 1254.569,
+      "individual_scopes": {
+        "services/nex-ae-api/nex_ae_api/nsl_read_shadow.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            17,
+            17,
+            2,
+            2
+          ]
+        },
+        "services/_shared/nex_nsl_read_host.py": {
+          "statement": "98.21",
+          "branch": "94.87",
+          "counts": [
+            274,
+            279,
+            74,
+            78
+          ]
+        },
+        "services/_shared/nex_nsl_read_transport.py": {
+          "statement": "100.00",
+          "branch": "98.15",
+          "counts": [
+            94,
+            94,
+            53,
+            54
+          ]
+        },
+        "services/nex-ae-api/nex_ae_api/nsl_write_shadow.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            15,
+            15,
+            2,
+            2
+          ]
+        },
+        "services/nex-ae-api/nex_ae_api/nsl_controlled_write_integration.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            106,
+            106,
+            32,
+            32
+          ]
+        },
+        "services/_shared/nex_nsl_write_observation.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            163,
+            163,
+            58,
+            58
+          ]
+        },
+        "services/_shared/nex_nsl_write_shadow.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            81,
+            81,
+            28,
+            28
+          ]
+        },
+        "services/_shared/nex_nsl_protected_write_host.py": {
+          "statement": "100.00",
+          "branch": "96.43",
+          "counts": [
+            135,
+            135,
+            27,
+            28
+          ]
+        },
+        "services/_shared/nex_nsl_protected_write_ports.py": {
+          "statement": "100.00",
+          "branch": "98.84",
+          "counts": [
+            264,
+            264,
+            85,
+            86
+          ]
+        },
+        "services/_shared/nex_nsl_policy_snapshot.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            41,
+            41,
+            12,
+            12
+          ]
+        },
+        "services/nex-ae-api/nex_ae_api/nsl_native_state.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            102,
+            102,
+            36,
+            36
+          ]
+        },
+        "services/nex-ae-api/nex_ae_api/nsl_native_test_schema.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            42,
+            42,
+            16,
+            16
+          ]
+        },
+        "services/nex-eos/nex_eos/outbox_publication.py": {
+          "statement": "100.00",
+          "branch": "100.00",
+          "counts": [
+            202,
+            202,
+            50,
+            50
+          ]
+        }
+      },
+      "contracts": {
+        "schemas": 274,
+        "examples": 320,
+        "negative_examples": 260,
+        "openapi": 10
+      },
+      "golden_journey_audit": {
+        "registered": 10,
+        "enforced": 1,
+        "findings": 0
+      },
+      "dependency_audit": {
+        "product_files": 879,
+        "wrappers": 6,
+        "edges": "7/7",
+        "findings": 0
+      }
+    },
+    "fresh_core_ci": {
+      "status": "PASS_BOTH_OS",
+      "runs": [
+        {
+          "id": 48670863855,
+          "name": "NSL v0.2 Quality and Wheel Gate",
+          "conclusion": "success",
+          "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48670863855"
+        },
+        {
+          "id": 48670858958,
+          "name": "NSL Rust Quality Gate",
+          "conclusion": "success",
+          "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48670858958"
+        }
+      ],
+      "rust_jobs": [
+        {
+          "id": 149596212330,
+          "name": "Qualified Rust coverage (Linux)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+              "conclusion": "success"
+            },
+            {
+              "name": "Load native and matching coverage toolchains",
+              "conclusion": "success"
+            },
+            {
+              "name": "Validate collector and failure controls",
+              "conclusion": "success"
+            },
+            {
+              "name": "Collect fresh owned profiles and enforce 99 percent / 98 percent",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 149600064113,
+          "name": "Rust Quality Gate (ubuntu-latest)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Checkout repository",
+              "conclusion": "success"
+            },
+            {
+              "name": "Load pinned Rust toolchain",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check formatting",
+              "conclusion": "success"
+            },
+            {
+              "name": "Set up Python for the architecture guard",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check crate dependency boundaries",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run Clippy",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run workspace tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the audit Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the snapshot Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the READ replay Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the recorded WRITE replay and no-live-provider gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the bounded package security and fuzz gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check out the immutable Python Oracle",
+              "conclusion": "success"
+            },
+            {
+              "name": "Install the frozen Oracle crypto and fixture dependencies",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Compiler full corpus gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R11 Audit and Replay exit gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the integration wire Oracle and result security gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the one-job runner and mock host boundary gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the process failure classification and deadline gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the Worker and safe progress boundary gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the Python to Rust bridge and R12 exit gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the live cross-language crypto gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Runtime full corpus gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Security Worst-Case and Fault full gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check qualification formatting and Clippy",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run deterministic properties and bounded campaigns",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check out the reviewed advisory snapshot",
+              "conclusion": "success"
+            },
+            {
+              "name": "Review exact dependencies and unsafe compiler controls",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+              "conclusion": "success"
+            },
+            {
+              "name": "Admit exact portable coverage and full release evidence",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Check out the reviewed advisory snapshot",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Check out the immutable Python Oracle",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Set up Python for the architecture guard",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Checkout repository",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 149600064135,
+          "name": "Rust Quality Gate (windows-latest)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Checkout repository",
+              "conclusion": "success"
+            },
+            {
+              "name": "Load pinned Rust toolchain",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check formatting",
+              "conclusion": "success"
+            },
+            {
+              "name": "Set up Python for the architecture guard",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check crate dependency boundaries",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run Clippy",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run workspace tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the audit Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the snapshot Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the READ replay Oracle compatibility gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the recorded WRITE replay and no-live-provider gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the bounded package security and fuzz gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check out the immutable Python Oracle",
+              "conclusion": "success"
+            },
+            {
+              "name": "Install the frozen Oracle crypto and fixture dependencies",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Compiler full corpus gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R11 Audit and Replay exit gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the integration wire Oracle and result security gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the one-job runner and mock host boundary gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the process failure classification and deadline gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the Worker and safe progress boundary gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the Python to Rust bridge and R12 exit gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the live cross-language crypto gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Runtime full corpus gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run the R13 Security Worst-Case and Fault full gate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check qualification formatting and Clippy",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run deterministic properties and bounded campaigns",
+              "conclusion": "success"
+            },
+            {
+              "name": "Check out the reviewed advisory snapshot",
+              "conclusion": "success"
+            },
+            {
+              "name": "Review exact dependencies and unsafe compiler controls",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+              "conclusion": "success"
+            },
+            {
+              "name": "Admit exact portable coverage and full release evidence",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Check out the reviewed advisory snapshot",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Check out the immutable Python Oracle",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Set up Python for the architecture guard",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Checkout repository",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "source_repository": "nurigitdev/2608_nsl",
+      "source_commit": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+      "lookup_event": "workflow_dispatch"
+    },
+    "core_coverage": {
+      "status": "PASS",
+      "statement_percent": "99.00",
+      "branch_percent": "98.03",
+      "counts": [
+        22532,
+        22759,
+        3084,
+        3146
+      ],
+      "llvm_warnings": 0,
+      "report_sha256": "df6e49d44de460250eb1ade381f7404596b06f3999daf3bff83df0de8b233108",
+      "run_id": 48670858958,
+      "artifact": {
+        "id": 16467881066,
+        "name": "r13-s04-qualified-coverage",
+        "digest": "sha256:c44e085a1c9b69b9e77a7353738adb9fc7b8115f19f33af7ae629adcc6fe6171",
+        "size_in_bytes": 90964,
+        "workflow_run": {
+          "id": 48670858958,
+          "repository_id": 1338067235,
+          "head_repository_id": 1338067235,
+          "head_branch": "transition/nsl-rust-v0.2.1",
+          "head_sha": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae"
+        }
+      }
+    },
+    "platform_host_coverages": {
+      "read": {
+        "statement_percent": "95.33",
+        "branch_percent": "95.83",
+        "counts": [
+          510,
+          535,
+          115,
+          120
+        ],
+        "llvm_warnings": 0,
+        "source_files": 4,
+        "source_bytes_match_current": true,
+        "report_sha256": "8e95c3d16813862993898667998d40a5f2139382985958b616e7147fa5f39276",
+        "measurement": "Original qualified producer coverage; exact source hashes revalidated in R14-S05; scopes not combined",
+        "collector": "Frozen R13 per-executable build identity and max-then-sum definition locations"
+      },
+      "write": {
+        "statement_percent": "95.60",
+        "branch_percent": "95.16",
+        "counts": [
+          1130,
+          1182,
+          118,
+          124
+        ],
+        "llvm_warnings": 0,
+        "source_files": 5,
+        "source_bytes_match_current": true,
+        "report_sha256": "edcea2c1dba120dc30f761c4f27fdd7f98029d703fc8531b22f8114ad7e28fa8",
+        "measurement": "Original qualified producer coverage; exact source hashes revalidated in R14-S05; scopes not combined",
+        "collector": "Frozen R13 per-executable build identity and max-then-sum definition locations"
+      },
+      "protected": {
+        "statement_percent": "95.12",
+        "branch_percent": "94.07",
+        "counts": [
+          1422,
+          1495,
+          111,
+          118
+        ],
+        "llvm_warnings": 0,
+        "source_files": 6,
+        "source_bytes_match_current": true,
+        "report_sha256": "a7b367f68c0b4c20e2df30125cda726ff17534431cf2ec3ac5bf8c4ff8eec5a8",
+        "measurement": "Original qualified producer coverage; exact source hashes revalidated in R14-S05; scopes not combined",
+        "collector": "Frozen R13 per-executable build identity and max-then-sum definition locations"
+      }
+    },
+    "statement_definition": "LLVM executable-line proxy; independently owned per-executable profiles; separate scopes, no summed denominators",
+    "windows_instrumented_coverage_claim": false
+  },
+  "fresh_original_artifact_ci": {
+    "read": {
+      "id": 48670869005,
+      "head": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "workflow": ".github/workflows/nsl-read-admission.yml",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149596242629,
+          "name": "Admitted READ binary (ubuntu-latest)",
+          "started": "2026-12-10T23:17:15Z",
+          "completed": "2026-12-10T23:18:01Z"
+        },
+        {
+          "id": 149596243093,
+          "name": "Admitted READ binary (windows-latest)",
+          "started": "2026-12-10T23:17:16Z",
+          "completed": "2026-12-10T23:18:51Z"
+        }
+      ],
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48670869005",
+      "artifacts": [
+        {
+          "id": 16466398047,
+          "name": "admitted-read-evidence-x86_64-unknown-linux-gnu",
+          "digest": "sha256:7fe21be096fecb9d354c2ca78eb7fcf92bdc53dc34449b175def69b9ab966fc8",
+          "size_in_bytes": 3963
+        },
+        {
+          "id": 16466383820,
+          "name": "admitted-read-evidence-x86_64-pc-windows-msvc",
+          "digest": "sha256:078b6a4ce7d8f945c91111b8fb91e50e5504fdf874b952a2a36919bf7a0027f0",
+          "size_in_bytes": 3972
+        }
+      ],
+      "linux": {
+        "status": "PASS",
+        "passed": 122,
+        "protected_postgresql_skipped": 0,
+        "job_id": 149596242629
+      },
+      "windows": {
+        "status": "PASS",
+        "passed": 122,
+        "protected_postgresql_skipped": 0,
+        "job_id": 149596243093
+      }
+    },
+    "write": {
+      "id": 48670874187,
+      "head": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "workflow": ".github/workflows/nsl-write-admission.yml",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149596257475,
+          "name": "Admitted observational WRITE binary (windows-latest)",
+          "started": "2026-12-10T23:17:17Z",
+          "completed": "2026-12-10T23:18:45Z"
+        },
+        {
+          "id": 149596257915,
+          "name": "Admitted observational WRITE binary (ubuntu-latest)",
+          "started": "2026-12-10T23:17:17Z",
+          "completed": "2026-12-10T23:18:05Z"
+        }
+      ],
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48670874187",
+      "artifacts": [
+        {
+          "id": 16466563623,
+          "name": "admitted-write-shadow-evidence-x86_64-pc-windows-msvc",
+          "digest": "sha256:2a37d32f224c30be423af1de34e7059a35744d3e4bdd92651852ae74d8cc7935",
+          "size_in_bytes": 3943
+        },
+        {
+          "id": 16466498620,
+          "name": "admitted-write-shadow-evidence-x86_64-unknown-linux-gnu",
+          "digest": "sha256:1135b8709fe7d5cb91280f7cc20b8742b9e22be11d1d58077170379954e1529e",
+          "size_in_bytes": 3934
+        }
+      ],
+      "linux": {
+        "status": "PASS",
+        "passed": 115,
+        "protected_postgresql_skipped": 0,
+        "job_id": 149596257915
+      },
+      "windows": {
+        "status": "PASS",
+        "passed": 115,
+        "protected_postgresql_skipped": 0,
+        "job_id": 149596257475
+      }
+    },
+    "protected": {
+      "id": 48670878826,
+      "head": "70fc0f93111ea115d3496b1b0e6faf138dc2fd83",
+      "workflow": ".github/workflows/nsl-protected-write-admission.yml",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149596275053,
+          "name": "Admitted test-only WRITE binary (windows-latest)",
+          "started": "2026-12-10T23:17:19Z",
+          "completed": "2026-12-10T23:19:27Z"
+        },
+        {
+          "id": 149596275662,
+          "name": "Admitted test-only WRITE binary (ubuntu-latest)",
+          "started": "2026-12-10T23:17:19Z",
+          "completed": "2026-12-10T23:19:01Z"
+        }
+      ],
+      "linux_owned_resources_removed": true,
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48670878826",
+      "artifacts": [
+        {
+          "id": 16467423634,
+          "name": "admitted-protected-write-evidence-x86_64-pc-windows-msvc",
+          "digest": "sha256:9d98c8440765b14c4ccef8910f483bd997b76cacb249fae917bb14d49f51938b",
+          "size_in_bytes": 653724
+        },
+        {
+          "id": 16467074053,
+          "name": "admitted-protected-write-evidence-x86_64-unknown-linux-gnu",
+          "digest": "sha256:a141ab39b58461ee731acee87574b4e0bdb83770a923105f7015cc0f57bf71b3",
+          "size_in_bytes": 673244
+        }
+      ],
+      "linux": {
+        "status": "PASS",
+        "passed": 217,
+        "protected_postgresql_skipped": 0,
+        "job_id": 149596275662
+      },
+      "windows": {
+        "status": "PASS",
+        "passed": 207,
+        "protected_postgresql_skipped": 10,
+        "job_id": 149596275053
+      }
+    }
+  },
+  "original_artifact_admissions": [
+    {
+      "scope": "read",
+      "entry": "deployment/locks/nsl-rust-read-shadow-v1-4a179d9df3bf589733fac9d322e12252157b41b3.json",
+      "sha256": "98538421868efe7269dd7248eb1bc472c906cb2c960005e807ce0b4ff644c719",
+      "source": "4a179d9df3bf589733fac9d322e12252157b41b3",
+      "owned_inputs": 25,
+      "targets": {
+        "x86_64-pc-windows-msvc": {
+          "artifact": {
+            "digest": "sha256:ab2a0049b14983fb4bbe100795c0769ff18ebf579b2f6c2e9a99a84b9b98e274",
+            "id": 16364513280,
+            "size_in_bytes": 3056114
+          },
+          "binary_sha256": "ccf8c682dd464856724b1b772a18e151d93cc30c10a1214388f3bf500455856e",
+          "binary_size_bytes": 2411008,
+          "bundle_tar_sha256": "ef0c8710a468e3a023f6fa68bbc46b172783284540aa5b7e7451548afede86e5",
+          "manifest_sha256": "a33d557ab6be362c33914ef564aaf557b768c8bf5d5b108d3bd91dfefdde35a3"
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact": {
+            "digest": "sha256:84e12c09e16a26f02d011ade0b4a5d8ea0fbb81ca1676e0e0024a1b132901c3d",
+            "id": 16365146571,
+            "size_in_bytes": 3644022
+          },
+          "binary_sha256": "0b3e3dab7c372c2474b12206aa5fceedf86d40f1c84153ed5e34db2e4ac2baa1",
+          "binary_size_bytes": 3226224,
+          "bundle_tar_sha256": "db2dbef74177f7cc01f949b6401b971746b850dcc223cad13bd08565e47099e0",
+          "manifest_sha256": "8c1fcaf1805661b18e225e6f46a39196aba8bbb0ada531a4fb7c3288ffc3bc26"
+        }
+      }
+    },
+    {
+      "scope": "write",
+      "entry": "deployment/locks/nsl-rust-write-shadow-v1-1f206d1ef30b380be5846363b6a8335af45f29f8.json",
+      "sha256": "868180f94a3df20385c7205115b6af5f80cfd383d16d7e43a0902e11d744e81f",
+      "source": "1f206d1ef30b380be5846363b6a8335af45f29f8",
+      "owned_inputs": 28,
+      "targets": {
+        "x86_64-pc-windows-msvc": {
+          "artifact": {
+            "digest": "sha256:a2b7d27aa4f3e69b5c14577a3d708a73694842f7a5c2da7c9c0d25891ce98fc2",
+            "id": 16370953184,
+            "size_in_bytes": 3755111
+          },
+          "binary_sha256": "db635dd1c8979aeb2c717eaa72ed6e5c3bd3785997dd5f9e04db352f00e90180",
+          "binary_size_bytes": 3056640,
+          "bundle_tar_sha256": "e3f9cdd546ce1a3d2ef0c915f32b1d514962932d1a4358595aedf45a91c93c0e",
+          "manifest_sha256": "293a942ec685e8a13c73dd6a5f3664a165bc3a7eda4fc83e71e9ce0025a6b7d5"
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact": {
+            "digest": "sha256:9cee2f69f574f7bdbe5710d0d1282e41451bd63ddde0867f421c313054b40d62",
+            "id": 16371641528,
+            "size_in_bytes": 4441049
+          },
+          "binary_sha256": "afc68dccf5ae1cbe4529522395ec9c684275eb0ddb37ded4bed31d452e5e7830",
+          "binary_size_bytes": 4160056,
+          "bundle_tar_sha256": "e0e3553b78c876a5165ffc147d2408a4d498eb6d91f2f477198e45b3141a0070",
+          "manifest_sha256": "818ee77588beaa41558aec67c8d8ae11d8ffae728f81deac3abb8abf3285025b"
+        }
+      }
+    },
+    {
+      "scope": "protected",
+      "entry": "deployment/locks/nsl-rust-protected-write-v1-746a610db053b123a419aa00559ef81a41f29982.json",
+      "sha256": "e08646ad397593f1ba29872e091b6f53432a51c768b239d34a540b3855833a0f",
+      "source": "746a610db053b123a419aa00559ef81a41f29982",
+      "owned_inputs": 267,
+      "targets": {
+        "x86_64-pc-windows-msvc": {
+          "artifact": {
+            "digest": "sha256:890af6ebcfdaf197bb0fd7dd37e4785625e23eae723caa5e5ee93f776705d8db",
+            "id": 16401409781,
+            "size_in_bytes": 4265982
+          },
+          "binary_sha256": "62e6b245c277274cde39e9c391208cd7dcae3de07de411e7fbeaab972c6d0a8a",
+          "binary_size_bytes": 3516416,
+          "bundle_tar_sha256": "326dfc593692da720a0357141b5644ac39c912af0b8efd1887631de26a695631",
+          "manifest_sha256": "21f20a754a128468d583f5df8bbd1ea5d24f360385e66fee1d2286dee03c8407"
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact": {
+            "digest": "sha256:67889ba48122998db889fa6a9140ccf06edb73e98356993f9689f5bd4c03e59a",
+            "id": 16401594973,
+            "size_in_bytes": 4962447
+          },
+          "binary_sha256": "046bf3d71305a08559be46a4fb6797f256006492a74bc5fafdfe0b80ef6edcf1",
+          "binary_size_bytes": 4681536,
+          "bundle_tar_sha256": "f6a4074224b484edb834bb7b0377d37c0aca78b6de5ccbdc4ddaa1e5cf13ef97",
+          "manifest_sha256": "1cdce58477d615f003bd8d08c49cb74ef6a7d46a06f1a45e4296160cba157c8f"
+        }
+      }
+    }
+  ],
+  "scope_limits": [
+    "No production cutover, rollout or Python retirement",
+    "No production multi-process Golden Journey claim",
+    "Protected PostgreSQL acceptance only on Linux; Windows portable/original-binary checks",
+    "Synthetic performance observations are not an operational benchmark",
+    "Approved frozen differences remain explicit; deliberately injected failures/mismatches are detection controls"
+  ],
+  "traceability": [
+    {
+      "requirements": [
+        "NSL-RUST-CUT-001",
+        "NSL-RUST-CUT-008",
+        "NSL-RUST-DIFF-010"
+      ],
+      "slice": "R14-S05",
+      "status": "R14_SHADOW_ACCEPTANCE_VERIFIED",
+      "evidence": [
+        "READ equality",
+        "WRITE before-dispatch comparisons",
+        "Protected WRITE flows",
+        "Acceptance gates"
+      ]
+    },
+    {
+      "requirements": [
+        "NSL-RUST-ART-001..007",
+        "NSL-RUST-WRITE-001..012",
+        "NSL-RUST-IDEM-001..008",
+        "NSL-RUST-COMMIT-001..004"
+      ],
+      "slice": "R14-S05",
+      "status": "R14_EVIDENCE_REVALIDATED",
+      "evidence": [
+        "Original artifact admissions",
+        "Frozen R14-S02/S03/S04 source and conformance inputs",
+        "Fresh both-OS CI"
+      ]
+    }
+  ],
+  "R14_exit_gate": {
+    "status": "PASS",
+    "rust_primary_entry_criteria_met": true,
+    "next_slice": "R15-S01",
+    "next_slice_started": false,
+    "default_primary_changed": false,
+    "execution_authorization": "This evidence closes R14 only; actual R15-S01 selection remains a separate user-requested Slice"
+  }
+}
