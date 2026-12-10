@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+# Explicit test-only inputs; operational report paths remain unchanged.
+from gb2_unit_inputs import isolated_gb2_inputs, gb2_unit_document_paths
+
 import json
 
 import run_gb2_s20qpm_fresh_calibration_admission as smoke

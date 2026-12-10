@@ -429,11 +429,27 @@ def test_s12_skip_summary_and_standalone_cli(tmp_path: Path) -> None:
 
 
 def test_s12_default_paths_fail_closed_and_helpers_cover_empty_values(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch,
 ) -> None:
+    # Exercise the default report-path branch with explicit synthetic inputs.
+    # Missing runbook/registration under root must fail closure evaluation,
+    # independently of an author's untracked local release evidence.
+    specs = {}
+    for name, payload in _reports().items():
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        specs[name] = (path, closure.REPORT_SPECS[name][1])
+    monkeypatch.setattr(closure, "REPORT_SPECS", specs)
+    junit = tmp_path / "junit.xml"
+    coverage = tmp_path / "coverage.json"
+    junit.write_text('<testsuites tests="100" failures="0" errors="0" skipped="2"/>', encoding="utf-8")
+    coverage.write_text(json.dumps({"totals":{"covered_lines":98,"num_statements":100,"covered_branches":97,"num_branches":100}}), encoding="utf-8")
     result = closure.run_p8_demo_s12_release_operations_closure(
         {closure.ACTIVATION_ENV: "1"},
         execute=True,
+        junit_path=junit,
+        coverage_path=coverage,
+        output_path=tmp_path / "closure.json",
         root=tmp_path,
     )
 

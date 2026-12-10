@@ -1,0 +1,16 @@
+{
+  "kind": "ORIGINAL_ADMITTED_REFERENCE_BYTES_NOT_SYNTHETIC",
+  "repository": "nurigitdev/2608_nsl",
+  "commit": "d53658ec2ab0b42e995fe0ebe80badd53218feec",
+  "tree": "e16863f483bd6b9e2e1503de9baaf0f58cb15521",
+  "files_sha256": {
+    "examples/golden_a_voucher_draft/README.md": "1f0c1b99a2e74776eeb6a4517ed49c0bc1914d334e66ab3e4562573b7803bb3d",
+    "examples/golden_a_voucher_draft/context.json": "a3e532bf34fc38a153d3e540166437ff0ed59059e02c8d08e7d180c811a14962",
+    "examples/golden_a_voucher_draft/controlled.profile.json": "da554570c916ec500f9b78ea05a1955de30e9109d2112a5269d3bf03c09eee20",
+    "examples/golden_a_voucher_draft/golden_a_voucher_draft.ns": "e61fd564d5bd433568ba9f2a968c5d687343ca22758fa7614c9baf1cebaf86c4",
+    "examples/golden_a_voucher_draft/input.json": "8550bdeb1844137cb12c031d3a8660c73eea6a94e814de21d6c7873cbc53aaed",
+    "examples/golden_a_voucher_draft/principal_write.json": "e246107b085d692e728c2c01ae66432b4a55d8c05527db88a5987c02708eaac5",
+    "examples/golden_a_voucher_draft/tools.json": "627ee3411ceea8a5252add6d2164d356ab51bf5af11c8d8172c36089204b1058",
+    "examples/golden_a_voucher_draft/fixtures/success.json": "3d49767b1453447c803595c57d3e95666cabc30ba2fb9f8205b84e34b56bda21"
+  }
+}

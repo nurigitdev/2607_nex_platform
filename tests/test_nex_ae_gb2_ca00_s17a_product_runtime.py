@@ -45,7 +45,7 @@ WHEEL = (
     / "reports/deployment/p8-nsl-v0.2.1-wheel"
     / "nex_skill_language-0.2.1-py3-none-any.whl"
 )
-SKILL = Path("/home/tprover/2608_nsl/examples/golden_a_voucher_draft")
+SKILL = ROOT / "tests/data/admitted_nsl_v021/examples/golden_a_voucher_draft"
 
 
 def _parameters(amount: str = "125000.00") -> list[dict[str, str]]:

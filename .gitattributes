@@ -8,3 +8,9 @@ scripts/deployment/admit_nsl_rust_bundle.py text eol=lf
 tests/test_r14_s01_rust_runtime_admission.py text eol=lf
 docs/slices/r14_s01_rust_runtime_admission.md text eol=lf
 .github/workflows/nsl-rust-admission.yml text eol=lf
+
+# Byte-exact admitted test artifacts and existing dataset digest.
+tests/data/admitted_nsl_v021/** -text
+scripts/smoke/data/s136_retrieval_package_calibration_v4.json text eol=lf
+tests/gb2_unit_inputs.py text eol=lf
+tests/test_gb2_unit_input_isolation.py text eol=lf

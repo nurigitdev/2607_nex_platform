@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+from gb2_unit_inputs import synthetic_maintenance_pair
 from nex_cx.retrieval_answer_support_policy_controlled_steady_state_baseline_maintenance import (
     DECISION,
     MAINTENANCE_STATUS,
@@ -53,7 +54,7 @@ def test_maintenance_admits_exact_frozen_baseline_without_external_calls() -> No
 
 
 def test_committed_policy_is_integrity_bound_and_hash_may_be_calculated() -> None:
-    policy = _policy()
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
     normalized = validate_controlled_steady_state_baseline_maintenance_policy(policy)
     assert normalized["policy_hash"] == policy["policy_hash"]
 
@@ -238,11 +239,11 @@ def _build(
 
 
 def _policy() -> dict:
-    return json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    return synthetic_maintenance_pair()[1]
 
 
 def _closure() -> dict:
-    return json.loads(CLOSURE_PATH.read_text(encoding="utf-8"))
+    return synthetic_maintenance_pair()[0]
 
 
 def _policy_for_rehashed_report(report: dict) -> dict:
@@ -260,3 +261,11 @@ def _policy_for_rehashed_report(report: dict) -> dict:
     policy.pop("policy_hash")
     policy["policy_hash"] = semantic_sha256_hash_ref(policy)
     return policy
+
+
+def test_unit_closure_cannot_substitute_for_the_committed_live_policy() -> None:
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    with pytest.raises(ControlledSteadyStateBaselineMaintenanceError) as raised:
+        build_controlled_steady_state_baseline_maintenance(policy=policy,closure_report=_closure(),
+            last_reviewed_at="2026-11-06T00:00:00Z",evaluated_at="2026-11-06T00:00:01Z")
+    assert raised.value.error_code == "CONTROLLED_STEADY_STATE_BASELINE_MAINTENANCE_INTEGRITY"

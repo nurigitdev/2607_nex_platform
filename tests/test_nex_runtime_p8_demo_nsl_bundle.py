@@ -13,7 +13,7 @@ from nex_runtime.demo_nsl_bundle import (
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "deployment/locks/p8-demo-nsl-runtime-bundle.v1.json"
-NSL_SOURCE = Path("/home/tprover/2608_nsl")
+NSL_SOURCE = ROOT / "tests/data/admitted_nsl_v021"
 WHEEL = (
     ROOT
     / "reports/deployment/p8-nsl-v0.2.1-wheel"
