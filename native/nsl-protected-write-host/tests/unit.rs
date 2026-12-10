@@ -17,30 +17,23 @@ fn observed_mode(v: &ValueData, strict: bool) -> HResult<ValueData> {
     let ValueData::Array(rows) = f["rpc"].clone() else {
         panic!("unit rows")
     };
+    let expected_rows = rows.len();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
     let addr = listener.local_addr().unwrap().to_string();
     let hash = digest(&raw);
     let server_hash = hash.clone();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let done = stop.clone();
     let worker = thread::spawn(move || {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut index = 0;
         loop {
-            let (mut s, _) = loop {
-                match listener.accept() {
-                    Ok(s) => break s,
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        if done.load(std::sync::atomic::Ordering::SeqCst) {
-                            return;
-                        }
-                        assert!(std::time::Instant::now() < deadline, "missing RPC");
-                        thread::sleep(std::time::Duration::from_millis(1));
-                    }
-                    Err(e) => panic!("{e}"),
-                }
-            };
+            let (mut s, _) = listener.accept().unwrap();
+            if done.load(std::sync::atomic::Ordering::SeqCst) {
+                return index;
+            }
+            // Set the accepted socket mode explicitly on every platform.
+            s.set_nonblocking(false).unwrap();
+            s.set_nodelay(true).unwrap();
             s.set_read_timeout(Some(std::time::Duration::from_secs(2)))
                 .unwrap();
             let mut len = [0; 4];
@@ -76,14 +69,21 @@ fn observed_mode(v: &ValueData, strict: bool) -> HResult<ValueData> {
                 ),
             ]))
             .unwrap();
-            s.write_all(&(response.len() as u32).to_be_bytes()).unwrap();
-            s.write_all(&response).unwrap();
+            let mut packet = (response.len() as u32).to_be_bytes().to_vec();
+            packet.extend(response);
+            s.write_all(&packet).unwrap();
         }
     });
     let broker = broker::Broker::new(&addr, "a".repeat(64), hash).unwrap();
     let result = evaluate(&raw, &broker);
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    worker.join().unwrap();
+    // Wake a blocking accept even when a malformed frame made no RPC. This
+    // avoids platform-dependent polling sleeps without leaving a unit worker.
+    let _ = std::net::TcpStream::connect(&addr);
+    let consumed = worker.join().unwrap();
+    if strict {
+        assert_eq!(consumed, expected_rows);
+    }
     result
 }
 #[test]
