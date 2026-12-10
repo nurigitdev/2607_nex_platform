@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
@@ -1790,3 +1791,32 @@ def test_q1_signed_service_token_and_credential_activation_are_exactly_replayabl
         q1._issue_service_token(
             runtime_dir=ROOT, materials={"nex-ae-api": material}, audience="nex-oa"
         )
+
+
+def test_q7_numbers_screenshot_evidence_and_rewrites_nested_references(tmp_path):
+    first = tmp_path / "01-platform-created.png"
+    second = tmp_path / "mybee-result.png"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    os.utime(first, ns=(1_000_000_000, 1_000_000_000))
+    os.utime(second, ns=(2_000_000_000, 2_000_000_000))
+
+    references = q7._number_screenshot_evidence(tmp_path)
+
+    assert sorted(path.name for path in tmp_path.glob("*.png")) == [
+        "001_platform-created.png",
+        "002_mybee-result.png",
+    ]
+    rewritten = q7._rewrite_screenshot_references(
+        {
+            "absolute": str(first),
+            "relative": "reports/screens/01-platform-created.png",
+            "nested": ["mybee-result.png"],
+        },
+        references,
+    )
+    assert rewritten == {
+        "absolute": str(tmp_path / "001_platform-created.png"),
+        "relative": "reports/screens/001_platform-created.png",
+        "nested": ["002_mybee-result.png"],
+    }

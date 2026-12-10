@@ -218,7 +218,9 @@ def run_project_pnl(
         report_path=DEFAULT_REPORT,
         browser_report_path=DEFAULT_BROWSER_REPORT,
     )
-    return {
+    screenshot_references = _number_screenshot_evidence(SCREENSHOT_DIR)
+    result = _rewrite_screenshot_references(result, screenshot_references)
+    final_result = {
         **source,
         **result,
         "schema_version": SCHEMA_VERSION,
@@ -226,6 +228,66 @@ def run_project_pnl(
         "stateful_parent": "W80-CA00Q.6",
         "executed": True,
     }
+    installed._write_report(DEFAULT_REPORT, final_result)
+    if DEFAULT_BROWSER_REPORT.is_file():
+        browser_report = json.loads(DEFAULT_BROWSER_REPORT.read_text(encoding="utf-8"))
+        installed._write_report(
+            DEFAULT_BROWSER_REPORT,
+            _rewrite_screenshot_references(browser_report, screenshot_references),
+        )
+    return final_result
+
+
+def _number_screenshot_evidence(directory: Path) -> dict[str, str]:
+    screenshots = sorted(
+        directory.glob("*.png"),
+        key=lambda path: (path.stat().st_mtime_ns, path.name),
+    )
+    staged: list[tuple[Path, Path, str]] = []
+    for index, source in enumerate(screenshots, start=1):
+        temporary = directory / f".ca00q-screen-{index:03d}.tmp"
+        original_name = source.name
+        source.rename(temporary)
+        staged.append(
+            (
+                temporary,
+                directory / _numbered_screenshot_name(index, original_name),
+                original_name,
+            )
+        )
+
+    references: dict[str, str] = {}
+    for temporary, target, original_name in staged:
+        temporary.rename(target)
+        references[original_name] = target.name
+        references[str(directory / original_name)] = str(target)
+    return references
+
+
+def _numbered_screenshot_name(index: int, original_name: str) -> str:
+    head, separator, remainder = original_name.partition("-")
+    normalized_head = head.rstrip("abcdefghijklmnopqrstuvwxyz")
+    logical_name = remainder if separator and normalized_head.isdigit() else original_name
+    return f"{index:03d}_{logical_name}"
+
+
+def _rewrite_screenshot_references(value: Any, references: Mapping[str, str]) -> Any:
+    if isinstance(value, Mapping):
+        return {
+            str(key): _rewrite_screenshot_references(item, references)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_rewrite_screenshot_references(item, references) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_rewrite_screenshot_references(item, references) for item in value)
+    if isinstance(value, str):
+        if value in references:
+            return references[value]
+        for original_name, numbered_name in references.items():
+            if "/" not in original_name and value.endswith("/" + original_name):
+                return value[: -len(original_name)] + numbered_name
+    return value
 
 
 def _browser_environment(
