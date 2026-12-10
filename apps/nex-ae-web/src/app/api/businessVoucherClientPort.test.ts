@@ -110,7 +110,7 @@ describe("business voucher client port", () => {
   });
 
   it("omits correction evidence additions from an ordinary draft revision", async () => {
-    const fetchImpl = vi.fn(async () => response(DRAFT));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response(DRAFT));
     const client = createBusinessVoucherClient({
       mode: "fetch",
       baseUrl: "/ae-api",
@@ -122,7 +122,9 @@ describe("business voucher client port", () => {
       lines: DRAFT.lines,
     });
 
-    const command = JSON.parse(String(fetchImpl.mock.calls[0][1].body));
+    const requestInit = fetchImpl.mock.calls[0]?.[1];
+    expect(requestInit).toBeDefined();
+    const command = JSON.parse(String(requestInit?.body));
     expect(command).not.toHaveProperty("evidence_additions");
   });
 });
