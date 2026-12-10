@@ -1117,6 +1117,7 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v3.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v2.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v1.json": "{}\n",
+            "domains/mybee/skills/m1_checkpoint/tool_catalog.v3.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v2.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v1.json": "{}\n",
         "domains/mybee/skills/d04_accounting/allocation_execution.v1.ns": "skill\n",
@@ -1178,6 +1179,10 @@ def test_s20_image_builder_stages_product_runtime_bundle(
     assert (
         context
         / "repository/domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12.v1.nsp"
+    ).is_file()
+    assert (
+        context
+        / "repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v3.json"
     ).is_file()
 
 
