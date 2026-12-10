@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -265,9 +266,8 @@ def _number_screenshot_evidence(directory: Path) -> dict[str, str]:
 
 
 def _numbered_screenshot_name(index: int, original_name: str) -> str:
-    head, separator, remainder = original_name.partition("-")
-    normalized_head = head.rstrip("abcdefghijklmnopqrstuvwxyz")
-    logical_name = remainder if separator and normalized_head.isdigit() else original_name
+    logical_name = re.sub(r"^(?:\d{3}_)+", "", original_name)
+    logical_name = re.sub(r"^\d+[a-zA-Z]*-", "", logical_name, count=1)
     return f"{index:03d}_{logical_name}"
 
 

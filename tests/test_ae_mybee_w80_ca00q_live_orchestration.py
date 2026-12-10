@@ -1820,3 +1820,16 @@ def test_q7_numbers_screenshot_evidence_and_rewrites_nested_references(tmp_path)
         "relative": "reports/screens/001_platform-created.png",
         "nested": ["002_mybee-result.png"],
     }
+
+    q7._number_screenshot_evidence(tmp_path)
+
+    assert sorted(path.name for path in tmp_path.glob("*.png")) == [
+        "001_platform-created.png",
+        "002_mybee-result.png",
+    ]
+    assert q7._numbered_screenshot_name(
+        1, "001_001_001_platform-created.png"
+    ) == "001_platform-created.png"
+    assert q7._numbered_screenshot_name(
+        2, "13a-terminal-result.png"
+    ) == "002_terminal-result.png"
