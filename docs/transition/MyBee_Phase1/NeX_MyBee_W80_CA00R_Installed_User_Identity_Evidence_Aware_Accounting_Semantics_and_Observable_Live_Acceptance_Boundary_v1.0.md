@@ -169,6 +169,14 @@ Add headed and bounded slow-motion options to the shared MyBee Playwright
 launcher while preserving headless defaults, assertions, numbered screenshots,
 and report metadata.
 
+**As-Built:** CLOSED on 2026-12-10. The shared installed MyBee launcher now
+admits headed observation only through `NEX_MYBEE_PLAYWRIGHT_HEADED=1` and
+admits `NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS` only in headed mode with a strict
+`0..2000 ms` bound. Invalid profiles fail before browser launch. Headless
+remains the default for every Gate, and protected evidence records only the
+non-sensitive browser mode and slow-motion value without changing product
+timeouts, assertions, screenshots, reports, or cleanup behavior.
+
 ### W80-CA00R.6: Protected Dinner and Taxi Acceptance
 
 Run actual OA, AE, WC, EOS PostgreSQL and installed Web acceptance. Reconcile

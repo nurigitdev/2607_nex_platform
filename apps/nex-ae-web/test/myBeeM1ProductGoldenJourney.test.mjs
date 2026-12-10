@@ -15,11 +15,87 @@ import {
   MYBEE_M1_SCREEN_EVIDENCE_SCHEMA_VERSION,
   parseProductPrompts,
   pendingApprovalGates,
+  launchBrowser,
+  playwrightObservationProfile,
   prepareApprovalInbox,
   runMyBeeM1ProductGoldenJourney,
   runMyBeeM1ProductPostRestartRecovery,
   screenCapture
 } from "../scripts/runMyBeeW70CpM1ProductGoldenJourney.mjs";
+
+test("Playwright observation profile remains headless by default", () => {
+  assert.deepEqual(playwrightObservationProfile({}), {
+    mode: "HEADLESS",
+    headed: false,
+    slow_mo_ms: 0
+  });
+});
+
+test("Playwright observation profile admits only bounded headed slow motion", () => {
+  assert.deepEqual(
+    playwrightObservationProfile({
+      NEX_MYBEE_PLAYWRIGHT_HEADED: "1",
+      NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "250"
+    }),
+    { mode: "HEADED", headed: true, slow_mo_ms: 250 }
+  );
+  assert.throws(
+    () => playwrightObservationProfile({ NEX_MYBEE_PLAYWRIGHT_HEADED: "true" }),
+    /PlaywrightHeadedProfileInvalid/
+  );
+  assert.throws(
+    () => playwrightObservationProfile({ NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "1" }),
+    /PlaywrightSlowMoRequiresHeaded/
+  );
+  assert.throws(
+    () => playwrightObservationProfile({
+      NEX_MYBEE_PLAYWRIGHT_HEADED: "1",
+      NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "2001"
+    }),
+    /PlaywrightSlowMoInvalid/
+  );
+  assert.throws(
+    () => playwrightObservationProfile({
+      NEX_MYBEE_PLAYWRIGHT_HEADED: "1",
+      NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "-1"
+    }),
+    /PlaywrightSlowMoInvalid/
+  );
+  assert.throws(
+    () => playwrightObservationProfile({
+      NEX_MYBEE_PLAYWRIGHT_HEADED: "1",
+      NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "999999999999999999999999"
+    }),
+    /PlaywrightSlowMoInvalid/
+  );
+});
+
+test("shared MyBee launcher applies the admitted observation profile", async () => {
+  const launchOptions = [];
+  const browser = { close: async () => {} };
+  const playwright = {
+    chromium: {
+      launch: async options => {
+        launchOptions.push(options);
+        return browser;
+      }
+    }
+  };
+
+  assert.equal(
+    await launchBrowser(playwright, {
+      NEX_MYBEE_PLAYWRIGHT_HEADED: "1",
+      NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS: "125"
+    }),
+    browser
+  );
+  assert.equal(launchOptions[0].headless, false);
+  assert.equal(launchOptions[0].slowMo, 125);
+  assert.deepEqual(
+    launchOptions[0].args,
+    ["--host-resolver-rules=MAP ae.nex-staging.test 127.0.0.1"]
+  );
+});
 
 test("M1 screen evidence is private, hash-bound, and semantically described", async () => {
   const directory = mkdtempSync(path.join(tmpdir(), "mybee-m1-screens-"));

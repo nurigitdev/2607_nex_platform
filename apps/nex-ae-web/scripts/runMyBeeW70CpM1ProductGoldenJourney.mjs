@@ -836,10 +836,40 @@ export async function logout(page, timeout) {
   await page.getByRole("heading", { name: UI.loginHeading }).waitFor({ timeout });
 }
 
+const PLAYWRIGHT_HEADED_ENV = "NEX_MYBEE_PLAYWRIGHT_HEADED";
+const PLAYWRIGHT_SLOW_MO_ENV = "NEX_MYBEE_PLAYWRIGHT_SLOW_MO_MS";
+const PLAYWRIGHT_SLOW_MO_MAX_MS = 2000;
+
+export function playwrightObservationProfile(environ = {}) {
+  const headedValue = String(environ[PLAYWRIGHT_HEADED_ENV] || "0").trim();
+  if (!new Set(["0", "1"]).has(headedValue)) {
+    throw new Error("PlaywrightHeadedProfileInvalid");
+  }
+  const headed = headedValue === "1";
+  const slowMoValue = String(environ[PLAYWRIGHT_SLOW_MO_ENV] || "0").trim();
+  if (!/^\d+$/.test(slowMoValue)) {
+    throw new Error("PlaywrightSlowMoInvalid");
+  }
+  const slowMoMs = Number(slowMoValue);
+  if (!Number.isSafeInteger(slowMoMs) || slowMoMs > PLAYWRIGHT_SLOW_MO_MAX_MS) {
+    throw new Error("PlaywrightSlowMoInvalid");
+  }
+  if (!headed && slowMoMs !== 0) {
+    throw new Error("PlaywrightSlowMoRequiresHeaded");
+  }
+  return Object.freeze({
+    mode: headed ? "HEADED" : "HEADLESS",
+    headed,
+    slow_mo_ms: slowMoMs
+  });
+}
+
 export async function launchBrowser(playwright, environ) {
+  const profile = playwrightObservationProfile(environ);
   return playwright.chromium.launch({
-    headless: true,
+    headless: !profile.headed,
     args: ["--host-resolver-rules=MAP ae.nex-staging.test 127.0.0.1"],
+    ...(profile.slow_mo_ms > 0 ? { slowMo: profile.slow_mo_ms } : {}),
     ...(environ[PLAYWRIGHT_CHROMIUM_EXECUTABLE_ENV]
       ? { executablePath: environ[PLAYWRIGHT_CHROMIUM_EXECUTABLE_ENV] }
       : {})

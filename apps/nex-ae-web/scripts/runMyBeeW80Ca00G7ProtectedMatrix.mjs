@@ -13,6 +13,7 @@ import {
   myBeeM1RuntimeTimeouts,
   observeResponses,
   pendingApprovalGates,
+  playwrightObservationProfile,
   prepareApprovalInbox,
   readResult,
   screenCapture,
@@ -185,6 +186,7 @@ export async function runProtectedMatrix({
 
   let scenarios;
   let businessApproverSpecs;
+  let browserProfile;
   try {
     scenarios = parseProtectedScenarios(
       environ[ENV.scenarios],
@@ -198,6 +200,7 @@ export async function runProtectedMatrix({
         password: environ[ENV.businessPassword]
       }
     );
+    browserProfile = playwrightObservationProfile(environ);
   } catch (error) {
     return failure(safeCode(error));
   }
@@ -282,6 +285,7 @@ export async function runProtectedMatrix({
       scenarios: results,
       checks,
       preparation,
+      browser_profile: browserProfile,
       observations: { authenticated_http_response_count: responses.length },
       raw_prompt_included: false,
       private_payload_included: false
@@ -317,6 +321,7 @@ export async function runProtectedMatrix({
       scenario_id: currentScenario,
       failure_log_written: failureLogWritten,
       failure_screenshot_written: failureScreenshotWritten,
+      browser_profile: browserProfile,
       recent_api_responses: responses.slice(-10)
     });
     assertRedacted(evidence, environ, scenarios, businessApproverSpecs);
