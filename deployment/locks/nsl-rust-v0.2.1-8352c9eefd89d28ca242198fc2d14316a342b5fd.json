@@ -1,0 +1,187 @@
+{
+  "cargo_lock_sha256": "851c8d351ab34bd3327f706c6e461bb1689bc0e91a004cab7ba2b66023010837",
+  "compatibility_corpus": {
+    "manifest_path": "compatibility/v0_2_1/manifest.json",
+    "qualified_snapshots": {
+      "compiler": {
+        "path": "rust/qualification/snapshots/compiler.json",
+        "sha256": "65234c68fb0023c075a141d12674241cb29790809394a1da0aac4f9b38a0b446"
+      },
+      "runtime": {
+        "path": "rust/qualification/snapshots/runtime.json",
+        "sha256": "6b56e1646dc2486c7f7223dfb83589064f62367277c5fbb10c8e2fc631c5f7bf"
+      },
+      "security": {
+        "path": "rust/qualification/snapshots/security.json",
+        "sha256": "f9f68cabf5ce2ca3b9b1cdd17e2c1327f4ee80cb08484e360612ae8b115d3684"
+      }
+    },
+    "sha256": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+    "version": "1.1.0"
+  },
+  "execution_enabled": false,
+  "historical_python_wheels": [
+    {
+      "lock_sha256": "316ae0d3bd426ebe9d50ae5313ac641439b62f0f02549c6feffc4bab8e85ed14",
+      "package_version": "0.1.0",
+      "path": "deployment/locks/nsl-v0.1-wheel.json",
+      "source_revision": "3b4cb198888570a857e6fb0d3aa077930bb23504",
+      "wheel_sha256": "sha256:290a202f540ec98291842e9281a28288cc7ac112525b6c0f02c10b8721aef21f"
+    },
+    {
+      "lock_sha256": "1bf3bee5cf0f921d1d125fe9cd61f61e9405453d61bd448fb8e5655b830f9a66",
+      "package_version": "0.2.0",
+      "path": "deployment/locks/nsl-v0.2-wheel.json",
+      "source_revision": "c0a8d4e125ee129c4556d896356237bb3973582d",
+      "wheel_sha256": "sha256:862958a5eab982a71bec5ee58b9e530867d6c25f65d8b770efb29ca78ce7f135"
+    },
+    {
+      "lock_sha256": "7efa6376602f1c89951657ba170a51ae7157189a0f46e607cebbb9ef949964ea",
+      "package_version": "0.2.1",
+      "path": "deployment/locks/nsl-v0.2.1-wheel.json",
+      "source_revision": "d53658ec2ab0b42e995fe0ebe80badd53218feec",
+      "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
+    }
+  ],
+  "parity_lock": {
+    "commit": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+    "path": "rust-transition/baseline/rust-parity-lock.json",
+    "repository": "nurigitdev/2608_nsl",
+    "sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074"
+  },
+  "production_primary": false,
+  "python_oracle": {
+    "branch": "master",
+    "commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+    "lock_path": "rust-transition/baseline/python-oracle-lock.json",
+    "lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+    "repository": "nurigitdev/2608_nsl",
+    "tree": "2bec603fddd8eb27db437540ca70bbea1a922e06",
+    "wheel": {
+      "artifact_path": "dist/nex_skill_language-0.2.1-py3-none-any.whl",
+      "build": "PASS",
+      "checksum_path": "dist/nex_skill_language-0.2.1-py3-none-any.whl.sha256",
+      "ci_job_id": 131835060640,
+      "ci_step": 8,
+      "filename": "nex_skill_language-0.2.1-py3-none-any.whl",
+      "sha256": "526ecab178b031abb491b4ad3b449dd12cf4514f10d0988cf649641c0e1afabe",
+      "size_bytes": 195670,
+      "verification": "PASS"
+    }
+  },
+  "python_retirement": false,
+  "repository": "nurigitdev/2608_nsl",
+  "runtime": {
+    "implementation": "0.2.1",
+    "ir": [
+      "1.0",
+      "1.1"
+    ],
+    "languages": [
+      "0.1",
+      "0.2"
+    ],
+    "profiles": [
+      "NSL-0.2-STRICT"
+    ],
+    "wire": {
+      "execution_job": "1.0",
+      "progress_event": "1.0",
+      "runtime_result": "1.0"
+    }
+  },
+  "rust_toolchain": "1.99.1",
+  "schema_version": "nsl_rust_runtime_admission.v1",
+  "slice": "R14-S01",
+  "source_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "source_tree": "dd7653766cf3f7ade750cc3369aa8d91ca55e679",
+  "status": "ADMITTED_CANDIDATE",
+  "targets": {
+    "x86_64-pc-windows-msvc": {
+      "artifact_id": 16272330416,
+      "artifact_zip_sha256": "3eff826bce6c19f0687e9d6e1737cf8d319441eb27a8fed94928a5aa0be2bb12",
+      "binary": {
+        "filename": "nsl-rs-runner.exe",
+        "sha256": "67735f615be5a4d5b6b4c6cdfcc971c39929900b79e546aa90f71243b760b978",
+        "size_bytes": 2419200
+      },
+      "build_environment": {
+        "kind": "native",
+        "os": "Windows",
+        "release": "2025Server",
+        "version": "10.0.26100"
+      },
+      "bundle_tar_sha256": "a44b93d398b9b6263ba51ad4606ba7beb5745f34d71c86aef8befeaf2469195d",
+      "platform_abi": {
+        "environment": "msvc",
+        "os": "windows"
+      },
+      "runtime_manifest_path": "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/runtime-manifest.json",
+      "runtime_manifest_sha256": "79d83d49d1cba17a59c8fbe51412065efee0e78ef0fca489a8178a09bea74a5b",
+      "target_triple": "x86_64-pc-windows-msvc"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "artifact_id": 16271761014,
+      "artifact_zip_sha256": "0459d2984b978335b026791f2580c60cb2a86ce80adefeb1fa98b6f495e00719",
+      "binary": {
+        "filename": "nsl-rs-runner",
+        "sha256": "3d0b0d229e844ba87671bb5b5ab81ec6c3a543863b0019945901a8d5ad55613f",
+        "size_bytes": 3194904
+      },
+      "build_environment": {
+        "build_image": {
+          "architecture": "amd64",
+          "gcc": "9.4.0",
+          "glibc": "2.31",
+          "image_id": "sha256:c7f9f4291dee0554fd9250ace2aa69b0fdb23746d675a9fe7ac6ca4dfddded97",
+          "linker": "GNU ld (GNU Binutils for Ubuntu) 2.34",
+          "os": "Ubuntu 20.04.6 LTS",
+          "packages_sha256": "6da1b51e8102502ec3108b4564d191290e9d168df204f9394e1dcf46755d8279",
+          "reference": "docker.io/library/buildpack-deps@sha256:2de32588f72f63229c83e3f08529cc15db231b2d95412ab4c30ad49d7cd99591"
+        },
+        "kind": "pinned-oci",
+        "os": "Ubuntu 20.04.6 LTS",
+        "policy_sha256": "eee8d84b0b1a532682633791e9425bd669d23063b759d83fa318e68395f160c9",
+        "smoke_image": {
+          "architecture": "amd64",
+          "glibc": "2.31",
+          "image_id": "sha256:b7bab04fd9aa0c771e5720bf0cc7cbf993fd6946645983d9096126e5af45d713",
+          "os": "Ubuntu 20.04.6 LTS",
+          "reference": "docker.io/library/ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214"
+        }
+      },
+      "bundle_tar_sha256": "799bdccaf39f61046fa76022c865ebb7d0457287a83feda96047aef2332fc981",
+      "platform_abi": {
+        "interpreter": "/lib64/ld-linux-x86-64.so.2",
+        "libc": "glibc",
+        "maximum_required": "2.30",
+        "minimum_supported": "2.31",
+        "needed": [
+          "ld-linux-x86-64.so.2",
+          "libc.so.6",
+          "libdl.so.2",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libpthread.so.0"
+        ],
+        "os": "linux",
+        "symbol_versions": [
+          "2.2.5",
+          "2.3",
+          "2.3.4",
+          "2.14",
+          "2.16",
+          "2.17",
+          "2.18",
+          "2.25",
+          "2.28",
+          "2.29",
+          "2.30"
+        ]
+      },
+      "runtime_manifest_path": "deployment/locks/rust/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/runtime-manifest.json",
+      "runtime_manifest_sha256": "dade79fc0c50584872eb96380382840cf3433977f6cf8069e6096a3ad2c12c51",
+      "target_triple": "x86_64-unknown-linux-gnu"
+    }
+  }
+}

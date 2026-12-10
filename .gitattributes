@@ -1,0 +1,10 @@
+# R14-S01 adds exact-byte references without changing historical wheel blobs.
+deployment/locks/nsl-v0.1-wheel.json text eol=lf
+deployment/locks/nsl-v0.2-wheel.json text eol=lf
+deployment/locks/nsl-v0.2.1-wheel.json text eol=lf
+deployment/locks/nsl-rust-v0.2.1-8352c9eefd89d28ca242198fc2d14316a342b5fd.json text eol=lf
+deployment/locks/rust/** text eol=lf
+scripts/deployment/admit_nsl_rust_bundle.py text eol=lf
+tests/test_r14_s01_rust_runtime_admission.py text eol=lf
+docs/slices/r14_s01_rust_runtime_admission.md text eol=lf
+.github/workflows/nsl-rust-admission.yml text eol=lf

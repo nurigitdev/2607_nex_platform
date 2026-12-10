@@ -1,0 +1,51 @@
+name: NSL Rust Candidate Admission
+
+on:
+  push:
+    branches: [codex/r14-s01-rust-admission, master]
+    paths:
+      - 'deployment/locks/rust/**'
+      - 'deployment/locks/nsl-rust-*.json'
+      - 'deployment/locks/nsl-v0.*-wheel.json'
+      - 'scripts/deployment/admit_nsl_rust_bundle.py'
+      - 'tests/test_r14_s01_rust_runtime_admission.py'
+      - '.gitattributes'
+      - '.github/workflows/nsl-rust-admission.yml'
+  pull_request:
+    paths:
+      - 'deployment/locks/rust/**'
+      - 'deployment/locks/nsl-rust-*.json'
+      - 'deployment/locks/nsl-v0.*-wheel.json'
+      - 'scripts/deployment/admit_nsl_rust_bundle.py'
+      - 'tests/test_r14_s01_rust_runtime_admission.py'
+      - '.gitattributes'
+      - '.github/workflows/nsl-rust-admission.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admission:
+    name: Rust admission (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12.16'
+          - os: windows-latest
+            python: '3.12.10'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify exact candidate and historical wheel identities
+        run: python -I -B scripts/deployment/admit_nsl_rust_bundle.py
+      - name: Test binary tampering, immutable publication and resource boundaries
+        run: python -I -B -m unittest discover -s tests -p test_r14_s01_rust_runtime_admission.py -v

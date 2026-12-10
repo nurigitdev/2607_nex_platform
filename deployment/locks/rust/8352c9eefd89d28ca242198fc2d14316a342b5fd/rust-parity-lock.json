@@ -1,0 +1,480 @@
+{
+  "approved_difference_policy": {
+    "additional_r13_s06_differences": [],
+    "snapshots": {
+      "compiler": {
+        "path": "rust/qualification/snapshots/compiler.json",
+        "sha256": "65234c68fb0023c075a141d12674241cb29790809394a1da0aac4f9b38a0b446"
+      },
+      "runtime": {
+        "path": "rust/qualification/snapshots/runtime.json",
+        "sha256": "6b56e1646dc2486c7f7223dfb83589064f62367277c5fbb10c8e2fc631c5f7bf"
+      },
+      "security": {
+        "path": "rust/qualification/snapshots/security.json",
+        "sha256": "f9f68cabf5ce2ca3b9b1cdd17e2c1327f4ee80cb08484e360612ae8b115d3684"
+      }
+    },
+    "source": "frozen qualified snapshots and comparison code"
+  },
+  "bundles": {
+    "x86_64-pc-windows-msvc": {
+      "artifact_id": 16272330416,
+      "artifact_name": "nsl-rs-runtime-8352c9eefd89d28ca242198fc2d14316a342b5fd-x86_64-pc-windows-msvc",
+      "artifact_zip_sha256": "3eff826bce6c19f0687e9d6e1737cf8d319441eb27a8fed94928a5aa0be2bb12",
+      "binary_sha256": "67735f615be5a4d5b6b4c6cdfcc971c39929900b79e546aa90f71243b760b978",
+      "binary_size": 2419200,
+      "builder_source_bytes_match": true,
+      "bundle_tar_sha256": "a44b93d398b9b6263ba51ad4606ba7beb5745f34d71c86aef8befeaf2469195d",
+      "compatibility_sha256": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+      "manifest_path": "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/runtime-manifest.json",
+      "manifest_sha256": "79d83d49d1cba17a59c8fbe51412065efee0e78ef0fca489a8178a09bea74a5b",
+      "smoke": {
+        "exact_result_bytes": true,
+        "live_write_provider_calls": 0,
+        "status": "PASS"
+      },
+      "source": {
+        "commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+        "repository": "https://github.com/nurigitdev/2608_nsl",
+        "tree": "dd7653766cf3f7ade750cc3369aa8d91ca55e679"
+      },
+      "status": "PASS",
+      "target": "x86_64-pc-windows-msvc",
+      "transport_repack_identical": true
+    },
+    "x86_64-unknown-linux-gnu": {
+      "artifact_id": 16271761014,
+      "artifact_name": "nsl-rs-runtime-8352c9eefd89d28ca242198fc2d14316a342b5fd-x86_64-unknown-linux-gnu",
+      "artifact_zip_sha256": "0459d2984b978335b026791f2580c60cb2a86ce80adefeb1fa98b6f495e00719",
+      "binary_sha256": "3d0b0d229e844ba87671bb5b5ab81ec6c3a543863b0019945901a8d5ad55613f",
+      "binary_size": 3194904,
+      "builder_source_bytes_match": true,
+      "bundle_tar_sha256": "799bdccaf39f61046fa76022c865ebb7d0457287a83feda96047aef2332fc981",
+      "compatibility_sha256": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+      "independent_ubuntu_20_04_container_smoke": {
+        "exact_result_bytes": true,
+        "glibc": "2.31",
+        "image": "docker.io/library/ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214",
+        "live_write_provider_calls": 0,
+        "status": "PASS"
+      },
+      "local_ubuntu_20_04_smoke": {
+        "exact_result_bytes": true,
+        "glibc": "2.31",
+        "status": "PASS"
+      },
+      "manifest_path": "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/runtime-manifest.json",
+      "manifest_sha256": "dade79fc0c50584872eb96380382840cf3433977f6cf8069e6096a3ad2c12c51",
+      "platform_abi": {
+        "interpreter": "/lib64/ld-linux-x86-64.so.2",
+        "libc": "glibc",
+        "maximum_required": "2.30",
+        "minimum_supported": "2.31",
+        "needed": [
+          "ld-linux-x86-64.so.2",
+          "libc.so.6",
+          "libdl.so.2",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libpthread.so.0"
+        ],
+        "os": "linux",
+        "symbol_versions": [
+          "2.2.5",
+          "2.3",
+          "2.3.4",
+          "2.14",
+          "2.16",
+          "2.17",
+          "2.18",
+          "2.25",
+          "2.28",
+          "2.29",
+          "2.30"
+        ]
+      },
+      "smoke": {
+        "exact_result_bytes": true,
+        "live_write_provider_calls": 0,
+        "status": "PASS"
+      },
+      "source": {
+        "commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+        "repository": "https://github.com/nurigitdev/2608_nsl",
+        "tree": "dd7653766cf3f7ade750cc3369aa8d91ca55e679"
+      },
+      "status": "PASS",
+      "target": "x86_64-unknown-linux-gnu",
+      "transport_repack_identical": true
+    }
+  },
+  "corpus": {
+    "manifest_path": "compatibility/v0_2_1/manifest.json",
+    "qualified_snapshots": {
+      "compiler": {
+        "path": "rust/qualification/snapshots/compiler.json",
+        "sha256": "65234c68fb0023c075a141d12674241cb29790809394a1da0aac4f9b38a0b446"
+      },
+      "runtime": {
+        "path": "rust/qualification/snapshots/runtime.json",
+        "sha256": "6b56e1646dc2486c7f7223dfb83589064f62367277c5fbb10c8e2fc631c5f7bf"
+      },
+      "security": {
+        "path": "rust/qualification/snapshots/security.json",
+        "sha256": "f9f68cabf5ce2ca3b9b1cdd17e2c1327f4ee80cb08484e360612ae8b115d3684"
+      }
+    },
+    "sha256": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+    "version": "1.1.0"
+  },
+  "coverage": {
+    "artifact_id": 16344556265,
+    "artifact_zip_sha256": "e0698c2ce3ea19075efbf855abb9a5e6d6f3dfd5fcdf05f2fc5288b485ed4895",
+    "branch_percent": 98.03,
+    "counts": [
+      22532,
+      22759,
+      3084,
+      3146
+    ],
+    "llvm_warnings": 0,
+    "method": "LLVM executable-line proxy on Linux; exact portable inputs checked on both stable hosts",
+    "producer_inputs_match": true,
+    "sha256": "8ef834cb81844f2f53d12b4f6a9441d2917f3d44400c296dd36cb2125e557c1e",
+    "statement_percent": 99.0,
+    "status": "PASS"
+  },
+  "freeze_date": "2026-12-10",
+  "gates": {
+    "GATE-R01": {
+      "evidence": "oracle_workflow; quality Linux/Windows, wheel Windows",
+      "required_steps": [
+        "Run authoritative NSL quality gate",
+        "Build and verify NSL v0.2 wheel"
+      ],
+      "requirement": "Python all-green Oracle baseline",
+      "status": "PASS"
+    },
+    "GATE-R02": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Check formatting",
+        "Check crate dependency boundaries",
+        "Run Clippy",
+        "Run workspace tests"
+      ],
+      "requirement": "Rust workspace/build quality",
+      "status": "PASS"
+    },
+    "GATE-R03": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run deterministic properties and bounded campaigns"
+      ],
+      "requirement": "Core/Money properties",
+      "status": "PASS"
+    },
+    "GATE-R04": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Compiler full corpus gate"
+      ],
+      "requirement": "Compiler golden/differential",
+      "status": "PASS"
+    },
+    "GATE-R05": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Compiler full corpus gate",
+        "Run workspace tests"
+      ],
+      "requirement": "Canonical NSO byte equality",
+      "status": "PASS"
+    },
+    "GATE-R06": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Compiler full corpus gate",
+        "Run the R13 Runtime full corpus gate"
+      ],
+      "requirement": "Required hash equality",
+      "status": "PASS"
+    },
+    "GATE-R07": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate"
+      ],
+      "requirement": "Runtime READ/CHECK/EMIT",
+      "status": "PASS"
+    },
+    "GATE-R08": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate"
+      ],
+      "requirement": "Approval/Checkpoint",
+      "status": "PASS"
+    },
+    "GATE-R09": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate"
+      ],
+      "requirement": "Idempotency",
+      "status": "PASS"
+    },
+    "GATE-R10": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate",
+        "Run the R13 Security Worst-Case and Fault full gate"
+      ],
+      "requirement": "Controlled WRITE safety",
+      "status": "PASS"
+    },
+    "GATE-R11": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate",
+        "Run the R13 Security Worst-Case and Fault full gate"
+      ],
+      "requirement": "UNKNOWN_COMMIT_STATE faults",
+      "status": "PASS"
+    },
+    "GATE-R12": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate",
+        "Run the R13 Security Worst-Case and Fault full gate"
+      ],
+      "requirement": "Post-write verification",
+      "status": "PASS"
+    },
+    "GATE-R13": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R13 Runtime full corpus gate",
+        "Run the live cross-language crypto gate"
+      ],
+      "requirement": "Package/Trust/Crypto",
+      "status": "PASS"
+    },
+    "GATE-R14": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the R11 Audit and Replay exit gate",
+        "Run the R13 Runtime full corpus gate"
+      ],
+      "requirement": "Audit/Replay",
+      "status": "PASS"
+    },
+    "GATE-R15": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Run the one-job runner and mock host boundary gate",
+        "Run the process failure classification and deadline gate",
+        "Run the Worker and safe progress boundary gate",
+        "Run the Python to Rust bridge and R12 exit gate"
+      ],
+      "requirement": "Transitional runner integration",
+      "status": "PASS"
+    },
+    "GATE-R16": {
+      "evidence": "revalidation.workflows.rust/linux+windows",
+      "required_steps": [
+        "Check formatting",
+        "Check crate dependency boundaries",
+        "Run Clippy",
+        "Run workspace tests",
+        "Check qualification formatting and Clippy",
+        "Run deterministic properties and bounded campaigns",
+        "Run the R13 Security Worst-Case and Fault full gate",
+        "Review exact dependencies and unsafe compiler controls",
+        "Admit exact portable coverage and full release evidence"
+      ],
+      "requirement": "Coverage/Clippy/Fmt/Fuzz release",
+      "status": "PASS"
+    }
+  },
+  "platform_admission": "R14_NOT_STARTED",
+  "production_primary": false,
+  "python_oracle": {
+    "branch": "master",
+    "commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+    "lock_path": "rust-transition/baseline/python-oracle-lock.json",
+    "lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+    "repository": "nurigitdev/2608_nsl",
+    "tree": "2bec603fddd8eb27db437540ca70bbea1a922e06",
+    "wheel": {
+      "artifact_path": "dist/nex_skill_language-0.2.1-py3-none-any.whl",
+      "build": "PASS",
+      "checksum_path": "dist/nex_skill_language-0.2.1-py3-none-any.whl.sha256",
+      "ci_job_id": 131835060640,
+      "ci_step": 8,
+      "filename": "nex_skill_language-0.2.1-py3-none-any.whl",
+      "sha256": "526ecab178b031abb491b4ad3b449dd12cf4514f10d0988cf649641c0e1afabe",
+      "size_bytes": 195670,
+      "verification": "PASS"
+    }
+  },
+  "python_retirement": false,
+  "qualification": {
+    "original_evidence_commit": "8738b34be00913bc8b607e1ad7113e283d02c5b5",
+    "original_evidence_path": "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/ci-evidence.json",
+    "original_evidence_sha256": "11e4fd53bfbb4933e0542082877b009b13fe4882c5d28a4621481d5bbc690c67",
+    "original_records_sha256": {
+      "rust-transition/bundles/.gitattributes": "3c465e8ce28dbb20fe7a38fba32614f32eddba8bfc56bacd20e233fb7d2ad94e",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/README.md": "3bc3c03b87d9f7b24bd4d3507e237ebd1737e257204ae78130bd124bfddc747c",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/ci-evidence.json": "11e4fd53bfbb4933e0542082877b009b13fe4882c5d28a4621481d5bbc690c67",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/artifact-verification.json": "c6f3b7a427350f9f1452fc7e84640fd35c80ab937a0a3b83b1414c9ee8b54e56",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/bundle-report.json": "a7cf159988ae658eb15f7ab8d7e2830fc3ea3e52281e250ea22f7bef638ebf06",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/compatibility-manifest.json": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/runtime-manifest.json": "79d83d49d1cba17a59c8fbe51412065efee0e78ef0fca489a8178a09bea74a5b",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-pc-windows-msvc/runtime-manifest.sha256": "bce9bd8653f7715cf501f53c1c5ea50b6bc736b4793aafe340b7a7375ac9db80",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/artifact-verification.json": "c383b43242ba60db4f94a4f47271c6f179aa3fdf6962b3976fa57487ce0f70ae",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/bundle-report.json": "d9270dfb7f0e329e20d63544206ddce28ac2a7003280118fb8be6a38c8837bf1",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/compatibility-manifest.json": "b81e93a5987554185d70f1d1b85081b53c83b395adaade8d7400a20fa6f77385",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/runtime-manifest.json": "dade79fc0c50584872eb96380382840cf3433977f6cf8069e6096a3ad2c12c51",
+      "rust-transition/bundles/8352c9eefd89d28ca242198fc2d14316a342b5fd/x86_64-unknown-linux-gnu/runtime-manifest.sha256": "4661bc32b9c123b5b2cdcd401bc9a7347e9e93d7337584d3c203778d43868b8a"
+    },
+    "original_workflows": {
+      "bundle": {
+        "conclusion": "success",
+        "id": 48280255367,
+        "jobs": [
+          {
+            "conclusion": "success",
+            "id": 148220611918,
+            "name": "Runtime bundle (x86_64-unknown-linux-gnu)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255367/job/148220611918"
+          },
+          {
+            "conclusion": "success",
+            "id": 148220612249,
+            "name": "Runtime bundle (x86_64-pc-windows-msvc)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255367/job/148220612249"
+          }
+        ],
+        "jobs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280255367/jobs",
+        "logs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280255367/logs",
+        "name": "NSL Rust Runtime Bundle",
+        "run_number": 3,
+        "status": "completed",
+        "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255367",
+        "workflow_id": 446718128
+      },
+      "python": {
+        "conclusion": "success",
+        "id": 48280347714,
+        "jobs": [
+          {
+            "conclusion": "success",
+            "id": 148220947122,
+            "name": "Quality Gate (Python 3.12 / Windows)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280347714/job/148220947122"
+          },
+          {
+            "conclusion": "success",
+            "id": 148220947429,
+            "name": "Quality Gate (Python 3.12 / Linux)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280347714/job/148220947429"
+          }
+        ],
+        "jobs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280347714/jobs",
+        "logs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280347714/logs",
+        "name": "NSL v0.2 Quality and Wheel Gate",
+        "run_number": 109,
+        "status": "completed",
+        "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280347714",
+        "workflow_id": 359387167
+      },
+      "rust": {
+        "conclusion": "success",
+        "id": 48280255443,
+        "jobs": [
+          {
+            "conclusion": "success",
+            "id": 148220611257,
+            "name": "Qualified Rust coverage (Linux)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255443/job/148220611257"
+          },
+          {
+            "conclusion": "success",
+            "id": 148225394960,
+            "name": "Rust Quality Gate (ubuntu-latest)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255443/job/148225394960"
+          },
+          {
+            "conclusion": "success",
+            "id": 148225395038,
+            "name": "Rust Quality Gate (windows-latest)",
+            "status": "completed",
+            "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255443/job/148225395038"
+          }
+        ],
+        "jobs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280255443/jobs",
+        "logs_url": "https://api.github.com/repos/nurigitdev/2608_nsl/actions/runs/48280255443/logs",
+        "name": "NSL Rust Quality Gate",
+        "run_number": 88,
+        "status": "completed",
+        "url": "https://github.com/nurigitdev/2608_nsl/actions/runs/48280255443",
+        "workflow_id": 417203979
+      }
+    },
+    "revalidation_path": "rust-transition/parity/revalidation.json",
+    "revalidation_sha256": "faebb6e8d86ff85f846947e191907ad16aff3a9471264a0a163b24a7834369e6",
+    "revalidation_workflows": {
+      "python": {
+        "attempt": 1,
+        "head_sha": "8738b34be00913bc8b607e1ad7113e283d02c5b5",
+        "id": 48424733445
+      },
+      "rust": {
+        "attempt": 1,
+        "head_sha": "8738b34be00913bc8b607e1ad7113e283d02c5b5",
+        "id": 48424729040
+      }
+    },
+    "runtime_inputs_identical_to_bundle_source": true,
+    "verification_commit": "8738b34be00913bc8b607e1ad7113e283d02c5b5"
+  },
+  "repository": "nurigitdev/2608_nsl",
+  "rust": {
+    "branch": "transition/nsl-rust-v0.2.1",
+    "cargo_lock_sha256": "851c8d351ab34bd3327f706c6e461bb1689bc0e91a004cab7ba2b66023010837",
+    "commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+    "toolchain": "1.99.1",
+    "tree": "dd7653766cf3f7ade750cc3369aa8d91ca55e679"
+  },
+  "schema_version": "1.0",
+  "scope": "native_semantic_parity_candidate",
+  "slice": "R13-S06",
+  "status": "FROZEN",
+  "versions": {
+    "implementation": "0.2.1",
+    "ir": [
+      "1.0",
+      "1.1"
+    ],
+    "languages": [
+      "0.1",
+      "0.2"
+    ],
+    "profiles": [
+      "NSL-0.2-STRICT"
+    ],
+    "wire": {
+      "execution_job": "1.0",
+      "progress_event": "1.0",
+      "runtime_result": "1.0"
+    }
+  }
+}
