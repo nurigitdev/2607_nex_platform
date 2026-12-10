@@ -693,6 +693,18 @@ def test_application_validation_hierarchy_and_corruption_guards(runtime) -> None
     assert child["payload"]["start_date"] == "2026-01-01"
     assert child["payload"]["company_id"] == COMPANY_ID
 
+    with pytest.raises(EosProjectApplicationError) as company_not_effective:
+        applications.create_draft(
+            replace(
+                _draft(str(uuid.uuid4())),
+                start_date=date(2025, 12, 31),
+            )
+        )
+    assert (
+        company_not_effective.value.error_code
+        == "EOS_PROJECT_COMPANY_NOT_EFFECTIVE"
+    )
+
     with pytest.raises(EosProjectApplicationError) as absent_nvt:
         applications.create_draft(
             replace(_draft(str(uuid.uuid4())), nvt_project_id=str(uuid.uuid4()))

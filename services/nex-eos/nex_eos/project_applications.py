@@ -1088,19 +1088,33 @@ class SqlAlchemyEosProjectApplicationRepository:
             if found != "ACTIVE":
                 raise _conflict("NVTProject must be ACTIVE")
         company = session.execute(
-            select(EOS_LEGAL_ENTITY_TABLE.c.status).where(
+            select(
+                EOS_LEGAL_ENTITY_TABLE.c.status,
+                EOS_LEGAL_ENTITY_TABLE.c.effective_from,
+            ).where(
                 EOS_LEGAL_ENTITY_TABLE.c.tenant_id == tenant_id,
                 EOS_LEGAL_ENTITY_TABLE.c.company_id == payload["company_id"],
             )
-        ).scalar_one_or_none()
+        ).mappings().one_or_none()
         if company is None:
             raise EosProjectApplicationError(
                 "EOS_PROJECT_COMPANY_NOT_FOUND",
                 "Project company was not found in tenant scope",
                 status_code=404,
             )
-        if company != "ACTIVE":
+        if company["status"] != "ACTIVE":
             raise _conflict("Project company must be ACTIVE")
+        start_date = (
+            date.fromisoformat(str(payload["start_date"]))
+            if payload.get("start_date") is not None
+            else None
+        )
+        if start_date is not None and company["effective_from"] > start_date:
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_COMPANY_NOT_EFFECTIVE",
+                "Project start date must not precede LegalEntity effective date",
+                status_code=409,
+            )
 
 
 class EosProjectApplicationService:

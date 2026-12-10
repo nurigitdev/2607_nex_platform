@@ -33,6 +33,7 @@ def test_source_admission_freezes_product_provisioning_boundary() -> None:
         / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs"
     ).read_text(encoding="utf-8")
     assert "NEX_MYBEE_W80_CA00Q1_EFFECTIVE_DATE" in browser_source
+    assert "company.effective_from" in browser_source
     assert "value.scenarios?.project?.start_date" not in browser_source
 
 

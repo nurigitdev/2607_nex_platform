@@ -299,7 +299,7 @@ async function provisionPhase(browser, value, password) {
           business_timezone: company.business_timezone,
           tenant_code: tenantId,
           entity_code: company.company_code.replaceAll(/[^A-Za-z0-9]/g, "").slice(0, 4).padEnd(4, "X"),
-          effective_from: period.start_date,
+          effective_from: company.effective_from,
           initial_period: period,
           finance_authority_subject_id: tenantAdmin.employee_id,
           approval_proof_hash: hashRef({ tenant_id: tenantId, subject_id: tenantAdmin.employee_id, authority: "TENANT_FOUNDATION" }),

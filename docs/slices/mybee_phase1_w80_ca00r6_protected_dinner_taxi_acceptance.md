@@ -67,6 +67,36 @@ lineage for independent dinner and night-taxi expenses.
 - Python static analysis: PASS
 - Python and JavaScript syntax checks: PASS
 
+## Installed Project Admission Correction
+
+The first exact-head installed attempt reached the final Project committee
+stage but correctly rejected materialization because the protected profile's
+Project start date preceded the newly provisioned LegalEntity effective date.
+The failure was isolated to the final company-binding transaction; revision
+identity and all three WC approval stages remained consistent.
+
+The correction keeps this as a product contract instead of changing a
+scenario date implicitly:
+
+- `tenant.legal_entity.effective_from` is now a required protected-profile
+  value;
+- LegalEntity effectiveness is independent from the current accounting period
+  opened by the journey;
+- EOS rejects a Project DRAFT or revised DRAFT whose start date precedes the
+  bound LegalEntity effective date, before committee approval begins;
+- final company-binding validation remains fail-closed as a second authority
+  check.
+
+Correction verification:
+
+- profile/Q1 focused regression: `34 passed`;
+- EOS Project application regression: `18 passed`, `1 skipped`;
+- actual EOS PostgreSQL migration/concurrency smoke: `1 passed` with zero
+  residue;
+- protected VO00 profile admission with explicit LegalEntity effective date:
+  PASS;
+- static analysis, syntax, and diff checks: PASS.
+
 The final actual PostgreSQL, remote-provider, headed Playwright, restart/replay,
 screen evidence, and zero-residue results will be appended after the protected
 live execution.

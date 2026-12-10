@@ -38,7 +38,8 @@
             "company_code",
             "name",
             "functional_currency",
-            "business_timezone"
+            "business_timezone",
+            "effective_from"
           ],
           "properties": {
             "company_code": {
@@ -53,6 +54,10 @@
             },
             "business_timezone": {
               "const": "Asia/Seoul"
+            },
+            "effective_from": {
+              "type": "string",
+              "format": "date"
             }
           }
         }
