@@ -24,16 +24,12 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 EXECUTION_ENV = "NEX_MYBEE_W80_CA00Q6_LIVE"
 SCHEMA_VERSION = "mybee_w80_ca00q6_taxi_voucher.v1"
-PLAYWRIGHT_RUNNER = ROOT / (
-    "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs"
-)
+PLAYWRIGHT_RUNNER = ROOT / ("apps/nex-ae-web/scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs")
 DEFAULT_REPORT = ROOT / "reports/deployment/mybee-w80-ca00q6-taxi-voucher.json"
 DEFAULT_BROWSER_REPORT = ROOT / (
     "reports/deployment/mybee-w80-ca00q6-browser-evidence.json"
 )
-PRIVATE_FAILURE_LOG = ROOT / (
-    "reports/private/mybee-w80-ca00q6-runtime-failure.log"
-)
+PRIVATE_FAILURE_LOG = ROOT / ("reports/private/mybee-w80-ca00q6-runtime-failure.log")
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00q6-taxi-voucher"
 
 
@@ -140,14 +136,16 @@ def run_taxi_voucher(
                 interaction_id=str(scenario_result["interaction_id"]),
                 candidate_id=str(scenario_result["candidate_id"]),
                 project_code=project_code,
+                expected_account_selection=q5.expected_account_selection(
+                    profile["scenarios"]["expenses"][expense_key]
+                ),
             )
             if not all(evidence["checks"].values()):
                 failed = sorted(
                     name for name, passed in evidence["checks"].items() if not passed
                 )
                 raise TaxiVoucherJourneyError(
-                    f"CA00Q.6 {stage} database invariants failed: "
-                    + ",".join(failed)
+                    f"CA00Q.6 {stage} database invariants failed: " + ",".join(failed)
                 )
             database[stage] = evidence
             browsers[stage] = browser
@@ -220,6 +218,11 @@ def run_taxi_voucher(
                 interaction_id=str(scenario_result["interaction_id"]),
                 candidate_id=str(scenario_result["candidate_id"]),
                 project_code=project_code,
+                expected_account_selection=q5.expected_account_selection(
+                    admitted.profile["scenarios"]["expenses"][
+                        "dinner" if stage == "TEST_MYBEE_005" else "night_taxi"
+                    ]
+                ),
             )
             current[stage] = evidence
             replay = values["store"].begin_stage(
@@ -243,8 +246,7 @@ def run_taxi_voucher(
                 evidence["revisions"] == state["database"][stage]["revisions"]
             )
             checks[f"{stage.lower()}_evidence_stable"] = (
-                evidence["spend_evidence"]
-                == state["database"][stage]["spend_evidence"]
+                evidence["spend_evidence"] == state["database"][stage]["spend_evidence"]
             )
             checks[f"{stage.lower()}_journal_stable"] = (
                 evidence["journal"] == state["database"][stage]["journal"]
@@ -296,7 +298,13 @@ def run_taxi_voucher(
         browser_report_path=browser_report_path,
         additional_services=("nex-ae-web", "nex-mo"),
     )
-    return {**source, **result, "schema_version": SCHEMA_VERSION, "slice": "W80-CA00Q.6"}
+    return {
+        **source,
+        **result,
+        "schema_version": SCHEMA_VERSION,
+        "slice": "W80-CA00Q.6",
+        "actual_remote_provider": True,
+    }
 
 
 def _scenario(
@@ -306,18 +314,12 @@ def _scenario(
     project_code: str,
     company_code: str,
 ) -> dict[str, Any]:
-    return {
-        "scenario_id": scenario_id,
-        "prompt": (
-            f"회사 코드 {company_code} 기준으로 {expense['expense_date']} 공급사 "
-            f"{expense['counterparty']}의 {expense['currency']} {expense['amount']} "
-            f"{expense['title']} 비용을 Project {project_code}의 품의서와 전표로 "
-            f"처리해줘. 비용 원천은 {expense['source_kind']}이고 품의 제목은 "
-            f"{expense['title']} 비용 품의야. Project 원가 배부는 수행하지 마."
-        ),
-        "expected_business_stages": 2,
-        "outcome": "ACCOUNTING_CORRECTION",
-    }
+    return q5.expense_scenario(
+        expense=expense,
+        scenario_id=scenario_id,
+        project_code=project_code,
+        company_code=company_code,
+    )
 
 
 def _browser_environment(
@@ -336,12 +338,15 @@ def _browser_environment(
         **base,
         "NEX_MYBEE_W80_CA00Q6_WEB_URL": "https://ae.nex-staging.test:8443",
         "NEX_MYBEE_W80_CA00Q6_SCREENSHOT_DIR": str(screenshot_dir),
+        "NEX_MYBEE_W80_CA00Q6_SCREEN_PREFIX": "w80-ca00q6-"
+        + str(scenarios[0]["scenario_id"]),
         "NEX_MYBEE_W80_CA00Q6_TENANT_ID": str(profile["tenant"]["tenant_id"]),
         "NEX_MYBEE_W80_CA00Q6_SCENARIOS_JSON": json.dumps(
             list(scenarios), separators=(",", ":")
         ),
         "NEX_MYBEE_W80_CA00Q6_REQUESTER_EMPLOYEE_ID": str(requester["employee_id"]),
         "NEX_MYBEE_W80_CA00Q6_REQUESTER_SUBJECT_ID": str(requester["employee_id"]),
+        "NEX_MYBEE_W80_CA00Q6_REQUESTER_DISPLAY_NAME": str(requester["display_name"]),
         "NEX_MYBEE_W80_CA00Q6_REQUESTER_PASSWORD": initial_password,
         "NEX_MYBEE_W80_CA00Q6_BUSINESS_EMPLOYEE_ID": str(approvers[0]["employee_id"]),
         "NEX_MYBEE_W80_CA00Q6_BUSINESS_SUBJECT_ID": str(approvers[0]["employee_id"]),

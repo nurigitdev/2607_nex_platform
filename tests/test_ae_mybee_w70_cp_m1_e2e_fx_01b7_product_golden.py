@@ -346,7 +346,7 @@ def test_live_diagnostic_finalization_collects_raw_plan_and_rotated_service_logs
     def write_screen_manifest(prefix: str, states: list[str]) -> None:
         captures = []
         for index, state in enumerate(states, start=1):
-            file_name = f"mybee-m1-{prefix}-{index:02d}-{state.lower()}.png"
+            file_name = f"mybee-m1-{prefix}-{index:03d}-{state.lower()}.png"
             content = f"{prefix}:{index}:{state}".encode()
             (screen_root / file_name).write_bytes(content)
             captures.append(
@@ -398,7 +398,7 @@ def test_live_diagnostic_finalization_collects_raw_plan_and_rotated_service_logs
     names = {item["name"] for item in manifest["files"]}
     assert "nex-ae-api--semantic-candidate-admission--1.jsonl" in names
     assert "docker/nex-ae-api.log" in names
-    assert "screens/mybee-m1-recovery-01-result_recovered.png" in names
+    assert "screens/mybee-m1-recovery-001-result_recovered.png" in names
     assert "screens/mybee-m1-journey-screen-manifest.json" in names
 
 

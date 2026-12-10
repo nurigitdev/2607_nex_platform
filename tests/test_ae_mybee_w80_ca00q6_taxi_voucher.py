@@ -73,7 +73,33 @@ def test_ca00q6_builds_profile_driven_dinner_and_taxi_scenarios() -> None:
     assert profile["scenarios"]["expenses"]["dinner"]["title"] in dinner["prompt"]
     assert profile["scenarios"]["expenses"]["night_taxi"]["title"] in taxi["prompt"]
     assert "TST0D27000001" in dinner["prompt"]
+    assert "EMPLOYEE_MEAL" in dinner["prompt"]
+    assert "CORPORATE_CARD" in dinner["prompt"]
+    assert "CARD_RECEIPT" in dinner["prompt"]
+    assert "TRANSPORTATION" in taxi["prompt"]
+    assert "PERSONAL_REIMBURSEMENT" in taxi["prompt"]
+    assert "RECEIPT" in taxi["prompt"]
     assert dinner["outcome"] == taxi["outcome"] == "ACCOUNTING_CORRECTION"
+
+
+def test_ca00q6_profile_account_semantics_select_distinct_debit_accounts() -> None:
+    module = _module()
+    profile = json.loads(PROFILE.read_text(encoding="utf-8"))
+
+    dinner = module.q5.expected_account_selection(
+        profile["scenarios"]["expenses"]["dinner"]
+    )
+    taxi = module.q5.expected_account_selection(
+        profile["scenarios"]["expenses"]["night_taxi"]
+    )
+
+    assert dinner.debit_semantic_key == "MB-COA-SGA-EMPLOYEE-BENEFIT"
+    assert taxi.debit_semantic_key == "MB-COA-SGA-TRAVEL"
+    assert (
+        dinner.credit_semantic_key
+        == taxi.credit_semantic_key
+        == "MB-COA-OTHER-PAYABLES"
+    )
 
 
 def test_ca00q6_browser_contract_requires_independent_product_identities() -> None:
@@ -175,7 +201,9 @@ def test_ca00q6_database_independence_rejects_no_lineage_collisions() -> None:
 
     assert all(checks.values())
     database["TEST_MYBEE_006"]["lineage"]["journal_id"] = "journal-a"
-    assert module._independence_checks(database, browser)["distinct_journal_id"] is False
+    assert (
+        module._independence_checks(database, browser)["distinct_journal_id"] is False
+    )
 
 
 def test_ca00q6_reuses_generic_q5_browser_composition() -> None:

@@ -35,9 +35,7 @@ REQUIRED_ACTOR_ALIASES = frozenset(
         "telecom_employee",
     }
 )
-TERMINAL_STAGE_STATUSES = frozenset(
-    {"PASSED", "FAILED_RETRYABLE", "FAILED_TERMINAL"}
-)
+TERMINAL_STAGE_STATUSES = frozenset({"PASSED", "FAILED_RETRYABLE", "FAILED_TERMINAL"})
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _TENANT_ID = re.compile(r"^[A-Z0-9]{4}$")
 _FORBIDDEN_RECEIPT_KEY_PARTS = (
@@ -105,9 +103,7 @@ def admit_live_profile(
     profile = _load_json_object(profile_path, max_bytes=262_144)
     schema = _load_json_object(schema_path, max_bytes=262_144)
     try:
-        Draft202012Validator(
-            schema, format_checker=FormatChecker()
-        ).validate(profile)
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(profile)
     except ValidationError as exc:
         raise ProductLiveJourneyError(
             "mybee_live_profile.schema_invalid",
@@ -128,6 +124,7 @@ def admit_live_profile(
         profile["actors"], required=REQUIRED_ACTOR_ALIASES, kind="actor"
     )
     _require_expenses_within_project_window(profile)
+    _require_expense_semantics(profile)
     password = password_path.read_text(encoding="utf-8").rstrip("\r\n")
     if not 8 <= len(password) <= 512 or password.strip() != password:
         raise ProductLiveJourneyError(
@@ -154,6 +151,15 @@ def _require_expenses_within_project_window(profile: Mapping[str, Any]) -> None:
             raise ProductLiveJourneyError(
                 "mybee_live_profile.expense_outside_project_window",
                 f"expense {expense_id} is outside the Project operating window",
+            )
+
+
+def _require_expense_semantics(profile: Mapping[str, Any]) -> None:
+    for expense_id, expense in profile["scenarios"]["expenses"].items():
+        if expense["source_kind"] != expense["settlement_method"]:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.expense_semantics_conflict",
+                f"expense {expense_id} source kind conflicts with settlement method",
             )
 
 
@@ -294,9 +300,7 @@ class ProductLiveJourneyCheckpointStore:
             "authority_receipt_refs": _bounded_receipt_map(
                 authority_receipt_refs or {}, "authority_receipt_refs"
             ),
-            "result_hashes": _bounded_receipt_map(
-                result_hashes or {}, "result_hashes"
-            ),
+            "result_hashes": _bounded_receipt_map(result_hashes or {}, "result_hashes"),
         }
         evidence_ref = _evidence_ref(evidence_manifest_ref)
         with self._locked():
@@ -349,8 +353,7 @@ class ProductLiveJourneyCheckpointStore:
             if path.is_file():
                 current = _load_json_object(path, max_bytes=65_536)
                 if (
-                    current.get("scenario_manifest_hash")
-                    != self.scenario_manifest_hash
+                    current.get("scenario_manifest_hash") != self.scenario_manifest_hash
                     or tuple(current.get("stage_ids") or ()) != self.stages
                 ):
                     raise ProductLiveJourneyError(
@@ -415,9 +418,7 @@ class ProductLiveJourneyCheckpointStore:
             return None
         return _load_json_object(path, max_bytes=65_536)
 
-    def _write_stage_unlocked(
-        self, stage_id: str, receipt: Mapping[str, Any]
-    ) -> None:
+    def _write_stage_unlocked(self, stage_id: str, receipt: Mapping[str, Any]) -> None:
         _bounded_receipt_map(receipt, "receipt")
         _atomic_write_json(self._stage_path(stage_id), receipt)
 
@@ -613,7 +614,10 @@ def _tenant(value: str) -> str:
 
 
 def _hash_ref(value: str, field_name: str) -> str:
-    if not isinstance(value, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", value) is None:
+    if (
+        not isinstance(value, str)
+        or re.fullmatch(r"sha256:[0-9a-f]{64}", value) is None
+    ):
         raise ProductLiveJourneyError(
             "mybee_live_checkpoint.hash_invalid",
             f"{field_name} must be a lowercase SHA-256 hash reference",

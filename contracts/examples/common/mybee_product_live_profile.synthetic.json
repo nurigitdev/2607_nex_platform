@@ -66,6 +66,9 @@
         "expense_date": "2027-02-01",
         "counterparty": "Synthetic Restaurant",
         "source_kind": "CORPORATE_CARD",
+        "expense_purpose": "EMPLOYEE_MEAL",
+        "settlement_method": "CORPORATE_CARD",
+        "evidence_kind": "CARD_RECEIPT",
         "initial_evidence_fixture_aliases": ["dinner_card_record"],
         "receipt_fixture_alias": "dinner_receipt"
       },
@@ -76,6 +79,9 @@
         "expense_date": "2027-02-02",
         "counterparty": "Synthetic Taxi",
         "source_kind": "PERSONAL_REIMBURSEMENT",
+        "expense_purpose": "TRANSPORTATION",
+        "settlement_method": "PERSONAL_REIMBURSEMENT",
+        "evidence_kind": "RECEIPT",
         "initial_evidence_fixture_aliases": ["taxi_payment_record"],
         "receipt_fixture_alias": "taxi_receipt"
       }

@@ -282,6 +282,9 @@
         "expense_date",
         "counterparty",
         "source_kind",
+        "expense_purpose",
+        "settlement_method",
+        "evidence_kind",
         "initial_evidence_fixture_aliases",
         "receipt_fixture_alias"
       ],
@@ -292,9 +295,16 @@
         "expense_date": {"type": "string", "format": "date"},
         "counterparty": {"$ref": "#/$defs/displayText"},
         "source_kind": {"enum": ["CORPORATE_CARD", "PERSONAL_REIMBURSEMENT", "BANK_TRANSFER"]},
+        "expense_purpose": {"$ref": "#/$defs/semanticEnum"},
+        "settlement_method": {"$ref": "#/$defs/semanticEnum"},
+        "evidence_kind": {"$ref": "#/$defs/semanticEnum"},
         "initial_evidence_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"},
         "receipt_fixture_alias": {"$ref": "#/$defs/alias"}
       }
+    },
+    "semanticEnum": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
     }
   }
 }

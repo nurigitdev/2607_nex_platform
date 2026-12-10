@@ -722,6 +722,14 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
         {"case_id": "case-a", "subject_revision": 3, "state": "APPROVED"},
     ]
     journal = {"journal_id": "journal-a", "journal_no": "J-1", "candidate_id": "candidate-a", "state": "POSTED"}
+    candidate_lines = [
+        {"line_no": 1, "account_id": "account-debit", "account_code": "60101005", "account_name": "Employee Benefits", "debit_original": "120000", "credit_original": "0", "semantic_keys": ["MB-COA-SGA-EMPLOYEE-BENEFIT"]},
+        {"line_no": 2, "account_id": "account-credit", "account_code": "20102001", "account_name": "Other Payables", "debit_original": "0", "credit_original": "120000", "semantic_keys": ["MB-COA-OTHER-PAYABLES"]},
+    ]
+    journal_lines = [
+        {"line_no": item["line_no"], "candidate_source_line_no": item["line_no"], "account_id": item["account_id"], "account_code_snapshot": item["account_code"], "account_name_snapshot": item["account_name"], "debit_original": item["debit_original"], "credit_original": item["credit_original"]}
+        for item in candidate_lines
+    ]
 
     def eos_dispatch(sql, _params):
         if "FROM eos_voucher_candidate WHERE" in sql:
@@ -736,6 +744,10 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
             return _SqlResult(cases)
         if "FROM eos_journal_header" in sql:
             return _SqlResult([journal])
+        if "FROM eos_voucher_candidate_line l" in sql:
+            return _SqlResult(candidate_lines)
+        if "FROM eos_journal_line" in sql:
+            return _SqlResult(journal_lines)
         raise AssertionError(sql)
 
     eos = _SqlEngine(eos_dispatch)
@@ -747,6 +759,9 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
         {"nex-eos": "eos", "nex-ae-api": "ae"}, tenant_id="TST0",
         interaction_id="interaction-a", candidate_id="candidate-a",
         project_code="TST0D270001",
+        expected_account_selection=q5.expected_account_selection(
+            json.loads(PROFILE.read_text(encoding="utf-8"))["scenarios"]["expenses"]["dinner"]
+        ),
     )
 
     assert all(result["checks"].values())
@@ -765,6 +780,9 @@ def test_q5_database_evidence_rejects_missing_browser_bound_candidate(monkeypatc
             {"nex-eos": "eos", "nex-ae-api": "ae"}, tenant_id="TST0",
             interaction_id="interaction", candidate_id="missing",
             project_code="TST0D270001",
+            expected_account_selection=q5.expected_account_selection(
+                json.loads(PROFILE.read_text(encoding="utf-8"))["scenarios"]["expenses"]["dinner"]
+            ),
         )
 
 
@@ -802,6 +820,7 @@ def test_q6_executes_two_independent_voucher_lineages_and_restart(monkeypatch):
     assert all(result["live"]["independence_checks"].values())
     assert len(result["live"]["browser"]["scenarios"]) == 2
     assert all(result["post_restart"]["checks"].values())
+    assert result["actual_remote_provider"] is True
     assert seen[-1] == "restart"
 
 

@@ -156,9 +156,7 @@ def test_profile_admission_rejects_symlink_and_tenant_drift(tmp_path: Path) -> N
 
     environ[PROFILE_FILE_ENV] = str(target)
     with pytest.raises(ProductLiveJourneyError) as mismatch:
-        admit_live_profile(
-            environ, schema_path=SCHEMA, expected_tenant_id="VO00"
-        )
+        admit_live_profile(environ, schema_path=SCHEMA, expected_tenant_id="VO00")
     assert mismatch.value.error_code == "mybee_live_profile.tenant_mismatch"
 
 
@@ -193,9 +191,26 @@ def test_profile_admission_rejects_expense_outside_project_window(
         admit_live_profile(environ, schema_path=SCHEMA)
 
     assert (
-        caught.value.error_code
-        == "mybee_live_profile.expense_outside_project_window"
+        caught.value.error_code == "mybee_live_profile.expense_outside_project_window"
     )
+
+
+def test_profile_admission_rejects_source_and_settlement_conflict(
+    tmp_path: Path,
+) -> None:
+    environ, _ = _protected_inputs(tmp_path)
+    path = Path(environ[PROFILE_FILE_ENV])
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    profile["scenarios"]["expenses"]["dinner"][
+        "settlement_method"
+    ] = "PERSONAL_REIMBURSEMENT"
+    path.write_text(json.dumps(profile), encoding="utf-8")
+    path.chmod(0o600)
+
+    with pytest.raises(ProductLiveJourneyError) as caught:
+        admit_live_profile(environ, schema_path=SCHEMA)
+
+    assert caught.value.error_code == "mybee_live_profile.expense_semantics_conflict"
 
 
 def test_checkpoint_store_persists_pass_and_exact_replay(tmp_path: Path) -> None:
@@ -228,8 +243,12 @@ def test_checkpoint_store_persists_pass_and_exact_replay(tmp_path: Path) -> None
     assert completed["terminal_status"] == "PASSED"
     assert replay["replay"] is True
     assert store.summary()["stages"]["TEST_MYBEE_001"] == "PASSED"
-    assert (tmp_path / "checkpoints/ca00q-test-run-001/run.json").stat().st_mode & 0o777 == 0o600
-    assert (tmp_path / "checkpoints/ca00q-test-run-001/TEST_MYBEE_001.json").stat().st_mode & 0o777 == 0o600
+    assert (
+        tmp_path / "checkpoints/ca00q-test-run-001/run.json"
+    ).stat().st_mode & 0o777 == 0o600
+    assert (
+        tmp_path / "checkpoints/ca00q-test-run-001/TEST_MYBEE_001.json"
+    ).stat().st_mode & 0o777 == 0o600
 
 
 def test_checkpoint_store_enforces_order_and_semantic_identity(tmp_path: Path) -> None:
@@ -241,7 +260,9 @@ def test_checkpoint_store_enforces_order_and_semantic_identity(tmp_path: Path) -
             tenant_id="VO00",
             actor_aliases=("requester",),
         )
-    assert predecessor.value.error_code == "mybee_live_checkpoint.predecessor_incomplete"
+    assert (
+        predecessor.value.error_code == "mybee_live_checkpoint.predecessor_incomplete"
+    )
 
     _pass_stage(store, "TEST_MYBEE_001")
     store.begin_stage(
@@ -345,9 +366,7 @@ def test_executable_admission_initializes_empty_store_without_mutation(
 
     assert result["status"] == "ADMISSION_READY"
     assert result["profile"]["tenant_id"] == "VO00"
-    assert result["checkpoint"]["stages"] == {
-        stage: None for stage in CANONICAL_STAGES
-    }
+    assert result["checkpoint"]["stages"] == {stage: None for stage in CANONICAL_STAGES}
     assert result["business_mutation_performed"] is False
     assert password not in json.dumps(result)
 
@@ -356,9 +375,7 @@ def test_executable_admission_fails_closed_without_checkpoint_root(
     tmp_path: Path,
 ) -> None:
     environ, _ = _protected_inputs(tmp_path, tenant_id="VO00")
-    environ.update(
-        {runner.EXECUTION_ENV: "1", runner.RUN_ID_ENV: "ca00q-live-001"}
-    )
+    environ.update({runner.EXECUTION_ENV: "1", runner.RUN_ID_ENV: "ca00q-live-001"})
 
     result = runner.run_source_admission(environ, execute=True)
 

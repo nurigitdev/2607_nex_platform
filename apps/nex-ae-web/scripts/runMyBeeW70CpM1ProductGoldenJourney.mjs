@@ -913,7 +913,7 @@ export function screenCapture(directory, prefix) {
         });
       }
       index += 1;
-      const file = `mybee-m1-${prefix}-${String(index).padStart(2, "0")}-${stage}.png`;
+      const file = `mybee-m1-${prefix}-${String(index).padStart(3, "0")}-${stage}.png`;
       const bytes = await page.screenshot({
         fullPage: true,
         animations: "disabled"

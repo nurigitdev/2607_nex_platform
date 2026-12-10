@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,16 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parents[2]
-for relative in ("services/_shared", "scripts/deployment"):
+for relative in ("services/_shared", "scripts/deployment", "domains/mybee"):
     sys.path.insert(0, str(ROOT / relative))
 
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
 import run_mybee_w80_ca00q4_three_stage_approval as q4
+from mybee_ax.orchestration.expense_account_policy import (
+    ExpenseAccountSelection,
+    load_expense_account_policy,
+)
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.database import sqlalchemy_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -33,14 +38,48 @@ DEFAULT_REPORT = ROOT / "reports/deployment/mybee-w80-ca00q5-dinner-voucher.json
 DEFAULT_BROWSER_REPORT = ROOT / (
     "reports/deployment/mybee-w80-ca00q5-browser-evidence.json"
 )
-PRIVATE_FAILURE_LOG = ROOT / (
-    "reports/private/mybee-w80-ca00q5-runtime-failure.log"
-)
+PRIVATE_FAILURE_LOG = ROOT / ("reports/private/mybee-w80-ca00q5-runtime-failure.log")
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00q5-dinner-voucher"
 
 
 class DinnerVoucherJourneyError(RuntimeError):
     pass
+
+
+def expense_scenario(
+    *,
+    expense: Mapping[str, Any],
+    scenario_id: str,
+    project_code: str,
+    company_code: str,
+) -> dict[str, Any]:
+    return {
+        "scenario_id": scenario_id,
+        "prompt": (
+            f"회사 코드 {company_code} 기준으로 {expense['expense_date']} 공급사 "
+            f"{expense['counterparty']}의 {expense['currency']} {expense['amount']} "
+            f"{expense['title']} 비용을 Project {project_code}의 품의서와 전표로 "
+            f"처리해줘. 비용 목적은 {expense['expense_purpose']}, 정산 방식은 "
+            f"{expense['settlement_method']}, 증빙 종류는 {expense['evidence_kind']}이고 "
+            f"비용 원천은 {expense['source_kind']}이야. 품의 제목은 "
+            f"{expense['title']} 비용 품의이고 Project 원가 배부는 수행하지 마."
+        ),
+        "expected_business_stages": 2,
+        "outcome": "ACCOUNTING_CORRECTION",
+    }
+
+
+def expected_account_selection(
+    expense: Mapping[str, Any],
+) -> ExpenseAccountSelection:
+    return load_expense_account_policy().select(
+        {
+            "expense_purpose": expense["expense_purpose"],
+            "settlement_method": expense["settlement_method"],
+            "evidence_kind": expense["evidence_kind"],
+            "currency": expense["currency"],
+        }
+    )
 
 
 def run_dinner_voucher(
@@ -58,25 +97,22 @@ def run_dinner_voucher(
     def live_extension(**values: Any) -> Mapping[str, Any]:
         admitted = values["admitted"]
         profile = admitted.profile
-        requester = _actor(profile, profile["scenarios"]["proposal_two_stage"]["requester_alias"])
+        requester = _actor(
+            profile, profile["scenarios"]["proposal_two_stage"]["requester_alias"]
+        )
         approvers = _business_approvers(profile, requester, count=2)
         accounting = _authority_actor(profile, "ACCOUNTING_APPROVER")
         tenant_admin = _actor(profile, "tenant_admin")
         expense = profile["scenarios"]["expenses"]["dinner"]
         project_code = str(values["state"]["project"]["approved_project_code"])
         company_code = str(profile["tenant"]["legal_entity"]["company_code"])
-        scenario = {
-            "scenario_id": "dinner-expense",
-            "prompt": (
-                f"회사 코드 {company_code} 기준으로 {expense['expense_date']} 공급사 "
-                f"{expense['counterparty']}의 {expense['currency']} {expense['amount']} "
-                f"{expense['title']} 비용을 Project {project_code}의 품의서와 전표로 "
-                f"처리해줘. 품의 제목은 {expense['title']} 비용 품의이고 Project "
-                "원가 배부는 수행하지 마."
-            ),
-            "expected_business_stages": 2,
-            "outcome": "ACCOUNTING_CORRECTION",
-        }
+        scenario = expense_scenario(
+            expense=expense,
+            scenario_id="dinner-expense",
+            project_code=project_code,
+            company_code=company_code,
+        )
+        account_selection = expected_account_selection(expense)
         semantics = {
             "operation": "dinner-voucher-accounting-correction-posting",
             "profile_hash": admitted.profile_hash,
@@ -100,9 +136,16 @@ def run_dinner_voucher(
             ),
             "NEX_MYBEE_W80_CA00Q5_REQUESTER_EMPLOYEE_ID": str(requester["employee_id"]),
             "NEX_MYBEE_W80_CA00Q5_REQUESTER_SUBJECT_ID": str(requester["employee_id"]),
+            "NEX_MYBEE_W80_CA00Q5_REQUESTER_DISPLAY_NAME": str(
+                requester["display_name"]
+            ),
             "NEX_MYBEE_W80_CA00Q5_REQUESTER_PASSWORD": admitted.initial_password,
-            "NEX_MYBEE_W80_CA00Q5_BUSINESS_EMPLOYEE_ID": str(approvers[0]["employee_id"]),
-            "NEX_MYBEE_W80_CA00Q5_BUSINESS_SUBJECT_ID": str(approvers[0]["employee_id"]),
+            "NEX_MYBEE_W80_CA00Q5_BUSINESS_EMPLOYEE_ID": str(
+                approvers[0]["employee_id"]
+            ),
+            "NEX_MYBEE_W80_CA00Q5_BUSINESS_SUBJECT_ID": str(
+                approvers[0]["employee_id"]
+            ),
             "NEX_MYBEE_W80_CA00Q5_BUSINESS_PASSWORD": admitted.initial_password,
             "NEX_MYBEE_W80_CA00Q5_BUSINESS_APPROVERS_JSON": json.dumps(
                 [
@@ -115,7 +158,9 @@ def run_dinner_voucher(
                 ],
                 separators=(",", ":"),
             ),
-            "NEX_MYBEE_W80_CA00Q5_ACCOUNTING_EMPLOYEE_ID": str(accounting["employee_id"]),
+            "NEX_MYBEE_W80_CA00Q5_ACCOUNTING_EMPLOYEE_ID": str(
+                accounting["employee_id"]
+            ),
             "NEX_MYBEE_W80_CA00Q5_ACCOUNTING_PASSWORD": admitted.initial_password,
             "NEX_MYBEE_W80_CA00Q5_TENANT_ADMIN_EMPLOYEE_ID": str(
                 tenant_admin["employee_id"]
@@ -124,16 +169,12 @@ def run_dinner_voucher(
             "NEX_MYBEE_W80_CA00Q5_ACCOUNTING_POSITION_TYPE": str(
                 accounting["position_type"]
             ),
-            "NEX_MYBEE_W80_CA00Q5_POLICY_EFFECTIVE_FROM": str(
-                expense["expense_date"]
-            ),
+            "NEX_MYBEE_W80_CA00Q5_POLICY_EFFECTIVE_FROM": str(expense["expense_date"]),
         }
         try:
             browser = _run_browser(browser_env)
         except DinnerVoucherJourneyError as exc:
-            diagnostic = _capture_runtime_failure_logs(
-                values["runtime_env"], root=root
-            )
+            diagnostic = _capture_runtime_failure_logs(values["runtime_env"], root=root)
             raise DinnerVoucherJourneyError(
                 f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
             ) from exc
@@ -143,9 +184,12 @@ def run_dinner_voucher(
             interaction_id=str(browser["scenarios"][0]["interaction_id"]),
             candidate_id=str(browser["scenarios"][0]["candidate_id"]),
             project_code=project_code,
+            expected_account_selection=account_selection,
         )
         if not all(database["checks"].values()):
-            failed = sorted(name for name, passed in database["checks"].items() if not passed)
+            failed = sorted(
+                name for name, passed in database["checks"].items() if not passed
+            )
             raise DinnerVoucherJourneyError(
                 "CA00Q.5 database invariants failed: " + ",".join(failed)
             )
@@ -154,8 +198,10 @@ def run_dinner_voucher(
             stage_semantic_hash=str(started["stage_semantic_hash"]),
             terminal_status="PASSED",
             authoritative_resource_refs={
-                "spend_execution": "eos.spend-execution:" + database["lineage"]["spend_execution_id"],
-                "voucher_candidate": "eos.voucher-candidate:" + database["lineage"]["candidate_id"],
+                "spend_execution": "eos.spend-execution:"
+                + database["lineage"]["spend_execution_id"],
+                "voucher_candidate": "eos.voucher-candidate:"
+                + database["lineage"]["candidate_id"],
                 "journal": "eos.journal:" + database["lineage"]["journal_id"],
             },
             resource_versions={
@@ -201,6 +247,9 @@ def run_dinner_voucher(
             interaction_id=str(state["browser"]["scenarios"][0]["interaction_id"]),
             candidate_id=str(state["browser"]["scenarios"][0]["candidate_id"]),
             project_code=str(values["state"]["project"]["approved_project_code"]),
+            expected_account_selection=expected_account_selection(
+                admitted.profile["scenarios"]["expenses"]["dinner"]
+            ),
         )
         replay = values["store"].begin_stage(
             "TEST_MYBEE_005",
@@ -214,7 +263,8 @@ def run_dinner_voucher(
             "spend_execution_stable": current["spend_execution"]
             == state["database"]["spend_execution"],
             "revisions_stable": current["revisions"] == state["database"]["revisions"],
-            "evidence_stable": current["spend_evidence"] == state["database"]["spend_evidence"],
+            "evidence_stable": current["spend_evidence"]
+            == state["database"]["spend_evidence"],
             "journal_stable": current["journal"] == state["database"]["journal"],
             "checkpoint_exact_replay": replay.get("replay") is True,
         }
@@ -252,7 +302,12 @@ def run_dinner_voucher(
         browser_report_path=DEFAULT_BROWSER_REPORT,
         additional_services=("nex-ae-web", "nex-mo"),
     )
-    return {**source, **result, "schema_version": SCHEMA_VERSION, "slice": "W80-CA00Q.5"}
+    return {
+        **source,
+        **result,
+        "schema_version": SCHEMA_VERSION,
+        "slice": "W80-CA00Q.5",
+    }
 
 
 def _source_admission(root: Path) -> dict[str, Any]:
@@ -371,6 +426,7 @@ def _database_evidence(
     interaction_id: str,
     candidate_id: str,
     project_code: str,
+    expected_account_selection: ExpenseAccountSelection,
 ) -> dict[str, Any]:
     eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
     ae = create_engine(sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool)
@@ -462,6 +518,52 @@ def _database_evidence(
                     {"tenant": tenant_id, "candidate": candidate_id},
                 ).mappings()
             ]
+            candidate_lines = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT l.line_no, l.account_id::text, a.account_code, "
+                        "a.name AS account_name, l.debit_original::text, "
+                        "l.credit_original::text, array_remove(array_agg(DISTINCT "
+                        "e.semantic_key), NULL) AS semantic_keys "
+                        "FROM eos_voucher_candidate_line l "
+                        "JOIN eos_account a ON a.tenant_id=l.tenant_id "
+                        "AND a.account_id=l.account_id "
+                        "LEFT JOIN eos_coa_account_binding b ON "
+                        "b.tenant_id=l.tenant_id AND b.account_id=l.account_id "
+                        "LEFT JOIN eos_coa_entry e ON e.entry_id=b.entry_id "
+                        "WHERE l.tenant_id=:tenant AND l.candidate_id=:candidate "
+                        "AND l.revision_no=:revision "
+                        "GROUP BY l.line_no, l.account_id, a.account_code, a.name, "
+                        "l.debit_original, l.credit_original ORDER BY l.line_no"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "candidate": candidate_id,
+                        "revision": candidate["current_revision_no"],
+                    },
+                ).mappings()
+            ]
+            journal_lines = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT line_no, candidate_source_line_no, account_id::text, "
+                        "account_code_snapshot, account_name_snapshot, "
+                        "debit_original::text, credit_original::text "
+                        "FROM eos_journal_line WHERE tenant_id=:tenant "
+                        "AND journal_id=:journal ORDER BY line_no"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "journal": (
+                            journal_rows[0]["journal_id"]
+                            if len(journal_rows) == 1
+                            else "00000000-0000-0000-0000-000000000000"
+                        ),
+                    },
+                ).mappings()
+            ]
         with ae.connect() as connection:
             result_count = int(
                 connection.execute(
@@ -484,6 +586,22 @@ def _database_evidence(
     approved = [item for item in cases if item["state"] == "APPROVED"]
     journal = journal_rows[0] if len(journal_rows) == 1 else {}
     spend = spend_rows[0] if len(spend_rows) == 1 else {}
+    debit_lines = [
+        item for item in candidate_lines if Decimal(item["debit_original"]) > 0
+    ]
+    credit_lines = [
+        item for item in candidate_lines if Decimal(item["credit_original"]) > 0
+    ]
+    expected_semantic_keys = {
+        expected_account_selection.debit_semantic_key,
+        expected_account_selection.credit_semantic_key,
+    }
+    observed_semantic_keys = {
+        str(key)
+        for item in candidate_lines
+        for key in (item.get("semantic_keys") or [])
+    }
+    candidate_by_line = {item["line_no"]: item for item in candidate_lines}
     checks = {
         "browser_bound_candidate_resolved": str(candidate["candidate_id"])
         == candidate_id,
@@ -508,6 +626,28 @@ def _database_evidence(
         "one_immutable_posted_journal": len(journal_rows) == 1
         and journal.get("state") == "POSTED",
         "journal_latest_candidate_linked": journal.get("candidate_id") == candidate_id,
+        "semantic_account_pair_selected": len(debit_lines) == 1
+        and len(credit_lines) == 1
+        and expected_account_selection.debit_semantic_key
+        in set(debit_lines[0].get("semantic_keys") or [])
+        and expected_account_selection.credit_semantic_key
+        in set(credit_lines[0].get("semantic_keys") or []),
+        "semantic_account_set_exact": observed_semantic_keys == expected_semantic_keys,
+        "foreign_accounts_payable_not_selected": (
+            "MB-COA-ACCOUNTS-PAYABLE-FX" not in observed_semantic_keys
+        ),
+        "journal_account_snapshots_match_candidate": len(journal_lines)
+        == len(candidate_lines)
+        and all(
+            item["candidate_source_line_no"] in candidate_by_line
+            and item["account_id"]
+            == candidate_by_line[item["candidate_source_line_no"]]["account_id"]
+            and item["account_code_snapshot"]
+            == candidate_by_line[item["candidate_source_line_no"]]["account_code"]
+            and item["account_name_snapshot"]
+            == candidate_by_line[item["candidate_source_line_no"]]["account_name"]
+            for item in journal_lines
+        ),
         "ia_result_published": result_count == 1,
     }
     evidence = {
@@ -535,6 +675,15 @@ def _database_evidence(
         "spend_evidence": spend_evidence,
         "accounting_cases": cases,
         "journal": journal,
+        "candidate_lines": candidate_lines,
+        "journal_lines": journal_lines,
+        "expected_account_selection": {
+            "debit_semantic_key": expected_account_selection.debit_semantic_key,
+            "credit_semantic_key": expected_account_selection.credit_semantic_key,
+            "rule_id": expected_account_selection.rule_id,
+            "selection_mode": expected_account_selection.selection_mode,
+            "policy_hash": expected_account_selection.policy_hash,
+        },
         "checks": checks,
         "secret_included": False,
         "raw_prompt_included": False,

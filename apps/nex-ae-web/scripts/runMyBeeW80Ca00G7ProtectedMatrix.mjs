@@ -28,6 +28,7 @@ const ENV = Object.freeze({
   tenantId: "NEX_MYBEE_W80_CA00G7_TENANT_ID",
   scenarios: "NEX_MYBEE_W80_CA00G7_SCENARIOS_JSON",
   requesterEmployeeId: "NEX_MYBEE_W80_CA00G7_REQUESTER_EMPLOYEE_ID",
+  requesterDisplayName: "NEX_MYBEE_W80_CA00G7_REQUESTER_DISPLAY_NAME",
   requesterPassword: "NEX_MYBEE_W80_CA00G7_REQUESTER_PASSWORD",
   requesterSubjectId: "NEX_MYBEE_W80_CA00G7_REQUESTER_SUBJECT_ID",
   businessEmployeeId: "NEX_MYBEE_W80_CA00G7_BUSINESS_EMPLOYEE_ID",
@@ -235,6 +236,17 @@ export async function runProtectedMatrix({
       environ[ENV.requesterPassword],
       actionTimeout
     );
+    const requesterDisplayName = String(
+      environ[ENV.requesterDisplayName] ?? ""
+    ).trim();
+    const requesterDisplayNameVerified = requesterDisplayName
+      ? await assertSessionIdentity(
+        requester,
+        environ[ENV.requesterEmployeeId],
+        requesterDisplayName,
+        actionTimeout
+      )
+      : false;
     const businessApprovers = [];
     for (const spec of businessApproverSpecs) {
       businessApprovers.push({
@@ -277,6 +289,9 @@ export async function runProtectedMatrix({
       }));
     }
     const checks = checkResults(results);
+    checks.requester_display_name_verified = requesterDisplayName
+      ? requesterDisplayNameVerified
+      : true;
     await logout(requester, actionTimeout);
     const evidence = {
       smoke_schema_version: schemaVersion,
@@ -286,6 +301,7 @@ export async function runProtectedMatrix({
       checks,
       preparation,
       browser_profile: browserProfile,
+      requester_display_name_verified: requesterDisplayNameVerified,
       observations: { authenticated_http_response_count: responses.length },
       raw_prompt_included: false,
       private_payload_included: false
@@ -1323,6 +1339,15 @@ async function newAuthenticatedPage(browser, contexts, responses, environ, emplo
     password
   });
   return page;
+}
+
+export async function assertSessionIdentity(page, account, displayName, timeout) {
+  const label = `${String(account).trim()}(${String(displayName).trim()})`;
+  await page.getByText(label, { exact: true }).waitFor({
+    state: "visible",
+    timeout
+  });
+  return true;
 }
 
 function publicScenario({

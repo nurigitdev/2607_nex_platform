@@ -15,6 +15,7 @@ const ENV_SUFFIXES = [
   "SCENARIOS_JSON",
   "REQUESTER_EMPLOYEE_ID",
   "REQUESTER_SUBJECT_ID",
+  "REQUESTER_DISPLAY_NAME",
   "REQUESTER_PASSWORD",
   "BUSINESS_EMPLOYEE_ID",
   "BUSINESS_SUBJECT_ID",
@@ -91,13 +92,19 @@ export async function runTaxiVoucherJourney({
   environ = process.env,
   importPlaywright
 } = {}) {
+  const screenPrefix = String(
+    environ.NEX_MYBEE_W80_CA00Q6_SCREEN_PREFIX ?? "w80-ca00q6"
+  ).trim();
+  if (!/^[a-z0-9][a-z0-9-]{2,95}$/.test(screenPrefix)) {
+    throw new Error("Q6ScreenPrefixInvalid");
+  }
   return runExpenseVoucherJourneys({
     environ: mapQ6Environment(environ),
     importPlaywright,
     expectedScenarioCount: 1,
     checkResults: q6Checks,
     schemaVersion: W80_CA00Q6_SCHEMA_VERSION,
-    screenPrefix: "w80-ca00q6"
+    screenPrefix
   });
 }
 

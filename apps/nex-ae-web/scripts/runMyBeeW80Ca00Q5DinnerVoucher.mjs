@@ -192,6 +192,9 @@ export async function runExpenseVoucherJourneys({
       environ,
       "NEX_MYBEE_W80_CA00Q5_REQUESTER_SUBJECT_ID"
     ),
+    NEX_MYBEE_W80_CA00G7_REQUESTER_DISPLAY_NAME: String(
+      environ.NEX_MYBEE_W80_CA00Q5_REQUESTER_DISPLAY_NAME ?? ""
+    ).trim(),
     NEX_MYBEE_W80_CA00G7_BUSINESS_EMPLOYEE_ID: required(
       environ,
       "NEX_MYBEE_W80_CA00Q5_BUSINESS_EMPLOYEE_ID"

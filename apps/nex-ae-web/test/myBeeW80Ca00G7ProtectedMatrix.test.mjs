@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  assertSessionIdentity,
   futureKoreanDate,
   isTransientBrowserFetch,
   moneyInputMatches,
@@ -13,6 +14,29 @@ import {
   runProtectedMatrix,
   splitSpendAmount
 } from "../scripts/runMyBeeW80Ca00G7ProtectedMatrix.mjs";
+
+test("requester session identity requires exact account and display name", async () => {
+  const observed = [];
+  const page = {
+    getByText(label, options) {
+      observed.push({ label, options });
+      return {
+        async waitFor(waitOptions) {
+          observed.push(waitOptions);
+        }
+      };
+    }
+  };
+
+  assert.equal(
+    await assertSessionIdentity(page, "41063541", "장수빈", 5000),
+    true
+  );
+  assert.deepEqual(observed, [
+    { label: "41063541(장수빈)", options: { exact: true } },
+    { state: "visible", timeout: 5000 }
+  ]);
+});
 
 test("proposal review derives a stable Korean future date", () => {
   assert.equal(
