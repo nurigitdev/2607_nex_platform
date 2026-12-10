@@ -46,3 +46,5 @@ tests/data/r14-s03-write-oracle*.json text eol=lf
 deployment/locks/nsl-rust-write-shadow-*.json text eol=lf
 deployment/locks/rust-write-shadow/** text eol=lf
 docs/slices/r14_s03*.md text eol=lf
+# The unchanged public Job projection is also owned by the WRITE host manifest.
+services/nex-ae-api/nex_ae_api/nsl_read_backends.py text eol=lf

@@ -6,6 +6,7 @@ on:
       - 'deployment/locks/nsl-rust-write-shadow-*.json'
       - 'deployment/locks/rust-write-shadow/**'
       - '.github/workflows/nsl-write-admission.yml'
+      - '.gitattributes'
   workflow_dispatch:
 permissions:
   contents: read
