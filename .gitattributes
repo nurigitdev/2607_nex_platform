@@ -27,3 +27,5 @@ scripts/smoke/data/s136_retrieval_package_calibration_v4.json text eol=lf
 tests/gb2_unit_inputs.py text eol=lf
 tests/test_gb2_unit_input_isolation.py text eol=lf
 tests/data/r14-s02-read-oracle* text eol=lf
+deployment/locks/nsl-rust-read-shadow-*.json text eol=lf
+.github/workflows/nsl-read-admission.yml text eol=lf

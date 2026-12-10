@@ -1,6 +1,6 @@
 # R14-S02 — Python Primary / Rust Shadow READ
 
-Status: implementation and qualification in progress; not admitted yet.
+Status: source qualification complete; additive admission prepared; original-release CI pending.
 
 The explicit AE READ comparison facade accepts one canonical PlanStep request,
 its bound ContextProjection and verified Skill artifact. The Python Primary
@@ -123,5 +123,25 @@ branch**, with zero LLVM warnings and enforced Platform **95% / 94%** minimums.
 Immutable Core coverage remains **99.00% / 98.03%**, and the NSL local quality
 command ran exactly once: **2,391 PASS**, Python **99.28% / 98.11%**.
 Linux/Windows immutable Core CI runs are `48443706276` (Rust) and `48443710188`
-(Python), both PASS. New producer/admission CI remains pending at this source
-commit; no new bundle is admitted until those artifacts are actually verified.
+(Python), both PASS. The successful new producer is `4a179d9df3bf589733fac9d322e12252157b41b3`
+(tree `81b797e289ba220bfa1f435cf641a874e9f84660`), run
+[48468554360](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48468554360),
+attempt 1: historical wheel and Linux/Windows qualification all PASS.
+The separate admission entry is
+`deployment/locks/nsl-rust-read-shadow-v1-4a179d9df3bf589733fac9d322e12252157b41b3.json`,
+externally pinned by SHA-256
+`98538421868efe7269dd7248eb1bc472c906cb2c960005e807ce0b4ff644c719`.
+Both original artifact ZIP digests, exact inventory/source/binary/parent hashes
+and independent byte-identical tar repacks were verified locally. The actual
+Linux producer binary also passed all **122** boundary tests on Ubuntu 20.04
+(glibc 2.31, maximum required symbol version 2.30). Original-binary admission CI
+is pending; there is no default backend switch or production Primary admission.
+
+
+Historical wheel reproduction is explicitly pinned to CPython 3.12.3 on Ubuntu
+22.04 (zlib 1.2.11), `SOURCE_DATE_EPOCH=315532800` and original 0664 member modes.
+The first source CI attempt rejected a different build before installation;
+the admitted 194,319-byte wheel SHA-256 was preserved. A separate test-only
+repair canonicalizes the native fixture root, matching `ReadHost::load` and
+Windows verbatim paths. Production host code and rejection rules did not change.
+Failed producer candidates are retained as evidence and are not admitted.
