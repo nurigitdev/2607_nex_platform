@@ -124,7 +124,7 @@ export function ApplicationShell() {
           </div>
           {identity.visible ? (
             <div className={styles.sessionActions}>
-              <span>{identity.account}</span>
+              <span>{identity.label}</span>
               <Button
                 variant="ghost"
                 size="sm"

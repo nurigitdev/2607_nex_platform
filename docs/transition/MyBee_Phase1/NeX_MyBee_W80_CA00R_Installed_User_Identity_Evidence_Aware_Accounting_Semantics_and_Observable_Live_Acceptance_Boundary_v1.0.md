@@ -124,6 +124,14 @@ Propagate the bounded OA display-name projection through browser session issue
 and introspection, admit it in AE Web, and render `account(display name)` across
 login, refresh, logout, expiration, and revocation.
 
+**As-Built:** CLOSED on 2026-12-10. OA persists only the bounded subject display
+name in existing session metadata and refreshes it from the current membership
+snapshot during read/introspection; no migration was required. The browser
+contract admits the optional projection, AE Web validates it, and the installed
+shell renders `account(display name)` while retaining the account-only fallback
+for legacy/mock sessions. Contract-tree, OA/AE session, Web, and TypeScript
+verification passed.
+
 ### W80-CA00R.3: Evidence-Aware Semantic Account Policy
 
 Introduce the versioned typed policy, register approved semantic mappings,

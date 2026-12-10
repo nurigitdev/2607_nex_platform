@@ -213,7 +213,8 @@ def sqlite_session_registry() -> tuple[SqlAlchemyOaSessionRegistry, object]:
 
 
 def test_session_issue_snapshot_matches_browser_contract_and_hides_credentials() -> None:
-    registry = InMemoryOaSessionRegistry(memory_membership_registry())
+    memberships = memory_membership_registry()
+    registry = InMemoryOaSessionRegistry(memberships)
     issued = registry.issue_session(
         {
             "tenant_id": "tenant-a",
@@ -230,12 +231,35 @@ def test_session_issue_snapshot_matches_browser_contract_and_hides_credentials()
     assert session["browser_session_schema_version"] == OA_BROWSER_SESSION_SCHEMA_VERSION
     assert session["tenant_ref"] == {"type": "oa.tenant", "id": "tenant-a"}
     assert session["subject_ref"] == {"type": "oa.user", "id": "user-a"}
+    assert session["subject_display_name"]
     assert session["scopes"] == ["workspace:use"]
     assert session["roles"] == ["employee", "analyst"]
     assert issued["credential_delivery"]["raw_token_included"] is False
     assert issued["metadata"]["raw_token_stored"] is False
     assert "access_token" not in serialized
     assert "secret-value" not in serialized
+
+
+def test_session_introspection_projects_latest_subject_display_name() -> None:
+    memberships = memory_membership_registry()
+    registry = InMemoryOaSessionRegistry(memberships)
+    issued = registry.issue_session(
+        {"tenant_id": "tenant-a", "subject_id": "user-a"}
+    )
+    session_id = issued["session"]["session_id"]
+    original_name = issued["session"]["subject_display_name"]
+
+    memberships.subject_registry.subjects[("tenant-a", "user-a")][
+        "display_name"
+    ] = "홍길동"
+    introspection = registry.introspect_session({"session_id": session_id})
+    readback = registry.get_session(session_id)
+
+    assert original_name != "홍길동"
+    assert introspection["session"]["subject_display_name"] == "홍길동"
+    assert readback is not None
+    assert readback["session"]["subject_display_name"] == "홍길동"
+    assert "phone" not in json.dumps(introspection, ensure_ascii=False).lower()
 
 
 def test_session_issue_requires_active_membership_and_granted_scopes() -> None:

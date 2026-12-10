@@ -49,6 +49,7 @@ export function createAnonymousSessionState({
     sessionId: null,
     tenantRef: null,
     subjectRef: null,
+    displayName: null,
     scopes: [],
     roles: [],
     reason,
@@ -113,6 +114,7 @@ export function normalizeBrowserSessionSnapshot(snapshot) {
       sessionId: requiredText(snapshot.session_id, "SESSION_ID_INVALID"),
       tenantRef,
       subjectRef,
+      displayName: optionalText(snapshot.subject_display_name),
       scopes,
       roles,
       reason: null,
@@ -148,6 +150,7 @@ export function buildSessionStateSummary(sessionState) {
     session_id_present: Boolean(sessionState.sessionId),
     tenant_ref: sessionState.tenantRef,
     subject_ref: sessionState.subjectRef,
+    subject_display_name_present: Boolean(sessionState.displayName),
     scope_count: sessionState.scopes.length,
     role_count: sessionState.roles.length,
     reason: sessionState.reason,
@@ -377,6 +380,16 @@ function requiredText(value, status) {
   if (typeof value !== "string" || !value.trim()) {
     throw new SessionClientError("Browser session field is required.", {
       status
+    });
+  }
+  return value.trim();
+}
+
+function optionalText(value) {
+  if (value == null) return null;
+  if (typeof value !== "string" || !value.trim()) {
+    throw new SessionClientError("Browser session optional field is invalid.", {
+      status: "SESSION_SUBJECT_DISPLAY_NAME_INVALID"
     });
   }
   return value.trim();

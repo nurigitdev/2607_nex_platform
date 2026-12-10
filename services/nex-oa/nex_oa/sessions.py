@@ -115,6 +115,7 @@ class InMemoryOaSessionRegistry:
                 issue_request,
                 authorization=authorization,
             ),
+            subject_display_name=_subject_display_name(membership),
         )
         self.sessions[record["session_id"]] = deepcopy(record)
         return build_session_issue_response(record, membership=membership)
@@ -124,13 +125,21 @@ class InMemoryOaSessionRegistry:
         record = self.sessions.get(normalized_session_id)
         if record is None:
             return None
-        return build_session_issue_response(record, membership=None)
+        current = _with_current_subject_display_name(
+            record,
+            membership_registry=self.membership_registry,
+        )
+        return build_session_issue_response(current, membership=None)
 
     def introspect_session(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         introspection_request = normalize_session_introspection_request(payload)
         record = self.sessions.get(introspection_request["session_id"])
         if record is not None:
             record = refresh_session_for_introspection(record)
+            record = _with_current_subject_display_name(
+                record,
+                membership_registry=self.membership_registry,
+            )
             self.sessions[introspection_request["session_id"]] = deepcopy(record)
         return build_session_introspection_response(record)
 
@@ -182,6 +191,7 @@ class SqlAlchemyOaSessionRegistry:
                 issue_request,
                 authorization=authorization,
             ),
+            subject_display_name=_subject_display_name(membership),
         )
         try:
             stored = self._run_in_transaction(
@@ -200,7 +210,11 @@ class SqlAlchemyOaSessionRegistry:
             raise _session_unavailable() from exc
         if record is None:
             return None
-        return build_session_issue_response(record, membership=None)
+        current = _with_current_subject_display_name(
+            record,
+            membership_registry=self._membership_registry,
+        )
+        return build_session_issue_response(current, membership=None)
 
     def introspect_session(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         introspection_request = normalize_session_introspection_request(payload)
@@ -213,6 +227,11 @@ class SqlAlchemyOaSessionRegistry:
             )
         except SQLAlchemyError as exc:
             raise _session_unavailable() from exc
+        if record is not None:
+            record = _with_current_subject_display_name(
+                record,
+                membership_registry=self._membership_registry,
+            )
         return build_session_introspection_response(record)
 
     def revoke_session(self, session_id: str) -> dict[str, Any]:
@@ -754,6 +773,7 @@ def build_session_record(
     claims: UserClaims,
     *,
     status: str = "ACTIVE",
+    subject_display_name: str | None = None,
 ) -> dict[str, Any]:
     normalized_status = normalize_session_status(status)
     now = _utc_now()
@@ -780,14 +800,21 @@ def build_session_record(
         "last_seen_at": claims.issued_at,
         "idle_expires_at": idle_expires_at.isoformat().replace("+00:00", "Z"),
         "revoked_at": None,
-        "metadata": safe_session_metadata(),
+        "metadata": {
+            **safe_session_metadata(),
+            **(
+                {"subject_display_name": _display_name(subject_display_name)}
+                if subject_display_name is not None
+                else {}
+            ),
+        },
         "created_at": now,
         "updated_at": now,
     }
 
 
 def build_browser_session_snapshot(record: Mapping[str, Any]) -> dict[str, Any]:
-    return {
+    snapshot = {
         "browser_session_schema_version": OA_BROWSER_SESSION_SCHEMA_VERSION,
         "session_id": _non_empty_text(
             record.get("session_id"), field_name="session_id"
@@ -817,6 +844,10 @@ def build_browser_session_snapshot(record: Mapping[str, Any]) -> dict[str, Any]:
         "auth_time": _non_empty_text(record.get("auth_time"), field_name="auth_time"),
         "metadata": safe_session_metadata(),
     }
+    subject_display_name = _record_subject_display_name(record)
+    if subject_display_name is not None:
+        snapshot["subject_display_name"] = subject_display_name
+    return snapshot
 
 
 def build_session_issue_response(
@@ -1160,6 +1191,73 @@ def _membership_record(membership: Mapping[str, Any]) -> Mapping[str, Any]:
             detail="OA membership snapshot is missing membership details.",
         )
     return record
+
+
+def _subject_display_name(membership: Mapping[str, Any]) -> str:
+    subject_registry_snapshot = membership.get("subject_registry_snapshot")
+    if not isinstance(subject_registry_snapshot, Mapping):
+        raise OaSessionError(
+            status_code=500,
+            error_code="oa.membership_snapshot_invalid",
+            detail="OA membership snapshot is missing subject identity details.",
+        )
+    subject = subject_registry_snapshot.get("subject")
+    if not isinstance(subject, Mapping):
+        raise OaSessionError(
+            status_code=500,
+            error_code="oa.membership_snapshot_invalid",
+            detail="OA membership snapshot is missing subject identity details.",
+        )
+    return _display_name(subject.get("display_name"))
+
+
+def _with_current_subject_display_name(
+    record: Mapping[str, Any],
+    *,
+    membership_registry: OaTenantMembershipRegistry,
+) -> dict[str, Any]:
+    tenant_ref = record.get("tenant_ref")
+    subject_ref = record.get("subject_ref")
+    if not isinstance(tenant_ref, Mapping) or not isinstance(subject_ref, Mapping):
+        return deepcopy(dict(record))
+    try:
+        membership = membership_registry.get_membership(
+            tenant_id=str(tenant_ref.get("id", "")),
+            subject_id=str(subject_ref.get("id", "")),
+        )
+    except OaMembershipError:
+        return deepcopy(dict(record))
+    if membership is None:
+        return deepcopy(dict(record))
+    metadata = record.get("metadata")
+    stored_metadata = dict(metadata) if isinstance(metadata, Mapping) else {}
+    stored_metadata["subject_display_name"] = _subject_display_name(membership)
+    return {**deepcopy(dict(record)), "metadata": stored_metadata}
+
+
+def _record_subject_display_name(record: Mapping[str, Any]) -> str | None:
+    metadata = record.get("metadata")
+    if not isinstance(metadata, Mapping):
+        return None
+    value = metadata.get("subject_display_name")
+    return _display_name(value) if value is not None else None
+
+
+def _display_name(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise OaSessionError(
+            status_code=500,
+            error_code="oa.session_subject_display_name_invalid",
+            detail="OA subject display name is invalid.",
+        )
+    normalized = value.strip()
+    if len(normalized) > 200:
+        raise OaSessionError(
+            status_code=500,
+            error_code="oa.session_subject_display_name_invalid",
+            detail="OA subject display name is invalid.",
+        )
+    return normalized
 
 
 def _reject_unsupported_or_sensitive_session_fields(

@@ -123,6 +123,7 @@
         "token_use": {"const": "user"},
         "tenant_ref": {"$ref": "#/$defs/tenant_ref"},
         "subject_ref": {"$ref": "#/$defs/subject_ref"},
+        "subject_display_name": {"type": "string", "minLength": 1, "maxLength": 200},
         "scopes": {"$ref": "#/$defs/string_list"},
         "roles": {"$ref": "#/$defs/string_list"},
         "issued_at": {"type": "string", "format": "date-time"},

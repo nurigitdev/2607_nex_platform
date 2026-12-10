@@ -62,16 +62,34 @@ describe("AE Web session client", () => {
   });
 
   it("normalizes an active OA browser session snapshot into safe web state", () => {
-    const state = normalizeBrowserSessionSnapshot(activeSession());
+    const state = normalizeBrowserSessionSnapshot(
+      activeSession({ subject_display_name: " 홍길동 " })
+    );
     const summary = buildSessionStateSummary(state);
 
     assert.equal(state.status, "authenticated");
     assert.deepEqual(state.tenantRef, { type: "oa.tenant", id: "tenant-a" });
     assert.deepEqual(state.subjectRef, { type: "oa.user", id: "user-a" });
+    assert.equal(state.displayName, "홍길동");
     assert.deepEqual(state.scopes, ["workspace:use", "documents:upload"]);
     assert.equal(summary.scope_count, 2);
     assert.equal(summary.role_count, 1);
     assert.equal(summary.session_id_present, true);
+    assert.equal(summary.subject_display_name_present, true);
+  });
+
+  it("keeps legacy sessions compatible and rejects malformed display names", () => {
+    assert.equal(normalizeBrowserSessionSnapshot(activeSession()).displayName, null);
+    for (const subjectDisplayName of ["", "   ", 42]) {
+      assert.throws(
+        () => normalizeBrowserSessionSnapshot(
+          activeSession({ subject_display_name: subjectDisplayName })
+        ),
+        error =>
+          error instanceof SessionClientError &&
+          error.status === "SESSION_SUBJECT_DISPLAY_NAME_INVALID"
+      );
+    }
   });
 
   it("normalizes expired and revoked snapshots to non-authenticated states", () => {

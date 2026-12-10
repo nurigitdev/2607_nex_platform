@@ -13,6 +13,7 @@
     "type": "oa.user",
     "id": "user-local"
   },
+  "subject_display_name": "홍길동",
   "scopes": [
     "workspace:use",
     "documents:upload"

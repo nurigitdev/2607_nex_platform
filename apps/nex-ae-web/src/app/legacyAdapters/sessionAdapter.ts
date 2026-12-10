@@ -59,10 +59,17 @@ export function projectSessionIdentity({
   const buildPresentation = buildSessionIdentityPresentation as unknown as (options: {
     readonly sessionState: SessionState;
     readonly employeeId?: string;
-  }) => { readonly visible: boolean; readonly account: string };
+  }) => {
+    readonly visible: boolean;
+    readonly account: string;
+    readonly displayName: string;
+    readonly label: string;
+  };
   const presentation = buildPresentation({ sessionState, employeeId });
   return Object.freeze({
     visible: presentation.visible,
     account: presentation.account,
+    displayName: presentation.displayName,
+    label: presentation.label,
   });
 }

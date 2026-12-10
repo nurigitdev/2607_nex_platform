@@ -11,6 +11,7 @@
     "token_use": "user",
     "tenant_ref": {"type": "oa.tenant", "id": "company"},
     "subject_ref": {"type": "oa.user", "id": "employee-1001"},
+    "subject_display_name": "홍길동",
     "scopes": ["workspace:use"],
     "roles": ["admin"],
     "issued_at": "2026-10-04T01:00:00Z",
