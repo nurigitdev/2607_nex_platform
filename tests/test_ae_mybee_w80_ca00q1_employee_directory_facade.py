@@ -38,3 +38,26 @@ def test_employee_directory_facade_forwards_only_admitted_tenant_authority() -> 
         ("include_contact", "false"),
     )
     assert source.calls[1]["method"] == "POST"
+
+
+def test_employee_directory_facade_forwards_versioned_identity_reconciliation() -> None:
+    client, source = _app()
+    path = "/api/v1/administration/tenants/VO00/employee-directory/subject-1"
+
+    fetched = client.get(
+        path, headers=_headers("VO00", AE_TENANT_ORGANIZATION_READ_SCOPE)
+    )
+    updated = client.patch(
+        path,
+        headers=_headers("VO00", AE_TENANT_ORGANIZATION_ADMIN_SCOPE),
+        json={"expected_version": 1, "display_name": "\uc7a5\uc218\ube48"},
+    )
+
+    assert fetched.status_code == 200
+    assert updated.status_code == 200
+    assert source.calls[0]["path"].endswith(
+        "/VO00/employee-directory/subject-1"
+    )
+    assert source.calls[0]["method"] == "GET"
+    assert source.calls[1]["method"] == "PATCH"
+    assert source.calls[1]["payload"]["display_name"] == "\uc7a5\uc218\ube48"

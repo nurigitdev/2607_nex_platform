@@ -147,6 +147,9 @@ def test_user_create_update_and_exact_replay() -> None:
     )
     assert updated["user"]["display_name"] == "User Changed"
     assert updated["user"]["subject_revision"] == 2
+    assert service.get_user(
+        tenant_id="tenant-one", subject_id="user-1", context=_context()
+    )["user"] == updated["user"]
     assert (
         service.update_user(
             tenant_id="tenant-one",
@@ -796,6 +799,16 @@ def test_routes_require_tenant_scope_and_actor_binding() -> None:
         },
     )
     assert updated.status_code == 200
+    fetched = TestClient(app).get(
+        "/internal/v1/admin/tenants/tenant-one/users/user-1",
+        headers={
+            **headers,
+            "X-NeX-Actor-Tenant-Id": "tenant-one",
+            "X-NeX-Actor-Subject-Id": "admin-1",
+        },
+    )
+    assert fetched.status_code == 200
+    assert fetched.json()["user"]["display_name"] == "Route User"
     activated = TestClient(app).post(
         "/internal/v1/admin/tenants/tenant-one/users/user-1/"
         "credential-bootstrap/activate",

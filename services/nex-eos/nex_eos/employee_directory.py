@@ -18,6 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     select,
+    update,
 )
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -91,6 +92,14 @@ class EmployeeProfileInput:
     status: str = "ACTIVE"
 
 
+@dataclass(frozen=True)
+class EmployeeProfileDisplayNameUpdate:
+    tenant_id: str
+    subject_id: str
+    expected_version: int
+    display_name: str
+
+
 class SqlAlchemyEosEmployeeDirectoryRepository:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
@@ -143,6 +152,67 @@ class SqlAlchemyEosEmployeeDirectoryRepository:
         try:
             with self._session_factory() as session:
                 return [dict(row) for row in session.execute(statement).mappings()]
+        except SQLAlchemyError as exc:
+            raise _persistence_error() from exc
+
+    def update_display_name(
+        self, value: EmployeeProfileDisplayNameUpdate
+    ) -> dict[str, Any]:
+        tenant_id = _scoped("tenant_id", value.tenant_id)
+        subject_id = _scoped("subject_id", value.subject_id)
+        expected_version = _positive_version(value.expected_version)
+        display_name = _text("display_name", value.display_name, 200)
+        try:
+            with build_unit_of_work(self._session_factory) as transaction:
+                current = (
+                    transaction.db.execute(
+                        select(EOS_EMPLOYEE_PROFILE_TABLE).where(
+                            EOS_EMPLOYEE_PROFILE_TABLE.c.tenant_id == tenant_id,
+                            EOS_EMPLOYEE_PROFILE_TABLE.c.subject_id == subject_id,
+                        )
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if current is None:
+                    raise _not_found("employee profile was not found")
+                if (
+                    str(current["display_name"]) == display_name
+                    and int(current["version"])
+                    in {expected_version, expected_version + 1}
+                ):
+                    return {**dict(current), "replay": True}
+                if int(current["version"]) != expected_version:
+                    raise _conflict("employee profile version is stale")
+                next_version = expected_version + 1
+                changed = transaction.db.execute(
+                    update(EOS_EMPLOYEE_PROFILE_TABLE)
+                    .where(
+                        EOS_EMPLOYEE_PROFILE_TABLE.c.tenant_id == tenant_id,
+                        EOS_EMPLOYEE_PROFILE_TABLE.c.subject_id == subject_id,
+                        EOS_EMPLOYEE_PROFILE_TABLE.c.version == expected_version,
+                    )
+                    .values(
+                        display_name=display_name,
+                        version=next_version,
+                        updated_at=datetime.now(UTC),
+                    )
+                )
+                if changed.rowcount != 1:
+                    raise _conflict("employee profile version is stale")
+                updated = (
+                    transaction.db.execute(
+                        select(EOS_EMPLOYEE_PROFILE_TABLE).where(
+                            EOS_EMPLOYEE_PROFILE_TABLE.c.tenant_id == tenant_id,
+                            EOS_EMPLOYEE_PROFILE_TABLE.c.subject_id == subject_id,
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+                return {**dict(updated), "replay": False}
+        except EosEmployeeDirectoryError:
+            raise
         except SQLAlchemyError as exc:
             raise _persistence_error() from exc
 
@@ -240,6 +310,12 @@ def _scoped(field: str, value: object) -> str:
     return normalized
 
 
+def _positive_version(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise _invalid("expected_version is invalid")
+    return value
+
+
 def _employee_id(value: object) -> str:
     normalized = str(value or "").strip()
     if _EMPLOYEE_ID.fullmatch(normalized) is None:
@@ -299,6 +375,12 @@ def _invalid(detail: str) -> EosEmployeeDirectoryError:
 def _conflict(detail: str) -> EosEmployeeDirectoryError:
     return EosEmployeeDirectoryError(
         "EOS_EMPLOYEE_PROFILE_CONFLICT", detail, status_code=409
+    )
+
+
+def _not_found(detail: str) -> EosEmployeeDirectoryError:
+    return EosEmployeeDirectoryError(
+        "EOS_EMPLOYEE_PROFILE_NOT_FOUND", detail, status_code=404
     )
 
 

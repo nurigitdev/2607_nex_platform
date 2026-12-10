@@ -333,6 +333,15 @@ profile; actual identities, contacts, and credentials are restricted runtime
 inputs and never repository fixtures. The canonical document is
 [`NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md`](NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md).
 
+W80-CA00R follows the stateful journey closure with installed user-identity
+reconciliation, the OA-to-AE browser display-name projection, typed
+evidence-aware Account semantics, immutable VoucherCandidate review, and an
+opt-in headed Playwright acceptance profile. It preserves headless Gate
+defaults and prohibits direct database correction or scenario-specific Account
+selection:
+
+[`NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md`](NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

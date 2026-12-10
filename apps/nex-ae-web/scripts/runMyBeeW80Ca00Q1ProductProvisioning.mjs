@@ -113,6 +113,91 @@ async function fetchJson(page, path, options = {}) {
   }, { requestPath: path, requestOptions: options });
 }
 
+async function reconcileOaUser(page, { tenantId, actor, value }) {
+  const userPath = `/ae-api/api/v1/administration/tenants/${tenantId}/users/${encodeURIComponent(actor.employee_id)}`;
+  let current = await fetchJson(page, userPath);
+  if (current.status === 404) {
+    const created = await fetchJson(
+      page,
+      `/ae-api/api/v1/administration/tenants/${tenantId}/users`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          command_id: `ca00q1:${value.profile_id}:user:${actor.alias}`,
+          subject_id: actor.employee_id,
+          display_name: actor.display_name,
+          credential_bootstrap_ref: `oa.invitation:${tenantId}:${actor.employee_id}`,
+          authority_profile: selectedAuthorityProfile(actor),
+          metadata: { profile_alias: actor.alias }
+        })
+      }
+    );
+    if (![200, 201].includes(created.status)) {
+      throw new Error(`TenantUserStatus${created.status}`);
+    }
+    return { operation: "CREATED", result: created.body };
+  }
+  if (current.status !== 200 || !current.body?.user) {
+    throw new Error(`TenantUserReadStatus${current.status}`);
+  }
+  if (current.body.user.display_name === actor.display_name) {
+    return { operation: "UNCHANGED", result: current.body };
+  }
+  const updated = await fetchJson(page, userPath, {
+    method: "PATCH",
+    body: JSON.stringify({
+      command_id: `ca00r1:${value.profile_id}:oa-name:${actor.alias}:${current.body.user.subject_revision}`,
+      expected_revision: current.body.user.subject_revision,
+      display_name: actor.display_name
+    })
+  });
+  if (updated.status !== 200 || updated.body?.user?.display_name !== actor.display_name) {
+    throw new Error(`TenantUserReconciliationStatus${updated.status}`);
+  }
+  return { operation: "UPDATED", result: updated.body };
+}
+
+async function reconcileEosEmployee(page, { tenantId, actor, orgUnitId }) {
+  const base = `/ae-api/api/v1/administration/tenants/${tenantId}/employee-directory`;
+  const profilePath = `${base}/${encodeURIComponent(actor.employee_id)}`;
+  const current = await fetchJson(page, profilePath);
+  if (current.status === 404) {
+    const created = await fetchJson(page, base, {
+      method: "POST",
+      body: JSON.stringify({
+        subject_id: actor.employee_id,
+        employee_id: actor.employee_id,
+        display_name: actor.display_name,
+        org_unit_id: orgUnitId,
+        position_name: actor.position_type,
+        work_responsibility: actor.work_responsibility ?? null,
+        contact: actor.contact
+      })
+    });
+    if (![200, 201].includes(created.status)) {
+      throw new Error(`EmployeeDirectoryStatus${created.status}`);
+    }
+    return { operation: "CREATED", result: created.body };
+  }
+  if (current.status !== 200 || !current.body?.result) {
+    throw new Error(`EmployeeDirectoryReadStatus${current.status}`);
+  }
+  if (current.body.result.display_name === actor.display_name) {
+    return { operation: "UNCHANGED", result: current.body };
+  }
+  const updated = await fetchJson(page, profilePath, {
+    method: "PATCH",
+    body: JSON.stringify({
+      expected_version: current.body.result.version,
+      display_name: actor.display_name
+    })
+  });
+  if (updated.status !== 200 || updated.body?.result?.display_name !== actor.display_name) {
+    throw new Error(`EmployeeDirectoryReconciliationStatus${updated.status}`);
+  }
+  return { operation: "UPDATED", result: updated.body };
+}
+
 async function authenticatedPage(browser, employeeId, password) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -256,27 +341,9 @@ async function provisionPhase(browser, value, password) {
     }
 
     const users = [];
+    const identityReconciliation = [];
     for (const actor of value.actors) {
-      if (actor.alias !== "tenant_admin") {
-        const response = await fetchJson(
-          page,
-          `/ae-api/api/v1/administration/tenants/${tenantId}/users`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              command_id: `ca00q1:${value.profile_id}:user:${actor.alias}`,
-              subject_id: actor.employee_id,
-              display_name: actor.display_name,
-              credential_bootstrap_ref: `oa.invitation:${tenantId}:${actor.employee_id}`,
-              authority_profile: selectedAuthorityProfile(actor),
-              metadata: { profile_alias: actor.alias }
-            })
-          }
-        );
-        if (![200, 201].includes(response.status)) {
-          throw new Error(`TenantUserStatus${response.status}`);
-        }
-      }
+      const oaIdentity = await reconcileOaUser(page, { tenantId, actor, value });
 
       const orgUnitId = orgIds.get(actor.organization_alias);
       const membership = await fetchJson(page, `${organizationBase}/memberships`, {
@@ -320,25 +387,16 @@ async function provisionPhase(browser, value, password) {
         }
       }
 
-      const employee = await fetchJson(
-        page,
-        `/ae-api/api/v1/administration/tenants/${tenantId}/employee-directory`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            subject_id: actor.employee_id,
-            employee_id: actor.employee_id,
-            display_name: actor.display_name,
-            org_unit_id: orgUnitId,
-            position_name: actor.position_type,
-            work_responsibility: actor.work_responsibility ?? null,
-            contact: actor.contact
-          })
-        }
+      const eosIdentity = await reconcileEosEmployee(
+        page, { tenantId, actor, orgUnitId }
       );
-      if (![200, 201].includes(employee.status)) {
-        throw new Error(`EmployeeDirectoryStatus${employee.status}`);
-      }
+      identityReconciliation.push({
+        alias: actor.alias,
+        employee_id: actor.employee_id,
+        display_name: actor.display_name,
+        oa_operation: oaIdentity.operation,
+        eos_operation: eosIdentity.operation
+      });
       users.push({
         alias: actor.alias,
         subject_id: actor.employee_id,
@@ -365,6 +423,14 @@ async function provisionPhase(browser, value, password) {
     );
     if (directory.status !== 200 || directory.body?.contact_redacted !== true) {
       throw new Error(`EmployeeDirectoryProjectionStatus${directory.status}`);
+    }
+    const namesByEmployee = new Map(
+      directory.body.items.map(item => [item.employee_id, item.display_name])
+    );
+    for (const actor of value.actors) {
+      if (namesByEmployee.get(actor.employee_id) !== actor.display_name) {
+        throw new Error(`EmployeeDirectoryNameDrift:${actor.alias}`);
+      }
     }
     const organizationSnapshot = await fetchJson(page, organizationBase);
     if (
@@ -397,6 +463,7 @@ async function provisionPhase(browser, value, password) {
       employee_profile_count: directory.body?.items?.length ?? 0,
       authority,
       users,
+      identity_reconciliation: identityReconciliation,
       screenshots: [await capture(page, "02-tenant-product-provisioned.png")],
       secret_included: false,
       contact_values_included: false

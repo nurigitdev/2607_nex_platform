@@ -49,13 +49,21 @@ describe("administration client", () => {
     const client = createAdministrationClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
     await client.getCapabilities();
     await client.createUser("VO00", { command_id: "one" });
+    await client.getUser("VO00", "EMP 1");
+    await client.updateUser("VO00", "EMP 1", { command_id: "name" });
     await client.transitionUser("VO00", "EMP 1", { command_id: "two" });
+    await client.getEmployeeProfile("VO00", "EMP 1");
+    await client.updateEmployeeProfile("VO00", "EMP 1", { expected_version: 1 });
     await client.getOrganization("VO00");
 
     expect(fetchImpl.mock.calls[0][0]).toBe("/ae-api/api/v1/administration/capabilities");
     expect(fetchImpl.mock.calls[1][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users");
-    expect(fetchImpl.mock.calls[2][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users/EMP%201/lifecycle");
-    expect(fetchImpl.mock.calls[3][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/organization");
+    expect(fetchImpl.mock.calls[2][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users/EMP%201");
+    expect(fetchImpl.mock.calls[3][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users/EMP%201");
+    expect(fetchImpl.mock.calls[4][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users/EMP%201/lifecycle");
+    expect(fetchImpl.mock.calls[5][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/employee-directory/EMP%201");
+    expect(fetchImpl.mock.calls[6][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/employee-directory/EMP%201");
+    expect(fetchImpl.mock.calls[7][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/organization");
     expect(fetchImpl.mock.calls[0][1]).toMatchObject({ credentials: "include" });
   });
 

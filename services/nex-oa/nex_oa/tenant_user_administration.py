@@ -73,6 +73,8 @@ class OaTenantUserAdministrationRepository(Protocol):
         self, *, tenant_id: str, limit: int
     ) -> Sequence[Mapping[str, str]]: ...
 
+    def get_user(self, *, tenant_id: str, subject_id: str) -> dict[str, Any] | None: ...
+
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]: ...
@@ -152,6 +154,22 @@ class InMemoryOaTenantUserAdministrationRepository:
             if len(items) == limit:
                 break
         return items
+
+    def get_user(self, *, tenant_id: str, subject_id: str) -> dict[str, Any] | None:
+        subject_snapshot = self.subject_registry.get_subject(
+            tenant_id=tenant_id, subject_id=subject_id
+        )
+        membership_snapshot = self.membership_registry.get_membership(
+            tenant_id=tenant_id, subject_id=subject_id
+        )
+        if subject_snapshot is None or membership_snapshot is None:
+            return None
+        return _user_projection(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            subject=subject_snapshot["subject"],
+            membership=membership_snapshot["membership"],
+        )
 
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
@@ -443,6 +461,21 @@ class OaTenantUserAdministrationService:
         return self.repository.create_user(
             build_user_create_command(tenant_id, payload), context=context
         )
+
+    def get_user(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        context: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        self._require_tenant_actor(tenant_id, context, OA_TENANT_IDENTITY_ADMIN_SCOPE)
+        result = self.repository.get_user(
+            tenant_id=tenant_id, subject_id=subject_id
+        )
+        if result is None:
+            raise _not_found("Tenant user")
+        return result
 
     def update_user(
         self,
@@ -794,6 +827,33 @@ def register_tenant_user_administration_routes(
             ),
         )
 
+    @app.get(
+        "/internal/v1/admin/tenants/{tenant_id}/users/{subject_id}",
+        response_model=None,
+    )
+    def get_user(
+        tenant_id: str,
+        subject_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+        actor_tenant_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Tenant-Id"
+        ),
+        actor_subject_id: str | None = Header(
+            default=None, alias="X-NeX-Actor-Subject-Id"
+        ),
+    ):
+        return _route(
+            request,
+            authorization,
+            OA_TENANT_IDENTITY_ADMIN_SERVICE_SCOPE,
+            lambda: service.get_user(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                context=_context(request, actor_tenant_id, actor_subject_id),
+            ),
+        )
+
     @app.patch(
         "/internal/v1/admin/tenants/{tenant_id}/users/{subject_id}",
         response_model=None,
@@ -1016,6 +1076,33 @@ def _user_result(
         },
         "revoked_session_count": revoked_session_count,
         "disabled_group_count": disabled_group_count,
+    }
+
+
+def _user_projection(
+    *,
+    tenant_id: str,
+    subject_id: str,
+    subject: Mapping[str, Any],
+    membership: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        "response_schema_version": OA_TENANT_USER_ADMIN_SCHEMA_VERSION,
+        "operation": "USER_GET",
+        "tenant_id": tenant_id,
+        "user": {
+            "subject_id": subject_id,
+            "display_name": str(subject["display_name"]),
+            "lifecycle_state": _user_state(subject, membership),
+            "subject_revision": int(
+                subject.get("subject_revision", subject.get("revision", 1))
+            ),
+            "membership_revision": int(
+                membership.get(
+                    "membership_revision", membership.get("revision", 1)
+                )
+            ),
+        },
     }
 
 

@@ -159,6 +159,34 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             for row in rows
         ]
 
+    def get_user(self, *, tenant_id: str, subject_id: str) -> dict[str, Any] | None:
+        tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
+        subject = normalize_registry_id(subject_id, field_name="subject_id")
+        try:
+            with self._session_factory() as session:
+                current = self._select_user(session, tenant, subject)
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        if current is None:
+            return None
+        lifecycle_state = (
+            "ACTIVE"
+            if current["subject_status"] == current["membership_status"] == "ACTIVE"
+            else "SUSPENDED"
+        )
+        return {
+            "response_schema_version": "oa_tenant_user_administration.v1",
+            "operation": "USER_GET",
+            "tenant_id": tenant,
+            "user": {
+                "subject_id": subject,
+                "display_name": str(current["display_name"]),
+                "lifecycle_state": lifecycle_state,
+                "subject_revision": int(current["subject_revision"]),
+                "membership_revision": int(current["membership_revision"]),
+            },
+        }
+
     def create_user(
         self, command: Mapping[str, Any], *, context: Mapping[str, Any]
     ) -> dict[str, Any]:

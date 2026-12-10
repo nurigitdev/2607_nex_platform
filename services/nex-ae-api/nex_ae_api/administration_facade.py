@@ -313,6 +313,28 @@ def register_administration_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/users/{subject_id}",
+        response_model=None,
+    )
+    def get_user(
+        tenant_id: str,
+        subject_id: str,
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_oa_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            required_scope=AE_TENANT_IDENTITY_ADMIN_SCOPE,
+            method="GET",
+            suffix=f"users/{_path(subject_id)}",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
     @app.patch(
         "/api/v1/administration/tenants/{tenant_id}/users/{subject_id}",
         response_model=None,
@@ -639,6 +661,54 @@ def register_administration_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.get(
+        "/api/v1/administration/tenants/{tenant_id}/employee-directory/{subject_id}",
+        response_model=None,
+    )
+    def get_employee_profile(
+        tenant_id: str,
+        subject_id: str,
+        request: Request,
+        include_contact: bool = Query(default=False),
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_eos_employee_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            required_scope=AE_TENANT_ORGANIZATION_READ_SCOPE,
+            method="GET",
+            params=(("include_contact", str(include_contact).lower()),),
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.patch(
+        "/api/v1/administration/tenants/{tenant_id}/employee-directory/{subject_id}",
+        response_model=None,
+    )
+    def update_employee_profile(
+        tenant_id: str,
+        subject_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _tenant_eos_employee_forward(
+            request,
+            authorization,
+            client,
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            required_scope=AE_TENANT_ORGANIZATION_ADMIN_SCOPE,
+            method="PATCH",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
     def register_authorization_mutation(
         path: str,
         suffix: str,
@@ -863,6 +933,7 @@ def _tenant_eos_employee_forward(
     client: AdministrationAuthorityClient,
     *,
     tenant_id: str,
+    subject_id: str | None = None,
     required_scope: str,
     method: str,
     params: Sequence[tuple[str, str]] | None = None,
@@ -877,7 +948,10 @@ def _tenant_eos_employee_forward(
         authority="eos",
         required_scope=required_scope,
         method=method,
-        path=f"/internal/v1/admin/tenants/{_path(tenant_id)}/employee-directory",
+        path=(
+            f"/internal/v1/admin/tenants/{_path(tenant_id)}/employee-directory"
+            + (f"/{_path(subject_id)}" if subject_id is not None else "")
+        ),
         target_tenant_id=tenant_id,
         params=params,
         payload=payload,

@@ -18,7 +18,11 @@ export interface AdministrationClientPort {
   readonly provisionTenant: (payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly transitionTenant: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly createUser: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly getUser: (tenantId: string, subjectId: string) => Promise<Record<string, unknown>>;
+  readonly updateUser: (tenantId: string, subjectId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly transitionUser: (tenantId: string, subjectId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
+  readonly getEmployeeProfile: (tenantId: string, subjectId: string) => Promise<Record<string, unknown>>;
+  readonly updateEmployeeProfile: (tenantId: string, subjectId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly getAuthorization: (tenantId: string) => Promise<Record<string, unknown>>;
   readonly upsertRole: (tenantId: string, roleId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly upsertGroup: (tenantId: string, groupId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
@@ -96,7 +100,11 @@ export function createAdministrationClient({
     provisionTenant: payload => request("POST", "/api/v1/administration/platform/tenants", payload),
     transitionTenant: (tenantId, payload) => request("PATCH", `/api/v1/administration/platform/tenants/${segment(tenantId)}/lifecycle`, payload),
     createUser: (tenantId, payload) => request("POST", `/api/v1/administration/tenants/${segment(tenantId)}/users`, payload),
+    getUser: (tenantId, subjectId) => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/users/${segment(subjectId)}`),
+    updateUser: (tenantId, subjectId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/users/${segment(subjectId)}`, payload),
     transitionUser: (tenantId, subjectId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/users/${segment(subjectId)}/lifecycle`, payload),
+    getEmployeeProfile: (tenantId, subjectId) => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/employee-directory/${segment(subjectId)}`),
+    updateEmployeeProfile: (tenantId, subjectId, payload) => request("PATCH", `/api/v1/administration/tenants/${segment(tenantId)}/employee-directory/${segment(subjectId)}`, payload),
     getAuthorization: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/authorization`),
     upsertRole: (tenantId, roleId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/roles/${segment(roleId)}`, payload),
     upsertGroup: (tenantId, groupId, payload) => request("PUT", `/api/v1/administration/tenants/${segment(tenantId)}/authorization/groups/${segment(groupId)}`, payload),
@@ -160,7 +168,11 @@ function createMockClient(): AdministrationClientPort {
     provisionTenant: empty,
     transitionTenant: async () => empty(),
     createUser: async () => empty(),
+    getUser: async () => empty(),
+    updateUser: async () => empty(),
     transitionUser: async () => empty(),
+    getEmployeeProfile: async () => empty(),
+    updateEmployeeProfile: async () => empty(),
     async getAuthorization() { return { roles: [], groups: [], group_members: [], group_roles: [] }; },
     upsertRole: async () => empty(),
     upsertGroup: async () => empty(),

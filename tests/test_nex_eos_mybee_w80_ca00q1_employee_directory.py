@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from nex_eos.app import create_eos_app
 from nex_eos.employee_directory import (
+    EmployeeProfileDisplayNameUpdate,
     EmployeeProfileInput,
     EosEmployeeDirectoryError,
     SqlAlchemyEosEmployeeDirectoryRepository,
@@ -126,6 +127,38 @@ def test_employee_profile_conflicts_and_invalid_contact_fail_closed(
     assert invalid.value.error_code == "EOS_EMPLOYEE_PROFILE_INVALID"
 
 
+def test_employee_profile_display_name_update_is_versioned_and_replay_safe(
+    repositories,
+) -> None:
+    _, repository = repositories
+    repository.create_or_replay(_profile())
+    command = EmployeeProfileDisplayNameUpdate(
+        tenant_id="VO00",
+        subject_id="subject-1",
+        expected_version=1,
+        display_name="\uc7a5\uc218\ube48",
+    )
+
+    updated = repository.update_display_name(command)
+    replay = repository.update_display_name(command)
+
+    assert updated["display_name"] == "\uc7a5\uc218\ube48"
+    assert updated["version"] == 2
+    assert updated["replay"] is False
+    assert replay["version"] == 2
+    assert replay["replay"] is True
+    with pytest.raises(EosEmployeeDirectoryError) as stale:
+        repository.update_display_name(
+            EmployeeProfileDisplayNameUpdate(
+                tenant_id="VO00",
+                subject_id="subject-1",
+                expected_version=1,
+                display_name="Different Name",
+            )
+        )
+    assert stale.value.error_code == "EOS_EMPLOYEE_PROFILE_CONFLICT"
+
+
 def _context(*scopes: str, tenant_id: str = "VO00") -> str:
     value = {
         "tenant_id": tenant_id,
@@ -207,6 +240,27 @@ def test_protected_employee_directory_api_masks_contact_by_default(
     assert listed.status_code == 200
     assert listed.json()["contact_redacted"] is True
     assert revealed.json()["items"][0]["contact"]["email"].endswith("@example.invalid")
+
+    profile_path = path + "/subject-1"
+    fetched = client.get(
+        profile_path, headers=_headers("tenant:organization:read")
+    )
+    updated = client.patch(
+        profile_path,
+        headers=_headers("tenant:organization:admin"),
+        json={"expected_version": 1, "display_name": "\uc7a5\uc218\ube48"},
+    )
+    replay = client.patch(
+        profile_path,
+        headers=_headers("tenant:organization:admin"),
+        json={"expected_version": 1, "display_name": "\uc7a5\uc218\ube48"},
+    )
+
+    assert fetched.status_code == 200
+    assert fetched.json()["result"]["contact_redacted"] is True
+    assert updated.status_code == 200
+    assert updated.json()["result"]["display_name"] == "\uc7a5\uc218\ube48"
+    assert replay.json()["result"]["replay"] is True
 
 
 def test_employee_directory_api_rejects_cross_tenant_context(repositories) -> None:
