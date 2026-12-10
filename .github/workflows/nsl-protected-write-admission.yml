@@ -1,0 +1,106 @@
+name: NSL Protected WRITE Admission
+on:
+  push:
+    branches: [codex/r14-s04-protected-write]
+    paths:
+      - 'deployment/locks/nsl-rust-protected-write-*.json'
+      - 'deployment/locks/rust-protected-write/**'
+      - '.github/workflows/nsl-protected-write-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  WRITE_ENTRY: deployment/locks/nsl-rust-protected-write-v1-746a610db053b123a419aa00559ef81a41f29982.json
+  WRITE_ENTRY_SHA256: e08646ad397593f1ba29872e091b6f53432a51c768b239d34a540b3855833a0f
+  PRODUCER_RUN_ID: '48539035062'
+  PYTHONUTF8: '1'
+jobs:
+  admission:
+    name: Admitted test-only WRITE binary (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12.16'
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            python: '3.12.10'
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify externally pinned record and original producer identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B scripts/deployment/admit_protected_write.py --entry "$WRITE_ENTRY" --expected-sha256 "$WRITE_ENTRY_SHA256" --verify-producer
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: protected-write-host-x86_64-unknown-linux-gnu
+          path: reports/admitted-protected-write/x86_64-unknown-linux-gnu
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: protected-write-host-x86_64-pc-windows-msvc
+          path: reports/admitted-protected-write/x86_64-pc-windows-msvc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: historical-python-wheel
+          path: historical-wheel
+      - name: Verify both original bundles and install exact admitted Primary
+        run: |
+          python -I -B scripts/deployment/admit_protected_write.py --entry "$WRITE_ENTRY" --expected-sha256 "$WRITE_ENTRY_SHA256" --bundles-root reports/admitted-protected-write > reports/protected-write-admission.json
+          python - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          files=list(Path('historical-wheel').glob('*.whl'));assert len(files)==1
+          assert files[0].stat().st_size==194319
+          assert hashlib.sha256(files[0].read_bytes()).hexdigest()=='a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb'
+          report=json.loads(Path('reports/protected-write-admission.json').read_bytes())
+          pin=report['executables']['${{ matrix.target }}'];binary=Path(pin['executable']).resolve()
+          if os.name!='nt':binary.chmod(0o755)
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf-8')as stream:
+              stream.write('NEX_R14_PROTECTED_HOST='+str(binary)+'\nNEX_R14_PROTECTED_HOST_SHA256='+pin['expected_binary_sha256']+'\n')
+          PY
+          python -m pip install -r native/nsl-protected-write-host/ci-requirements.txt
+          python -m pip install --no-deps historical-wheel/*.whl
+          python -I -B scripts/deployment/admit_nsl_rust_bundle.py
+      - name: Provision explicitly owned PostgreSQL test databases
+        if: runner.os == 'Linux'
+        run: |
+          python scripts/dev/provision_protected_write_postgres.py start --output reports/r14-s04-admission-postgres
+          echo "NEX_R14_S04_DATABASE_CONFIG=$GITHUB_WORKSPACE/reports/r14-s04-admission-postgres/private/environment.json" >> "$GITHUB_ENV"
+          echo 'NEX_R14_S04_PROTECTED=1' >> "$GITHUB_ENV"
+      - name: Verify actual admitted release binary and protected test-only ports
+        run: |
+          mkdir -p reports/r14-s04
+          python -m pytest -q tests/test_ae_r14_s04_*.py tests/test_r14_s04_host_bundle.py tests/test_nex_eos_p8_s80_outbox_publication.py tests/test_nex_eos_gb2_ca00_s07_outbox_publisher_process.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a4_activation.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a5_closure_runner.py --cov=services/_shared --cov=services/nex-ae-api/nex_ae_api --cov=services/nex-eos/nex_eos --cov-branch --cov-report=json:reports/protected-write-admitted-coverage.json --tb=short
+          python -I -B scripts/deployment/check_protected_write_coverage.py reports/protected-write-admitted-coverage.json
+      - name: Remove only owned protected PostgreSQL resources
+        if: always() && runner.os == 'Linux'
+        run: python scripts/dev/provision_protected_write_postgres.py stop --output reports/r14-s04-admission-postgres
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: admitted-protected-write-evidence-${{ matrix.target }}
+          path: |
+            reports/protected-write-admission.json
+            reports/protected-write-admitted-coverage.json
+            reports/r14-s04/cleanup-*.json
+            reports/r14-s04-admission-postgres/environment-proof.json
+            reports/r14-s04-admission-postgres/resource-cleanup.json
+          if-no-files-found: error
