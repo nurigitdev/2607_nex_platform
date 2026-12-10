@@ -29,3 +29,20 @@ tests/test_gb2_unit_input_isolation.py text eol=lf
 tests/data/r14-s02-read-oracle* text eol=lf
 deployment/locks/nsl-rust-read-shadow-*.json text eol=lf
 .github/workflows/nsl-read-admission.yml text eol=lf
+# R14-S03 observational host; old READ admission source remains unchanged.
+native/nsl-write-shadow-host/** text eol=lf
+native/nsl-write-shadow-host/target/** -text
+services/_shared/nex_nsl_write*.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_write_shadow.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_controlled_write_integration.py text eol=lf
+scripts/deployment/*write*shadow*.py text eol=lf
+scripts/deployment/nsl_write_shadow_bundle.py text eol=lf
+scripts/dev/collect_nsl_write_shadow_oracle.py text eol=lf
+tests/*r14_s03*.py text eol=lf
+tests/r14_write_shadow_support.py text eol=lf
+tests/data/r14-s03-write-oracle*.json text eol=lf
+.github/workflows/nsl-write-shadow.yml text eol=lf
+.github/workflows/nsl-write-admission.yml text eol=lf
+deployment/locks/nsl-rust-write-shadow-*.json text eol=lf
+deployment/locks/rust-write-shadow/** text eol=lf
+docs/slices/r14_s03*.md text eol=lf

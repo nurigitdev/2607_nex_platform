@@ -73,6 +73,7 @@ class NslControlledWriteIntegration:
         write_evidence_port: Any,
         write_port: Any,
         verification_port: Any,
+        observation_sink: Any = None,
     ) -> None:
         if not isinstance(public_api, NslV02PublicApiAdapter):
             raise _invalid("Controlled WRITE requires the admitted NSL public API.")
@@ -98,6 +99,7 @@ class NslControlledWriteIntegration:
         ):
             if not callable(getattr(port, method, None)):
                 raise _invalid(f"Controlled WRITE {label} port is unavailable.")
+        self._observation_sink = observation_sink
         self._public_api = public_api
         self._policy_port = policy_port
         self._idempotency_port = idempotency_port
@@ -105,12 +107,21 @@ class NslControlledWriteIntegration:
         self._write_port = write_port
         self._verification_port = verification_port
 
+    def _observe(self, stage: str, value: Any) -> None:
+        # Opt-in Shadow instrumentation cannot change Primary control flow.
+        if self._observation_sink is not None:
+            try:
+                self._observation_sink(stage, value)
+            except BaseException:
+                pass
+
     async def execute(
         self,
         request: NslControlledWriteRequest,
     ) -> NslControlledWriteResult:
         if not isinstance(request, NslControlledWriteRequest):
             raise _invalid("Controlled WRITE request is invalid.")
+        self._observe("REQUEST", request)
         require_approval = getattr(
             request.intent,
             "require_approval_identity",
@@ -126,6 +137,7 @@ class NslControlledWriteIntegration:
             request.contract_evidence,
         )
         policy_decision = self._policy_port.authorize_write(policy_request)
+        self._observe("POLICY", (policy_request, policy_decision))
         guard_request = self._public_api.write_guard_request(
             intent=request.intent,
             context=request.context,
@@ -139,6 +151,7 @@ class NslControlledWriteIntegration:
             now=request.evaluated_at,
         )
 
+        self._observe("DECISION", decision)
         reservation = await self._public_api.idempotency_coordinator(
             self._idempotency_port
         ).reserve(
@@ -149,6 +162,7 @@ class NslControlledWriteIntegration:
             now=request.evaluated_at,
             required_until=request.required_until,
         )
+        self._observe("RESERVATION", reservation)
         write_request = self._public_api.write_call_request_builder().build(
             intent=request.intent,
             context=request.context,
@@ -159,6 +173,7 @@ class NslControlledWriteIntegration:
             business_preconditions=request.business_preconditions,
             trace_refs=request.trace_refs,
         )
+        self._observe("WRITE_REQUEST", write_request)
         outcome = await self._public_api.write_execution_coordinator(
             self._write_port,
             self._write_evidence_port,
