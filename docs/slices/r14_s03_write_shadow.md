@@ -1,6 +1,6 @@
 # R14-S03 — WRITE Shadow without duplicate side effects
 
-Status: implementation and local qualification in progress; new host not admitted.
+Status: COMPLETE for R14-S03 observational WRITE Shadow; Python remains Primary.
 
 The user approved post-execution comparison against validated Primary
 observations, strictly recorded READ replay and preservation of the original
@@ -117,16 +117,16 @@ five `src` files using the frozen qualified per-executable LLVM collector, no
 scope exclusions. Immutable Core keeps its 99% / 98% gate and separate report.
 The NSL local quality command runs exactly once in this Slice.
 
-| Requirement | R14-S03 scope | Evidence |
+| Requirement | Slice status | Verification ID / evidence |
 | --- | --- | --- |
-| NSL-RUST-CUT-001 | Stage 1 WRITE observational boundary; no cutover | Primary preservation / zero native provider, reservation, claim and persistence |
-| NSL-RUST-CUT-008 | Exact normal comparison; explicit frozen exception only | 24 Oracle cases / request and prefix equality / mismatch negatives |
-| NSL-RUST-WRITE-002/003/008/010 | Reuse frozen approval/intent/guard/request bindings | Native host and original model boundary tests |
-| NSL-RUST-IDEM-005, NSL-RUST-DIFF-010 | Preserve approved R8-S04 dispositions | Exact REUSED/PENDING exception predicate and original rejection cases |
-| NSL-RUST-ART-001..007 | Additive host identity; preserve existing artifacts | Producer/bundle/admission checks and tampering tests |
+| NSL-RUST-CUT-001 | R14-S03 boundary qualified; operational cutover remains later | `test_actual_primary_models_are_compared_without_duplicate_write`, `test_actual_platform_evidence_tables_are_not_reserved_or_written_by_shadow` |
+| NSL-RUST-CUT-008, NSL-RUST-DIFF-010 | R14-S03 exact comparison qualified; frozen differences stay explicit | `test_exact_oracle_source_archive_and_request_observations` (24 cases), replay/transport mismatch tests |
+| NSL-RUST-WRITE-002/003/008/010 | R14-S03 frozen binding/guard/request integration qualified | Primary/native model and approval/scope/CHECK/policy rejection tests; `tests/unit.rs` |
+| NSL-RUST-IDEM-005 | R14-S03 conflict rejection qualified | `test_conflicting_payload_preserves_original_rejection_and_no_provider`; REUSED/PENDING separately retain approved R8-S04 disposition behavior |
+| NSL-RUST-ART-001..007 | R14-S03 additive bundle/admission qualified | `test_admission_requires_external_digest_and_exact_code_binary_parent_bindings`, exact producer metadata/tamper tests and original-binary admission CI |
 
-Final counts, coverage and exact CI/producer/admission identities will be added
-after their actual completion. Detailed machine reports remain under reports/.
+These are Slice verification statuses, not a new global SRS rebaseline or
+production E2E acceptance. Protected live Rust WRITE remains R14-S04.
 
 
 Local Checkpoint command (isolated admitted-wheel Platform environment):
@@ -159,5 +159,52 @@ input hashes are verified. Immutable NSL local quality ran exactly once:
 Rust CI is [48478889952](https://github.com/nurigitdev/2608_nsl/actions/runs/48478889952),
 Python CI is [48478972568](https://github.com/nurigitdev/2608_nsl/actions/runs/48478972568),
 both PASS. Fresh Core coverage remains **22,532/22,759 = 99.00%** and
-**3,084/3,146 = 98.03%**, zero LLVM warnings. The new producer and original-binary
-admission CI identities remain pending at this source commit.
+**3,084/3,146 = 98.03%**, zero LLVM warnings. The completed producer and original-binary
+admission identities are recorded below.
+
+## Completed artifact and CI evidence
+
+* Platform producer: [`1f206d1ef30b380be5846363b6a8335af45f29f8`](https://github.com/nurigitdev/2607_nex_platform/commit/1f206d1ef30b380be5846363b6a8335af45f29f8),
+  tree `538f7c16b5dcdbb9f38ff2e16bd65ed41f653600`.
+* [Producer CI 48482505693](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48482505693):
+  first attempt PASS, Linux and Windows. Each OS passes the 115-test focused
+  regression, including all 24 fixed-Oracle observations. Native unit tests,
+  fmt, strict Clippy, locked dependency review and both immutable builds pass.
+  CI's separate host coverage exactly reproduces 95.60% / 95.16%, with zero
+  LLVM warnings; all four changed Python source scopes are 100.00% / 100.00%.
+* Additive admission:
+  [`nsl-rust-write-shadow-v1-1f206d1ef30b380be5846363b6a8335af45f29f8.json`](../../deployment/locks/nsl-rust-write-shadow-v1-1f206d1ef30b380be5846363b6a8335af45f29f8.json),
+  SHA-256 `868180f94a3df20385c7205115b6af5f80cfd383d16d7e43a0902e11d744e81f`.
+* [Original-binary admission CI 48483819790](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48483819790):
+  PASS, Linux and Windows, at metadata commit
+  `f229d1e04692ed1b612066195095125c231a0e9d`. It downloads and verifies the
+  original producer artifacts, installs the exact historical Primary wheel
+  and runs all 115 focused tests against each original release executable.
+  It neither rebuilds binaries nor relabels their producer identity.
+* The original Linux CI executable also passes all 115 focused tests on the
+  local Ubuntu 20.04 / glibc 2.31 machine. Production ABI smoke runs in the
+  pinned glibc 2.31 container with network disabled. The two independently
+  packaged tar files and a third independent local repack have identical
+  bytes and SHA-256 for each target.
+
+| Target | Original binary SHA-256 | Original GitHub artifact |
+| --- | --- | --- |
+| x86_64-unknown-linux-gnu | `afc68dccf5ae1cbe4529522395ec9c684275eb0ddb37ded4bed31d452e5e7830` | `16371641528` |
+| x86_64-pc-windows-msvc | `db635dd1c8979aeb2c717eaa72ed6e5c3bd3785997dd5f9e04db352f00e90180` | `16370953184` |
+
+Initial admission run
+[48483560722](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48483560722)
+passed Linux but rejected Windows before execution: the newly owned, unchanged
+`nsl_read_backends.py` had no explicit checkout EOL and became CRLF. A real
+`core.autocrlf=true` checkout reproduced the digest mismatch; explicit LF
+restores the exact producer Git blob. Only `.gitattributes` and the metadata
+workflow trigger changed. The admission, source file contents, producer and
+both original bundles retain their original bytes and identities. The failed
+run is preserved, and the successful follow-up does not admit its outputs.
+
+The final metadata/docs commits preserve all 28 producer-owned files. All 40
+pre-existing Platform lock/reference files, the original Oracle and parity
+locks, NSL Cargo.lock and NSL HEAD `3100ccf58ff70658e3bc08f4670af2f9895ad8ae`
+remain unchanged. Machine evidence is retained under
+`reports/r14-s03/`, `reports/write-producer-48482505693/` and
+`reports/write-admission-48483819790/`. No R14-S04 work is included.
