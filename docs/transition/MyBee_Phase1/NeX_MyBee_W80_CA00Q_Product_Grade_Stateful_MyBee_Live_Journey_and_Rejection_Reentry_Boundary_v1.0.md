@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00Q Product-Grade Stateful MyBee Live Journey and Rejection/Re-entry Boundary v1.0
 
-**Status:** CONTROLLED AMENDMENT / IMPLEMENTATION IN PROGRESS (`.0`, `.1`, `.2A` CLOSED)
+**Status:** CLOSED / PROTECTED PRODUCT JOURNEY AND EXACT-HEAD FULL GATE PASSED
 
 **Predecessors:** W80-CA00P.6, W80-CA00I.7.6
 
@@ -621,6 +621,28 @@ Detailed evidence is recorded in
 - run the exact-head Repository Full Gate;
 - publish the final As-Built evidence and W80 entry decision.
 
+**As-Built:** `W80-CA00Q.8` and the parent `W80-CA00Q` boundary CLOSED on
+2026-12-10 against tested source revision
+`86086a040e9eb8dc6cc2e4a7b1d2f3d9ef060871`. Protected installed run
+`w80ca00q8-20261210-04` passed all eight ordered checkpoints using canonical
+Compose, OpenBao, RustFS, Playwright, eight actual test PostgreSQL databases,
+signed trust, restart, exact replay, cross-Tenant denial, and admitted
+`Qwen3.8-Flash-Next` generation. Cleanup returned `zero_residue=true`.
+
+The retained evidence set contains 66 non-empty, capture-time-ordered PNGs
+with contiguous `001_` through `066_` prefixes. The operational evidence hash
+is `sha256:bf42fabc5d24c6b6d678073c7172f65c8cfaf508992beeed5c492de9b101a969`;
+the screen-manifest hash is
+`sha256:a683ecefaf2466bd3dc28c47d0ef072ea83ac993a4b275bc4b3c95645bcaad03`.
+
+Exact-head Full Gate run `w80-ca00q8-exact-head-20261210-r8` passed the
+canonical `ca00i7` two-lane profile in `3211.809` seconds for the parallel
+full-test phase. Repository statement coverage was `96.02070%` and branch
+coverage was `94.55528%`, both above their unchanged thresholds. Detailed
+closure evidence is fixed in
+`docs/slices/mybee_phase1_w80_ca00q8_protected_operational_closure.md` and the
+three `reports/deployment/mybee-w80-ca00q8-*` manifests.
+
 ## 9. Prohibited Shortcuts
 
 The implementation must not:
@@ -661,5 +683,6 @@ W80-CA00Q closes only when:
    retained under the admitted policy; and
 9. the exact-head Repository Full Gate passes without threshold reduction.
 
-Until those criteria pass, this document fixes the implementation contract but
-does not claim that the product-grade live journey is complete.
+All nine Slices and `TEST_MYBEE_001..008` now satisfy these criteria. The
+product-grade stateful journey is complete, its protected evidence is bound to
+the tested source revision, and the W80 entry decision is `ADMITTED`.
