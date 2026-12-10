@@ -8,9 +8,22 @@ scripts/deployment/admit_nsl_rust_bundle.py text eol=lf
 tests/test_r14_s01_rust_runtime_admission.py text eol=lf
 docs/slices/r14_s01_rust_runtime_admission.md text eol=lf
 .github/workflows/nsl-rust-admission.yml text eol=lf
-
-# Byte-exact admitted test artifacts and existing dataset digest.
+# Platform-owned R14-S02 additive host; preserve the original NSL locks.
+native/nsl-read-shadow-host/** text eol=lf
+native/nsl-read-shadow-host/target/** -text
+services/nex-ae-api/nex_ae_api/nsl_read_shadow.py text eol=lf
+services/_shared/nex_nsl_read_host.py text eol=lf
+services/_shared/nex_nsl_read_transport.py text eol=lf
+scripts/deployment/*read*shadow*.py text eol=lf
+scripts/deployment/nsl_read_host_bundle.py text eol=lf
+tests/*r14_s02*.py text eol=lf
+tests/r14_read_shadow_support.py text eol=lf
+.github/workflows/nsl-read-shadow.yml text eol=lf
+docs/slices/r14_s02_read_shadow.md text eol=lf
+deployment/locks/rust-read-shadow/** text eol=lf
+# Byte-exact admitted test artifacts and the dataset's existing raw digest.
 tests/data/admitted_nsl_v021/** -text
 scripts/smoke/data/s136_retrieval_package_calibration_v4.json text eol=lf
 tests/gb2_unit_inputs.py text eol=lf
 tests/test_gb2_unit_input_isolation.py text eol=lf
+tests/data/r14-s02-read-oracle* text eol=lf

@@ -1,0 +1,8 @@
+{
+  "repository": "nurigitdev/2608_nsl",
+  "source_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "original_file": "rust/crates/nsl-cli/tests/fixtures/runner-oracle.jsonl",
+  "original_file_sha256": "fbae9a5c5359530dc60eae87d57f19011858156c699b538dde575255dc8d6cc9",
+  "selection": "normal; one READ; existing signed package; languages 0.1 and 0.2; row contents preserved"
+}

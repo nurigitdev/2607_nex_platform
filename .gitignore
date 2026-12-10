@@ -1,5 +1,6 @@
 .venv/
 .venv-qualified/
+native/**/target/
 __pycache__/
 *.py[cod]
 .pytest_cache/
