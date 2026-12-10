@@ -1,6 +1,6 @@
 # W80-CA00R.6: Protected Dinner and Taxi Acceptance
 
-**Status:** IMPLEMENTED / LIVE ACCEPTANCE PENDING
+**Status:** CLOSED
 
 ## Purpose
 
@@ -97,6 +97,67 @@ Correction verification:
   PASS;
 - static analysis, syntax, and diff checks: PASS.
 
-The final actual PostgreSQL, remote-provider, headed Playwright, restart/replay,
-screen evidence, and zero-residue results will be appended after the protected
-live execution.
+## Installed Runtime Contract Correction
+
+The first exact-head protected execution after the Project admission correction
+reached the Product preparation boundary and exposed a deterministic contract
+drift. The transaction-preparation checkpoint had correctly added the
+domain-separated `account_semantic_selection`, but the plan materializer still
+required the older exact field set and rejected the valid checkpoint as
+`M1_PLAN_READY_CHECKPOINT_REQUIRED`.
+
+The correction keeps the checkpoint fail-closed and product-neutral:
+
+- the plan materializer now requires the complete semantic-selection contract;
+- policy, rule, selection mode, debit/credit semantic keys, and the
+  domain-separated selection hash are validated before plan materialization;
+- missing, malformed, hash-drifted, or authority-mismatched selections fail as
+  `M1_PLAN_ACCOUNT_SEMANTIC_SELECTION_INVALID`;
+- an integration regression passes the checkpoint produced by the actual MyBee
+  transaction-preparation adapter directly into materializer admission;
+- no Tenant, Project, scenario, Account code, or live-profile value is embedded
+  in the runtime branch.
+
+Correction verification:
+
+- focused preparation/materialization/restart regression: `104 passed`;
+- focused live-runner and domain regression: `41 passed`;
+- final combined focused regression: `60 passed`;
+- exact-head AE Slice Gate: `7,652 passed`, `57 skipped`; statement `96.34%`,
+  branch `94.27%`;
+- contract, Golden Journey, dependency, and AE coverage-ownership gates: PASS.
+
+## Protected Live Acceptance
+
+The exact-head protected acceptance passed on 2026-12-10.
+
+- canonical OCI release: 9/9 images, 9/9 non-root, 12 background/package
+  checks, complete release set, source revision
+  `a0288ef927c1cd033c7f3795413e34034fbe9f87`;
+- actual databases: OA, AG, AE, CX, MO, WC, EOS, and WA test PostgreSQL;
+- actual provider: `Qwen3.8-Flash-Next`, immutable revision
+  `hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`;
+- provider readiness: live mode, one generation route, canonical revision, and
+  active preflight all PASS;
+- dinner: employee-benefit expense / other payables, KRW 120,000;
+- night taxi: travel expense / other payables, KRW 45,000;
+- both journeys: two-stage business approval, spend evidence, VoucherCandidate
+  correction revision, accounting approval, NSL WRITE, immutable Journal, and
+  IA result publication PASS;
+- independent proposal, spend, Candidate, interaction, Journal, evidence, and
+  replay identities: PASS;
+- restart and exact replay: PASS;
+- numbered Playwright evidence: 62 screens, `001..062`;
+- canonical screen manifest:
+  `reports/mybee/w80-ca00r6-protected-acceptance/screen-manifest.json`;
+- protected receipt:
+  `reports/deployment/mybee-w80-ca00r6-protected-acceptance-receipt.json`;
+- receipt hash:
+  `sha256:1b6a6f2dda88271ce2a8257abdbe34e3f570782717bba3a2006ab7a1d9fcb384`;
+- Compose residue: zero;
+- `w80_ca00r6%` schema residue across all eight owner databases: zero.
+
+The lower installed-runner report retains its base capability flag, while the
+canonical `.6` receipt and nested generation-readiness evidence carry the
+actual remote-provider PASS. Credentials, raw prompts, and contact values are
+excluded from the retained receipt.

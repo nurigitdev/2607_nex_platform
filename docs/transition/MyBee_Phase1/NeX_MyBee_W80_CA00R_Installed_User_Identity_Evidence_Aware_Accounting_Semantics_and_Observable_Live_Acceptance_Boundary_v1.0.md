@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00R Installed User Identity, Evidence-Aware Accounting Semantics, and Observable Live Acceptance Boundary v1.0
 
-**Status:** APPROVED / IMPLEMENTATION IN PROGRESS
+**Status:** CLOSED
 
 **Predecessor:** W80-CA00Q
 
@@ -184,6 +184,27 @@ the requested Korean names, verify the header identity, prove the dinner and
 taxi Account mappings, revise one draft through the product UI, observe the
 headed browser when enabled, and verify restart, replay, cross-Tenant denial,
 duplicate prevention, and zero residue.
+
+**As-Built:** CLOSED on 2026-12-10. The exact-head installed acceptance used
+all eight test PostgreSQL databases, the complete nine-image canonical release
+set, headed Playwright, and the live `Qwen3.8-Flash-Next` generation route at
+immutable revision `hf:fc694b54fb0174e0913e6adf86691ef85a4ead47`.
+
+Before the passing run, the acceptance exposed and closed an exact checkpoint
+contract drift: transaction preparation emitted the required
+`account_semantic_selection`, while plan materialization still admitted only
+the older field set. Materialization now validates the policy, rule, selected
+semantic keys, authority match, and domain-separated selection hash without a
+scenario-specific branch.
+
+Dinner selected employee-benefit expense / other payables and night taxi
+selected travel expense / other payables. Both independent journeys completed
+business approval, spend evidence, immutable Candidate correction, accounting
+approval, NSL WRITE, Journal posting, and IA result publication. Restart,
+exact replay, duplicate prevention, and zero residue passed. The retained
+Playwright set contains 62 hash-bound screens numbered `001..062`; the
+canonical receipt is
+`reports/deployment/mybee-w80-ca00r6-protected-acceptance-receipt.json`.
 
 ## 4. Acceptance Invariants
 
