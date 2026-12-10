@@ -81,17 +81,24 @@ class SqlAlchemyEosOutboxPublisher:
         transport: EosOutboxTransport,
         *,
         tenant_id: str | None = None,
+        event_types: tuple[str, ...] | None = None,
     ) -> EosOutboxPublicationResult | None:
         publish = getattr(transport, "publish", None)
         if not callable(publish):
             raise _invalid("EOS outbox transport must expose publish().")
         normalized_tenant = _optional_tenant(tenant_id)
+        if event_types is not None and (
+            not isinstance(event_types, tuple) or not 1 <= len(event_types) <= 16
+            or any(not isinstance(value, str) for value in event_types)
+        ):
+            raise _invalid("Outbox event subscription is invalid.")
+        selected_types = None if event_types is None else tuple(_event_type(v) for v in event_types)
         session = self._session_factory()
         try:
             with session.begin():
                 row = (
                     session.execute(
-                        _claim_statement(session, tenant_id=normalized_tenant)
+                        _claim_statement(session, tenant_id=normalized_tenant, event_types=selected_types)
                     )
                     .mappings()
                     .first()
@@ -190,6 +197,7 @@ def _claim_statement(
     session: Session,
     *,
     tenant_id: str | None,
+    event_types: tuple[str, ...] | None = None,
 ) -> Select[tuple[object, ...]]:
     statement = (
         select(EOS_OUTBOX_TABLE)
@@ -199,6 +207,8 @@ def _claim_statement(
     )
     if tenant_id is not None:
         statement = statement.where(EOS_OUTBOX_TABLE.c.tenant_id == tenant_id)
+    if event_types is not None:
+        statement = statement.where(EOS_OUTBOX_TABLE.c.event_type.in_(event_types))
     if session.bind is not None and session.bind.dialect.name == "postgresql":
         statement = statement.with_for_update(skip_locked=True)
     return statement

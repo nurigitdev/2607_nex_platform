@@ -1,0 +1,56 @@
+"""Explicit AE-owned test schema admission; ordinary migrations are untouched."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+import re
+
+from sqlalchemy import text
+from .nsl_native_state import NativeStateError
+
+ROOT = Path(__file__).resolve().parents[3]
+SCHEMA_PATH = ROOT / 'database/nex-ae-api/protected-nsl-test-migrations/0001_native_controlled_state.sql'
+SCHEMA_SHA256 = '128bf5d0f595ac53c2d710a1a4738f9cf04286eafb543e1cf9a198993860bae8'
+VERSION = '0001_native_controlled_state'
+BASELINE = '2517_ae_product_preparation_resume'
+TABLES = ('ae_native_nsl_checkpoint', 'ae_native_nsl_outcome', 'ae_native_nsl_test_schema', 'ae_nsl_write_evidence')
+
+
+def install_native_test_schema(engine, *, mode, expected_sha256, path=SCHEMA_PATH):
+    """Install only into an explicitly owned disposable AE test namespace.
+
+    The caller supplies an admission digest; both that digest and the SQL bytes
+    must match the reviewed constant. No NSL Job flag can invoke this installer.
+    A separate ledger binds this installation without extending schema_migrations.
+    """
+    if mode != 'PROTECTED_WRITE_TEST' or expected_sha256 != SCHEMA_SHA256:
+        raise NativeStateError('$.schema.admission')
+    path = Path(path)
+    if path.is_symlink() or path.is_junction() or not path.is_file() or not 0 < path.stat().st_size <= 65_536:
+        raise NativeStateError('$.schema.file')
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise NativeStateError('$.schema.hash')
+    # Connection and transaction scopes are classes, retaining frozen errors.
+    with engine.connect() as connection, connection.begin():
+        database, role, schema = connection.execute(text('SELECT current_database(),current_user,current_schema()')).one()
+        if database != 'nex_ae_test' or role != 'nex_ae_user' or re.fullmatch(r'r14_s04_[0-9a-f]{32}', schema or '') is None:
+            raise NativeStateError('$.schema.environment')
+        head = connection.execute(text('SELECT max(version) FROM schema_migrations')).scalar_one()
+        if head != BASELINE:
+            raise NativeStateError('$.schema.baseline')
+        qualified = schema + '.ae_native_nsl_test_schema'
+        exists = connection.execute(text('SELECT to_regclass(:name)'), {'name': qualified}).scalar_one()
+        installed = False
+        if exists is not None:
+            row = connection.execute(text('SELECT sql_sha256 FROM ae_native_nsl_test_schema WHERE version=:version'), {'version': VERSION}).scalar_one_or_none()
+            if row != expected_sha256:
+                raise NativeStateError('$.schema.ledger')
+        else:
+            connection.exec_driver_sql(raw.decode('utf-8'))
+            connection.execute(text('INSERT INTO ae_native_nsl_test_schema(version,sql_sha256) VALUES (:version,:sha)'), {'version': VERSION, 'sha': expected_sha256})
+            installed = True
+        count = connection.execute(text('SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname=:schema AND tablename IN (:a,:b,:c,:d)'), dict(schema=schema, **dict(zip(('a','b','c','d'), TABLES)))).scalar_one()
+        if count != len(TABLES):
+            raise NativeStateError('$.schema.inventory')
+    return dict(version=VERSION, sql_sha256=expected_sha256, installed=installed, ordinary_migration_head=BASELINE)

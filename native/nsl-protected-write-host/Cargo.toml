@@ -1,0 +1,23 @@
+[package]
+name = "nex-nsl-protected-write-host"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+publish = false
+autotests = false
+
+[dependencies]
+nsl-write = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-cli = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-core = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-contract = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-integration = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-ir = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-runtime = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-package = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+nsl-trust = { git = "https://github.com/nurigitdev/2608_nsl.git", rev = "8352c9eefd89d28ca242198fc2d14316a342b5fd" }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "time"] }
+sha2 = { version = "=0.11.1", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"

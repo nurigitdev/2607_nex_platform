@@ -48,3 +48,32 @@ deployment/locks/rust-write-shadow/** text eol=lf
 docs/slices/r14_s03*.md text eol=lf
 # The unchanged public Job projection is also owned by the WRITE host manifest.
 services/nex-ae-api/nex_ae_api/nsl_read_backends.py text eol=lf
+# R14-S04 test-only live WRITE host and exact source-bound admission.
+native/nsl-protected-write-host/** text eol=lf
+native/nsl-protected-write-host/target/** -text
+services/_shared/nex_nsl_protected_write*.py text eol=lf
+services/_shared/nex_nsl_policy_snapshot.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_native_state.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_runtime_policy.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_idempotency.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_write_evidence.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_approval_requests.py text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_eos_write_execution.py text eol=lf
+services/nex-eos/nex_eos/**/*.py text eol=lf
+services/nex-oa/nex_oa/**/*.py text eol=lf
+services/nex-wc/nex_wc/**/*.py text eol=lf
+database/nex-ae-api/protected-nsl-test-migrations/0001_native_controlled_state.sql text eol=lf
+scripts/deployment/*protected*write*.py text eol=lf
+scripts/dev/*protected_write*.py text eol=lf
+tests/*r14_s04*.py text eol=lf
+tests/r14_protected*.py text eol=lf
+tests/r14_project_provider.py text eol=lf
+tests/data/r14-s04-protected-oracle-inputs/** text eol=lf
+.github/workflows/nsl-protected-write*.yml text eol=lf
+deployment/locks/nsl-rust-protected-write-*.json text eol=lf
+deployment/locks/rust-protected-write/** text eol=lf
+docs/slices/r14_s04*.md text eol=lf
+services/nex-ae-api/nex_ae_api/nsl_native_test_schema.py text eol=lf
+
+# Preserve the original activation inventory bytes on Windows checkouts.
+database/nex-ae-api/migrations/*.sql text eol=lf
