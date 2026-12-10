@@ -77,3 +77,4 @@ services/nex-ae-api/nex_ae_api/nsl_native_test_schema.py text eol=lf
 
 # Preserve the original activation inventory bytes on Windows checkouts.
 database/nex-ae-api/migrations/*.sql text eol=lf
+scripts/dev/materialize_nsl_oracle.py text eol=lf

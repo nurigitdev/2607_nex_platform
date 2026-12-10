@@ -12,6 +12,7 @@ on:
       - 'services/nex-ae-api/nex_ae_api/nsl_native_test_schema.py'
       - 'scripts/deployment/*protected*write*.py'
       - 'scripts/dev/*protected_write*.py'
+      - 'scripts/dev/materialize_nsl_oracle.py'
       - 'tests/*r14_s04*.py'
       - 'tests/r14_protected*.py'
       - 'tests/r14_project_provider.py'
@@ -133,9 +134,10 @@ jobs:
       - name: Qualify host protocol, state, current authority and original provider paths
         run: |
           mkdir -p reports/r14-s04
-          python -m pytest -q tests/test_ae_r14_s04_*.py tests/test_r14_s04_host_bundle.py tests/test_nex_eos_p8_s80_outbox_publication.py tests/test_nex_eos_gb2_ca00_s07_outbox_publisher_process.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a4_activation.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a5_closure_runner.py --cov=services/_shared --cov=services/nex-ae-api/nex_ae_api --cov=services/nex-eos/nex_eos --cov-branch --cov-report=json:reports/r14-s04/focused-coverage.json --tb=short
+          python -m pytest -q tests/test_ae_r14_s04_*.py tests/test_r14_s04_host_bundle.py tests/test_r14_s04_oracle_source.py tests/test_nex_eos_p8_s80_outbox_publication.py tests/test_nex_eos_gb2_ca00_s07_outbox_publisher_process.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a4_activation.py tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b5a5_closure_runner.py --cov=services/_shared --cov=services/nex-ae-api/nex_ae_api --cov=services/nex-eos/nex_eos --cov-branch --cov-report=json:reports/r14-s04/focused-coverage.json --tb=short
           python -I -B scripts/deployment/check_protected_write_coverage.py reports/r14-s04/focused-coverage.json
-          python scripts/dev/check_protected_write_oracle.py oracle-nsl oracle-nsl
+          python -I -B scripts/dev/materialize_nsl_oracle.py --repository oracle-nsl --output reports/r14-s04/oracle-source-blobs
+          python scripts/dev/check_protected_write_oracle.py reports/r14-s04/oracle-source-blobs oracle-nsl
       - name: Collect independently scoped protected-host Rust coverage
         if: runner.os == 'Linux'
         run: |
@@ -170,6 +172,7 @@ jobs:
           path: |
             reports/r14-s04/focused-coverage.json
             reports/r14-s04/oracle-comparison.json
+            reports/r14-s04/oracle-source-blobs/provenance.json
             reports/r14-s04/cleanup-*.json
             reports/r14-s04/native-coverage/report.json
             reports/r14-s04-ci-postgres/environment-proof.json
