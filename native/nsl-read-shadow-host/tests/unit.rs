@@ -10,6 +10,8 @@ impl Fixture {
             SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&root).unwrap();
+        // Match ReadHost::load: canonical roots include the Windows verbatim prefix.
+        let root = root.canonicalize().unwrap();
         let data = document(include_bytes!("fixture.json")).unwrap();
         let o = object(&data).unwrap();
         let hex = string(&o["package_hex"]).unwrap();
