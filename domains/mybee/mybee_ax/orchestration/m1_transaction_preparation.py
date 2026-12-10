@@ -33,7 +33,11 @@ from ..integrations.nex_voucher_candidate_client import (
     VoucherCandidateLine,
     build_voucher_candidate_draft,
 )
-from .expense_account_policy import load_expense_account_policy
+from .expense_account_policy import (
+    ExpenseAccountPolicy,
+    ExpenseAccountPolicyError,
+    load_expense_account_policy,
+)
 
 M1_PREPARATION_SCHEMA_VERSION = "nex.mybee.m1-transaction-preparation.v1"
 M1_PREPARATION_REGISTRY_SCHEMA_VERSION = (
@@ -188,6 +192,22 @@ class M1TransactionPreparationAdapter:
     voucher_candidates: NexVoucherCandidateClient = field(repr=False)
     spend_executions: NexSpendExecutionClient | None = field(default=None, repr=False)
     review_boundaries_enabled: bool = False
+    semantic_account_policy: ExpenseAccountPolicy = field(
+        default_factory=load_expense_account_policy,
+        repr=False,
+    )
+
+    def __post_init__(self) -> None:
+        policy = self.semantic_account_policy
+        registration = self.registration
+        if (
+            policy.policy_id != registration.semantic_account_policy_id
+            or policy.policy_version != registration.semantic_account_policy_version
+            or policy.policy_hash != registration.semantic_account_policy_hash
+        ):
+            raise _invalid(
+                "Transaction preparation and semantic Account policy releases differ."
+            )
 
     def begin_proposal(
         self,
@@ -230,7 +250,7 @@ class M1TransactionPreparationAdapter:
                         f"eos.business-proposal:{created['proposal_id']}"
                     ),
                 },
-                adapter=self.registration,
+                adapter=self,
             )
         receipt = self.business_approvals.submit(
             proposal,
@@ -255,7 +275,7 @@ class M1TransactionPreparationAdapter:
                     "work_item"
                 ]["approval_work_item_id"],
             },
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_proposal_review(
@@ -303,7 +323,7 @@ class M1TransactionPreparationAdapter:
                 "proposal_subject_hash": proposal["current_revision"]["content_hash"],
                 "business_approval_case_id": case_id,
             },
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_business_approval(
@@ -353,7 +373,7 @@ class M1TransactionPreparationAdapter:
                         f"eos.approved-document:{envelope['envelope_id']}"
                     ),
                 },
-                adapter=self.registration,
+                adapter=self,
             )
         envelope = self.business_approvals.get_approved_document(
             proposal,
@@ -407,7 +427,7 @@ class M1TransactionPreparationAdapter:
                     "work_item"
                 ]["approval_work_item_id"],
             },
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_spend_evidence(
@@ -503,7 +523,7 @@ class M1TransactionPreparationAdapter:
                     f"eos.voucher-candidate:{created['candidate_ref']['id']}"
                 ),
             },
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_voucher_review(
@@ -557,7 +577,7 @@ class M1TransactionPreparationAdapter:
             authority=admitted_authority,
             identities=identities,
             references=references,
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_accounting_rejection(
@@ -618,7 +638,7 @@ class M1TransactionPreparationAdapter:
                 "correction_active_selection": (ACCOUNTING_CORRECTION_ACTIVE_SELECTION),
                 "correction_archive_policy": ACCOUNTING_CORRECTION_ARCHIVE_POLICY,
             },
-            adapter=self.registration,
+            adapter=self,
         )
 
     def continue_after_accounting_approval(
@@ -689,7 +709,7 @@ class M1TransactionPreparationAdapter:
             authority=admitted_authority,
             identities=identities,
             references=references,
-            adapter=self.registration,
+            adapter=self,
         )
 
 
@@ -1059,19 +1079,55 @@ def _draft_from_approved_proposal(
 
 
 def _checkpoint(*, stage, context, authority, identities, references, adapter):
+    account_selection = _account_semantic_selection(
+        context=context,
+        authority=authority,
+        adapter=adapter,
+    )
     semantics = {
         "schema_version": M1_PREPARATION_SCHEMA_VERSION,
         "stage": stage,
         "business_context_hash": context["context_hash"],
         "authority_hash": authority["authority_hash"],
         "authority": dict(authority),
-        "adapter_identity": adapter.source_identity,
+        "adapter_identity": adapter.registration.source_identity,
+        "account_semantic_selection": account_selection,
         "identities": dict(identities),
         "references": dict(references),
     }
     return MappingProxyType(
         {**semantics, "preparation_hash": semantic_sha256_hash_ref(semantics)}
     )
+
+
+def _account_semantic_selection(*, context, authority, adapter):
+    try:
+        selected = adapter.semantic_account_policy.select(context["transaction"])
+    except ExpenseAccountPolicyError as exc:
+        raise M1PreparationError(exc.error_code, exc.detail) from exc
+    if (
+        selected.debit_semantic_key != authority["debit_semantic_key"]
+        or selected.credit_semantic_key != authority["credit_semantic_key"]
+        or selected.policy_hash != adapter.registration.semantic_account_policy_hash
+    ):
+        raise _conflict(
+            "VoucherCandidate Account proposal differs from the admitted semantic policy."
+        )
+    semantics = {
+        "policy_id": adapter.registration.semantic_account_policy_id,
+        "policy_version": adapter.registration.semantic_account_policy_version,
+        "policy_hash": selected.policy_hash,
+        "rule_id": selected.rule_id,
+        "selection_mode": selected.selection_mode,
+        "debit_semantic_key": selected.debit_semantic_key,
+        "credit_semantic_key": selected.credit_semantic_key,
+    }
+    return {
+        **semantics,
+        "selection_hash": semantic_sha256_hash_ref(
+            {"domain": "MYBEE-EXPENSE-ACCOUNT-SELECTION-V1", **semantics}
+        ),
+    }
 
 
 def _aware(value: datetime) -> datetime:

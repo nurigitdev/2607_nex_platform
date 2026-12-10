@@ -141,8 +141,8 @@ class _BusinessApprovals:
                 "work_code": proposal.work_code,
                 "purpose": proposal.purpose,
                 "transaction_type": transaction_type,
-                "requested_amount": "2450.0000",
-                "original_currency": "USD",
+                "requested_amount": str(proposal.requested_amount),
+                "original_currency": proposal.currency,
                 "content_hash": proposal.document_content_hash,
                 "attachment_manifest_hash": proposal.attachment_manifest_hash,
             },
@@ -350,7 +350,7 @@ def _review_adapter():
     return adapter, business, vouchers
 
 
-def _spend_projection() -> dict:
+def _spend_projection(*, amount: str = "2450.0000", currency: str = "USD") -> dict:
     return {
         "schema_version": "eos_spend_execution.v1",
         "tenant_id": TENANT,
@@ -359,8 +359,8 @@ def _spend_projection() -> dict:
         "envelope_id": ENVELOPE_ID,
         "recorder_subject_id": SUBJECT,
         "state": "EVIDENCE_READY",
-        "original_currency": "USD",
-        "executed_amount": "2450.0000",
+        "original_currency": currency,
+        "executed_amount": amount,
         "semantic_hash": HASH_B,
         "approved_document_hash": HASH_A,
         "project_set_hash": HASH_C,
@@ -368,15 +368,15 @@ def _spend_projection() -> dict:
             {
                 "project_id": PROJECT_A_ID,
                 "project_code": "VO00D260101",
-                "allocated_amount": "2450.0000",
+                "allocated_amount": amount,
             }
         ],
         "evidence": [
             {
                 "evidence_id": EVIDENCE_ID,
                 "evidence_hash": HASH_C,
-                "evidence_amount": "2450.0000",
-                "evidence_currency": "USD",
+                "evidence_amount": amount,
+                "evidence_currency": currency,
             }
         ],
     }
@@ -456,6 +456,97 @@ def test_6a_review_aware_adapter_stops_at_both_requester_boundaries() -> None:
     assert accounting_wait["references"]["accounting_approval_case_id"] == (
         ACCOUNTING_POLICY_ID
     )
+
+
+def test_w80_ca00r4_typed_account_proposal_is_bound_to_checkpoint_and_draft() -> None:
+    adapter, business, vouchers = _review_adapter()
+    context = _context()
+    context["transaction"].update(
+        currency="KRW",
+        expense_purpose="EMPLOYEE_MEAL",
+        settlement_method="CORPORATE_CARD",
+        evidence_kind="CARD_RECEIPT",
+    )
+    context["context_hash"] = semantic_sha256_hash_ref(
+        {key: value for key, value in context.items() if key != "context_hash"}
+    )
+    authority = _authority(
+        debit_semantic_key="MB-COA-SGA-EMPLOYEE-BENEFIT",
+        credit_semantic_key="MB-COA-OTHER-PAYABLES",
+    )
+
+    proposal_wait = adapter.begin_proposal(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+    )
+    selection = proposal_wait["account_semantic_selection"]
+    assert selection["rule_id"] == "employee-meal-corporate-card-krw"
+    assert selection["selection_mode"] == "TYPED_POLICY"
+    assert selection["debit_semantic_key"] == "MB-COA-SGA-EMPLOYEE-BENEFIT"
+    assert selection["credit_semantic_key"] == "MB-COA-OTHER-PAYABLES"
+    assert selection["selection_hash"].startswith("sha256:")
+
+    business.review_proposal.update(
+        state="SUBMITTED",
+        submitted_revision_no=1,
+        approval_case_id=BUSINESS_POLICY_ID,
+    )
+    adapter.continue_after_proposal_review(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+    )
+    business.review_proposal.update(state="APPROVED", approved_envelope_id=ENVELOPE_ID)
+    adapter.continue_after_business_approval(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+        envelope_id=ENVELOPE_ID,
+    )
+    voucher_wait = adapter.continue_after_spend_evidence(
+        business_request_context=context,
+        business_context_hash=context["context_hash"],
+        authority=authority,
+        parent_execution_id=EXECUTION_ID,
+        spend_execution=_spend_projection(currency="KRW"),
+    )
+
+    assert voucher_wait["account_semantic_selection"] == selection
+    assert [line.account_id for line in vouchers.drafts[0].lines] == [
+        DEBIT_ACCOUNT_ID,
+        CREDIT_ACCOUNT_ID,
+    ]
+
+
+def test_w80_ca00r4_rejects_account_proposal_drift_before_candidate_creation() -> None:
+    adapter, _business, vouchers = _review_adapter()
+    context = _context()
+    context["transaction"].update(
+        currency="KRW",
+        expense_purpose="TRANSPORTATION",
+        settlement_method="PERSONAL_REIMBURSEMENT",
+        evidence_kind="RECEIPT",
+    )
+    context["context_hash"] = semantic_sha256_hash_ref(
+        {key: value for key, value in context.items() if key != "context_hash"}
+    )
+
+    with pytest.raises(M1PreparationError, match="semantic policy"):
+        adapter.begin_proposal(
+            business_request_context=context,
+            business_context_hash=context["context_hash"],
+            authority=_authority(
+                debit_semantic_key="MB-COA-SGA-EMPLOYEE-BENEFIT",
+                credit_semantic_key="MB-COA-OTHER-PAYABLES",
+            ),
+            parent_execution_id=EXECUTION_ID,
+        )
+
+    assert vouchers.drafts == []
 
 
 def test_6b_accounting_return_reenters_only_from_latest_candidate_revision() -> None:

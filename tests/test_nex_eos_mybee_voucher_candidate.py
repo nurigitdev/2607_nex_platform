@@ -111,6 +111,7 @@ DOCUMENT_OPERATION_ID = "32000000-0000-4000-8000-000000000005"
 POLICY_ID = "32000000-0000-4000-8000-000000000006"
 DEBIT_ID = "32000000-0000-4000-8000-000000000007"
 CREDIT_ID = "32000000-0000-4000-8000-000000000008"
+ALTERNATE_DEBIT_ID = "32000000-0000-4000-8000-000000000018"
 BUSINESS_OPERATION_ID = "32000000-0000-4000-8000-000000000009"
 CANDIDATE_ID = "32000000-0000-4000-8000-000000000010"
 REVISION_ID = "32000000-0000-4000-8000-000000000011"
@@ -1142,6 +1143,17 @@ def test_pre_submission_draft_revision_preserves_history_and_recognition_date() 
 
 def test_business_voucher_product_composes_existing_candidate_engine() -> None:
     engine, sessions, candidates, create_service, _authorization = _runtime()
+    SqlAlchemyEosAccountRepository(sessions).create_account(
+        AccountInput(
+            TENANT,
+            ALTERNATE_DEBIT_ID,
+            "MEALS",
+            "Employee meals",
+            "EXPENSE",
+            "GENERAL",
+            date(2026, 1, 1),
+        )
+    )
 
     class Validation:
         def validate(self, candidate_id, payload):
@@ -1265,7 +1277,11 @@ def test_business_voucher_product_composes_existing_candidate_engine() -> None:
             "expected_candidate_hash": created["candidate_hash"],
             "recognition_date": "2026-11-13",
             "lines": [
-                {**create_payload["lines"][0], "debit_original": "9000.0000"},
+                {
+                    **create_payload["lines"][0],
+                    "account_code": "MEALS",
+                    "debit_original": "9000.0000",
+                },
                 {**create_payload["lines"][1], "credit_original": "9000.0000"},
             ],
         },
@@ -1273,6 +1289,9 @@ def test_business_voucher_product_composes_existing_candidate_engine() -> None:
     assert revised["current_revision_no"] == 2
     assert revised["recognition_date"] == "2026-11-13"
     assert len(revised["revisions"]) == 2
+    assert revised["revisions"][0]["lines"][0]["account_code"] == "TRAVEL"
+    assert revised["revisions"][1]["lines"][0]["account_code"] == "MEALS"
+    assert revised["lines"][0]["account_code"] == "MEALS"
 
     receipt = service.submit(
         tenant_id=TENANT,

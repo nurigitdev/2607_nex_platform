@@ -154,6 +154,15 @@ Connect the admitted policy to transaction preparation and VoucherCandidate
 creation, retain requester Account editing and accounting Account-only
 correction, and prove latest-revision posting and replay behavior.
 
+**As-Built:** CLOSED on 2026-12-10. Transaction-preparation checkpoints now
+bind the immutable semantic policy, selected rule, Account pair, and
+domain-separated selection hash. Drift from the EOS-resolved Account authority
+fails before Candidate creation. The existing EOS requester facade appends an
+immutable Candidate revision for user Account changes, preserves the automatic
+proposal, and submits only the exact latest revision/hash. Focused regression
+and actual `nex_eos_test` revision/replay/zero-residue smoke passed without a
+new queue, table, or scenario-specific branch.
+
 ### W80-CA00R.5: Opt-In Headed Playwright Profile
 
 Add headed and bounded slow-motion options to the shared MyBee Playwright
