@@ -138,6 +138,16 @@ Introduce the versioned typed policy, register approved semantic mappings,
 resolve the selected keys through EOS authority, retain a legacy compatibility
 path only for historical replay, and reject unsupported combinations.
 
+**As-Built:** CLOSED on 2026-12-10. A data-driven policy now maps typed expense
+purpose, settlement method, currency, and admitted evidence kind to semantic
+Account keys; EOS remains the Company COA authority. New requests require all
+typed fields and fail closed for partial or unsupported combinations, while
+the old pair is available only through explicit historical replay. Prompt v17,
+transaction-preparation adapter v1.4.0, Product coordinator registry v6, and
+activation/rollback v8 form the immutable installed release. Focused,
+contract, packaging, and canonical AE Slice Gate verification passed with
+statement `96.34%` and branch `94.27%`.
+
 ### W80-CA00R.4: Automatic Proposal and Immutable User Revision
 
 Connect the admitted policy to transaction preparation and VoucherCandidate

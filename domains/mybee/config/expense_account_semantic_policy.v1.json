@@ -1,0 +1,32 @@
+{
+  "schema_version": "nex.mybee.expense-account-semantic-policy.v1",
+  "policy_id": "MYBEE.EXPENSE_ACCOUNT_SEMANTICS",
+  "policy_version": "1.0.0",
+  "effective_from": "2026-01-01",
+  "rules": [
+    {
+      "rule_id": "employee-meal-corporate-card-krw",
+      "expense_purpose": "EMPLOYEE_MEAL",
+      "settlement_method": "CORPORATE_CARD",
+      "currencies": ["KRW"],
+      "admitted_evidence_kinds": ["CARD_RECEIPT", "TAX_INVOICE"],
+      "debit_semantic_key": "MB-COA-SGA-EMPLOYEE-BENEFIT",
+      "credit_semantic_key": "MB-COA-OTHER-PAYABLES"
+    },
+    {
+      "rule_id": "transportation-personal-reimbursement-krw",
+      "expense_purpose": "TRANSPORTATION",
+      "settlement_method": "PERSONAL_REIMBURSEMENT",
+      "currencies": ["KRW"],
+      "admitted_evidence_kinds": ["RECEIPT", "CARD_RECEIPT"],
+      "debit_semantic_key": "MB-COA-SGA-TRAVEL",
+      "credit_semantic_key": "MB-COA-OTHER-PAYABLES"
+    }
+  ],
+  "legacy_replay": {
+    "mode": "HISTORICAL_REPLAY_ONLY",
+    "debit_semantic_key": "MB-COA-OTHER-EXPENSE",
+    "credit_semantic_key": "MB-COA-ACCOUNTS-PAYABLE-FX"
+  },
+  "policy_hash": "sha256:95fc5028acb0c8ecadf1e91c618402053c3a91a32181f4094e5d1af8a9e284fd"
+}

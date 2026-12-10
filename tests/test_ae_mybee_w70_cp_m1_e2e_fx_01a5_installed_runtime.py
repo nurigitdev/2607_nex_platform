@@ -115,11 +115,11 @@ def test_verified_product_release_profile_is_fail_closed_and_ready(
             "status": "READY",
             "provider_service_id": "nex-eos",
             "adapter_id": "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION",
-            "adapter_version": "1.3.0",
+            "adapter_version": "1.4.0",
             "adapter_source_identity": (
                 "mybee:m1-preparation:"
-                "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.3.0:"
-                "sha256:67a4b2eea662889e5a0de73f9ed130aa136b6d30502df1332d7d9e017678edfc"
+                "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION:1.4.0:"
+                "sha256:34cf777737b8d733f9c620fa9677cdf65ba8cd9c9e5037a80a6b0de9867aec1d"
             ),
             "operations": [
                 "BUSINESS.PROPOSAL.CREATE",
@@ -139,7 +139,7 @@ def test_verified_product_release_profile_is_fail_closed_and_ready(
             "content_included": False,
             "secret_included": False,
             "readiness_hash": (
-                "sha256:b48aab1996bff6ff63e350e8cf6a50a01715fe8998e995618a7af872f89bd413"
+                "sha256:7ab430b840198bd4feeb329a4ac2d2b5626344b3e70e6dcf310119e7042391ae"
             ),
         },
         "allocation_plan_resolution": {

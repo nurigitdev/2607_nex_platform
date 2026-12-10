@@ -139,7 +139,7 @@ def run_gate(root: Path = ROOT) -> dict[str, Any]:
             and not (forbidden_historical_sources & active_import_graph)
         ),
         "active_prompt_is_current_and_scenario_free": (
-            prompt.version == "v16"
+            prompt.version == "v17"
             and "FINANCE.CREATE_VOUCHER_DRAFT" not in prompt.content
             and "golden_a" not in json.dumps(prompt.metadata, sort_keys=True).lower()
             and "FINANCE.VOUCHER.APPROVE_AND_POST" in prompt.content
@@ -151,8 +151,7 @@ def run_gate(root: Path = ROOT) -> dict[str, Any]:
             and prompt.metadata.get("journal_allocation_coupling") == "forbidden"
             and prompt.metadata.get("project_pnl_reconcile")
             == "FINANCE.PROJECT_PNL.RECONCILE"
-            and prompt.metadata.get("project_pnl_authority")
-            == "runtime_oa_eos_only"
+            and prompt.metadata.get("project_pnl_authority") == "runtime_oa_eos_only"
         ),
         "historical_assets_are_hash_pinned": (
             isinstance(historical_assets, list)

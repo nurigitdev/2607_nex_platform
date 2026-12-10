@@ -82,8 +82,23 @@
         },
         "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
         "recognition_date": {"type": "string", "format": "date"},
-        "description": {"type": "string", "minLength": 1, "maxLength": 1000}
-      }
+        "description": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "expense_purpose": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 80},
+        "settlement_method": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 80},
+        "evidence_kind": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 80}
+      },
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {"required": ["expense_purpose"]},
+              {"required": ["settlement_method"]},
+              {"required": ["evidence_kind"]}
+            ]
+          }
+        },
+        {"required": ["expense_purpose", "settlement_method", "evidence_kind"]}
+      ]
     },
     "requested_allocation": {
       "type": "array",

@@ -603,13 +603,14 @@ def test_s20_installed_runtime_helpers_cover_network_queue_and_image_contracts(
             urls, timeout_seconds=0.01, worker_inventory=inventory
         )
 
-    blocked_log = "\n".join(
-        (
-            "production_container_bootstrap=pass owner=nex-ae-api",
-            'worker | {"status":"BLOCKED","failure_code":'
-            '"ae.agent_runtime_process.unavailable","detail":'
-            '"failed_checks=package_readiness_satisfied"}',
-        )
+    blocked_payload = (
+        '{"status":"BLOCKED","failure_code":'
+        '"ae.agent_runtime_process.unavailable","detail":'
+        '"failed_checks=package_readiness_satisfied"}'
+    )
+    blocked_log = (
+        "production_container_bootstrap=pass owner=nex-ae-api\n"
+        f"worker | {blocked_payload}"
     )
     assert installed._structured_process_failure(blocked_log) == (
         "ae.agent_runtime_process.unavailable:failed_checks=package_readiness_satisfied"
@@ -1075,6 +1076,7 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "deployment/locks/ae-mybee-m1-generalized-rollback.v1.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v6.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v7.json": "{}\n",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v8.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v5.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v4.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v3.json": "{}\n",
@@ -1082,6 +1084,7 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v1.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v6.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v7.json": "{}\n",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v8.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v5.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v4.json": "{}\n",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v3.json": "{}\n",
@@ -1106,6 +1109,7 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "deployment/environments/ae-product-capability-registry.mybee-m1.v2.json": "{}\n",
         "deployment/product/config/project-agent-profile-policy.v1.json": "{}\n",
         "domains/mybee/config/m1_transaction_preparation_registry.v1.json": "{}\n",
+        "domains/mybee/config/expense_account_semantic_policy.v1.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/context.json": "{}\n",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation.v4.nsp": "nsp\n",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation-pnl.v5.nsp": "nsp\n",

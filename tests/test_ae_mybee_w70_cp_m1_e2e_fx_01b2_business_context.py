@@ -234,6 +234,55 @@ def test_01b2_builds_contract_valid_hash_bound_work_intent_v1_2() -> None:
     assert record["parameter_candidates"][0]["source"] == "MODEL_CANDIDATE"
 
 
+def test_01b2_admits_complete_typed_expense_semantics() -> None:
+    candidate = _candidate()
+    candidate["parameter_candidates"].extend(
+        (
+            {
+                "name": "expense_purpose",
+                "value": "EMPLOYEE_MEAL",
+                "confidence": 0.98,
+            },
+            {
+                "name": "settlement_method",
+                "value": "CORPORATE_CARD",
+                "confidence": 0.98,
+            },
+            {
+                "name": "evidence_kind",
+                "value": "CARD_RECEIPT",
+                "confidence": 0.97,
+            },
+        )
+    )
+
+    admitted = _admit(candidate)
+
+    assert admitted.context["transaction"]["expense_purpose"] == "EMPLOYEE_MEAL"
+    assert admitted.context["transaction"]["settlement_method"] == "CORPORATE_CARD"
+    assert admitted.context["transaction"]["evidence_kind"] == "CARD_RECEIPT"
+    assert {item["name"] for item in admitted.parameter_candidates}.issuperset(
+        {"expense_purpose", "settlement_method", "evidence_kind"}
+    )
+    _validator(CONTEXT_SCHEMA).validate(admitted.context)
+
+
+def test_01b2_rejects_partial_expense_semantics() -> None:
+    candidate = _candidate()
+    candidate["parameter_candidates"].append(
+        {
+            "name": "expense_purpose",
+            "value": "EMPLOYEE_MEAL",
+            "confidence": 0.98,
+        }
+    )
+
+    with pytest.raises(BusinessRequestContextError) as raised:
+        _admit(candidate)
+
+    assert raised.value.error_code == "ae.business_context_invalid"
+
+
 def test_01b2_different_requests_have_distinct_context_and_intent_hashes() -> None:
     first = _intent()
     second_candidate = _replace_parameter(_candidate(), "amount", "2500.00")
@@ -538,9 +587,7 @@ def test_01b2_journal_context_allows_no_allocation_request() -> None:
     work_intent = _intent(candidate)
 
     assert work_intent["business_request_context"]["requested_allocation"] == []
-    assert (
-        work_intent["business_request_context"]["primary_project_code"] == PROJECT_A
-    )
+    assert work_intent["business_request_context"]["primary_project_code"] == PROJECT_A
     assert not any(
         str(item["name"]).startswith("allocation_")
         for item in work_intent["parameter_candidates"]

@@ -46,13 +46,11 @@ def _environment(**values: str) -> dict[str, str]:
         "NEX_AE_TO_EOS_SERVICE_TOKEN": "eos-service-token",
         "NEX_AE_MYBEE_EOS_TIMEOUT_SECONDS": "15",
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH": str(
-            ROOT
-            / "deployment/locks/"
+            ROOT / "deployment/locks/"
             "ae-accounting-allocation-product-coordinator-activation.v2.json"
         ),
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH": str(
-            ROOT
-            / "deployment/locks/"
+            ROOT / "deployment/locks/"
             "ae-accounting-allocation-product-coordinator-rollback.v2.json"
         ),
         **values,

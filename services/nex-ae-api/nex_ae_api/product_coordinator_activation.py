@@ -32,10 +32,10 @@ ROOT = Path(__file__).resolve().parents[3]
 ACTIVATION_SCHEMA_VERSION = "ae.product_coordinator_activation.v1"
 ROLLBACK_SCHEMA_VERSION = "ae.product_coordinator_rollback_receipt.v1"
 DEFAULT_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v7.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v8.json"
 )
 DEFAULT_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v7.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v8.json"
 )
 AUTHORITY_IMPLEMENTATION_REF = (
     "nex_ae_api.m1_preparation_authority_source:HttpM1PreparationAuthoritySource"
@@ -71,7 +71,7 @@ def build_product_coordinator_activation_documents(
     *,
     product_capabilities: ProductCapabilityRegistry,
     repository_root: Path = ROOT,
-    release_version: int = 7,
+    release_version: int = 8,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     if isinstance(release_version, bool) or not isinstance(release_version, int):
         raise TypeError("Product coordinator release version must be an integer.")
@@ -108,9 +108,7 @@ def build_product_coordinator_activation_documents(
     rollback["content_hash"] = semantic_sha256_hash_ref(rollback)
     activation = {
         "schema_version": ACTIVATION_SCHEMA_VERSION,
-        "activation_id": (
-            f"mybee-m1-product-coordinator-active-v{release_version}"
-        ),
+        "activation_id": (f"mybee-m1-product-coordinator-active-v{release_version}"),
         "activation_state": "ACTIVE",
         "coordinator_registry": {
             "registry_id": active.registry_id,

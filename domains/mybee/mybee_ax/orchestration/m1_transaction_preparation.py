@@ -33,6 +33,7 @@ from ..integrations.nex_voucher_candidate_client import (
     VoucherCandidateLine,
     build_voucher_candidate_draft,
 )
+from .expense_account_policy import load_expense_account_policy
 
 M1_PREPARATION_SCHEMA_VERSION = "nex.mybee.m1-transaction-preparation.v1"
 M1_PREPARATION_REGISTRY_SCHEMA_VERSION = (
@@ -85,6 +86,10 @@ class M1PreparationRegistration:
     operations: tuple[str, ...]
     debit_semantic_key: str
     credit_semantic_key: str
+    semantic_account_policy_id: str
+    semantic_account_policy_version: str
+    semantic_account_policy_hash: str
+    admitted_account_pairs: tuple[tuple[str, str], ...]
     allocation_source_kind: str
     allocation_mode: str
     allocation_source_record_line_ref: str
@@ -98,6 +103,9 @@ class M1PreparationRegistration:
             f"mybee:m1-preparation:{self.adapter_id}:"
             f"{self.adapter_version}:{self.registry_hash}"
         )
+
+    def admits_account_pair(self, debit_key: str, credit_key: str) -> bool:
+        return (debit_key, credit_key) in self.admitted_account_pairs
 
 
 @dataclass(frozen=True)
@@ -762,10 +770,26 @@ def load_m1_transaction_preparation_registration(
         raise _invalid("M1 transaction preparation registry admission failed.")
     policy = value.get("account_policy")
     if not isinstance(policy, Mapping) or set(policy) != {
-        "debit_semantic_key",
-        "credit_semantic_key",
+        "mode",
+        "policy_id",
+        "policy_version",
+        "policy_hash",
+        "legacy_debit_semantic_key",
+        "legacy_credit_semantic_key",
     }:
         raise _invalid("M1 transaction preparation account policy is invalid.")
+    semantic_policy = load_expense_account_policy()
+    if (
+        policy.get("mode") != "TYPED_POLICY_WITH_HISTORICAL_REPLAY"
+        or policy.get("policy_id") != semantic_policy.policy_id
+        or policy.get("policy_version") != semantic_policy.policy_version
+        or policy.get("policy_hash") != semantic_policy.policy_hash
+        or policy.get("legacy_debit_semantic_key")
+        != semantic_policy.legacy_debit_semantic_key
+        or policy.get("legacy_credit_semantic_key")
+        != semantic_policy.legacy_credit_semantic_key
+    ):
+        raise _invalid("M1 transaction preparation semantic Account policy drifted.")
     allocation_policy = value.get("allocation_policy")
     if not isinstance(allocation_policy, Mapping) or set(allocation_policy) != {
         "source_kind",
@@ -792,8 +816,16 @@ def load_m1_transaction_preparation_registration(
         adapter_version=_text("adapter_version", value["adapter_version"]),
         implementation_ref=_text("implementation_ref", value["implementation_ref"]),
         operations=tuple(str(item) for item in value["operations"]),
-        debit_semantic_key=_text("debit_semantic_key", policy["debit_semantic_key"]),
-        credit_semantic_key=_text("credit_semantic_key", policy["credit_semantic_key"]),
+        debit_semantic_key=_text(
+            "legacy_debit_semantic_key", policy["legacy_debit_semantic_key"]
+        ),
+        credit_semantic_key=_text(
+            "legacy_credit_semantic_key", policy["legacy_credit_semantic_key"]
+        ),
+        semantic_account_policy_id=semantic_policy.policy_id,
+        semantic_account_policy_version=semantic_policy.policy_version,
+        semantic_account_policy_hash=semantic_policy.policy_hash,
+        admitted_account_pairs=semantic_policy.admitted_account_pairs,
         allocation_source_kind=_text(
             "allocation_source_kind", allocation_policy["source_kind"]
         ),
@@ -861,8 +893,9 @@ def _authority(
         )
         or value.company_selector_kind != context["company_selector"]["kind"]
         or value.company_selector_value != context["company_selector"]["value"]
-        or value.debit_semantic_key != registration.debit_semantic_key
-        or value.credit_semantic_key != registration.credit_semantic_key
+        or not registration.admits_account_pair(
+            value.debit_semantic_key, value.credit_semantic_key
+        )
         or not _is_positive_int(value.company_version)
         or not _is_positive_int(value.business_approval_policy_version)
         or not _is_positive_int(value.accounting_approval_policy_version)

@@ -295,7 +295,10 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
 
     after = store.get_binding(AE_INTENT_RESOLUTION_BINDING)
     version = store.get_template_version(after["prompt_template_version_id"])
-    assert version["version"] == "v16"
+    assert version["version"] == "v17"
+    assert version["metadata"]["expense_account_semantics"] == (
+        "typed_policy_candidate_only"
+    )
     assert version["metadata"]["journal_allocation_coupling"] == "forbidden"
     assert version["metadata"]["allocation_contract"] == (
         "contiguous_indexed_scalar_pairs"
@@ -309,7 +312,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
                     "new_prompt_template_version_id, correlation_id "
                     "FROM ae_prompt_binding_history "
                     "WHERE correlation_id = "
-                    "'project-pnl-intent-prompt-v16'"
+                    "'expense-account-semantics-intent-prompt-v17'"
                 )
             )
             .mappings()

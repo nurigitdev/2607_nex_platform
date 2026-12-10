@@ -20,9 +20,7 @@ BUSINESS_CONTEXT_MAX_BYTES = 16_384
 BUSINESS_ALLOCATION_MAX_ITEMS = 12
 
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
-_SOURCE_PROMPT_REF = re.compile(
-    r"^AE:INTERACTION:[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
-)
+_SOURCE_PROMPT_REF = re.compile(r"^AE:INTERACTION:[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$")
 _LEGACY_CONTEXT_KEYS = frozenset(
     {
         "schema_version",
@@ -37,6 +35,18 @@ _LEGACY_CONTEXT_KEYS = frozenset(
     }
 )
 _CONTEXT_KEYS = _LEGACY_CONTEXT_KEYS | {"primary_project_code"}
+_BASE_TRANSACTION_FIELDS = {
+    "counterparty_selector",
+    "amount",
+    "currency",
+    "recognition_date",
+    "description",
+}
+_SEMANTIC_TRANSACTION_FIELDS = {
+    "expense_purpose",
+    "settlement_method",
+    "evidence_kind",
+}
 
 
 @dataclass(frozen=True)
@@ -82,7 +92,7 @@ def validate_business_request_context(value: object) -> dict[str, Any]:
     if record["context_hash"] != expected_hash:
         raise _error(
             "business_context_hash_mismatch",
-            "BusinessRequestContext hash does not match its semantic content."
+            "BusinessRequestContext hash does not match its semantic content.",
         )
     if len(canonical_json(record).encode("utf-8")) > BUSINESS_CONTEXT_MAX_BYTES:
         raise _error(
@@ -125,32 +135,27 @@ def _validate_document(value: object) -> None:
 
 
 def _validate_transaction(value: object) -> None:
-    fields = {
-        "counterparty_selector",
-        "amount",
-        "currency",
-        "recognition_date",
-        "description",
-    }
-    if not isinstance(value, Mapping) or set(value) != fields:
+    if not isinstance(value, Mapping) or set(value) not in {
+        frozenset(_BASE_TRANSACTION_FIELDS),
+        frozenset(_BASE_TRANSACTION_FIELDS | _SEMANTIC_TRANSACTION_FIELDS),
+    }:
         raise _invalid("Business transaction fields are invalid.")
     _text("transaction.counterparty_selector", value.get("counterparty_selector"), 160)
     if _amount(value.get("amount")) != value.get("amount"):
         raise _invalid("Business transaction amount is not canonical.")
     if _currency(value.get("currency")) != value.get("currency"):
         raise _invalid("Business transaction currency is not canonical.")
-    if _calendar_date(value.get("recognition_date")) != value.get(
-        "recognition_date"
-    ):
+    if _calendar_date(value.get("recognition_date")) != value.get("recognition_date"):
         raise _invalid("Business transaction recognition date is not canonical.")
     _text("transaction.description", value.get("description"), 1000)
+    if _SEMANTIC_TRANSACTION_FIELDS.issubset(value):
+        _semantic_enum("transaction.expense_purpose", value.get("expense_purpose"))
+        _semantic_enum("transaction.settlement_method", value.get("settlement_method"))
+        _semantic_enum("transaction.evidence_kind", value.get("evidence_kind"))
 
 
 def _validate_allocation_records(value: object) -> None:
-    if (
-        not isinstance(value, list)
-        or len(value) > BUSINESS_ALLOCATION_MAX_ITEMS
-    ):
+    if not isinstance(value, list) or len(value) > BUSINESS_ALLOCATION_MAX_ITEMS:
         raise _invalid("Business requested allocation is invalid.")
     if not value:
         return
@@ -203,6 +208,16 @@ def _optional_text(field_name: str, value: object, maximum: int) -> str | None:
     return _text(field_name, value, maximum)
 
 
+def _semantic_enum(field_name: str, value: object) -> str:
+    selected = _text(field_name, value, 80)
+    if (
+        selected != selected.upper()
+        or re.fullmatch(r"[A-Z][A-Z0-9_]*", selected) is None
+    ):
+        raise _invalid(f"{field_name} is invalid.")
+    return selected
+
+
 def _source_prompt_ref(value: object) -> str:
     selected = _text("source_prompt_ref", value, 175)
     if _SOURCE_PROMPT_REF.fullmatch(selected) is None:
@@ -210,9 +225,7 @@ def _source_prompt_ref(value: object) -> str:
     return selected
 
 
-def _project_code(
-    value: object, *, field_name: str = "Allocation Project Code"
-) -> str:
+def _project_code(value: object, *, field_name: str = "Allocation Project Code") -> str:
     if not isinstance(value, str):
         raise _invalid(f"{field_name} is invalid.")
     selected = value.strip().upper()
@@ -252,7 +265,9 @@ def _calendar_date(value: object) -> str:
     try:
         parsed = date.fromisoformat(selected)
     except ValueError:
-        raise _invalid("Business recognition date must be an ISO calendar date.") from None
+        raise _invalid(
+            "Business recognition date must be an ISO calendar date."
+        ) from None
     if parsed.isoformat() != selected:
         raise _invalid("Business recognition date must be canonical.")
     return selected

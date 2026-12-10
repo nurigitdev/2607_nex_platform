@@ -273,6 +273,23 @@ _MYBEE_W80_PROJECT_PNL_RECONCILE_INTENT_V16_CONTENT = (
     "for the missing value instead of inventing it."
 )
 
+_MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT = (
+    _MYBEE_W80_PROJECT_PNL_RECONCILE_INTENT_V16_CONTENT
+    + " For FINANCE.VOUCHER.APPROVE_AND_POST, also emit exactly the three "
+    "required scalar semantic candidates expense_purpose, settlement_method, "
+    "and evidence_kind. For an employee meal paid with a corporate card use "
+    "EMPLOYEE_MEAL, CORPORATE_CARD, and CARD_RECEIPT or TAX_INVOICE. For "
+    "transportation or taxi paid personally for reimbursement use "
+    "TRANSPORTATION, PERSONAL_REIMBURSEMENT, and RECEIPT or CARD_RECEIPT. "
+    "These values are typed, hash-bound user-input candidates only; the "
+    "versioned MyBee policy and EOS Company COA remain Account authority. "
+    "Never infer a generic expense Account, reuse an historical fallback for a "
+    "new request, or derive Account authority from a filename, OCR text, "
+    "counterparty, Tenant, Project, or scenario name. If the purpose, settlement "
+    "method, evidence kind, or supported combination is absent or ambiguous, "
+    "set clarification.required true instead of inventing it."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -841,14 +858,14 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v16",
+        version="v17",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_PROJECT_PNL_RECONCILE_INTENT_V16_CONTENT,
+        content=_MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
-            "slice": "PROJECT_PNL_PRODUCT_OPERATION_V1",
+            "slice": "EVIDENCE_AWARE_ACCOUNT_SEMANTICS_V1",
             "candidate_schema": "p65.intent_candidate.v1",
             "authority": "untrusted_candidate_only",
             "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
@@ -862,6 +879,8 @@ AE_PROMPT_SEEDS = [
             "automatic_submission": "forbidden",
             "project_pnl_reconcile": "FINANCE.PROJECT_PNL.RECONCILE",
             "project_pnl_authority": "runtime_oa_eos_only",
+            "expense_account_semantics": "typed_policy_candidate_only",
+            "account_authority": "versioned_policy_and_eos_company_coa",
         },
     ),
     PromptSeed(
@@ -1057,8 +1076,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 Project P&L product operation intent activation",
-        correlation_id="project-pnl-intent-prompt-v16",
+        reason="W80 evidence-aware Account semantic intent activation",
+        correlation_id="expense-account-semantics-intent-prompt-v17",
     )
 
 

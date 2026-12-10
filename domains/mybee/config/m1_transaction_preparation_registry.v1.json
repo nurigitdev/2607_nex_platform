@@ -1,7 +1,7 @@
 {
   "schema_version": "nex.mybee.m1-transaction-preparation-registry.v1",
   "adapter_id": "MYBEE.M1.AUTHORITATIVE_TRANSACTION_PREPARATION",
-  "adapter_version": "1.3.0",
+  "adapter_version": "1.4.0",
   "implementation_ref": "mybee_ax.orchestration.m1_transaction_preparation:M1TransactionPreparationAdapter",
   "operations": [
     "BUSINESS.PROPOSAL.CREATE",
@@ -18,8 +18,12 @@
     "FINANCE.VOUCHER_POSTING.ADMIT"
   ],
   "account_policy": {
-    "debit_semantic_key": "MB-COA-OTHER-EXPENSE",
-    "credit_semantic_key": "MB-COA-ACCOUNTS-PAYABLE-FX"
+    "mode": "TYPED_POLICY_WITH_HISTORICAL_REPLAY",
+    "policy_id": "MYBEE.EXPENSE_ACCOUNT_SEMANTICS",
+    "policy_version": "1.0.0",
+    "policy_hash": "sha256:95fc5028acb0c8ecadf1e91c618402053c3a91a32181f4094e5d1af8a9e284fd",
+    "legacy_debit_semantic_key": "MB-COA-OTHER-EXPENSE",
+    "legacy_credit_semantic_key": "MB-COA-ACCOUNTS-PAYABLE-FX"
   },
   "allocation_policy": {
     "source_kind": "SHARED_EXPENSE",
@@ -28,5 +32,5 @@
   },
   "source_kind": "EXPENSE_CLAIM",
   "business_work_code": "FL0004011",
-  "registry_hash": "sha256:67a4b2eea662889e5a0de73f9ed130aa136b6d30502df1332d7d9e017678edfc"
+  "registry_hash": "sha256:34cf777737b8d733f9c620fa9677cdf65ba8cd9c9e5037a80a6b0de9867aec1d"
 }

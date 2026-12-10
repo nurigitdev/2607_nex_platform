@@ -9,7 +9,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
-from mybee_ax.orchestration import M1PreparationAuthority, M1PreparationRegistration
+from mybee_ax.orchestration import (
+    ExpenseAccountPolicy,
+    ExpenseAccountPolicyError,
+    M1PreparationAuthority,
+    M1PreparationRegistration,
+    load_expense_account_policy,
+)
 from nex_runtime.business_context import (
     BusinessContextValidationError,
     validate_business_request_context,
@@ -109,6 +115,7 @@ class HttpM1PreparationAuthoritySource:
         service_token: str,
         coordinator_registration: ProductPlanningCoordinatorRegistration,
         preparation_registration: M1PreparationRegistration,
+        semantic_account_policy: ExpenseAccountPolicy | None = None,
         timeout_seconds: float = 15.0,
         opener: Callable[..., Any] = urlopen,
     ) -> None:
@@ -124,10 +131,20 @@ class HttpM1PreparationAuthoritySource:
             != preparation_registration.source_identity
         ):
             raise _invalid("Coordinator and preparation authority releases differ.")
+        policy = semantic_account_policy or load_expense_account_policy()
+        if (
+            policy.policy_id != preparation_registration.semantic_account_policy_id
+            or policy.policy_version
+            != preparation_registration.semantic_account_policy_version
+            or policy.policy_hash
+            != preparation_registration.semantic_account_policy_hash
+        ):
+            raise _invalid("Preparation semantic Account policy release differs.")
         self._base_url = eos_base_url.rstrip("/") + "/"
         self._token = service_token.strip()
         self._coordinator = coordinator_registration
         self._preparation = preparation_registration
+        self._semantic_account_policy = policy
         self._timeout = float(timeout_seconds)
         self._opener = opener
 
@@ -149,9 +166,9 @@ class HttpM1PreparationAuthoritySource:
         )
         outgoing = Request(
             urljoin(self._base_url, TRANSACTION_PREPARATION_AUTHORITY_PATH.lstrip("/")),
-            data=json.dumps(
-                request_body, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8"),
+            data=json.dumps(request_body, sort_keys=True, separators=(",", ":")).encode(
+                "utf-8"
+            ),
             method="POST",
             headers={
                 "Authorization": f"Bearer {self._token}",
@@ -179,7 +196,9 @@ class HttpM1PreparationAuthoritySource:
                 retryable=bool(problem.get("retryable", exc.code >= 500)),
             ) from exc
         except (URLError, TimeoutError, OSError) as exc:
-            raise _unavailable("EOS transaction preparation authority is unavailable.") from exc
+            raise _unavailable(
+                "EOS transaction preparation authority is unavailable."
+            ) from exc
         return admit_transaction_preparation_authority(
             payload,
             request=request_body,
@@ -223,6 +242,14 @@ class HttpM1PreparationAuthoritySource:
         ):
             raise _conflict("M1 authority request lineage differs.")
         transaction = context["transaction"]
+        try:
+            account_selection = self._semantic_account_policy.select(transaction)
+        except ExpenseAccountPolicyError as exc:
+            raise M1ProductPreparationCoordinatorError(
+                exc.error_code,
+                exc.detail,
+                retryable=False,
+            ) from exc
         project_codes = [
             item["project_code"] for item in context["requested_allocation"]
         ]
@@ -242,8 +269,8 @@ class HttpM1PreparationAuthoritySource:
             "amount": transaction["amount"],
             "currency": transaction["currency"],
             "recognition_date": transaction["recognition_date"],
-            "debit_semantic_key": self._preparation.debit_semantic_key,
-            "credit_semantic_key": self._preparation.credit_semantic_key,
+            "debit_semantic_key": account_selection.debit_semantic_key,
+            "credit_semantic_key": account_selection.credit_semantic_key,
             "capability_binding": self._coordinator.trigger_capability.projection(),
             "coordinator_binding": {
                 "coordinator_id": self._coordinator.coordinator_id,
@@ -266,11 +293,15 @@ class HttpM1PreparationAuthoritySource:
 
 def _primary_project_code(work_intent: Mapping[str, Any]) -> str:
     parameters = work_intent.get("parameter_candidates")
-    matches = [
-        str(item.get("value") or "").strip().upper()
-        for item in parameters
-        if isinstance(item, Mapping) and item.get("name") == "primary_project_code"
-    ] if isinstance(parameters, list) else []
+    matches = (
+        [
+            str(item.get("value") or "").strip().upper()
+            for item in parameters
+            if isinstance(item, Mapping) and item.get("name") == "primary_project_code"
+        ]
+        if isinstance(parameters, list)
+        else []
+    )
     if len(matches) != 1 or not matches[0]:
         raise _invalid("Primary Project Code is unavailable.")
     return matches[0]
@@ -284,8 +315,7 @@ def admit_transaction_preparation_authority(
 ) -> M1PreparationAuthority:
     response = _exact("response", value, _RESPONSE_FIELDS)
     if (
-        response["schema_version"]
-        != TRANSACTION_PREPARATION_AUTHORITY_RESPONSE_SCHEMA
+        response["schema_version"] != TRANSACTION_PREPARATION_AUTHORITY_RESPONSE_SCHEMA
         or response["operation"] != TRANSACTION_PREPARATION_AUTHORITY_OPERATION
         or response["request_hash"] != request["request_hash"]
     ):
@@ -293,11 +323,7 @@ def admit_transaction_preparation_authority(
     expected_resolution = semantic_sha256_hash_ref(
         {
             "domain": "EOS-TRANSACTION-PREPARATION-AUTHORITY-RESOLUTION-V1",
-            **{
-                key: item
-                for key, item in response.items()
-                if key != "resolution_hash"
-            },
+            **{key: item for key, item in response.items() if key != "resolution_hash"},
         }
     )
     if response["resolution_hash"] != expected_resolution:
@@ -312,16 +338,14 @@ def admit_transaction_preparation_authority(
         authority["schema_version"] != "nex.mybee.m1-preparation-authority.v1"
         or authority["tenant_id"] != request["tenant_id"]
         or authority["requester_subject_id"] != request["requester_subject_id"]
-        or authority["company_selector_kind"]
-        != request["company_selector"]["kind"]
-        or authority["company_selector_value"]
-        != request["company_selector"]["value"]
+        or authority["company_selector_kind"] != request["company_selector"]["kind"]
+        or authority["company_selector_value"] != request["company_selector"]["value"]
         or authority["debit_semantic_key"] != request["debit_semantic_key"]
         or authority["credit_semantic_key"] != request["credit_semantic_key"]
-        or authority["debit_semantic_key"]
-        != preparation_registration.debit_semantic_key
-        or authority["credit_semantic_key"]
-        != preparation_registration.credit_semantic_key
+        or not preparation_registration.admits_account_pair(
+            str(authority["debit_semantic_key"]),
+            str(authority["credit_semantic_key"]),
+        )
     ):
         raise _drift("EOS authority content binding drifted.")
     project_refs = authority["project_refs"]
@@ -382,9 +406,7 @@ def admit_transaction_preparation_authority(
                 }
             },
             project_refs=tuple(dict(item) for item in project_refs),
-            project_authorizations=tuple(
-                dict(item) for item in project_authorizations
-            ),
+            project_authorizations=tuple(dict(item) for item in project_authorizations),
             authority_effective_at=effective_at.astimezone(UTC),
         )
     except (TypeError, ValueError, AttributeError) as exc:

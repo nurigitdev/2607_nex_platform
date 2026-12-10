@@ -44,6 +44,9 @@ _STATIC_PARAMETER_NAMES = frozenset(
         "description",
     }
 )
+_SEMANTIC_PARAMETER_NAMES = frozenset(
+    {"expense_purpose", "settlement_method", "evidence_kind"}
+)
 _CANDIDATE_KEYS = frozenset(
     {
         "schema_version",
@@ -120,6 +123,19 @@ def admit_business_request_context(
     currency = _currency_parameter(parameters)
     recognition_date = _date_parameter(parameters)
 
+    transaction = {
+        "counterparty_selector": counterparty,
+        "amount": amount,
+        "currency": currency,
+        "recognition_date": recognition_date,
+        "description": description,
+    }
+    if _SEMANTIC_PARAMETER_NAMES.issubset(parameters):
+        transaction.update(
+            expense_purpose=_semantic_parameter(parameters, "expense_purpose"),
+            settlement_method=_semantic_parameter(parameters, "settlement_method"),
+            evidence_kind=_semantic_parameter(parameters, "evidence_kind"),
+        )
     context: dict[str, Any] = {
         "schema_version": BUSINESS_REQUEST_CONTEXT_SCHEMA_VERSION,
         "request_kind": BUSINESS_REQUEST_KIND,
@@ -141,13 +157,7 @@ def admit_business_request_context(
             ),
             "attachment_manifest_hash": attachment_hash,
         },
-        "transaction": {
-            "counterparty_selector": counterparty,
-            "amount": amount,
-            "currency": currency,
-            "recognition_date": recognition_date,
-            "description": description,
-        },
+        "transaction": transaction,
         "requested_allocation": allocations,
         "candidate_provenance": {
             "intent_candidate_hash": candidate_hash,
@@ -225,6 +235,7 @@ def _parameter_map(value: object) -> dict[str, dict[str, Any]]:
             raise _invalid("Business parameter candidate names must be unique.")
         if not (
             name in _STATIC_PARAMETER_NAMES
+            or name in _SEMANTIC_PARAMETER_NAMES
             or _ALLOCATION_PROJECT.fullmatch(name)
             or _ALLOCATION_RATIO.fullmatch(name)
         ):
@@ -238,6 +249,11 @@ def _parameter_map(value: object) -> dict[str, dict[str, Any]]:
     if missing:
         raise _invalid(
             "Business parameter candidates are missing: " + ", ".join(sorted(missing))
+        )
+    semantic = _SEMANTIC_PARAMETER_NAMES.intersection(result)
+    if semantic and semantic != _SEMANTIC_PARAMETER_NAMES:
+        raise _invalid(
+            "Expense purpose, settlement method, and evidence kind are required together."
         )
     return result
 
@@ -341,6 +357,9 @@ def _work_intent_parameters(
         "recognition_date": context["transaction"]["recognition_date"],
         "description": context["transaction"]["description"],
     }
+    for name in sorted(_SEMANTIC_PARAMETER_NAMES):
+        if name in context["transaction"]:
+            normalized_values[name] = context["transaction"][name]
     for index, allocation in enumerate(context["requested_allocation"], start=1):
         normalized_values[f"allocation_project_code_{index}"] = allocation[
             "project_code"
@@ -350,6 +369,9 @@ def _work_intent_parameters(
     value_types = {
         "amount": "DECIMAL",
         "currency": "ENUM",
+        "expense_purpose": "ENUM",
+        "settlement_method": "ENUM",
+        "evidence_kind": "ENUM",
         "recognition_date": "DATE",
     }
     result: list[Mapping[str, Any]] = []
@@ -386,6 +408,13 @@ def _amount_parameter(parameters: Mapping[str, Mapping[str, Any]]) -> str:
 
 def _currency_parameter(parameters: Mapping[str, Mapping[str, Any]]) -> str:
     return _currency(parameters["currency"].get("value"))
+
+
+def _semantic_parameter(parameters: Mapping[str, Mapping[str, Any]], name: str) -> str:
+    value = _text(name, parameters[name].get("value"), 80)
+    if value != value.upper() or re.fullmatch(r"[A-Z][A-Z0-9_]*", value) is None:
+        raise _invalid(f"{name} is invalid.")
+    return value
 
 
 def _date_parameter(parameters: Mapping[str, Mapping[str, Any]]) -> str:

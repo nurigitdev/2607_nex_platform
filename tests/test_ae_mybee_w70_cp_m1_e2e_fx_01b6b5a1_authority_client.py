@@ -86,19 +86,19 @@ def _inputs():
         created_at=NOW.isoformat().replace("+00:00", "Z"),
         capabilities=tuple(item.capability for item in capabilities.registrations),
     )
-    return work_intent, context, snapshot, {
-        "execution_id": work_intent["execution_id"]
-    }, coordinator
+    return (
+        work_intent,
+        context,
+        snapshot,
+        {"execution_id": work_intent["execution_id"]},
+        coordinator,
+    )
 
 
 def _rehash_work_intent(work_intent: dict) -> dict:
     business_context = work_intent["business_request_context"]
     business_context["context_hash"] = semantic_sha256_hash_ref(
-        {
-            key: value
-            for key, value in business_context.items()
-            if key != "context_hash"
-        }
+        {key: value for key, value in business_context.items() if key != "context_hash"}
     )
     work_intent["business_context_hash"] = business_context["context_hash"]
     work_intent["intent_hash"] = semantic_sha256_hash_ref(
@@ -223,6 +223,76 @@ def test_installed_source_builds_release_bound_request_and_admits_authority() ->
         "VO00D260101",
         "VO00D260102",
     )
+
+
+@pytest.mark.parametrize(
+    ("purpose", "settlement", "evidence", "debit", "credit"),
+    (
+        (
+            "EMPLOYEE_MEAL",
+            "CORPORATE_CARD",
+            "CARD_RECEIPT",
+            "MB-COA-SGA-EMPLOYEE-BENEFIT",
+            "MB-COA-OTHER-PAYABLES",
+        ),
+        (
+            "TRANSPORTATION",
+            "PERSONAL_REIMBURSEMENT",
+            "RECEIPT",
+            "MB-COA-SGA-TRAVEL",
+            "MB-COA-OTHER-PAYABLES",
+        ),
+    ),
+)
+def test_installed_source_selects_typed_semantic_account_pair(
+    purpose: str,
+    settlement: str,
+    evidence: str,
+    debit: str,
+    credit: str,
+) -> None:
+    source, _preparation = _source()
+    work_intent, context, snapshot, execution, _coordinator = _inputs()
+    work_intent["business_request_context"]["transaction"].update(
+        expense_purpose=purpose,
+        settlement_method=settlement,
+        evidence_kind=evidence,
+        currency="KRW",
+    )
+    _rehash_work_intent(work_intent)
+
+    request = source.build_request(
+        work_intent=work_intent,
+        agent_context=context,
+        capability_snapshot=snapshot,
+        execution=execution,
+    )
+
+    assert request["debit_semantic_key"] == debit
+    assert request["credit_semantic_key"] == credit
+
+
+def test_installed_source_rejects_unsupported_semantic_combination() -> None:
+    source, _preparation = _source()
+    work_intent, context, snapshot, execution, _coordinator = _inputs()
+    work_intent["business_request_context"]["transaction"].update(
+        expense_purpose="EMPLOYEE_MEAL",
+        settlement_method="PERSONAL_REIMBURSEMENT",
+        evidence_kind="RECEIPT",
+        currency="KRW",
+    )
+    _rehash_work_intent(work_intent)
+
+    with pytest.raises(M1ProductPreparationCoordinatorError) as raised:
+        source.build_request(
+            work_intent=work_intent,
+            agent_context=context,
+            capability_snapshot=snapshot,
+            execution=execution,
+        )
+
+    assert raised.value.error_code == "EXPENSE_ACCOUNT_SEMANTICS_UNSUPPORTED"
+    assert raised.value.retryable is False
 
 
 def test_request_uses_typed_primary_project_when_allocation_is_absent() -> None:
