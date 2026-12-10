@@ -1,0 +1,180 @@
+{
+  "slice": "R14-S04",
+  "status": "COMPLETE",
+  "scope": "Protected test environment only; ordinary Python Primary unchanged",
+  "oracle": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "rust_core": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "platform_baseline": "69878dfc1dda81d6cced429f4076ea36db83299f",
+  "source": {
+    "commit": "746a610db053b123a419aa00559ef81a41f29982",
+    "repository": "nurigitdev/2607_nex_platform",
+    "tree": "c7115dc7ce2c7cc695ab151f684e465bf5e7b2b0"
+  },
+  "admission": {
+    "path": "deployment/locks/nsl-rust-protected-write-v1-746a610db053b123a419aa00559ef81a41f29982.json",
+    "sha256": "e08646ad397593f1ba29872e091b6f53432a51c768b239d34a540b3855833a0f",
+    "commit": "bd3d045d3d086ec320e2c97dbaa13fa830513a38"
+  },
+  "ci": {
+    "producer": {
+      "run_id": 48539035062,
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48539035062",
+      "linux": "success",
+      "windows": "success",
+      "linux_python_passed": 238,
+      "windows_python_passed": 228,
+      "windows_protected_skipped": 10,
+      "linux_original_release_passed": 11,
+      "windows_original_release_passed": 1
+    },
+    "admission": {
+      "run_id": 48541751689,
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48541751689",
+      "linux": "success",
+      "windows": "success",
+      "linux_passed": 217,
+      "windows_passed": 207,
+      "windows_protected_skipped": 10
+    },
+    "frozen_nsl": {
+      "rust": {
+        "run_id": 48505228154,
+        "linux": "success",
+        "windows": "success",
+        "qualified_coverage": "success"
+      },
+      "python": {
+        "run_id": 48505234229,
+        "status": "success"
+      }
+    }
+  },
+  "gates": {
+    "platform_checkpoint": {
+      "status": "PASS",
+      "passed": 23516,
+      "failed": 0,
+      "skipped": 192,
+      "commands": "6/6",
+      "duration_seconds": 1291.958,
+      "statement": "98.31%",
+      "branch": "96.83%",
+      "six_targets_individually_pass": true,
+      "log": "/tmp/r14-s04-checkpoint-final.log"
+    },
+    "nsl_python": {
+      "tests": 2391,
+      "statement": "99.28%",
+      "branch": "98.11%",
+      "local_invocations": 1
+    },
+    "oracle": {
+      "linux_cases": 18,
+      "windows_fixed_cases": 9,
+      "python_parallel_live_write_calls": 0
+    },
+    "rust_core": {
+      "status": "PASS",
+      "statement_percent": "99.00",
+      "branch_percent": "98.03",
+      "counts": [
+        22532,
+        22759,
+        3084,
+        3146
+      ],
+      "llvm_warnings": 0,
+      "run_id": 48505228154
+    },
+    "rust_host": {
+      "status": "PASS",
+      "report": "reports/r14-s04/native-coverage-harness-final/report.json",
+      "counts": [
+        1422,
+        1495,
+        111,
+        118
+      ],
+      "statement": "95.12%",
+      "branch": "94.07%",
+      "llvm_warnings": 0
+    },
+    "original_downloaded_linux_release": {
+      "status": "PASS",
+      "passed": 11
+    }
+  },
+  "targets": {
+    "x86_64-pc-windows-msvc": {
+      "artifact": {
+        "digest": "sha256:890af6ebcfdaf197bb0fd7dd37e4785625e23eae723caa5e5ee93f776705d8db",
+        "id": 16401409781,
+        "size_in_bytes": 4265982
+      },
+      "binary_sha256": "62e6b245c277274cde39e9c391208cd7dcae3de07de411e7fbeaab972c6d0a8a",
+      "binary_size_bytes": 3516416,
+      "bundle_tar_sha256": "326dfc593692da720a0357141b5644ac39c912af0b8efd1887631de26a695631",
+      "manifest_sha256": "21f20a754a128468d583f5df8bbd1ea5d24f360385e66fee1d2286dee03c8407"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "artifact": {
+        "digest": "sha256:67889ba48122998db889fa6a9140ccf06edb73e98356993f9689f5bd4c03e59a",
+        "id": 16401594973,
+        "size_in_bytes": 4962447
+      },
+      "binary_sha256": "046bf3d71305a08559be46a4fb6797f256006492a74bc5fafdfe0b80ef6edcf1",
+      "binary_size_bytes": 4681536,
+      "bundle_tar_sha256": "f6a4074224b484edb834bb7b0377d37c0aca78b6de5ccbdc4ddaa1e5cf13ef97",
+      "manifest_sha256": "1cdce58477d615f003bd8d08c49cb74ef6a7d46a06f1a45e4296160cba157c8f"
+    }
+  },
+  "preserved": {
+    "old_platform_locks": 45,
+    "s01_s02_s03_admissions": "PASS",
+    "ordinary_ae_migration_head": "2517_ae_product_preparation_resume",
+    "root_nsl_tracked_changes": 0,
+    "production_cutover": false
+  },
+  "cleanup": {
+    "local": {
+      "status": "PASS",
+      "slice": "R14-S04",
+      "container": "nsl-r14-s04-fa432df89a",
+      "volume": "nsl-r14-s04-fa432df89a-data",
+      "image": "postgres:16.9-bookworm@sha256:253815cf7579ffa05e1673d92e78d37273e61be0e4414e9a1449337d7925be94",
+      "container_removed": true,
+      "volume_removed": true,
+      "private_credentials_removed": [
+        "environment.json",
+        "postgres-password"
+      ],
+      "unrelated_resources_modified": false,
+      "immutable_database_guards_disabled": false,
+      "at": "2026-12-10T12:05:13.826730+00:00"
+    },
+    "ci_producer": "owned container and volume removed",
+    "ci_admission": "owned container and volume removed"
+  },
+  "admission_evidence_artifacts": [
+    {
+      "id": 16404890031,
+      "name": "admitted-protected-write-evidence-x86_64-pc-windows-msvc",
+      "digest": "sha256:d39780859ae806ab58e27dcf31b5a5eaf9ec756e9fe7843cd9b8a994daa564a3",
+      "size_in_bytes": 653724
+    },
+    {
+      "id": 16403422425,
+      "name": "admitted-protected-write-evidence-x86_64-unknown-linux-gnu",
+      "digest": "sha256:f23f741805a3a4a6f761bcbd82485113063e4b6b8ca843b805fde759c13fa34f",
+      "size_in_bytes": 673248
+    }
+  ],
+  "known_scope": {
+    "actual_provider": "Real owning EOS service applications via ASGI and PostgreSQL; actual OA/WC services",
+    "windows": "Portable protocol/adapter/receipt units plus original Windows release; no PostgreSQL acceptance claim",
+    "operational_golden_journey": false,
+    "next_slice_started": false
+  },
+  "recorded_at": "2026-12-10T12:09:25.574914+00:00"
+}

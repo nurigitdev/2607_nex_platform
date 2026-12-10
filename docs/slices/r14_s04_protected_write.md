@@ -1,9 +1,11 @@
 # R14-S04 — protected Rust WRITE integration
 
-Status: **LOCAL GATES PASS; ARTIFACT/CI ADMISSION PENDING.** The user approved
-the test-only installation boundary. Final risk Checkpoint, fresh host coverage
-and Oracle comparisons pass. Source producer and immutable artifact admission
-are the remaining completion steps. R14-S05 has not started.
+Status: **COMPLETE — protected test environment only.** Final risk Checkpoint,
+Oracle comparisons, fresh coverage, source producer and original-artifact
+admission pass. Linux and Windows CI both succeeded. Ordinary Python Primary
+remains selected. R14-S05 has not started.
+
+Machine-readable evidence: [r14_s04_verification.json](r14_s04_verification.json).
 
 ## Preserved baselines
 
@@ -16,6 +18,27 @@ are the remaining completion steps. R14-S05 has not started.
   `a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb`.
 * All **45** Platform lock files present at that baseline are byte-identical.
   Existing READ/WRITE Shadow hosts and ordinary backend selection are unchanged.
+
+## Original artifact admission
+
+| Identity | Value |
+| --- | --- |
+| Producer source | `746a610db053b123a419aa00559ef81a41f29982` |
+| Producer tree | `c7115dc7ce2c7cc695ab151f684e465bf5e7b2b0` |
+| Admission commit | `bd3d045d3d086ec320e2c97dbaa13fa830513a38` |
+| Admission SHA-256 | `e08646ad397593f1ba29872e091b6f53432a51c768b239d34a540b3855833a0f` |
+
+The additive entry is
+`deployment/locks/nsl-rust-protected-write-v1-746a610db053b123a419aa00559ef81a41f29982.json`.
+It binds both original artifact IDs, ZIP digests/sizes, manifest/binary/tar
+hashes, source tree and all **267** owned source inputs. Original producer tar
+and repack bytes match; an independent local transport reconstruction matches
+both. Downloaded ZIP bytes match GitHub artifact digests. The original admitted
+Linux executable independently passed all eleven protocol/PostgreSQL cases.
+
+Existing S01 candidate, S02 READ and S03 WRITE Shadow admissions were revalidated
+against their original bundles. Root NSL tracked files, Oracle lock, parity
+lock, Core Cargo.lock and the existing corpus are unchanged.
 
 ## Approved and implemented boundaries
 
@@ -61,13 +84,16 @@ contexts preserve those errors without weakening their immutability.
 
 | Verification | Observed result |
 | --- | --- |
-| Focused host/state/security/bundle suite | 123 passed, 0 failed |
+| Producer Python suite | Linux 238 passed; Windows 228 passed, 10 protected skips |
 | Actual PostgreSQL cases | 10 passed; explicit opt-in required |
 | Required business flows | Voucher Draft, current Project creation, membership ADD/ADD_MANY/REMOVE, deactivate, suspend/resume |
 | Faults | Consumed resume, same-operation duplicate/payload conflict, actual commit response loss, requested/outcome storage failure, verification mismatch/revoked authority, policy revision drift, trust tampering |
 | Commit uncertainty | Actual draft remains present; UNKNOWN_COMMIT_STATE / RECONCILIATION_REQUIRED; automatic WRITE retries 0 |
 | Native protocol units | 10 passed; bounded per-field input/response mutation; no live unit provider |
-| Oracle comparison | 9 committed synthetic vectors plus 9 fresh captures; exact NSO bytes/hash, full prefix/CHECK/resource and intent/envelope/request bindings; Python live WRITE calls 0 |
+| Oracle comparison | Linux 9 committed synthetic vectors plus 9 fresh captures; Windows 9 fixed cases; exact NSO bytes/hash, full prefix/CHECK/resource and intent/envelope/request bindings; Python live WRITE calls 0 |
+| Original release in producer CI | Linux 11 passed; Windows 1 passed, 10 protected skips |
+| Downloaded original Linux release | 11 passed; actual PostgreSQL included |
+| Admitted release CI | Linux 217 passed; Windows 207 passed, 10 protected skips |
 | NSL local Python quality | Exactly one invocation; 2,391 passed; statement 99.28%, branch 98.11% |
 | Frozen Core qualified Rust coverage | 22,532/22,759 = 99.00%; branch 3,084/3,146 = 98.03%; LLVM warnings 0 |
 | Separate new-host Rust coverage | 1,422/1,495 = 95.12%; branch 111/118 = 94.07%; all six `src/*.rs`, no exclusions; LLVM warnings 0 |
@@ -89,8 +115,18 @@ on the old 46 publisher tests; the unchanged directory selection passed those
 changed. The settled installation boundary passed the final Checkpoint with all265
 owned qualification input hashes fixed. All six changed Python targets have
 100% statement coverage; host transport branch coverage is96.43% and the other
-five targets have100%. Added publisher subscription/lifecycle/receipt failure
+five targets have100%. The final source inventory contains267 files after the
+portable unit and exact Oracle collector follow-ups. Added publisher subscription/lifecycle/receipt failure
 units cover the existing paths without changing their implementation.
+
+Checkpoint passed before the final Rust unit portability and CI source-byte
+fixes. Production Python and the six Rust production sources stayed unchanged.
+Relevant follow-up checks passed:56 bundle/materializer tests, Oracle comparison,
+fmt/clippy/native tests, fresh coverage and both original-artifact CI matrices.
+
+Linux bundles retain the GNU target and pinned glibc2.31 build/smoke environment;
+the maximum required glibc symbol version is2.30. Network-free startup/rejection
+smoke and positive PostgreSQL provider execution are verified separately.
 
 ## Approved installation-boundary correction
 
@@ -124,11 +160,11 @@ portable no-PostgreSQL test selection passed207 with10 explicit protected skips;
 every changed production Python target met95% statement /94% branch. These
 skips are unit scope, not protected acceptance evidence.
 
-## Evidence and remaining work
+## Final CI and cleanup evidence
 
 Local reports under `reports/r14-s04/` include `work-state.json`,
 `oracle-comparison.json`, `core-coverage/report.json`,
-`native-coverage-final-inputs/report.json`, per-test schema cleanup receipts,
+`native-coverage-harness-final/report.json`, per-test schema cleanup receipts,
 and the installation conflict proof. Reports/private database settings are
 ignored and must not enter source or artifacts.
 
@@ -136,22 +172,40 @@ Fresh immutable NSL CI runs:
 [Rust quality](https://github.com/nurigitdev/2608_nsl/actions/runs/48505228154),
 [Python quality](https://github.com/nurigitdev/2608_nsl/actions/runs/48505234229).
 The fresh Core Rust Linux and Windows jobs and the Python quality run all
-completed successfully. New Platform producer/admission CI is still pending
-the source quality gate and installation decision.
+completed successfully.
 
-Next: qualify actual immutable Linux/Windows
-bundles plus additive admission. Then verify the original admitted release
-binaries and actual PostgreSQL cases, record remote HEAD/CI evidence, and remove
-only this Slice's remaining owned ephemeral PostgreSQL resources. No R14-S04
-source commit or push is authorized by a failed mandatory gate.
+New Platform CI also completed successfully on both OS:
 
-Requirement/verification mapping for this partial Slice:
+* [Protected WRITE producer](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48539035062)
+* [Original-artifact admission](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48541751689)
+
+Actual PostgreSQL acceptance runs locally and on Linux CI. Windows verifies
+portable adapter/receipt/protocol boundaries and its original executable;
+the ten explicit PostgreSQL skips are not counted as live acceptance.
+
+Two superseded producer runs were rejected and their artifacts were never
+admitted. Windows first exposed a nonblocking socket in the unit RPC fixture;
+only that fixture changed. Then checkout CRLF prevented exact Oracle source
+attestation. A separate collector now materializes all65 Python files from
+the fixed Git blobs; original checkout, Oracle and corpus stay unchanged.
+Raw-byte checks remain strict. No production error class was made mutable.
+
+Each protected case checks expected business state and removes only its unique
+schemas. Local main/rehearsal/helper containers and volumes, and producer and
+admission CI resources were removed with absence receipts. Main local teardown
+also removes early prototype data. Known temporary local credential files
+were deleted; no unrelated resource or database immutability guard was changed.
+Private settings are not committed or uploaded.
+
+Requirement/verification mapping for this Slice:
 
 | Requirement scope | Verification evidence | State |
 | --- | --- | --- |
-| NSL-RUST-CUT-001 / DIFF-010 | Current business integration + exact Oracle protocol comparison | Local evidence; final admission pending |
-| NSL-RUST-WRITE-001..012 | Native sole-provider execution, receipts, verification and faults | Focused PASS; full gate pending |
-| NSL-RUST-IDEM-001..008 / COMMIT-001..004 | Duplicate/conflict, one dispatch, uncertainty and zero retries | Focused PASS; full gate pending |
-| Approval/checkpoint/trust/artifact requirements | Real OA/WC decisions, atomic claims, credential/trust/binding negatives | Focused PASS; install/admission pending |
+| NSL-RUST-CUT-001 / DIFF-010 | Current business integration + exact Oracle protocol comparison + original artifact admission | R14-S04 verified |
+| NSL-RUST-WRITE-001..012 | Native sole-provider execution, receipts, verification and faults | R14-S04 verified |
+| NSL-RUST-IDEM-001..008 / COMMIT-001..004 | Duplicate/conflict, one dispatch, uncertainty and zero retries | R14-S04 verified |
+| Approval/checkpoint/trust/artifact requirements | Real OA/WC decisions, atomic claims, credential/trust/binding negatives | R14-S04 verified |
 
-No global requirement status is advanced by this partial record.
+This Slice record does not change the frozen global requirements baseline or
+enable production Rust Primary. A final documentation-only commit may follow
+the exact source and admission commits cited above.
