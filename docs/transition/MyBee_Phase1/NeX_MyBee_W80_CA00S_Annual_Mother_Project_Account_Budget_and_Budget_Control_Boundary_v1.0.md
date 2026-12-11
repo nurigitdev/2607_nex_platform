@@ -625,14 +625,20 @@ Detailed evidence is recorded in
 
 ### W80-CA00S.8B: Project Application Budget Intent and Product Workflow Closure
 
-The post-closure controlled amendment
-`NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.0.md`
-takes precedence only for Project-application Budget planning and deterministic
-post-activation promotion. It introduces hash-bound ROUGH and
-ACCOUNT_DETAILED `ProjectBudgetIntent` modes without weakening the existing
-BudgetRequest ACTIVE-Project guard. Project committee and Budget
-BUSINESS_FORMAL approvals remain separate, and no spending is admitted before
-approved Budget bindings exist.
+The design reconciliation
+`NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md`
+and active controlled amendment
+`NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`
+take precedence only for Project-application Budget planning, composite initial
+approval, and deterministic initial authority activation. They introduce
+hash-bound ROUGH and ACCOUNT_DETAILED `ProjectBudgetIntent` modes without
+weakening the existing BudgetRequest ACTIVE-Project guard. One Project approval
+case includes an explicit human finance stage for every positive initial
+Budget. Exact detailed authority finalizes atomically with Project activation;
+ROUGH remains non-spendable until finance-authorized detail admission. Separate
+Budget BUSINESS_FORMAL cases are reserved for later amendments, and no spending
+is admitted before approved Budget bindings exist. The unchanged v1.0
+predecessor is historical under `HISTORY/` and has no implementation authority.
 
 ## 11. Acceptance Invariants
 

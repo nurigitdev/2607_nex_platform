@@ -55,7 +55,8 @@ MyBee office-work AX Service Phase-1 program.
 48. `NeX_MyBee_W80_CA00Q_Product_Grade_Stateful_MyBee_Live_Journey_and_Rejection_Reentry_Boundary_v1.0.md`
 49. `NeX_MyBee_W80_CA00R_Installed_User_Identity_Evidence_Aware_Accounting_Semantics_and_Observable_Live_Acceptance_Boundary_v1.0.md`
 50. `NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md`
-51. `NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.0.md`
+51. `NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md`
+52. `NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -357,15 +358,24 @@ execution and direct/child/consolidated Project P&L stay rebuildable
 projections. The canonical document is
 [`NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md`](NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md).
 
-W80-CA00S.8B closes the Project-application entry gap without weakening the
-existing BudgetRequest ACTIVE-Project guard. It introduces a hash-bound
-`ProjectBudgetIntent` with mutually exclusive ROUGH and ACCOUNT_DETAILED modes,
-then promotes only an approved detailed application revision into the existing
-INITIAL BudgetRequest after Project Code allocation. Project committee and
-Budget BUSINESS_FORMAL approvals remain distinct, and no reservation or spend
-is admitted before approved Budget bindings exist. Menu and IA use the same AE
-facade; PA enters only after Project activation. The controlled amendment is
-[`NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.0.md`](NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.0.md).
+W80-CA00S.8B-CA01 reconciles the initial approval topology before
+implementation. The active v1.1 contract keeps the BudgetRequest ACTIVE-Project
+guard and introduces a hash-bound `ProjectBudgetIntent` with mutually exclusive
+ROUGH and ACCOUNT_DETAILED modes. One composite Project approval case reviews
+the business, period, and initial Budget; every positive initial Budget includes
+an explicit human finance stage. An Expert Agent may contribute hash-bound
+advisory evidence but cannot approve or mutate Budget authority. Detailed
+initial authority finalizes atomically with Project activation, while ROUGH
+remains non-spendable until finance-authorized exact detail admission. Separate
+Budget BUSINESS_FORMAL cases apply only to later amendments. Menu and IA use
+the same AE facade, and PA enters only after Project activation.
+
+The design-reconciliation authority is
+[`NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md),
+and the active implementation contract is
+[`NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`](NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md).
+The unchanged v1.0 predecessor is retained under `HISTORY/` and is not an
+implementation authority.
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
