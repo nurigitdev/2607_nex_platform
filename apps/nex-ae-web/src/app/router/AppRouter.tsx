@@ -10,6 +10,7 @@ import { OperationsRuntimeRoute } from "../../features/operations/OperationsRunt
 import { ProposalPage } from "../../features/proposals/ProposalPage";
 import { ProjectPage } from "../../features/projects/ProjectPage";
 import { ProjectApplicationPage } from "../../features/projects/ProjectApplicationPage";
+import { ProjectBudgetPage } from "../../features/projects/ProjectBudgetPage";
 import { VoucherDraftPage } from "../../features/vouchers/VoucherDraftPage";
 import {
   PlatformAdministrationRuntimeRoute,
@@ -26,6 +27,7 @@ const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   workspace: "워크스페이스",
   projects: "내 Project",
   "project-applications": "Project 신청",
+  "project-budgets": "Project 예산",
   approvals: "승인함",
   proposals: "품의서",
   "electronic-approval": "전자결재",
@@ -101,6 +103,11 @@ function ProjectApplicationRoute() {
   return <ProjectApplicationPage client={runtime?.clients.projectApplication ?? null} />;
 }
 
+function ProjectBudgetRoute() {
+  const runtime = useOptionalInstalledRuntime();
+  return <ProjectBudgetPage client={runtime?.clients.projectBudget ?? null} />;
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -109,6 +116,7 @@ export function AppRouter() {
         <Route path="/workspace" element={<WorkspaceRuntimeRoute />} />
         <Route path="/projects" element={<ProjectRoute />} />
         <Route path="/project-applications" element={<ProjectApplicationRoute />} />
+        <Route path="/project-budgets" element={<ProjectBudgetRoute />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
         <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
@@ -120,7 +128,7 @@ export function AppRouter() {
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
         <Route path="/platform-administration" element={<PlatformAdministrationRuntimeRoute />} />
         <Route path="/tenant-administration" element={<TenantAdministrationRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "project-budgets", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

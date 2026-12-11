@@ -560,6 +560,22 @@ application integration through one AE facade, with user-facing Project and
 Account codes, posting-policy visibility, partitioned allocation editing, and no
 browser-owned authority.
 
+**As-Built:** CLOSED on 2026-12-11 without a database migration. One
+owner-scoped AE facade now derives the browser Tenant/requester, resolves an
+authorized Company, reloads the current EOS Budget Book and revision, and
+exposes annual Book, execution, owner-request, amendment, submit, and approval
+handoff contracts. The authenticated `Project 예산` view presents Project and
+Account codes, `CHILD_ONLY`/`MOTHER_AND_CHILD`, `DIRECT`/`CHILDREN`/
+`CONSOLIDATED`, partitioned availability, balanced transfer editing, and owner
+requests without exposing internal authority identifiers.
+
+Checkpoint #2 admitted the actual AE/EOS/WC/OA test database heads, passed the
+protected Budget PostgreSQL matrix, and retained two numbered authenticated
+Playwright screenshots. AE Slice Gate passed with `7,662 passed`, `57 skipped`,
+statement `96.33%`, and branch `94.24%`; AE Web regressions passed `442` Node
+tests and `246` React tests. Detailed evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00s7_project_budget_experience.md`.
+
 **Checkpoint #2:** actual AE/EOS/WC/OA PostgreSQL and authenticated Playwright
 acceptance for `CHILD_ONLY`, `MOTHER_AND_CHILD`, initial budget, delegated child
 activation, increase, transfer, shortage, policy change, and rejection.
