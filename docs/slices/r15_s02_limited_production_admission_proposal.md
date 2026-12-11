@@ -179,4 +179,32 @@ No production host/bundle/profile has been admitted, no ordinary planner/Queue/W
 - Model/ledger and protected PostgreSQL cases: 105 passed; original-source/lock preservation: 2 passed.
 - Prepared Python component statement: 99.05% (312/315); branch: 97.46% (115/118), above the Platform component 95%/94% policy. These are Python control-plane metrics, separately scoped from Rust Core.
 - PostgreSQL races cover same-request duplication, competing execution identity, concurrent admission budget, WAITING restart/rollback, atomic failure and competing rollout ownership. No test calls a live business provider.
-- Preparation producer `0ecbcce4f463b2bc07d9f718e340d1cca3b6a204` is pushed and remote HEAD verified. In run `48721903974`, Linux passed; Windows reported 100 passed, 6 PostgreSQL-only skips and 1 preservation failure caused by CRLF checkout of the existing lock README. A 56-file isolated checkout experiment reproduced 27 mismatches and reduced them to zero with a proposed LF attribute rule. The user approved the exact LF checkout rules for the existing lock README, root JSON files and Python production lock. The rules are now applied without changing any original lock blob or byte comparison; Linux/Windows CI must pass on the corrective commit. Full Platform checkpoint is still running. Actual production acceptance remains pending.
+- Preparation producer `0ecbcce4f463b2bc07d9f718e340d1cca3b6a204` is pushed and remote HEAD verified. In run `48721903974`, Linux passed; Windows reported 100 passed, 6 PostgreSQL-only skips and 1 preservation failure caused by CRLF checkout of the existing lock README. A 56-file isolated checkout experiment reproduced 27 mismatches and reduced them to zero with a proposed LF attribute rule. The user approved the exact LF checkout rules for the existing lock README, root JSON files and Python production lock. The rules are now applied without changing any original lock blob or byte comparison; Linux/Windows CI must pass on the corrective commit. The final Platform checkpoint passed: 23,962 passed, 241 conditional skips, statement 98.29%, branch 96.79%; all five checkpoint commands passed. Actual production acceptance remains pending.
+
+
+## Final preparation verification (production acceptance incomplete)
+
+Qualified control-plane source: `41975f2fe8fcafd73ea48be799cc24a9fc30c6c1`.
+This source commit contains the approved checkout fix; the original failed
+run is retained as diagnostic history. A later documentation-only commit
+does not replace this qualified producer identity.
+
+| Verification ID | Requirement / scope | Result and evidence |
+| --- | --- | --- |
+| R15S02-OWNER-01 | NSL-RUST-CUT-002 preparation | Strict descriptor, durable owner, revision/state CAS, future-only rollback and restart tests pass; production Stage 2 remains incomplete. `tests/test_r15_s02_rollout.py`, `tests/test_r15_s02_postgres.py`. |
+| R15S02-RETAIN-01 | NSL-RUST-CUT-006/007 retention evidence | All 660 original source files and 56 existing lock files preserved. Exact retained wheel rebuilt and its SHA-256 verified. `tests/test_r15_s02_preservation.py` and preparation CI. |
+| R15S02-PARITY-01 | NSL-RUST-CUT-008 existing baseline | Frozen Oracle/parity/compiler/runtime/security gates pass. No production-cohort mismatch rate is claimed; no cohort has been activated. |
+| R15S02-QUALITY-01 | Existing regression/coverage gates | NSL local invocation exactly once: 2,391 passed, 99.28% statement / 98.11% branch. Platform checkpoint: 23,962 passed / 241 conditional skips, 98.29% / 96.79%, 5/5 commands pass. |
+| R15S02-CI-01 | Portable preparation | Linux: 107 passed. Windows: 101 passed, 6 PostgreSQL-only skips; the same six pass on Linux/local PostgreSQL. |
+
+- Preparation + wheel CI: https://github.com/nurigitdev/2607_nex_platform/actions/runs/48722862147 — success, Linux/Windows, source `41975f2f`.
+- Existing Python quality/wheel CI: https://github.com/nurigitdev/2608_nsl/actions/runs/48720873165 — success, Linux/Windows, source `3100ccf5`.
+- Existing Rust/Oracle/security CI: https://github.com/nurigitdev/2608_nsl/actions/runs/48720869985 — success, Linux/Windows, source `3100ccf5`. Fresh CI and local Core coverage both report 22,532/22,759 statement-line observations (99.00%), 3,084/3,146 branches (98.03%), LLVM warnings 0.
+- Separately scoped prepared Python control plane: Linux 99.05% statement / 97.46% branch; Windows 98.10% / 94.92%, meeting its Platform 95%/94% policy. These values are not combined with Rust Core.
+- Protected PostgreSQL test resources and secret file were removed; no production database migration, admission, host execution or business provider call occurred.
+
+The remaining work is production cohort/configuration selection, its separate
+production host/composition and exact artifact admission, followed by actual
+bounded production verification. Repository preparation and synthetic tests
+do not fulfill that acceptance gate. Oracle `28a949e`, parity lock and original
+admissions remain fixed. Root traceability fingerprints are unchanged.
