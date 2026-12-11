@@ -424,6 +424,14 @@ Journal, P&L, API, and migration inventory. Freeze identities, lifecycle,
 operations, posting policies, hierarchical partition formulas, authorization
 actions, projection formulas, and compatibility.
 
+**As-Built:** CLOSED on 2026-12-11. The source-backed EOS entry head is `2566`.
+The frozen machine-readable contract reserves additive migrations `2567` through
+`2570`, preserves existing Budget and binding SoRs, and corrects the legacy
+capacity interpretation: only the latest revision of each binding identity is
+current authority, while a new Budget revision never implies child rebinding.
+Focused source/contract and historical Budget regression passed without a
+product runtime or database change.
+
 ### W80-CA00S.2: Annual Budget Book, Mother Project, and Delegated Child Lifecycle
 
 Implement Company/Fiscal-Year uniqueness, the standard Project-application and

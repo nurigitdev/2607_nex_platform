@@ -1,0 +1,121 @@
+{
+  "schema_version": "mybee_w80_ca00s_budget_contract.v1",
+  "status": "FROZEN",
+  "source_baseline": {
+    "nex_eos_migration_head": "2566_eos_approval_authority_role_routing",
+    "approved_budget_table": "eos_budget",
+    "project_binding_table": "eos_project_budget_binding",
+    "project_pnl_table": "eos_project_pnl_projection",
+    "existing_budget_operation": "FINANCE.BUDGET.COMMIT",
+    "existing_binding_operation": "PROJECT.BUDGET_BINDING.COMMIT"
+  },
+  "ownership": {
+    "budget_authority": "nex-eos",
+    "business_approval": "nex-wc",
+    "authorization": "nex-oa",
+    "product_facade": "nex-ae-api",
+    "browser_experience": "nex-ae-web"
+  },
+  "posting_policies": {
+    "default": "CHILD_ONLY",
+    "allowed": [
+      "CHILD_ONLY",
+      "MOTHER_AND_CHILD"
+    ],
+    "requires_business_formal_for_change": true,
+    "effective_dated": true,
+    "historical_journal_rewrite_forbidden": true
+  },
+  "allocation_targets": [
+    "MOTHER_DIRECT",
+    "CHILD_PROJECT",
+    "UNALLOCATED_POOL"
+  ],
+  "amendment_kinds": [
+    "INITIAL",
+    "INCREASE",
+    "DECREASE",
+    "TRANSFER",
+    "POLICY_CHANGE"
+  ],
+  "authority_partition": {
+    "equation": "APPROVED=MOTHER_DIRECT+SUM(CHILD_PROJECT)+UNALLOCATED_POOL",
+    "child_only_mother_direct_limit": "0.0000",
+    "unallocated_pool_spendable": false,
+    "implicit_child_fanout_allowed": false
+  },
+  "availability": {
+    "mother_direct": "LIMIT-OUTSTANDING_COMMITMENT-POSTED_ACTUAL",
+    "child_project": "LIMIT-OUTSTANDING_COMMITMENT-POSTED_ACTUAL",
+    "posting_consumes_commitment_atomically": true,
+    "double_subtraction_forbidden": true
+  },
+  "project_lifecycle": {
+    "mother_project": "PROJECT_APPLICATION_COMMITTEE",
+    "child_project": "PROJECT_APPLICATION_BUSINESS_FORMAL",
+    "child_budget_activation_atomic": true,
+    "reference_without_binding_grants_authority": false
+  },
+  "revision_rules": {
+    "budget_current": "MAX_BUDGET_VERSION_PER_BUDGET_ID",
+    "binding_current": "MAX_BINDING_VERSION_PER_BINDING_ID",
+    "prior_binding_revision_counts_toward_capacity": false,
+    "new_budget_revision_implicitly_rebinds_children": false,
+    "exact_replay_returns_same_revision": true,
+    "same_identity_different_semantics": "CONFLICT"
+  },
+  "pnl_views": [
+    "DIRECT",
+    "CHILDREN",
+    "CONSOLIDATED"
+  ],
+  "migration_reservations": [
+    {
+      "slice": "W80-CA00S.2",
+      "version": "2567_eos_annual_budget_book"
+    },
+    {
+      "slice": "W80-CA00S.3",
+      "version": "2568_eos_budget_request_revision"
+    },
+    {
+      "slice": "W80-CA00S.5",
+      "version": "2569_eos_budget_commitment"
+    },
+    {
+      "slice": "W80-CA00S.6",
+      "version": "2570_eos_budget_execution_projection"
+    }
+  ],
+  "new_tables": [
+    "eos_budget_book",
+    "eos_budget_request",
+    "eos_budget_request_revision",
+    "eos_budget_request_line",
+    "eos_budget_commitment",
+    "eos_budget_execution_projection"
+  ],
+  "reuse": {
+    "tables": [
+      "eos_budget",
+      "eos_project_budget_binding",
+      "eos_project_pnl_projection",
+      "eos_business_operation",
+      "eos_outbox"
+    ],
+    "queues": [
+      "existing-wc-approval",
+      "existing-ae-runtime-job"
+    ],
+    "new_queue_allowed": false
+  },
+  "productization_guards": {
+    "tenant_branch_forbidden": true,
+    "project_fixture_forbidden": true,
+    "account_fixture_forbidden": true,
+    "scenario_amount_forbidden": true,
+    "browser_owned_authority_forbidden": true,
+    "direct_database_seed_as_acceptance_forbidden": true,
+    "shared_product_contract_for_both_posting_policies": true
+  }
+}
