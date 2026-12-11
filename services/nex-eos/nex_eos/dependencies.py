@@ -48,6 +48,7 @@ from .budget_books import (
     EosBudgetBookService,
     SqlAlchemyEosBudgetBookRepository,
 )
+from .budget_commitments import EosBudgetCommitmentService
 from .budget_request_approvals import EosBudgetRequestApprovalService
 from .budget_requests import (
     EosBudgetRequestService,
@@ -255,6 +256,7 @@ class EosDependencies:
     project_pnl_refresh_service: EosProjectPnlRefreshService | None
     budget_service: EosBudgetService | None
     budget_book_service: EosBudgetBookService | None
+    budget_commitment_service: EosBudgetCommitmentService | None
     budget_request_service: EosBudgetRequestService | None
     budget_request_approval_service: EosBudgetRequestApprovalService | None
     project_budget_binding_service: EosProjectBudgetBindingService | None
@@ -824,6 +826,17 @@ def build_eos_dependencies(
         and authorization_source is not None
         else None
     )
+    budget_commitment_service = (
+        EosBudgetCommitmentService(
+            database_runtime.session_factory,
+            coordinator=business_transactions,
+            authorization_source=authorization_source,
+        )
+        if database_runtime is not None
+        and business_transactions is not None
+        and authorization_source is not None
+        else None
+    )
     budget_request_service = (
         EosBudgetRequestService(
             repository=SqlAlchemyEosBudgetRequestRepository(
@@ -1299,6 +1312,7 @@ def build_eos_dependencies(
         project_pnl_refresh_service=project_pnl_refresh_service,
         budget_service=budget_service,
         budget_book_service=budget_book_service,
+        budget_commitment_service=budget_commitment_service,
         budget_request_service=budget_request_service,
         budget_request_approval_service=budget_request_approval_service,
         project_budget_binding_service=project_budget_binding_service,

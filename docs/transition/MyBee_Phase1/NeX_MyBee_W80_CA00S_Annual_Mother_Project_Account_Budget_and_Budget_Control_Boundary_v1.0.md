@@ -510,6 +510,25 @@ Implement reservation, commitment, release, expiry, partial consumption,
 authoritative Mother/child partition admission, and concurrent overspend or
 double-allocation prevention.
 
+**As-Built:** CLOSED on 2026-12-11. Migration
+`2569_eos_budget_commitment` adds one authoritative commitment aggregate with
+immutable Book, Budget, binding, Project, Account, source, and operation
+lineage. Book and Budget versions remain separate. Protected reserve, commit,
+partial/full consume, release, expire, and get operations use fresh OA
+authority and the existing EOS business transaction/outbox boundary.
+
+Exact Budget and binding authority rows are locked before availability is
+calculated, preventing concurrent Account-budget or Project-binding overspend.
+`CHILD_ONLY` rejects Mother direct commitments and `MOTHER_AND_CHILD` requires
+an explicit Mother binding. Exact replay, restart reconstruction, stale
+revision, source reuse, expiry, revocation, malformed input, and terminal-state
+branches fail closed. An actual `nex_eos_test` PostgreSQL smoke proved that two
+concurrent `700.0000` reservations against `1000.0000` authority admit exactly
+one and reject one with typed `409`, followed by verified schema cleanup. EOS
+Slice Gate passed with `3,012 passed`, `83 skipped`, statement `96.77%`, and
+branch `94.82%`; the new domain and API modules each reached statement/branch
+`100%`.
+
 ### W80-CA00S.6: Voucher, Journal, and Execution Projection Integration
 
 Revalidate Voucher submissions, atomically consume commitments during Journal

@@ -2313,6 +2313,162 @@ paths:
         "404": {description: Budget revision was not found.}
         "422": {description: Budget query identity is malformed.}
         "503": {description: Budget persistence is unavailable.}
+  /internal/v2/finance/budget-commitments/reserve:
+    post:
+      operationId: FINANCE.BUDGET_COMMITMENT.RESERVE
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:control
+      x-nex-side-effect-free: false
+      parameters:
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        "201": {description: Budget authority reserved atomically.}
+        "200": {description: Exact idempotent reservation replay.}
+        "403": {description: Fresh Budget control authority is denied.}
+        "404": {description: Referenced Budget authority was not found.}
+        "409": {description: "Revision, partition, capacity, or source identity conflicts."}
+        "422": {description: Reservation command is malformed.}
+        "503": {description: OA authorization or EOS persistence is unavailable.}
+  /internal/v2/finance/budget-commitments/{commitment_id}/commit:
+    post:
+      operationId: FINANCE.BUDGET_COMMITMENT.COMMIT
+      tags: [Finance, Project]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:control
+      x-nex-side-effect-free: false
+      parameters:
+        - name: commitment_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        "200": {description: Reservation committed or exactly replayed.}
+        "409": {description: "State, version, or expiry conflicts."}
+  /internal/v2/finance/budget-commitments/{commitment_id}/consume:
+    post:
+      operationId: FINANCE.BUDGET_COMMITMENT.CONSUME
+      tags: [Finance, Project]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:control
+      x-nex-side-effect-free: false
+      parameters:
+        - name: commitment_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        "200": {description: Committed authority partially or fully consumed.}
+        "409": {description: "State, version, or remaining authority conflicts."}
+  /internal/v2/finance/budget-commitments/{commitment_id}/release:
+    post:
+      operationId: FINANCE.BUDGET_COMMITMENT.RELEASE
+      tags: [Finance, Project]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:control
+      x-nex-side-effect-free: false
+      parameters:
+        - name: commitment_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        "200": {description: Unused authority released.}
+        "409": {description: "State or version conflicts."}
+  /internal/v2/finance/budget-commitments/{commitment_id}/expire:
+    post:
+      operationId: FINANCE.BUDGET_COMMITMENT.EXPIRE
+      tags: [Finance, Project]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:control
+      x-nex-side-effect-free: false
+      parameters:
+        - name: commitment_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        "200": {description: Expired reservation authority released.}
+        "409": {description: "State, version, or expiry conflicts."}
+  /internal/v2/finance/budget-commitments/{commitment_id}:
+    get:
+      operationId: FINANCE.BUDGET_COMMITMENT.GET
+      tags: [Finance, Project]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:read
+      x-nex-side-effect-free: true
+      parameters:
+        - name: commitment_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: subject_id
+          in: query
+          required: true
+          schema: {type: string}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Current Budget commitment projection.}
+        "403": {description: Fresh Budget read authority is denied.}
+        "404": {description: Budget commitment was not found.}
   /internal/v2/finance/projects/{project_id}/pnl/{period_id}:
     get:
       operationId: FINANCE.PROJECT_PNL.GET
