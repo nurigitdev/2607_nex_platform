@@ -623,6 +623,17 @@ digest is
 Detailed evidence is recorded in
 `docs/slices/mybee_phase1_w80_ca00s8a_budget_authority_immutability.md`.
 
+### W80-CA00S.8B: Project Application Budget Intent and Product Workflow Closure
+
+The post-closure controlled amendment
+`NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.0.md`
+takes precedence only for Project-application Budget planning and deterministic
+post-activation promotion. It introduces hash-bound ROUGH and
+ACCOUNT_DETAILED `ProjectBudgetIntent` modes without weakening the existing
+BudgetRequest ACTIVE-Project guard. Project committee and Budget
+BUSINESS_FORMAL approvals remain separate, and no spending is admitted before
+approved Budget bindings exist.
+
 ## 11. Acceptance Invariants
 
 W80-CA00S closes only when all of the following hold:
