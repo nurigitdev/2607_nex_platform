@@ -13,14 +13,14 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT/'services/nsl-production'),str(ROOT/'services/_shared'),str(ROOT/'scripts/deployment')]
-from nex_nsl_production.read_admission import TARGET,BOUNDS,BINARIES,PARENT,sha,admit
+from nex_nsl_production.read_admission import TARGET,BOUNDS,BINARIES,PARENT,RUNTIME_FILES,sha,admit
 from nex_nsl_production.model import CORE,ORACLE,PARITY,PYTHON_WHEEL,canonical
 from nsl_read_host_bundle import dependencies, HostBundleError
 import nsl_native_primary_bundle as old_primary
 NATIVE='native/nsl-limited-read-host'
 PARENT_PARITY=f'deployment/locks/rust/{CORE}/rust-parity-lock.json'
 ASSETS=('domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12.v3.nsp','domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v3.json','domains/mybee/skills/m1_checkpoint/tool_catalog.v1.json','deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v3.json')
-SOURCE_FILES=tuple(sorted(set(old_primary.SOURCE_FILES)|set(ASSETS)|{p.relative_to(ROOT).as_posix()for p in (ROOT/NATIVE).rglob('*')if p.is_file()and'target'not in p.relative_to(ROOT).parts and'__pycache__'not in p.parts}|{p.relative_to(ROOT).as_posix()for p in (ROOT/'services/nsl-production').rglob('*.py')}|{p.relative_to(ROOT).as_posix()for p in (ROOT/'database/nex-ae-api/limited-primary-migrations').glob('*.sql')}|{p.relative_to(ROOT).as_posix()for pat in ('*r15_s02*.py',)for p in (ROOT/'tests').glob(pat)}|{'.gitattributes','scripts/deployment/limited_read_bundle.py','scripts/deployment/admit_limited_read.py','.github/workflows/nsl-limited-read-host.yml','.github/workflows/nsl-limited-primary-preparation.yml','docs/slices/r15_s02_operating_input_discovery.json'}))
+SOURCE_FILES=tuple(sorted(set(old_primary.SOURCE_FILES)|set(ASSETS)|set(RUNTIME_FILES.values())|{p.relative_to(ROOT).as_posix()for p in (ROOT/NATIVE).rglob('*')if p.is_file()and'target'not in p.relative_to(ROOT).parts and'__pycache__'not in p.parts}|{p.relative_to(ROOT).as_posix()for p in (ROOT/'services/nsl-production').rglob('*.py')}|{p.relative_to(ROOT).as_posix()for p in (ROOT/'database/nex-ae-api/limited-primary-migrations').glob('*.sql')}|{p.relative_to(ROOT).as_posix()for pat in ('*r15_s02*.py',)for p in (ROOT/'tests').glob(pat)}|{'.gitattributes','scripts/deployment/limited_read_bundle.py','scripts/deployment/admit_limited_read.py','.github/workflows/nsl-limited-read-host.yml','.github/workflows/nsl-limited-primary-preparation.yml','docs/slices/r15_s02_operating_input_discovery.json'}))
 def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args])
 def blob(commit,path):return git('show',commit+':'+path)
 

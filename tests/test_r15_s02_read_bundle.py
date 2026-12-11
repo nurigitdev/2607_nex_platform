@@ -7,6 +7,7 @@ import pytest
 from r15_s02_read_support import ROOT
 from limited_read_bundle import dependencies, transport, SOURCE_FILES, NATIVE
 from admit_limited_read import verify_producer
+from nex_nsl_production.read_admission import RUNTIME_FILES
 
 
 def test_lock_origins_and_reproducible_transport_preserve_supply_chain(tmp_path):
@@ -24,6 +25,7 @@ def test_lock_origins_and_reproducible_transport_preserve_supply_chain(tmp_path)
         member=archive.getmember("nex-nsl-limited-read-bundle/nex-nsl-limited-read-host")
         assert member.mode==0o755 and member.uid==member.gid==0
     with pytest.raises(ValueError): transport(bundle,first,1)
+    assert set(RUNTIME_FILES.values()) <= set(SOURCE_FILES)
     assert "services/nsl-production/nex_nsl_production/read_primary.py" in SOURCE_FILES
     assert "native/nsl-limited-read-host/tests/d04.nso" in SOURCE_FILES
 
