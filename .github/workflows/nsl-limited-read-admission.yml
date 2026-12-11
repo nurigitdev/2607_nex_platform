@@ -66,7 +66,7 @@ jobs:
           PYCODE
       - name: Verify exact producer, immutable transports and full source-bound admission
         run: |
-          mkdir -p reports/r15-s02/admission
+          mkdir -p test reports/r15-s02/admission
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN" > reports/r15-s02/admission/run.json
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN/jobs?per_page=100" > reports/r15-s02/admission/jobs.json
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN/artifacts?per_page=100" > reports/r15-s02/admission/artifacts.json
