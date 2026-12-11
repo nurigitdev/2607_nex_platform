@@ -95,9 +95,10 @@ def validate_agent_plan(
     validated_at: str | None = None,
     id_factory: Callable[[], str] | None = None,
     clock: Callable[[], datetime] | None = None,
+    binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     plan = validate_agent_plan_contract(agent_plan)
-    snapshot = validate_capability_snapshot_contract(capability_snapshot)
+    snapshot = validate_capability_snapshot_contract(capability_snapshot, binding_validator=binding_validator)
     now = _required_datetime(
         "validated_at",
         validated_at
@@ -112,6 +113,7 @@ def validate_agent_plan(
         work_intent=work_intent,
         agent_context=agent_context,
         capability_snapshot=snapshot,
+        binding_validator=binding_validator,
     )
     return build_plan_validation_result(
         agent_plan=plan,
@@ -339,6 +341,7 @@ def _evaluate_plan(
     work_intent: Mapping[str, Any],
     agent_context: Mapping[str, Any],
     capability_snapshot: Mapping[str, Any],
+    binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> tuple[str, list[dict[str, Any]], list[str]]:
     if plan["execution_id"] != work_intent.get("execution_id"):
         return _decision(
@@ -441,7 +444,7 @@ def _evaluate_plan(
             else "INVALID_TERMINAL"
         )
         return status, [semantic_issue], order
-    capability_issue = _validate_capabilities(plan, capability_snapshot)
+    capability_issue = _validate_capabilities(plan, capability_snapshot, binding_validator=binding_validator)
     if capability_issue is not None:
         status = (
             "BLOCKED"
@@ -604,7 +607,8 @@ def _trusted_project_scope_refs(agent_context: Mapping[str, Any]) -> set[str]:
 
 
 def _validate_capabilities(
-    plan: Mapping[str, Any], snapshot: Mapping[str, Any]
+    plan: Mapping[str, Any], snapshot: Mapping[str, Any],
+    *, binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     for step in plan["steps"]:
         step_id = str(step["step_id"])
@@ -620,7 +624,7 @@ def _validate_capabilities(
                 )
             try:
                 capability = capability_by_exact_version(
-                    snapshot, str(capability_id), str(version)
+                    snapshot, str(capability_id), str(version), binding_validator=binding_validator
                 )
             except CapabilitySnapshotError:
                 return _issue(
@@ -633,7 +637,7 @@ def _validate_capabilities(
         elif step["step_type"] == "REPORT":
             try:
                 capability = capability_by_exact_version(
-                    snapshot, REPORT_CAPABILITY_ID, CAPABILITY_VERSION
+                    snapshot, REPORT_CAPABILITY_ID, CAPABILITY_VERSION, binding_validator=binding_validator
                 )
             except CapabilitySnapshotError:
                 return _issue(

@@ -78,3 +78,18 @@ services/nex-ae-api/nex_ae_api/nsl_native_test_schema.py text eol=lf
 # Preserve the original activation inventory bytes on Windows checkouts.
 database/nex-ae-api/migrations/*.sql text eol=lf
 scripts/dev/materialize_nsl_oracle.py text eol=lf
+
+# R15-S01 separately admitted native Primary and delivery-only composition.
+native/nsl-dev-test-primary-host/** text eol=lf
+native/nsl-dev-test-primary-host/target/** -text
+services/nex-ae-api/nex_ae_api/**/*.py text eol=lf
+services/_shared/nex_runtime/**/*.py text eol=lf
+services/_shared/nex_nsl_primary*.py text eol=lf
+scripts/deployment/*native_primary*.py text eol=lf
+scripts/dev/*native_primary*.py text eol=lf
+database/nex-ae-api/native-primary-test-migrations/** text eol=lf
+tests/*r15_s01*.py text eol=lf
+tests/r15_primary*.py text eol=lf
+tests/data/r15-s01-primary/** text eol=lf
+.github/workflows/nsl-native-primary*.yml text eol=lf
+docs/slices/r15_s01*.md text eol=lf

@@ -1,0 +1,13 @@
+{
+  "derived_from": "native/nsl-protected-write-host",
+  "commit": "746a610db053b123a419aa00559ef81a41f29982",
+  "files": {
+    "ports.rs": "87867468782c7cecf4896db70eed3e96e2250552eeed05f1b7ae8bbe8811b5ce",
+    "data.rs": "e932b392aaaca8c77be6a4d7a7af37b6312eef13678eca218f521c4d35e20f9d",
+    "lib.rs": "3bdf1965c7cfdb558731d9276a6a994a10eebb5ef3f6957c4059ee02b3d74202",
+    "controls.rs": "add795441623f59d7131894c28692b9654c126601f652aeef6a49215fff430e8",
+    "main.rs": "338ff3c1fac3909478e2f7f28277727d357ef75278ec72842f72bb4b2722b330",
+    "broker.rs": "0df05ac325329ce95917a47d1628dd1e40511460be05ef63bc398ebbbe26e154"
+  },
+  "old_sources_unchanged": true
+}

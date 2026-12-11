@@ -63,10 +63,11 @@ def compile_executable_plan(
     compiler_version: str | None = None,
     id_factory: Callable[[], str] | None = None,
     clock: Callable[[], datetime] | None = None,
+    binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     plan = validate_agent_plan_contract(agent_plan)
     validation = validate_plan_validation_result(validation_result)
-    snapshot = validate_capability_snapshot_contract(capability_snapshot)
+    snapshot = validate_capability_snapshot_contract(capability_snapshot, binding_validator=binding_validator)
     context = _validate_context_lineage(agent_context)
     _require_compile_inputs(plan, validation, context, snapshot)
 
@@ -177,7 +178,7 @@ def compile_executable_plan(
     executable_plan["executable_plan_hash"] = semantic_sha256_hash_ref(
         executable_plan_semantic_projection(executable_plan)
     )
-    return validate_executable_plan_contract(executable_plan)
+    return validate_executable_plan_contract(executable_plan, binding_validator=binding_validator)
 
 
 def executable_plan_semantic_projection(
@@ -201,6 +202,7 @@ def executable_plan_semantic_projection(
 
 def validate_executable_plan_contract(
     value: Mapping[str, Any],
+    *, binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     try:
         record = json.loads(canonical_json(dict(value)))
@@ -250,7 +252,7 @@ def validate_executable_plan_contract(
     _required_text("compiler_version", record["compiler_version"], 64)
     for field in optional:
         _optional_text(field, record.get(field), 256)
-    _validate_compiled_steps(record["steps"])
+    _validate_compiled_steps(record["steps"], binding_validator=binding_validator)
     has_local_skill = any(
         step["executor_kind"] == LOCAL_SKILL_EXECUTOR_KIND for step in record["steps"]
     )
@@ -289,14 +291,15 @@ def validate_executable_plan_contract(
 
 
 class SqlAlchemyExecutablePlanRepository:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(self, session_factory: sessionmaker[Session], *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> None:
         self._session_factory = session_factory
+        self._binding_validator = binding_validator
 
     def save(
         self, *, tenant_id: str, executable_plan: Mapping[str, Any]
     ) -> dict[str, Any]:
         tenant_id = _required_text("tenant_id", tenant_id, 128)
-        normalized = validate_executable_plan_contract(executable_plan)
+        normalized = validate_executable_plan_contract(executable_plan, binding_validator=self._binding_validator)
         try:
             with self._session_factory() as session:
                 runtime = _require_compile_authority(session, tenant_id, normalized)
@@ -354,7 +357,8 @@ class SqlAlchemyExecutablePlanRepository:
         executable_plan_id = _required_uuid("executable_plan_id", executable_plan_id)
         try:
             with self._session_factory() as session:
-                return _load_plan(session, tenant_id, executable_plan_id)
+                record = _load_plan(session, tenant_id, executable_plan_id)
+                return None if record is None else validate_executable_plan_contract(record, binding_validator=self._binding_validator)
         except SQLAlchemyError as exc:
             raise ExecutablePlanError(
                 "ae.executable_plan_store_unavailable",
@@ -713,7 +717,7 @@ def _validate_compiled_delegation(step: Mapping[str, Any], value: object) -> Non
         raise _invalid("ExecutableStep delegation selector is inconsistent.")
 
 
-def _validate_compiled_steps(value: object) -> None:
+def _validate_compiled_steps(value: object, *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> None:
     if not isinstance(value, list) or not 1 <= len(value) <= 12:
         raise _invalid("ExecutablePlan steps are invalid.")
     compiled_keys: list[str] = []
@@ -806,7 +810,7 @@ def _validate_compiled_steps(value: object) -> None:
             if step["step_type"] != "LOCAL_SKILL":
                 raise _invalid("LOCAL_SKILL executor requires LOCAL_SKILL step type.")
             try:
-                normalized_binding = validate_local_skill_binding(local_binding)
+                normalized_binding = (binding_validator or validate_local_skill_binding)(local_binding)
             except Exception as exc:
                 raise _invalid(
                     "ExecutableStep LOCAL_SKILL binding is invalid."

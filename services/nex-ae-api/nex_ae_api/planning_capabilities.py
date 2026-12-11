@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -79,8 +79,9 @@ def build_capability_snapshot(
     snapshot_version: int,
     created_at: str,
     capabilities: Sequence[Mapping[str, Any]] = DEFAULT_P5_CAPABILITIES,
+    binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    normalized = [_validate_capability(item) for item in capabilities]
+    normalized = [_validate_capability(item, binding_validator=binding_validator) for item in capabilities]
     if not normalized:
         raise _invalid("Capability snapshot must contain at least one capability.")
     if len(normalized) > 64:
@@ -158,9 +159,10 @@ def build_local_skill_capability(
 
 
 def capability_by_exact_version(
-    snapshot: Mapping[str, Any], capability_id: str, capability_version: str
+    snapshot: Mapping[str, Any], capability_id: str, capability_version: str,
+    *, binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    normalized = _validate_snapshot(snapshot)
+    normalized = _validate_snapshot(snapshot, binding_validator=binding_validator)
     matches = [
         item
         for item in normalized["capabilities"]
@@ -176,11 +178,12 @@ def capability_by_exact_version(
 
 
 class SqlAlchemyCapabilitySnapshotRepository:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(self, session_factory: sessionmaker[Session], *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> None:
         self._session_factory = session_factory
+        self._binding_validator = binding_validator
 
     def save(self, snapshot: Mapping[str, Any]) -> dict[str, Any]:
-        normalized = _validate_snapshot(snapshot)
+        normalized = _validate_snapshot(snapshot, binding_validator=self._binding_validator)
         params = {
             "tenant_id": normalized["tenant_id"],
             "capability_snapshot_id": normalized["capability_snapshot_id"],
@@ -240,7 +243,8 @@ class SqlAlchemyCapabilitySnapshotRepository:
         )
         try:
             with self._session_factory() as session:
-                return _load_snapshot(session, tenant_id, capability_snapshot_id)
+                record = _load_snapshot(session, tenant_id, capability_snapshot_id)
+                return None if record is None else _validate_snapshot(record, binding_validator=self._binding_validator)
         except SQLAlchemyError as exc:
             raise CapabilitySnapshotError(
                 "ae.capability_snapshot_store_unavailable",
@@ -266,7 +270,7 @@ class SqlAlchemyCapabilitySnapshotRepository:
                 )
                 if row is None:
                     return None
-                return _validate_snapshot(_json_value(row["snapshot_json"]))
+                return _validate_snapshot(_json_value(row["snapshot_json"]), binding_validator=self._binding_validator)
         except CapabilitySnapshotError:
             raise
         except SQLAlchemyError as exc:
@@ -279,17 +283,18 @@ class SqlAlchemyCapabilitySnapshotRepository:
 
 def validate_capability_snapshot_contract(
     value: Mapping[str, Any],
+    *, binding_validator: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    return _validate_snapshot(value)
+    return _validate_snapshot(value, binding_validator=binding_validator)
 
 
-def validate_capability_contract(value: Mapping[str, Any]) -> dict[str, Any]:
+def validate_capability_contract(value: Mapping[str, Any], *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
     """Validate one capability descriptor without manufacturing a snapshot."""
 
-    return _validate_capability(value)
+    return _validate_capability(value, binding_validator=binding_validator)
 
 
-def _validate_snapshot(value: Mapping[str, Any]) -> dict[str, Any]:
+def _validate_snapshot(value: Mapping[str, Any], *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
     try:
         record = json.loads(canonical_json(dict(value)))
     except (TypeError, ValueError) as exc:
@@ -318,7 +323,7 @@ def _validate_snapshot(value: Mapping[str, Any]) -> dict[str, Any]:
         or not 1 <= len(record["capabilities"]) <= 64
     ):
         raise _invalid("Capability snapshot capabilities must contain 1..64 items.")
-    normalized = [_validate_capability(item) for item in record["capabilities"]]
+    normalized = [_validate_capability(item, binding_validator=binding_validator) for item in record["capabilities"]]
     has_local_skill = any(
         item["executor_kind"] == LOCAL_SKILL_EXECUTOR_KIND for item in normalized
     )
@@ -349,7 +354,7 @@ def _validate_snapshot(value: Mapping[str, Any]) -> dict[str, Any]:
     return record
 
 
-def _validate_capability(value: Mapping[str, Any]) -> dict[str, Any]:
+def _validate_capability(value: Mapping[str, Any], *, binding_validator: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
     fields = {
         "capability_id",
         "capability_version",
@@ -428,7 +433,7 @@ def _validate_capability(value: Mapping[str, Any]) -> dict[str, Any]:
             raise _invalid(
                 "LOCAL_SKILL capability must use READ or WRITE operation semantics."
             )
-        binding = validate_local_skill_binding(
+        binding = (binding_validator or validate_local_skill_binding)(
             value["local_skill_binding"], operation_semantics=semantics
         )
         bound_capability_id = binding.get("capability_id", binding["skill_id"])
