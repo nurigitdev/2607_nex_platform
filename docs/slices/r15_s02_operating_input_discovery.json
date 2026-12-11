@@ -1,0 +1,80 @@
+{
+  "status": "REPOSITORY_SIGNED_PACKAGE_VERIFIED",
+  "production_admission": false,
+  "approved_bounds": {
+    "operations": [
+      "READ"
+    ],
+    "window_seconds": 1800,
+    "max_new_jobs": 10,
+    "max_inflight": 1
+  },
+  "release_id": "nex-mybee-m1-d04-d12-checkpoint-v3",
+  "package_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12.v3.nsp",
+  "package_hash": "sha256:a2397cc11559d882e11bfaaa4ecf742ab965158b1cbcebb8dc32bf0eaf477b9c",
+  "package_file_sha256": "sha256:599b18f6f458cbf42e9d5ed973877b60dd6e8b8f966b53a34f47715c2d3a5b70",
+  "signing_key_id": "release:nex-mybee-m1-checkpoint-2026-11-v3",
+  "signature_verification": "Ed25519 verified by existing production-policy verifier",
+  "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT",
+  "skill_version": "1.0.0",
+  "semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e",
+  "artifact_hash": "sha256:6efd51bcb415f9ddf6cb1f1caaf3a5d248d456cb85931b8b7335ac24e7b0a8c5",
+  "operation_semantics": "READ",
+  "tool_id": "PROJECT.WORK_CODE_SET.GET",
+  "tool_version": "1.0.0",
+  "contract_hash": "sha256:50990f91b45cecaca6897f57aa2b936e62519dfb19a8c4de8b164420d0c93cb5",
+  "required_scope": "project:work-code:read",
+  "other_package_skill_ids": [
+    "MYBEE.D04.JOURNAL_POSTING"
+  ],
+  "scope_note": "Only the exact D12 READ skill is selected; the co-packaged D04 WRITE skill is not authorized",
+  "tenant_id": null,
+  "protected_production_config_path": null,
+  "verification_id": "R15S02-INPUTS-01",
+  "platform_checked_source_commit": "1af5b1ef5a96c7aee4753ea14487b3e89d0e6edb",
+  "platform_master_commit": "c3b7df7bcaac8da634222fddd545e90a96ee9316",
+  "platform_remote_master_verified_equal": true,
+  "release_lock_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v3.json",
+  "release_lock_file_sha256": "sha256:c19f277eee5c23b7a4fc215265ff5b989f8ed60913995215d2cba4621c095f7e",
+  "release_content_hash": "sha256:7011c13b883137d15c930adc64b62e2cdf6c8ba2e78880d5404c239e1bf12b4c",
+  "public_key_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v3.json",
+  "public_key_file_sha256": "sha256:529d21cd6e198e9d2d571e675111a0280a1a87fecd0d6b0c53d3dd75cdb716b0",
+  "catalog_ref": "domains/mybee/skills/m1_checkpoint/tool_catalog.v1.json",
+  "catalog_file_sha256": "sha256:29624be52a09c27ff87d8399b6b157455eb2ce6dbbaf625042ca6bce824c3bed",
+  "scope_status": "USER_APPROVED_READ_ONLY_LIMITS_ACTIVATION_NOT_STARTED",
+  "activation_started_at": null,
+  "expires_at": null,
+  "missing_required_inputs": [
+    "actual production tenant ID and its current authority/source",
+    "protected production configuration file path or approved external-reference resolver"
+  ],
+  "rejected_as_production_evidence": [
+    {
+      "ref": "docs/runbooks/p8_chairman_demo_release.md",
+      "reason": "VO00 is explicitly a Demo tenant with development databases; this is not a production tenant grant"
+    },
+    {
+      "ref": "docs/runbooks/canonical_platform_deployment.md",
+      "reason": "Current database admission is the eight-database development release set"
+    },
+    {
+      "ref": "deployment/security/production-configuration.yaml",
+      "reason": "Maps reference variable names but supplies no deployed protected configuration path"
+    },
+    {
+      "ref": "deployment/environments/production.yaml",
+      "reason": "production_contact_allowed=false and no admitted background profiles"
+    }
+  ],
+  "local_discovery": {
+    "repo_env_local_present": false,
+    "relevant_current_environment_names_present": false,
+    "production_config_path_verified": false,
+    "production_tenant_verified": false
+  },
+  "production_migration_performed": false,
+  "business_provider_called": false,
+  "production_host_admitted": false,
+  "nsl_local_quality_invocations_in_slice": 1,
+  "quality_note": "Read-only discovery and documentation only; no new regression/coverage invocation, no new quality or CI result is claimed. Earlier qualified source and gates remain the recorded baseline."
+}

@@ -1,10 +1,10 @@
 # R15-S02 — limited production admission decision
 
-Status: **OPERATING CONTRACT APPROVED — CONTROL-PLANE PREPARATION; PRODUCTION COHORT PENDING.**
+Status: **READ-ONLY LIMITS APPROVED — SIGNED PACKAGE VERIFIED; PRODUCTION TENANT/CONFIGURATION UNCONFIRMED.**
 The Slice request authorizes preparation of limited production admission. The
 rollout unit, production execution/storage boundary and rollback ownership rules
 below are not specified by the Slice plan or an existing NSL production
-admission. The user approved the separate production boundary and future-only rollback contract. The initial production cohort and protected operating inputs remain pending.
+admission. The user approved the separate production boundary and future-only rollback contract. The user has approved READ only, a 30-minute admission window, at most 10 new jobs and one concurrent assignment. Repository discovery has verified the candidate D12 signed release; the actual production tenant and protected operating configuration remain unconfirmed.
 
 The NSL local quality invocation for R15-S02 has been consumed exactly once: 2,391 tests passed, statement 99.28%, branch 98.11%. Fresh Rust Core coverage passed at 99.00% / 98.03% (22,532/22,759 lines; 3,084/3,146 branches). These Core results do not admit a production host. This document records preparation, not production contact approval or a completed Slice.
 
@@ -79,10 +79,9 @@ The default rollout state is disabled. A selected request with invalid admission
 identity, current authority, expiry or exhausted limits is rejected before
 execution. An execution failure cannot silently select Python or retry WRITE.
 
-### Recommended first cohort — pending operator selection
+### First cohort bounds approved — actual production context pending
 
-Start with READ only, one explicitly selected tenant and one existing Skill.
-The following is a repository-backed candidate, not a production grant:
+The user approved the recommended READ-only scope and limits. The D12 Skill/package below is verified from repository release sources; actual production tenant/configuration binding and production admission remain outstanding:
 
 | Field | Candidate / unresolved input |
 | --- | --- |
@@ -92,10 +91,11 @@ The following is a repository-backed candidate, not a production grant:
 | Semantic hash in registry | `sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e` |
 | Registry | `deployment/environments/ae-product-capability-registry.mybee-m1.v4.json` |
 | Registry semantic hash | `sha256:756fc04ab2d33302c4e533c27ef4de171c3551323e91441e06a0cd50ddcb0f69` |
-| Package requirement | `SIGNED_TRUSTED_ACTIVE`; an exact package/artifact and underlying Tool Contract hashes still must be resolved and verified |
+| Package | `domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12.v3.nsp`; package hash `sha256:a2397cc11559d882e11bfaaa4ecf742ab965158b1cbcebb8dc32bf0eaf477b9c`; repository Ed25519/source verification passed |
+| READ Tool Contract | `PROJECT.WORK_CODE_SET.GET@1.0.0`; `sha256:50990f91b45cecaca6897f57aa2b936e62519dfb19a8c4de8b164420d0c93cb5`; scope `project:work-code:read` |
 | Production tenant | **REQUIRED — not selected** |
 | Production configuration path | **REQUIRED — protected reference path, not secret values** |
-| Window and limits | Proposed maximum 30 minutes from explicit activation, 10 new jobs, one concurrent assignment; require operator confirmation |
+| Window and limits | **User approved:** READ only; maximum 30 minutes from actual activation, 10 new jobs, one concurrent assignment. Activation has not started. |
 | WRITE operations | Empty for the recommended initial cohort |
 
 Do not infer underlying tool identities solely from the capability name. Resolve
@@ -157,7 +157,7 @@ the R15-S01 acceptance record are not changed.
 
 ## Required decision and operating inputs
 
-The separate production boundary and durable ownership/future-only rollback contract are approved. The remaining required inputs are the explicit production tenant, signed Skill/package reference, protected configuration file path, and approval or amendment of the proposed window/job/concurrency bounds. No credential values should be sent through chat or committed.
+The separate production boundary and durable ownership/future-only rollback contract are approved. The READ-only window/job/concurrency limits are approved, and the repository signed Skill/package has been verified. The remaining required inputs are the actual production tenant and the protected production configuration file path or external-reference resolver. The production host/artifact admission and live acceptance remain outstanding. No credential values should be sent through chat or committed.
 
 Scope-independent preparation now includes `services/nsl-production/nex_nsl_production`, the additive candidate migration `database/nex-ae-api/limited-primary-migrations/0001_rollout.sql`, ownership/rollback tests, and a preparation-only Linux/Windows workflow. The package is outside the original 660-file admission inventory. The production environment policy and all 56 existing lock files remain byte-identical. The candidate migration has only been executed in owned disposable test namespaces.
 
@@ -208,3 +208,45 @@ production host/composition and exact artifact admission, followed by actual
 bounded production verification. Repository preparation and synthetic tests
 do not fulfill that acceptance gate. Oracle `28a949e`, parity lock and original
 admissions remain fixed. Root traceability fingerprints are unchanged.
+
+
+## Operating-input discovery continuation
+
+Verification ID: **R15S02-INPUTS-01**. The user approved READ only, 30 minutes,
+10 new jobs and concurrency 1, and requested discovery from existing Platform
+settings/documents with a stop on an unconfirmed item. The admission window
+has not started; no activation/expiry timestamp is fabricated.
+
+The current remote Platform master was checked as
+`c3b7df7bcaac8da634222fddd545e90a96ee9316`. The relevant production policy,
+secret-reference manifest, release lock, capability registry and runbooks match
+that source. The existing `load_m1_signed_skill_release()` was called directly
+with the admitted Python environment. It verified Ed25519, package/source/NSO
+identity, catalog, registry and activation bindings under its repository
+production verification policy. This was offline repository admission checking,
+not current deployed production authority/trust admission.
+
+Confirmed inputs and their hashes are recorded in
+`docs/slices/r15_s02_operating_input_discovery.json`. The package file SHA-256 is
+`599b18f6f458cbf42e9d5ed973877b60dd6e8b8f966b53a34f47715c2d3a5b70`,
+separate from its semantic package hash above. The package also contains
+`MYBEE.D04.JOURNAL_POSTING`; that WRITE Skill is outside the approved scope and
+must remain unavailable through the future READ-only host/admission.
+
+**Stop: actual production tenant and protected configuration are unconfirmed.**
+The named `VO00` tenant belongs to the historical Demo/development boundary.
+The current canonical deployment runbook likewise admits eight development
+databases. Neither identifies an approved production tenant for R15-S02.
+The production configuration manifest names external secret-reference
+variables but not their actual deployed resolver/configuration file. No local
+`.env.local` or relevant injected NEX configuration names were present. No
+endpoint was guessed and no unrelated service was contacted.
+
+Supply the actual production tenant ID with its authoritative configuration or
+OA reference, and the protected production configuration path/resolver (no
+credential values). Development/test tenant substitution would be a separate
+scope decision and cannot count as limited production acceptance. The earlier
+qualified source/CI/coverage results remain historical baseline evidence; this
+continuation changes documentation only and does not consume another NSL local
+quality invocation. No runtime source, frozen lock, provider connection,
+production migration, rollout activation or production admission was changed.
