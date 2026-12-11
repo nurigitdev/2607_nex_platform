@@ -1,6 +1,6 @@
 # R15-S02 — limited production admission decision
 
-Status: **READ-ONLY LIMITS APPROVED — SIGNED PACKAGE VERIFIED; PRODUCTION TENANT/CONFIGURATION UNCONFIRMED.**
+Status: **R15-S02 INCOMPLETE — READ-ONLY HOST/ADMISSION ISOLATED VERIFICATION COMPLETE; PRODUCTION TENANT/CONFIGURATION UNCONFIRMED.**
 The Slice request authorizes preparation of limited production admission. The
 rollout unit, production execution/storage boundary and rollback ownership rules
 below are not specified by the Slice plan or an existing NSL production
@@ -250,3 +250,93 @@ qualified source/CI/coverage results remain historical baseline evidence; this
 continuation changes documentation only and does not consume another NSL local
 quality invocation. No runtime source, frozen lock, provider connection,
 production migration, rollout activation or production admission was changed.
+
+
+## READ-only isolated implementation continuation
+
+The user explicitly requested completing the approved READ host/admission and
+isolated verification while leaving **R15-S02 incomplete** until actual
+production inputs are available. Earlier preparation-only statements above
+are historical phase evidence. The new executable and READ adapter below add
+an isolated execution boundary; they do not grant production contact.
+
+The separate `native/nsl-limited-read-host` crate pins Rust 1.99.1, frozen Core
+`8352c9e`, and the same 55 registry dependency versions/checksums. It selects only
+the exact signed D12 Skill and READ Tool Contract recorded by INPUTS-01. The
+mixed signed package is verified in full; its D04 WRITE Skill is rejected.
+There is no WRITE, approval, reservation, claim or Python fallback port.
+
+The new `read_admission.py`/`read_primary.py` adapter uses a separately pinned
+**rehearsal-only** entry, checks every executing adapter's hash and module
+origin, and requires a durable ASSIGNED→RUNNING owner transition before the
+native Runtime can call READ. A current principal/scope check occurs before
+execution, provider use, Result storage and delivery. The entire canonical Job
+is bound to the persisted request. Result identity, value types,
+classification and resource limits are validated before atomic encrypted
+storage. After a lost acknowledgement, delivery uses the stored Result and
+cannot execute Runtime or call a provider again. Additive migration
+`0002_read_result.sql` was applied only to owned disposable test schemas.
+
+The descriptor retains the approved READ-only 1,800-second window, ten new jobs
+and one concurrent assignment. Test activation uses explicit synthetic
+identities/time in isolated stores; no production activation window has begun.
+Existing production policy, ordinary planner/Queue/Worker routes, original
+admissions, 660 original source files and 56 existing lock files are preserved.
+
+Verification IDs:
+
+| Verification ID | Scope |
+| --- | --- |
+| R15S02-READ-HOST-01 | Exact signed D12 READ selection; WRITE denial; authenticated one-time owner start before provider invocation. |
+| R15S02-READ-ORACLE-01 | Complete Result bytes against fixed Oracle28a949e for success and missing READ/Skill execution scope. |
+| R15S02-READ-FAULT-01 | Malformed IO/metadata, changed bindings, expiry, budget/concurrency, PostgreSQL atomicity/restart and delivery after lost ACK; no reexecution. |
+| R15S02-READ-ADMIT-01 | Original Linux/Windows CI artifact, transport/manifest/binary/full source hashes, externally pinned rehearsal entry and original binary execution. |
+
+Qualified host producer: `6a4001b41d02822afd643756a555babbde58fea2`.
+The exact original artifacts, not rebuilt substitutes, were downloaded and their
+GitHub ZIP digest, two identical transport tar files, manifest, executable,
+parity lock and all 701 source blobs were verified. Every one of the seven
+executing Python adapters is included and runtime hash/module-origin checked.
+The externally pinned rehearsal entry SHA-256 is
+`362e9760432af637dfeb97eba8becedbc7a260e40c543b03326c59c6ce06721b`;
+entry: `deployment/locks/nsl-limited-read-v1-6a4001b41d02822afd643756a555babbde58fea2.json`.
+Detailed counts, binary/transport hashes, scopes and CI identities are in
+`docs/slices/r15_s02_read_isolation_evidence.json`.
+
+| Measurement scope | Statement | Branch | Result |
+| --- | --- | --- | --- |
+| Frozen Rust Core | **99.00%** (22,532/22,759) | **98.03%** (3,084/3,146) | PASS; LLVM warnings 0. |
+| New Platform Rust READ host, all four source files | **95.92%** (634/661) | **97.50%** (156/160) | PASS against separate Platform 95%/94% policy; LLVM warnings 0. |
+| NSL Python, exactly one local invocation this Slice | **99.28%** | **98.11%** | 2,391 passed. |
+| Whole Platform checkpoint | **98.29%** | **96.79%** | 24,059 passed, 245 conditional skips; all 5/5 commands pass. |
+| READ Python package, Linux CI | **99.00%** | **97.25%** | 207 passed, one original-admission test deferred to separate consumer. |
+| READ Python package, Windows CI | **98.51%** | **95.41%** | 198 passed; nine PostgreSQL-only cases and one original-admission test deferred. |
+
+These coverage scopes are separate. Rust uses the frozen qualified R13
+statement-line/branch measurement contract, fresh executable-owned profiles,
+and no scope exclusions. All 701 measured inputs match the producer and
+current source bytes. The whole Platform checkpoint exercised the unchanged
+runtime code from `ff082d50`; the only later source correction adds a missing
+adapter to the bundle inventory and an inventory regression assertion. The
+complete preparation/host CI was rerun on final producer `6a4001b4`.
+
+- [READ host producer CI](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48765138324): Linux and Windows success; pinned fmt, clippy, test, complete preparation/READ tests, fixed-Oracle full Result byte comparison and exact release binary execution.
+- [Full preparation CI](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48765138315): Linux and Windows success; entire test selection/package coverage retained.
+- [Original artifact admission consumer](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48766397755): Linux and Windows each ran the original externally admitted executable, completed READ with exactly one provider call, then recovered duplicate delivery without reexecution. Both report one passed, zero skips/errors/failures. The deferred original-entry case is therefore executed on both platforms; all nine PostgreSQL-only cases execute on Linux.
+- The original Linux bundle also passed the same positive functional admission test on this Ubuntu 20.04 host. Its producer separately verifies glibc 2.31 compatibility and Ubuntu 20.04 loader behavior.
+- PostgreSQL races, atomic Result storage failure, state/lease fencing, restart and rollback are isolated; the owned loopback container and secret file were removed, with no persistent volume created.
+
+The original failed consumer run `48766069515` is retained as diagnostic history:
+its hash/admission stage passed, but fresh CI lacked the pytest `test/` parent.
+The successful consumer adds that directory without changing the producer,
+entry, hashes or runtime behavior. A prior unadmitted producer is similarly
+retained; completing its missing runtime-adapter inventory required the final
+producer above, not relaxation of the source check.
+
+
+The remaining production gate still requires the actual tenant and protected
+operating configuration reference, a production composition/admission with
+current authority, and the approved bounded production observation. This
+rehearsal entry explicitly declares `production_admission: false` and rejects
+the production realm. Synthetic tests and offline repository signature
+verification are not production acceptance. No later Slice is started.

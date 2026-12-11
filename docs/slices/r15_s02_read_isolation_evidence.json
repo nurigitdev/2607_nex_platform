@@ -1,0 +1,166 @@
+{
+  "format": "NEX-NSL-R15-S02-READ-ISOLATION-EVIDENCE",
+  "schema_version": "1.0",
+  "slice_status": "INCOMPLETE",
+  "isolated_read_status": "VERIFIED",
+  "production_admission": false,
+  "production_contact": false,
+  "production_activation_started": false,
+  "remaining_production_inputs": [
+    "actual production tenant",
+    "protected operating configuration reference",
+    "separate production composition/admission and bounded production observation"
+  ],
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "oracle_lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+  "python_wheel_sha256": "a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb",
+  "source_commit": "6a4001b41d02822afd643756a555babbde58fea2",
+  "source_files": 701,
+  "parent_admission_sha256": "7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896",
+  "entry_path": "deployment/locks/nsl-limited-read-v1-6a4001b41d02822afd643756a555babbde58fea2.json",
+  "entry_sha256": "362e9760432af637dfeb97eba8becedbc7a260e40c543b03326c59c6ce06721b",
+  "targets": {
+    "x86_64-pc-windows-msvc": {
+      "binary_sha256": "ed50be3013ab9b838035a39402c22385bd9eeb93a174392f9df4adec205aa8b9",
+      "binary_size_bytes": 2489344,
+      "bundle_tar_sha256": "521489be25be5abf28e3e40b91b8f6dc52924c9fa370ec46e064fb20c8b82ace",
+      "manifest_sha256": "82a855c52fe02e8a6bdf6aa609b5e62d3f9c05c4d11922cd5fe7a06869f5fb31"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "binary_sha256": "06a6c7931303157cfde244d3cac4772421a2846b4a9d4eb660be1c283f10cc56",
+      "binary_size_bytes": 3306192,
+      "bundle_tar_sha256": "230b7a67fec2263fc82dec9527fc0466de32ed5db8914ec1b09127c9a76f6c78",
+      "manifest_sha256": "7f88bdd47686abff0c4dbcacea7647aa4949b5590d78cd1dbcdd119689e11580"
+    }
+  },
+  "bounds": {
+    "max_inflight": 1,
+    "max_new_jobs": 10,
+    "operations": [
+      "READ"
+    ],
+    "window_seconds": 1800
+  },
+  "preservation": {
+    "original_source_files": 660,
+    "original_lock_files": 56,
+    "changed": 0
+  },
+  "ci": {
+    "host_producer": {
+      "run_id": 48765138324,
+      "source_commit": "6a4001b41d02822afd643756a555babbde58fea2",
+      "status": "success"
+    },
+    "full_preparation": {
+      "run_id": 48765138315,
+      "source_commit": "6a4001b41d02822afd643756a555babbde58fea2",
+      "status": "success"
+    },
+    "original_artifact_consumer": {
+      "run_id": 48766397755,
+      "source_commit": "aa49940f09d8cd50db4147afea085a45b76358c4",
+      "status": "success"
+    },
+    "existing_rust_oracle_security": {
+      "run_id": 48720869985,
+      "source_commit": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+      "status": "success",
+      "repository": "nurigitdev/2608_nsl"
+    },
+    "existing_python": {
+      "run_id": 48720873165,
+      "source_commit": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+      "status": "success",
+      "repository": "nurigitdev/2608_nsl"
+    },
+    "platform_targets": [
+      {
+        "target": "x86_64-pc-windows-msvc",
+        "tests": 208,
+        "passed": 198,
+        "skipped": 10,
+        "failures": 0,
+        "errors": 0,
+        "statement_percent": 98.51,
+        "branch_percent": 95.41,
+        "original_admission_test": {
+          "tests": 1,
+          "passed": 1,
+          "skipped": 0
+        }
+      },
+      {
+        "target": "x86_64-unknown-linux-gnu",
+        "tests": 208,
+        "passed": 207,
+        "skipped": 1,
+        "failures": 0,
+        "errors": 0,
+        "statement_percent": 99.0,
+        "branch_percent": 97.25,
+        "original_admission_test": {
+          "tests": 1,
+          "passed": 1,
+          "skipped": 0
+        }
+      }
+    ]
+  },
+  "coverage": {
+    "frozen_rust_core": {
+      "counts": [
+        22532,
+        22759,
+        3084,
+        3146
+      ],
+      "statement_percent": 99.0,
+      "branch_percent": 98.03,
+      "llvm_warnings": 0
+    },
+    "platform_read_host": {
+      "counts": [
+        634,
+        661,
+        156,
+        160
+      ],
+      "statement_percent": 95.92,
+      "branch_percent": 97.5,
+      "llvm_warnings": 0,
+      "thresholds": {
+        "statement": 95,
+        "branch": 94
+      },
+      "measured_input_files": 701,
+      "definition": "Frozen R13 statement-line and branch aggregation; all four host Rust source files; no exclusions"
+    }
+  },
+  "quality": {
+    "nsl_python": {
+      "invocations_this_slice": 1,
+      "tests_passed": 2391,
+      "statement_percent": 99.28,
+      "branch_percent": 98.11
+    },
+    "platform_checkpoint": {
+      "tests_passed": 24059,
+      "skipped": 245,
+      "commands_passed": 5,
+      "commands_total": 5,
+      "statement_percent": 98.29,
+      "branch_percent": 96.79,
+      "runtime_source": "ff082d50c9509fa67f3426f487bd7bd3b3b0a2f8",
+      "subsequent_source_change": "Bundle inventory completion and its regression assertion only; final full preparation/host CI rerun on 6a4001b4"
+    }
+  },
+  "verification_ids": [
+    "R15S02-READ-HOST-01",
+    "R15S02-READ-ORACLE-01",
+    "R15S02-READ-FAULT-01",
+    "R15S02-READ-ADMIT-01"
+  ]
+}
