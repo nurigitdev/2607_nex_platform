@@ -1,0 +1,115 @@
+name: NSL Limited READ Original Artifact Admission
+on:
+  push:
+    branches: [codex/r15-s02-limited-primary]
+    paths:
+      - '.github/workflows/nsl-limited-read-admission.yml'
+      - 'deployment/locks/nsl-limited-read-v1-*.json'
+      - 'deployment/locks/limited-read/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admitted-read:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12.16'
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            python: '3.12.10'
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      SOURCE: 6a4001b41d02822afd643756a555babbde58fea2
+      PRODUCER_RUN: '48765138324'
+      ENTRY_PIN: 362e9760432af637dfeb97eba8becedbc7a260e40c543b03326c59c6ce06721b
+      TARGET: ${{ matrix.target }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: limited-read-host-*
+          path: original-bundles
+          run-id: ${{ env.PRODUCER_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: limited-rollout-historical-python
+          path: historical-wheel
+          run-id: ${{ env.PRODUCER_RUN }}
+          github-token: ${{ github.token }}
+      - name: Install reviewed environment and preserve retained Python wheel
+        run: |
+          python -m pip install -r native/nsl-limited-read-host/ci-requirements.txt
+          python - <<'PYCODE'
+          import hashlib,subprocess,sys
+          from pathlib import Path
+          p,=Path('historical-wheel').glob('*.whl')
+          assert p.stat().st_size==194319 and hashlib.sha256(p.read_bytes()).hexdigest()=='a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb'
+          subprocess.run([sys.executable,'-m','pip','install','--no-deps',str(p)],check=True)
+          PYCODE
+      - name: Verify exact producer, immutable transports and full source-bound admission
+        run: |
+          mkdir -p reports/r15-s02/admission
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN" > reports/r15-s02/admission/run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN/jobs?per_page=100" > reports/r15-s02/admission/jobs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRODUCER_RUN/artifacts?per_page=100" > reports/r15-s02/admission/artifacts.json
+          python - <<'PYCODE'
+          import io,json,os,sys,tarfile
+          from pathlib import Path,PurePosixPath
+          sys.path[:0]=['scripts/deployment','services/nsl-production','services/_shared']
+          from admit_limited_read import verify,verify_producer
+          from limited_read_bundle import sha,git
+          from nex_nsl_production.read_admission import BINARIES
+          from nex_nsl_production.model import canonical
+          root=Path.cwd();out=root/'reports/r15-s02/admission'
+          source=os.environ['SOURCE'];pin=os.environ['ENTRY_PIN'];target=os.environ['TARGET']
+          run=json.loads((out/'run.json').read_bytes());jobs=json.loads((out/'jobs.json').read_bytes())['jobs'];artifacts=json.loads((out/'artifacts.json').read_bytes())['artifacts']
+          verify_producer(run,jobs,artifacts,source)
+          entry=root/'deployment/locks'/('nsl-limited-read-v1-'+source+'.json')
+          raw=entry.read_bytes();assert sha(raw)==pin
+          e=json.loads(raw);assert e['producer_run_id']==int(os.environ['PRODUCER_RUN']) and e['production_admission']is False
+          epoch=int(git('show','-s','--format=%ct',source));bundles={}
+          for t in BINARIES:
+              directory=root/'original-bundles'/('limited-read-host-'+t);bundle=directory/'bundle';bundles[t]=bundle
+              first=(directory/'limited-read-bundle.tar').read_bytes();second=(directory/'limited-read-repack.tar').read_bytes()
+              assert first==second and sha(first)==e['targets'][t]['bundle_tar_sha256']
+              expected={'nex-nsl-limited-read-bundle'}|{'nex-nsl-limited-read-bundle/'+p.name for p in bundle.iterdir()}
+              with tarfile.open(fileobj=io.BytesIO(first))as tar:
+                  members=tar.getmembers();assert len(members)==len(expected)and{m.name for m in members}==expected
+                  for m in members:
+                      assert m.uid==m.gid==0 and m.mtime==epoch
+                      assert m.isdir()or m.isfile()
+                      if m.isfile():assert tar.extractfile(m).read()==(bundle/PurePosixPath(m.name).name).read_bytes()
+          result=verify(entry,pin,bundles);assert result['status']=='PASS'and result['production_admission']is False
+          (bundles[target]/BINARIES[target]).chmod(0o755)
+          config=out/'runtime.json';config.write_bytes(canonical(dict(entry=str(entry),pin=pin,bundle=str(bundles[target]),target=target)))
+          (out/'proof.json').write_bytes(canonical(result))
+          with Path(os.environ['GITHUB_ENV']).open('a',encoding='utf-8')as env:env.write('NEX_R15_S02_ADMISSION_CONFIG='+str(config)+'\n')
+          PYCODE
+      - name: Execute original admitted binary and recover delivery without reexecution
+        run: python -m pytest -q tests/test_r15_s02_read_primary.py::test_original_admitted_bundle_executes_read --basetemp=test/r15-s02-admission --no-cov --junitxml=reports/r15-s02/admission/junit.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: limited-read-original-admission-${{ matrix.target }}
+          path: |
+            reports/r15-s02/admission/proof.json
+            reports/r15-s02/admission/junit.xml
+          if-no-files-found: error
