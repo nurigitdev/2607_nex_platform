@@ -105,3 +105,8 @@ tests/*r15_s02*.py text eol=lf
 .github/workflows/nsl-limited-primary-preparation.yml text eol=lf
 docs/slices/r15_s02*.md text eol=lf
 deployment/environments/production.yaml text eol=lf
+
+# User-approved preservation of the existing lock metadata checkout bytes.
+deployment/locks/README.md text eol=lf
+deployment/locks/*.json text eol=lf
+deployment/locks/python-production.lock text eol=lf

@@ -3,6 +3,7 @@ on:
   push:
     branches: [codex/r15-s02-limited-primary]
     paths:
+      - '.gitattributes'
       - 'services/nsl-production/**'
       - 'database/nex-ae-api/limited-primary-migrations/**'
       - 'tests/*r15_s02*.py'
