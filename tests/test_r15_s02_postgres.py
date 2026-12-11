@@ -78,8 +78,8 @@ def pg(server):
     engine = create_engine(server, connect_args={"options": "-csearch_path=" + schema})
     with engine.begin() as c:
         assert c.execute(sql("SELECT current_database(),current_user,current_schema()")).one() == ("nex_r15_s02_rehearsal", "nex_r15_s02_owner", schema)
-        raw = (ROOT / "database/nex-ae-api/limited-primary-migrations/0001_rollout.sql").read_text()
-        c.exec_driver_sql(raw)
+        for migration in sorted((ROOT / "database/nex-ae-api/limited-primary-migrations").glob("*.sql")):
+            c.exec_driver_sql(migration.read_text())
     harness = Harness(engine)
     yield harness
     engine.dispose()

@@ -110,3 +110,11 @@ deployment/environments/production.yaml text eol=lf
 deployment/locks/README.md text eol=lf
 deployment/locks/*.json text eol=lf
 deployment/locks/python-production.lock text eol=lf
+
+# Separate R15-S02 exact READ host and externally pinned rehearsal admission.
+native/nsl-limited-read-host/** text eol=lf
+native/nsl-limited-read-host/target/** -text
+scripts/deployment/limited_read_bundle.py text eol=lf
+scripts/deployment/admit_limited_read.py text eol=lf
+.github/workflows/nsl-limited-read*.yml text eol=lf
+deployment/locks/limited-read/** text eol=lf
