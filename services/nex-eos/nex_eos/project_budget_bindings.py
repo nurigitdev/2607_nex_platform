@@ -360,6 +360,8 @@ class SqlAlchemyEosProjectBudgetBindingRepository:
         table = EOS_PROJECT_BUDGET_BINDING_TABLE
         rows = session.execute(
             select(
+                table.c.binding_id,
+                table.c.binding_version,
                 table.c.allocation_mode,
                 table.c.allocation_limit_amount,
                 table.c.allocation_percent,
@@ -367,11 +369,19 @@ class SqlAlchemyEosProjectBudgetBindingRepository:
                 table.c.tenant_id == command.tenant_id,
                 table.c.company_id == command.company_id,
                 table.c.budget_id == command.budget_id,
-                table.c.budget_version == command.budget_version,
                 table.c.state == "APPROVED",
             )
         ).mappings()
-        existing = list(rows)
+        latest_by_binding: dict[str, Mapping[str, Any]] = {}
+        for row in rows:
+            identity = str(row["binding_id"])
+            current = latest_by_binding.get(identity)
+            if current is None or int(row["binding_version"]) > int(
+                current["binding_version"]
+            ):
+                latest_by_binding[identity] = row
+        latest_by_binding.pop(command.binding_id, None)
+        existing = list(latest_by_binding.values())
         if any(row["allocation_mode"] != command.allocation_mode for row in existing):
             raise _conflict("One Budget revision cannot mix allocation modes")
         if command.allocation_mode == "LIMIT_AMOUNT":

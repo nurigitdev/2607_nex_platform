@@ -2151,6 +2151,81 @@ paths:
         "409": {description: "Request state, version, or revision is stale."}
         "422": {description: Submission identity is malformed.}
         "503": {description: OA authorization or EOS persistence is unavailable.}
+  /internal/v2/finance/budget-requests/{request_id}/approval:
+    post:
+      operationId: FINANCE.BUDGET_REQUEST.APPROVAL.START
+      tags: [Finance, Project, Approval]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:submit
+      x-nex-side-effect-free: false
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approval_policy_id, org_unit_id, requester_subject_id]
+              properties:
+                approval_policy_id: {type: string, format: uuid}
+                org_unit_id: {type: string, format: uuid}
+                requester_subject_id: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "200": {description: Exact approval-case and WC work-item replay.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Request ownership or submit authority is denied.}
+        "404": {description: "Request, Book, policy, organization, or Project was not found."}
+        "409": {description: Request revision or approval lineage conflicts.}
+        "422": {description: Approval request identity is malformed.}
+        "503": {description: "OA, WC, or EOS persistence is unavailable."}
+  /internal/v2/finance/budget-requests/{request_id}/activate:
+    post:
+      operationId: FINANCE.BUDGET_REQUEST.ACTIVATE
+      tags: [Finance, Project, Approval]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:approve
+      x-nex-side-effect-free: false
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision_no, approval_proof_id]
+              properties:
+                revision_no: {type: integer, minimum: 1}
+                approval_proof_id: {type: string, format: uuid}
+      responses:
+        "200": {description: Approved Budget and selected binding revisions activated atomically.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh Budget approval authority or SoD is denied.}
+        "404": {description: "Request, proof, Budget Book, Project, or Account was not found."}
+        "409": {description: "Approval, revision, partition, or capacity conflicts."}
+        "422": {description: Activation identity is malformed.}
+        "503": {description: OA or EOS persistence is unavailable.}
   /internal/v2/finance/budget-requests/{request_id}:
     get:
       operationId: FINANCE.BUDGET_REQUEST.GET

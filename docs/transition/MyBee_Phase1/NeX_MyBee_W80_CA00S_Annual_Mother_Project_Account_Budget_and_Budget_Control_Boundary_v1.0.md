@@ -476,6 +476,31 @@ Connect WC `BUSINESS_FORMAL`, fresh OA authorization, SoD, immutable
 `eos_budget`/binding revisions, Mother and selected-child atomic activation,
 outbox, correction/rejection, and exact replay.
 
+**As-Built:** CLOSED on 2026-12-11. A submitted immutable Budget request
+revision now starts one deterministic generic `BUSINESS_FORMAL` approval case,
+projects the active stage through the existing WC adapter, and binds the case to
+the exact request revision. Final activation admits only a final approval proof
+whose operation, payload hash, policy hash, business operation, tenant, and
+request revision all agree. Fresh OA `finance:budget:approve` authority and
+requester/approver SoD are revalidated immediately before activation.
+
+The finalizer atomically appends approved `eos_budget`, selected
+`eos_project_budget_binding`, or effective-dated Budget Book policy revisions
+inside the parent EOS business transaction. Exact replay returns the existing
+result, while stale authority, mixed binding identities or modes, capacity
+overflow, cross-Tenant scope, revocation, and partial transactions fail closed.
+No migration, queue, or scenario-specific product path was added. The existing
+capacity guard was corrected to count only the latest revision of each binding
+identity across Budget revisions.
+
+Checkpoint #1 passed against isolated schemas in the actual `nex_eos_test`,
+`nex_wc_test`, and `nex_oa_test` databases, including migration admission,
+approval persistence, atomic activation, exact replay, cross-Tenant denial, and
+schema cleanup. EOS Slice Gate evidence records `2,998 passed`, `82 skipped`,
+statement `96.72%`, and branch `94.74%`, preserving and exceeding the `.3`
+coverage baseline. Contract validation, transition audit, product dependency
+audit, Ruff, and zero-residue checks passed.
+
 **Checkpoint #1:** actual EOS/WC/OA PostgreSQL schema, approval, replay, and
 cross-Tenant gate.
 

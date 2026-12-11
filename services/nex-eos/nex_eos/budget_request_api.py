@@ -12,6 +12,12 @@ from nex_runtime import (
     problem_response,
 )
 
+from .budget_request_approvals import (
+    BUDGET_REQUEST_ACTIVATE_OPERATION,
+    BUDGET_REQUEST_APPROVAL_START_OPERATION,
+    EosBudgetRequestApprovalError,
+    EosBudgetRequestApprovalService,
+)
 from .budget_requests import (
     BUDGET_REQUEST_CREATE_OPERATION,
     BUDGET_REQUEST_GET_OPERATION,
@@ -26,6 +32,73 @@ from .budget_requests import (
 
 
 def register_budget_request_routes(app: FastAPI) -> None:
+    @app.post(
+        "/internal/v2/finance/budget-requests/{request_id}/approval",
+        response_model=None,
+        operation_id=BUDGET_REQUEST_APPROVAL_START_OPERATION,
+    )
+    def request_budget_approval(
+        request_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        admitted = _admit(request, authorization, write=True)
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        service = _approval_service(request)
+        if isinstance(service, JSONResponse):
+            return service
+        try:
+            return service.request_approval(
+                tenant_id=tenant_id,
+                request_id=request_id,
+                approval_policy_id=_approval_text(
+                    "approval_policy_id", payload.get("approval_policy_id")
+                ),
+                org_unit_id=_approval_text(
+                    "org_unit_id", payload.get("org_unit_id")
+                ),
+                requester_subject_id=_approval_text(
+                    "requester_subject_id", payload.get("requester_subject_id")
+                ),
+            )
+        except EosBudgetRequestApprovalError as exc:
+            return _approval_problem(request, exc)
+
+    @app.post(
+        "/internal/v2/finance/budget-requests/{request_id}/activate",
+        response_model=None,
+        operation_id=BUDGET_REQUEST_ACTIVATE_OPERATION,
+    )
+    def activate_budget_request(
+        request_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        admitted = _admit(request, authorization, write=True)
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        service = _approval_service(request)
+        if isinstance(service, JSONResponse):
+            return service
+        try:
+            return service.finalize(
+                tenant_id=tenant_id,
+                request_id=request_id,
+                revision_no=_approval_positive_int(
+                    "revision_no", payload.get("revision_no")
+                ),
+                approval_proof_id=_approval_text(
+                    "approval_proof_id", payload.get("approval_proof_id")
+                ),
+            )
+        except EosBudgetRequestApprovalError as exc:
+            return _approval_problem(request, exc)
+
     @app.post(
         "/internal/v2/finance/budget-requests",
         response_model=None,
@@ -250,6 +323,26 @@ def _text(field: str, value: object) -> str:
     return value
 
 
+def _approval_text(field: str, value: object) -> str:
+    if not isinstance(value, str) or not value:
+        raise EosBudgetRequestApprovalError(
+            "EOS_BUDGET_REQUEST_APPROVAL_INVALID",
+            f"{field} is required",
+            status_code=422,
+        )
+    return value
+
+
+def _approval_positive_int(field: str, value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise EosBudgetRequestApprovalError(
+            "EOS_BUDGET_REQUEST_APPROVAL_INVALID",
+            f"{field} must be a positive integer",
+            status_code=422,
+        )
+    return value
+
+
 def _admit(request: Request, authorization: str | None, *, write: bool = False):
     options = {
         "expected_audience": "nex-eos",
@@ -277,6 +370,23 @@ def _service(request: Request):
     )
 
 
+def _approval_service(request: Request):
+    service: EosBudgetRequestApprovalService | None = getattr(
+        request.app.state, "eos_budget_request_approval_service", None
+    )
+    if service is not None:
+        return service
+    return _approval_problem(
+        request,
+        EosBudgetRequestApprovalError(
+            "EOS_BUDGET_REQUEST_APPROVAL_UNAVAILABLE",
+            "Budget approval dependencies are not configured",
+            status_code=503,
+            retryable=True,
+        ),
+    )
+
+
 def _problem(request: Request, exc: EosBudgetRequestError):
     return problem_response(
         request,
@@ -286,6 +396,21 @@ def _problem(request: Request, exc: EosBudgetRequestError):
         detail=exc.detail,
         retryable=exc.retryable,
         type_uri="https://nex-platform.local/problems/eos-budget-request-operation-failed",
+    )
+
+
+def _approval_problem(request: Request, exc: EosBudgetRequestApprovalError):
+    return problem_response(
+        request,
+        status_code=exc.status_code,
+        error_code=exc.error_code,
+        title="EOS Budget request approval failed",
+        detail=exc.detail,
+        retryable=exc.retryable,
+        type_uri=(
+            "https://nex-platform.local/problems/"
+            "eos-budget-request-approval-failed"
+        ),
     )
 
 

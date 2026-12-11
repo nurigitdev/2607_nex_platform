@@ -495,6 +495,7 @@ def load_final_approval_context(
         session.execute(
             select(
                 proof.c.approval_proof_id,
+                proof.c.approval_instance_id,
                 proof.c.business_operation_id,
                 proof.c.approval_domain,
                 proof.c.protected_operation_ref,

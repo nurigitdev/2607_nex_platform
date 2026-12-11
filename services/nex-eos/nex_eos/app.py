@@ -61,7 +61,7 @@ from .wa_project_verification import (
 )
 
 SERVICE_SPEC = SERVICE_SPECS["nex-eos"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00s3"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00s4"
 
 
 def create_eos_app(
@@ -146,6 +146,9 @@ def create_eos_app(
     app.state.eos_budget_service = dependencies.budget_service
     app.state.eos_budget_book_service = dependencies.budget_book_service
     app.state.eos_budget_request_service = dependencies.budget_request_service
+    app.state.eos_budget_request_approval_service = (
+        dependencies.budget_request_approval_service
+    )
     app.state.eos_project_budget_binding_service = (
         dependencies.project_budget_binding_service
     )

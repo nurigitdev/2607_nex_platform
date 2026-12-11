@@ -204,6 +204,13 @@ class EosBusinessTransactionCoordinator(Protocol):
         mutation: BusinessMutation,
     ) -> EosBusinessTransactionResult: ...
 
+    def execute_in_session(
+        self,
+        session: Session,
+        request: EosBusinessOperationRequest,
+        mutation: BusinessMutation,
+    ) -> EosBusinessTransactionResult: ...
+
 
 class InMemoryEosBusinessTransactionCoordinator:
     def __init__(
@@ -272,6 +279,14 @@ class InMemoryEosBusinessTransactionCoordinator:
                 created=True,
             )
 
+    def execute_in_session(
+        self,
+        session: Session,
+        request: EosBusinessOperationRequest,
+        mutation: BusinessMutation,
+    ) -> EosBusinessTransactionResult:
+        return self.execute(request, lambda _unused: mutation(session))
+
     def record_counts(self) -> dict[str, int]:
         with self._lock:
             return {
@@ -316,6 +331,19 @@ class SqlAlchemyEosBusinessTransactionCoordinator:
             raise
         except SQLAlchemyError as exc:
             raise _persistence_error() from exc
+
+    def execute_in_session(
+        self,
+        session: Session,
+        request: EosBusinessOperationRequest,
+        mutation: BusinessMutation,
+    ) -> EosBusinessTransactionResult:
+        """Execute a replay-safe child operation inside an owning transaction."""
+        normalized = _normalize_request(request)
+        existing = _load_existing(session, normalized)
+        if existing is not None:
+            return existing
+        return self._execute_new(session, normalized, mutation)
 
     def _execute_new(
         self,

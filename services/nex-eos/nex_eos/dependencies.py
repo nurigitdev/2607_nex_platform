@@ -48,6 +48,7 @@ from .budget_books import (
     EosBudgetBookService,
     SqlAlchemyEosBudgetBookRepository,
 )
+from .budget_request_approvals import EosBudgetRequestApprovalService
 from .budget_requests import (
     EosBudgetRequestService,
     SqlAlchemyEosBudgetRequestRepository,
@@ -255,6 +256,7 @@ class EosDependencies:
     budget_service: EosBudgetService | None
     budget_book_service: EosBudgetBookService | None
     budget_request_service: EosBudgetRequestService | None
+    budget_request_approval_service: EosBudgetRequestApprovalService | None
     project_budget_binding_service: EosProjectBudgetBindingService | None
     project_pnl_repository: SqlAlchemyEosProjectPnlRepository | None
     project_pnl_projector: EosProjectPnlProjector | None
@@ -832,6 +834,21 @@ def build_eos_dependencies(
         if database_runtime is not None and authorization_source is not None
         else None
     )
+    budget_request_approval_service = (
+        EosBudgetRequestApprovalService(
+            session_factory=database_runtime.session_factory,
+            coordinator=business_transactions,
+            authorization_source=authorization_source,
+            approval_instances=approval_instances,
+            wc_adapter=business_formal_wc_adapter,
+        )
+        if database_runtime is not None
+        and business_transactions is not None
+        and authorization_source is not None
+        and approval_instances is not None
+        and business_formal_wc_adapter is not None
+        else None
+    )
     project_budget_binding_service = (
         EosProjectBudgetBindingService(
             repository=SqlAlchemyEosProjectBudgetBindingRepository(
@@ -1283,6 +1300,7 @@ def build_eos_dependencies(
         budget_service=budget_service,
         budget_book_service=budget_book_service,
         budget_request_service=budget_request_service,
+        budget_request_approval_service=budget_request_approval_service,
         project_budget_binding_service=project_budget_binding_service,
         project_pnl_repository=project_pnl_repository,
         project_pnl_projector=project_pnl_projector,

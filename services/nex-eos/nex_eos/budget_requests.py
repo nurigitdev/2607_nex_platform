@@ -445,6 +445,115 @@ class SqlAlchemyEosBudgetRequestRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def bind_approval_case(
+        self,
+        *,
+        tenant_id: str,
+        request_id: str,
+        revision_no: int,
+        approval_case_id: str,
+    ) -> dict[str, Any]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        request = _uuid("request_id", request_id)
+        revision = _positive_int("revision_no", revision_no)
+        approval_case = _uuid("approval_case_id", approval_case_id)
+        try:
+            with self._session_factory.begin() as session:
+                aggregate = self._required_aggregate(
+                    session, tenant, request, for_update=True
+                )
+                if (
+                    aggregate["state"] != "SUBMITTED"
+                    or int(aggregate["submitted_revision_no"] or 0) != revision
+                ):
+                    raise _conflict(
+                        "Approval case requires the exact submitted Budget revision"
+                    )
+                existing = aggregate["approval_case_id"]
+                if existing is not None:
+                    if str(existing) != approval_case:
+                        raise _conflict(
+                            "Budget request is already bound to another approval case"
+                        )
+                    return self._projection(session, aggregate)
+                values = {
+                    "approval_case_id": approval_case,
+                    "version": int(aggregate["version"]) + 1,
+                    "updated_at": datetime.now(UTC),
+                }
+                session.execute(
+                    update(EOS_BUDGET_REQUEST_TABLE)
+                    .where(
+                        EOS_BUDGET_REQUEST_TABLE.c.tenant_id == tenant,
+                        EOS_BUDGET_REQUEST_TABLE.c.request_id == request,
+                        EOS_BUDGET_REQUEST_TABLE.c.version == aggregate["version"],
+                    )
+                    .values(**values)
+                )
+                return self._projection(session, {**aggregate, **values})
+        except EosBudgetRequestError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    def load_for_activation_in_session(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        request_id: str,
+        revision_no: int,
+    ) -> dict[str, Any]:
+        aggregate = self._required_aggregate(
+            session, tenant_id, request_id, for_update=True
+        )
+        revision = _positive_int("revision_no", revision_no)
+        if (
+            aggregate["state"] not in {"SUBMITTED", "APPROVED"}
+            or int(aggregate["submitted_revision_no"] or 0) != revision
+            or int(aggregate["current_revision_no"]) != revision
+        ):
+            raise _conflict(
+                "Budget activation requires the exact current submitted revision"
+            )
+        return self._projection(session, aggregate)
+
+    def mark_approved_in_session(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        request_id: str,
+        approval_case_id: str,
+        decided_at: datetime,
+    ) -> dict[str, Any]:
+        aggregate = self._required_aggregate(
+            session, tenant_id, request_id, for_update=True
+        )
+        approval_case = _uuid("approval_case_id", approval_case_id)
+        if str(aggregate["approval_case_id"]) != approval_case:
+            raise _conflict("Approval proof does not belong to this Budget request")
+        if aggregate["state"] == "APPROVED":
+            return self._projection(session, aggregate)
+        if aggregate["state"] != "SUBMITTED":
+            raise _conflict("Only a SUBMITTED Budget request can be approved")
+        values = {
+            "state": "APPROVED",
+            "version": int(aggregate["version"]) + 1,
+            "updated_at": decided_at,
+            "decided_at": decided_at,
+        }
+        session.execute(
+            update(EOS_BUDGET_REQUEST_TABLE)
+            .where(
+                EOS_BUDGET_REQUEST_TABLE.c.tenant_id == aggregate["tenant_id"],
+                EOS_BUDGET_REQUEST_TABLE.c.request_id == aggregate["request_id"],
+                EOS_BUDGET_REQUEST_TABLE.c.version == aggregate["version"],
+            )
+            .values(**values)
+        )
+        return self._projection(session, {**aggregate, **values})
+
     @staticmethod
     def _get_aggregate(
         session: Session, tenant_id: str, request_id: str, *, for_update=False
