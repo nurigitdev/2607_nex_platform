@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX Enterprise Operations System API
-  version: 2.1.0-p8-s105-mybee-w60-s7-03
+  version: 2.1.0-p8-s105-mybee-w80-ca00s2
   description: >-
     NeX-EOS service shell and canonical Voucher Draft command contract. The
     P8-S18 path is contract-first and becomes executable in P8-S19.
@@ -1933,6 +1933,106 @@ paths:
         "404": {description: Allocation plan revision was not found.}
         "422": {description: Query identity is malformed.}
         "503": {description: Allocation plan persistence is unavailable.}
+  /internal/v2/finance/budget-books:
+    post:
+      operationId: FINANCE.BUDGET_BOOK.CREATE
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:approve
+      x-nex-side-effect-free: false
+      parameters:
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: Annual Budget Book version 1 committed.}
+        "200": {description: Exact idempotent replay.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh Budget approval authority is denied.}
+        "404": {description: "Approval, LegalEntity, or Mother Project was not found."}
+        "409": {description: "Annual identity, lifecycle, or immutable semantics conflict."}
+        "422": {description: Canonical Budget Book command is malformed.}
+        "503": {description: OA authorization or EOS persistence is unavailable.}
+  /internal/v2/finance/budget-books/{budget_book_id}/revisions:
+    post:
+      operationId: FINANCE.BUDGET_BOOK.REVISE
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:approve
+      x-nex-side-effect-free: false
+      parameters:
+        - name: budget_book_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: Effective-dated Budget Book revision committed.}
+        "200": {description: Exact idempotent replay.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Fresh Budget approval authority is denied.}
+        "404": {description: Approval or annual Budget Book was not found.}
+        "409": {description: "Revision, lifecycle, Mother, or semantics conflict."}
+        "422": {description: Canonical Budget Book revision is malformed.}
+        "503": {description: OA authorization or EOS persistence is unavailable.}
+  /internal/v2/finance/budget-books/current:
+    get:
+      operationId: FINANCE.BUDGET_BOOK.GET
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:budget:read
+      x-nex-side-effect-free: true
+      parameters:
+        - name: fiscal_year
+          in: query
+          required: true
+          schema: {type: integer, minimum: 2000, maximum: 9999}
+        - name: as_of
+          in: query
+          required: false
+          schema: {type: string, format: date}
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200": {description: Current effective annual Budget Book revision.}
+        "401": {description: Service claim is missing or invalid.}
+        "404": {description: Current Budget Book was not found.}
+        "422": {description: Query identity or date is malformed.}
+        "503": {description: Budget Book persistence is unavailable.}
   /internal/v2/finance/budgets:
     post:
       operationId: FINANCE.BUDGET.COMMIT

@@ -439,6 +439,17 @@ committee path for the Mother Project, authority-derived lookup, non-postable
 default, approved `CHILD_ONLY`/`MOTHER_AND_CHILD` policy, delegated child
 `BUSINESS_FORMAL` activation, effective-date changes, replay, and restart.
 
+**As-Built:** CLOSED on 2026-12-11. Migration
+`2567_eos_annual_budget_book` adds one immutable, effective-dated annual Budget
+Book per Company/Fiscal-Year and references only an active committee-approved
+root Mother Project with an effective Company binding. The existing Project,
+BUSINESS_FORMAL proof, OA authorization, EOS business transaction, and outbox
+SoRs are reused. `CHILD_ONLY` and approved `MOTHER_AND_CHILD` revisions,
+terminal close, exact replay, restart reconstruction, fail-closed API paths,
+and OpenAPI composition are covered. Delegated-child approval and atomic Budget
+binding remain owned by `.4`; no child fan-out or spending authority was added.
+EOS Slice Gate passed with statement `96.70%` and branch `94.64%`.
+
 ### W80-CA00S.3: Budget Request, Immutable Revision, and Account Lines
 
 Implement draft/review/revision persistence for `INITIAL`, `INCREASE`,
