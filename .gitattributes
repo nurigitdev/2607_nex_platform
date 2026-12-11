@@ -93,3 +93,7 @@ tests/r15_primary*.py text eol=lf
 tests/data/r15-s01-primary/** text eol=lf
 .github/workflows/nsl-native-primary*.yml text eol=lf
 docs/slices/r15_s01*.md text eol=lf
+
+# R15-S01 externally pinned admission bytes on both checkout platforms.
+deployment/locks/nsl-rust-native-primary-*.json text eol=lf
+deployment/locks/rust-native-primary/** text eol=lf

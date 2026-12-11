@@ -1,0 +1,109 @@
+name: NSL Native Primary Dev Test Admission
+on:
+  push:
+    branches: [codex/r15-s01-dev-test-primary]
+    paths:
+      - 'deployment/locks/nsl-rust-native-primary-*.json'
+      - 'deployment/locks/rust-native-primary/**'
+      - '.github/workflows/nsl-native-primary-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  PRIMARY_ENTRY: deployment/locks/nsl-rust-native-primary-v1-8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab.json
+  PRIMARY_ENTRY_SHA256: 7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896
+  PRODUCER_RUN_ID: '48710315238'
+  PYTHONUTF8: '1'
+jobs:
+  admission:
+    name: Admitted development/test Primary (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12.16'
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            python: '3.12.10'
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify externally pinned record and original producer identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B scripts/deployment/admit_native_primary.py --entry "$PRIMARY_ENTRY" --expected-sha256 "$PRIMARY_ENTRY_SHA256" --verify-producer
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: native-primary-host-x86_64-unknown-linux-gnu
+          path: reports/admitted-native-primary/x86_64-unknown-linux-gnu
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: native-primary-host-x86_64-pc-windows-msvc
+          path: reports/admitted-native-primary/x86_64-pc-windows-msvc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRODUCER_RUN_ID }}
+          name: historical-python-wheel
+          path: historical-wheel
+      - name: Verify both original bundles and install exact admitted Primary
+        run: |
+          python -I -B scripts/deployment/admit_native_primary.py --entry "$PRIMARY_ENTRY" --expected-sha256 "$PRIMARY_ENTRY_SHA256" --bundles-root reports/admitted-native-primary > reports/native-primary-admission.json
+          python - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          files=list(Path('historical-wheel').glob('*.whl'));assert len(files)==1
+          assert files[0].stat().st_size==194319
+          assert hashlib.sha256(files[0].read_bytes()).hexdigest()=='a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb'
+          report=json.loads(Path('reports/native-primary-admission.json').read_bytes())
+          pin=report['executables']['${{ matrix.target }}'];binary=Path(pin['executable']).resolve()
+          if os.name!='nt':binary.chmod(0o755)
+          config=dict(entry=os.environ['PRIMARY_ENTRY'],expected_sha256=os.environ['PRIMARY_ENTRY_SHA256'],bundles={t:str(Path('reports/admitted-native-primary')/t/'bundle')for t in report['executables']})
+          Path('reports/native-primary-startup.json').write_text(json.dumps(config)+'\n')
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf-8')as stream:
+              stream.write('NEX_R15_PRIMARY_ADMISSION_CONFIG='+str(Path('reports/native-primary-startup.json').resolve())+'\n')
+              stream.write('NEX_R15_PRIMARY_HOST='+str(binary)+'\nNEX_R15_PRIMARY_HOST_SHA256='+pin['expected_binary_sha256']+'\n')
+          PY
+          python -m pip install -r native/nsl-dev-test-primary-host/ci-requirements.txt
+          python -m pip install --no-deps historical-wheel/*.whl
+          python -I -B scripts/deployment/admit_nsl_rust_bundle.py
+      - name: Provision explicitly owned PostgreSQL test databases
+        if: runner.os == 'Linux'
+        run: |
+          python scripts/dev/provision_native_primary_postgres.py start --output reports/r15-s01-admission-postgres
+          echo "NEX_R15_S01_DATABASE_CONFIG=$GITHUB_WORKSPACE/reports/r15-s01-admission-postgres/private/environment.json" >> "$GITHUB_ENV"
+          echo 'NEX_R15_S01_PROTECTED=1' >> "$GITHUB_ENV"
+      - name: Verify actual admitted release binary and protected test-only ports
+        run: |
+          mkdir -p reports/r15-s01
+          python -m pytest -q tests/test_ae_r15_s01_*.py tests/test_r15_s01_*.py --cov=services/_shared --cov=services/nex-ae-api/nex_ae_api --cov-branch --cov-report=json:reports/native-primary-admitted-coverage.json --tb=short
+          python -I -B scripts/deployment/check_native_primary_coverage.py reports/native-primary-admitted-coverage.json
+      - name: Remove only owned protected PostgreSQL resources
+        if: always() && runner.os == 'Linux'
+        run: python scripts/dev/provision_native_primary_postgres.py stop --output reports/r15-s01-admission-postgres
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: admitted-native-primary-evidence-${{ matrix.target }}
+          path: |
+            reports/native-primary-admission.json
+            reports/native-primary-admitted-coverage.json
+            reports/r15-s01/cleanup-*.json
+            reports/r15-s01-admission-postgres/environment-proof.json
+            reports/r15-s01-admission-postgres/resource-cleanup.json
+          if-no-files-found: error
