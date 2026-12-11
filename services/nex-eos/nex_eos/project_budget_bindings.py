@@ -50,6 +50,9 @@ PROJECT_BUDGET_BIND_SCOPE = "finance:budget:bind"
 PROJECT_BUDGET_BINDING_SCHEMA = "eos_project_budget_binding_commit.v1"
 PROJECT_BUDGET_BINDING_RESULT_SCHEMA = "eos_project_budget_binding_result.v1"
 PROJECT_BUDGET_ALLOCATION_MODES = frozenset({"LIMIT_AMOUNT", "PERCENTAGE"})
+PROJECT_BUDGET_AUTHORITY_BASIS_KINDS = frozenset(
+    {"D12_WORK_SET", "PROJECT_COMMITTEE_INITIAL"}
+)
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
@@ -72,7 +75,10 @@ EOS_PROJECT_BUDGET_BINDING_TABLE = Table(
     Column("allocation_mode", String(24), nullable=False),
     Column("allocation_limit_amount", Numeric(20, 4), nullable=True),
     Column("allocation_percent", Numeric(18, 12), nullable=True),
-    Column("approved_work_set_revision", Integer, nullable=False),
+    Column("approved_work_set_revision", Integer, nullable=True),
+    Column("authority_basis_kind", String(32), nullable=False),
+    Column("authority_basis_ref", String(256), nullable=False),
+    Column("authority_basis_hash", String(71), nullable=False),
     Column("approved_by", String(128), nullable=False),
     Column("approved_proof", String(256), nullable=False),
     Column("valid_from", Date, nullable=False),
@@ -136,6 +142,13 @@ EOS_PROJECT_BUDGET_BINDING_TABLE = Table(
         "valid_until IS NULL OR valid_until >= valid_from",
         name="ck_eos_project_budget_period",
     ),
+    CheckConstraint(
+        "(authority_basis_kind = 'D12_WORK_SET' "
+        "AND approved_work_set_revision IS NOT NULL) OR "
+        "(authority_basis_kind = 'PROJECT_COMMITTEE_INITIAL' "
+        "AND approved_work_set_revision IS NULL)",
+        name="ck_eos_project_budget_authority_basis",
+    ),
     CheckConstraint("state = 'APPROVED'", name="ck_eos_project_budget_state"),
 )
 
@@ -173,12 +186,15 @@ class ProjectBudgetBindingCommand:
     allocation_mode: str
     allocation_limit_amount: Decimal | None
     allocation_percent: Decimal | None
-    approved_work_set_revision: int
+    approved_work_set_revision: int | None
     valid_from: date
     valid_until: date | None
+    authority_basis_kind: str = "D12_WORK_SET"
+    authority_basis_ref: str | None = None
+    authority_basis_hash: str | None = None
 
     def business_payload(self) -> dict[str, Any]:
-        return {
+        payload = {
             "schema_version": PROJECT_BUDGET_BINDING_SCHEMA,
             "tenant_id": self.tenant_id,
             "company_id": self.company_id,
@@ -207,6 +223,13 @@ class ProjectBudgetBindingCommand:
                 ),
             },
         }
+        if self.authority_basis_kind != "D12_WORK_SET":
+            payload["binding"]["authority_basis"] = {
+                "kind": self.authority_basis_kind,
+                "ref": self.authority_basis_ref,
+                "hash": self.authority_basis_hash,
+            }
+        return payload
 
 
 class SqlAlchemyEosProjectBudgetBindingRepository:
@@ -285,17 +308,7 @@ class SqlAlchemyEosProjectBudgetBindingRepository:
         )
         if budget is None:
             raise _not_found("Approved Budget revision was not found")
-        work_set = session.scalar(
-            select(EOS_PROJECT_WORK_CODE_SET_TABLE.c.work_set_id).where(
-                EOS_PROJECT_WORK_CODE_SET_TABLE.c.tenant_id == command.tenant_id,
-                EOS_PROJECT_WORK_CODE_SET_TABLE.c.project_id == command.project_id,
-                EOS_PROJECT_WORK_CODE_SET_TABLE.c.revision
-                == command.approved_work_set_revision,
-                EOS_PROJECT_WORK_CODE_SET_TABLE.c.state == "APPROVED",
-            )
-        )
-        if work_set is None:
-            raise _conflict("Approved D12 WorkCodeSet revision was not found")
+        authority = _resolve_authority_basis(session, command, approval)
         existing = self.get_in_session(session, command)
         binding_hash = project_budget_binding_payload_hash(command)
         if existing is not None:
@@ -342,6 +355,7 @@ class SqlAlchemyEosProjectBudgetBindingRepository:
                     "business_operation_id",
                 )
             },
+            **authority,
             "approved_by": approval["decided_by_id"],
             "approved_proof": approval["approval_proof_ref"],
             "binding_hash": binding_hash,
@@ -662,6 +676,74 @@ def project_budget_binding_payload_hash(command: ProjectBudgetBindingCommand) ->
     )
 
 
+def _resolve_authority_basis(
+    session: Session,
+    command: ProjectBudgetBindingCommand,
+    approval: Mapping[str, Any],
+) -> dict[str, str]:
+    kind = command.authority_basis_kind
+    if kind not in PROJECT_BUDGET_AUTHORITY_BASIS_KINDS:
+        raise _conflict("Project Budget authority basis kind is unsupported")
+    if kind == "D12_WORK_SET":
+        if command.approved_work_set_revision is None:
+            raise _conflict("D12 authority requires an approved WorkCodeSet revision")
+        work_set = (
+            session.execute(
+                select(
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.work_set_id,
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.work_set_hash,
+                ).where(
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.tenant_id == command.tenant_id,
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.project_id == command.project_id,
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.revision
+                    == command.approved_work_set_revision,
+                    EOS_PROJECT_WORK_CODE_SET_TABLE.c.state == "APPROVED",
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if work_set is None:
+            raise _conflict("Approved D12 WorkCodeSet revision was not found")
+        authority_ref = (
+            f"eos.project-work-code-set:{work_set['work_set_id']}:"
+            f"revision:{command.approved_work_set_revision}"
+        )
+        authority_hash = str(work_set["work_set_hash"])
+        if command.authority_basis_ref not in {None, authority_ref} or (
+            command.authority_basis_hash not in {None, authority_hash}
+        ):
+            raise _conflict("D12 authority basis differs from the approved WorkCodeSet")
+        return {
+            "authority_basis_kind": kind,
+            "authority_basis_ref": authority_ref,
+            "authority_basis_hash": authority_hash,
+        }
+
+    if command.approved_work_set_revision is not None:
+        raise _conflict("Initial committee authority cannot cite a WorkCodeSet")
+    authority_ref = command.authority_basis_ref
+    authority_hash = command.authority_basis_hash
+    if (
+        not isinstance(authority_ref, str)
+        or not authority_ref.startswith("eos.project-application-approval:")
+        or not isinstance(authority_hash, str)
+        or _HASH_REF.fullmatch(authority_hash) is None
+    ):
+        raise _conflict("Initial committee authority basis is malformed")
+    if (
+        approval.get("authority_kind") != "PROJECT_COMMITTEE_INITIAL"
+        or approval.get("authority_basis_ref") != authority_ref
+        or approval.get("authority_basis_hash") != authority_hash
+    ):
+        raise _conflict("Initial committee approval evidence differs")
+    return {
+        "authority_basis_kind": kind,
+        "authority_basis_ref": authority_ref,
+        "authority_basis_hash": authority_hash,
+    }
+
+
 def _projection(record: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "binding_id": str(record["binding_id"]),
@@ -680,11 +762,18 @@ def _projection(record: Mapping[str, Any]) -> dict[str, Any]:
             if record["allocation_percent"] is None
             else format(Decimal(record["allocation_percent"]), ".12f")
         ),
-        "approved_work_set_revision": int(record["approved_work_set_revision"]),
+        "approved_work_set_revision": (
+            None
+            if record["approved_work_set_revision"] is None
+            else int(record["approved_work_set_revision"])
+        ),
+        "authority_basis_kind": str(record["authority_basis_kind"]),
+        "authority_basis_ref": str(record["authority_basis_ref"]),
+        "authority_basis_hash": str(record["authority_basis_hash"]),
         "valid_from": record["valid_from"].isoformat(),
-        "valid_until": None
-        if record["valid_until"] is None
-        else record["valid_until"].isoformat(),
+        "valid_until": (
+            None if record["valid_until"] is None else record["valid_until"].isoformat()
+        ),
         "binding_hash": str(record["binding_hash"]),
         "state": str(record["state"]),
     }

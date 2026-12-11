@@ -1,15 +1,25 @@
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import psycopg
 import pytest
 from nex_eos import (
+    EOS_ACCOUNT_CATALOG_RELEASE_TABLE,
+    EOS_ACCOUNT_TABLE,
+    EOS_BUDGET_BOOK_TABLE,
+    EOS_BUDGET_REQUEST_TABLE,
+    EOS_BUDGET_TABLE,
+    EOS_COMPANY_ACCOUNT_POLICY_TABLE,
     EOS_LEGAL_ENTITY_TABLE,
     EOS_METADATA,
     EOS_NVT_PROJECT_TABLE,
+    EOS_POSTING_RULE_RELEASE_TABLE,
+    EOS_PROJECT_BUDGET_BINDING_TABLE,
     EOS_PROJECT_TABLE,
     ApprovalPolicyInput,
     ApprovalPolicySelection,
@@ -19,20 +29,32 @@ from nex_eos import (
     EosProjectApplicationApprovalService,
     ProjectApplicationDraft,
     SqlAlchemyEosApprovalPolicyRepository,
+    SqlAlchemyEosBudgetRequestRepository,
     SqlAlchemyEosProjectApplicationRepository,
 )
 from nex_eos import approval_policies as approval_policy_module
 from nex_eos import project_application_approvals as approval_module
+from nex_eos.budget_books import BudgetBookCommitCommand
+from nex_eos.budget_requests import EosBudgetRequestError, _source_lineage
 from nex_eos.project_budget_intents import (
+    PROJECT_INITIAL_BUDGET_FINANCE_SCOPE,
     EosProjectBudgetIntentError,
     authority_bind_project_budget_intent,
     normalize_project_budget_expert_advisory,
     normalize_project_budget_intent,
     project_budget_expert_advisory_hash,
 )
+from nex_eos.project_initial_budget_finalizer import (
+    EosProjectInitialBudgetFinalizer,
+    EosProjectInitialBudgetFinalizerError,
+    _budget_attachments,
+)
+from nex_runtime import psycopg_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
-from run_migrations import load_migrations
-from sqlalchemy import create_engine, func, select
+from psycopg import sql
+from run_migrations import load_migrations, run_service_migrations
+from sqlalchemy import create_engine, func, select, update
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -40,12 +62,20 @@ TENANT = "VO00"
 COMPANY = "31000000-0000-4000-8000-000000000001"
 NVT = "31000000-0000-4000-8000-000000000002"
 APPLICATION = "31000000-0000-4000-8000-000000000003"
+CHILD_APPLICATION = "31000000-0000-4000-8000-000000000009"
 POLICY = "31000000-0000-4000-8000-000000000004"
+ACCOUNT = "31000000-0000-4000-8000-000000000005"
+ACCOUNT_POLICY = "31000000-0000-4000-8000-000000000006"
+CATALOG = "31000000-0000-4000-8000-000000000007"
+POSTING_RULE = "31000000-0000-4000-8000-000000000008"
 APPLICANT = "employee"
 MANAGER = "project-manager"
 TEAM_LEAD = "team-lead"
 FINANCE = "finance-approver-1"
 NOW = datetime(2027, 1, 2, 9, tzinfo=UTC)
+HASH = "sha256:" + "a" * 64
+DATABASE_URL = os.getenv("NEX_EOS_TEST_DATABASE_URL", "")
+POSTGRES_SMOKE = os.getenv("NEX_EOS_MYBEE_W80_CA00S8B4_POSTGRES_SMOKE") == "1"
 
 
 class AuthorizationSource:
@@ -127,8 +157,7 @@ class ApproverResolver:
             **semantic,
             "schema_version": "eos_project_committee_stage_resolution.v1",
             "resolution_ref": (
-                "eos.project-committee-resolution:"
-                + digest.removeprefix("sha256:")
+                "eos.project-committee-resolution:" + digest.removeprefix("sha256:")
             ),
             "resolution_hash": digest,
             "resolved_at": NOW.isoformat(),
@@ -136,13 +165,15 @@ class ApproverResolver:
         }
 
 
-def _budget_intent():
+def _budget_intent(*, mother_direct=False):
     return normalize_project_budget_intent(
         {
             "schema_version": "eos_project_budget_intent.v1",
             "mode": "ACCOUNT_DETAILED",
             "context_kind": "ANNUAL_MOTHER",
-            "requested_posting_policy": "CHILD_ONLY",
+            "requested_posting_policy": (
+                "MOTHER_AND_CHILD" if mother_direct else "CHILD_ONLY"
+            ),
             "fiscal_year": 2027,
             "effective_from": "2027-01-01",
             "effective_until": "2027-12-31",
@@ -154,7 +185,9 @@ def _budget_intent():
                     "account_code": "8110",
                     "currency": "KRW",
                     "amount": "1000000.0000",
-                    "partition_intent": "UNALLOCATED_POOL",
+                    "partition_intent": (
+                        "MOTHER_DIRECT" if mother_direct else "UNALLOCATED_POOL"
+                    ),
                     "effective_from": "2027-01-01",
                     "effective_until": "2027-12-31",
                     "rationale": "External labor",
@@ -164,12 +197,65 @@ def _budget_intent():
     )
 
 
-def _runtime(*, include_finance_stage=True, expert_policy="OPTIONAL"):
-    engine = create_engine(
-        "sqlite+pysqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+def _rough_budget_intent():
+    return normalize_project_budget_intent(
+        {
+            "schema_version": "eos_project_budget_intent.v1",
+            "mode": "ROUGH",
+            "context_kind": "ANNUAL_MOTHER",
+            "requested_posting_policy": "CHILD_ONLY",
+            "fiscal_year": 2027,
+            "effective_from": "2027-01-01",
+            "effective_until": "2027-12-31",
+            "rationale": "Detail requires later owner review",
+            "rough": {"currency": "KRW", "total_amount": "1000000.0000"},
+            "account_lines": [],
+        }
     )
+
+
+def _child_budget_intent():
+    return normalize_project_budget_intent(
+        {
+            "schema_version": "eos_project_budget_intent.v1",
+            "mode": "ACCOUNT_DETAILED",
+            "context_kind": "CHILD_PROJECT",
+            "requested_posting_policy": None,
+            "fiscal_year": 2027,
+            "effective_from": "2027-01-01",
+            "effective_until": "2027-12-31",
+            "rationale": "Child allocation",
+            "rough": None,
+            "account_lines": [
+                {
+                    "line_no": 1,
+                    "account_code": "8110",
+                    "currency": "KRW",
+                    "amount": "600000.0000",
+                    "partition_intent": None,
+                    "effective_from": "2027-01-01",
+                    "effective_until": "2027-12-31",
+                    "rationale": "Child external labor",
+                }
+            ],
+        }
+    )
+
+
+def _runtime(
+    *,
+    include_finance_stage=True,
+    expert_policy="OPTIONAL",
+    mother_direct=False,
+    budget_mode="ACCOUNT_DETAILED",
+    engine=None,
+):
+    if engine is None:
+        engine = create_engine(
+            "sqlite+pysqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
     EOS_METADATA.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as session:
@@ -201,6 +287,73 @@ def _runtime(*, include_finance_stage=True, expert_policy="OPTIONAL"):
                 updated_at=NOW,
             )
         )
+        session.execute(
+            EOS_ACCOUNT_CATALOG_RELEASE_TABLE.insert().values(
+                tenant_id=TENANT,
+                release_id=CATALOG,
+                source_reference="test://mybee/coa",
+                source_version="2027.1",
+                source_hash="sha256:" + "d" * 64,
+                effective_from=date(2027, 1, 1),
+                published_by=FINANCE,
+                approved_proof_ref="sha256:" + "e" * 64,
+                status="PUBLISHED",
+                created_at=NOW,
+            )
+        )
+        session.execute(
+            EOS_POSTING_RULE_RELEASE_TABLE.insert().values(
+                tenant_id=TENANT,
+                posting_rule_id=POSTING_RULE,
+                company_id=COMPANY,
+                catalog_release_id=CATALOG,
+                rule_code="INITIAL_BUDGET_TEST",
+                rule_version=1,
+                rule_hash="sha256:" + "f" * 64,
+                effective_date=date(2027, 1, 1),
+                account_mapping_hash="sha256:" + "1" * 64,
+                approved_proof_ref="sha256:" + "2" * 64,
+                status="PUBLISHED",
+                created_at=NOW,
+            )
+        )
+        session.execute(
+            EOS_ACCOUNT_TABLE.insert().values(
+                tenant_id=TENANT,
+                account_id=ACCOUNT,
+                account_code="8110",
+                name="External labor",
+                category="EXPENSE",
+                account_type="OPERATING_EXPENSE",
+                status="ACTIVE",
+                effective_from=date(2027, 1, 1),
+                effective_until=None,
+                version=1,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+        session.execute(
+            EOS_COMPANY_ACCOUNT_POLICY_TABLE.insert().values(
+                tenant_id=TENANT,
+                policy_id=ACCOUNT_POLICY,
+                company_id=COMPANY,
+                account_id=ACCOUNT,
+                catalog_release_id=CATALOG,
+                posting_rule_id=POSTING_RULE,
+                parent_account_id=None,
+                is_postable_leaf=True,
+                is_monetary=True,
+                statement_line_ref="OPERATING_EXPENSE",
+                allowed_currencies=["KRW"],
+                valid_from=date(2027, 1, 1),
+                valid_until=None,
+                rule_revision=1,
+                approved_proof_ref="sha256:" + "c" * 64,
+                state="APPROVED",
+                created_at=NOW,
+            )
+        )
     stages = [ApprovalPolicyStageInput("TEAM_LEAD")]
     if include_finance_stage:
         stages.append(
@@ -223,7 +376,11 @@ def _runtime(*, include_finance_stage=True, expert_policy="OPTIONAL"):
         )
     )
     applications = SqlAlchemyEosProjectApplicationRepository(sessions)
-    intent = _budget_intent()
+    intent = (
+        _rough_budget_intent()
+        if budget_mode == "ROUGH"
+        else _budget_intent(mother_direct=mother_direct)
+    )
     created = applications.create_draft(
         ProjectApplicationDraft(
             tenant_id=TENANT,
@@ -344,9 +501,7 @@ def test_composite_case_advances_from_direct_committee_to_finance_role_pool():
         assert first["target_approver_ref"] == TEAM_LEAD
         assert "routing_mode" not in first
 
-        malformed = _delivery(
-            first, principal=TEAM_LEAD, decision="APPROVE", suffix=99
-        )
+        malformed = _delivery(first, principal=TEAM_LEAD, decision="APPROVE", suffix=99)
         malformed["work_item"]["source_ref"] = "eos.project-application:tampered"
         with pytest.raises(
             EosProjectApplicationApprovalError,
@@ -368,7 +523,9 @@ def test_composite_case_advances_from_direct_committee_to_finance_role_pool():
         )
         assert rejected["approval_state"] == "REJECTED"
         with sessions() as session:
-            assert session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 0
+            assert (
+                session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 0
+            )
     finally:
         engine.dispose()
 
@@ -393,8 +550,137 @@ def test_positive_budget_fails_closed_without_finance_stage():
         engine.dispose()
 
 
-def test_positive_budget_final_approval_waits_for_atomic_budget_finalizer():
-    engine, _sessions, submitted, _auth, _wc, service, _intent = _runtime()
+def test_positive_budget_final_approval_atomically_activates_initial_authority():
+    engine, sessions, submitted, _auth, _wc, service, _intent = _runtime(
+        mother_direct=True
+    )
+    try:
+        first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        finance = service.ingest_wc_delivery(
+            _delivery(first, principal=TEAM_LEAD, decision="APPROVE", suffix=1)
+        )["wc_publication"]["work_item"]
+        delivery = _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=2)
+        finalized = service.ingest_wc_delivery(delivery)
+        replay = service.ingest_wc_delivery(delivery)
+        assert finalized["approval_state"] == "APPROVED"
+        assert finalized["application_state"] == "APPROVED"
+        assert replay["created"] is False
+        with sessions() as session:
+            for table in (
+                EOS_PROJECT_TABLE,
+                EOS_BUDGET_BOOK_TABLE,
+                EOS_BUDGET_REQUEST_TABLE,
+                EOS_BUDGET_TABLE,
+                EOS_PROJECT_BUDGET_BINDING_TABLE,
+            ):
+                assert session.scalar(select(func.count()).select_from(table)) == 1
+            binding = (
+                session.execute(select(EOS_PROJECT_BUDGET_BINDING_TABLE))
+                .mappings()
+                .one()
+            )
+            assert binding["authority_basis_kind"] == "PROJECT_COMMITTEE_INITIAL"
+            assert binding["approved_work_set_revision"] is None
+            request = session.execute(select(EOS_BUDGET_REQUEST_TABLE)).mappings().one()
+            assert str(request["approval_case_id"]) == APPLICATION
+            request_id = str(request["request_id"])
+
+        requests = SqlAlchemyEosBudgetRequestRepository(sessions)
+        with sessions.begin() as session:
+            assert (
+                requests.mark_approved_in_session(
+                    session,
+                    tenant_id=TENANT,
+                    request_id=request_id,
+                    approval_case_id=APPLICATION,
+                    decided_at=NOW,
+                )["state"]
+                == "APPROVED"
+            )
+            with pytest.raises(EosBudgetRequestError, match="does not belong"):
+                requests.mark_approved_in_session(
+                    session,
+                    tenant_id=TENANT,
+                    request_id=request_id,
+                    approval_case_id=str(uuid.uuid4()),
+                    decided_at=NOW,
+                )
+            with pytest.raises(EosBudgetRequestError, match="exact current"):
+                requests.load_for_activation_in_session(
+                    session,
+                    tenant_id=TENANT,
+                    request_id=request_id,
+                    revision_no=2,
+                )
+            session.execute(
+                update(EOS_BUDGET_REQUEST_TABLE)
+                .where(EOS_BUDGET_REQUEST_TABLE.c.request_id == request_id)
+                .values(state="REJECTED")
+            )
+            with pytest.raises(EosBudgetRequestError, match="Only a SUBMITTED"):
+                requests.mark_approved_in_session(
+                    session,
+                    tenant_id=TENANT,
+                    request_id=request_id,
+                    approval_case_id=APPLICATION,
+                    decided_at=NOW,
+                )
+    finally:
+        engine.dispose()
+
+
+def test_rough_budget_approval_activates_project_without_spend_authority():
+    engine, sessions, submitted, _auth, _wc, service, _intent = _runtime(
+        budget_mode="ROUGH"
+    )
+    try:
+        first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        finance = service.ingest_wc_delivery(
+            _delivery(first, principal=TEAM_LEAD, decision="APPROVE", suffix=1)
+        )["wc_publication"]["work_item"]
+        finalized = service.ingest_wc_delivery(
+            _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=2)
+        )
+        assert finalized["application_state"] == "APPROVED"
+        with sessions() as session:
+            assert (
+                session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 1
+            )
+            for table in (
+                EOS_BUDGET_BOOK_TABLE,
+                EOS_BUDGET_REQUEST_TABLE,
+                EOS_BUDGET_TABLE,
+                EOS_PROJECT_BUDGET_BINDING_TABLE,
+            ):
+                assert session.scalar(select(func.count()).select_from(table)) == 0
+    finally:
+        engine.dispose()
+
+
+def test_initial_budget_failure_rolls_back_final_decision_and_all_authority():
+    class FailingFinalizer:
+        def finalize_in_session(self, *_args, **_kwargs):
+            raise EosProjectInitialBudgetFinalizerError(
+                "EOS_PROJECT_INITIAL_BUDGET_INJECTED",
+                "Injected finalizer failure",
+            )
+
+    engine, sessions, submitted, _auth, _wc, service, _intent = _runtime(
+        mother_direct=True
+    )
+    service._initial_budget_finalizer = FailingFinalizer()
     try:
         first = service.request_approval(
             tenant_id=TENANT,
@@ -408,11 +694,156 @@ def test_positive_budget_final_approval_waits_for_atomic_budget_finalizer():
         )["wc_publication"]["work_item"]
         with pytest.raises(
             EosProjectApplicationApprovalError,
-            match="composite finalizer is not activated",
+            match="Injected finalizer failure",
         ):
             service.ingest_wc_delivery(
                 _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=2)
             )
+        with sessions() as session:
+            for table in (
+                EOS_PROJECT_TABLE,
+                EOS_BUDGET_BOOK_TABLE,
+                EOS_BUDGET_REQUEST_TABLE,
+                EOS_BUDGET_TABLE,
+                EOS_PROJECT_BUDGET_BINDING_TABLE,
+            ):
+                assert session.scalar(select(func.count()).select_from(table)) == 0
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(
+                        approval_module.EOS_PROJECT_APP_DECISION_TABLE
+                    )
+                )
+                == 1
+            )
+    finally:
+        engine.dispose()
+
+
+def test_child_project_reuses_exact_account_budget_and_adds_only_binding():
+    engine, sessions, submitted, _auth, _wc, service, _intent = _runtime()
+    try:
+        mother_first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        mother_finance = service.ingest_wc_delivery(
+            _delivery(
+                mother_first,
+                principal=TEAM_LEAD,
+                decision="APPROVE",
+                suffix=1,
+            )
+        )["wc_publication"]["work_item"]
+        mother = service.ingest_wc_delivery(
+            _delivery(
+                mother_finance,
+                principal=FINANCE,
+                decision="APPROVE",
+                suffix=2,
+            )
+        )
+        with sessions() as session:
+            mother_project_id = str(
+                session.scalar(
+                    select(EOS_PROJECT_TABLE.c.project_id).where(
+                        EOS_PROJECT_TABLE.c.project_code
+                        == mother["approved_project_code"]
+                    )
+                )
+            )
+        intent = _child_budget_intent()
+        applications = SqlAlchemyEosProjectApplicationRepository(sessions)
+        child = applications.create_draft(
+            ProjectApplicationDraft(
+                tenant_id=TENANT,
+                application_id=CHILD_APPLICATION,
+                purpose_type="D",
+                applicant_subject_id=APPLICANT,
+                name="Child Budget Project",
+                project_owner_subject_id=APPLICANT,
+                project_manager_subject_id=MANAGER,
+                parent_project_id=mother_project_id,
+                nvt_project_id=None,
+                company_id=COMPANY,
+                start_date=date(2027, 1, 1),
+                end_date=date(2027, 12, 31),
+                budget_intent=intent,
+                budget_authority_context={
+                    "schema_version": "eos_project_budget_authority_context.v1",
+                    "context_kind": "CHILD_PROJECT",
+                    "fiscal_year": 2027,
+                    "budget_book_status": "ACTIVE",
+                    "book_version": 1,
+                    "mother_project_code": mother["approved_project_code"],
+                    "posting_policy": "CHILD_ONLY",
+                },
+            ),
+            issued_at=NOW,
+        )
+        child_submitted = applications.submit(
+            tenant_id=TENANT,
+            project_request_code=child["project_request_code"],
+            expected_version=child["version"],
+            actor_subject_id=APPLICANT,
+        )
+        child_first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=child_submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=child_submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        child_finance = service.ingest_wc_delivery(
+            _delivery(
+                child_first,
+                principal=TEAM_LEAD,
+                decision="APPROVE",
+                suffix=11,
+            )
+        )["wc_publication"]["work_item"]
+        finalized = service.ingest_wc_delivery(
+            _delivery(
+                child_finance,
+                principal=FINANCE,
+                decision="APPROVE",
+                suffix=12,
+            )
+        )
+        assert finalized["application_state"] == "APPROVED"
+        with sessions() as session:
+            assert (
+                session.scalar(select(func.count()).select_from(EOS_BUDGET_BOOK_TABLE))
+                == 1
+            )
+            assert (
+                session.scalar(select(func.count()).select_from(EOS_BUDGET_TABLE)) == 1
+            )
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(EOS_BUDGET_REQUEST_TABLE)
+                )
+                == 2
+            )
+            binding = (
+                session.execute(select(EOS_PROJECT_BUDGET_BINDING_TABLE))
+                .mappings()
+                .one()
+            )
+            child_project_id = str(
+                session.scalar(
+                    select(EOS_PROJECT_TABLE.c.project_id).where(
+                        EOS_PROJECT_TABLE.c.project_code
+                        == finalized["approved_project_code"]
+                    )
+                )
+            )
+            assert str(binding["project_id"]) == child_project_id
+            assert Decimal(binding["allocation_limit_amount"]) == Decimal(600000)
+            assert binding["authority_basis_kind"] == "PROJECT_COMMITTEE_INITIAL"
     finally:
         engine.dispose()
 
@@ -490,6 +921,286 @@ def test_composite_approval_migration_is_additive_and_inventory_admitted():
     assert "required_authority_role_ref" in migration
     assert "CREATE TABLE" not in migration
     assert "CREATE QUEUE" not in migration
+
+
+def test_initial_budget_authority_migration_preserves_immutable_binding_guard():
+    migration = Path(
+        "database/nex-eos/migrations/2573_eos_initial_budget_authority_basis.sql"
+    ).read_text(encoding="utf-8")
+
+    assert "2573_eos_initial_budget_authority_basis" in {
+        item.version for item in load_migrations("nex-eos")
+    }
+    assert "PROJECT_COMMITTEE_INITIAL" in migration
+    assert "PROJECT_APPLICATION_BUDGET_INTENT" in migration
+    assert "DROP TRIGGER IF EXISTS trg_eos_project_budget_binding_immutable" in (
+        migration
+    )
+    assert "CREATE TRIGGER trg_eos_project_budget_binding_immutable" in migration
+    assert "CREATE TABLE" not in migration
+    assert "CREATE QUEUE" not in migration
+
+
+def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
+    approval = {
+        "application_revision": 1,
+        "budget_intent_hash": HASH,
+        "composite_approval_hash": HASH,
+        "stage_count": 2,
+    }
+    admitted = {
+        "decision": "APPROVE",
+        "stage_order": 2,
+        "decided_by": FINANCE,
+    }
+    finance_authorization = {
+        "active": True,
+        "tenant_id": TENANT,
+        "subject_id": FINANCE,
+        "scopes": [PROJECT_INITIAL_BUDGET_FINANCE_SCOPE],
+        "roles": ["finance_approver"],
+    }
+    application = {"tenant_id": TENANT, "current_revision": 1}
+    intent = {"intent_hash": HASH}
+
+    with pytest.raises(
+        EosProjectInitialBudgetFinalizerError,
+        match="composite approval lineage differs",
+    ):
+        EosProjectInitialBudgetFinalizer._require_composite_authority(
+            application=application,
+            revision={"request_hash": HASH},
+            approval={**approval, "composite_approval_hash": None},
+            admitted=admitted,
+            finance_authorization=finance_authorization,
+            decision_hashes=("sha256:" + "1" * 64, "sha256:" + "2" * 64),
+            intent=intent,
+        )
+
+    with pytest.raises(
+        EosProjectInitialBudgetFinalizerError,
+        match="Fresh finance authority",
+    ):
+        EosProjectInitialBudgetFinalizer._require_composite_authority(
+            application=application,
+            revision={"request_hash": HASH},
+            approval=approval,
+            admitted=admitted,
+            finance_authorization={**finance_authorization, "active": False},
+            decision_hashes=("sha256:" + "1" * 64, "sha256:" + "2" * 64),
+            intent=intent,
+        )
+
+    attachment = {
+        "object_ref": "s3://project-application/evidence.pdf",
+        "size_bytes": 128,
+        "media_type": "application/pdf",
+        "content_sha256": HASH,
+    }
+    assert _budget_attachments({"attachment_manifest": {"items": [attachment]}}) == (
+        {
+            "object_ref": attachment["object_ref"],
+            "size": 128,
+            "media_type": attachment["media_type"],
+            "content_hash": HASH,
+        },
+    )
+    with pytest.raises(
+        EosProjectInitialBudgetFinalizerError,
+        match="attachment manifest is malformed",
+    ):
+        _budget_attachments({"attachment_manifest": {"items": "invalid"}})
+
+    lineage = {
+        "source_kind": "PROJECT_APPLICATION_BUDGET_INTENT",
+        "source_application_id": APPLICATION,
+        "source_project_request_code": "VO00R270001",
+        "source_application_revision": 1,
+        "source_application_request_hash": HASH,
+        "source_budget_intent_hash": HASH,
+        "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+    }
+    assert _source_lineage(lineage)["source_application_id"] == APPLICATION
+    with pytest.raises(EosBudgetRequestError, match="fields are invalid"):
+        _source_lineage({**lineage, "unexpected": True})
+    with pytest.raises(EosBudgetRequestError, match="kind is unsupported"):
+        _source_lineage({**lineage, "authority_kind": "D12_WORK_SET"})
+
+
+def test_initial_budget_materializer_rejects_stale_book_and_missing_budget():
+    engine, sessions, _submitted, _auth, _wc, service, _intent = _runtime()
+    finalizer = service._initial_budget_finalizer
+    application = {"tenant_id": TENANT, "application_id": APPLICATION}
+    revision = {"payload": {"company_id": COMPANY}}
+    try:
+        with sessions.begin() as session:
+            with pytest.raises(
+                EosProjectInitialBudgetFinalizerError,
+                match="authority context changed",
+            ):
+                finalizer._resolve_or_create_book(
+                    session,
+                    application=application,
+                    revision=revision,
+                    intent=_budget_intent(),
+                    authority_context={"context_kind": "ANNUAL_MOTHER"},
+                    project_id=APPLICATION,
+                    project_code="VO00D270001",
+                    authority_ref="eos.project-application-approval:test",
+                    authority_hash=HASH,
+                    approval={},
+                    finalized_at=NOW,
+                )
+
+            with pytest.raises(
+                EosProjectInitialBudgetFinalizerError,
+                match="Exact active annual Budget Book revision is unavailable",
+            ):
+                finalizer._resolve_or_create_book(
+                    session,
+                    application=application,
+                    revision=revision,
+                    intent=_child_budget_intent(),
+                    authority_context={
+                        "context_kind": "CHILD_PROJECT",
+                        "fiscal_year": 2027,
+                        "book_version": 1,
+                        "mother_project_code": "VO00O270001",
+                        "posting_policy": "CHILD_ONLY",
+                    },
+                    project_id=CHILD_APPLICATION,
+                    project_code="VO00D270002",
+                    authority_ref="eos.project-application-approval:test",
+                    authority_hash=HASH,
+                    approval={},
+                    finalized_at=NOW,
+                )
+
+            invalid_book = BudgetBookCommitCommand(
+                tenant_id=TENANT,
+                company_id=COMPANY,
+                business_operation_id=str(uuid.uuid4()),
+                idempotency_key="invalid-initial-book",
+                payload_hash=HASH,
+                approval_proof_id=APPLICATION,
+                budget_book_id=str(uuid.uuid4()),
+                book_version=2,
+                fiscal_year=2027,
+                mother_project_id=APPLICATION,
+                mother_project_code="VO00O270001",
+                posting_policy="CHILD_ONLY",
+                effective_from=date(2027, 1, 1),
+                effective_until=date(2027, 12, 31),
+                state="ACTIVE",
+                source_ref="eos.project-application:test",
+                source_hash=HASH,
+            )
+            with pytest.raises(EosBudgetRequestError, match="revision 1"):
+                finalizer._materializer.create_initial_book(
+                    session,
+                    command=invalid_book,
+                    approval={},
+                    created_at=NOW,
+                )
+
+            with pytest.raises(EosBudgetRequestError, match="approved Account Budget"):
+                finalizer._materializer._approved_budget_reference(
+                    session,
+                    request={
+                        "tenant_id": TENANT,
+                        "company_id": COMPANY,
+                        "budget_book_id": str(uuid.uuid4()),
+                    },
+                    account_id=ACCOUNT,
+                    currency="KRW",
+                )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.skipif(
+    not DATABASE_URL or not POSTGRES_SMOKE,
+    reason="Protected W80-CA00S.8B.4 EOS PostgreSQL smoke is disabled",
+)
+def test_actual_postgres_atomic_project_and_initial_budget_finalization():
+    schema_name = f"mybee_w80ca00s8b4_{uuid.uuid4().hex}"
+    psycopg_url = psycopg_database_url(DATABASE_URL)
+    with (
+        psycopg.connect(psycopg_url, autocommit=True) as connection,
+        connection.cursor() as cursor,
+    ):
+        cursor.execute("SELECT current_database(), current_user")
+        assert cursor.fetchone() == ("nex_eos_test", "nex_eos_user")
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema_name)))
+    scoped_url = (
+        make_url(DATABASE_URL)
+        .update_query_dict({"options": f"-csearch_path={schema_name}"})
+        .render_as_string(hide_password=False)
+    )
+    engine = create_engine(scoped_url)
+    try:
+        migrated = run_service_migrations(
+            "nex-eos", database_url=scoped_url, profile="test"
+        )
+        assert "2573_eos_initial_budget_authority_basis" in migrated.applied
+        (
+            _runtime_engine,
+            sessions,
+            submitted,
+            _auth,
+            _wc,
+            service,
+            _intent,
+        ) = _runtime(mother_direct=True, engine=engine)
+        first = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        finance = service.ingest_wc_delivery(
+            _delivery(first, principal=TEAM_LEAD, decision="APPROVE", suffix=1)
+        )["wc_publication"]["work_item"]
+        delivery = _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=2)
+        receipt = service.ingest_wc_delivery(delivery)
+        replay = service.ingest_wc_delivery(delivery)
+        assert receipt["application_state"] == "APPROVED"
+        assert replay["created"] is False
+        with sessions() as session:
+            for table in (
+                EOS_PROJECT_TABLE,
+                EOS_BUDGET_BOOK_TABLE,
+                EOS_BUDGET_REQUEST_TABLE,
+                EOS_BUDGET_TABLE,
+                EOS_PROJECT_BUDGET_BINDING_TABLE,
+            ):
+                assert session.scalar(select(func.count()).select_from(table)) == 1
+            binding = (
+                session.execute(select(EOS_PROJECT_BUDGET_BINDING_TABLE))
+                .mappings()
+                .one()
+            )
+            assert binding["authority_basis_kind"] == "PROJECT_COMMITTEE_INITIAL"
+            assert binding["approved_work_set_revision"] is None
+        with engine.connect() as connection:
+            trigger = connection.exec_driver_sql(
+                "SELECT count(*) FROM pg_trigger "
+                "WHERE tgname = 'trg_eos_project_budget_binding_immutable' "
+                "AND NOT tgisinternal"
+            ).scalar_one()
+            assert trigger == 1
+    finally:
+        engine.dispose()
+        with (
+            psycopg.connect(psycopg_url, autocommit=True) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute(
+                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
+                    sql.Identifier(schema_name)
+                )
+            )
 
 
 def _advisory_value():
@@ -603,13 +1314,16 @@ def test_expert_advisory_projection_fails_closed_on_persisted_tamper(approval):
 
 def test_expert_advisory_projection_accepts_exact_persisted_lineage():
     value = _advisory_value()
-    assert approval_module._expert_advisory_projection(
-        {
-            "expert_advisory_json": approval_module.canonical_json(value),
-            "expert_advisory_ref": value["evidence_ref"],
-            "expert_advisory_hash": value["evidence_hash"],
-        }
-    ) == value
+    assert (
+        approval_module._expert_advisory_projection(
+            {
+                "expert_advisory_json": approval_module.canonical_json(value),
+                "expert_advisory_ref": value["evidence_ref"],
+                "expert_advisory_hash": value["evidence_hash"],
+            }
+        )
+        == value
+    )
 
 
 def test_legacy_disabled_invalid_and_replay_advisory_boundaries_fail_closed():
@@ -804,7 +1518,9 @@ def test_policy_and_stage_resolution_reject_missing_or_unknown_role_routes():
             NOW,
             composite_contract=None,
         )
-    with pytest.raises(EosProjectApplicationApprovalError, match="routing is unsupported"):
+    with pytest.raises(
+        EosProjectApplicationApprovalError, match="routing is unsupported"
+    ):
         approval_module._resolve_project_application_stage(
             approver_resolver=ApproverResolver(),
             application={
@@ -831,9 +1547,12 @@ def test_service_policy_and_approval_selector_configuration_fail_closed():
                 expert_advisory_policy="UNKNOWN",
                 clock=lambda: NOW,
             )
-        with sessions() as session, pytest.raises(
-            EosProjectApplicationApprovalError,
-            match="selector is incomplete",
+        with (
+            sessions() as session,
+            pytest.raises(
+                EosProjectApplicationApprovalError,
+                match="selector is incomplete",
+            ),
         ):
             approval_module._load_approval(session, tenant_id=TENANT)
     finally:
@@ -891,9 +1610,12 @@ def test_authority_lineage_and_unscoped_policy_selection_fail_closed():
                 "active_stage_order": 1,
             },
         }
-        with sessions() as session, pytest.raises(
-            EosProjectApplicationApprovalError,
-            match="approval case lineage differs",
+        with (
+            sessions() as session,
+            pytest.raises(
+                EosProjectApplicationApprovalError,
+                match="approval case lineage differs",
+            ),
         ):
             approval_module._load_state(
                 session,

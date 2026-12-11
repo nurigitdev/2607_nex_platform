@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -32,6 +33,10 @@ from nex_eos import (
     SqlAlchemyEosBudgetRequestRepository,
     SqlAlchemyEosBusinessTransactionCoordinator,
 )
+from nex_eos.budget_authority_materializer import (
+    ProjectBudgetBindingAuthority,
+    _wire_record,
+)
 from nex_eos.budget_request_api import register_budget_request_routes
 from nex_eos.budget_request_approvals import (
     BUDGET_REQUEST_APPROVAL_OPERATION,
@@ -39,9 +44,14 @@ from nex_eos.budget_request_approvals import (
     EosBudgetRequestApprovalService,
     _derived_uuid,
     _unavailable,
-    _wire_record,
 )
+from nex_eos.budget_requests import EosBudgetRequestError
 from nex_eos.business_transactions import EOS_METADATA
+from nex_eos.project_budget_bindings import (
+    EosProjectBudgetBindingError,
+    ProjectBudgetBindingCommand,
+    _resolve_authority_basis,
+)
 from sqlalchemy import create_engine, delete, func, select, update
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -112,7 +122,9 @@ def _runtime(*, engine=None):
     source = AuthorizationSource()
     coordinator = SqlAlchemyEosBusinessTransactionCoordinator(
         sessions,
-        id_factory=iter(str(uuid.UUID(int=value)) for value in range(900, 1200)).__next__,
+        id_factory=iter(
+            str(uuid.UUID(int=value)) for value in range(900, 1200)
+        ).__next__,
         clock=lambda: NOW,
     )
     requests = SqlAlchemyEosBudgetRequestRepository(sessions)
@@ -383,9 +395,7 @@ def _proof(request):
         "approval_instance_id": request["approval_case_id"],
         "business_operation_id": request["operation"]["business_operation_id"],
         "approval_domain": "BUSINESS_FORMAL",
-        "protected_operation_ref": (
-            f"eos.budget-request:{REQUEST}:revision:1"
-        ),
+        "protected_operation_ref": (f"eos.budget-request:{REQUEST}:revision:1"),
         "payload_hash": request["approval_instance"]["payload_hash"],
         "policy_hash": HASH,
         "instance_state": "APPROVED",
@@ -437,15 +447,21 @@ def test_finalizer_atomically_activates_budget_binding_and_exact_replay() -> Non
     assert result["result"]["bindings"][0]["allocation_limit_amount"] == "1000.0000"
     with runtime.sessions() as session:
         assert session.scalar(select(func.count()).select_from(EOS_BUDGET_TABLE)) == 1
-        assert session.scalar(
-            select(func.count()).select_from(EOS_PROJECT_BUDGET_BINDING_TABLE)
-        ) == 1
-        assert session.scalar(
-            select(EOS_BUDGET_REQUEST_TABLE.c.state).where(
-                EOS_BUDGET_REQUEST_TABLE.c.tenant_id == TENANT,
-                EOS_BUDGET_REQUEST_TABLE.c.request_id == REQUEST,
+        assert (
+            session.scalar(
+                select(func.count()).select_from(EOS_PROJECT_BUDGET_BINDING_TABLE)
             )
-        ) == "APPROVED"
+            == 1
+        )
+        assert (
+            session.scalar(
+                select(EOS_BUDGET_REQUEST_TABLE.c.state).where(
+                    EOS_BUDGET_REQUEST_TABLE.c.tenant_id == TENANT,
+                    EOS_BUDGET_REQUEST_TABLE.c.request_id == REQUEST,
+                )
+            )
+            == "APPROVED"
+        )
     runtime.engine.dispose()
 
 
@@ -486,9 +502,7 @@ def test_policy_change_activates_next_immutable_book_revision() -> None:
         revision_hash=created["current_revision"]["revision_hash"],
     )
     approval_request = _request_approval(runtime)
-    runtime.approval_service._load_approval = lambda *_args: _proof(
-        approval_request
-    )
+    runtime.approval_service._load_approval = lambda *_args: _proof(approval_request)
     result = runtime.approval_service.finalize(
         tenant_id=TENANT,
         request_id=REQUEST,
@@ -576,7 +590,9 @@ def test_increase_appends_budget_and_binding_revisions_without_rebinding() -> No
         approval_proof_id=PROOF,
     )
     assert increased["result"]["budgets"][0]["budget_version"] == 2
-    assert increased["result"]["budgets"][0]["approved_functional_amount"] == "1250.0000"
+    assert (
+        increased["result"]["budgets"][0]["approved_functional_amount"] == "1250.0000"
+    )
     assert increased["result"]["bindings"][0]["binding_version"] == 2
     assert increased["result"]["bindings"][0]["allocation_limit_amount"] == "1250.0000"
     runtime.engine.dispose()
@@ -680,11 +696,14 @@ def test_api_approval_and_activation_routes_and_fail_closed(monkeypatch) -> None
     assert activation.json()["kind"] == "activation"
 
     del app.state.eos_budget_request_approval_service
-    assert client.post(
-        f"/internal/v2/finance/budget-requests/{REQUEST}/activate",
-        json={"revision_no": 1, "approval_proof_id": PROOF},
-        headers=headers,
-    ).status_code == 503
+    assert (
+        client.post(
+            f"/internal/v2/finance/budget-requests/{REQUEST}/activate",
+            json={"revision_no": 1, "approval_proof_id": PROOF},
+            headers=headers,
+        ).status_code
+        == 503
+    )
 
 
 def test_api_approval_validation_and_typed_errors(monkeypatch) -> None:
@@ -743,7 +762,7 @@ def test_api_approval_validation_and_typed_errors(monkeypatch) -> None:
 
 def test_latest_binding_revision_capacity_crosses_budget_versions() -> None:
     runtime = _runtime()
-    repository = runtime.approval_service._bindings
+    repository = runtime.approval_service._materializer._bindings
     budget = {"approved_functional_amount": Decimal("1200.0000")}
     binding_a = str(uuid.uuid4())
     with runtime.sessions.begin() as session:
@@ -765,6 +784,9 @@ def test_latest_binding_revision_capacity_crosses_budget_versions() -> None:
                     allocation_limit_amount=Decimal(amount),
                     allocation_percent=None,
                     approved_work_set_revision=1,
+                    authority_basis_kind="D12_WORK_SET",
+                    authority_basis_ref=("eos.project-work-code-set:test:revision:1"),
+                    authority_basis_hash="sha256:" + "a" * 64,
                     approved_by="employee-approver",
                     approved_proof="eos.approval-proof:test",
                     valid_from=date(2026, 1, 1),
@@ -802,6 +824,9 @@ def test_latest_binding_revision_capacity_crosses_budget_versions() -> None:
                 allocation_limit_amount=None,
                 allocation_percent=Decimal("0.100000"),
                 approved_work_set_revision=1,
+                authority_basis_kind="D12_WORK_SET",
+                authority_basis_ref="eos.project-work-code-set:test:revision:1",
+                authority_basis_hash="sha256:" + "a" * 64,
                 approved_by="employee-approver",
                 approved_proof="eos.approval-proof:test",
                 valid_from=date(2026, 1, 1),
@@ -840,7 +865,7 @@ def test_helper_and_missing_authority_fail_closed_paths() -> None:
 
 def test_internal_activation_guards_reject_malformed_revision_pairs() -> None:
     runtime = _runtime()
-    service = runtime.approval_service
+    materializer = runtime.approval_service._materializer
     request = {
         "tenant_id": TENANT,
         "company_id": COMPANY,
@@ -863,8 +888,8 @@ def test_internal_activation_guards_reject_malformed_revision_pairs() -> None:
         "expected_budget_version": 1,
     }
     with runtime.sessions() as session:
-        with pytest.raises(EosBudgetRequestApprovalError, match="INITIAL"):
-            service._budget_command(
+        with pytest.raises(EosBudgetRequestError, match="INITIAL"):
+            materializer._budget_command(
                 session,
                 request=request,
                 revision=revision,
@@ -876,8 +901,8 @@ def test_internal_activation_guards_reject_malformed_revision_pairs() -> None:
         request["amendment_kind"] = "INCREASE"
         line["current_budget_id"] = None
         line["expected_budget_version"] = None
-        with pytest.raises(EosBudgetRequestApprovalError, match="exact current"):
-            service._budget_command(
+        with pytest.raises(EosBudgetRequestError, match="exact current"):
+            materializer._budget_command(
                 session,
                 request=request,
                 revision=revision,
@@ -888,8 +913,8 @@ def test_internal_activation_guards_reject_malformed_revision_pairs() -> None:
             )
         request["amendment_kind"] = "INITIAL"
         line["change_direction"] = "DECREASE"
-        with pytest.raises(EosBudgetRequestApprovalError, match="remain positive"):
-            service._budget_command(
+        with pytest.raises(EosBudgetRequestError, match="remain positive"):
+            materializer._budget_command(
                 session,
                 request=request,
                 revision=revision,
@@ -907,9 +932,9 @@ def test_binding_guards_require_complete_revision_workset_and_mother_identity() 
     request = runtime.request_service.get(tenant_id=TENANT, request_id=REQUEST)
     revision = request["current_revision"]
     line = dict(revision["lines"][0])
-    service = runtime.approval_service
+    materializer = runtime.approval_service._materializer
     with runtime.sessions.begin() as session:
-        budget = service._budget_command(
+        budget = materializer._budget_command(
             session,
             request=request,
             revision=revision,
@@ -918,9 +943,25 @@ def test_binding_guards_require_complete_revision_workset_and_mother_identity() 
             currency="KRW",
             approval_proof_id=PROOF,
         )
+        with pytest.raises(EosBudgetRequestError, match="kind is unsupported"):
+            materializer._binding_command(
+                session,
+                request=request,
+                revision=revision,
+                book={"mother_project_id": MOTHER},
+                budget=budget,
+                lines=[line],
+                project_id=CHILD,
+                approval_proof_id=PROOF,
+                binding_authority=ProjectBudgetBindingAuthority(
+                    kind="UNSUPPORTED",
+                    ref="eos.project-application-approval:test",
+                    hash=HASH,
+                ),
+            )
         line["expected_binding_version"] = 1
-        with pytest.raises(EosBudgetRequestApprovalError, match="partial prior"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="partial prior"):
+            materializer._binding_command(
                 session,
                 request=request,
                 revision=revision,
@@ -937,8 +978,8 @@ def test_binding_guards_require_complete_revision_workset_and_mother_identity() 
                 EOS_PROJECT_WORK_CODE_SET_TABLE.c.project_id == CHILD,
             )
         )
-        with pytest.raises(EosBudgetRequestApprovalError, match="WorkCodeSet"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="WorkCodeSet"):
+            materializer._binding_command(
                 session,
                 request=request,
                 revision=revision,
@@ -948,6 +989,92 @@ def test_binding_guards_require_complete_revision_workset_and_mother_identity() 
                 project_id=CHILD,
                 approval_proof_id=PROOF,
             )
+    runtime.engine.dispose()
+
+
+def test_binding_authority_basis_rejects_malformed_and_drifted_evidence() -> None:
+    runtime = _runtime()
+    command = ProjectBudgetBindingCommand(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        business_operation_id=str(uuid.uuid4()),
+        idempotency_key="authority-branch-test",
+        payload_hash=HASH,
+        approval_proof_id=PROOF,
+        binding_id=str(uuid.uuid4()),
+        binding_version=1,
+        project_id=CHILD,
+        project_code="VO00O260002",
+        budget_id=BOOK,
+        budget_version=1,
+        allocation_mode="LIMIT_AMOUNT",
+        allocation_limit_amount=Decimal("100.0000"),
+        allocation_percent=None,
+        approved_work_set_revision=1,
+        valid_from=date(2026, 1, 1),
+        valid_until=None,
+    )
+    with runtime.sessions() as session:
+        with pytest.raises(EosProjectBudgetBindingError, match="kind is unsupported"):
+            _resolve_authority_basis(
+                session,
+                replace(command, authority_basis_kind="UNSUPPORTED"),
+                {},
+            )
+        with pytest.raises(EosProjectBudgetBindingError, match="requires an approved"):
+            _resolve_authority_basis(
+                session,
+                replace(command, approved_work_set_revision=None),
+                {},
+            )
+        with pytest.raises(EosProjectBudgetBindingError, match="differs"):
+            _resolve_authority_basis(
+                session,
+                replace(command, authority_basis_ref="eos.project-work-code-set:wrong"),
+                {},
+            )
+
+        committee_ref = f"eos.project-application-approval:{REQUEST}:revision:1"
+        committee = replace(
+            command,
+            authority_basis_kind="PROJECT_COMMITTEE_INITIAL",
+            authority_basis_ref=committee_ref,
+            authority_basis_hash=HASH,
+        )
+        with pytest.raises(EosProjectBudgetBindingError, match="cannot cite"):
+            _resolve_authority_basis(session, committee, {})
+        with pytest.raises(EosProjectBudgetBindingError, match="is malformed"):
+            _resolve_authority_basis(
+                session,
+                replace(
+                    committee,
+                    approved_work_set_revision=None,
+                    authority_basis_ref="invalid",
+                ),
+                {},
+            )
+        with pytest.raises(EosProjectBudgetBindingError, match="evidence differs"):
+            _resolve_authority_basis(
+                session,
+                replace(committee, approved_work_set_revision=None),
+                {
+                    "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+                    "authority_basis_ref": committee_ref,
+                    "authority_basis_hash": "sha256:" + "b" * 64,
+                },
+            )
+        assert (
+            _resolve_authority_basis(
+                session,
+                replace(committee, approved_work_set_revision=None),
+                {
+                    "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+                    "authority_basis_ref": committee_ref,
+                    "authority_basis_hash": HASH,
+                },
+            )["authority_basis_ref"]
+            == committee_ref
+        )
     runtime.engine.dispose()
 
 
@@ -1061,7 +1188,7 @@ def test_finalize_requires_transaction_and_maps_coordinator_domain_error() -> No
 
 def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
     runtime = _runtime()
-    service = runtime.approval_service
+    materializer = runtime.approval_service._materializer
     request = {
         "tenant_id": TENANT,
         "company_id": COMPANY,
@@ -1092,28 +1219,28 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
         "expected_binding_version": 1,
     }
     with runtime.sessions.begin() as session:
-        with pytest.raises(EosBudgetRequestApprovalError, match="latest revision"):
-            service._current_budget(
+        with pytest.raises(EosBudgetRequestError, match="latest revision"):
+            materializer._current_budget(
                 session,
                 tenant_id=TENANT,
                 company_id=COMPANY,
                 budget_id=budget_id,
                 expected_version=1,
             )
-        with pytest.raises(EosBudgetRequestApprovalError, match="latest revision"):
-            service._current_binding(
+        with pytest.raises(EosBudgetRequestError, match="latest revision"):
+            materializer._current_binding(
                 session,
                 tenant_id=TENANT,
                 binding_id=binding_id,
                 expected_version=1,
             )
-        service._current_budget = lambda *_args, **_kwargs: {
+        materializer._current_budget = lambda *_args, **_kwargs: {
             "account_id": str(uuid.uuid4()),
             "approved_currency": "KRW",
             "approved_functional_amount": Decimal("1000.0000"),
         }
-        with pytest.raises(EosBudgetRequestApprovalError, match="Account or currency"):
-            service._budget_command(
+        with pytest.raises(EosBudgetRequestError, match="Account or currency"):
+            materializer._budget_command(
                 session,
                 request=request,
                 revision=revision,
@@ -1122,7 +1249,7 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
                 currency="KRW",
                 approval_proof_id=PROOF,
             )
-        service._current_binding = lambda *_args, **_kwargs: {
+        materializer._current_binding = lambda *_args, **_kwargs: {
             "project_id": MOTHER,
             "budget_id": budget_id,
             "allocation_limit_amount": Decimal("100.0000"),
@@ -1132,8 +1259,8 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
             **line,
             "current_binding_id": str(uuid.uuid4()),
         }
-        with pytest.raises(EosBudgetRequestApprovalError, match="one exact current"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="one exact current"):
+            materializer._binding_command(
                 session,
                 request=request,
                 revision=revision,
@@ -1143,8 +1270,8 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
                 project_id=CHILD,
                 approval_proof_id=PROOF,
             )
-        with pytest.raises(EosBudgetRequestApprovalError, match="Project or Budget"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="Project or Budget"):
+            materializer._binding_command(
                 session,
                 request=request,
                 revision=revision,
@@ -1157,8 +1284,8 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
         line["current_binding_id"] = None
         line["expected_binding_version"] = None
         line["change_direction"] = "DECREASE"
-        with pytest.raises(EosBudgetRequestApprovalError, match="positive limit"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="positive limit"):
+            materializer._binding_command(
                 session,
                 request={**request, "amendment_kind": "INITIAL"},
                 revision=revision,
@@ -1170,8 +1297,8 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
             )
         line["change_direction"] = "INCREASE"
         line["allocation_target"] = "MOTHER_DIRECT"
-        with pytest.raises(EosBudgetRequestApprovalError, match="annual Mother"):
-            service._binding_command(
+        with pytest.raises(EosBudgetRequestError, match="annual Mother"):
+            materializer._binding_command(
                 session,
                 request={**request, "amendment_kind": "INITIAL"},
                 revision=revision,
@@ -1181,8 +1308,8 @@ def test_stale_authority_and_identity_guards_cover_budget_and_binding() -> None:
                 project_id=CHILD,
                 approval_proof_id=PROOF,
             )
-        with pytest.raises(EosBudgetRequestApprovalError, match="ACTIVE Budget Book"):
-            service._book_in_session(
+        with pytest.raises(EosBudgetRequestError, match="ACTIVE Budget Book"):
+            materializer._book_in_session(
                 session,
                 request=request,
                 revision={**revision, "expected_book_version": 99},
@@ -1205,9 +1332,7 @@ def test_approval_persistence_success_and_unavailable_paths(monkeypatch) -> None
     def fail(*_args, **_kwargs):
         raise RuntimeError("database unavailable")
 
-    monkeypatch.setattr(
-        budget_request_approvals, "load_final_approval_context", fail
-    )
+    monkeypatch.setattr(budget_request_approvals, "load_final_approval_context", fail)
     with pytest.raises(EosBudgetRequestApprovalError) as unavailable:
         runtime.approval_service._load_approval(TENANT, PROOF)
     assert unavailable.value.status_code == 503
@@ -1229,22 +1354,31 @@ def test_api_approval_admission_and_missing_service_paths(monkeypatch) -> None:
             status_code=401, content={"detail": "denied"}
         ),
     )
-    assert client.post(
-        f"/internal/v2/finance/budget-requests/{REQUEST}/approval",
-        json={},
-        headers=headers,
-    ).status_code == 401
-    assert client.post(
-        f"/internal/v2/finance/budget-requests/{REQUEST}/activate",
-        json={},
-        headers=headers,
-    ).status_code == 401
+    assert (
+        client.post(
+            f"/internal/v2/finance/budget-requests/{REQUEST}/approval",
+            json={},
+            headers=headers,
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            f"/internal/v2/finance/budget-requests/{REQUEST}/activate",
+            json={},
+            headers=headers,
+        ).status_code
+        == 401
+    )
     monkeypatch.setattr(budget_request_api, "_admit", lambda *_args, **_kwargs: None)
-    assert client.post(
-        f"/internal/v2/finance/budget-requests/{REQUEST}/approval",
-        json={},
-        headers=headers,
-    ).status_code == 503
+    assert (
+        client.post(
+            f"/internal/v2/finance/budget-requests/{REQUEST}/approval",
+            json={},
+            headers=headers,
+        ).status_code
+        == 503
+    )
 
 
 def test_project_budget_binding_scalar_guards_fail_closed() -> None:

@@ -60,6 +60,7 @@ BUDGET_SUBMIT_SCOPE = "finance:budget:submit"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
+_PROJECT_REQUEST_CODE = re.compile(r"^[A-Z0-9]{4}R[0-9]{6}$")
 _ACCOUNT_CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _MONEY_QUANTUM = Decimal("0.0001")
@@ -110,6 +111,13 @@ EOS_BUDGET_REQUEST_REVISION_TABLE = Table(
     Column("attachment_manifest_hash", String(71), nullable=False),
     Column("revision_hash", String(71), nullable=False),
     Column("created_by_subject_id", String(128), nullable=False),
+    Column("source_kind", String(64), nullable=True),
+    Column("source_application_id", Uuid(as_uuid=False), nullable=True),
+    Column("source_project_request_code", String(11), nullable=True),
+    Column("source_application_revision", Integer, nullable=True),
+    Column("source_application_request_hash", String(71), nullable=True),
+    Column("source_budget_intent_hash", String(71), nullable=True),
+    Column("authority_kind", String(32), nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
     UniqueConstraint(
         "tenant_id", "revision_id", name="ux_eos_budget_request_revision_id"
@@ -124,6 +132,21 @@ EOS_BUDGET_REQUEST_REVISION_TABLE = Table(
         ("tenant_id", "request_id"),
         ("eos_budget_request.tenant_id", "eos_budget_request.request_id"),
         name="fk_eos_budget_request_revision",
+    ),
+    CheckConstraint(
+        "(source_kind IS NULL AND source_application_id IS NULL "
+        "AND source_project_request_code IS NULL "
+        "AND source_application_revision IS NULL "
+        "AND source_application_request_hash IS NULL "
+        "AND source_budget_intent_hash IS NULL AND authority_kind IS NULL) OR "
+        "(source_kind = 'PROJECT_APPLICATION_BUDGET_INTENT' "
+        "AND source_application_id IS NOT NULL "
+        "AND source_project_request_code IS NOT NULL "
+        "AND source_application_revision > 0 "
+        "AND source_application_request_hash IS NOT NULL "
+        "AND source_budget_intent_hash IS NOT NULL "
+        "AND authority_kind = 'PROJECT_COMMITTEE_INITIAL')",
+        name="ck_eos_budget_request_source_lineage",
     ),
 )
 
@@ -211,6 +234,7 @@ class BudgetRequestRevisionInput:
     lines: Sequence[BudgetRequestLineInput]
     attachment_manifest: Sequence[Mapping[str, Any]] = ()
     requested_posting_policy: str | None = None
+    source_lineage: Mapping[str, Any] | None = None
 
 
 class SqlAlchemyEosBudgetRequestRepository:
@@ -272,6 +296,58 @@ class SqlAlchemyEosBudgetRequestRepository:
             raise _conflict("Budget request identity or revision conflicts") from exc
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
+
+    def create_initial_approved_in_session(
+        self,
+        session: Session,
+        value: BudgetRequestRevisionInput,
+        *,
+        approval_case_id: str,
+        created_at: datetime,
+    ) -> dict[str, Any]:
+        payload = _resolved_revision(session, value)
+        if payload["source_kind"] != "PROJECT_APPLICATION_BUDGET_INTENT":
+            raise _invalid("Initial approved Budget request requires Project lineage")
+        existing = self._get_aggregate(
+            session, payload["tenant_id"], payload["request_id"], for_update=True
+        )
+        if existing is not None:
+            projection = self._projection(session, existing)
+            if (
+                projection["state"] == "APPROVED"
+                and projection["approval_case_id"] == approval_case_id
+                and projection["current_revision"]["revision_hash"]
+                == payload["revision_hash"]
+            ):
+                return projection
+            raise _conflict("Initial Budget request identity has other semantics")
+        now = _instant(created_at)
+        aggregate = {
+            "tenant_id": payload["tenant_id"],
+            "request_id": payload["request_id"],
+            "company_id": payload["company_id"],
+            "budget_book_id": payload["budget_book_id"],
+            "amendment_kind": "INITIAL",
+            "requester_subject_id": payload["requester_subject_id"],
+            "state": "APPROVED",
+            "current_revision_no": 1,
+            "submitted_revision_no": 1,
+            "version": 1,
+            "approval_case_id": _uuid("approval_case_id", approval_case_id),
+            "created_at": now,
+            "updated_at": now,
+            "submitted_at": now,
+            "decided_at": now,
+        }
+        session.execute(EOS_BUDGET_REQUEST_TABLE.insert().values(**aggregate))
+        self._insert_revision(
+            session,
+            payload,
+            revision_no=1,
+            predecessor_revision_no=None,
+            created_at=now,
+        )
+        return self._projection(session, aggregate)
 
     def revise_draft(
         self,
@@ -604,6 +680,15 @@ class SqlAlchemyEosBudgetRequestRepository:
                 attachment_manifest_hash=payload["attachment_manifest_hash"],
                 revision_hash=payload["revision_hash"],
                 created_by_subject_id=payload["requester_subject_id"],
+                source_kind=payload["source_kind"],
+                source_application_id=payload["source_application_id"],
+                source_project_request_code=payload["source_project_request_code"],
+                source_application_revision=payload["source_application_revision"],
+                source_application_request_hash=payload[
+                    "source_application_request_hash"
+                ],
+                source_budget_intent_hash=payload["source_budget_intent_hash"],
+                authority_kind=payload["authority_kind"],
                 created_at=created_at,
             )
         )
@@ -784,6 +869,7 @@ def _resolved_revision(
     ]
     _require_amendment_semantics(amendment, lines)
     attachments = _attachments(value.attachment_manifest)
+    source_lineage = _source_lineage(value.source_lineage)
     attachment_hash = semantic_sha256_hash_ref(attachments)
     revision_payload = {
         "schema_version": "eos_budget_request_revision.v1",
@@ -801,6 +887,7 @@ def _resolved_revision(
         "attachment_manifest": attachments,
         "attachment_manifest_hash": attachment_hash,
         "lines": lines,
+        **source_lineage,
     }
     semantic_payload = {
         **revision_payload,
@@ -983,6 +1070,50 @@ def _attachments(values: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
+def _source_lineage(value: Mapping[str, Any] | None) -> dict[str, Any]:
+    fields = {
+        "source_kind",
+        "source_application_id",
+        "source_project_request_code",
+        "source_application_revision",
+        "source_application_request_hash",
+        "source_budget_intent_hash",
+        "authority_kind",
+    }
+    if value is None:
+        return {field: None for field in fields}
+    if not isinstance(value, Mapping) or set(value) != fields:
+        raise _invalid("Budget request source lineage fields are invalid")
+    if (
+        value.get("source_kind") != "PROJECT_APPLICATION_BUDGET_INTENT"
+        or value.get("authority_kind") != "PROJECT_COMMITTEE_INITIAL"
+    ):
+        raise _invalid("Budget request source lineage kind is unsupported")
+    return {
+        "source_kind": "PROJECT_APPLICATION_BUDGET_INTENT",
+        "source_application_id": _uuid(
+            "source_application_id", value.get("source_application_id")
+        ),
+        "source_project_request_code": _pattern(
+            "source_project_request_code",
+            value.get("source_project_request_code"),
+            _PROJECT_REQUEST_CODE,
+        ),
+        "source_application_revision": _positive_int(
+            "source_application_revision",
+            value.get("source_application_revision"),
+        ),
+        "source_application_request_hash": _hash_ref(
+            "source_application_request_hash",
+            value.get("source_application_request_hash"),
+        ),
+        "source_budget_intent_hash": _hash_ref(
+            "source_budget_intent_hash", value.get("source_budget_intent_hash")
+        ),
+        "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+    }
+
+
 def _projection(
     aggregate: Mapping[str, Any],
     revision: Mapping[str, Any],
@@ -1015,14 +1146,29 @@ def _projection(
             "attachment_manifest": list(revision["attachment_manifest"]),
             "attachment_manifest_hash": str(revision["attachment_manifest_hash"]),
             "revision_hash": str(revision["revision_hash"]),
+            "source_kind": revision["source_kind"],
+            "source_application_id": (
+                None
+                if revision["source_application_id"] is None
+                else str(revision["source_application_id"])
+            ),
+            "source_project_request_code": revision["source_project_request_code"],
+            "source_application_revision": revision["source_application_revision"],
+            "source_application_request_hash": revision[
+                "source_application_request_hash"
+            ],
+            "source_budget_intent_hash": revision["source_budget_intent_hash"],
+            "authority_kind": revision["authority_kind"],
             "lines": [
                 {
                     key: (
                         None
                         if value is None
-                        else str(value)
-                        if key.endswith("_id") or isinstance(value, Decimal)
-                        else value
+                        else (
+                            str(value)
+                            if key.endswith("_id") or isinstance(value, Decimal)
+                            else value
+                        )
                     )
                     for key, value in dict(line).items()
                     if key not in {"tenant_id", "request_id", "revision_no"}

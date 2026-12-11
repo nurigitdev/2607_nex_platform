@@ -116,9 +116,7 @@ def _seed_budget_authority(sessions) -> str:
                     "ordinal": ordinal,
                     "mandatory": True,
                 }
-                for ordinal, code_id in enumerate(
-                    MANDATORY_D12_WORK_CODE_IDS, start=1
-                )
+                for ordinal, code_id in enumerate(MANDATORY_D12_WORK_CODE_IDS, start=1)
             ],
         )
         session.execute(
@@ -187,6 +185,11 @@ def _seed_budget_authority(sessions) -> str:
                 allocation_limit_amount=Decimal("20000.0000"),
                 allocation_percent=None,
                 approved_work_set_revision=1,
+                authority_basis_kind="D12_WORK_SET",
+                authority_basis_ref=(
+                    "eos.project-work-code-set:protected-smoke:revision:1"
+                ),
+                authority_basis_hash=HASH,
                 approved_by="budget-approver",
                 approved_proof="wc.proof:w80-ca00s6",
                 valid_from=date(2026, 1, 1),
@@ -238,7 +241,9 @@ def _seed_budget_authority(sessions) -> str:
 def test_actual_postgres_atomically_consumes_budget_during_journal_posting() -> None:
     schema = f"w80_ca00s6_eos_{uuid.uuid4().hex[:12]}"
     engine = None
-    with psycopg.connect(psycopg_database_url(DATABASE_URL), autocommit=True) as connection:
+    with psycopg.connect(
+        psycopg_database_url(DATABASE_URL), autocommit=True
+    ) as connection:
         assert connection.execute(
             "SELECT current_database(), current_user"
         ).fetchone() == ("nex_eos_test", "nex_eos_user")
@@ -253,9 +258,9 @@ def test_actual_postgres_atomically_consumes_budget_during_journal_posting() -> 
         _engine, sessions, candidates, command, _authorization = _runtime(engine=engine)
         commitment_id = _seed_budget_authority(sessions)
         candidate_payload = _payload()
-        candidate_payload["candidate"]["lines"][0]["budget_commitment_id"] = (
-            commitment_id
-        )
+        candidate_payload["candidate"]["lines"][0][
+            "budget_commitment_id"
+        ] = commitment_id
         candidate_payload["payload_hash"] = voucher_candidate_payload_hash(
             candidate_payload
         )
@@ -267,21 +272,30 @@ def test_actual_postgres_atomically_consumes_budget_during_journal_posting() -> 
         assert created["result"]["budget_consumption_ids"]
         assert replayed["result"] == created["result"]
         with sessions() as session:
-            commitment = session.execute(
-                select(EOS_BUDGET_COMMITMENT_TABLE).where(
-                    EOS_BUDGET_COMMITMENT_TABLE.c.commitment_id == commitment_id
+            commitment = (
+                session.execute(
+                    select(EOS_BUDGET_COMMITMENT_TABLE).where(
+                        EOS_BUDGET_COMMITMENT_TABLE.c.commitment_id == commitment_id
+                    )
                 )
-            ).mappings().one()
+                .mappings()
+                .one()
+            )
             assert commitment["state"] == "CONSUMED"
             assert commitment["consumed_amount"] == Decimal("10000.0000")
-            assert session.execute(
-                select(func.count()).select_from(
-                    EOS_BUDGET_JOURNAL_CONSUMPTION_TABLE
-                )
-            ).scalar_one() == 1
-            projection = session.execute(
-                select(EOS_BUDGET_EXECUTION_PROJECTION_TABLE)
-            ).mappings().one()
+            assert (
+                session.execute(
+                    select(func.count()).select_from(
+                        EOS_BUDGET_JOURNAL_CONSUMPTION_TABLE
+                    )
+                ).scalar_one()
+                == 1
+            )
+            projection = (
+                session.execute(select(EOS_BUDGET_EXECUTION_PROJECTION_TABLE))
+                .mappings()
+                .one()
+            )
             assert projection["posted_amount"] == Decimal("10000.0000")
             assert projection["available_amount"] == Decimal("10000.0000")
     finally:

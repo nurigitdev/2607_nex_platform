@@ -35,8 +35,15 @@ from .approval_policies import (
 )
 from .approver_resolution import EosApproverResolutionError
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
+from .budget_books import EosBudgetBookError
+from .budget_requests import EosBudgetRequestError
+from .budgets import EosBudgetError
 from .business_formal_wc import WcApprovalWorkItemClient
-from .business_transactions import EOS_METADATA
+from .business_transactions import (
+    EOS_METADATA,
+    EosBusinessOperationError,
+    SqlAlchemyEosBusinessTransactionCoordinator,
+)
 from .legal_entities import (
     EosLegalEntityError,
     ProjectCompanyBindingInput,
@@ -49,6 +56,7 @@ from .project_applications import (
     EosProjectApplicationError,
     SqlAlchemyEosProjectApplicationRepository,
 )
+from .project_budget_bindings import EosProjectBudgetBindingError
 from .project_budget_intents import (
     PROJECT_BUDGET_EXPERT_ADVISORY_POLICIES,
     PROJECT_INITIAL_BUDGET_FINANCE_SCOPE,
@@ -58,6 +66,10 @@ from .project_budget_intents import (
     project_initial_budget_approval_contract,
 )
 from .project_entitlement_events import append_project_entitlement_snapshot
+from .project_initial_budget_finalizer import (
+    EosProjectInitialBudgetFinalizer,
+    EosProjectInitialBudgetFinalizerError,
+)
 from .project_lifecycle_events import append_project_lifecycle_event
 from .project_memberships import (
     ProjectMembershipInput,
@@ -356,6 +368,7 @@ class EosProjectApplicationApprovalService:
         approver_resolver: ProjectCommitteeApproverResolver,
         project_agent_profile_policy_ref: str,
         expert_advisory_policy: str = "OPTIONAL",
+        initial_budget_finalizer: EosProjectInitialBudgetFinalizer | None = None,
         clock=None,
     ) -> None:
         self._session_factory = session_factory
@@ -368,11 +381,20 @@ class EosProjectApplicationApprovalService:
         if expert_advisory_policy not in PROJECT_BUDGET_EXPERT_ADVISORY_POLICIES:
             raise ValueError("expert_advisory_policy is unsupported")
         self._expert_advisory_policy = expert_advisory_policy
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._applications = SqlAlchemyEosProjectApplicationRepository(session_factory)
         self._projects = SqlAlchemyEosProjectRepository(session_factory)
         self._memberships = SqlAlchemyEosProjectMembershipRepository(session_factory)
         self._legal_entities = SqlAlchemyEosLegalEntityRepository(session_factory)
-        self._clock = clock or (lambda: datetime.now(UTC))
+        self._initial_budget_finalizer = initial_budget_finalizer or (
+            EosProjectInitialBudgetFinalizer(
+                session_factory=session_factory,
+                coordinator=SqlAlchemyEosBusinessTransactionCoordinator(
+                    session_factory,
+                    clock=self._clock,
+                ),
+            )
+        )
 
     def request_approval(
         self,
@@ -819,15 +841,31 @@ class EosProjectApplicationApprovalService:
                         application=application,
                         approval=approval,
                         admitted=admitted,
+                        finance_authorization=authorization,
                         recorded_at=recorded_at,
                         project_agent_profile_policy_ref=(
                             self._project_agent_profile_policy_ref
                         ),
+                        initial_budget_finalizer=self._initial_budget_finalizer,
                     )
                     created = True
             state = self._load_current_state(admitted)
         except EosProjectApplicationApprovalError:
             raise
+        except (
+            EosBudgetBookError,
+            EosBudgetError,
+            EosBudgetRequestError,
+            EosBusinessOperationError,
+            EosProjectBudgetBindingError,
+            EosProjectInitialBudgetFinalizerError,
+        ) as exc:
+            raise EosProjectApplicationApprovalError(
+                getattr(exc, "error_code", "EOS_PROJECT_INITIAL_BUDGET_FAILED"),
+                getattr(exc, "detail", str(exc)),
+                status_code=getattr(exc, "status_code", 409),
+                retryable=getattr(exc, "retryable", False),
+            ) from exc
         except (EosLegalEntityError, EosProjectApplicationError, IntegrityError) as exc:
             raise _conflict(
                 "Project application approval changed concurrently"
@@ -1216,10 +1254,9 @@ def _expert_advisory_projection(
         raise _unavailable("Project Budget advisory evidence is malformed") from exc
     if not isinstance(value, Mapping):
         raise _unavailable("Project Budget advisory evidence is malformed")
-    if (
-        value.get("evidence_ref") != approval.get("expert_advisory_ref")
-        or value.get("evidence_hash") != approval.get("expert_advisory_hash")
-    ):
+    if value.get("evidence_ref") != approval.get("expert_advisory_ref") or value.get(
+        "evidence_hash"
+    ) != approval.get("expert_advisory_hash"):
         raise _unavailable("Project Budget advisory evidence lineage differs")
     return dict(value)
 
@@ -1234,8 +1271,10 @@ def _advance_approval(
     application: Mapping[str, Any],
     approval: Mapping[str, Any],
     admitted: Mapping[str, Any],
+    finance_authorization: Mapping[str, Any],
     recorded_at: datetime,
     project_agent_profile_policy_ref: str,
+    initial_budget_finalizer: EosProjectInitialBudgetFinalizer,
 ) -> None:
     if admitted["decision"] == "REJECT":
         _update_approval_terminal(
@@ -1279,12 +1318,6 @@ def _advance_approval(
         return
 
     revision = _load_current_revision(session, application)
-    if revision["payload"].get("schema_version") == (
-        "eos_project_application_draft.v3"
-    ):
-        raise _unavailable(
-            "Initial Budget composite finalizer is not activated"
-        )
     project_parties = _project_parties(application, revision["payload"])
     project_code = applications.allocate_registration_code_in_session(
         session,
@@ -1362,6 +1395,18 @@ def _advance_approval(
             valid_until=_payload_date("end_date", payload.get("end_date")),
             approved_proof_hash=evidence_hash,
         ),
+    )
+    initial_budget_finalizer.finalize_in_session(
+        session,
+        application=application,
+        revision=revision,
+        approval=approval,
+        admitted=admitted,
+        finance_authorization=finance_authorization,
+        decision_hashes=decision_hashes,
+        project_id=project_id,
+        project_code=project_code,
+        finalized_at=recorded_at,
     )
     for subject_id, member_role in project_parties:
         memberships.add_membership_in_session(
@@ -1762,9 +1807,9 @@ def _require_approver_authorization(
         role = str(binding.get("required_authority_role_ref") or "")
         roles = value.get("roles")
         scopes = value.get("scopes")
-        if not isinstance(roles, (list, tuple, set, frozenset)) or role.casefold() not in {
-            str(item).casefold() for item in roles
-        }:
+        if not isinstance(
+            roles, (list, tuple, set, frozenset)
+        ) or role.casefold() not in {str(item).casefold() for item in roles}:
             raise _denied("Current OA principal lacks Project finance authority role")
         if not isinstance(scopes, (list, tuple, set, frozenset)) or (
             PROJECT_INITIAL_BUDGET_FINANCE_SCOPE not in scopes
@@ -2203,12 +2248,8 @@ def _require_budget_approval_replay(
             "approval_contract_hash"
         ),
         "expert_advisory_policy": context["expert_advisory_policy"],
-        "expert_advisory_ref": (context["expert_advisory"] or {}).get(
-            "evidence_ref"
-        ),
-        "expert_advisory_hash": (context["expert_advisory"] or {}).get(
-            "evidence_hash"
-        ),
+        "expert_advisory_ref": (context["expert_advisory"] or {}).get("evidence_ref"),
+        "expert_advisory_hash": (context["expert_advisory"] or {}).get("evidence_hash"),
     }
     if any(existing.get(key) != value for key, value in expected.items()):
         raise _conflict("Approval request replay changed Budget authority semantics")
@@ -2336,8 +2377,7 @@ def _require_project_application_policy(
     authority_stages = [
         stage
         for stage in stages
-        if str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
-        == "AUTHORITY_ROLE"
+        if str(stage.get("routing_mode") or "ORGANIZATION_LADDER") == "AUTHORITY_ROLE"
     ]
     for stage in authority_stages:
         if approval_stage_role_ref(stage) is None:
