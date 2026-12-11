@@ -466,6 +466,11 @@ def _corrected_lines(
                     str(raw["description"]) if raw["description"] is not None else None
                 ),
                 evidence_hash=str(raw["evidence_hash"]),
+                budget_commitment_id=(
+                    str(raw["budget_commitment_id"])
+                    if raw.get("budget_commitment_id") is not None
+                    else None
+                ),
             )
         )
     if not changed:

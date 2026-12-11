@@ -25,8 +25,10 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from .budget_execution import EosBudgetExecutionError
 from .business_transactions import EOS_METADATA
 from .voucher_candidates import (
+    EOS_VOUCHER_CANDIDATE_LINE_TABLE,
     EOS_VOUCHER_CANDIDATE_TABLE,
     EosVoucherCandidateError,
 )
@@ -112,9 +114,16 @@ class EosCandidateReviewError(RuntimeError):
 
 
 class SqlAlchemyEosCandidateReviewRepository:
-    def __init__(self, session_factory: sessionmaker[Session], *, clock=None) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        *,
+        clock=None,
+        budget_execution=None,
+    ) -> None:
         self._session_factory = session_factory
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._budget_execution = budget_execution
 
     def submit_in_session(
         self,
@@ -152,6 +161,31 @@ class SqlAlchemyEosCandidateReviewRepository:
         )
         if candidate["state"] != "DRAFT":
             raise _conflict("VoucherCandidate is not eligible for review submission.")
+        if self._budget_execution is not None:
+            lines = (
+                session.execute(
+                    select(EOS_VOUCHER_CANDIDATE_LINE_TABLE)
+                    .where(
+                        EOS_VOUCHER_CANDIDATE_LINE_TABLE.c.tenant_id == tenant_id,
+                        EOS_VOUCHER_CANDIDATE_LINE_TABLE.c.candidate_id == candidate_id,
+                        EOS_VOUCHER_CANDIDATE_LINE_TABLE.c.revision_no
+                        == candidate["current_revision_no"],
+                    )
+                    .order_by(EOS_VOUCHER_CANDIDATE_LINE_TABLE.c.line_no)
+                )
+                .mappings()
+                .all()
+            )
+            try:
+                self._budget_execution.validate_submission_in_session(
+                    session,
+                    tenant_id=tenant_id,
+                    company_id=str(candidate["company_id"]),
+                    recognition_date=candidate["recognition_date"],
+                    lines=lines,
+                )
+            except EosBudgetExecutionError as exc:
+                raise _conflict(exc.detail) from exc
         created_at = _aware_datetime("clock", self._clock())
         record = _event_record(
             tenant_id=tenant_id,
@@ -245,8 +279,7 @@ class SqlAlchemyEosCandidateReviewRepository:
                 select(EOS_CANDIDATE_REVIEW_EVENT_TABLE)
                 .where(
                     EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.tenant_id == tenant_id,
-                    EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.candidate_id
-                    == candidate_id,
+                    EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.candidate_id == candidate_id,
                     EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.candidate_revision
                     == candidate_revision,
                     EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.transition_kind.in_(
@@ -255,18 +288,14 @@ class SqlAlchemyEosCandidateReviewRepository:
                     EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.to_state
                     == "RETURNED_FOR_CORRECTION",
                 )
-                .order_by(
-                    EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.resulting_version.desc()
-                )
+                .order_by(EOS_CANDIDATE_REVIEW_EVENT_TABLE.c.resulting_version.desc())
                 .limit(1)
             )
             .mappings()
             .one_or_none()
         )
         if event is None:
-            raise _conflict(
-                "Candidate correction requires an immutable return event."
-            )
+            raise _conflict("Candidate correction requires an immutable return event.")
         return _event_projection(event)
 
     def return_from_rejection_in_session(

@@ -11,6 +11,7 @@ from typing import Any
 from nex_runtime import build_unit_of_work
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Column,
     Date,
@@ -18,7 +19,6 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
-    JSON,
     Numeric,
     String,
     Table,
@@ -218,6 +218,7 @@ EOS_VOUCHER_CANDIDATE_LINE_TABLE = Table(
     Column("source_record_line_ref", String(256), nullable=False),
     Column("description", String(1000), nullable=True),
     Column("evidence_hash", String(71), nullable=False),
+    Column("budget_commitment_id", Uuid(as_uuid=False), nullable=True),
     ForeignKeyConstraint(
         ("tenant_id", "candidate_id", "revision_no"),
         (
@@ -237,6 +238,14 @@ EOS_VOUCHER_CANDIDATE_LINE_TABLE = Table(
         ("tenant_id", "project_id"),
         ("eos_project.tenant_id", "eos_project.project_id"),
         name="fk_eos_candidate_line_project",
+    ),
+    ForeignKeyConstraint(
+        ("tenant_id", "budget_commitment_id"),
+        (
+            "eos_budget_commitment.tenant_id",
+            "eos_budget_commitment.commitment_id",
+        ),
+        name="fk_eos_candidate_line_budget_commitment",
     ),
     CheckConstraint("line_no > 0", name="ck_eos_candidate_line_no"),
     CheckConstraint(
@@ -271,6 +280,7 @@ class VoucherCandidateLineInput:
     source_record_line_ref: str
     evidence_hash: str
     description: str | None = None
+    budget_commitment_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -327,9 +337,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
         if policy not in VOUCHER_CANDIDATE_WRITE_POLICIES:
             raise ValueError("write_policy is invalid")
         if policy == "SPEND_BOUND_NUMBERED" and business_numbers is None:
-            raise ValueError(
-                "SPEND_BOUND_NUMBERED requires a business number service"
-            )
+            raise ValueError("SPEND_BOUND_NUMBERED requires a business number service")
         self._session_factory = session_factory
         self._business_numbers = business_numbers
         self._write_policy = policy
@@ -467,6 +475,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 "source_record_line_ref": line["source_record_line_ref"],
                 "description": line["description"],
                 "evidence_hash": line["evidence_hash"],
+                "budget_commitment_id": line["budget_commitment_id"],
             }
             for line in semantics["lines"]
         ]
@@ -564,15 +573,20 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 ).mappings()
                 result = []
                 for candidate in candidates:
-                    revision = session.execute(
-                        select(EOS_VOUCHER_CANDIDATE_REVISION_TABLE).where(
-                            EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.tenant_id == tenant,
-                            EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.candidate_id
-                            == candidate["candidate_id"],
-                            EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.revision_no
-                            == candidate["current_revision_no"],
+                    revision = (
+                        session.execute(
+                            select(EOS_VOUCHER_CANDIDATE_REVISION_TABLE).where(
+                                EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.tenant_id
+                                == tenant,
+                                EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.candidate_id
+                                == candidate["candidate_id"],
+                                EOS_VOUCHER_CANDIDATE_REVISION_TABLE.c.revision_no
+                                == candidate["current_revision_no"],
+                            )
                         )
-                    ).mappings().one()
+                        .mappings()
+                        .one()
+                    )
                     lines = session.execute(
                         select(EOS_VOUCHER_CANDIDATE_LINE_TABLE)
                         .where(
@@ -808,9 +822,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
             "spend_binding": (
                 {
                     "spend_execution_id": str(candidate["spend_execution_id"]),
-                    "spend_execution_hash": str(
-                        candidate["spend_execution_hash"]
-                    ),
+                    "spend_execution_hash": str(candidate["spend_execution_hash"]),
                     "bound_execution_amount": _stored_money(
                         candidate["bound_execution_amount"]
                     ),
@@ -831,9 +843,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
         )
         project = self._require_project(session, semantics=semantics)
         self._require_accounts(session, semantics=semantics)
-        evidence_snapshot = self._validate_spend_revision(
-            session, semantics=semantics
-        )
+        evidence_snapshot = self._validate_spend_revision(session, semantics=semantics)
         source_evidence_hash = _hash_ref(
             "source_evidence_hash", admitted_document["business_proof_hash"]
         )
@@ -893,6 +903,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 "source_record_line_ref": line["source_record_line_ref"],
                 "description": line["description"],
                 "evidence_hash": line["evidence_hash"],
+                "budget_commitment_id": line["budget_commitment_id"],
             }
             for line in lines
         ]
@@ -962,8 +973,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
             session.execute(
                 select(EOS_SPEND_EXECUTION_TABLE)
                 .where(
-                    EOS_SPEND_EXECUTION_TABLE.c.tenant_id
-                    == semantics["tenant_id"],
+                    EOS_SPEND_EXECUTION_TABLE.c.tenant_id == semantics["tenant_id"],
                     EOS_SPEND_EXECUTION_TABLE.c.execution_id
                     == binding["spend_execution_id"],
                 )
@@ -981,14 +991,10 @@ class SqlAlchemyEosVoucherCandidateRepository:
         if (
             execution["state"] not in {"EVIDENCE_READY", "VOUCHER_LINKED"}
             or str(execution["company_id"]) != semantics["company_id"]
-            or str(execution["envelope_id"])
-            != semantics["document_envelope_id"]
-            or str(execution["semantic_hash"])
-            != binding["spend_execution_hash"]
-            or str(execution["original_currency"])
-            != semantics["transaction_currency"]
-            or str(execution["approved_document_hash"])
-            != str(document["payload_hash"])
+            or str(execution["envelope_id"]) != semantics["document_envelope_id"]
+            or str(execution["semantic_hash"]) != binding["spend_execution_hash"]
+            or str(execution["original_currency"]) != semantics["transaction_currency"]
+            or str(execution["approved_document_hash"]) != str(document["payload_hash"])
         ):
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_SPEND_EXECUTION_INVALID",
@@ -999,12 +1005,10 @@ class SqlAlchemyEosVoucherCandidateRepository:
         allocation = (
             session.execute(
                 select(EOS_SPEND_ALLOCATION_TABLE).where(
-                    EOS_SPEND_ALLOCATION_TABLE.c.tenant_id
-                    == semantics["tenant_id"],
+                    EOS_SPEND_ALLOCATION_TABLE.c.tenant_id == semantics["tenant_id"],
                     EOS_SPEND_ALLOCATION_TABLE.c.execution_id
                     == binding["spend_execution_id"],
-                    EOS_SPEND_ALLOCATION_TABLE.c.project_id
-                    == semantics["project_id"],
+                    EOS_SPEND_ALLOCATION_TABLE.c.project_id == semantics["project_id"],
                     EOS_SPEND_ALLOCATION_TABLE.c.project_code
                     == semantics["project_code"],
                 )
@@ -1032,14 +1036,11 @@ class SqlAlchemyEosVoucherCandidateRepository:
             session.execute(
                 select(
                     func.coalesce(
-                        func.sum(
-                            EOS_VOUCHER_CANDIDATE_TABLE.c.bound_execution_amount
-                        ),
+                        func.sum(EOS_VOUCHER_CANDIDATE_TABLE.c.bound_execution_amount),
                         0,
                     )
                 ).where(
-                    EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id
-                    == semantics["tenant_id"],
+                    EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id == semantics["tenant_id"],
                     EOS_VOUCHER_CANDIDATE_TABLE.c.spend_execution_id
                     == binding["spend_execution_id"],
                 )
@@ -1049,26 +1050,21 @@ class SqlAlchemyEosVoucherCandidateRepository:
             session.execute(
                 select(
                     func.coalesce(
-                        func.sum(
-                            EOS_VOUCHER_CANDIDATE_TABLE.c.bound_execution_amount
-                        ),
+                        func.sum(EOS_VOUCHER_CANDIDATE_TABLE.c.bound_execution_amount),
                         0,
                     )
                 ).where(
-                    EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id
-                    == semantics["tenant_id"],
+                    EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id == semantics["tenant_id"],
                     EOS_VOUCHER_CANDIDATE_TABLE.c.spend_execution_id
                     == binding["spend_execution_id"],
-                    EOS_VOUCHER_CANDIDATE_TABLE.c.project_id
-                    == semantics["project_id"],
+                    EOS_VOUCHER_CANDIDATE_TABLE.c.project_id == semantics["project_id"],
                 )
             ).scalar_one()
         )
-        if (
-            already_bound + candidate_amount
-            > _stored_money(execution["executed_amount"])
-            or project_bound + candidate_amount
-            > _stored_money(allocation["allocated_amount"])
+        if already_bound + candidate_amount > _stored_money(
+            execution["executed_amount"]
+        ) or project_bound + candidate_amount > _stored_money(
+            allocation["allocated_amount"]
         ):
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_SPEND_AMOUNT_EXCEEDED",
@@ -1076,15 +1072,19 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 status_code=409,
             )
 
-        evidence = session.execute(
-            select(EOS_SPEND_EVIDENCE_TABLE)
-            .where(
-                EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == semantics["tenant_id"],
-                EOS_SPEND_EVIDENCE_TABLE.c.execution_id
-                == binding["spend_execution_id"],
+        evidence = (
+            session.execute(
+                select(EOS_SPEND_EVIDENCE_TABLE)
+                .where(
+                    EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == semantics["tenant_id"],
+                    EOS_SPEND_EVIDENCE_TABLE.c.execution_id
+                    == binding["spend_execution_id"],
+                )
+                .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
             )
-            .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         if not evidence:
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_SPEND_EVIDENCE_REQUIRED",
@@ -1157,8 +1157,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
             session.execute(
                 select(EOS_SPEND_EXECUTION_TABLE)
                 .where(
-                    EOS_SPEND_EXECUTION_TABLE.c.tenant_id
-                    == semantics["tenant_id"],
+                    EOS_SPEND_EXECUTION_TABLE.c.tenant_id == semantics["tenant_id"],
                     EOS_SPEND_EXECUTION_TABLE.c.execution_id
                     == binding["spend_execution_id"],
                 )
@@ -1170,8 +1169,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
         if (
             execution is None
             or execution["state"] != "VOUCHER_LINKED"
-            or str(execution["semantic_hash"])
-            != binding["spend_execution_hash"]
+            or str(execution["semantic_hash"]) != binding["spend_execution_hash"]
         ):
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_SPEND_EXECUTION_INVALID",
@@ -1187,15 +1185,19 @@ class SqlAlchemyEosVoucherCandidateRepository:
                 "Voucher revision cannot change the bound execution amount.",
                 status_code=409,
             )
-        evidence = session.execute(
-            select(EOS_SPEND_EVIDENCE_TABLE)
-            .where(
-                EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == semantics["tenant_id"],
-                EOS_SPEND_EVIDENCE_TABLE.c.execution_id
-                == binding["spend_execution_id"],
+        evidence = (
+            session.execute(
+                select(EOS_SPEND_EVIDENCE_TABLE)
+                .where(
+                    EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == semantics["tenant_id"],
+                    EOS_SPEND_EVIDENCE_TABLE.c.execution_id
+                    == binding["spend_execution_id"],
+                )
+                .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
             )
-            .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         if (
             spend_evidence_set_hash(binding["spend_execution_id"], evidence)
             != binding["evidence_set_hash"]
@@ -1207,8 +1209,7 @@ class SqlAlchemyEosVoucherCandidateRepository:
             )
         admitted_hashes = {str(item["evidence_hash"]) for item in evidence}
         if any(
-            line["evidence_hash"] not in admitted_hashes
-            for line in semantics["lines"]
+            line["evidence_hash"] not in admitted_hashes for line in semantics["lines"]
         ):
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_LINE_EVIDENCE_INVALID",
@@ -1225,14 +1226,18 @@ class SqlAlchemyEosVoucherCandidateRepository:
         execution_id: str,
         expected_hash: str,
     ) -> list[dict[str, str]]:
-        evidence = session.execute(
-            select(EOS_SPEND_EVIDENCE_TABLE)
-            .where(
-                EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == tenant_id,
-                EOS_SPEND_EVIDENCE_TABLE.c.execution_id == execution_id,
+        evidence = (
+            session.execute(
+                select(EOS_SPEND_EVIDENCE_TABLE)
+                .where(
+                    EOS_SPEND_EVIDENCE_TABLE.c.tenant_id == tenant_id,
+                    EOS_SPEND_EVIDENCE_TABLE.c.execution_id == execution_id,
+                )
+                .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
             )
-            .order_by(EOS_SPEND_EVIDENCE_TABLE.c.evidence_id)
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         if spend_evidence_set_hash(execution_id, evidence) != expected_hash:
             raise EosVoucherCandidateError(
                 "EOS_VOUCHER_SPEND_EVIDENCE_DRIFT",
@@ -1384,9 +1389,7 @@ def _candidate_semantics(value: VoucherCandidateInput) -> dict[str, Any]:
         raise _invalid("SpendExecution binding fields must be supplied together.")
     spend_binding = (
         {
-            "spend_execution_id": _uuid(
-                "spend_execution_id", value.spend_execution_id
-            ),
+            "spend_execution_id": _uuid("spend_execution_id", value.spend_execution_id),
             "spend_execution_hash": _hash_ref(
                 "spend_execution_hash", value.spend_execution_hash
             ),
@@ -1470,6 +1473,11 @@ def _lines(values: Sequence[VoucherCandidateLineInput]) -> list[dict[str, Any]]:
                     else None
                 ),
                 "evidence_hash": _hash_ref("evidence_hash", value.evidence_hash),
+                "budget_commitment_id": (
+                    _uuid("budget_commitment_id", value.budget_commitment_id)
+                    if value.budget_commitment_id is not None
+                    else None
+                ),
             }
         )
     return records
@@ -1511,23 +1519,25 @@ def _hashable_candidate_semantics(
         "business_work_code": semantics["business_work_code"],
         "transaction_currency": semantics["transaction_currency"],
         "recognition_date": semantics["recognition_date"].isoformat(),
-        "lines": [
-            {
-                **line,
-                "debit_original": format(line["debit_original"], ".4f"),
-                "credit_original": format(line["credit_original"], ".4f"),
-            }
-            for line in semantics["lines"]
-        ],
+        "lines": [_hashable_line(line) for line in semantics["lines"]],
     }
     binding = semantics.get("spend_binding")
     if binding is not None:
         payload["spend_execution"] = {
             **binding,
-            "bound_execution_amount": format(
-                binding["bound_execution_amount"], ".4f"
-            ),
+            "bound_execution_amount": format(binding["bound_execution_amount"], ".4f"),
         }
+    return payload
+
+
+def _hashable_line(line: Mapping[str, Any]) -> dict[str, Any]:
+    payload = {
+        **line,
+        "debit_original": format(line["debit_original"], ".4f"),
+        "credit_original": format(line["credit_original"], ".4f"),
+    }
+    if payload.get("budget_commitment_id") is None:
+        payload.pop("budget_commitment_id", None)
     return payload
 
 
@@ -1540,9 +1550,7 @@ def spend_evidence_set_hash(
         (
             {
                 "evidence_id": _uuid("evidence_id", item.get("evidence_id")),
-                "evidence_hash": _hash_ref(
-                    "evidence_hash", item.get("evidence_hash")
-                ),
+                "evidence_hash": _hash_ref("evidence_hash", item.get("evidence_hash")),
                 "evidence_amount": (
                     format(
                         _stored_money(item.get("evidence_amount")),
@@ -1602,9 +1610,7 @@ def select_revision_evidence(
                     status_code=409,
                 )
             evidence_id = _uuid("evidence_id", binding.get("evidence_id"))
-            evidence_hash = _hash_ref(
-                "evidence_hash", binding.get("evidence_hash")
-            )
+            evidence_hash = _hash_ref("evidence_hash", binding.get("evidence_hash"))
             item = available.get(evidence_id)
             if (
                 evidence_id in seen
@@ -1636,9 +1642,7 @@ def _evidence_snapshot(
         (
             {
                 "evidence_id": _uuid("evidence_id", item.get("evidence_id")),
-                "evidence_hash": _hash_ref(
-                    "evidence_hash", item.get("evidence_hash")
-                ),
+                "evidence_hash": _hash_ref("evidence_hash", item.get("evidence_hash")),
             }
             for item in evidence
         ),

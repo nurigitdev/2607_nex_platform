@@ -201,6 +201,13 @@ from .budget_commitments import (
     EosBudgetCommitmentError,
     EosBudgetCommitmentService,
 )
+from .budget_execution import (
+    BUDGET_EXECUTION_PROJECTION_SCHEMA,
+    EOS_BUDGET_EXECUTION_PROJECTION_TABLE,
+    EOS_BUDGET_JOURNAL_CONSUMPTION_TABLE,
+    EosBudgetExecutionError,
+    EosBudgetExecutionService,
+)
 from .budget_requests import (
     BUDGET_ALLOCATION_TARGETS,
     BUDGET_CHANGE_DIRECTIONS,
@@ -1035,6 +1042,8 @@ __all__ = (
     "EOS_APPROVED_DOCUMENT_CONSUMPTION_TABLE",
     "EOS_APPROVED_DOCUMENT_TABLE",
     "EOS_BUDGET_COMMITMENT_TABLE",
+    "EOS_BUDGET_EXECUTION_PROJECTION_TABLE",
+    "EOS_BUDGET_JOURNAL_CONSUMPTION_TABLE",
     "EOS_BUDGET_TABLE",
     "EOS_BUSINESS_OPERATION_TABLE",
     "EOS_BUSINESS_PROPOSAL_REVISION_TABLE",
@@ -1351,6 +1360,9 @@ __all__ = (
     "EosAuthorizationTarget",
     "EosBudgetCommitmentError",
     "EosBudgetCommitmentService",
+    "EosBudgetExecutionError",
+    "EosBudgetExecutionService",
+    "BUDGET_EXECUTION_PROJECTION_SCHEMA",
     "EosBudgetError",
     "EosBudgetService",
     "EosBusinessApprovalTransitionService",

@@ -535,6 +535,24 @@ Revalidate Voucher submissions, atomically consume commitments during Journal
 posting, project posted actuals, and prove deterministic rebuild plus
 non-duplicating Mother `DIRECT`/`CHILDREN`/`CONSOLIDATED` P&L.
 
+**As-Built:** CLOSED on 2026-12-11. Migration
+`2570_eos_budget_execution_projection` binds optional exact commitments to
+immutable VoucherCandidate lines, adds append-only Journal consumption lineage,
+and adds a rebuildable Budget execution projection. An active Budget Book
+requires every Expense line to resolve the exact current Company, Book,
+Project, Project Code, Account, currency, amount, and committed authority;
+legacy Companies without an active Book retain their existing behavior.
+
+The existing atomic Journal posting transaction consumes admitted commitments
+after Journal staging and before candidate/document settlement. CAS loss aborts
+the complete transaction, while exact replay creates neither another
+consumption nor another actual. `DIRECT`, `CHILDREN`, and `CONSOLIDATED` views
+derive from approved authority and immutable consumption without double
+counting. Actual `nex_eos_test` PostgreSQL posting and replay passed with schema
+cleanup. EOS Slice Gate passed with `3,024 passed`, `84 skipped`, statement
+`96.78%`, and branch `94.83%`; both new execution modules reached
+statement/branch `100%`.
+
 ### W80-CA00S.7: AE Web, IA, and Project Budget Experience
 
 Add annual book, Account grid, availability, amendment, approval, and Project

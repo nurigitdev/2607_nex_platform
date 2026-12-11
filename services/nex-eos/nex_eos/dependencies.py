@@ -49,6 +49,7 @@ from .budget_books import (
     SqlAlchemyEosBudgetBookRepository,
 )
 from .budget_commitments import EosBudgetCommitmentService
+from .budget_execution import EosBudgetExecutionService
 from .budget_request_approvals import EosBudgetRequestApprovalService
 from .budget_requests import (
     EosBudgetRequestService,
@@ -257,6 +258,7 @@ class EosDependencies:
     budget_service: EosBudgetService | None
     budget_book_service: EosBudgetBookService | None
     budget_commitment_service: EosBudgetCommitmentService | None
+    budget_execution_service: EosBudgetExecutionService | None
     budget_request_service: EosBudgetRequestService | None
     budget_request_approval_service: EosBudgetRequestApprovalService | None
     project_budget_binding_service: EosProjectBudgetBindingService | None
@@ -400,8 +402,16 @@ def build_eos_dependencies(
         and account_catalog is not None
         else None
     )
+    budget_execution_service = (
+        EosBudgetExecutionService(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
     candidate_review_repository = (
-        SqlAlchemyEosCandidateReviewRepository(database_runtime.session_factory)
+        SqlAlchemyEosCandidateReviewRepository(
+            database_runtime.session_factory,
+            budget_execution=budget_execution_service,
+        )
         if database_runtime is not None
         else None
     )
@@ -746,6 +756,7 @@ def build_eos_dependencies(
             business_numbers=business_numbers,
             write_policy="SPEND_BOUND_NUMBERED",
             consumption=EosApprovedDocumentConsumptionAdapter(),
+            budget_execution=budget_execution_service,
         )
         if database_runtime is not None
         and business_transactions is not None
@@ -1313,6 +1324,7 @@ def build_eos_dependencies(
         budget_service=budget_service,
         budget_book_service=budget_book_service,
         budget_commitment_service=budget_commitment_service,
+        budget_execution_service=budget_execution_service,
         budget_request_service=budget_request_service,
         budget_request_approval_service=budget_request_approval_service,
         project_budget_binding_service=project_budget_binding_service,

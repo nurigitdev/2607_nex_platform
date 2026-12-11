@@ -35,6 +35,7 @@ from .approved_document_consumption import (
     EosApprovedDocumentConsumptionError,
 )
 from .approved_documents import EOS_APPROVED_DOCUMENT_TABLE
+from .budget_execution import EosBudgetExecutionError, EosBudgetExecutionService
 from .business_numbers import EosBusinessNumberError, EosBusinessNumberService
 from .business_transactions import (
     EOS_BUSINESS_OPERATION_TABLE,
@@ -151,6 +152,7 @@ class EosJournalPostingService:
         business_numbers: EosBusinessNumberService | None = None,
         write_policy: str = "LEGACY_COMPATIBILITY",
         consumption: EosApprovedDocumentConsumptionAdapter | None = None,
+        budget_execution: EosBudgetExecutionService | None = None,
         clock: Callable[[], datetime] | None = None,
         fault_injector: FaultInjector | None = None,
     ) -> None:
@@ -158,9 +160,7 @@ class EosJournalPostingService:
         if policy not in JOURNAL_POST_WRITE_POLICIES:
             raise ValueError("write_policy is invalid")
         if policy == "SPEND_BOUND_NUMBERED" and business_numbers is None:
-            raise ValueError(
-                "SPEND_BOUND_NUMBERED requires a business number service"
-            )
+            raise ValueError("SPEND_BOUND_NUMBERED requires a business number service")
         self._session_factory = session_factory
         self._coordinator = coordinator
         self._validation = validation_service
@@ -172,6 +172,7 @@ class EosJournalPostingService:
         self._consumption = consumption or EosApprovedDocumentConsumptionAdapter(
             clock=self._clock
         )
+        self._budget_execution = budget_execution
         self._fault_injector = fault_injector
 
     def execute(self, candidate_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -359,6 +360,20 @@ class EosJournalPostingService:
             )
             self._journals.stage_in_session(session, **staged)
             self._fault("JOURNAL_STAGED")
+            budget_consumptions = ()
+            if self._budget_execution is not None:
+                budget_consumptions = self._budget_execution.consume_posting_in_session(
+                    session,
+                    tenant_id=command.tenant_id,
+                    company_id=command.company_id,
+                    candidate_id=command.candidate_id,
+                    candidate_revision=command.expected_candidate_revision,
+                    journal_id=staged["header"]["journal_id"],
+                    recognition_date=candidate["recognition_date"],
+                    lines=candidate_lines,
+                    posted_at=posted_at,
+                )
+                self._fault("BUDGET_CONSUMED")
             consumed, _ = self._consumption.consume_in_session(
                 session,
                 ApprovedDocumentConsumptionInput(
@@ -414,6 +429,7 @@ class EosJournalPostingService:
         except (
             EosAccountingPostingAdmissionError,
             EosApprovedDocumentConsumptionError,
+            EosBudgetExecutionError,
             EosBusinessNumberError,
             EosJournalError,
         ) as exc:
@@ -447,6 +463,9 @@ class EosJournalPostingService:
             "consumption_id": consumed["consumption_id"],
             "journal_hash": staged["header"]["journal_hash"],
             "posted_at": posted_at.isoformat(),
+            "budget_consumption_ids": [
+                item["consumption_id"] for item in budget_consumptions
+            ],
         }
         if candidate["spend_execution_id"] is not None:
             result["spend_execution_id"] = str(candidate["spend_execution_id"])
@@ -533,10 +552,8 @@ class EosJournalPostingService:
             execution is None
             or execution["state"] != "VOUCHER_LINKED"
             or str(execution["company_id"]) != command.company_id
-            or str(execution["envelope_id"])
-            != str(candidate["document_envelope_id"])
-            or str(execution["semantic_hash"])
-            != str(candidate["spend_execution_hash"])
+            or str(execution["envelope_id"]) != str(candidate["document_envelope_id"])
+            or str(execution["semantic_hash"]) != str(candidate["spend_execution_hash"])
         ):
             raise _business_error(
                 "EOS_JOURNAL_SPEND_EXECUTION_INVALID",
@@ -554,8 +571,7 @@ class EosJournalPostingService:
                             0,
                         )
                     ).where(
-                        EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id
-                        == command.tenant_id,
+                        EOS_VOUCHER_CANDIDATE_TABLE.c.tenant_id == command.tenant_id,
                         EOS_VOUCHER_CANDIDATE_TABLE.c.spend_execution_id
                         == execution_id,
                         EOS_VOUCHER_CANDIDATE_TABLE.c.state == "POSTED",

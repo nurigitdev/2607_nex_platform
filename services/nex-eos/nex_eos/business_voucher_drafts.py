@@ -77,6 +77,7 @@ class DraftLineInput:
     source_record_line_ref: str
     evidence_hash: str
     description: str | None = None
+    budget_commitment_id: str | None = None
 
 
 class EosBusinessVoucherDraftService:
@@ -707,6 +708,7 @@ class EosBusinessVoucherDraftService:
                     source_record_line_ref=value.source_record_line_ref,
                     evidence_hash=value.evidence_hash,
                     description=value.description,
+                    budget_commitment_id=value.budget_commitment_id,
                 )
             )
         return result
@@ -960,6 +962,11 @@ def _line_semantics(line: VoucherCandidateLineInput) -> dict[str, Any]:
         "source_record_line_ref": line.source_record_line_ref,
         "description": line.description,
         "evidence_hash": line.evidence_hash,
+        **(
+            {"budget_commitment_id": line.budget_commitment_id}
+            if line.budget_commitment_id is not None
+            else {}
+        ),
     }
 
 

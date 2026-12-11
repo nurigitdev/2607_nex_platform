@@ -19,6 +19,7 @@ from .approved_document_api import register_approved_document_routes
 from .budget_api import register_budget_routes
 from .budget_book_api import register_budget_book_routes
 from .budget_commitment_api import register_budget_commitment_routes
+from .budget_execution_api import register_budget_execution_routes
 from .budget_request_api import register_budget_request_routes
 from .business_proposal_api import register_business_proposal_routes
 from .business_voucher_api import register_business_voucher_routes
@@ -147,6 +148,7 @@ def create_eos_app(
     app.state.eos_budget_service = dependencies.budget_service
     app.state.eos_budget_book_service = dependencies.budget_book_service
     app.state.eos_budget_commitment_service = dependencies.budget_commitment_service
+    app.state.eos_budget_execution_service = dependencies.budget_execution_service
     app.state.eos_budget_request_service = dependencies.budget_request_service
     app.state.eos_budget_request_approval_service = (
         dependencies.budget_request_approval_service
@@ -247,6 +249,7 @@ def create_eos_app(
     register_budget_routes(app)
     register_budget_book_routes(app)
     register_budget_commitment_routes(app)
+    register_budget_execution_routes(app)
     register_budget_request_routes(app)
     register_project_pnl_routes(app)
     register_project_expense_routes(app)

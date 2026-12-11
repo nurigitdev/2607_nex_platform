@@ -33,9 +33,7 @@ from .voucher_commands import EosServiceCaller
 EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA = "eos_voucher_candidate_create.v2"
 EOS_CREATE_VOUCHER_CANDIDATE_SCHEMA_V3 = "eos_voucher_candidate_create.v3"
 EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA = "eos_voucher_candidate_create_result.v2"
-EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3 = (
-    "eos_voucher_candidate_create_result.v3"
-)
+EOS_CREATE_VOUCHER_CANDIDATE_RESULT_SCHEMA_V3 = "eos_voucher_candidate_create_result.v3"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,31}$")
@@ -129,6 +127,11 @@ class ParsedVoucherCandidateCreateCommand:
                         "source_record_line_ref": line.source_record_line_ref,
                         "description": line.description,
                         "evidence_hash": line.evidence_hash,
+                        **(
+                            {"budget_commitment_id": line.budget_commitment_id}
+                            if line.budget_commitment_id is not None
+                            else {}
+                        ),
                     }
                     for line_no, line in enumerate(self.lines, start=1)
                 ],
@@ -520,18 +523,17 @@ def _parse_lines(value: object) -> tuple[VoucherCandidateLineInput, ...]:
         raise _invalid("candidate.lines must contain 2..1000 items.")
     result = []
     for expected_line_no, raw in enumerate(value, start=1):
-        line = _object(
-            raw,
-            "candidate.line",
-            {
-                "line_no",
-                "account_ref",
-                "debit_original",
-                "credit_original",
-                "source_record_line_ref",
-                "description",
-                "evidence_hash",
-            },
+        required = {
+            "line_no",
+            "account_ref",
+            "debit_original",
+            "credit_original",
+            "source_record_line_ref",
+            "description",
+            "evidence_hash",
+        }
+        line = _object_with_optional(
+            raw, "candidate.line", required, {"budget_commitment_id"}
         )
         if line["line_no"] != expected_line_no:
             raise _invalid("candidate line_no must be contiguous.")
@@ -556,6 +558,11 @@ def _parse_lines(value: object) -> tuple[VoucherCandidateLineInput, ...]:
                     else None
                 ),
                 evidence_hash=_hash_ref("evidence_hash", line["evidence_hash"]),
+                budget_commitment_id=(
+                    _uuid("budget_commitment_id", line["budget_commitment_id"])
+                    if line.get("budget_commitment_id") is not None
+                    else None
+                ),
             )
         )
     return tuple(result)
@@ -576,6 +583,24 @@ def _object(
 ) -> Mapping[str, Any]:
     if not isinstance(value, Mapping) or set(value) != required:
         raise _invalid(f"{field_name} must contain exactly {sorted(required)}.")
+    return value
+
+
+def _object_with_optional(
+    value: object,
+    field_name: str,
+    required: set[str],
+    optional: set[str],
+) -> Mapping[str, Any]:
+    if (
+        not isinstance(value, Mapping)
+        or not required.issubset(value)
+        or not set(value).issubset(required | optional)
+    ):
+        raise _invalid(
+            f"{field_name} must contain {sorted(required)} and only optional "
+            f"fields {sorted(optional)}."
+        )
     return value
 
 
