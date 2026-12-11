@@ -18,6 +18,7 @@ from .approval_policy_administration_api import (
 from .approved_document_api import register_approved_document_routes
 from .budget_api import register_budget_routes
 from .budget_book_api import register_budget_book_routes
+from .budget_request_api import register_budget_request_routes
 from .business_proposal_api import register_business_proposal_routes
 from .business_voucher_api import register_business_voucher_routes
 from .coa_api import register_coa_routes
@@ -60,7 +61,7 @@ from .wa_project_verification import (
 )
 
 SERVICE_SPEC = SERVICE_SPECS["nex-eos"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00s2"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00s3"
 
 
 def create_eos_app(
@@ -144,6 +145,7 @@ def create_eos_app(
     app.state.eos_project_pnl_refresh_service = dependencies.project_pnl_refresh_service
     app.state.eos_budget_service = dependencies.budget_service
     app.state.eos_budget_book_service = dependencies.budget_book_service
+    app.state.eos_budget_request_service = dependencies.budget_request_service
     app.state.eos_project_budget_binding_service = (
         dependencies.project_budget_binding_service
     )
@@ -239,6 +241,7 @@ def create_eos_app(
     register_cost_allocation_routes(app)
     register_budget_routes(app)
     register_budget_book_routes(app)
+    register_budget_request_routes(app)
     register_project_pnl_routes(app)
     register_project_expense_routes(app)
     register_project_pnl_refresh_routes(app)

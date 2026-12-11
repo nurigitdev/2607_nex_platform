@@ -44,11 +44,15 @@ from .approver_resolution import EosApproverResolutionService
 from .attachment_resolution import HttpAeVoucherAttachmentResolver
 from .attachments import SqlAlchemyEosAttachmentRepository
 from .authorization import EosVoucherAuthorizationClient, HttpOaAuthorizationSource
-from .budgets import EosBudgetService, SqlAlchemyEosBudgetRepository
 from .budget_books import (
     EosBudgetBookService,
     SqlAlchemyEosBudgetBookRepository,
 )
+from .budget_requests import (
+    EosBudgetRequestService,
+    SqlAlchemyEosBudgetRequestRepository,
+)
+from .budgets import EosBudgetService, SqlAlchemyEosBudgetRepository
 from .business_formal_wc import (
     DEFAULT_WC_BASE_URL,
     EosBusinessFormalWcAdapter,
@@ -250,6 +254,7 @@ class EosDependencies:
     project_pnl_refresh_service: EosProjectPnlRefreshService | None
     budget_service: EosBudgetService | None
     budget_book_service: EosBudgetBookService | None
+    budget_request_service: EosBudgetRequestService | None
     project_budget_binding_service: EosProjectBudgetBindingService | None
     project_pnl_repository: SqlAlchemyEosProjectPnlRepository | None
     project_pnl_projector: EosProjectPnlProjector | None
@@ -817,6 +822,16 @@ def build_eos_dependencies(
         and authorization_source is not None
         else None
     )
+    budget_request_service = (
+        EosBudgetRequestService(
+            repository=SqlAlchemyEosBudgetRequestRepository(
+                database_runtime.session_factory
+            ),
+            authorization_source=authorization_source,
+        )
+        if database_runtime is not None and authorization_source is not None
+        else None
+    )
     project_budget_binding_service = (
         EosProjectBudgetBindingService(
             repository=SqlAlchemyEosProjectBudgetBindingRepository(
@@ -1267,6 +1282,7 @@ def build_eos_dependencies(
         project_pnl_refresh_service=project_pnl_refresh_service,
         budget_service=budget_service,
         budget_book_service=budget_book_service,
+        budget_request_service=budget_request_service,
         project_budget_binding_service=project_budget_binding_service,
         project_pnl_repository=project_pnl_repository,
         project_pnl_projector=project_pnl_projector,

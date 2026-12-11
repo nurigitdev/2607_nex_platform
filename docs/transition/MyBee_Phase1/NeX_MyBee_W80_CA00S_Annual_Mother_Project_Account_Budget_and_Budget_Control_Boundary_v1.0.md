@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00S Annual Mother Project, Account Budget, and Budget Control Boundary v1.0
 
-**Status:** APPROVED / IMPLEMENTATION NOT STARTED
+**Status:** APPROVED / IMPLEMENTATION IN PROGRESS
 
 **Predecessor:** W80-CA00R
 
@@ -457,6 +457,18 @@ Implement draft/review/revision persistence for `INITIAL`, `INCREASE`,
 lineage, and exact semantic hashes. Each line identifies `MOTHER_DIRECT`,
 `CHILD_PROJECT`, or `UNALLOCATED_POOL`, and child allocation never relies on
 implicit fan-out.
+
+**As-Built:** CLOSED on 2026-12-11. Migration
+`2568_eos_budget_request_revision` adds one mutable request aggregate with
+append-only immutable revisions and explicit Account allocation lines. Exact
+Budget Book revision, effective fiscal year, Company binding, active Project
+hierarchy, current COA Account, posting policy, attachments, revision pairs,
+and semantic hashes are resolved server-side. Draft replay, owner-only
+revision, explicit submit, restart reconstruction, policy change, balanced
+transfer, fail-closed OA authorization, OpenAPI composition, and identifier
+length are covered. Approval cases and approved Budget/binding activation
+remain owned by `.4`; no queue or spending authority was added. EOS Slice Gate
+passed with statement `96.71%` and branch `94.72%`.
 
 ### W80-CA00S.4: Approval Finalizer and Approved Authority Activation
 
