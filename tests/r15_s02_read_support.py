@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/nsl-production"))
 from nex_nsl_production.model import canonical, CORE, ORACLE, PARITY, PYTHON_WHEEL
-from nex_nsl_production.read_admission import TARGET, BOUNDS, BINARIES, PARENT, sha, admit
+from nex_nsl_production.read_admission import TARGET, BOUNDS, BINARIES, PARENT, sha, admit, RUNTIME_FILES
 from test_r15_s02_rollout import Harness, NOW
 
 
@@ -41,10 +41,10 @@ def admission(directory, binary=None):
     directory.mkdir()
     raw = binary.read_bytes()
     source = "a" * 40  # Explicit synthetic admission, never an actual producer claim.
-    m = dict(format="NEX-NSL-LIMITED-READ-BUNDLE", schema_version="1.0", profile="LIMITED_READ_PRIMARY", realm="rehearsal", production_admission=False, source_commit=source, source_files_sha256={"synthetic-test-only":"0"*64}, core_commit=CORE, oracle_commit=ORACLE, parity_lock_sha256=PARITY, python_wheel_sha256=PYTHON_WHEEL, target=target, rust_toolchain="1.99.1", dependency_review=dict(registry_packages=55,changed_external_packages=[],core_revision=CORE), selection=TARGET, bounds=BOUNDS, binary=dict(filename=BINARIES[target], sha256=sha(raw), size_bytes=len(raw)), platform_abi=None, build_environment=None)
+    m = dict(format="NEX-NSL-LIMITED-READ-BUNDLE", schema_version="1.0", profile="LIMITED_READ_PRIMARY", realm="rehearsal", production_admission=False, source_commit=source, source_files_sha256={name:sha((ROOT/name).read_bytes())for name in RUNTIME_FILES.values()}, core_commit=CORE, oracle_commit=ORACLE, parity_lock_sha256=PARITY, python_wheel_sha256=PYTHON_WHEEL, target=target, rust_toolchain="1.99.1", dependency_review=dict(registry_packages=55,changed_external_packages=[],core_revision=CORE), selection=TARGET, bounds=BOUNDS, binary=dict(filename=BINARIES[target], sha256=sha(raw), size_bytes=len(raw)), platform_abi=None, build_environment=None)
     (directory / BINARIES[target]).write_bytes(raw)
     (directory / "limited-read-manifest.json").write_bytes(canonical(m))
-    (directory / "limited-read-manifest.sha256").write_text(sha(canonical(m)) + "  limited-read-manifest.json\n")
+    (directory / "limited-read-manifest.sha256").write_bytes((sha(canonical(m)) + "  limited-read-manifest.json\n").encode())
     parity = ROOT / "deployment/locks/rust" / CORE / "rust-parity-lock.json"
     (directory / "rust-parity-lock.json").write_bytes(parity.read_bytes())
     pin = dict(manifest_sha256=sha(canonical(m)),binary_sha256=sha(raw),binary_size_bytes=len(raw),bundle_tar_sha256="0"*64)

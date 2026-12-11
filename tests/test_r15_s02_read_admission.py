@@ -75,3 +75,35 @@ def test_file_bounds_links_growth_and_io_failures(tmp_path, monkeypatch):
 @pytest.mark.parametrize("raw", [b"", b"{", b'{"x":1,"x":2}', b'{"password":"synthetic-hidden"}', b'{"x":NaN}', b'{"x":1.0}'])
 def test_admission_documents_are_bounded_canonical_and_credential_free(raw):
     with pytest.raises(LimitedPrimaryError): document(raw)
+
+
+def test_boolean_values_cannot_impersonate_integer_limits_or_boolean_flags(entry):
+    a, data = entry
+    data["bounds"]["max_inflight"] = True
+    raw = canonical(data)
+    with pytest.raises(LimitedPrimaryError): admit(raw, sha(raw), a.bundle, a.target)
+
+    data["bounds"]["max_inflight"] = 1
+    path = a.bundle / "limited-read-manifest.json"
+    m = json.loads(path.read_bytes()); m["production_admission"] = 0
+    manifest = canonical(m); path.write_bytes(manifest)
+    pin = sha(manifest)
+    (a.bundle / "limited-read-manifest.sha256").write_bytes((pin + "  limited-read-manifest.json\n").encode())
+    data["targets"][a.target]["manifest_sha256"] = pin
+    raw = canonical(data)
+    with pytest.raises(LimitedPrimaryError): admit(raw, sha(raw), a.bundle, a.target)
+
+
+def test_runtime_source_and_loaded_module_origin_are_bound_to_manifest(entry, monkeypatch):
+    import nex_nsl_read_transport
+    a, data = entry
+    p = a.bundle / "limited-read-manifest.json"
+    m = json.loads(p.read_bytes())
+    name = "services/nsl-production/nex_nsl_production/read_primary.py"
+    m["source_files_sha256"][name] = "0" * 64
+    manifest=canonical(m);p.write_bytes(manifest);pin=sha(manifest)
+    (a.bundle/"limited-read-manifest.sha256").write_bytes((pin+"  limited-read-manifest.json\n").encode())
+    data["targets"][a.target]["manifest_sha256"]=pin;raw=canonical(data)
+    with pytest.raises(LimitedPrimaryError,match="source_context"):admit(raw,sha(raw),a.bundle,a.target)
+    monkeypatch.setattr(nex_nsl_read_transport,"__file__","unadmitted-copy.py")
+    with pytest.raises(LimitedPrimaryError,match="module_origin"):a.runtime_context()
