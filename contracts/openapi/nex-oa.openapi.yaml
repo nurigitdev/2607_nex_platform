@@ -185,6 +185,28 @@ paths:
         "409": {description: User or command identity conflicts.}
         "503": {description: OA administration persistence is unavailable.}
   /internal/v1/admin/tenants/{tenant_id}/users/{subject_id}:
+    get:
+      operationId: getOaTenantUser
+      tags: [Tenant Administration]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, "tenant:identity:admin"]
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/SubjectId"
+        - $ref: "#/components/parameters/ActorTenantId"
+        - $ref: "#/components/parameters/ActorSubjectId"
+      responses:
+        "200":
+          description: Tenant user profile and current effective authority were returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantUserAdministrationResponse"
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Tenant identity administration authority is missing.}
+        "404": {description: Tenant user was not found.}
+        "503": {description: OA administration persistence is unavailable.}
     patch:
       operationId: updateOaTenantUser
       tags: [Tenant Administration]

@@ -10,7 +10,7 @@
   "openapi": {
     "nex-oa": {
       "path": "contracts/openapi/nex-oa.openapi.yaml",
-      "sha256": "sha256:9d7f12d67f5a5cdb7c2d68fc7cb4236e21532e6f2b5b540e4eb06333732bf534"
+      "sha256": "sha256:476b87a66d5b068ba75388c7780d26fcd77d0ebaf2832d514b897328bc67fef4"
     },
     "nex-ae-api": {
       "path": "contracts/openapi/nex-ae-api.openapi.yaml",
@@ -22,7 +22,7 @@
     },
     "nex-eos": {
       "path": "contracts/openapi/nex-eos.openapi.yaml",
-      "sha256": "sha256:41982a3ac21fed37a737fd61f5fe573f4d0f6561d40a95cfc8370d53791bc3ff"
+      "sha256": "sha256:00b9f85943ae94c36df4990f701d2b21529d34a17ab4d80a378c01b38ab0a452"
     },
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",

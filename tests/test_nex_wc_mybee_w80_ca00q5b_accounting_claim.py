@@ -590,7 +590,12 @@ def test_rejected_item_is_terminal_and_resubmission_uses_a_new_claim_identity() 
     )
     ApprovalDecisionService(
         work_items,
-        authorizer=ApprovalDecisionAuthorizer(authority, claim_source=claims),
+        authorizer=ApprovalDecisionAuthorizer(
+            authority,
+            claim_source=claims,
+            clock=lambda: NOW,
+        ),
+        clock=lambda: NOW,
     ).decide(
         tenant_id=TENANT,
         approval_work_item_id=WORK_ID,

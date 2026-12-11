@@ -60,6 +60,7 @@ EXPECTED_LOOPBACK_INVENTORY = (
     ("services/nex-ae-api/nex_ae_api/nsl_eos_write_execution.py", 1),
     ("services/nex-ae-api/nex_ae_api/oa_session_client.py", 1),
     ("services/nex-ae-api/nex_ae_api/project_application_facade.py", 2),
+    ("services/nex-ae-api/nex_ae_api/project_budget_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/project_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/recovery_requests.py", 2),
     ("services/nex-ae-api/nex_ae_api/repaired_response_client.py", 1),

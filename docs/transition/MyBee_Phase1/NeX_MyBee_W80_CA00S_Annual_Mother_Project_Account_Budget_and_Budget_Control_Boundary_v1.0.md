@@ -586,6 +586,22 @@ Run restart, replay, concurrent control, ACK-loss, cross-Tenant, rebuild,
 numbered screenshot, zero-residue, and Repository Full Gate acceptance. Record
 the exact migration, operation, capability, and release-set evidence.
 
+**As-Built:** CLOSED on 2026-12-11 without a database migration, new table, or
+new queue. The protected closure admits 17 canonical Budget operations across
+five OA scopes and freezes release-set digest
+`sha256:01d87267fa33f445a80b44922235d573c0a479a36a2beba58e204a7cd381213e`.
+Focused regression, three actual EOS PostgreSQL smokes, authenticated desktop
+and mobile Playwright acceptance, restart/replay/ACK-loss/cross-Tenant and
+concurrent-control matrices, deterministic projection rebuild, and zero AE,
+EOS, OA, or WC schema residue passed. No remote provider or secret was used.
+
+Exact-head Repository Full Gate run `w80-ca00s8-full-20261211-r4` passed under
+profile `ca00i7`: 1,967 test files, 3,271.074 seconds, statement `96.0139%`, and
+branch `94.5345%`. Contract, ownership, immutable lock, WC clock, and canonical
+loopback-inventory drift found during the gate were reconciled and the complete
+gate was rerun successfully. Detailed retained evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00s8_protected_closure.md`.
+
 ## 11. Acceptance Invariants
 
 W80-CA00S closes only when all of the following hold:
