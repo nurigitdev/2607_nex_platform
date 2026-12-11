@@ -97,3 +97,11 @@ docs/slices/r15_s01*.md text eol=lf
 # R15-S01 externally pinned admission bytes on both checkout platforms.
 deployment/locks/nsl-rust-native-primary-*.json text eol=lf
 deployment/locks/rust-native-primary/** text eol=lf
+
+# R15-S02 preparation has its own portable source and migration bytes.
+services/nsl-production/** text eol=lf
+database/nex-ae-api/limited-primary-migrations/** text eol=lf
+tests/*r15_s02*.py text eol=lf
+.github/workflows/nsl-limited-primary-preparation.yml text eol=lf
+docs/slices/r15_s02*.md text eol=lf
+deployment/environments/production.yaml text eol=lf
