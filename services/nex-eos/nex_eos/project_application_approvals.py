@@ -48,6 +48,7 @@ from .project_applications import (
     EosProjectApplicationError,
     SqlAlchemyEosProjectApplicationRepository,
 )
+from .project_budget_intents import project_budget_intent_from_application
 from .project_entitlement_events import append_project_entitlement_snapshot
 from .project_lifecycle_events import append_project_lifecycle_event
 from .project_memberships import (
@@ -1034,7 +1035,12 @@ def _project_application_review_display(
     application_revision = int(
         approval.get("application_revision", application["current_revision"])
     )
-    return {
+    budget_intent = (
+        project_budget_intent_from_application(payload)
+        if payload.get("schema_version") == "eos_project_application_draft.v3"
+        else None
+    )
+    projection = {
         "schema_version": "eos_project_application_review_display.v1",
         "tenant_id": application["tenant_id"],
         "project_request_code": application["project_request_code"],
@@ -1059,6 +1065,16 @@ def _project_application_review_display(
         "attachment_batch_id": attachment_batch_id,
         "attachment_manifest_hash": attachment_manifest_hash,
         "attachments": attachments,
+    }
+    if budget_intent is None:
+        return projection
+    return {
+        **projection,
+        "schema_version": "eos_project_application_review_display.v2",
+        "parent_project_id": payload.get("parent_project_id"),
+        "nvt_project_id": payload.get("nvt_project_id"),
+        "budget_intent": budget_intent,
+        "budget_authority_context": payload["budget_authority_context"],
     }
 
 

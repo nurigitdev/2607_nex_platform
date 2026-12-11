@@ -336,6 +336,7 @@ def _draft(
         currency=str(payload.get("currency", "KRW")),
         overview=str(payload.get("overview", "")),
         attachment_manifest=payload.get("attachment_manifest"),
+        budget_intent=payload.get("budget_intent"),
     )
 
 

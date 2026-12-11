@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/project_application_review_display.v2.schema.json",
+  "title": "EOS Project Application Approval Review Display With Initial Budget",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "project_request_code",
+    "application_revision",
+    "application_request_hash",
+    "application_state",
+    "approval_state",
+    "active_stage_order",
+    "stage_count",
+    "name",
+    "overview",
+    "purpose_type",
+    "requester_subject_id",
+    "project_owner_subject_id",
+    "project_manager_subject_id",
+    "company_id",
+    "parent_project_id",
+    "nvt_project_id",
+    "start_date",
+    "end_date",
+    "currency",
+    "initial_members",
+    "attachment_batch_id",
+    "attachment_manifest_hash",
+    "attachments",
+    "budget_intent",
+    "budget_authority_context"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_project_application_review_display.v2"},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "project_request_code": {"type": "string", "pattern": "^[A-Z0-9]{4}R[0-9]{6}$"},
+    "application_revision": {"type": "integer", "minimum": 1},
+    "application_request_hash": {"$ref": "#/$defs/hashRef"},
+    "application_state": {"enum": ["SUBMITTED", "APPROVED", "REJECTED"]},
+    "approval_state": {"enum": ["PENDING", "APPROVED", "REJECTED"]},
+    "active_stage_order": {"type": ["integer", "null"], "minimum": 1},
+    "stage_count": {"type": "integer", "minimum": 1, "maximum": 5},
+    "name": {"type": "string", "minLength": 1, "maxLength": 256},
+    "overview": {"type": "string", "maxLength": 4000},
+    "purpose_type": {"enum": ["D", "M", "S", "O", "I", "G"]},
+    "requester_subject_id": {"$ref": "#/$defs/scopedId"},
+    "project_owner_subject_id": {"$ref": "#/$defs/scopedId"},
+    "project_manager_subject_id": {"$ref": "#/$defs/scopedId"},
+    "company_id": {"type": "string", "format": "uuid"},
+    "parent_project_id": {"type": ["string", "null"], "format": "uuid"},
+    "nvt_project_id": {"type": ["string", "null"], "format": "uuid"},
+    "start_date": {"type": ["string", "null"], "format": "date"},
+    "end_date": {"type": ["string", "null"], "format": "date"},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "initial_members": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject_id", "member_role"],
+        "properties": {
+          "subject_id": {"$ref": "#/$defs/scopedId"},
+          "member_role": {"enum": ["OWNER", "MANAGER", "MEMBER", "VIEWER"]}
+        }
+      }
+    },
+    "attachment_batch_id": {"type": ["string", "null"], "format": "uuid"},
+    "attachment_manifest_hash": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/hashRef"}
+      ]
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attachment_id",
+          "object_ref",
+          "display_name",
+          "media_type",
+          "size_bytes",
+          "content_sha256"
+        ],
+        "properties": {
+          "attachment_id": {"type": "string", "format": "uuid"},
+          "object_ref": {"type": "string", "minLength": 16, "maxLength": 256},
+          "display_name": {"type": "string", "minLength": 1, "maxLength": 512},
+          "media_type": {"type": "string", "minLength": 3, "maxLength": 192},
+          "size_bytes": {"type": "integer", "minimum": 1},
+          "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "budget_intent": {"$ref": "#/$defs/budgetIntent"},
+    "budget_authority_context": {"$ref": "#/$defs/budgetAuthorityContext"}
+  },
+  "$defs": {
+    "hashRef": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "scopedId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$"
+    },
+    "money": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,15})\\.[0-9]{4}$"
+    },
+    "budgetIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "mode",
+        "context_kind",
+        "requested_posting_policy",
+        "fiscal_year",
+        "effective_from",
+        "effective_until",
+        "rationale",
+        "rough",
+        "account_lines",
+        "intent_hash"
+      ],
+      "properties": {
+        "schema_version": {"const": "eos_project_budget_intent.v1"},
+        "mode": {"enum": ["ROUGH", "ACCOUNT_DETAILED"]},
+        "context_kind": {"enum": ["ANNUAL_MOTHER", "CHILD_PROJECT"]},
+        "requested_posting_policy": {
+          "type": ["string", "null"],
+          "enum": ["CHILD_ONLY", "MOTHER_AND_CHILD", null]
+        },
+        "fiscal_year": {"type": "integer", "minimum": 2000, "maximum": 9999},
+        "effective_from": {"type": "string", "format": "date"},
+        "effective_until": {"type": ["string", "null"], "format": "date"},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "rough": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["currency", "total_amount"],
+              "properties": {
+                "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+                "total_amount": {"$ref": "#/$defs/money"}
+              }
+            }
+          ]
+        },
+        "account_lines": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_no",
+              "account_code",
+              "currency",
+              "amount",
+              "partition_intent",
+              "effective_from",
+              "effective_until",
+              "rationale"
+            ],
+            "properties": {
+              "line_no": {"type": "integer", "minimum": 1},
+              "account_code": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+              },
+              "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+              "amount": {"$ref": "#/$defs/money"},
+              "partition_intent": {
+                "type": ["string", "null"],
+                "enum": ["MOTHER_DIRECT", "UNALLOCATED_POOL", null]
+              },
+              "effective_from": {"type": "string", "format": "date"},
+              "effective_until": {"type": ["string", "null"], "format": "date"},
+              "rationale": {"type": "string", "minLength": 1, "maxLength": 1000}
+            }
+          }
+        },
+        "intent_hash": {"$ref": "#/$defs/hashRef"}
+      }
+    },
+    "budgetAuthorityContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "context_kind",
+        "fiscal_year",
+        "budget_book_status",
+        "book_version",
+        "mother_project_code",
+        "posting_policy"
+      ],
+      "properties": {
+        "schema_version": {"const": "eos_project_budget_authority_context.v1"},
+        "context_kind": {"enum": ["ANNUAL_MOTHER", "CHILD_PROJECT"]},
+        "fiscal_year": {"type": "integer", "minimum": 2000, "maximum": 9999},
+        "budget_book_status": {"enum": ["PENDING_INITIAL_BOOK", "ACTIVE"]},
+        "book_version": {"type": ["integer", "null"], "minimum": 1},
+        "mother_project_code": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+          ]
+        },
+        "posting_policy": {
+          "type": ["string", "null"],
+          "enum": ["CHILD_ONLY", "MOTHER_AND_CHILD", null]
+        }
+      }
+    }
+  }
+}

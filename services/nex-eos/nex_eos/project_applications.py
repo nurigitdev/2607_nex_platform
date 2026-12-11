@@ -30,10 +30,19 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from .account_catalog import EOS_COMPANY_ACCOUNT_POLICY_TABLE
+from .accounts import EOS_ACCOUNT_TABLE
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
+from .budget_books import EOS_BUDGET_BOOK_TABLE
 from .business_transactions import EOS_METADATA
 from .legal_entities import EOS_LEGAL_ENTITY_TABLE
 from .organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
+from .project_budget_intents import (
+    EosProjectBudgetIntentError,
+    authority_bind_project_budget_intent,
+    bind_project_budget_intent_to_application,
+    project_budget_intent_from_application,
+)
 from .projects import (
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_TABLE,
@@ -236,6 +245,8 @@ class ProjectApplicationDraft:
     currency: str = "KRW"
     overview: str = ""
     attachment_manifest: Mapping[str, Any] | None = None
+    budget_intent: Mapping[str, Any] | None = None
+    budget_authority_context: Mapping[str, Any] | None = None
 
 
 class SqlAlchemyEosProjectApplicationRepository:
@@ -427,6 +438,185 @@ class SqlAlchemyEosProjectApplicationRepository:
             raise _conflict("Default Project application authority conflicts") from exc
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
+
+    def admit_budget_intent(
+        self,
+        *,
+        tenant_id: str,
+        company_id: str,
+        default_nvt_project_id: str,
+        budget_intent: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        tenant = _tenant_code(tenant_id)
+        company = _uuid("company_id", company_id)
+        default_nvt = _uuid("nvt_project_id", default_nvt_project_id)
+        fiscal_year, effective_from = _budget_intent_probe(budget_intent)
+        try:
+            with self._session_factory() as session:
+                latest_book = (
+                    session.execute(
+                        select(EOS_BUDGET_BOOK_TABLE)
+                        .where(
+                            EOS_BUDGET_BOOK_TABLE.c.tenant_id == tenant,
+                            EOS_BUDGET_BOOK_TABLE.c.company_id == company,
+                            EOS_BUDGET_BOOK_TABLE.c.fiscal_year == fiscal_year,
+                        )
+                        .order_by(EOS_BUDGET_BOOK_TABLE.c.book_version.desc())
+                        .limit(1)
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if latest_book is None:
+                    context_kind = "ANNUAL_MOTHER"
+                    parent_project_id = None
+                    nvt_project_id = default_nvt
+                    authority_context = {
+                        "schema_version": "eos_project_budget_authority_context.v1",
+                        "context_kind": context_kind,
+                        "fiscal_year": fiscal_year,
+                        "budget_book_status": "PENDING_INITIAL_BOOK",
+                        "book_version": None,
+                        "mother_project_code": None,
+                        "posting_policy": None,
+                    }
+                else:
+                    _require_active_budget_book(latest_book, effective_from)
+                    mother = (
+                        session.execute(
+                            select(EOS_PROJECT_TABLE).where(
+                                EOS_PROJECT_TABLE.c.tenant_id == tenant,
+                                EOS_PROJECT_TABLE.c.project_id
+                                == latest_book["mother_project_id"],
+                            )
+                        )
+                        .mappings()
+                        .one_or_none()
+                    )
+                    if (
+                        mother is None
+                        or mother["status"] != "ACTIVE"
+                        or mother["parent_project_id"] is not None
+                        or mother["project_code"] != latest_book["mother_project_code"]
+                    ):
+                        raise _conflict(
+                            "Annual Budget Book Mother Project authority is unavailable"
+                        )
+                    context_kind = "CHILD_PROJECT"
+                    parent_project_id = str(mother["project_id"])
+                    nvt_project_id = None
+                    authority_context = {
+                        "schema_version": "eos_project_budget_authority_context.v1",
+                        "context_kind": context_kind,
+                        "fiscal_year": fiscal_year,
+                        "budget_book_status": "ACTIVE",
+                        "book_version": int(latest_book["book_version"]),
+                        "mother_project_code": str(latest_book["mother_project_code"]),
+                        "posting_policy": str(latest_book["posting_policy"]),
+                    }
+                canonical = authority_bind_project_budget_intent(
+                    budget_intent,
+                    context_kind=context_kind,
+                )
+                _require_budget_book_covers_intent(latest_book, canonical)
+                self._require_company_coa(session, tenant, company, canonical)
+                return {
+                    "budget_intent": canonical,
+                    "budget_authority_context": authority_context,
+                    "parent_project_id": parent_project_id,
+                    "nvt_project_id": nvt_project_id,
+                }
+        except EosProjectApplicationError:
+            raise
+        except EosProjectBudgetIntentError as exc:
+            raise _invalid(exc.detail) from exc
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    @staticmethod
+    def _require_company_coa(
+        session: Session,
+        tenant_id: str,
+        company_id: str,
+        budget_intent: Mapping[str, Any],
+    ) -> None:
+        if budget_intent["mode"] != "ACCOUNT_DETAILED":
+            return
+        for line in budget_intent["account_lines"]:
+            line_from = date.fromisoformat(line["effective_from"])
+            line_until = (
+                date.fromisoformat(line["effective_until"])
+                if line["effective_until"] is not None
+                else None
+            )
+            row = (
+                session.execute(
+                    select(
+                        EOS_ACCOUNT_TABLE.c.account_id,
+                        EOS_ACCOUNT_TABLE.c.status.label("account_status"),
+                        EOS_ACCOUNT_TABLE.c.effective_from.label("account_from"),
+                        EOS_ACCOUNT_TABLE.c.effective_until.label("account_until"),
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.allowed_currencies,
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.is_postable_leaf,
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.valid_from,
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.valid_until,
+                    )
+                    .select_from(
+                        EOS_ACCOUNT_TABLE.join(
+                            EOS_COMPANY_ACCOUNT_POLICY_TABLE,
+                            (
+                                EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.tenant_id
+                                == EOS_ACCOUNT_TABLE.c.tenant_id
+                            )
+                            & (
+                                EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.account_id
+                                == EOS_ACCOUNT_TABLE.c.account_id
+                            ),
+                        )
+                    )
+                    .where(
+                        EOS_ACCOUNT_TABLE.c.tenant_id == tenant_id,
+                        EOS_ACCOUNT_TABLE.c.account_code == line["account_code"],
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.company_id == company_id,
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.state == "APPROVED",
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.valid_from <= line_from,
+                    )
+                    .order_by(
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.valid_from.desc(),
+                        EOS_COMPANY_ACCOUNT_POLICY_TABLE.c.rule_revision.desc(),
+                    )
+                    .limit(1)
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None or row["account_status"] != "ACTIVE":
+                raise _conflict(
+                    f"Account {line['account_code']} is not active in Company COA"
+                )
+            if row["account_from"] > line_from or not _period_covers(
+                row["account_until"], line_until
+            ):
+                raise _conflict(
+                    f"Account {line['account_code']} is not effective for Budget period"
+                )
+            if not row["is_postable_leaf"]:
+                raise _conflict(
+                    f"Account {line['account_code']} is not a postable leaf"
+                )
+            if not _period_covers(row["valid_until"], line_until):
+                raise _conflict(
+                    f"Account {line['account_code']} policy does not cover Budget period"
+                )
+            allowed = row["allowed_currencies"]
+            if (
+                not isinstance(allowed, Sequence)
+                or isinstance(allowed, (str, bytes))
+                or line["currency"] not in allowed
+            ):
+                raise _conflict(
+                    f"Account {line['account_code']} does not allow Budget currency"
+                )
 
     @staticmethod
     def _resolve_applicant_company(
@@ -1165,13 +1355,30 @@ class EosProjectApplicationService:
             tenant_id=value.tenant_id,
             applicant_subject_id=requester,
         )
+        parent_project_id = None
+        nvt_project_id = defaults["nvt_project_id"]
+        budget_intent = None
+        budget_authority_context = None
+        if value.budget_intent is not None:
+            admitted = self._repository.admit_budget_intent(
+                tenant_id=value.tenant_id,
+                company_id=defaults["company_id"],
+                default_nvt_project_id=defaults["nvt_project_id"],
+                budget_intent=value.budget_intent,
+            )
+            parent_project_id = admitted["parent_project_id"]
+            nvt_project_id = admitted["nvt_project_id"]
+            budget_intent = admitted["budget_intent"]
+            budget_authority_context = admitted["budget_authority_context"]
         return replace(
             value,
             applicant_subject_id=requester,
             project_owner_subject_id=requester,
-            parent_project_id=None,
-            nvt_project_id=defaults["nvt_project_id"],
+            parent_project_id=parent_project_id,
+            nvt_project_id=nvt_project_id,
             company_id=defaults["company_id"],
+            budget_intent=budget_intent,
+            budget_authority_context=budget_authority_context,
         )
 
     def submit(
@@ -1429,7 +1636,7 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         tenant_id=tenant_id,
         owner_subject_id=owner,
     )
-    return {
+    payload = {
         "schema_version": "eos_project_application_draft.v2",
         "tenant_id": tenant_id,
         "tenant_code": tenant_id,
@@ -1451,6 +1658,122 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         "overview": overview,
         "attachment_manifest": attachment_manifest,
     }
+    if value.budget_intent is None:
+        if value.budget_authority_context is not None:
+            raise _invalid("budget_authority_context requires budget_intent")
+        return payload
+    if value.budget_authority_context is None:
+        raise _invalid("budget_intent requires authority-derived context")
+    try:
+        payload = bind_project_budget_intent_to_application(
+            payload, value.budget_intent
+        )
+    except EosProjectBudgetIntentError as exc:
+        raise _invalid(exc.detail) from exc
+    payload["budget_authority_context"] = _budget_authority_context(
+        value.budget_authority_context,
+        budget_intent=project_budget_intent_from_application(payload),
+    )
+    return payload
+
+
+def _budget_intent_probe(value: Mapping[str, Any]) -> tuple[int, date]:
+    if not isinstance(value, Mapping):
+        raise _invalid("budget_intent must be an object")
+    if "context_kind" in value or "intent_hash" in value:
+        raise _invalid("budget_intent cannot provide authority-owned fields")
+    fiscal_year = value.get("fiscal_year")
+    if isinstance(fiscal_year, bool) or not isinstance(fiscal_year, int):
+        raise _invalid("budget_intent fiscal_year must be an integer")
+    raw_effective_from = value.get("effective_from")
+    if isinstance(raw_effective_from, datetime):
+        raise _invalid("budget_intent.effective_from must be a date")
+    if isinstance(raw_effective_from, date):
+        effective_from = raw_effective_from
+    elif isinstance(raw_effective_from, str):
+        try:
+            effective_from = date.fromisoformat(raw_effective_from)
+        except ValueError as exc:
+            raise _invalid("budget_intent.effective_from must be a date") from exc
+    else:
+        raise _invalid("budget_intent.effective_from must be a date")
+    return fiscal_year, effective_from
+
+
+def _require_active_budget_book(
+    book: Mapping[str, Any], effective_from: date
+) -> None:
+    if book["state"] != "ACTIVE":
+        raise _conflict("Annual Budget Book must be ACTIVE")
+    if book["effective_from"] > effective_from or (
+        book["effective_until"] is not None
+        and book["effective_until"] < effective_from
+    ):
+        raise _conflict("Annual Budget Book is not effective for Budget intent")
+
+
+def _require_budget_book_covers_intent(
+    book: Mapping[str, Any] | None, intent: Mapping[str, Any]
+) -> None:
+    if book is None:
+        return
+    intent_until = (
+        date.fromisoformat(intent["effective_until"])
+        if intent["effective_until"] is not None
+        else None
+    )
+    if not _period_covers(book["effective_until"], intent_until):
+        raise _conflict("Annual Budget Book does not cover Budget intent period")
+
+
+def _period_covers(authority_until: date | None, requested_until: date | None) -> bool:
+    if requested_until is None:
+        return authority_until is None
+    return authority_until is None or authority_until >= requested_until
+
+
+def _budget_authority_context(
+    value: Mapping[str, Any], *, budget_intent: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    if not isinstance(value, Mapping) or budget_intent is None:
+        raise _invalid("budget_authority_context is invalid")
+    expected = {
+        "schema_version",
+        "context_kind",
+        "fiscal_year",
+        "budget_book_status",
+        "book_version",
+        "mother_project_code",
+        "posting_policy",
+    }
+    supplied = dict(value)
+    if set(supplied) != expected or supplied.get("schema_version") != (
+        "eos_project_budget_authority_context.v1"
+    ):
+        raise _invalid("budget_authority_context fields are invalid")
+    if (
+        supplied.get("context_kind") != budget_intent["context_kind"]
+        or supplied.get("fiscal_year") != budget_intent["fiscal_year"]
+    ):
+        raise _invalid("budget_authority_context does not match Budget intent")
+    if supplied["context_kind"] == "ANNUAL_MOTHER":
+        if (
+            supplied.get("budget_book_status") != "PENDING_INITIAL_BOOK"
+            or supplied.get("book_version") is not None
+            or supplied.get("mother_project_code") is not None
+            or supplied.get("posting_policy") is not None
+        ):
+            raise _invalid("Annual Mother Budget authority context is invalid")
+    elif (
+        supplied.get("budget_book_status") != "ACTIVE"
+        or isinstance(supplied.get("book_version"), bool)
+        or not isinstance(supplied.get("book_version"), int)
+        or supplied["book_version"] <= 0
+        or not isinstance(supplied.get("mother_project_code"), str)
+        or supplied.get("posting_policy") not in {"CHILD_ONLY", "MOTHER_AND_CHILD"}
+    ):
+        raise _invalid("Child Project Budget authority context is invalid")
+    return json.loads(canonical_json(supplied))
 
 
 def _project_application_attachment_manifest(

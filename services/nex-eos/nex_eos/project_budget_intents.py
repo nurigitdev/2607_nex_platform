@@ -51,6 +51,7 @@ _INTENT_FIELDS = frozenset(
         "intent_hash",
     }
 )
+_BUSINESS_INPUT_FIELDS = _INTENT_FIELDS - {"context_kind", "intent_hash"}
 
 
 class EosProjectBudgetIntentError(ValueError):
@@ -145,6 +146,19 @@ def project_budget_intent_hash(value: Mapping[str, Any]) -> str:
     semantic.pop("intent_hash", None)
     return semantic_sha256_hash_ref(
         {"domain": PROJECT_BUDGET_INTENT_HASH_DOMAIN, "intent": semantic}
+    )
+
+
+def authority_bind_project_budget_intent(
+    value: Mapping[str, Any], *, context_kind: str
+) -> dict[str, Any]:
+    supplied = _mapping("budget_intent", value)
+    if set(supplied) != _BUSINESS_INPUT_FIELDS:
+        raise _invalid(
+            "ProjectBudgetIntent business input must not contain authority fields"
+        )
+    return normalize_project_budget_intent(
+        {**supplied, "context_kind": context_kind}
     )
 
 
