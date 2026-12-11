@@ -1,9 +1,9 @@
 # R15-S01 — development/test Rust Primary
 
-Status: **IMPLEMENTATION COMPLETE; FINAL QUALIFICATION IN PROGRESS.** This is
-the R15-S01 development/test composition. R15-S02 production admission is outside
-this Slice. Completion requires the linked local and original-artifact CI
-evidence, not just a passing frozen Core run.
+Status: **PASS — R15-S01 development/test scope complete.** Machine-readable
+acceptance is [r15_s01_acceptance.json](r15_s01_acceptance.json). The separate
+production-admission Slice R15-S02 has not been started.
+
 
 ## Execution and ownership
 
@@ -91,13 +91,13 @@ accepted.
 
 | Requirement | Slice status | Verification and evidence |
 | --- | --- | --- |
-| NSL-RUST-CUT-002 | QUALIFICATION_PENDING, R15-S01 dev/test scope | Native planner → Queue → Worker; READ 0.1/0.2 and protected WRITE; Python observational comparison |
-| NSL-RUST-CUT-008 | QUALIFICATION_PENDING | Frozen-Oracle full synthetic NSO/Result/intent/Audit/Replay comparison; protected success comparisons MATCH |
-| NSL-RUST-INT-001/002 | IMPLEMENTED by frozen Core; integration qualification pending | Exact Job snapshot, RuntimeResult envelope and progress identity/order tests |
-| NSL-RUST-HASH-006, AUD-002, DIFF-009 | QUALIFICATION_PENDING | Original Oracle blobs verified before compile/READ/WRITE/Audit comparison; original corpus unchanged |
-| NSL-RUST-REPLAY-001/002/003/006, SEC-010 | QUALIFICATION_PENDING | Actual encrypted evidence, current principal, no live WRITE delegate, call-count zero |
-| NSL-RUST-SEC-004, RUN-018 | QUALIFICATION_PENDING | Credential screening of public wire and broker; authenticated storage; safe codeless paths |
-| NSL-RUST-PERF-007 | QUALIFICATION_PENDING | ACK loss and partial delivery rollback; persistent delivery/phase fences; provider count remains one |
+| NSL-RUST-CUT-002 | IMPLEMENTED, R15-S01 dev/test scope | Native planner → Queue → Worker; READ 0.1/0.2 and protected WRITE; Python observational comparison |
+| NSL-RUST-CUT-008 | VERIFIED, R15-S01 | Frozen-Oracle full synthetic NSO/Result/intent/Audit/Replay comparison; protected success comparisons MATCH |
+| NSL-RUST-INT-001/002 | VERIFIED by frozen Core and R15-S01 integration | Exact Job snapshot, RuntimeResult envelope and progress identity/order tests |
+| NSL-RUST-HASH-006, AUD-002, DIFF-009 | VERIFIED, R15-S01 | Original Oracle blobs verified before compile/READ/WRITE/Audit comparison; original corpus unchanged |
+| NSL-RUST-REPLAY-001/002/003/006, SEC-010 | VERIFIED, R15-S01 | Actual encrypted evidence, current principal, no live WRITE delegate, call-count zero |
+| NSL-RUST-SEC-004, RUN-018 | VERIFIED, R15-S01 | Credential screening of public wire and broker; authenticated storage; safe codeless paths |
+| NSL-RUST-PERF-007 | VERIFIED, R15-S01 | ACK loss and partial delivery rollback; persistent delivery/phase fences; provider count remains one |
 
 Frozen Core statement/branch metrics are reported separately from the newly
 scoped Platform host. New host coverage uses the qualified per-executable LLVM
@@ -105,3 +105,30 @@ collector with no source exclusions and the existing Platform 95%/94% thresholds
 The Python integration enforces the same thresholds for every new module. Final
 evidence must identify original producer source, both original artifact ZIP
 digests, target binary digests, startup admission and Linux/Windows conclusions.
+
+
+## Final verification
+
+Producer source `8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab` and its original
+Linux/Windows ZIPs are immutable. Admission metadata commit
+`99b90f0e414f9a12e7d1d82848f5e7d848bc9751` pins entry SHA-256
+`7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896`.
+The producer qualification JSON is a pre-admission historical snapshot; the
+acceptance JSON above records the completed admission gate. Documentation-only
+follow-ups preserve all 660 producer-owned source bytes and this admission pin.
+
+- [Original producer CI](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48710315238): Linux and Windows SUCCESS.
+- [Original-artifact startup admission CI](https://github.com/nurigitdev/2607_nex_platform/actions/runs/48713892324): Linux 367 PASS; Windows 334 PASS and 33 explicitly unconfigured protected-PostgreSQL cases skipped. Windows skips are not live database acceptance.
+- [Frozen Core Rust CI](https://github.com/nurigitdev/2608_nsl/actions/runs/48694569313) and [Python CI](https://github.com/nurigitdev/2608_nsl/actions/runs/48694572827): SUCCESS.
+- NSL local Python quality, exactly once: 2,391 PASS; statement 99.28%, branch 98.11%.
+- Platform full checkpoint: 23,812 PASS, 235 protected/environment skips; statement 98.20%, branch 96.58%; contract and architecture audits PASS.
+- Frozen Core Rust: 22,532/22,759 executable lines (statement proxy), 3,084/3,146 branches: **99.00% / 98.03%**.
+- Separate new Platform Rust host: 2,429/2,555 executable lines, 233/246 branches: **95.07% / 94.72%**, LLVM warnings0, no exclusions.
+- Admitted Python integration, all 13 new modules: Linux **99.33% / 98.45%**; Windows **98.82% / 97.09%**, with each file meeting 95%/94%.
+- Original admitted release on local Ubuntu20.04.6/glibc2.31: protected PostgreSQL/OA/WC/EOS and delivery recovery **33 PASS**. Retried delivery calls no provider; successful completed-write recovery preserves the original single business WRITE.
+- Original 315 producer sources, 50 deployment locks, Oracle and parity pins: unchanged. Owned local and CI PostgreSQL containers/volumes: removed.
+
+Normal terminal handoff enters AE's existing RESULT_VERIFY phase atomically with
+its StepResult. Recovery preserves an already recorded completion time or uses
+the persisted StepResult completion time, without changing the native Result.
+A concurrent incompatible Agent phase rolls back publication.

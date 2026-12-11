@@ -111,3 +111,11 @@ Current implementation note: migration2203 already supports outer capability/
 executable-plan1.2. No existing DB constraint was relaxed. The separately
 versioned nested native binding is validated only by the admitted composition.
 Actual protected PostgreSQL plan repositories→Queue→Worker have been exercised.
+
+
+## Implementation closure
+
+User-approved contract implemented and verified in R15-S01. The pre-decision
+observations above are historical. See [final acceptance](r15_s01_native_primary.md#final-verification)
+and [machine-readable evidence](r15_s01_acceptance.json) for original-artifact
+CI, current authority, immutable Result delivery and cleanup proof.

@@ -93,3 +93,11 @@ ZIP16479325512 SHA-256f98c382757ba66d6fba26fe48a1ceedc0325c3748e2053b75121b0a2d8
 verified:22532/22759 statement proxy99.00%;3084/3146branch98.03%; LLVMwarnings0.
 This is the frozen Core scope, not the unfinished new Platform host scope.
 Owned PostgreSQL schemas/container/volume and private credentials were removed.
+
+
+## Implementation closure
+
+User-approved contract implemented and verified in R15-S01. The pre-decision
+observations above are historical. See [final acceptance](r15_s01_native_primary.md#final-verification)
+and [machine-readable evidence](r15_s01_acceptance.json) for original-artifact
+CI, current authority, immutable Result delivery and cleanup proof.

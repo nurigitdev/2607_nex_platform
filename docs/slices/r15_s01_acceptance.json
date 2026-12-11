@@ -1,0 +1,197 @@
+{
+  "admission": {
+    "commit": "99b90f0e414f9a12e7d1d82848f5e7d848bc9751",
+    "path": "deployment/locks/nsl-rust-native-primary-v1-8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab.json",
+    "sha256": "7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896"
+  },
+  "admitted_python_integration": {
+    "x86_64-pc-windows-msvc": {
+      "branch_percent": 97.09,
+      "counts": [
+        1176,
+        1190,
+        501,
+        516
+      ],
+      "modules": 13,
+      "report_sha256": "133d712d6e743913266614cc6c4a275524609d6faa36c758b803b1e2f79c9348",
+      "statement_percent": 98.82
+    },
+    "x86_64-unknown-linux-gnu": {
+      "branch_percent": 98.45,
+      "counts": [
+        1182,
+        1190,
+        508,
+        516
+      ],
+      "modules": 13,
+      "report_sha256": "aed427c01b0a32c2aef0c07bf63f2bb33ff08dcc88ff336615aba9dbf0cba0b1",
+      "statement_percent": 99.33
+    }
+  },
+  "authorized_decisions": [
+    "separate dev/test Primary host/profile/storage/admission",
+    "versioned native Skill binding and planning admission",
+    "explicit isolated requester replay scope",
+    "explicit stored-result delivery-only recovery"
+  ],
+  "behavior": {
+    "automatic_write_retries": 0,
+    "completed_delivery_original_provider_calls": 1,
+    "current_authority_retention_lease_and_receipt_identity_verified": true,
+    "delivery_provider_calls": 0,
+    "original_result_audit_immutable": true,
+    "publication_transaction_rollback_verified": true,
+    "python_parallel_live_write_calls": 0,
+    "unknown_commit_preserves_reconciliation": true,
+    "waiting_preserves_approval_request": true
+  },
+  "ci": {
+    "admission": {
+      "head_sha": "99b90f0e414f9a12e7d1d82848f5e7d848bc9751",
+      "linux": "SUCCESS",
+      "linux_tests_passed": 367,
+      "original_zip_proof": {
+        "artifacts": [
+          {
+            "digest": "sha256:0e53fcca76e74994b47682c70d143417fdcea376fc5159e1ddb000e9c887eb04",
+            "id": 16487545769,
+            "name": "admitted-native-primary-evidence-x86_64-unknown-linux-gnu",
+            "size_in_bytes": 519105
+          },
+          {
+            "digest": "sha256:de9e6d909fbf0535bc9ee9bb26919cc02b99c637afcbb2beb8b44ec18613cef8",
+            "id": 16487201295,
+            "name": "admitted-native-primary-evidence-x86_64-pc-windows-msvc",
+            "size_in_bytes": 510713
+          }
+        ],
+        "head_sha": "99b90f0e414f9a12e7d1d82848f5e7d848bc9751",
+        "run_id": 48713892324,
+        "status": "PASS"
+      },
+      "run_id": 48713892324,
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48713892324",
+      "windows": "SUCCESS",
+      "windows_protected_pg_skipped": 33,
+      "windows_tests_passed": 334
+    },
+    "producer": {
+      "head_sha": "8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab",
+      "linux": "SUCCESS",
+      "run_id": 48710315238,
+      "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/48710315238",
+      "windows": "SUCCESS"
+    }
+  },
+  "cleanup": {
+    "ci_postgresql": "PASS; owned container and volume removed",
+    "local_postgresql": "PASS; owned container and volume removed"
+  },
+  "format": "NEX-R15-S01-ACCEPTANCE",
+  "frozen_core": {
+    "branch_percent": 98.03,
+    "commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+    "counts": [
+      22532,
+      22759,
+      3084,
+      3146
+    ],
+    "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+    "python_ci": 48694572827,
+    "rust_ci": 48694569313,
+    "statement_percent": 99.0
+  },
+  "local_admitted_original_release": {
+    "automatic_write_retries": 0,
+    "delivery_recovery_provider_calls": 0,
+    "glibc": "2.31",
+    "os": "Ubuntu 20.04.6 LTS",
+    "parallel_python_live_write_calls": 0,
+    "protected_postgresql_passed": 33
+  },
+  "native_rust": {
+    "branch_percent": 94.72,
+    "counts": [
+      2429,
+      2555,
+      233,
+      246
+    ],
+    "llvm_warnings": 0,
+    "report_sha256": "c0e9a97ddd5bc9627f4f2d4eaf5e4f6aebc240881cfffc3f4e557740e6d92016",
+    "scope": "all twelve Platform host src Rust files; immutable Core separate",
+    "statement_percent": 95.07,
+    "thresholds": {
+      "branch": 94,
+      "statement": 95
+    }
+  },
+  "nsl_python": {
+    "branch_percent": 98.11,
+    "invocations": 1,
+    "passed": 2391,
+    "statement_percent": 99.28
+  },
+  "oracle": {
+    "commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+    "fixed_cases": 4,
+    "python_live_write_calls": 0
+  },
+  "platform_checkpoint": {
+    "branch_percent": 96.58,
+    "contract_examples": 320,
+    "contract_schemas": 274,
+    "negative_examples": 260,
+    "passed": 23812,
+    "skipped": 235,
+    "statement_percent": 98.2
+  },
+  "preservation": {
+    "baseline": "1b8f6ed9ea95af80f570d9977e6f2322f07f384d",
+    "core_source": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+    "old_deployment_lock_files_unchanged": 50,
+    "old_producer_source_files_unchanged": 315,
+    "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+    "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+    "producer_owned_source_files_unchanged": 660
+  },
+  "requirements": [
+    "NSL-RUST-CUT-002",
+    "NSL-RUST-CUT-008",
+    "NSL-RUST-INT-001",
+    "NSL-RUST-INT-002",
+    "NSL-RUST-HASH-006",
+    "NSL-RUST-AUD-002",
+    "NSL-RUST-DIFF-009",
+    "NSL-RUST-REPLAY-001",
+    "NSL-RUST-REPLAY-002",
+    "NSL-RUST-REPLAY-003",
+    "NSL-RUST-REPLAY-006",
+    "NSL-RUST-SEC-004",
+    "NSL-RUST-SEC-010",
+    "NSL-RUST-RUN-018",
+    "NSL-RUST-PERF-007"
+  ],
+  "schema_version": "1.0",
+  "scope": "explicit development/test Rust Primary; Python observational Shadow; production default preserved",
+  "slice": "R15-S01",
+  "source": {
+    "commit": "8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab",
+    "repository": "nurigitdev/2607_nex_platform",
+    "tree": "8c692b8ae1db44de3dcd6c321a62d1d795667faf"
+  },
+  "status": "PASS",
+  "verification_ids": [
+    "R15-S01-ORACLE",
+    "R15-S01-NATIVE-QUALITY",
+    "R15-S01-NATIVE-COVERAGE",
+    "R15-S01-PLATFORM-CHECKPOINT",
+    "R15-S01-CURRENT-AUTHORITY",
+    "R15-S01-PROTECTED-WRITE",
+    "R15-S01-DELIVERY-RECOVERY",
+    "R15-S01-ORIGINAL-ARTIFACT-ADMISSION"
+  ]
+}

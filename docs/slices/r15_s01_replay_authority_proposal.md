@@ -82,3 +82,11 @@ PostgreSQL container/volume and private connection credentials were removed;
 all uniquely created service schemas were removed by their fixtures.
 
 User approved explicit Replay read permission for only the isolated test requester.
+
+
+## Implementation closure
+
+User-approved contract implemented and verified in R15-S01. The pre-decision
+observations above are historical. See [final acceptance](r15_s01_native_primary.md#final-verification)
+and [machine-readable evidence](r15_s01_acceptance.json) for original-artifact
+CI, current authority, immutable Result delivery and cleanup proof.

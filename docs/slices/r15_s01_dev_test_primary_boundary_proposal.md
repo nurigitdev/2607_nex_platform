@@ -129,3 +129,11 @@ Windows skips are not live acceptance. Commit/push only after mandatory gates.
 Requirement scope: NSL-RUST-CUT-002/CUT-008, artifact and wire/Worker integration,
 WRITE/idempotency/commit/verification, approval/checkpoint, Audit/Replay.
 No frozen global traceability baseline is rewritten and R15-S02 is not started.
+
+
+## Implementation closure
+
+User-approved contract implemented and verified in R15-S01. The pre-decision
+observations above are historical. See [final acceptance](r15_s01_native_primary.md#final-verification)
+and [machine-readable evidence](r15_s01_acceptance.json) for original-artifact
+CI, current authority, immutable Result delivery and cleanup proof.
