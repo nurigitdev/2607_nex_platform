@@ -31,7 +31,10 @@
     "attachment_manifest_hash",
     "attachments",
     "budget_intent",
-    "budget_authority_context"
+    "budget_authority_context",
+    "composite_approval_hash",
+    "expert_advisory_policy",
+    "expert_advisory"
   ],
   "properties": {
     "schema_version": {"const": "eos_project_application_review_display.v2"},
@@ -101,7 +104,15 @@
       }
     },
     "budget_intent": {"$ref": "#/$defs/budgetIntent"},
-    "budget_authority_context": {"$ref": "#/$defs/budgetAuthorityContext"}
+    "budget_authority_context": {"$ref": "#/$defs/budgetAuthorityContext"},
+    "composite_approval_hash": {"$ref": "#/$defs/hashRef"},
+    "expert_advisory_policy": {"enum": ["DISABLED", "OPTIONAL", "REQUIRED"]},
+    "expert_advisory": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/expertAdvisory"}
+      ]
+    }
   },
   "$defs": {
     "hashRef": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
@@ -220,6 +231,34 @@
           "type": ["string", "null"],
           "enum": ["CHILD_ONLY", "MOTHER_AND_CHILD", null]
         }
+      }
+    },
+    "expertAdvisory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "evidence_ref",
+        "application_revision_hash",
+        "budget_intent_hash",
+        "recommendation",
+        "summary",
+        "generated_by_agent_ref",
+        "created_at",
+        "expires_at",
+        "evidence_hash"
+      ],
+      "properties": {
+        "schema_version": {"const": "eos_project_budget_expert_advisory.v1"},
+        "evidence_ref": {"$ref": "#/$defs/scopedId"},
+        "application_revision_hash": {"$ref": "#/$defs/hashRef"},
+        "budget_intent_hash": {"$ref": "#/$defs/hashRef"},
+        "recommendation": {"enum": ["SUPPORT", "REVISE", "ESCALATE"]},
+        "summary": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "generated_by_agent_ref": {"$ref": "#/$defs/scopedId"},
+        "created_at": {"type": "string", "format": "date-time"},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "evidence_hash": {"$ref": "#/$defs/hashRef"}
       }
     }
   }

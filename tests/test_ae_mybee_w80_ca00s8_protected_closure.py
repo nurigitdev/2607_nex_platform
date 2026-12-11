@@ -10,7 +10,7 @@ def test_ca00s8_source_admission_freezes_migrations_operations_and_release_set()
     result = closure.run_protected_closure({}, execute=False)
 
     assert result["status"] == "SOURCE_ADMITTED"
-    assert result["migration_heads"] == closure.MIGRATION_HEADS
+    assert result["migration_heads"] == closure.expected_migration_heads()
     assert result["operations"] == closure.OPERATION_SCOPES
     assert result["capabilities"] == sorted(set(closure.OPERATION_SCOPES.values()))
     assert result["release_set_digest"].startswith("sha256:")

@@ -290,6 +290,11 @@ def test_active_book_derives_child_and_hash_bound_v3_payload(admission_runtime):
                 "stage_count": 2,
                 "requester_subject_id": "employee",
                 "application_revision": 1,
+                "composite_approval_hash": "sha256:" + "0" * 64,
+                "expert_advisory_policy": "OPTIONAL",
+                "expert_advisory_ref": None,
+                "expert_advisory_hash": None,
+                "expert_advisory_json": None,
             },
             "revision": {
                 "request_hash": created["request_hash"],

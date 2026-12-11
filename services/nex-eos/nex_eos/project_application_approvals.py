@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .approval_policies import (
     EOS_APPROVAL_POLICY_STAGE_TABLE,
     EOS_APPROVAL_POLICY_TABLE,
+    approval_stage_role_ref,
 )
 from .approver_resolution import EosApproverResolutionError
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
@@ -48,7 +49,14 @@ from .project_applications import (
     EosProjectApplicationError,
     SqlAlchemyEosProjectApplicationRepository,
 )
-from .project_budget_intents import project_budget_intent_from_application
+from .project_budget_intents import (
+    PROJECT_BUDGET_EXPERT_ADVISORY_POLICIES,
+    PROJECT_INITIAL_BUDGET_FINANCE_SCOPE,
+    EosProjectBudgetIntentError,
+    normalize_project_budget_expert_advisory,
+    project_budget_intent_from_application,
+    project_initial_budget_approval_contract,
+)
 from .project_entitlement_events import append_project_entitlement_snapshot
 from .project_lifecycle_events import append_project_lifecycle_event
 from .project_memberships import (
@@ -62,6 +70,7 @@ PROJECT_APPLICATION_APPROVAL_SCOPE = "project:application:request-approval"
 PROJECT_APPLICATION_APPROVAL_OPERATION = "PROJECT.APPLICATION.REQUEST_APPROVAL"
 PROJECT_APPLICATION_APPROVAL_TRANSACTION_TYPE = "PROJECT_APPLICATION"
 PROJECT_APPLICATION_APPROVAL_RESUME_PREFIX = "eos.project-application:"
+PROJECT_INITIAL_BUDGET_FINANCE_ROLE = "finance_approver"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 _REQUEST_CODE = re.compile(r"^[A-Z0-9]{4}R[0-9]{6}$")
@@ -97,7 +106,13 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
     Column("state", String(16), nullable=False),
     Column("active_stage_order", Integer, nullable=True),
     Column("stage_count", Integer, nullable=False),
-    Column("target_role_ref", String(32), nullable=True),
+    Column("target_role_ref", String(64), nullable=True),
+    Column("budget_intent_hash", String(71), nullable=True),
+    Column("composite_approval_hash", String(71), nullable=True),
+    Column("expert_advisory_policy", String(16), nullable=True),
+    Column("expert_advisory_ref", String(128), nullable=True),
+    Column("expert_advisory_hash", String(71), nullable=True),
+    Column("expert_advisory_json", Text, nullable=True),
     Column("version", Integer, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
@@ -141,6 +156,24 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
         "application_revision > 0",
         name="ck_eos_project_app_approval_revision",
     ),
+    CheckConstraint(
+        "(budget_intent_hash IS NULL "
+        "AND composite_approval_hash IS NULL "
+        "AND expert_advisory_policy IS NULL "
+        "AND expert_advisory_ref IS NULL "
+        "AND expert_advisory_hash IS NULL "
+        "AND expert_advisory_json IS NULL) OR "
+        "(budget_intent_hash IS NOT NULL "
+        "AND composite_approval_hash IS NOT NULL "
+        "AND expert_advisory_policy IN ('DISABLED', 'OPTIONAL', 'REQUIRED') "
+        "AND ((expert_advisory_ref IS NULL "
+        "AND expert_advisory_hash IS NULL "
+        "AND expert_advisory_json IS NULL) OR "
+        "(expert_advisory_ref IS NOT NULL "
+        "AND expert_advisory_hash IS NOT NULL "
+        "AND expert_advisory_json IS NOT NULL)))",
+        name="ck_eos_project_app_approval_budget_composite",
+    ),
 )
 
 EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
@@ -151,15 +184,17 @@ EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
     Column("application_id", Uuid(as_uuid=False), nullable=False),
     Column("application_revision", Integer, nullable=False),
     Column("stage_order", Integer, primary_key=True),
-    Column("target_role_ref", String(32), nullable=False),
-    Column("target_approver_ref", String(128), nullable=False),
-    Column("target_org_scope_ref", Uuid(as_uuid=False), nullable=False),
-    Column("position_id", Uuid(as_uuid=False), nullable=False),
-    Column("position_assignment_id", Uuid(as_uuid=False), nullable=False),
-    Column("position_assignment_version", Integer, nullable=False),
-    Column("org_unit_version", Integer, nullable=False),
-    Column("scope_membership_id", Uuid(as_uuid=False), nullable=False),
-    Column("scope_membership_version", Integer, nullable=False),
+    Column("target_role_ref", String(64), nullable=False),
+    Column("routing_mode", String(32), nullable=False, default="ORGANIZATION_LADDER"),
+    Column("required_authority_role_ref", String(64), nullable=True),
+    Column("target_approver_ref", String(128), nullable=True),
+    Column("target_org_scope_ref", Uuid(as_uuid=False), nullable=True),
+    Column("position_id", Uuid(as_uuid=False), nullable=True),
+    Column("position_assignment_id", Uuid(as_uuid=False), nullable=True),
+    Column("position_assignment_version", Integer, nullable=True),
+    Column("org_unit_version", Integer, nullable=True),
+    Column("scope_membership_id", Uuid(as_uuid=False), nullable=True),
+    Column("scope_membership_version", Integer, nullable=True),
     Column("resolution_ref", String(128), nullable=False),
     Column("resolution_hash", String(71), nullable=False),
     Column("resolution_json", Text, nullable=False),
@@ -194,8 +229,26 @@ EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
         name="ck_eos_project_app_stage_binding_revision",
     ),
     CheckConstraint(
-        "position_assignment_version > 0 AND org_unit_version > 0 "
-        "AND scope_membership_version > 0",
+        "(routing_mode = 'ORGANIZATION_LADDER' "
+        "AND required_authority_role_ref IS NULL "
+        "AND target_approver_ref IS NOT NULL "
+        "AND target_org_scope_ref IS NOT NULL "
+        "AND position_id IS NOT NULL "
+        "AND position_assignment_id IS NOT NULL "
+        "AND position_assignment_version > 0 "
+        "AND org_unit_version > 0 "
+        "AND scope_membership_id IS NOT NULL "
+        "AND scope_membership_version > 0) OR "
+        "(routing_mode = 'AUTHORITY_ROLE' "
+        "AND required_authority_role_ref IS NOT NULL "
+        "AND target_approver_ref IS NULL "
+        "AND target_org_scope_ref IS NULL "
+        "AND position_id IS NULL "
+        "AND position_assignment_id IS NULL "
+        "AND position_assignment_version IS NULL "
+        "AND org_unit_version IS NULL "
+        "AND scope_membership_id IS NULL "
+        "AND scope_membership_version IS NULL)",
         name="ck_eos_project_app_stage_binding_versions",
     ),
 )
@@ -302,6 +355,7 @@ class EosProjectApplicationApprovalService:
         wc_client: WcApprovalWorkItemClient,
         approver_resolver: ProjectCommitteeApproverResolver,
         project_agent_profile_policy_ref: str,
+        expert_advisory_policy: str = "OPTIONAL",
         clock=None,
     ) -> None:
         self._session_factory = session_factory
@@ -311,6 +365,9 @@ class EosProjectApplicationApprovalService:
         self._project_agent_profile_policy_ref = _text(
             "project_agent_profile_policy_ref", project_agent_profile_policy_ref, 256
         )
+        if expert_advisory_policy not in PROJECT_BUDGET_EXPERT_ADVISORY_POLICIES:
+            raise ValueError("expert_advisory_policy is unsupported")
+        self._expert_advisory_policy = expert_advisory_policy
         self._applications = SqlAlchemyEosProjectApplicationRepository(session_factory)
         self._projects = SqlAlchemyEosProjectRepository(session_factory)
         self._memberships = SqlAlchemyEosProjectMembershipRepository(session_factory)
@@ -325,6 +382,7 @@ class EosProjectApplicationApprovalService:
         approval_policy_id: str | None,
         expected_version: int,
         requester_subject_id: str,
+        expert_advisory_evidence: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         tenant = _tenant_id(tenant_id)
         request_code = _request_code(project_request_code)
@@ -359,6 +417,13 @@ class EosProjectApplicationApprovalService:
                     )
                 if int(application["version"]) != expected:
                     raise _conflict("Project application version changed concurrently")
+                revision = _load_current_revision(session, application)
+                budget_context = _initial_budget_approval_context(
+                    revision=revision,
+                    expert_advisory_policy=self._expert_advisory_policy,
+                    expert_advisory_evidence=expert_advisory_evidence,
+                    effective_at=now,
+                )
                 existing = _load_approval(
                     session,
                     tenant_id=tenant,
@@ -375,6 +440,7 @@ class EosProjectApplicationApprovalService:
                         raise _conflict(
                             "Approval request replay changed immutable semantics"
                         )
+                    _require_budget_approval_replay(existing, budget_context)
                     state = _load_state(session, application, existing)
                 else:
                     if policy_id is None:
@@ -384,11 +450,16 @@ class EosProjectApplicationApprovalService:
                             effective_at=now,
                         )
                     policy, stages = _load_policy(session, tenant, policy_id)
-                    _require_project_application_policy(policy, stages, now)
-                    revision = _load_current_revision(session, application)
+                    _require_project_application_policy(
+                        policy,
+                        stages,
+                        now,
+                        composite_contract=budget_context["composite_contract"],
+                    )
                     stage_bindings = self._resolve_stage_bindings(
                         application=application,
                         stages=stages,
+                        resolved_at=now,
                     )
                     approval_hash = semantic_sha256_hash_ref(
                         {
@@ -405,6 +476,10 @@ class EosProjectApplicationApprovalService:
                                 {
                                     "stage_order": stage["stage_order"],
                                     "position_type": stage["position_type"],
+                                    "routing_mode": stage.get(
+                                        "routing_mode", "ORGANIZATION_LADDER"
+                                    ),
+                                    "authority_role": stage.get("authority_role"),
                                     "quorum_count": stage["quorum_count"],
                                     "separation_policy": stage["separation_policy"],
                                     "approver_resolution_hash": binding[
@@ -419,6 +494,12 @@ class EosProjectApplicationApprovalService:
                             "authorization_revision_hash": _authorization_revision(
                                 authorization
                             ),
+                            "composite_approval_contract": budget_context[
+                                "composite_contract"
+                            ],
+                            "expert_advisory_hash": (
+                                budget_context["expert_advisory"] or {}
+                            ).get("evidence_hash"),
                         }
                     )
                     record = {
@@ -437,7 +518,25 @@ class EosProjectApplicationApprovalService:
                         "state": "PENDING",
                         "active_stage_order": 1,
                         "stage_count": len(stages),
-                        "target_role_ref": stages[0]["position_type"],
+                        "target_role_ref": approval_stage_role_ref(stages[0]),
+                        "budget_intent_hash": budget_context["budget_intent_hash"],
+                        "composite_approval_hash": (
+                            budget_context["composite_contract"] or {}
+                        ).get("approval_contract_hash"),
+                        "expert_advisory_policy": budget_context[
+                            "expert_advisory_policy"
+                        ],
+                        "expert_advisory_ref": (
+                            budget_context["expert_advisory"] or {}
+                        ).get("evidence_ref"),
+                        "expert_advisory_hash": (
+                            budget_context["expert_advisory"] or {}
+                        ).get("evidence_hash"),
+                        "expert_advisory_json": (
+                            canonical_json(budget_context["expert_advisory"])
+                            if budget_context["expert_advisory"] is not None
+                            else None
+                        ),
                         "version": 1,
                         "created_at": now,
                         "updated_at": now,
@@ -480,16 +579,16 @@ class EosProjectApplicationApprovalService:
         *,
         application: Mapping[str, Any],
         stages: list[Mapping[str, Any]],
+        resolved_at: datetime,
     ) -> tuple[Mapping[str, Any], ...]:
         try:
             return tuple(
-                self._approver_resolver.resolve_project_committee_stage(
-                    tenant_id=str(application["tenant_id"]),
-                    scope_subject_id=str(application["project_manager_subject_id"]),
-                    requester_subject_id=str(application["applicant_subject_id"]),
-                    position_type=str(stage["position_type"]),
-                    stage_order=int(stage["stage_order"]),
+                _resolve_project_application_stage(
+                    approver_resolver=self._approver_resolver,
+                    application=application,
+                    stage=stage,
                     stage_count=len(stages),
+                    resolved_at=resolved_at,
                 )
                 for stage in stages
             )
@@ -683,7 +782,7 @@ class EosProjectApplicationApprovalService:
                     authorization,
                     tenant_id=admitted["tenant_id"],
                     decided_by=admitted["decided_by"],
-                    target_approver=state["stage_binding"]["target_approver_ref"],
+                    stage_binding=state["stage_binding"],
                 )
                 if application["applicant_subject_id"] == admitted["decided_by"]:
                     raise _denied(
@@ -906,6 +1005,7 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
     ):
         raise _conflict("Project application approval has no publishable stage")
     source_ref = _approval_resume_target(application, approval, int(stage))
+    routing_mode = str(binding.get("routing_mode") or "ORGANIZATION_LADDER")
     semantic = {
         "schema_version": "eos_project_application_wc_binding.v1",
         "tenant_id": application["tenant_id"],
@@ -919,18 +1019,28 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "active_stage_order": stage,
         "stage_count": approval["stage_count"],
         "target_role_ref": approval["target_role_ref"],
-        "target_approver_ref": binding["target_approver_ref"],
-        "target_org_scope_ref": binding["target_org_scope_ref"],
         "approver_resolution_ref": binding["resolution_ref"],
         "approver_resolution_hash": binding["resolution_hash"],
-        "position_id": str(binding["position_id"]),
-        "position_assignment_id": str(binding["position_assignment_id"]),
-        "position_assignment_version": binding["position_assignment_version"],
-        "org_unit_version": binding["org_unit_version"],
-        "scope_membership_id": str(binding["scope_membership_id"]),
-        "scope_membership_version": binding["scope_membership_version"],
         "requester_subject_id": approval["requester_subject_id"],
     }
+    if routing_mode == "AUTHORITY_ROLE":
+        semantic.update(
+            routing_mode="AUTHORITY_ROLE_POOL",
+            required_authority_role_ref=binding["required_authority_role_ref"],
+            target_approver_ref=None,
+            target_org_scope_ref=None,
+        )
+    else:
+        semantic.update(
+            target_approver_ref=binding["target_approver_ref"],
+            target_org_scope_ref=binding["target_org_scope_ref"],
+            position_id=str(binding["position_id"]),
+            position_assignment_id=str(binding["position_assignment_id"]),
+            position_assignment_version=binding["position_assignment_version"],
+            org_unit_version=binding["org_unit_version"],
+            scope_membership_id=str(binding["scope_membership_id"]),
+            scope_membership_version=binding["scope_membership_version"],
+        )
     if not _is_legacy_revision_one_case(application, approval):
         semantic["approval_case_id"] = str(approval["approval_case_id"])
     summary = canonical_json(
@@ -946,7 +1056,7 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
             "stage_count": approval["stage_count"],
         }
     )
-    return {
+    work_item = {
         "schema_version": "wc_approval_work_item.v1",
         "tenant_id": application["tenant_id"],
         "approval_work_item_id": str(
@@ -967,7 +1077,11 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         ),
         "target_approver_ref": binding["target_approver_ref"],
         "target_role_ref": approval["target_role_ref"],
-        "target_org_scope_ref": str(binding["target_org_scope_ref"]),
+        "target_org_scope_ref": (
+            str(binding["target_org_scope_ref"])
+            if binding["target_org_scope_ref"] is not None
+            else None
+        ),
         "target_project_scope_ref": None,
         "agent_execution_id": None,
         "executable_step_id": None,
@@ -981,6 +1095,13 @@ def project_application_approval_work_item(state: Mapping[str, Any]) -> dict[str
         "expires_at": None,
         "version": approval["version"],
     }
+    if routing_mode == "AUTHORITY_ROLE":
+        work_item.update(
+            requester_subject_ref=approval["requester_subject_id"],
+            routing_mode="AUTHORITY_ROLE_POOL",
+            required_authority_role_ref=binding["required_authority_role_ref"],
+        )
+    return work_item
 
 
 def _approval_resume_target(
@@ -1075,7 +1196,32 @@ def _project_application_review_display(
         "nvt_project_id": payload.get("nvt_project_id"),
         "budget_intent": budget_intent,
         "budget_authority_context": payload["budget_authority_context"],
+        "composite_approval_hash": approval.get("composite_approval_hash"),
+        "expert_advisory_policy": approval.get("expert_advisory_policy"),
+        "expert_advisory": _expert_advisory_projection(approval),
     }
+
+
+def _expert_advisory_projection(
+    approval: Mapping[str, Any],
+) -> Mapping[str, Any] | None:
+    raw = approval.get("expert_advisory_json")
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise _unavailable("Project Budget advisory evidence is malformed")
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise _unavailable("Project Budget advisory evidence is malformed") from exc
+    if not isinstance(value, Mapping):
+        raise _unavailable("Project Budget advisory evidence is malformed")
+    if (
+        value.get("evidence_ref") != approval.get("expert_advisory_ref")
+        or value.get("evidence_hash") != approval.get("expert_advisory_hash")
+    ):
+        raise _unavailable("Project Budget advisory evidence lineage differs")
+    return dict(value)
 
 
 def _advance_approval(
@@ -1133,6 +1279,12 @@ def _advance_approval(
         return
 
     revision = _load_current_revision(session, application)
+    if revision["payload"].get("schema_version") == (
+        "eos_project_application_draft.v3"
+    ):
+        raise _unavailable(
+            "Initial Budget composite finalizer is not activated"
+        )
     project_parties = _project_parties(application, revision["payload"])
     project_code = applications.allocate_registration_code_in_session(
         session,
@@ -1571,6 +1723,9 @@ def _require_delivery_boundary(
         "target_approver_ref",
         "target_role_ref",
         "target_org_scope_ref",
+        "routing_mode",
+        "required_authority_role_ref",
+        "requester_subject_ref",
         "business_operation_id",
         "approval_request_id",
         "protected_request_ref",
@@ -1587,13 +1742,37 @@ def _require_approver_authorization(
     *,
     tenant_id: str,
     decided_by: str,
-    target_approver: str,
+    stage_binding: Mapping[str, Any] | None = None,
+    target_approver: str | None = None,
 ) -> None:
     if value.get("active") is not True:
         raise _denied("Active OA Human authorization is required")
     if value.get("tenant_id") != tenant_id or value.get("subject_id") != decided_by:
         raise _denied("OA tenant and Project approver identity do not match")
-    if decided_by != target_approver:
+    binding = (
+        stage_binding
+        if stage_binding is not None
+        else {
+            "routing_mode": "ORGANIZATION_LADDER",
+            "target_approver_ref": target_approver,
+        }
+    )
+    routing_mode = str(binding.get("routing_mode") or "ORGANIZATION_LADDER")
+    if routing_mode == "AUTHORITY_ROLE":
+        role = str(binding.get("required_authority_role_ref") or "")
+        roles = value.get("roles")
+        scopes = value.get("scopes")
+        if not isinstance(roles, (list, tuple, set, frozenset)) or role.casefold() not in {
+            str(item).casefold() for item in roles
+        }:
+            raise _denied("Current OA principal lacks Project finance authority role")
+        if not isinstance(scopes, (list, tuple, set, frozenset)) or (
+            PROJECT_INITIAL_BUDGET_FINANCE_SCOPE not in scopes
+        ):
+            raise _denied("Current OA principal lacks initial Budget approval scope")
+        return
+    resolved_approver = binding.get("target_approver_ref")
+    if decided_by != resolved_approver:
         raise _denied("Current OA principal is not the resolved Project approver")
 
 
@@ -1644,6 +1823,15 @@ def _stage_binding_record(
     scope_subject_id: str,
     resolution: Mapping[str, Any],
 ) -> dict[str, Any]:
+    if resolution.get("schema_version") == (
+        "eos_project_authority_stage_resolution.v1"
+    ):
+        return _authority_stage_binding_record(
+            approval=approval,
+            stage=stage,
+            scope_subject_id=scope_subject_id,
+            resolution=resolution,
+        )
     if resolution.get("schema_version") != (
         "eos_project_committee_stage_resolution.v1"
     ):
@@ -1708,6 +1896,8 @@ def _stage_binding_record(
         "application_revision": approval["application_revision"],
         "stage_order": stage_order,
         "target_role_ref": target_role,
+        "routing_mode": "ORGANIZATION_LADDER",
+        "required_authority_role_ref": None,
         "target_approver_ref": _scoped_id("principal_ref.id", principal_ref.get("id")),
         "target_org_scope_ref": _uuid("org_unit_ref.id", org_unit_ref.get("id")),
         "position_id": _uuid("position_ref.id", position_ref.get("id")),
@@ -1729,6 +1919,65 @@ def _stage_binding_record(
         ),
         "resolution_ref": _scoped_id("resolution_ref", expected_ref),
         "resolution_hash": resolution_hash,
+        "resolution_json": canonical_json(dict(resolution)),
+        "resolved_at": _datetime("resolved_at", resolution.get("resolved_at")),
+    }
+
+
+def _authority_stage_binding_record(
+    *,
+    approval: Mapping[str, Any],
+    stage: Mapping[str, Any],
+    scope_subject_id: str,
+    resolution: Mapping[str, Any],
+) -> dict[str, Any]:
+    role = approval_stage_role_ref(stage)
+    if role is None or str(stage.get("routing_mode")) != "AUTHORITY_ROLE":
+        raise _conflict("Project authority stage policy is malformed")
+    expected = {
+        "schema_version": "eos_project_authority_stage_resolution.v1",
+        "tenant_id": str(approval["tenant_id"]),
+        "scope_subject_id": _scoped_id("scope_subject_id", scope_subject_id),
+        "requester_subject_id": str(approval["requester_subject_id"]),
+        "stage_order": int(stage["stage_order"]),
+        "stage_count": int(approval["stage_count"]),
+        "routing_mode": "AUTHORITY_ROLE",
+        "authority_role": role,
+        "resolved_at": _timestamp(
+            _datetime("resolved_at", resolution.get("resolved_at"))
+        ),
+    }
+    if any(resolution.get(key) != value for key, value in expected.items()):
+        raise _conflict("Project authority stage resolution lineage differs")
+    resolution_hash = semantic_sha256_hash_ref(expected)
+    resolution_ref = (
+        "eos.project-authority-stage-resolution:"
+        + resolution_hash.removeprefix("sha256:")
+    )
+    if (
+        resolution.get("resolution_hash") != resolution_hash
+        or resolution.get("resolution_ref") != resolution_ref
+    ):
+        raise _conflict("Project authority stage resolution integrity differs")
+    return {
+        "tenant_id": approval["tenant_id"],
+        "approval_case_id": approval["approval_case_id"],
+        "application_id": approval["application_id"],
+        "application_revision": approval["application_revision"],
+        "stage_order": int(stage["stage_order"]),
+        "target_role_ref": role,
+        "routing_mode": "AUTHORITY_ROLE",
+        "required_authority_role_ref": role,
+        "target_approver_ref": None,
+        "target_org_scope_ref": None,
+        "position_id": None,
+        "position_assignment_id": None,
+        "position_assignment_version": None,
+        "org_unit_version": None,
+        "scope_membership_id": None,
+        "scope_membership_version": None,
+        "resolution_ref": _scoped_id("resolution_ref", resolution_ref),
+        "resolution_hash": _hash_ref("resolution_hash", resolution_hash),
         "resolution_json": canonical_json(dict(resolution)),
         "resolved_at": _datetime("resolved_at", resolution.get("resolved_at")),
     }
@@ -1892,6 +2141,122 @@ def _load_policy(session: Session, tenant_id: str, policy_id: str):
     return dict(policy), [dict(stage) for stage in stages]
 
 
+def _initial_budget_approval_context(
+    *,
+    revision: Mapping[str, Any],
+    expert_advisory_policy: str,
+    expert_advisory_evidence: Mapping[str, Any] | None,
+    effective_at: datetime,
+) -> dict[str, Any]:
+    payload = revision["payload"]
+    budget_intent = (
+        project_budget_intent_from_application(payload)
+        if payload.get("schema_version") == "eos_project_application_draft.v3"
+        else None
+    )
+    if budget_intent is None:
+        if expert_advisory_evidence is not None:
+            raise _invalid("Legacy Project application cannot attach Budget advisory")
+        return {
+            "budget_intent_hash": None,
+            "composite_contract": None,
+            "expert_advisory_policy": None,
+            "expert_advisory": None,
+        }
+    contract = project_initial_budget_approval_contract(
+        application_revision_hash=str(revision["request_hash"]),
+        budget_intent=budget_intent,
+        expert_advisory_policy=expert_advisory_policy,
+    )
+    if expert_advisory_policy == "DISABLED":
+        if expert_advisory_evidence is not None:
+            raise _invalid("Expert advisory evidence is disabled by policy")
+        advisory = None
+    elif expert_advisory_evidence is None:
+        if expert_advisory_policy == "REQUIRED":
+            raise _conflict("Required Expert advisory evidence is unavailable")
+        advisory = None
+    else:
+        try:
+            advisory = normalize_project_budget_expert_advisory(
+                expert_advisory_evidence,
+                application_revision_hash=str(revision["request_hash"]),
+                budget_intent_hash=str(budget_intent["intent_hash"]),
+                effective_at=effective_at,
+            )
+        except EosProjectBudgetIntentError as exc:
+            raise _invalid(exc.detail) from exc
+    return {
+        "budget_intent_hash": budget_intent["intent_hash"],
+        "composite_contract": contract,
+        "expert_advisory_policy": expert_advisory_policy,
+        "expert_advisory": advisory,
+    }
+
+
+def _require_budget_approval_replay(
+    existing: Mapping[str, Any], context: Mapping[str, Any]
+) -> None:
+    expected = {
+        "budget_intent_hash": context["budget_intent_hash"],
+        "composite_approval_hash": (context["composite_contract"] or {}).get(
+            "approval_contract_hash"
+        ),
+        "expert_advisory_policy": context["expert_advisory_policy"],
+        "expert_advisory_ref": (context["expert_advisory"] or {}).get(
+            "evidence_ref"
+        ),
+        "expert_advisory_hash": (context["expert_advisory"] or {}).get(
+            "evidence_hash"
+        ),
+    }
+    if any(existing.get(key) != value for key, value in expected.items()):
+        raise _conflict("Approval request replay changed Budget authority semantics")
+
+
+def _resolve_project_application_stage(
+    *,
+    approver_resolver: ProjectCommitteeApproverResolver,
+    application: Mapping[str, Any],
+    stage: Mapping[str, Any],
+    stage_count: int,
+    resolved_at: datetime,
+) -> Mapping[str, Any]:
+    routing_mode = str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
+    if routing_mode == "ORGANIZATION_LADDER":
+        return approver_resolver.resolve_project_committee_stage(
+            tenant_id=str(application["tenant_id"]),
+            scope_subject_id=str(application["project_manager_subject_id"]),
+            requester_subject_id=str(application["applicant_subject_id"]),
+            position_type=str(stage["position_type"]),
+            stage_order=int(stage["stage_order"]),
+            stage_count=stage_count,
+        )
+    authority_role = approval_stage_role_ref(stage)
+    if routing_mode != "AUTHORITY_ROLE" or authority_role is None:
+        raise _conflict("Project committee stage routing is unsupported")
+    semantic = {
+        "schema_version": "eos_project_authority_stage_resolution.v1",
+        "tenant_id": str(application["tenant_id"]),
+        "scope_subject_id": str(application["project_manager_subject_id"]),
+        "requester_subject_id": str(application["applicant_subject_id"]),
+        "stage_order": int(stage["stage_order"]),
+        "stage_count": stage_count,
+        "routing_mode": "AUTHORITY_ROLE",
+        "authority_role": authority_role,
+        "resolved_at": _timestamp(resolved_at),
+    }
+    resolution_hash = semantic_sha256_hash_ref(semantic)
+    return {
+        **semantic,
+        "resolution_ref": (
+            "eos.project-authority-stage-resolution:"
+            + resolution_hash.removeprefix("sha256:")
+        ),
+        "resolution_hash": resolution_hash,
+    }
+
+
 def _resolve_project_application_policy_id(
     session: Session,
     *,
@@ -1933,7 +2298,11 @@ def _resolve_project_application_policy_id(
 
 
 def _require_project_application_policy(
-    policy: Mapping[str, Any], stages: list[Mapping[str, Any]], now: datetime
+    policy: Mapping[str, Any],
+    stages: list[Mapping[str, Any]],
+    now: datetime,
+    *,
+    composite_contract: Mapping[str, Any] | None,
 ) -> None:
     if (
         policy["approval_domain"] != "BUSINESS_FORMAL"
@@ -1963,6 +2332,29 @@ def _require_project_application_policy(
     ):
         raise _conflict(
             "Project committee requires sequential requester-excluded stages"
+        )
+    authority_stages = [
+        stage
+        for stage in stages
+        if str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
+        == "AUTHORITY_ROLE"
+    ]
+    for stage in authority_stages:
+        if approval_stage_role_ref(stage) is None:
+            raise _conflict("Project authority-role stage is missing its role")
+    finance_required = bool(
+        composite_contract is not None
+        and composite_contract.get("finance_stage_required") is True
+    )
+    finance_stages = [
+        stage
+        for stage in authority_stages
+        if str(approval_stage_role_ref(stage)).casefold()
+        == PROJECT_INITIAL_BUDGET_FINANCE_ROLE.casefold()
+    ]
+    if finance_required and len(finance_stages) != 1:
+        raise _conflict(
+            "Positive initial Budget requires exactly one finance authority stage"
         )
 
 

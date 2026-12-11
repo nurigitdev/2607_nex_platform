@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -21,6 +21,12 @@ PROJECT_INITIAL_BUDGET_APPROVAL_HASH_DOMAIN = (
     "EOS-PROJECT-INITIAL-BUDGET-APPROVAL-V1"
 )
 PROJECT_INITIAL_BUDGET_FINANCE_SCOPE = "finance:budget:approve"
+PROJECT_BUDGET_EXPERT_ADVISORY_SCHEMA_VERSION = (
+    "eos_project_budget_expert_advisory.v1"
+)
+PROJECT_BUDGET_EXPERT_ADVISORY_HASH_DOMAIN = (
+    "EOS-PROJECT-BUDGET-EXPERT-ADVISORY-V1"
+)
 
 PROJECT_BUDGET_INTENT_MODES = frozenset({"ROUGH", "ACCOUNT_DETAILED"})
 PROJECT_BUDGET_CONTEXT_KINDS = frozenset({"ANNUAL_MOTHER", "CHILD_PROJECT"})
@@ -31,11 +37,15 @@ PROJECT_BUDGET_PARTITION_INTENTS = frozenset(
 PROJECT_BUDGET_EXPERT_ADVISORY_POLICIES = frozenset(
     {"DISABLED", "OPTIONAL", "REQUIRED"}
 )
+PROJECT_BUDGET_EXPERT_RECOMMENDATIONS = frozenset(
+    {"SUPPORT", "REVISE", "ESCALATE"}
+)
 
 _ACCOUNT_CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _MONEY_QUANTUM = Decimal("0.0001")
 _MAX_MONEY = Decimal("9999999999999999.9999")
+_SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 _INTENT_FIELDS = frozenset(
     {
         "schema_version",
@@ -266,6 +276,90 @@ def project_initial_budget_approval_contract(
     }
 
 
+def normalize_project_budget_expert_advisory(
+    value: Mapping[str, Any],
+    *,
+    application_revision_hash: str,
+    budget_intent_hash: str,
+    effective_at: datetime,
+) -> dict[str, Any]:
+    supplied = _mapping("expert_advisory_evidence", value)
+    expected_fields = {
+        "schema_version",
+        "evidence_ref",
+        "application_revision_hash",
+        "budget_intent_hash",
+        "recommendation",
+        "summary",
+        "generated_by_agent_ref",
+        "created_at",
+        "expires_at",
+        "evidence_hash",
+    }
+    if set(supplied) != expected_fields:
+        raise _invalid("Expert advisory evidence fields are invalid")
+    if supplied.get("schema_version") != PROJECT_BUDGET_EXPERT_ADVISORY_SCHEMA_VERSION:
+        raise _invalid("Expert advisory evidence schema_version is unsupported")
+    expected_revision_hash = _hash_ref(
+        "application_revision_hash", application_revision_hash
+    )
+    expected_intent_hash = _hash_ref("budget_intent_hash", budget_intent_hash)
+    if _hash_ref(
+        "application_revision_hash", supplied.get("application_revision_hash")
+    ) != expected_revision_hash:
+        raise _invalid("Expert advisory application revision hash differs")
+    if _hash_ref(
+        "budget_intent_hash", supplied.get("budget_intent_hash")
+    ) != expected_intent_hash:
+        raise _invalid("Expert advisory Budget intent hash differs")
+    created_at = _datetime("created_at", supplied.get("created_at"))
+    expires_at = _datetime("expires_at", supplied.get("expires_at"))
+    now = _aware_datetime("effective_at", effective_at)
+    if expires_at <= created_at:
+        raise _invalid("Expert advisory expiry must follow creation")
+    if created_at > now or expires_at <= now:
+        raise _invalid("Expert advisory evidence is not currently fresh")
+    semantic = {
+        "schema_version": PROJECT_BUDGET_EXPERT_ADVISORY_SCHEMA_VERSION,
+        "evidence_ref": _scoped_id(
+            "evidence_ref", supplied.get("evidence_ref")
+        ),
+        "application_revision_hash": expected_revision_hash,
+        "budget_intent_hash": expected_intent_hash,
+        "recommendation": _choice(
+            "recommendation",
+            supplied.get("recommendation"),
+            PROJECT_BUDGET_EXPERT_RECOMMENDATIONS,
+        ),
+        "summary": _text("summary", supplied.get("summary"), 4000),
+        "generated_by_agent_ref": _scoped_id(
+            "generated_by_agent_ref", supplied.get("generated_by_agent_ref")
+        ),
+        "created_at": created_at.isoformat(),
+        "expires_at": expires_at.isoformat(),
+    }
+    expected_hash = semantic_sha256_hash_ref(
+        {
+            "domain": PROJECT_BUDGET_EXPERT_ADVISORY_HASH_DOMAIN,
+            "evidence": semantic,
+        }
+    )
+    if _hash_ref("evidence_hash", supplied.get("evidence_hash")) != expected_hash:
+        raise _invalid("Expert advisory evidence hash differs")
+    return {**semantic, "evidence_hash": expected_hash}
+
+
+def project_budget_expert_advisory_hash(value: Mapping[str, Any]) -> str:
+    semantic = dict(value)
+    semantic.pop("evidence_hash", None)
+    return semantic_sha256_hash_ref(
+        {
+            "domain": PROJECT_BUDGET_EXPERT_ADVISORY_HASH_DOMAIN,
+            "evidence": semantic,
+        }
+    )
+
+
 def _rough(value: object) -> dict[str, str]:
     supplied = _mapping("rough", value)
     if set(supplied) != {"currency", "total_amount"}:
@@ -448,6 +542,35 @@ def _text(field_name: str, value: object, maximum: int) -> str:
     if not isinstance(value, str) or not value.strip() or len(value.strip()) > maximum:
         raise _invalid(f"{field_name} must contain 1 to {maximum} characters")
     return value.strip()
+
+
+def _scoped_id(field_name: str, value: object) -> str:
+    if not isinstance(value, str) or _SCOPED_ID.fullmatch(value) is None:
+        raise _invalid(f"{field_name} is invalid")
+    return value
+
+
+def _hash_ref(field_name: str, value: object) -> str:
+    try:
+        return validate_hash_ref(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(f"{field_name} must be a lowercase SHA-256 hash reference") from exc
+
+
+def _datetime(field_name: str, value: object) -> datetime:
+    if not isinstance(value, str):
+        raise _invalid(f"{field_name} must be an ISO datetime")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _invalid(f"{field_name} must be an ISO datetime") from exc
+    return _aware_datetime(field_name, parsed)
+
+
+def _aware_datetime(field_name: str, value: object) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise _invalid(f"{field_name} must be timezone-aware")
+    return value.astimezone(UTC)
 
 
 def _currency(value: object) -> str:

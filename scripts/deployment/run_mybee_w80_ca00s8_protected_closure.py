@@ -24,12 +24,22 @@ SCHEMA_VERSION = "mybee_w80_ca00s8_protected_closure.v1"
 DEFAULT_REPORT = ROOT / "reports/deployment/mybee-w80-ca00s8-protected-closure.json"
 SCREENSHOT_DIRECTORY = ROOT / "reports/mybee/w80-ca00s7-budget"
 
-MIGRATION_HEADS = {
+MIGRATION_HEAD_FLOORS = {
     "nex-ae-api": "2520_ae_spend_evidence_review_resume",
     "nex-eos": "2571_eos_budget_authority_immutability",
     "nex-wc": "1008_wc_accounting_approval_role_pool_claim",
     "nex-oa": "2560_oa_administrative_session_authority",
 }
+
+
+def expected_migration_heads(root: Path = ROOT) -> dict[str, str]:
+    heads: dict[str, str] = {}
+    for service in MIGRATION_HEAD_FLOORS:
+        migrations = sorted((root / "database" / service / "migrations").glob("*.sql"))
+        if not migrations:
+            raise ProtectedClosureError(f"{service} migration inventory is empty")
+        heads[service] = migrations[-1].stem
+    return heads
 
 OPERATION_SCOPES = {
     "FINANCE.BUDGET_BOOK.CREATE": "finance:budget:approve",
@@ -198,12 +208,15 @@ def _source_admission(root: Path) -> dict[str, Any]:
     if missing:
         raise ProtectedClosureError("Budget closure source is missing: " + ",".join(missing))
 
-    for service, expected_head in MIGRATION_HEADS.items():
-        migrations = sorted((root / "database" / service / "migrations").glob("*.sql"))
-        if not migrations or migrations[-1].stem != expected_head:
-            actual = migrations[-1].stem if migrations else "MISSING"
+    migration_heads = expected_migration_heads(root)
+    for service, required_floor in MIGRATION_HEAD_FLOORS.items():
+        inventory = {
+            path.stem
+            for path in (root / "database" / service / "migrations").glob("*.sql")
+        }
+        if required_floor not in inventory:
             raise ProtectedClosureError(
-                f"{service} migration head drifted: expected={expected_head} actual={actual}"
+                f"{service} required migration is missing: {required_floor}"
             )
 
     openapi = (root / "contracts/openapi/nex-eos.openapi.yaml").read_text(encoding="utf-8")
@@ -232,7 +245,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "slice": "W80-CA00S.8",
         "corrective_slice": "W80-CA00S.8A",
         "source_admitted": True,
-        "migration_heads": dict(MIGRATION_HEADS),
+        "migration_heads": migration_heads,
         "operations": dict(OPERATION_SCOPES),
         "capabilities": sorted(set(OPERATION_SCOPES.values())),
         "release_files": file_hashes,

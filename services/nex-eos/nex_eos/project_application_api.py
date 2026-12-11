@@ -186,6 +186,7 @@ def register_project_application_routes(app: FastAPI) -> None:
                 ),
                 expected_version=payload.get("expected_version"),
                 requester_subject_id=requester_subject_id,
+                expert_advisory_evidence=payload.get("expert_advisory_evidence"),
             ),
         )
 

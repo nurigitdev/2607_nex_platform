@@ -468,6 +468,8 @@ def _policy_records(
             "approval_policy_id": approval_policy_id,
             "stage_order": index,
             **stage,
+            "routing_mode": stage.get("routing_mode", "ORGANIZATION_LADDER"),
+            "authority_role": stage.get("authority_role"),
         }
         for index, stage in enumerate(stage_values, start=1)
     ]
