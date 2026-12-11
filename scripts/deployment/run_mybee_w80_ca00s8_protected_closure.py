@@ -26,7 +26,7 @@ SCREENSHOT_DIRECTORY = ROOT / "reports/mybee/w80-ca00s7-budget"
 
 MIGRATION_HEADS = {
     "nex-ae-api": "2520_ae_spend_evidence_review_resume",
-    "nex-eos": "2570_eos_budget_execution_projection",
+    "nex-eos": "2571_eos_budget_authority_immutability",
     "nex-wc": "1008_wc_accounting_approval_role_pool_claim",
     "nex-oa": "2560_oa_administrative_session_authority",
 }
@@ -57,6 +57,7 @@ RELEASE_FILES = (
     "database/nex-eos/migrations/2568_eos_budget_request_revision.sql",
     "database/nex-eos/migrations/2569_eos_budget_commitment.sql",
     "database/nex-eos/migrations/2570_eos_budget_execution_projection.sql",
+    "database/nex-eos/migrations/2571_eos_budget_authority_immutability.sql",
     "services/nex-eos/nex_eos/budget_books.py",
     "services/nex-eos/nex_eos/budget_requests.py",
     "services/nex-eos/nex_eos/budget_request_approvals.py",
@@ -229,6 +230,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "slice": "W80-CA00S.8",
+        "corrective_slice": "W80-CA00S.8A",
         "source_admitted": True,
         "migration_heads": dict(MIGRATION_HEADS),
         "operations": dict(OPERATION_SCOPES),
@@ -237,7 +239,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "release_set_digest": semantic_sha256_hash_ref(file_hashes),
         "canonical_full_gate_profile": "ca00i7",
         "repository_full_gate_required": True,
-        "database_migration_added": False,
+        "database_migration_added": True,
+        "migration_additions": ["2571_eos_budget_authority_immutability"],
         "new_queue_or_table_added": False,
         "remote_provider_required": False,
     }

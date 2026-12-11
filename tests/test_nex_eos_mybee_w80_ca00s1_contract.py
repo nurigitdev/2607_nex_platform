@@ -6,7 +6,6 @@ from pathlib import Path
 from nex_eos import EOS_BUDGET_TABLE, EOS_PROJECT_BUDGET_BINDING_TABLE
 from run_migrations import load_migrations
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = (
     ROOT
@@ -55,6 +54,15 @@ def test_ca00s_contract_freezes_partition_and_revision_semantics() -> None:
         "exact_replay_returns_same_revision": True,
         "same_identity_different_semantics": "CONFLICT",
     }
+    assert contract["approved_authority_immutability"] == {
+        "tables": [
+            "eos_budget_book",
+            "eos_budget",
+            "eos_project_budget_binding",
+        ],
+        "database_enforced": True,
+        "mutation_policy": "INSERT_NEW_REVISION_ONLY",
+    }
 
 
 def test_ca00s_contract_reserves_additive_migrations_and_product_guards() -> None:
@@ -65,12 +73,14 @@ def test_ca00s_contract_reserves_additive_migrations_and_product_guards() -> Non
         "2568",
         "2569",
         "2570",
+        "2571",
     ]
     assert [item["slice"] for item in reservations] == [
         "W80-CA00S.2",
         "W80-CA00S.3",
         "W80-CA00S.5",
         "W80-CA00S.6",
+        "W80-CA00S.8A",
     ]
     assert all(len(name) <= 63 for name in contract["new_tables"])
     assert contract["reuse"]["new_queue_allowed"] is False

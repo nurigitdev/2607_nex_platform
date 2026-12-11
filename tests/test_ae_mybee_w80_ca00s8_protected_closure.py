@@ -14,8 +14,12 @@ def test_ca00s8_source_admission_freezes_migrations_operations_and_release_set()
     assert result["operations"] == closure.OPERATION_SCOPES
     assert result["capabilities"] == sorted(set(closure.OPERATION_SCOPES.values()))
     assert result["release_set_digest"].startswith("sha256:")
+    assert result["corrective_slice"] == "W80-CA00S.8A"
     assert result["canonical_full_gate_profile"] == "ca00i7"
-    assert result["database_migration_added"] is False
+    assert result["database_migration_added"] is True
+    assert result["migration_additions"] == [
+        "2571_eos_budget_authority_immutability"
+    ]
     assert result["new_queue_or_table_added"] is False
     assert result["remote_provider_required"] is False
 

@@ -64,6 +64,15 @@
     "exact_replay_returns_same_revision": true,
     "same_identity_different_semantics": "CONFLICT"
   },
+  "approved_authority_immutability": {
+    "tables": [
+      "eos_budget_book",
+      "eos_budget",
+      "eos_project_budget_binding"
+    ],
+    "database_enforced": true,
+    "mutation_policy": "INSERT_NEW_REVISION_ONLY"
+  },
   "pnl_views": [
     "DIRECT",
     "CHILDREN",
@@ -85,6 +94,10 @@
     {
       "slice": "W80-CA00S.6",
       "version": "2570_eos_budget_execution_projection"
+    },
+    {
+      "slice": "W80-CA00S.8A",
+      "version": "2571_eos_budget_authority_immutability"
     }
   ],
   "new_tables": [

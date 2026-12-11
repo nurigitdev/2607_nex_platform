@@ -602,6 +602,27 @@ loopback-inventory drift found during the gate were reconciled and the complete
 gate was rerun successfully. Detailed retained evidence is recorded in
 `docs/slices/mybee_phase1_w80_ca00s8_protected_closure.md`.
 
+### W80-CA00S.8A: Approved Budget Authority Database Immutability Hardening
+
+Close the remaining difference between service-level versioned inserts and the
+database-enforced immutability already applied to Budget request revisions,
+Budget Journal consumption, and PostedJournal.
+
+**As-Built:** CLOSED on 2026-12-11. Migration
+`2571_eos_budget_authority_immutability` adds one shared mutation-rejection
+function and `BEFORE UPDATE OR DELETE` triggers to `eos_budget_book`,
+`eos_budget`, and `eos_project_budget_binding`. Historical approved authority
+can now change only by inserting the next version. The migration adds no table,
+queue, API field, or provider dependency.
+
+Actual `nex_eos_test` PostgreSQL acceptance rejected all six UPDATE/DELETE
+combinations and retained every source row. EOS Slice Gate passed with 3,025
+tests, 85 skips, statement `96.78%`, and branch `94.83%`. The active release-set
+digest is
+`sha256:5d37675d7e2ba37d592689ff2547604a189e663f5b5e5ea1aa75b7cda2d4a603`.
+Detailed evidence is recorded in
+`docs/slices/mybee_phase1_w80_ca00s8a_budget_authority_immutability.md`.
+
 ## 11. Acceptance Invariants
 
 W80-CA00S closes only when all of the following hold:
