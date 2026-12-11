@@ -583,6 +583,7 @@ not require a remote provider.
 | `W80-CA00S.8B.1` | v3 ProjectBudgetIntent, ROUGH/detail semantics, hash, compatibility, and composite-proof contract | focused contract tests |
 | `W80-CA00S.8B.2` | EOS Project revision admission, Mother/child context, COA validation, and approval projection | EOS Slice Gate |
 | `W80-CA00S.8B.3` | WC composite policy, finance stage/role-pool SoD, and Expert Agent advisory evidence | actual WC/OA PostgreSQL Checkpoint |
+| `W80-CA00S.8B.4A` | Reconcile atomic initial Budget binding with asynchronous PA/D12 readiness; admit committee-proof authority basis without weakening either gate | design and migration entry gate |
 | `W80-CA00S.8B.4` | Atomic detailed Project plus initial Budget finalizer, BudgetRequest lineage, rollback, and replay | actual EOS/WC/OA PostgreSQL Checkpoint |
 | `W80-CA00S.8B.5` | AE/Web editor, approval projection, ROUGH detail admission, readiness, and spend blocking | AE/Web focused gate |
 | `W80-CA00S.8B.6` | IA draft/clarification, PA detail assistance, installed composition, restart, ACK loss, and cross-Tenant gate | protected PostgreSQL and remote IA gate |

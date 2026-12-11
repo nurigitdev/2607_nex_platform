@@ -377,6 +377,20 @@ and the active implementation contract is
 The unchanged v1.0 predecessor is retained under `HISTORY/` and is not an
 implementation authority.
 
+W80-CA00S.8B.4A reconciles a source-backed dependency discovered before the
+atomic initial Budget finalizer. Existing Project Budget bindings require an
+approved D12 WorkCodeSet, while actual D12 activation follows asynchronous PA
+creation and cannot participate in the EOS finalization transaction. The
+amendment separates accounting Budget authority from PA/D12 execution
+readiness: legacy and later-amendment bindings retain the D12 basis, while an
+exact initial binding may use the composite Project committee proof through
+the internal `PROJECT_COMMITTEE_INITIAL` authority basis. Neither authority
+implies the other, and no second Budget approval case or parallel binding store
+is introduced. It must be read after the active v1.1 contract and before
+implementing W80-CA00S.8B.4:
+
+[`NeX_MyBee_W80_CA00S_8B_4A_Atomic_Initial_Budget_and_D12_PA_Dependency_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00S_8B_4A_Atomic_Initial_Budget_and_D12_PA_Dependency_Reconciliation_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It
