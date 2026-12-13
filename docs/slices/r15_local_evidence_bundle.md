@@ -109,4 +109,43 @@ receipt/error에는 임의 입력 경로·본문·오류 exception을 포함하�
 cache 두 변형, 경로/파일 크기/읽기 예산/JSON 경계, 링크·junction·파일 변경,
 원자적 교체·정리 실패·기존 결과 보존, CLI·양 OS의 ZIP/receipt 재현성을 확인한다.
 
-VALIDATION_PENDING
+| 검증 | 결과 |
+| --- | --- |
+| 새 생성기 테스트 | 로컬·Linux·Windows 각각 **74 passed**, 0 skipped |
+| 새 생성기 커버리지 | statement **99.61%** (258/259), branch **98.81%** (83/84), 제외 0행 |
+| 기존 두 도구·admission 보존 CI | 각 OS **185 passed**, 0 skipped |
+| 기존 NSL Python 품질 | 정확히 1회, **2,391 passed**, statement **99.28%**, branch **98.11%** |
+| Platform 전체 checkpoint | **24,398 passed**, 247 skipped, statement **98.25%**, branch **96.77%**, 계약·아키텍처 감사 포함 **5/5 PASS** |
+| 최종 새 도구 CI | [Linux·Windows PASS](https://github.com/nurigitdev/2607_nex_platform/actions/runs/49077693505), 소스 `30062b1f55db1af878f8b648fe4eccf651b1c3a3` |
+
+로컬에서 두 번 생성한 ZIP과 receipt는 각각 바이트 단위로 같다. ZIP SHA-256:
+
+```text
+302ab0313621836271cdea78b7aa34b5378b4327cf99baa4edec0f66729a3eb0
+```
+
+CI에서도 OS별 2회 생성이 일치하고, 내려받은 Linux·Windows ZIP도 바이트 단위로
+같다. CI ZIP SHA-256:
+
+```text
+80616c10e1076f78748bcb31706e4ac4a07dc037d53ab60c31b96d8e4e580223
+```
+
+로컬/CI 입력 보고서는 원본 binary cache 누락 0개/4개인 서로 다른 고정 자료다.
+이 차이 때문에 ZIP도 다르며, manifest가 각 멤버의 원본 해시와 크기를 보존한다.
+
+첫 CI `49077426986`은 실행 명령이 상대 `frozen-nsl` root를 전달해 거부됐다.
+새 생성기·기존 도구 테스트는 양 OS에서 통과했다. 이후 workflow 호출만 기존
+절대 workspace 환경 값으로 수정했다. root의 절대 경로 검사·입력 핀·원본 바이트
+비교는 유지했다. 생성기·테스트 코드는 `c84cdddc`와 동일하며 최종 workflow와
+함께 `30062b1f`에서 CI가 통과했다.
+
+상세 근거: [생성기 검증 기록](r15_local_evidence_bundle_validation.json).
+로컬 검토용 결과는 `reports/r15-evidence-bundle/first.zip`과
+`reports/r15-evidence-bundle/first-receipt.json`에 있다. 이번 작업에서 Rust 코드는
+변경하지 않았고 새 Rust 커버리지 측정이나 운영 acceptance를 수행하지 않았다.
+
+기존 checkpoint는 표준 `test_s*_closure.py` 제외 규칙을 사용하며 services/providers의
+커버리지를 측정한다. 운영·보호된 PostgreSQL rehearsal 및 별도 원본 artifact/Oracle
+qualification의 조건부 테스트는 활성화하지 않았고, 건너뜀을 운영 acceptance 근거로
+사용하지 않는다. 새 도구 CI는 증거 수집·무결성·경계·출력 재현성의 검증 범위다.

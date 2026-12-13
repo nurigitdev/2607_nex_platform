@@ -1,0 +1,235 @@
+{
+  "bundle_code_and_tests_commit": "c84cdddcb3a67ad5606b2484976df7b392b9d144",
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 49077693505,
+    "headSha": "30062b1f55db1af878f8b648fe4eccf651b1c3a3",
+    "jobs": [
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "d412d16ef0bad0c820ee0fc6cb7b2b5cf42ad98b37d31b62210a9bc24b52e027",
+          "first-receipt.json": "e92d45d3a9cafad90ce70c40dc2d4b63f6526d19d1235e10f432667e87def6f8",
+          "first.zip": "80616c10e1076f78748bcb31706e4ac4a07dc037d53ab60c31b96d8e4e580223",
+          "junit.xml": "6890f5f99f6c636e9ae3848e512922abf98125ccbe4ffc8bde85b32d1626b3ad",
+          "preservation.xml": "7c287566c1418180dbc22a615b1ff17f2bc2ea1c0a35581917012ec7ad70465a"
+        },
+        "bundle_receipt": {
+          "acceptance_status_changed": false,
+          "archive_members": 5,
+          "bundle_status": "CREATED",
+          "configuration_changed": false,
+          "manifest_sha256": "9888fbd2beb52fbafddadaf599c555b1f7f9d01275ffb0f7ef09874229a80039",
+          "network_verification_performed": false,
+          "operating_references_resolved": false,
+          "operating_status": {
+            "r15_s02": "INCOMPLETE",
+            "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+            "r15_s04": "NOT_READY"
+          },
+          "payload_members": 4,
+          "production_authorization": false,
+          "runtime_or_provider_executed": false,
+          "sha256": "80616c10e1076f78748bcb31706e4ac4a07dc037d53ab60c31b96d8e4e580223",
+          "size_bytes": 411838
+        },
+        "completedAt": "2026-12-13T06:39:21Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "98.81",
+          "branches": 84,
+          "covered_branches": 83,
+          "covered_statements": 258,
+          "excluded_lines": 0,
+          "report_sha256": "d412d16ef0bad0c820ee0fc6cb7b2b5cf42ad98b37d31b62210a9bc24b52e027",
+          "statement_percent": "99.61",
+          "statements": 259
+        },
+        "name": "bundle (ubuntu-latest, 3.12.16)",
+        "new_tests_passed": 74,
+        "preservation_tests_passed": 185,
+        "skipped": 0,
+        "startedAt": "2026-12-13T06:38:51Z",
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49077693505/job/150965387418"
+      },
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "60432978338217efc3d1ec60327458e4bb489d41a336aa9467e0419683f198ee",
+          "first-receipt.json": "e92d45d3a9cafad90ce70c40dc2d4b63f6526d19d1235e10f432667e87def6f8",
+          "first.zip": "80616c10e1076f78748bcb31706e4ac4a07dc037d53ab60c31b96d8e4e580223",
+          "junit.xml": "fd7d1efc086af9626508e2eabd216f28170b7255c602b4514ee38266462ee327",
+          "preservation.xml": "2f50d81083115e57ec7602a7f06d3f4e51020743609b1777c2f99190e6a43fa9"
+        },
+        "bundle_receipt": {
+          "acceptance_status_changed": false,
+          "archive_members": 5,
+          "bundle_status": "CREATED",
+          "configuration_changed": false,
+          "manifest_sha256": "9888fbd2beb52fbafddadaf599c555b1f7f9d01275ffb0f7ef09874229a80039",
+          "network_verification_performed": false,
+          "operating_references_resolved": false,
+          "operating_status": {
+            "r15_s02": "INCOMPLETE",
+            "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+            "r15_s04": "NOT_READY"
+          },
+          "payload_members": 4,
+          "production_authorization": false,
+          "runtime_or_provider_executed": false,
+          "sha256": "80616c10e1076f78748bcb31706e4ac4a07dc037d53ab60c31b96d8e4e580223",
+          "size_bytes": 411838
+        },
+        "completedAt": "2026-12-13T06:41:57Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "98.81",
+          "branches": 84,
+          "covered_branches": 83,
+          "covered_statements": 258,
+          "excluded_lines": 0,
+          "report_sha256": "60432978338217efc3d1ec60327458e4bb489d41a336aa9467e0419683f198ee",
+          "statement_percent": "99.61",
+          "statements": 259
+        },
+        "name": "bundle (windows-latest, 3.12.10)",
+        "new_tests_passed": 74,
+        "preservation_tests_passed": 185,
+        "skipped": 0,
+        "startedAt": "2026-12-13T06:38:52Z",
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49077693505/job/150965387632"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49077693505"
+  },
+  "ci_input_inventory_binary_cache_missing": 4,
+  "configuration_changed": false,
+  "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "fresh_rust_measurement_performed": false,
+  "implementation_commit": "30062b1f55db1af878f8b648fe4eccf651b1c3a3",
+  "initial_failed_ci": {
+    "cause": "CI supplied relative frozen-nsl root; absolute-root guard correctly rejected it. Workflow only corrected to use the existing absolute workspace environment value. No code, guard, input pin or byte comparison was weakened.",
+    "run_id": 49077426986
+  },
+  "linux_windows_archive_bytes_identical": true,
+  "local_bundle": {
+    "input_inventory_binary_cache_missing": 0,
+    "receipt": {
+      "acceptance_status_changed": false,
+      "archive_members": 5,
+      "bundle_status": "CREATED",
+      "configuration_changed": false,
+      "manifest_sha256": "ae54d306f0fc98dfd449a9a0f3e3ecf19b27ce9a54e431b5a0aba40cbfbfff19",
+      "network_verification_performed": false,
+      "operating_references_resolved": false,
+      "operating_status": {
+        "r15_s02": "INCOMPLETE",
+        "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+        "r15_s04": "NOT_READY"
+      },
+      "payload_members": 4,
+      "production_authorization": false,
+      "runtime_or_provider_executed": false,
+      "sha256": "302ab0313621836271cdea78b7aa34b5378b4327cf99baa4edec0f66729a3eb0",
+      "size_bytes": 412146
+    },
+    "two_archives_and_receipts_identical": true
+  },
+  "local_ci_archives_identical": false,
+  "new_bundle_tool": {
+    "coverage": {
+      "branch_percent": "98.81",
+      "branches": 84,
+      "covered_branches": 83,
+      "covered_statements": 258,
+      "excluded_lines": 0,
+      "report_sha256": "0ce236a525bfdf21df54ddf999bf70b06d93377e0ec26964e54625e263109bed",
+      "statement_percent": "99.61",
+      "statements": 259
+    },
+    "local_python": "3.12.15",
+    "skipped": 0,
+    "tests_passed": 74
+  },
+  "notes": [
+    "Exactly four fixed-digest report/validation payloads plus MANIFEST.json. No discovery or internal-reference following.",
+    "The two separately qualified inventory cache variants have different raw bytes and intentionally different bundle hashes.",
+    "The manifest excludes its own hash; the receipt independently hashes the manifest and complete ZIP.",
+    "The bundle does not include its own validation record and does not confer operating acceptance or verify current remote CI."
+  ],
+  "nsl_python_quality": {
+    "command": ".venv/bin/python tools/run_quality.py",
+    "coverage": {
+      "branch_percent": "98.11",
+      "branches": 3704,
+      "covered_branches": 3634,
+      "covered_statements": 10937,
+      "excluded_lines": 226,
+      "report_sha256": "ec8e45f13e972fae08adc4401a919e51f832ffd6df6d6000645be11fb63d7448",
+      "statement_percent": "99.28",
+      "statements": 11016
+    },
+    "execution_count": 1,
+    "log_sha256": "1341b6cb445d2e12d4d1e9cea9fe99b61565b7e45523fdb0c6590b88071e226e",
+    "python": "3.12.3",
+    "status": "PASS",
+    "tests_passed": 2391
+  },
+  "operating_status": {
+    "r15_s02": "INCOMPLETE",
+    "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+    "r15_s04": "NOT_READY"
+  },
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "oracle_lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "platform_checkpoint": {
+    "command": "PYTHON_BIN=.venv-qualified/bin/python COVERAGE_FILE=reports/r15-evidence-bundle/.checkpoint .venv-qualified/bin/python scripts/quality/run_tiered_quality_gate.py checkpoint --report-path reports/quality/r15-evidence-bundle-checkpoint.coverage.json",
+    "coverage": {
+      "branch_percent": "96.77",
+      "branches": 43036,
+      "covered_branches": 41644,
+      "covered_statements": 143250,
+      "excluded_lines": 3238,
+      "report_sha256": "987c177202b5628a844076a82b99f13345480aeaa3d3d6ab1da61066fa4c866b",
+      "statement_percent": "98.25",
+      "statements": 145795
+    },
+    "gate_evidence": {
+      "command_count": 5,
+      "completed_command_count": 5,
+      "coverage_report": "reports/quality/r15-evidence-bundle-checkpoint.coverage.json",
+      "duration_seconds": 1319.991,
+      "exit_code": 0,
+      "failed_command": null,
+      "full_gate_fallback": "scripts/quality/run_quality_gate.sh",
+      "gate_schema_version": "nex_tiered_quality_gate.v1",
+      "service": null,
+      "status": "PASS",
+      "test_count": null,
+      "tier": "checkpoint"
+    },
+    "gate_evidence_sha256": "b86f780fcca138c68be7fa9ab5cc577bc863980b2ebf7b10a84ec0bad9257f53",
+    "log_sha256": "1d753ac86860d457059a1132a5a78a2f02c0d2e55276552beb8494d746cd8006",
+    "python": "3.12.15",
+    "scope": "Existing checkpoint excludes test_s*_closure.py and measures services/providers. Protected operating/rehearsal and separate original-artifact/Oracle qualification cases remain disabled. Skips do not establish operating acceptance.",
+    "skipped": 247,
+    "status": "PASS",
+    "tests_passed": 24398,
+    "warnings": 1401
+  },
+  "production_authorization": false,
+  "production_contact": false,
+  "protected_configuration_references_resolved": false,
+  "scope": "FIXED_DIGEST_LOCAL_REPORT_COLLECTION_ONLY",
+  "slice_completion_claimed": false,
+  "source_files_sha256": {
+    ".github/workflows/nsl-local-evidence-bundle.yml": "7dce1b5b1a279a319af96c1e122297b191af80f8e8307a7c020814183ea61d2c",
+    "scripts/quality/r15_evidence_bundle/.gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "scripts/quality/r15_evidence_bundle/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "scripts/quality/r15_evidence_bundle/bundle.py": "5709715bc64a68759c9b2b4db2c76f44ebd9c26f1f1088dc2ef097b084d3fa53",
+    "tests/r15_evidence_bundle/.gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "tests/r15_evidence_bundle/test_bundle.py": "9b34897a850db218039a5ce38237132f4328ab48969ff0ffed3ca9d4d6be211d"
+  },
+  "validation_date": "2026-12-13",
+  "verification_id": "R15-EVIDENCE-BUNDLE-01"
+}
