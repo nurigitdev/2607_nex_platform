@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00S.8B Project Application Budget Intent and Product Workflow Closure v1.1
 
-**Status:** APPROVED / PRE-IMPLEMENTATION
+**Status:** COMPLETE / AS-BUILT FROZEN
 
 **Predecessor:** W80-CA00S.8B-CA01
 
@@ -591,6 +591,19 @@ not require a remote provider.
 
 Implementation proceeds one Slice at a time. A migration, authority change, or
 workflow decision outside this frozen boundary stops the sequence for review.
+
+### W80-CA00S.8B.7 As-Built Closure
+
+**Status:** COMPLETE
+
+The installed detailed and ROUGH journeys were replayed through the completed
+W80-CA00T approval, consent, and reference line model. Canonical Compose,
+eight service-owned test PostgreSQL databases, authenticated Playwright,
+restart/replay, owner-scoped projection, and zero-residue checks passed. The
+Repository Full Gate passed at 96.01% statement and 94.50% branch coverage.
+
+Closure evidence:
+[`docs/slices/w80_ca00t_8_full_gate_as_built_and_ca00s8b7_resume.md`](../../slices/w80_ca00t_8_full_gate_as_built_and_ca00s8b7_resume.md).
 
 ## 14. Entry Decision
 

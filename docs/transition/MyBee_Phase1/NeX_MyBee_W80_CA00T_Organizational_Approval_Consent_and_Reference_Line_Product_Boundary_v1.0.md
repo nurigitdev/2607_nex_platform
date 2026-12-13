@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00T Organizational Approval, Consent, and Reference Line Product Boundary v1.0
 
-**Status:** APPROVED / PRE-IMPLEMENTATION DESIGN FREEZE
+**Status:** COMPLETE / AS-BUILT FROZEN
 
 **Predecessors:** W80-CA00N, W80-CA00S.8B v1.1
 
@@ -493,10 +493,15 @@ As-Built evidence:
 
 ### W80-CA00T.8: Full Gate, As-Built, and CA00S.8B.7 Resume
 
+**Status:** COMPLETE
+
 - run the Repository Full Gate with the admitted two-lane owner-service gate;
 - record coverage and migration/index evidence;
 - freeze the As-Built line model and compatibility status;
 - resume and close the installed Project/Budget parent journey.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_8_full_gate_as_built_and_ca00s8b7_resume.md`](../../slices/w80_ca00t_8_full_gate_as_built_and_ca00s8b7_resume.md).
 
 ## 15. Acceptance Matrix
 
@@ -538,5 +543,6 @@ that any of the following would be required:
 - retaining the old schema by encoding finance authority as an organization
   position.
 
-Until W80-CA00T.8 closes, this document is the implementation authority and the
-installed Project/Budget parent journey remains open.
+W80-CA00T.8 closed on 2026-12-13. This document is now the frozen As-Built
+authority for the three-line model, and the installed Project/Budget parent
+journey is closed.
