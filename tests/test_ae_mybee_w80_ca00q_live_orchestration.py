@@ -222,9 +222,6 @@ def _patch_installed_acceptance(monkeypatch, module):
         "_drop_isolated_schemas",
         lambda _handles: {"zero_residue": True},
     )
-    monkeypatch.setattr(
-        module.administration, "_seed_platform_administrator", lambda *_a, **_k: None
-    )
     monkeypatch.setattr(module.installed, "_compose", lambda *_a, **_k: None)
     monkeypatch.setattr(module.installed, "_assert_redacted", lambda *_a, **_k: None)
     monkeypatch.setattr(module.installed, "_write_report", lambda *_a, **_k: None)
@@ -288,6 +285,11 @@ def test_q1_executes_product_provisioning_restart_and_cleanup(monkeypatch):
     monkeypatch.setattr(q1, "_issue_service_token", lambda **_k: "signed-token")
     monkeypatch.setattr(
         q1,
+        "_bootstrap_platform_administrator",
+        lambda **_k: {"bootstrap_receipt_hash": "sha256:" + "0" * 64},
+    )
+    monkeypatch.setattr(
+        q1,
         "_activate_credential",
         lambda **values: {
             "subject_id": values["subject_id"],
@@ -346,6 +348,11 @@ def test_q2_executes_product_project_reentry_restart_and_extension(monkeypatch):
         lambda _root: SimpleNamespace(profile_id="foundation", profile_digest="sha256:" + "c" * 64),
     )
     monkeypatch.setattr(q2.q1, "_issue_service_token", lambda **_k: "signed-token")
+    monkeypatch.setattr(
+        q2.q1,
+        "_bootstrap_platform_administrator",
+        lambda **_k: {"bootstrap_receipt_hash": "sha256:" + "0" * 64},
+    )
     monkeypatch.setattr(
         q2.q1,
         "_activate_credential",

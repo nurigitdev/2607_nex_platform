@@ -26,6 +26,7 @@ for relative in (
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w80_ca00m9_installed_administration as administration
 from mybee_product_live_journey import (
+    CA00U_PROFILE_SCHEMA_VERSION,
     CHECKPOINT_ROOT_ENV,
     ProductLiveJourneyCheckpointStore,
     admit_live_profile,
@@ -39,7 +40,7 @@ EXECUTION_ENV = "NEX_MYBEE_W80_CA00Q1_LIVE"
 RUN_ID_ENV = "NEX_MYBEE_LIVE_RUN_ID"
 SCHEMA_VERSION = "mybee_w80_ca00q1_product_provisioning.v1"
 PROFILE_SCHEMA = (
-    ROOT / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json"
+    ROOT / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json"
 )
 PLAYWRIGHT_RUNNER = (
     ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs"
@@ -82,7 +83,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
     required = (
         root / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs",
         root / "scripts/deployment/mybee_product_live_journey.py",
-        root / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+        root / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
     if missing:
@@ -128,6 +129,9 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "remote_provider_required": False,
         "direct_business_database_writes_admissible": False,
         "profile_driven": True,
+        "profile_schema_version": CA00U_PROFILE_SCHEMA_VERSION,
+        "reconciled_by": "W80-CA00U.3",
+        "platform_admin_bootstrap_boundary": "PROTECTED_OA_API",
         "restart_replay_required": True,
         "product_scenario_residue": product_residue,
         "secret_included": False,
@@ -157,8 +161,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
     admitted = admit_live_profile(
         env,
         schema_path=root
-        / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+        / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
         expected_tenant_id="VO00",
+        required_schema_version=CA00U_PROFILE_SCHEMA_VERSION,
     )
     checkpoint_root = str(env.get(CHECKPOINT_ROOT_ENV) or "").strip()
     run_id = str(env.get(RUN_ID_ENV) or "").strip()
@@ -234,18 +239,21 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                 str(actor["alias"]) for actor in admitted.profile["actors"]
             ),
         )
-        administration._seed_platform_administrator(
-            urls["nex-oa"],
-            tenant_id="platform-home",
-            subject_id="CA00Q1-PLATFORM",
-            employee_id="CA00Q1-PLATFORM",
-            password=admitted.initial_password,
-        )
-        platform = _run_browser(browser_env, phase="platform")
-        _require_pass(platform, "platform")
         token = _issue_service_token(
             runtime_dir=runtime_dir, materials=materials, audience="nex-oa"
         )
+        platform_bootstrap = _bootstrap_platform_administrator(
+            runtime_dir=runtime_dir,
+            token=token,
+            tenant_id="platform-home",
+            subject_id="CA00Q1-PLATFORM",
+            employee_id="CA00Q1-PLATFORM",
+            display_name="Installed Platform Administrator",
+            password=admitted.initial_password,
+            command_id=f"ca00u3:{admitted.profile['profile_id']}:platform-admin",
+        )
+        platform = _run_browser(browser_env, phase="platform")
+        _require_pass(platform, "platform")
         admin_activation = _activate_credential(
             runtime_dir=runtime_dir,
             token=token,
@@ -320,6 +328,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
                 "employee_profile_count": int(provision["employee_profile_count"]),
             },
             authority_receipt_refs={
+                "platform_admin_bootstrap": str(
+                    platform_bootstrap["bootstrap_receipt_hash"]
+                ),
                 "tenant_admin_bootstrap": str(admin_activation["bootstrap_ref_hash"])
             },
             result_hashes={
@@ -338,6 +349,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "provision": _redacted_provision_receipt(provision),
             "verify": verify,
             "activation_count": len(activations),
+            "platform_bootstrap": platform_bootstrap,
             "secret_included": False,
             "contact_values_included": False,
         }
@@ -466,7 +478,9 @@ def _issue_service_token(
             "credential_id": material.credential_id,
             "client_secret": material.client_secret,
             "audience": audience,
-            "scope": "service:call tenant:identity:admin",
+            "scope": (
+                "service:call identity:bootstrap:write tenant:identity:admin"
+            ),
         },
     )
     token = payload.get("access_token")
@@ -475,6 +489,111 @@ def _issue_service_token(
             f"signed service token exchange failed for {audience}"
         )
     return token
+
+
+def _bootstrap_platform_administrator(
+    *,
+    runtime_dir: Path,
+    token: str,
+    tenant_id: str,
+    subject_id: str,
+    employee_id: str,
+    display_name: str,
+    password: str,
+    command_id: str,
+) -> dict[str, Any]:
+    headers = {"Authorization": f"Bearer {token}"}
+    requests = (
+        (
+            "/internal/v1/auth/local-credentials/ensure",
+            {
+                "tenant_id": tenant_id,
+                "subject_id": subject_id,
+                "employee_id": employee_id,
+                "subject_display_name": display_name,
+                "password": password,
+                "credential_status": "ACTIVE",
+            },
+            "credential",
+        ),
+        (
+            "/internal/v1/identity/memberships/ensure",
+            {
+                "tenant_id": tenant_id,
+                "subject_id": subject_id,
+                "membership_status": "ACTIVE",
+            },
+            "membership",
+        ),
+        (
+            "/internal/v1/admin/platform-grants/bootstrap",
+            {
+                "command_id": command_id,
+                "subject_tenant_id": tenant_id,
+                "subject_id": subject_id,
+            },
+            "platform_grant",
+        ),
+    )
+    receipt_hashes: dict[str, str] = {}
+    for path, body, receipt_name in requests:
+        first_status, first = installed._https_json(
+            "oa.nex-staging.test",
+            path,
+            ca_file=runtime_dir / "tls/platform-ca.crt",
+            method="POST",
+            headers=headers,
+            body=body,
+        )
+        replay_status, replay = installed._https_json(
+            "oa.nex-staging.test",
+            path,
+            ca_file=runtime_dir / "tls/platform-ca.crt",
+            method="POST",
+            headers=headers,
+            body=body,
+        )
+        first_projection = _stable_oa_response_projection(first)
+        replay_projection = _stable_oa_response_projection(replay)
+        if (
+            first_status != 200
+            or replay_status != 200
+            or first_projection != replay_projection
+        ):
+            raise ProductProvisioningJourneyError(
+                f"installed Platform Admin {receipt_name} bootstrap drifted"
+            )
+        receipt_hashes[receipt_name] = _json_hash(first_projection)
+    return {
+        "schema_version": "mybee_installed_platform_admin_bootstrap.v1",
+        "tenant_id": tenant_id,
+        "subject_id": subject_id,
+        "credential_receipt_hash": receipt_hashes["credential"],
+        "membership_receipt_hash": receipt_hashes["membership"],
+        "bootstrap_receipt_hash": receipt_hashes["platform_grant"],
+        "replay_verified": True,
+        "secret_included": False,
+    }
+
+
+def _stable_oa_response_projection(value: Mapping[str, Any]) -> dict[str, Any]:
+    def stable(item: Any) -> Any:
+        if isinstance(item, Mapping):
+            return {
+                str(key): stable(child)
+                for key, child in sorted(item.items(), key=lambda pair: str(pair[0]))
+                if str(key) not in {"request_id", "trace_id"}
+            }
+        if isinstance(item, Sequence) and not isinstance(
+            item, (str, bytes, bytearray)
+        ):
+            return [stable(child) for child in item]
+        return item
+
+    projection = stable(value)
+    if not isinstance(projection, dict):
+        raise ProductProvisioningJourneyError("OA bootstrap response must be an object")
+    return projection
 
 
 def _activate_credential(
@@ -627,6 +746,17 @@ def _database_evidence(
                     )
                     or 0
                 ),
+                "authority_memberships": int(
+                    connection.scalar(
+                        text(
+                            "SELECT count(*) FROM oa_tenant_memberships "
+                            "WHERE tenant_id=:tenant AND status='ACTIVE' "
+                            "AND jsonb_array_length(scopes) > 0"
+                        ),
+                        {"tenant": tenant_id},
+                    )
+                    or 0
+                ),
                 "credentials": int(
                     connection.scalar(
                         text(
@@ -682,6 +812,8 @@ def _database_evidence(
     checks = {
         "subject_count": oa_counts["subjects"] == expected_actor_count,
         "membership_count": oa_counts["memberships"] == expected_actor_count,
+        "effective_authority_bound": oa_counts["authority_memberships"]
+        == expected_actor_count,
         "credential_count": oa_counts["credentials"] == expected_actor_count,
         "all_users_logged_in": oa_counts["login_events"] >= expected_actor_count,
         "oa_contact_pii_absent": oa_pii == 0,

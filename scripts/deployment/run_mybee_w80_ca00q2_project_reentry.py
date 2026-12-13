@@ -239,18 +239,21 @@ def _execute(
                 str(actor["alias"]) for actor in admitted.profile["actors"]
             ),
         )
-        administration._seed_platform_administrator(
-            urls["nex-oa"],
-            tenant_id="platform-home",
-            subject_id="CA00Q2-PLATFORM",
-            employee_id="CA00Q2-PLATFORM",
-            password=admitted.initial_password,
-        )
-        platform = q1._run_browser(q1_browser_env, phase="platform")
-        q1._require_pass(platform, "platform")
         token = q1._issue_service_token(
             runtime_dir=runtime_dir, materials=materials, audience="nex-oa"
         )
+        platform_bootstrap = q1._bootstrap_platform_administrator(
+            runtime_dir=runtime_dir,
+            token=token,
+            tenant_id="platform-home",
+            subject_id="CA00Q2-PLATFORM",
+            employee_id="CA00Q2-PLATFORM",
+            display_name="Installed Platform Administrator",
+            password=admitted.initial_password,
+            command_id=f"ca00u3:{admitted.profile['profile_id']}:platform-admin",
+        )
+        platform = q1._run_browser(q1_browser_env, phase="platform")
+        q1._require_pass(platform, "platform")
         admin_activation = q1._activate_credential(
             runtime_dir=runtime_dir,
             token=token,
@@ -321,6 +324,9 @@ def _execute(
                 "employee_profile_count": int(provision["employee_profile_count"]),
             },
             authority_receipt_refs={
+                "platform_admin_bootstrap": str(
+                    platform_bootstrap["bootstrap_receipt_hash"]
+                ),
                 "tenant_admin_bootstrap": str(
                     admin_activation["bootstrap_ref_hash"]
                 )

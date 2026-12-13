@@ -35,6 +35,12 @@ DEMO_ENVIRONMENT = re.compile(r"NEX_(?:P8_DEMO|AE_DEMO)_[A-Z0-9_]+")
 DIRECT_REPOSITORY_IMPORT = re.compile(
     r"(?:^|\.)(?:repositories?|repository_impl)(?:\.|$)", re.IGNORECASE
 )
+FORBIDDEN_DIRECT_MUTATION_HELPERS = frozenset(
+    {
+        "_seed_existing_subject_credential",
+        "_seed_platform_administrator",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -153,6 +159,9 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
         "class_a_has_no_direct_product_repository_import": all(
             not item["direct_product_repository_imports"] for item in class_a
         ),
+        "class_a_has_no_indirect_database_seed_helper": all(
+            not item["direct_state_mutation_helpers"] for item in class_a
+        ),
         "focused_ui_mock_is_explicitly_classified": (
             len(class_b) == 1
             and class_b[0]["journey_id"] == "W80-CA00T.7"
@@ -224,6 +233,11 @@ def _inspect_journey(root: Path, source: JourneySource) -> dict[str, Any]:
         if (root / source.python_path).is_file()
         else []
     )
+    mutation_helpers = (
+        _direct_state_mutation_helpers(root / source.python_path)
+        if (root / source.python_path).is_file()
+        else []
+    )
     return {
         "journey_id": source.journey_id,
         "evidence_class": source.evidence_class,
@@ -237,6 +251,7 @@ def _inspect_journey(root: Path, source: JourneySource) -> dict[str, Any]:
         "sql_statement_kinds": sql_inventory["statement_kinds"],
         "mutating_sql": sql_inventory["mutating_statements"],
         "direct_product_repository_imports": repository_imports,
+        "direct_state_mutation_helpers": mutation_helpers,
     }
 
 
@@ -315,6 +330,17 @@ def _direct_repository_imports(path: Path) -> list[str]:
             continue
         imports.update(name for name in names if DIRECT_REPOSITORY_IMPORT.search(name))
     return sorted(imports)
+
+
+def _direct_state_mutation_helpers(path: Path) -> list[str]:
+    tree = ast.parse(_read_text(path), filename=str(path))
+    helpers = {
+        f"line:{node.lineno}:{name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (name := _call_name(node.func)) in FORBIDDEN_DIRECT_MUTATION_HELPERS
+    }
+    return sorted(helpers)
 
 
 def _canonical_environment_residue(root: Path) -> list[dict[str, str]]:

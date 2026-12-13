@@ -26,6 +26,9 @@ def test_source_admission_freezes_product_provisioning_boundary() -> None:
     assert result["remote_provider_required"] is False
     assert result["direct_business_database_writes_admissible"] is False
     assert result["profile_driven"] is True
+    assert result["profile_schema_version"] == "mybee_product_live_profile.v2"
+    assert result["reconciled_by"] == "W80-CA00U.3"
+    assert result["platform_admin_bootstrap_boundary"] == "PROTECTED_OA_API"
     assert result["product_scenario_residue"] == []
 
     browser_source = (
@@ -51,7 +54,7 @@ def test_source_admission_rejects_missing_runner_and_package_command(
     for relative in (
         "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q1ProductProvisioning.mjs",
         "scripts/deployment/mybee_product_live_journey.py",
-        "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+        "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
     ):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,7 +86,7 @@ def test_actor_lookup_and_provision_receipt_are_fail_closed_and_redacted() -> No
     assert receipt == {"status": "PASS", "organization_count": 2}
 
 
-def test_service_token_requests_only_required_oa_admin_scope(
+def test_service_token_requests_required_oa_bootstrap_and_admin_scopes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     observed = {}
@@ -105,7 +108,99 @@ def test_service_token_requests_only_required_oa_admin_scope(
 
     assert token == "signed-token"
     assert observed["audience"] == "nex-oa"
-    assert observed["scope"].split() == ["service:call", "tenant:identity:admin"]
+    assert observed["scope"].split() == [
+        "service:call",
+        "identity:bootstrap:write",
+        "tenant:identity:admin",
+    ]
+
+
+def test_platform_administrator_bootstrap_uses_public_oa_routes_and_exact_replay(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = []
+
+    def request(_host, path, **kwargs):
+        calls.append((path, kwargs))
+        response = {
+            "operation": path.rsplit("/", 1)[-1],
+            "tenant_id": "platform-home",
+            "subject_id": "platform-admin",
+            "request_id": f"request-{len(calls)}",
+            "trace_id": f"trace-{len(calls)}",
+        }
+        return 200, response
+
+    monkeypatch.setattr(runner.installed, "_https_json", request)
+
+    result = runner._bootstrap_platform_administrator(
+        runtime_dir=tmp_path,
+        token="signed-token",
+        tenant_id="platform-home",
+        subject_id="platform-admin",
+        employee_id="platform-admin",
+        display_name="Platform Admin",
+        password="protected-password",
+        command_id="bootstrap-command",
+    )
+
+    assert [path for path, _kwargs in calls] == [
+        "/internal/v1/auth/local-credentials/ensure",
+        "/internal/v1/auth/local-credentials/ensure",
+        "/internal/v1/identity/memberships/ensure",
+        "/internal/v1/identity/memberships/ensure",
+        "/internal/v1/admin/platform-grants/bootstrap",
+        "/internal/v1/admin/platform-grants/bootstrap",
+    ]
+    assert all(
+        kwargs["headers"]["Authorization"] == "Bearer signed-token"
+        for _path, kwargs in calls
+    )
+    assert result["replay_verified"] is True
+    assert result["bootstrap_receipt_hash"].startswith("sha256:")
+    assert "protected-password" not in json.dumps(result)
+    assert "signed-token" not in json.dumps(result)
+
+
+def test_platform_administrator_bootstrap_rejects_http_or_replay_drift(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    responses = iter(
+        (
+            (200, {"state": "ACTIVE"}),
+            (200, {"state": "DISABLED"}),
+        )
+    )
+    monkeypatch.setattr(
+        runner.installed, "_https_json", lambda *_a, **_k: next(responses)
+    )
+
+    with pytest.raises(runner.ProductProvisioningJourneyError) as caught:
+        runner._bootstrap_platform_administrator(
+            runtime_dir=tmp_path,
+            token="signed-token",
+            tenant_id="platform-home",
+            subject_id="platform-admin",
+            employee_id="platform-admin",
+            display_name="Platform Admin",
+            password="protected-password",
+            command_id="bootstrap-command",
+        )
+    assert "bootstrap drifted" in str(caught.value)
+
+
+def test_stable_oa_projection_removes_transport_identity_and_requires_object() -> None:
+    assert runner._stable_oa_response_projection(
+        {
+            "request_id": "request-1",
+            "trace_id": "trace-1",
+            "nested": {"value": 1, "request_id": "request-2"},
+            "items": [{"trace_id": "trace-2", "value": 2}],
+        }
+    ) == {"items": [{"value": 2}], "nested": {"value": 1}}
+
+    with pytest.raises(runner.ProductProvisioningJourneyError):
+        runner._stable_oa_response_projection({}.get("missing", []))
 
 
 def test_credential_activation_accepts_trace_drift_and_exact_semantic_replay(

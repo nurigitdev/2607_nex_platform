@@ -27,7 +27,9 @@ def test_repository_inventory_classifies_installed_and_focused_evidence() -> Non
         "apps/nex-ae-web/scripts/runMyBeeW80Ca00T7ProtectedAcceptance.mjs"
     ]
     assert all(
-        not item["route_interception_paths"] and not item["mutating_sql"]
+        not item["route_interception_paths"]
+        and not item["mutating_sql"]
+        and not item["direct_state_mutation_helpers"]
         for item in result["journey_inventory"]
         if item["evidence_class"] == "CLASS_A_INSTALLED"
     )
@@ -103,6 +105,19 @@ def test_ast_helpers_cover_dynamic_sql_and_repository_imports(tmp_path: Path) ->
     expression = inventory.ast.parse("module.text('SELECT 1')").body[0].value
     assert inventory._call_name(expression.func) == "text"
     assert inventory._call_name(expression) is None
+
+
+def test_inventory_detects_indirect_database_seed_helpers(tmp_path: Path) -> None:
+    source = tmp_path / "runner.py"
+    source.write_text(
+        "def run(administration):\n"
+        "    administration._seed_platform_administrator('postgresql://db')\n",
+        encoding="utf-8",
+    )
+
+    assert inventory._direct_state_mutation_helpers(source) == [
+        "line:2:_seed_platform_administrator"
+    ]
 
 
 def test_environment_residue_scanner_reports_demo_profile(tmp_path: Path) -> None:
