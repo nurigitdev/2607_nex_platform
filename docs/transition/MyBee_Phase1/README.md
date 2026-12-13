@@ -58,6 +58,7 @@ MyBee office-work AX Service Phase-1 program.
 51. `NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md`
 52. `NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`
 53. `NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`
+54. `NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -406,6 +407,19 @@ decision, and delivery mechanisms. W80-CA00S.8B.7 resumes only after the
 required CA00T foundation is implemented:
 
 [`NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`](NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md).
+
+W80-CA00U reconciles the pre-existing stateful `TEST_MYBEE_001..008` journey
+with the post-CA00S.8B and post-CA00T installed product. It keeps the existing
+checkpoint lineage and product APIs, adds ROUGH and detailed initial Budget,
+organizational approval, functional consent, non-blocking reference, Proposal,
+SpendExecution, evidence, Voucher, Posting, and P&L into one protected journey,
+and separates mocked focused UI evidence from mock-free installed acceptance.
+It also audits source, import graph, OCI contents, environment, and capability
+selection for active P8 Demo, Golden A, and fixture-backed residue. Test fixtures
+may create input data only; product mutation must use the Web or public AE
+facade, while harness SQL remains read-only evidence:
+
+[`NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`](NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
