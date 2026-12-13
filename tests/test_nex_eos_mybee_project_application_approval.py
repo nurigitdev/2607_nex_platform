@@ -72,6 +72,7 @@ APPLICANT = "employee-1004"
 PROJECT_OWNER = "employee-2001"
 PROJECT_MANAGER = "employee-2002"
 PROJECT_MEMBER = "employee-2003"
+REFERENCE_RECIPIENT = "employee-2004"
 TEAM_LEAD = "approver-team-lead"
 CEO = "approver-ceo"
 NVT_ID = "b4000000-0000-4000-8000-000000000001"
@@ -253,6 +254,7 @@ def runtime():
             project_owner_subject_id=PROJECT_OWNER,
             project_manager_subject_id=PROJECT_MANAGER,
             initial_members=(ProjectApplicationMember(PROJECT_MEMBER),),
+            reference_subject_ids=(REFERENCE_RECIPIENT,),
             nvt_project_id=NVT_ID,
             company_id=COMPANY_ID,
             currency="KRW",
@@ -534,6 +536,79 @@ def test_project_approval_helpers_reject_non_publishable_and_invalid_authority()
         )
 
 
+@pytest.mark.parametrize(
+    ("mode", "status_code"),
+    (
+        ("denied", 403),
+        ("unavailable", 503),
+        ("malformed", 503),
+        ("inactive", 403),
+        ("cross_tenant", 403),
+        ("invalid_collections", 503),
+    ),
+)
+def test_project_reference_authority_is_fresh_and_fail_closed(
+    runtime, monkeypatch, mode, status_code
+) -> None:
+    _sessions, application, auth, _wc, service = runtime
+    original = auth.effective_authorization
+
+    def reference_authorization(*, tenant_id, subject_id):
+        if subject_id != REFERENCE_RECIPIENT:
+            return original(tenant_id=tenant_id, subject_id=subject_id)
+        if mode == "denied":
+            raise AuthorizationSubjectDenied("inactive")
+        if mode == "unavailable":
+            raise RuntimeError("OA offline")
+        if mode == "malformed":
+            return []
+        value = original(tenant_id=tenant_id, subject_id=subject_id)
+        if mode == "inactive":
+            return {**value, "active": False}
+        if mode == "cross_tenant":
+            return {**value, "tenant_id": "OTHER"}
+        return {**value, "roles": "EMPLOYEE"}
+
+    monkeypatch.setattr(auth, "effective_authorization", reference_authorization)
+    with pytest.raises(EosProjectApplicationApprovalError) as error:
+        _request(service, application)
+    assert error.value.status_code == status_code
+
+
+@pytest.mark.parametrize(
+    "references",
+    (
+        [TEAM_LEAD],
+        [f"employee-reference-{index}" for index in range(6)],
+    ),
+)
+def test_project_reference_line_rejects_blocking_or_malformed_recipients(
+    runtime, references
+) -> None:
+    _sessions, _application, _auth, _wc, service = runtime
+    with pytest.raises(EosProjectApplicationApprovalError, match="reference"):
+        service._approval_line_entries(
+            tenant_id=TENANT,
+            requester_subject_id=APPLICANT,
+            revision={"payload": {"reference_subject_ids": references}},
+            stages=[
+                {
+                    "stage_order": 1,
+                    "line_order": 1,
+                    "position_type": "TEAM_LEAD",
+                }
+            ],
+            stage_binding_records=[
+                {
+                    "line_type": "APPROVAL",
+                    "routing_mode": "ORGANIZATION_LADDER",
+                    "target_approver_ref": TEAM_LEAD,
+                    "resolution_hash": "sha256:" + "c" * 64,
+                }
+            ],
+        )
+
+
 @pytest.mark.parametrize("value", (1, "not-a-date"))
 def test_project_approval_payload_date_fails_closed(value) -> None:
     with pytest.raises(EosProjectApplicationApprovalError, match="start_date"):
@@ -696,6 +771,15 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
     requested = _request(service, application)
     assert requested["approval_state"] == "PENDING"
     assert requested["active_stage_order"] == 1
+    assert requested["approval_line_revision"]["counts"] == {
+        "approval": 2,
+        "consent": 0,
+        "reference": 1,
+    }
+    reference_item = requested["reference_publication"]["references"][0]
+    assert reference_item["created"] is True
+    assert reference_item["work_item"]["routing_mode"] == "REFERENCE"
+    assert reference_item["work_item"]["target_approver_ref"] == REFERENCE_RECIPIENT
     first_item = requested["wc_publication"]["work_item"]
     assert json.loads(first_item["display_safe_summary"]) == {
         "name": "Project Committee Runtime",
@@ -748,6 +832,7 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
             {"member_role": "MANAGER", "subject_id": PROJECT_MANAGER},
             {"member_role": "MEMBER", "subject_id": PROJECT_MEMBER},
         ],
+        "reference_subject_ids": [REFERENCE_RECIPIENT],
         "attachment_batch_id": None,
         "attachment_manifest_hash": None,
         "attachments": [],
@@ -1007,6 +1092,7 @@ def test_rejected_application_appends_revision_scoped_approval_case(runtime) -> 
                 for item in rejected_payload["initial_members"]
                 if item["member_role"] not in {"OWNER", "MANAGER"}
             ),
+            reference_subject_ids=tuple(rejected_payload["reference_subject_ids"]),
             nvt_project_id=NVT_ID,
             company_id=COMPANY_ID,
             currency="KRW",

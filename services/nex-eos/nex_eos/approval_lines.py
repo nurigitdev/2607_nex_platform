@@ -209,36 +209,9 @@ class SqlAlchemyEosApprovalLineRevisionRepository:
         self._session_factory = session_factory
 
     def freeze(self, value: ApprovalLineRevisionInput) -> dict[str, Any]:
-        header, entries, _semantic = _records(value)
         try:
             with build_unit_of_work(self._session_factory) as transaction:
-                policy, policy_stages = _load_policy(
-                    transaction.db,
-                    tenant_id=header["tenant_id"],
-                    policy_id=header["approval_policy_id"],
-                )
-                _require_policy_match(header, entries, policy, policy_stages)
-                existing = _load_existing(
-                    transaction.db,
-                    tenant_id=header["tenant_id"],
-                    line_revision_id=header["line_revision_id"],
-                    idempotency_key=header["idempotency_key"],
-                )
-                if existing is not None:
-                    if existing["semantic_hash"] != header["semantic_hash"]:
-                        raise _conflict(
-                            "Approval line replay changed immutable semantics"
-                        )
-                    persisted_entries = _load_entries(
-                        transaction.db,
-                        tenant_id=header["tenant_id"],
-                        line_revision_id=header["line_revision_id"],
-                    )
-                    return _projection(existing, persisted_entries, replay=True)
-                transaction.db.execute(
-                    EOS_APPROVAL_LINE_REVISION_TABLE.insert().values(**header)
-                )
-                transaction.db.execute(EOS_APPROVAL_LINE_ENTRY_TABLE.insert(), entries)
+                return self.freeze_in_session(transaction.db, value)
         except EosApprovalLineError:
             raise
         except IntegrityError as exc:
@@ -251,6 +224,34 @@ class SqlAlchemyEosApprovalLineRevisionRepository:
                 "Approval line persistence is unavailable",
                 status_code=503,
             ) from exc
+
+    def freeze_in_session(
+        self, session: Session, value: ApprovalLineRevisionInput
+    ) -> dict[str, Any]:
+        header, entries, _semantic = _records(value)
+        policy, policy_stages = _load_policy(
+            session,
+            tenant_id=header["tenant_id"],
+            policy_id=header["approval_policy_id"],
+        )
+        _require_policy_match(header, entries, policy, policy_stages)
+        existing = _load_existing(
+            session,
+            tenant_id=header["tenant_id"],
+            line_revision_id=header["line_revision_id"],
+            idempotency_key=header["idempotency_key"],
+        )
+        if existing is not None:
+            if existing["semantic_hash"] != header["semantic_hash"]:
+                raise _conflict("Approval line replay changed immutable semantics")
+            persisted_entries = _load_entries(
+                session,
+                tenant_id=header["tenant_id"],
+                line_revision_id=header["line_revision_id"],
+            )
+            return _projection(existing, persisted_entries, replay=True)
+        session.execute(EOS_APPROVAL_LINE_REVISION_TABLE.insert().values(**header))
+        session.execute(EOS_APPROVAL_LINE_ENTRY_TABLE.insert(), entries)
         return _projection(header, entries, replay=False)
 
     def get(self, *, tenant_id: str, line_revision_id: str) -> dict[str, Any] | None:

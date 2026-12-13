@@ -65,7 +65,7 @@ class EosApprovalLineWcRouter:
         self,
         *,
         line_revisions: ApprovalLineRevisionSource,
-        progress: ApprovalLineProgressSource,
+        progress: ApprovalLineProgressSource | None,
         wc_client: ApprovalLineWcClient,
     ) -> None:
         self._line_revisions = line_revisions
@@ -73,19 +73,9 @@ class EosApprovalLineWcRouter:
         self._wc_client = wc_client
 
     def route(self, request: ApprovalLineWcRoutingRequest) -> dict[str, Any]:
-        admitted = _request(request)
-        try:
-            revision = self._line_revisions.get(
-                tenant_id=admitted["tenant_id"],
-                line_revision_id=admitted["line_revision_id"],
-            )
-        except Exception as exc:
-            raise _unavailable(
-                "Approval line revision persistence is unavailable"
-            ) from exc
-        if revision is None:
-            raise _not_found("Approval line revision was not found")
-        frozen = _revision(revision, admitted)
+        admitted, frozen = self._admit(request)
+        if self._progress is None:
+            raise _unavailable("Approval line progress is unavailable")
         try:
             progress = dict(
                 self._progress.load_progress(
@@ -143,6 +133,48 @@ class EosApprovalLineWcRouter:
             "references": references,
         }
         return {**semantic, "route_hash": semantic_sha256_hash_ref(semantic)}
+
+    def route_references(
+        self, request: ApprovalLineWcRoutingRequest
+    ) -> dict[str, Any]:
+        admitted, frozen = self._admit(request)
+        references = tuple(
+            self._publish(
+                _work_item(
+                    request=admitted,
+                    revision=frozen,
+                    entry=entry,
+                    participation="REFERENCE",
+                )
+            )
+            for entry in frozen["entries"]
+            if entry["line_type"] == "REFERENCE"
+        )
+        semantic = {
+            "schema_version": "eos_approval_line_wc_reference_route.v1",
+            "tenant_id": admitted["tenant_id"],
+            "line_revision_id": admitted["line_revision_id"],
+            "line_revision_hash": frozen["semantic_hash"],
+            "references": references,
+        }
+        return {**semantic, "route_hash": semantic_sha256_hash_ref(semantic)}
+
+    def _admit(
+        self, request: ApprovalLineWcRoutingRequest
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        admitted = _request(request)
+        try:
+            revision = self._line_revisions.get(
+                tenant_id=admitted["tenant_id"],
+                line_revision_id=admitted["line_revision_id"],
+            )
+        except Exception as exc:
+            raise _unavailable(
+                "Approval line revision persistence is unavailable"
+            ) from exc
+        if revision is None:
+            raise _not_found("Approval line revision was not found")
+        return admitted, _revision(revision, admitted)
 
     def _publish(self, work_item: Mapping[str, Any]) -> dict[str, Any]:
         try:

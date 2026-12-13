@@ -182,6 +182,7 @@ def test_projection_admits_schema_valid_project_application_review() -> None:
                 {"subject_id": "employee-s08", "member_role": "OWNER"},
                 {"subject_id": "manager-s08", "member_role": "MANAGER"},
             ],
+            "reference_subject_ids": ["reference-s08"],
             "attachments": [{"attachment_id": "evidence-s08"}],
         },
     )
@@ -189,6 +190,9 @@ def test_projection_admits_schema_valid_project_application_review() -> None:
     _validate_schema(projection)
     assert projection["project_application"]["overview"] == "연구 범위와 기대 성과"
     assert projection["project_application"]["attachment_count"] == 1
+    assert projection["project_application"]["reference_subject_ids"] == [
+        "reference-s08"
+    ]
 
 
 def test_projection_admits_v2_project_budget_for_human_committee_review() -> None:
@@ -217,6 +221,7 @@ def test_projection_admits_v2_project_budget_for_human_committee_review() -> Non
                 {"subject_id": "employee-s08", "member_role": "OWNER"},
                 {"subject_id": "manager-s08", "member_role": "MANAGER"},
             ],
+            "reference_subject_ids": [],
             "attachments": [],
             "budget_intent": {
                 "schema_version": "eos_project_budget_intent.v1",
@@ -540,6 +545,7 @@ def test_project_application_projection_rejects_malformed_display(
         "initial_members": [
             {"subject_id": "employee-s08", "member_role": "OWNER"}
         ],
+        "reference_subject_ids": [],
         "attachments": [],
     }
     display[field] = value

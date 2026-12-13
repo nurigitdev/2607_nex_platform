@@ -290,6 +290,7 @@
         "end_date",
         "currency",
         "initial_members",
+        "reference_subject_ids",
         "attachment_count"
       ],
       "properties": {
@@ -327,6 +328,12 @@
               "member_role": {"enum": ["OWNER", "MANAGER", "MEMBER", "VIEWER"]}
             }
           }
+        },
+        "reference_subject_ids": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/text"}
         },
         "attachment_count": {"type": "integer", "minimum": 0, "maximum": 20},
         "budget_intent": {

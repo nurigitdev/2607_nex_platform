@@ -80,6 +80,7 @@ _WRITE_FIELDS = frozenset(
         "name",
         "project_manager_subject_id",
         "initial_members",
+        "reference_subject_ids",
         "start_date",
         "end_date",
         "currency",
@@ -1063,6 +1064,14 @@ def _project_application_item(value: Any) -> dict[str, Any]:
     members = payload.get("initial_members")
     if not isinstance(members, Sequence) or isinstance(members, (str, bytes)):
         raise _invalid_response()
+    references = payload.get("reference_subject_ids", [])
+    if (
+        not isinstance(references, Sequence)
+        or isinstance(references, (str, bytes))
+        or any(not isinstance(item, str) for item in references)
+        or len(references) > 5
+    ):
+        raise _invalid_response()
     decided_at = _optional_text(value, "decided_at")
     rejection_receipt = _project_application_rejection_receipt(
         value.get("rejection_receipt"),
@@ -1087,6 +1096,7 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "version": _positive_projection_int(value, "version"),
         "name": _required_text(payload, "name"),
         "initial_members": [_member(item) for item in members],
+        "reference_subject_ids": [_required_subject_id(item) for item in references],
         "parent_project_id": _optional_uuid_text(payload, "parent_project_id"),
         "nvt_project_id": _optional_uuid_text(payload, "nvt_project_id"),
         "company_id": _required_uuid_text(payload, "company_id"),
@@ -1327,6 +1337,13 @@ def _required_text(value: Mapping[str, Any], field: str) -> str:
     if not isinstance(item, str) or not item.strip():
         raise _invalid_response()
     return item.strip()
+
+
+def _required_subject_id(value: str) -> str:
+    normalized = value.strip()
+    if not normalized:
+        raise _invalid_response()
+    return normalized
 
 
 def _optional_text(value: Mapping[str, Any], field: str) -> str | None:

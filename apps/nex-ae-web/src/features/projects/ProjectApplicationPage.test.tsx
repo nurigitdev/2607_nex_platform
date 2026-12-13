@@ -37,10 +37,13 @@ describe("Project application page", () => {
     fireEvent.change(screen.getByLabelText(/예산 총액 \(KRW\)/), { target: { value: "1000000" } });
     await user.click(screen.getByRole("button", { name: "멤버 추가" }));
     fireEvent.change(screen.getByLabelText(/사용자/), { target: { value: "employee-4" } });
+    await user.click(screen.getByRole("button", { name: "참조자 추가" }));
+    fireEvent.change(screen.getByLabelText(/참조자 1/), { target: { value: "employee-5" } });
     await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       project_manager_subject_id: "employee-3",
       initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
+      reference_subject_ids: ["employee-5"],
       budget_intent: expect.objectContaining({ mode: "ROUGH", effective_until: "2027-12-31", rough: { currency: "KRW", total_amount: "1000000.0000" } }),
     }));
     expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("project_owner_subject_id");
@@ -226,6 +229,7 @@ function client(): ProjectApplicationClientPort & { list: ProjectApplicationClie
       { subjectId: "employee-1", accountId: "1001", displayName: "신청자", departmentCode: "DEV", departmentName: "개발팀" },
       { subjectId: "employee-3", accountId: "1003", displayName: "프로젝트 매니저", departmentCode: "PMO", departmentName: "PMO" },
       { subjectId: "employee-4", accountId: "1004", displayName: "프로젝트 멤버", departmentCode: "DEV", departmentName: "개발팀" },
+      { subjectId: "employee-5", accountId: "1005", displayName: "참조자", departmentCode: "FIN", departmentName: "재무팀" },
     ],
     uploadAttachments,
     create,
@@ -251,6 +255,7 @@ const APPLICATION: ProjectApplication = {
   version: 3,
   name: "기존 신청",
   initialMembers: [{ subjectId: "employee-2", memberRole: "OWNER" }, { subjectId: "employee-3", memberRole: "MANAGER" }],
+  referenceSubjectIds: ["employee-5"],
   parentProjectId: null,
   nvtProjectId: NVT_ID,
   companyId: COMPANY_ID,

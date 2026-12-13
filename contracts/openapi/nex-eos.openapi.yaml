@@ -3993,6 +3993,12 @@ components:
           uniqueItems: true
           default: []
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
+        reference_subject_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, minLength: 1, maxLength: 128}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
         company_id: {type: string, format: uuid}
@@ -4022,6 +4028,12 @@ components:
           uniqueItems: true
           default: []
           items: {$ref: "#/components/schemas/ProjectApplicationMemberCommand"}
+        reference_subject_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, minLength: 1, maxLength: 128}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
         company_id: {type: string, format: uuid}

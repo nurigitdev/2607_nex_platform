@@ -3667,7 +3667,7 @@ components:
     AeProjectApplicationProjection:
       type: object
       additionalProperties: false
-      required: [project_request_code, approved_project_code, handoff_readiness, state, purpose_type, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, name, initial_members, parent_project_id, nvt_project_id, company_id, start_date, end_date, currency, overview, attachment_manifest, created_at, updated_at, submitted_at, decided_at]
+      required: [project_request_code, approved_project_code, handoff_readiness, state, purpose_type, applicant_subject_id, project_owner_subject_id, project_manager_subject_id, current_revision, version, name, initial_members, reference_subject_ids, parent_project_id, nvt_project_id, company_id, start_date, end_date, currency, overview, attachment_manifest, created_at, updated_at, submitted_at, decided_at]
       properties:
         schema_version: {const: ae_project_application.v1}
         project_request_code: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
@@ -3685,6 +3685,11 @@ components:
         version: {type: integer, minimum: 1}
         name: {type: string, minLength: 1, maxLength: 256}
         initial_members: {type: array, items: {$ref: "#/components/schemas/AeProjectApplicationMember"}}
+        reference_subject_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 128}
         parent_project_id: {type: [string, "null"], format: uuid}
         nvt_project_id: {type: [string, "null"], format: uuid}
         company_id: {type: string, format: uuid}
@@ -3727,6 +3732,12 @@ components:
           type: array
           maxItems: 500
           items: {$ref: "#/components/schemas/AeProjectApplicationMember"}
+        reference_subject_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, minLength: 1, maxLength: 128}
         start_date: {type: [string, "null"], format: date}
         end_date: {type: [string, "null"], format: date}
         currency: {type: string, pattern: "^[A-Z]{3}$"}

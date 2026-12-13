@@ -26,6 +26,7 @@
     "end_date",
     "currency",
     "initial_members",
+    "reference_subject_ids",
     "attachment_batch_id",
     "attachment_manifest_hash",
     "attachments"
@@ -64,6 +65,12 @@
           "member_role": {"enum": ["OWNER", "MANAGER", "MEMBER", "VIEWER"]}
         }
       }
+    },
+    "reference_subject_ids": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/scopedId"}
     },
     "attachment_batch_id": {"type": ["string", "null"], "format": "uuid"},
     "attachment_manifest_hash": {

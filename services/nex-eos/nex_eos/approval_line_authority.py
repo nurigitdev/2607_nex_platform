@@ -131,7 +131,7 @@ class EosApprovalLineAuthorityService:
             tenant_id=tenant,
             subject_id=requester,
         )
-        requester_hash = _subject_authority_hash(requester_authority)
+        requester_hash = approval_subject_authority_hash(requester_authority)
         entries: list[ApprovalLineEntryInput] = []
         candidate_sets: list[dict[str, Any]] = []
         consumed_selections: set[tuple[str, int]] = set()
@@ -262,7 +262,7 @@ class EosApprovalLineAuthorityService:
                     mandatory=False,
                     manually_changed=reference.manual_change_reason is not None,
                     manual_change_reason=reference.manual_change_reason,
-                    authority_hash=_subject_authority_hash(authority),
+                    authority_hash=approval_subject_authority_hash(authority),
                 )
             )
             blocking_subjects.add(reference.subject_id)
@@ -486,7 +486,7 @@ def _choose_candidate(
     return candidates[0]
 
 
-def _subject_authority_hash(value: Mapping[str, Any]) -> str:
+def approval_subject_authority_hash(value: Mapping[str, Any]) -> str:
     return semantic_sha256_hash_ref(
         {"domain": "EOS-APPROVAL-SUBJECT-AUTHORITY-V1", **dict(value)}
     )

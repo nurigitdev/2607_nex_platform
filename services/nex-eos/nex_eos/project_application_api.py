@@ -387,6 +387,9 @@ def _draft(
         project_owner_subject_id=requester_subject_id,
         project_manager_subject_id=str(payload.get("project_manager_subject_id", "")),
         initial_members=_initial_members(payload.get("initial_members", [])),
+        reference_subject_ids=_reference_subject_ids(
+            payload.get("reference_subject_ids", [])
+        ),
         parent_project_id=None,
         nvt_project_id=None,
         company_id=None,
@@ -421,6 +424,16 @@ def _initial_members(value: object) -> tuple[ProjectApplicationMember, ...]:
             )
         )
     return tuple(result)
+
+
+def _reference_subject_ids(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise EosProjectApplicationError(
+            "EOS_PROJECT_APPLICATION_INVALID",
+            "reference_subject_ids must be an array of strings",
+            status_code=422,
+        )
+    return tuple(value)
 
 
 def _call(

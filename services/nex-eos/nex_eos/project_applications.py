@@ -243,6 +243,7 @@ class ProjectApplicationDraft:
     project_owner_subject_id: str
     project_manager_subject_id: str
     initial_members: tuple[ProjectApplicationMember, ...] = ()
+    reference_subject_ids: tuple[str, ...] = ()
     parent_project_id: str | None = None
     nvt_project_id: str | None = None
     company_id: str | None = None
@@ -1648,18 +1649,32 @@ class EosProjectApplicationService:
                 status_code=503,
                 retryable=True,
             )
-        subject_ids = {
+        member_subject_ids = {
             item.get("subject_id")
             for item in members
             if isinstance(item, Mapping) and isinstance(item.get("subject_id"), str)
         }
-        if len(subject_ids) != len(members):
+        references = payload.get("reference_subject_ids", [])
+        if (
+            not isinstance(references, list)
+            or any(not isinstance(item, str) for item in references)
+            or len(references) > 5
+            or len(set(references)) != len(references)
+        ):
+            raise EosProjectApplicationError(
+                "EOS_PROJECT_APPLICATION_PARTIES_INVALID",
+                "Project application references are malformed",
+                status_code=503,
+                retryable=True,
+            )
+        if len(member_subject_ids) != len(members):
             raise EosProjectApplicationError(
                 "EOS_PROJECT_APPLICATION_PARTIES_INVALID",
                 "Project application parties are malformed",
                 status_code=503,
                 retryable=True,
             )
+        subject_ids = member_subject_ids | set(references)
         for subject_id in sorted(subject_ids):
             try:
                 value = self._authorization_source.effective_authorization(
@@ -1705,10 +1720,15 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         raise _invalid("end_date must not precede start_date")
     owner = _scoped_id("project_owner_subject_id", value.project_owner_subject_id)
     manager = _scoped_id("project_manager_subject_id", value.project_manager_subject_id)
+    applicant = _scoped_id("applicant_subject_id", value.applicant_subject_id)
     initial_members = _normalized_initial_members(
         owner=owner,
         manager=manager,
         members=value.initial_members,
+    )
+    reference_subject_ids = _normalized_reference_subject_ids(
+        value.reference_subject_ids,
+        requester_subject_id=applicant,
     )
     company_id = _uuid("company_id", value.company_id)
     overview = _optional_bounded_text(
@@ -1725,12 +1745,11 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         "tenant_code": tenant_id,
         "application_id": application_id,
         "purpose_type": _purpose_type(value.purpose_type),
-        "applicant_subject_id": _scoped_id(
-            "applicant_subject_id", value.applicant_subject_id
-        ),
+        "applicant_subject_id": applicant,
         "project_owner_subject_id": owner,
         "project_manager_subject_id": manager,
         "initial_members": initial_members,
+        "reference_subject_ids": reference_subject_ids,
         "name": _text("name", value.name, 256),
         "parent_project_id": parent_project_id,
         "nvt_project_id": nvt_project_id,
@@ -1758,6 +1777,21 @@ def _draft_payload(value: ProjectApplicationDraft) -> dict[str, Any]:
         budget_intent=project_budget_intent_from_application(payload),
     )
     return payload
+
+
+def _normalized_reference_subject_ids(
+    values: tuple[str, ...], *, requester_subject_id: str
+) -> list[str]:
+    if not isinstance(values, tuple):
+        raise _invalid("reference_subject_ids must be a tuple")
+    if len(values) > 5:
+        raise _invalid("reference_subject_ids cannot exceed 5 subjects")
+    result = [_scoped_id("reference_subject_id", item) for item in values]
+    if len(set(result)) != len(result):
+        raise _invalid("reference_subject_ids must be unique")
+    if requester_subject_id in result:
+        raise _invalid("Project applicant cannot be a reference recipient")
+    return result
 
 
 def _budget_intent_probe(value: Mapping[str, Any]) -> tuple[int, date]:

@@ -429,6 +429,9 @@ def _project_application_projection(
         "end_date": _optional_date(value.get("end_date")),
         "currency": currency,
         "initial_members": projected_members,
+        "reference_subject_ids": _project_reference_subject_ids(
+            value.get("reference_subject_ids", [])
+        ),
         "attachment_count": len(attachments),
     }
     budget_intent = value.get("budget_intent")
@@ -439,6 +442,20 @@ def _project_application_projection(
     elif budget_intent is not None:
         raise ApprovalProjectionError("Legacy Project application has Budget intent.")
     return projection
+
+
+def _project_reference_subject_ids(value: object) -> list[str]:
+    if (
+        not isinstance(value, list)
+        or len(value) > 5
+        or any(not isinstance(item, str) for item in value)
+        or len(set(value)) != len(value)
+    ):
+        raise ApprovalProjectionError("Project application references are invalid.")
+    return [
+        _safe_display_text(item, "project_application.reference_subject_id")
+        for item in value
+    ]
 
 
 def _project_budget_intent_projection(value: object) -> dict[str, Any]:

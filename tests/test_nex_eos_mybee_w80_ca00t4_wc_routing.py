@@ -168,6 +168,24 @@ def test_ca00t4_terminal_progress_keeps_reference_delivery_nonblocking() -> None
     assert len(routed["references"]) == 1
 
 
+def test_ca00t4_reference_only_route_does_not_require_blocking_progress() -> None:
+    client = _WcClient()
+    router = EosApprovalLineWcRouter(
+        line_revisions=_RevisionSource(),
+        progress=None,
+        wc_client=client,
+    )
+
+    routed = router.route_references(_request())
+    replay = router.route_references(_request())
+
+    assert routed["schema_version"] == "eos_approval_line_wc_reference_route.v1"
+    assert len(routed["references"]) == 1
+    assert routed["references"][0]["created"] is True
+    assert replay["references"][0]["created"] is False
+    assert len(client.repository._records) == 1
+
+
 @pytest.mark.parametrize(
     "mutate,expected_status",
     (

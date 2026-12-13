@@ -1180,6 +1180,7 @@ def _project_application_user_display(
         "end_date",
         "currency",
         "initial_members",
+        "reference_subject_ids",
         "budget_intent",
     )
     return {field: display.get(field) for field in fields}

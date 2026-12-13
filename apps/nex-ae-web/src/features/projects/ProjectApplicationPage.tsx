@@ -24,6 +24,11 @@ interface MemberDraft {
   readonly memberRole: ProjectApplicationMemberRole;
 }
 
+interface ReferenceDraft {
+  readonly rowId: string;
+  readonly subjectId: string;
+}
+
 interface BudgetLineDraft {
   readonly rowId: string;
   readonly accountCode: string;
@@ -50,6 +55,7 @@ interface DraftState {
   readonly attachmentManifest: ProjectApplicationAttachmentManifest | null;
   readonly pendingFiles: readonly File[];
   readonly members: readonly MemberDraft[];
+  readonly references: readonly ReferenceDraft[];
   readonly sourceState: ProjectApplicationState | null;
   readonly rejectionReceipt: ProjectApplication["rejectionReceipt"];
   readonly companyId: string;
@@ -233,6 +239,7 @@ function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending
   const readOnly = draft.projectRequestCode !== null && draft.expectedVersion === null;
   const update = <K extends keyof DraftState>(key: K, value: DraftState[K]) => onChange({ ...draft, [key]: value });
   const updateMember = (rowId: string, patch: Partial<MemberDraft>) => update("members", draft.members.map(member => member.rowId === rowId ? { ...member, ...patch } : member));
+  const updateReference = (rowId: string, subjectId: string) => update("references", draft.references.map(reference => reference.rowId === rowId ? { ...reference, subjectId } : reference));
   const effectiveOn = wireDateForQuery(draft.startDate);
   const accountCatalog = useQuery({
     queryKey: ["project-budget-account-catalog", accountCatalogClient?.clientMode, draft.companyId, effectiveOn, draft.currency],
@@ -291,16 +298,20 @@ function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending
       {draft.members.map(member => <div className={styles.memberRow} key={member.rowId}><Select label="사용자" value={member.subjectId} required disabled={readOnly} onChange={event => updateMember(member.rowId, { subjectId: event.target.value })}><option value="" disabled>멤버 선택</option>{subjects.map(item => <option key={item.subjectId} value={item.subjectId}>{subjectLabel(item)}</option>)}</Select><Select label="역할" value={member.memberRole} disabled={readOnly} onChange={event => updateMember(member.rowId, { memberRole: event.target.value as ProjectApplicationMemberRole })}><option value="MEMBER">Member</option><option value="VIEWER">Viewer</option></Select>{!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("members", draft.members.filter(item => item.rowId !== member.rowId))}>삭제</Button> : null}</div>)}
       {!draft.members.length ? <p className={styles.emptyMembers}>추가 멤버가 없습니다. Owner와 PM은 자동으로 포함됩니다.</p> : null}
     </section>
+    <section className={styles.members} aria-labelledby="project-reference-editor-title"><header><div><p>비차단 알림</p><h3 id="project-reference-editor-title">참조자</h3></div>{!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} disabled={draft.references.length >= 5} onClick={() => update("references", [...draft.references, { rowId: crypto.randomUUID(), subjectId: "" }])}>참조자 추가</Button> : null}</header>
+      {draft.references.map((reference, index) => <div className={styles.memberRow} key={reference.rowId}><Select label={`참조자 ${index + 1}`} value={reference.subjectId} required disabled={readOnly} onChange={event => updateReference(reference.rowId, event.target.value)}><option value="" disabled>참조자 선택</option>{subjects.filter(item => item.subjectId !== applicant).map(item => <option key={item.subjectId} value={item.subjectId}>{subjectLabel(item)}</option>)}</Select>{!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("references", draft.references.filter(item => item.rowId !== reference.rowId))}>삭제</Button> : null}</div>)}
+      {!draft.references.length ? <p className={styles.emptyMembers}>참조자는 승인 순서를 차단하지 않으며 신청 revision과 함께 고정됩니다.</p> : null}
+    </section>
   </form>;
 }
 
 function emptyDraft(applicant: string, companyId: string): DraftState {
-  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], sourceState: null, rejectionReceipt: null, companyId, budgetMode: "ROUGH", budgetRationale: "", roughTotalAmount: "0", budgetLines: [] };
+  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], references: [], sourceState: null, rejectionReceipt: null, companyId, budgetMode: "ROUGH", budgetRationale: "", roughTotalAmount: "0", budgetLines: [] };
 }
 
 function toDraft(value: ProjectApplication): DraftState {
   const intent = value.budgetIntent;
-  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt, companyId: value.companyId, budgetMode: intent?.mode ?? "ROUGH", budgetRationale: intent?.rationale ?? "", roughTotalAmount: intent?.rough?.total_amount ?? "0", budgetLines: intent?.account_lines.map(line => ({ rowId: crypto.randomUUID(), accountCode: line.account_code, amount: line.amount, rationale: line.rationale })) ?? [] };
+  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), references: (value.referenceSubjectIds ?? []).map(subjectId => ({ rowId: crypto.randomUUID(), subjectId })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt, companyId: value.companyId, budgetMode: intent?.mode ?? "ROUGH", budgetRationale: intent?.rationale ?? "", roughTotalAmount: intent?.rough?.total_amount ?? "0", budgetLines: intent?.account_lines.map(line => ({ rowId: crypto.randomUUID(), accountCode: line.account_code, amount: line.amount, rationale: line.rationale })) ?? [] };
 }
 
 function draftInput(value: DraftState): ProjectApplicationDraftInput {
@@ -310,8 +321,11 @@ function draftInput(value: DraftState): ProjectApplicationDraftInput {
   const members = value.members.map(item => ({ subject_id: item.subjectId.trim(), member_role: item.memberRole }));
   if (members.some(item => !item.subject_id)) throw new Error("멤버 계정을 입력해 주세요.");
   if (!startDate) throw new Error("Project 시작일을 입력해 주세요.");
+  const referenceSubjectIds = value.references.map(item => item.subjectId.trim());
+  if (referenceSubjectIds.some(item => !item)) throw new Error("참조자 계정을 선택해 주세요.");
+  if (new Set(referenceSubjectIds).size !== referenceSubjectIds.length) throw new Error("동일 참조자는 한 번만 선택할 수 있습니다.");
   const budgetIntent = projectBudgetIntentInput(value, startDate, endDate);
-  return { purpose_type: value.purposeType, name: value.name.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, start_date: startDate, end_date: endDate, currency: value.currency, overview: value.overview.trim(), attachment_manifest: value.attachmentManifest, budget_intent: budgetIntent };
+  return { purpose_type: value.purposeType, name: value.name.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, reference_subject_ids: referenceSubjectIds, start_date: startDate, end_date: endDate, currency: value.currency, overview: value.overview.trim(), attachment_manifest: value.attachmentManifest, budget_intent: budgetIntent };
 }
 
 function projectBudgetIntentInput(value: DraftState, startDate: string, endDate: string | null): ProjectBudgetIntentInput {

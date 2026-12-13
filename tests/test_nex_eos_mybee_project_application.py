@@ -720,6 +720,22 @@ def test_code_kinds_year_boundaries_exhaustion_and_validation(runtime) -> None:
             _draft(str(uuid.uuid4())),
             initial_members=(ProjectApplicationMember("employee-2004", "INVALID"),),
         ),
+        replace(
+            _draft(str(uuid.uuid4())),
+            reference_subject_ids=("employee-reference", "employee-reference"),
+        ),
+        replace(
+            _draft(str(uuid.uuid4())),
+            reference_subject_ids=(APPLICANT,),
+        ),
+        replace(
+            _draft(str(uuid.uuid4())),
+            reference_subject_ids=tuple(f"employee-reference-{i}" for i in range(6)),
+        ),
+        replace(
+            _draft(str(uuid.uuid4())),
+            reference_subject_ids=["employee-reference"],  # type: ignore[arg-type]
+        ),
     ]
     for value in party_invalid:
         with pytest.raises(EosProjectApplicationError):
@@ -1603,6 +1619,13 @@ def test_migration_contract_and_operation_registry() -> None:
     # prove that browser values are not forwarded or trusted.
     assert "project_manager_subject_id" in draft_schema["properties"]
     assert "initial_members" in draft_schema["properties"]
+    assert draft_schema["properties"]["reference_subject_ids"] == {
+        "type": "array",
+        "maxItems": 5,
+        "uniqueItems": True,
+        "default": [],
+        "items": {"type": "string", "minLength": 1, "maxLength": 128},
+    }
 
 
 @pytest.mark.skipif(

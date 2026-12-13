@@ -366,6 +366,16 @@ Implementation proceeds one Slice at a time. The provider-neutral journey is
 closed before the optional IA/DGX variant so model availability cannot hide a
 product workflow defect.
 
+### Implementation record
+
+- `W80-CA00U.4A` closes the Project application three-line revision and
+  non-blocking WC reference-delivery prerequisite by reusing the generic
+  approval-line and WC work-item boundaries. See
+  `docs/slices/mybee_phase1_w80_ca00u4a_project_application_three_line_reference_delivery.md`.
+- `W80-CA00U.4` remains the parent closure boundary for Project rejection,
+  corrected revision, resubmission, composite Budget approval, and atomic
+  Project/Budget activation.
+
 ## 14. Acceptance Matrix
 
 CA00U closes only when:

@@ -101,6 +101,7 @@ export interface ProjectApplication {
   readonly version: number;
   readonly name: string;
   readonly initialMembers: readonly ProjectApplicationMember[];
+  readonly referenceSubjectIds: readonly string[];
   readonly parentProjectId: string | null;
   readonly nvtProjectId: string | null;
   readonly companyId: string;
@@ -146,6 +147,7 @@ export interface ProjectApplicationDraftInput {
     readonly subject_id: string;
     readonly member_role: ProjectApplicationMemberRole;
   }[];
+  readonly reference_subject_ids: readonly string[];
   readonly start_date: string | null;
   readonly end_date: string | null;
   readonly currency: string;
@@ -471,6 +473,7 @@ export function projectApplication(value: unknown): ProjectApplication {
     version: positiveInteger(value.version),
     name: requiredText(value.name),
     initialMembers: array(value.initial_members).map(projectMember),
+    referenceSubjectIds: Object.freeze(array(value.reference_subject_ids).map(requiredText)),
     parentProjectId: nullableUuid(value.parent_project_id),
     nvtProjectId: nullableUuid(value.nvt_project_id),
     companyId: requiredUuid(value.company_id),
@@ -628,6 +631,7 @@ function projectDraftFields(input: ProjectApplicationDraftInput) {
     projectOwnerSubjectId: "mock-user",
     projectManagerSubjectId: input.project_manager_subject_id,
     initialMembers: Object.freeze(input.initial_members.map(value => Object.freeze({ subjectId: value.subject_id, memberRole: value.member_role }))),
+    referenceSubjectIds: Object.freeze([...input.reference_subject_ids]),
     parentProjectId: null,
     nvtProjectId: "00000000-0000-4000-8000-000000000001",
     companyId: "00000000-0000-4000-8000-000000000002",

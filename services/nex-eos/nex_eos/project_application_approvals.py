@@ -28,6 +28,18 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from .approval_line_authority import approval_subject_authority_hash
+from .approval_line_wc import (
+    ApprovalLineWcRoutingRequest,
+    EosApprovalLineWcError,
+    EosApprovalLineWcRouter,
+)
+from .approval_lines import (
+    ApprovalLineEntryInput,
+    ApprovalLineRevisionInput,
+    EosApprovalLineError,
+    SqlAlchemyEosApprovalLineRevisionRepository,
+)
 from .approval_policies import (
     EOS_APPROVAL_POLICY_STAGE_TABLE,
     EOS_APPROVAL_POLICY_TABLE,
@@ -384,6 +396,14 @@ def project_application_approval_case_id(
     return str(uuid5(uuid.UUID(identity), f"approval-case:{revision}"))
 
 
+def project_application_approval_line_revision_id(
+    application_id: str, application_revision: int
+) -> str:
+    identity = _uuid("application_id", application_id)
+    revision = _positive_int("application_revision", application_revision)
+    return str(uuid5(uuid.UUID(identity), f"approval-line:{revision}"))
+
+
 class EosProjectApplicationApprovalService:
     def __init__(
         self,
@@ -409,6 +429,14 @@ class EosProjectApplicationApprovalService:
         self._expert_advisory_policy = expert_advisory_policy
         self._clock = clock or (lambda: datetime.now(UTC))
         self._applications = SqlAlchemyEosProjectApplicationRepository(session_factory)
+        self._approval_lines = SqlAlchemyEosApprovalLineRevisionRepository(
+            session_factory
+        )
+        self._reference_router = EosApprovalLineWcRouter(
+            line_revisions=self._approval_lines,
+            progress=None,
+            wc_client=wc_client,
+        )
         self._projects = SqlAlchemyEosProjectRepository(session_factory)
         self._memberships = SqlAlchemyEosProjectMembershipRepository(session_factory)
         self._legal_entities = SqlAlchemyEosLegalEntityRepository(session_factory)
@@ -509,6 +537,64 @@ class EosProjectApplicationApprovalService:
                         stages=stages,
                         resolved_at=now,
                     )
+                    approval_identity = {
+                        "tenant_id": tenant,
+                        "approval_case_id": project_application_approval_case_id(
+                            str(application["application_id"]),
+                            int(application["current_revision"]),
+                        ),
+                        "application_id": str(application["application_id"]),
+                        "application_revision": int(application["current_revision"]),
+                        "requester_subject_id": requester,
+                        "stage_count": len(stages),
+                    }
+                    stage_binding_records = [
+                        _stage_binding_record(
+                            approval=approval_identity,
+                            stage=stage,
+                            scope_subject_id=str(
+                                application["project_manager_subject_id"]
+                            ),
+                            resolution=binding,
+                        )
+                        for stage, binding in zip(
+                            stages, stage_bindings, strict=True
+                        )
+                    ]
+                    line_revision = self._approval_lines.freeze_in_session(
+                        session,
+                        ApprovalLineRevisionInput(
+                            tenant_id=tenant,
+                            line_revision_id=project_application_approval_line_revision_id(
+                                str(application["application_id"]),
+                                int(application["current_revision"]),
+                            ),
+                            idempotency_key=(
+                                "project-application-approval-line:"
+                                f"{application['application_id']}:"
+                                f"{application['current_revision']}"
+                            ),
+                            document_kind="PROJECT.APPLICATION",
+                            document_id=str(application["application_id"]),
+                            document_revision=int(application["current_revision"]),
+                            document_hash=str(revision["request_hash"]),
+                            approval_policy_id=policy_id,
+                            policy_version=int(policy["version"]),
+                            policy_hash=str(policy["policy_hash"]),
+                            requester_subject_id=requester,
+                            requester_org_authority_hash=_authorization_revision(
+                                authorization
+                            ),
+                            entries=self._approval_line_entries(
+                                tenant_id=tenant,
+                                requester_subject_id=requester,
+                                revision=revision,
+                                stages=stages,
+                                stage_binding_records=stage_binding_records,
+                            ),
+                            created_by=requester,
+                        ),
+                    )
                     approval_hash = semantic_sha256_hash_ref(
                         {
                             "schema_version": "eos_project_application_approval.v1",
@@ -542,6 +628,12 @@ class EosProjectApplicationApprovalService:
                             "authorization_revision_hash": _authorization_revision(
                                 authorization
                             ),
+                            "approval_line_revision_id": line_revision[
+                                "line_revision_id"
+                            ],
+                            "approval_line_revision_hash": line_revision[
+                                "semantic_hash"
+                            ],
                             "composite_approval_contract": budget_context[
                                 "composite_contract"
                             ],
@@ -552,10 +644,7 @@ class EosProjectApplicationApprovalService:
                     )
                     record = {
                         "tenant_id": tenant,
-                        "approval_case_id": project_application_approval_case_id(
-                            str(application["application_id"]),
-                            int(application["current_revision"]),
-                        ),
+                        "approval_case_id": approval_identity["approval_case_id"],
                         "application_id": str(application["application_id"]),
                         "application_revision": int(application["current_revision"]),
                         "approval_policy_id": policy_id,
@@ -595,23 +684,17 @@ class EosProjectApplicationApprovalService:
                     )
                     session.execute(
                         EOS_PROJECT_APP_STAGE_BINDING_TABLE.insert(),
-                        [
-                            _stage_binding_record(
-                                approval=record,
-                                stage=stage,
-                                scope_subject_id=str(
-                                    application["project_manager_subject_id"]
-                                ),
-                                resolution=binding,
-                            )
-                            for stage, binding in zip(
-                                stages, stage_bindings, strict=True
-                            )
-                        ],
+                        stage_binding_records,
                     )
                     state = _load_state(session, application, record)
         except EosProjectApplicationApprovalError:
             raise
+        except EosApprovalLineError as exc:
+            if exc.status_code == 503:
+                raise _unavailable(exc.detail) from exc
+            if exc.status_code == 403:
+                raise _denied(exc.detail) from exc
+            raise _conflict(exc.detail) from exc
         except IntegrityError as exc:
             raise _conflict(
                 "Project application approval changed concurrently"
@@ -621,6 +704,114 @@ class EosProjectApplicationApprovalService:
                 "Project application approval persistence is unavailable"
             ) from exc
         return self._receipt(state, created=existing is None)
+
+    def _approval_line_entries(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+        revision: Mapping[str, Any],
+        stages: list[Mapping[str, Any]],
+        stage_binding_records: list[Mapping[str, Any]],
+    ) -> tuple[ApprovalLineEntryInput, ...]:
+        entries: list[ApprovalLineEntryInput] = []
+        blocking_subjects = {requester_subject_id}
+        for stage, binding in zip(stages, stage_binding_records, strict=True):
+            line_type = str(binding["line_type"])
+            routing_mode = str(binding["routing_mode"])
+            principal_ref = binding.get("target_approver_ref")
+            if principal_ref is not None:
+                principal_ref = _scoped_id("target_approver_ref", principal_ref)
+                blocking_subjects.add(principal_ref)
+            entries.append(
+                ApprovalLineEntryInput(
+                    line_type=line_type,
+                    line_order=int(stage.get("line_order") or stage["stage_order"]),
+                    execution_order=int(stage["stage_order"]),
+                    routing_mode=routing_mode,
+                    position_type=(
+                        str(stage["position_type"])
+                        if line_type == "APPROVAL"
+                        else None
+                    ),
+                    principal_ref=principal_ref,
+                    authority_role=(
+                        approval_stage_role_ref(stage)
+                        if line_type == "CONSENT"
+                        else None
+                    ),
+                    authority_hash=_hash_ref(
+                        "resolution_hash", binding.get("resolution_hash")
+                    ),
+                )
+            )
+        references = revision["payload"].get("reference_subject_ids", [])
+        if not isinstance(references, list) or len(references) > 5:
+            raise _conflict("Project application reference line is malformed")
+        seen = set(blocking_subjects)
+        for line_order, raw_subject_id in enumerate(references, start=1):
+            subject_id = _scoped_id("reference_subject_id", raw_subject_id)
+            if subject_id in seen:
+                raise _conflict(
+                    "Project reference recipient duplicates a blocking principal"
+                )
+            authority = self._reference_authority(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+            entries.append(
+                ApprovalLineEntryInput(
+                    line_type="REFERENCE",
+                    line_order=line_order,
+                    routing_mode="REFERENCE",
+                    principal_ref=subject_id,
+                    mandatory=False,
+                    authority_hash=approval_subject_authority_hash(authority),
+                )
+            )
+            seen.add(subject_id)
+        return tuple(entries)
+
+    def _reference_authority(
+        self, *, tenant_id: str, subject_id: str
+    ) -> dict[str, Any]:
+        try:
+            value = self._authorization_source.effective_authorization(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+        except AuthorizationSubjectDenied as exc:
+            raise _denied("OA denied a Project reference recipient") from exc
+        except Exception as exc:
+            raise _unavailable(
+                "OA Project reference authority is unavailable"
+            ) from exc
+        if not isinstance(value, Mapping):
+            raise _unavailable("OA Project reference authority is malformed")
+        roles = value.get("roles")
+        scopes = value.get("scopes")
+        if (
+            value.get("active") is not True
+            or value.get("tenant_id") != tenant_id
+            or value.get("subject_id") != subject_id
+        ):
+            raise _denied(
+                "OA denied an inactive, unknown, or cross-tenant reference recipient"
+            )
+        if (
+            isinstance(roles, (str, bytes))
+            or not isinstance(roles, (list, tuple, set, frozenset))
+            or isinstance(scopes, (str, bytes))
+            or not isinstance(scopes, (list, tuple, set, frozenset))
+        ):
+            raise _unavailable("OA Project reference authority is malformed")
+        return {
+            "tenant_id": tenant_id,
+            "subject_id": subject_id,
+            "roles": sorted(str(item) for item in roles),
+            "scopes": sorted(str(item) for item in scopes),
+            "revision_hash": _authorization_revision(value),
+        }
 
     def _resolve_stage_bindings(
         self,
@@ -1024,6 +1215,55 @@ class EosProjectApplicationApprovalService:
                 ) from exc
             _require_wc_publication(publication, expected)
         application = state["application"]
+        line_revision_id = project_application_approval_line_revision_id(
+            str(application["application_id"]),
+            int(approval["application_revision"]),
+        )
+        try:
+            line_revision = self._approval_lines.get(
+                tenant_id=str(application["tenant_id"]),
+                line_revision_id=line_revision_id,
+            )
+        except EosApprovalLineError as exc:
+            raise _unavailable(
+                "Project approval line persistence is unavailable"
+            ) from exc
+        reference_publication = None
+        if line_revision is not None:
+            try:
+                reference_publication = self._reference_router.route_references(
+                    ApprovalLineWcRoutingRequest(
+                        tenant_id=str(application["tenant_id"]),
+                        line_revision_id=line_revision_id,
+                        business_operation_id=str(application["application_id"]),
+                        protected_request_ref=(
+                            "eos.project-application:"
+                            f"{application['project_request_code']}"
+                        ),
+                        title="Project application reference",
+                        display_safe_summary={
+                            "project_request_code": application[
+                                "project_request_code"
+                            ],
+                            "name": state["revision"]["payload"]["name"],
+                            "purpose_type": application["purpose_type"],
+                            "application_revision": approval[
+                                "application_revision"
+                            ],
+                        },
+                        target_org_scope_ref=str(
+                            state["revision"]["payload"]["company_id"]
+                        ),
+                        target_project_scope_ref=str(
+                            application["project_request_code"]
+                        ),
+                        created_at=_as_utc(approval["created_at"]),
+                    )
+                )
+            except EosApprovalLineWcError as exc:
+                if exc.status_code == 409:
+                    raise _conflict(exc.detail) from exc
+                raise _unavailable(exc.detail) from exc
         application_state = (
             "REJECTED" if approval["state"] == "REJECTED" else application["state"]
         )
@@ -1046,6 +1286,8 @@ class EosProjectApplicationApprovalService:
             "wc_outbox_id": outbox_id,
             "wc_event_id": event_id,
             "wc_publication": publication,
+            "approval_line_revision": line_revision,
+            "reference_publication": reference_publication,
         }
 
 
@@ -1249,6 +1491,7 @@ def _project_application_review_display(
         "end_date": payload.get("end_date"),
         "currency": payload["currency"],
         "initial_members": payload["initial_members"],
+        "reference_subject_ids": payload.get("reference_subject_ids", []),
         "attachment_batch_id": attachment_batch_id,
         "attachment_manifest_hash": attachment_manifest_hash,
         "attachments": attachments,
