@@ -654,15 +654,19 @@ async function budgetAmendmentPhase(browser, value, password) {
     const approvedResponse = await fetchJson(page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
     const approved = (approvedResponse.body?.items ?? []).find(item => item.name === project.name);
     if (approvedResponse.status !== 200 || !approved?.approved_project_code) throw new Error("BudgetAmendmentProjectUnavailable");
-    await openProjectBudgets(page);
-    const projectLine = page.locator("tbody tr").filter({ hasText: approved.approved_project_code }).first();
-    await projectLine.waitFor({ timeout: 60_000 });
-    const cells = projectLine.locator("td");
-    const accountCode = String(await cells.nth(1).textContent() ?? "").trim();
+    const initialLine = approved.budget_intent?.account_lines?.[0];
+    const accountCode = String(initialLine?.account_code ?? "").trim();
     if (!accountCode) throw new Error("BudgetAmendmentAccountUnavailable");
+    const allocationTarget = approved.budget_intent?.context_kind === "ANNUAL_MOTHER"
+      ? String(initialLine.partition_intent ?? "UNALLOCATED_POOL")
+      : "CHILD_PROJECT";
+    if (!["CHILD_PROJECT", "MOTHER_DIRECT", "UNALLOCATED_POOL"].includes(allocationTarget)) {
+      throw new Error("BudgetAmendmentAllocationTargetUnavailable");
+    }
+    await openProjectBudgets(page);
     await page.getByRole("button", { name: "예산 변경 신청", exact: true }).click();
     await page.getByLabel("변경 유형").selectOption("INCREASE");
-    await page.getByLabel("배정 대상").selectOption("CHILD_PROJECT");
+    await page.getByLabel("배정 대상").selectOption(allocationTarget);
     await page.getByLabel("Project Code").fill(approved.approved_project_code);
     await page.getByLabel("계정과목 Code").fill(accountCode);
     await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\)`)).fill("100000");
@@ -687,6 +691,7 @@ async function budgetAmendmentPhase(browser, value, password) {
       status: "PASS",
       project_code: approved.approved_project_code,
       account_code: accountCode,
+      allocation_target: allocationTarget,
       request_id: submitted.request_id,
       request_state: submitted.state,
       screenshots: [await capture(page, "10-project-budget-amendment-submitted.png")]

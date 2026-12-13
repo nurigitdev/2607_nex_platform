@@ -52,6 +52,16 @@ def test_detailed_project_readiness_uses_semantic_table_columns() -> None:
     assert 'spendingAuthority === "AVAILABLE" ? "가능" : "차단"' in source
 
 
+def test_budget_amendment_uses_authoritative_project_intent_semantics() -> None:
+    source = PROJECT_BROWSER_PATH.read_text(encoding="utf-8")
+
+    assert 'approved.budget_intent?.account_lines?.[0]' in source
+    assert 'approved.budget_intent?.context_kind === "ANNUAL_MOTHER"' in source
+    assert 'initialLine.partition_intent ?? "UNALLOCATED_POOL"' in source
+    assert 'page.getByLabel("배정 대상").selectOption(allocationTarget)' in source
+    assert 'filter({ hasText: approved.approved_project_code })' not in source
+
+
 def test_two_modes_use_distinct_runs_and_require_zero_residue(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
