@@ -321,7 +321,7 @@ async function createDraft(page, value) {
   } else {
     await page.getByRole("button", { name: "계정과목 추가", exact: true }).click();
     const selector = page.getByLabel(/계정과목 1/);
-    await selector.locator("option").nth(1).waitFor({ timeout: 60_000 });
+    await selector.locator("option").nth(1).waitFor({ state: "attached", timeout: 60_000 });
     budgetAccountCode = await selector.locator("option").nth(1).getAttribute("value");
     if (!budgetAccountCode) throw new Error("InitialBudgetAccountUnavailable");
     await selector.selectOption(budgetAccountCode);
@@ -565,7 +565,7 @@ async function budgetDetailPhase(browser, value, password) {
     await page.getByRole("heading", { name: "초기 상세 예산 입력", exact: true }).waitFor();
     await page.getByLabel(/상세 예산 산정 근거/).fill("승인된 개략 한도의 계정과목별 확정");
     const selector = page.getByLabel(/상세 계정과목 1/);
-    await selector.locator("option").nth(1).waitFor({ timeout: 60_000 });
+    await selector.locator("option").nth(1).waitFor({ state: "attached", timeout: 60_000 });
     const accountCode = await selector.locator("option").nth(1).getAttribute("value");
     if (!accountCode) throw new Error("BudgetDetailAccountUnavailable");
     await selector.selectOption(accountCode);
