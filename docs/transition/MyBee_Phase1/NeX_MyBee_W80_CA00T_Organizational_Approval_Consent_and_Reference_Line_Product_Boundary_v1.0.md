@@ -478,6 +478,8 @@ As-Built evidence:
 
 ### W80-CA00T.7: Protected PostgreSQL and Playwright Acceptance
 
+**Status:** COMPLETE
+
 - exercise employee, PART_LEAD, TEAM_LEAD, and GROUP_LEAD origins;
 - exercise zero-to-four approval decisions, zero-to-five consents, and
   zero-to-five references;
@@ -485,6 +487,9 @@ As-Built evidence:
   cross-Tenant denial, restart, replay, and zero-residue behavior;
 - capture authenticated editor, inbox, claim, decision, reference, rejection,
   and resubmission screens with numbered evidence.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_7_protected_postgresql_and_playwright_acceptance.md`](../../slices/w80_ca00t_7_protected_postgresql_and_playwright_acceptance.md).
 
 ### W80-CA00T.8: Full Gate, As-Built, and CA00S.8B.7 Resume
 
