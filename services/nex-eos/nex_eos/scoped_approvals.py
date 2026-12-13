@@ -139,7 +139,7 @@ EOS_SCOPED_APPROVAL_CASE_TABLE = Table(
     ),
     CheckConstraint("subject_revision > 0", name="ck_eos_scoped_approval_revision"),
     CheckConstraint(
-        "stage_count BETWEEN 1 AND 5", name="ck_eos_scoped_approval_stage_count"
+        "stage_count BETWEEN 1 AND 9", name="ck_eos_scoped_approval_stage_count"
     ),
     CheckConstraint(
         "active_stage_order IS NULL OR active_stage_order BETWEEN 1 AND stage_count",
@@ -207,7 +207,14 @@ EOS_SCOPED_APPROVAL_NOMINATION_TABLE = Table(
     Column("tenant_id", String(128), primary_key=True),
     Column("case_id", Uuid(as_uuid=False), primary_key=True),
     Column("stage_order", Integer, primary_key=True),
-    Column("position_type", String(32), nullable=False),
+    Column("line_type", String(16), nullable=False, default="APPROVAL"),
+    Column(
+        "line_order",
+        Integer,
+        nullable=False,
+        default=lambda context: int(context.get_current_parameters()["stage_order"]),
+    ),
+    Column("position_type", String(32), nullable=True),
     Column("subject_id", String(128), nullable=False),
     Column("authority_hash", String(71), nullable=False),
     Column("approval_line_hash", String(71), nullable=False),
@@ -219,7 +226,12 @@ EOS_SCOPED_APPROVAL_NOMINATION_TABLE = Table(
         ondelete="RESTRICT",
     ),
     CheckConstraint(
-        "stage_order BETWEEN 1 AND 5", name="ck_eos_scoped_nomination_stage"
+        "stage_order BETWEEN 1 AND 9", name="ck_eos_scoped_nomination_stage"
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' AND line_order BETWEEN 1 AND 4) OR "
+        "(line_type = 'CONSENT' AND line_order BETWEEN 1 AND 5)",
+        name="ck_eos_scoped_nomination_line",
     ),
 )
 Index(
@@ -1457,6 +1469,8 @@ def _nomination_records(
             "tenant_id": case["tenant_id"],
             "case_id": case["case_id"],
             "stage_order": item["stage_order"],
+            "line_type": item.get("line_type") or "APPROVAL",
+            "line_order": item.get("line_order") or item["stage_order"],
             "position_type": item["position_type"],
             "subject_id": item["subject_id"],
             "authority_hash": item["authority_hash"],
@@ -1522,6 +1536,8 @@ def _projection(
         "stage_nominations": [
             {
                 "stage_order": int(item["stage_order"]),
+                "line_type": item.get("line_type") or "APPROVAL",
+                "line_order": int(item.get("line_order") or item["stage_order"]),
                 "position_type": item["position_type"],
                 "subject_id": item["subject_id"],
                 "authority_hash": item["authority_hash"],

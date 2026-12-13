@@ -362,6 +362,9 @@ def test_authority_role_policy_revalidates_the_routing_authority() -> None:
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 1,
             )
             .values(
+                line_type="CONSENT",
+                line_order=1,
+                position_type=None,
                 routing_mode="AUTHORITY_ROLE",
                 authority_role="finance_approver",
             )
@@ -387,6 +390,9 @@ def test_authority_role_policy_does_not_fall_back_to_position_type() -> None:
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 1,
             )
             .values(
+                line_type="CONSENT",
+                line_order=1,
+                position_type=None,
                 routing_mode="AUTHORITY_ROLE",
                 authority_role="finance_approver",
             )

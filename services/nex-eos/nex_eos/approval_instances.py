@@ -114,7 +114,7 @@ EOS_APPROVAL_INSTANCE_TABLE = Table(
         name="fk_eos_approval_instance_project",
     ),
     CheckConstraint(
-        "stage_count BETWEEN 1 AND 5", name="ck_eos_approval_instance_stage_count"
+        "stage_count BETWEEN 1 AND 9", name="ck_eos_approval_instance_stage_count"
     ),
     CheckConstraint("version > 0", name="ck_eos_approval_instance_version"),
     CheckConstraint(
@@ -137,7 +137,16 @@ EOS_APPROVAL_STAGE_TABLE = Table(
     Column("approval_instance_id", Uuid(as_uuid=False), nullable=False),
     Column("stage_order", Integer, nullable=False),
     Column("policy_stage_order", Integer, nullable=False),
-    Column("position_type", String(32), nullable=False),
+    Column("line_type", String(16), nullable=False, default="APPROVAL"),
+    Column(
+        "line_order",
+        Integer,
+        nullable=False,
+        default=lambda context: int(context.get_current_parameters()["stage_order"]),
+    ),
+    Column("routing_mode", String(32), nullable=False, default="ORGANIZATION_LADDER"),
+    Column("authority_role", String(64), nullable=True),
+    Column("position_type", String(32), nullable=True),
     Column("quorum_count", Integer, nullable=False),
     Column("separation_policy", String(32), nullable=False),
     Column("state", String(16), nullable=False),
@@ -167,10 +176,19 @@ EOS_APPROVAL_STAGE_TABLE = Table(
         name="fk_eos_approval_stage_instance",
         ondelete="CASCADE",
     ),
-    CheckConstraint("stage_order BETWEEN 1 AND 5", name="ck_eos_approval_stage_order"),
+    CheckConstraint("stage_order BETWEEN 1 AND 9", name="ck_eos_approval_stage_order"),
     CheckConstraint(
-        "policy_stage_order BETWEEN 1 AND 5",
+        "policy_stage_order BETWEEN 1 AND 9",
         name="ck_eos_approval_stage_policy_order",
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' AND line_order BETWEEN 1 AND 4 "
+        "AND routing_mode = 'ORGANIZATION_LADDER' "
+        "AND position_type IS NOT NULL AND authority_role IS NULL) OR "
+        "(line_type = 'CONSENT' AND line_order BETWEEN 1 AND 5 "
+        "AND routing_mode = 'AUTHORITY_ROLE' "
+        "AND position_type IS NULL AND authority_role IS NOT NULL)",
+        name="ck_eos_approval_stage_line",
     ),
     CheckConstraint("quorum_count > 0", name="ck_eos_approval_stage_quorum"),
     CheckConstraint("version > 0", name="ck_eos_approval_stage_version"),
@@ -760,6 +778,11 @@ def _instance_records(
                 "approval_instance_id": request["approval_instance_id"],
                 "stage_order": stage_order,
                 "policy_stage_order": stage_order,
+                "line_type": stage.get("line_type") or "APPROVAL",
+                "line_order": stage.get("line_order") or stage_order,
+                "routing_mode": stage.get("routing_mode")
+                or "ORGANIZATION_LADDER",
+                "authority_role": stage.get("authority_role"),
                 "position_type": stage["position_type"],
                 "quorum_count": stage["quorum_count"],
                 "separation_policy": stage["separation_policy"],
@@ -785,6 +808,10 @@ def _instance_records(
             {
                 "approval_stage_id": stage["approval_stage_id"],
                 "stage_order": stage["stage_order"],
+                "line_type": stage["line_type"],
+                "line_order": stage["line_order"],
+                "routing_mode": stage["routing_mode"],
+                "authority_role": stage["authority_role"],
                 "position_type": stage["position_type"],
                 "quorum_count": stage["quorum_count"],
                 "separation_policy": stage["separation_policy"],
@@ -916,6 +943,10 @@ def _stage_projection(stage: Mapping[str, Any]) -> dict[str, Any]:
         "approval_instance_id": str(stage["approval_instance_id"]),
         "stage_order": stage["stage_order"],
         "policy_stage_order": stage["policy_stage_order"],
+        "line_type": stage.get("line_type") or "APPROVAL",
+        "line_order": stage.get("line_order") or stage["stage_order"],
+        "routing_mode": stage.get("routing_mode") or "ORGANIZATION_LADDER",
+        "authority_role": stage.get("authority_role"),
         "position_type": stage["position_type"],
         "quorum_count": stage["quorum_count"],
         "separation_policy": stage["separation_policy"],

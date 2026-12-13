@@ -160,7 +160,7 @@ EOS_PROJECT_APP_APPROVAL_TABLE = Table(
         name="ck_eos_project_app_approval_state",
     ),
     CheckConstraint(
-        "stage_count BETWEEN 1 AND 5",
+        "stage_count BETWEEN 1 AND 9",
         name="ck_eos_project_app_approval_stage_count",
     ),
     CheckConstraint("version > 0", name="ck_eos_project_app_approval_version"),
@@ -196,6 +196,13 @@ EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
     Column("application_id", Uuid(as_uuid=False), nullable=False),
     Column("application_revision", Integer, nullable=False),
     Column("stage_order", Integer, primary_key=True),
+    Column("line_type", String(16), nullable=False, default="APPROVAL"),
+    Column(
+        "line_order",
+        Integer,
+        nullable=False,
+        default=lambda context: int(context.get_current_parameters()["stage_order"]),
+    ),
     Column("target_role_ref", String(64), nullable=False),
     Column("routing_mode", String(32), nullable=False, default="ORGANIZATION_LADDER"),
     Column("required_authority_role_ref", String(64), nullable=True),
@@ -233,15 +240,21 @@ EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
         name="ux_eos_project_app_stage_binding_approver",
     ),
     CheckConstraint(
-        "stage_order BETWEEN 1 AND 5",
+        "stage_order BETWEEN 1 AND 9",
         name="ck_eos_project_app_stage_binding_stage",
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' AND line_order BETWEEN 1 AND 4) OR "
+        "(line_type = 'CONSENT' AND line_order BETWEEN 1 AND 5)",
+        name="ck_eos_project_app_stage_binding_line",
     ),
     CheckConstraint(
         "application_revision > 0",
         name="ck_eos_project_app_stage_binding_revision",
     ),
     CheckConstraint(
-        "(routing_mode = 'ORGANIZATION_LADDER' "
+        "(line_type = 'APPROVAL' "
+        "AND routing_mode = 'ORGANIZATION_LADDER' "
         "AND required_authority_role_ref IS NULL "
         "AND target_approver_ref IS NOT NULL "
         "AND target_org_scope_ref IS NOT NULL "
@@ -251,7 +264,8 @@ EOS_PROJECT_APP_STAGE_BINDING_TABLE = Table(
         "AND org_unit_version > 0 "
         "AND scope_membership_id IS NOT NULL "
         "AND scope_membership_version > 0) OR "
-        "(routing_mode = 'AUTHORITY_ROLE' "
+        "(line_type = 'CONSENT' "
+        "AND routing_mode = 'AUTHORITY_ROLE' "
         "AND required_authority_role_ref IS NOT NULL "
         "AND target_approver_ref IS NULL "
         "AND target_org_scope_ref IS NULL "
@@ -273,6 +287,13 @@ EOS_PROJECT_APP_DECISION_TABLE = Table(
     Column("application_id", Uuid(as_uuid=False), nullable=False),
     Column("application_revision", Integer, nullable=False),
     Column("stage_order", Integer, primary_key=True),
+    Column("line_type", String(16), nullable=False, default="APPROVAL"),
+    Column(
+        "line_order",
+        Integer,
+        nullable=False,
+        default=lambda context: int(context.get_current_parameters()["stage_order"]),
+    ),
     Column("wc_work_item_id", Uuid(as_uuid=False), nullable=False),
     Column("wc_decision_id", Uuid(as_uuid=False), nullable=False),
     Column("wc_event_id", Uuid(as_uuid=False), nullable=False),
@@ -321,8 +342,13 @@ EOS_PROJECT_APP_DECISION_TABLE = Table(
         name="ck_eos_project_app_decision_action",
     ),
     CheckConstraint(
-        "stage_order BETWEEN 1 AND 5",
+        "stage_order BETWEEN 1 AND 9",
         name="ck_eos_project_app_decision_stage",
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' AND line_order BETWEEN 1 AND 4) OR "
+        "(line_type = 'CONSENT' AND line_order BETWEEN 1 AND 5)",
+        name="ck_eos_project_app_decision_line",
     ),
     CheckConstraint("decision_version = 1", name="ck_eos_project_app_decision_version"),
     CheckConstraint(
@@ -827,7 +853,10 @@ class EosProjectApplicationApprovalService:
                     created = False
                 else:
                     decision = _decision_record(
-                        admitted, authorization=authorization, recorded_at=recorded_at
+                        admitted,
+                        stage_binding=state["stage_binding"],
+                        authorization=authorization,
+                        recorded_at=recorded_at,
                     )
                     session.execute(
                         EOS_PROJECT_APP_DECISION_TABLE.insert().values(**decision)
@@ -1824,6 +1853,7 @@ def _require_approver_authorization(
 def _decision_record(
     admitted: Mapping[str, Any],
     *,
+    stage_binding: Mapping[str, Any],
     authorization: Mapping[str, Any],
     recorded_at: datetime,
 ) -> dict[str, Any]:
@@ -1854,6 +1884,10 @@ def _decision_record(
                 "decision_hash",
             )
         },
+        "line_type": str(stage_binding.get("line_type") or "APPROVAL"),
+        "line_order": int(
+            stage_binding.get("line_order") or stage_binding["stage_order"]
+        ),
         "oa_decision_ref": _scoped_id("oa_decision_ref", decision_ref),
         "authorization_revision_hash": revision_hash,
         "authorization_checked_at": recorded_at,
@@ -1940,6 +1974,8 @@ def _stage_binding_record(
         "application_id": approval["application_id"],
         "application_revision": approval["application_revision"],
         "stage_order": stage_order,
+        "line_type": str(stage.get("line_type") or "APPROVAL"),
+        "line_order": int(stage.get("line_order") or stage_order),
         "target_role_ref": target_role,
         "routing_mode": "ORGANIZATION_LADDER",
         "required_authority_role_ref": None,
@@ -2010,6 +2046,8 @@ def _authority_stage_binding_record(
         "application_id": approval["application_id"],
         "application_revision": approval["application_revision"],
         "stage_order": int(stage["stage_order"]),
+        "line_type": str(stage.get("line_type") or "CONSENT"),
+        "line_order": int(stage.get("line_order") or stage["stage_order"]),
         "target_role_ref": role,
         "routing_mode": "AUTHORITY_ROLE",
         "required_authority_role_ref": role,

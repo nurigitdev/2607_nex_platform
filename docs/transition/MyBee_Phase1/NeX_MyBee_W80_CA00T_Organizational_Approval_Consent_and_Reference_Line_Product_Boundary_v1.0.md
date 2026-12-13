@@ -405,10 +405,15 @@ input data, but may not execute product behavior or bypass public contracts.
 
 ### W80-CA00T.1: Source and Migration Contract Closure
 
+**Status:** COMPLETE
+
 - inventory EOS policy/case constraints and WC consumers;
 - finalize compatibility interpretation and migration shape;
 - add explicit line-type, order, and database-limit checks;
 - prove historical approval-only rows remain readable.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_1_source_and_migration_contract_closure.md`](../../../slices/w80_ca00t_1_source_and_migration_contract_closure.md).
 
 ### W80-CA00T.2: Policy Composition and Immutable Line Revision
 

@@ -110,7 +110,7 @@ def _stage(value: object) -> ApprovalPolicyStageInput:
     if not isinstance(value, Mapping):
         raise _invalid("stages must contain objects")
     return ApprovalPolicyStageInput(
-        position_type=_text(value, "position_type"),
+        position_type=_optional_text(value, "position_type"),
         quorum_count=_integer(value, "quorum_count", default=1),
         separation_policy=(
             _optional_text(value, "separation_policy") or "REQUESTER_EXCLUDED"
@@ -119,6 +119,12 @@ def _stage(value: object) -> ApprovalPolicyStageInput:
             _optional_text(value, "routing_mode") or "ORGANIZATION_LADDER"
         ),
         authority_role=_optional_text(value, "authority_role"),
+        line_type=_optional_text(value, "line_type"),
+        line_order=(
+            _integer(value, "line_order", default=0)
+            if value.get("line_order") is not None
+            else None
+        ),
     )
 
 

@@ -43,10 +43,26 @@ EOS_APPROVAL_SEPARATION_POLICIES = frozenset({"REQUESTER_EXCLUDED"})
 EOS_APPROVAL_ROUTING_MODES = frozenset(
     {"ORGANIZATION_LADDER", "AUTHORITY_ROLE"}
 )
+EOS_APPROVAL_LINE_TYPES = frozenset({"APPROVAL", "CONSENT"})
+EOS_APPROVAL_MAX_DECISION_STAGES = 4
+EOS_CONSENT_MAX_GATES = 5
+EOS_BLOCKING_GATE_MAX = EOS_APPROVAL_MAX_DECISION_STAGES + EOS_CONSENT_MAX_GATES
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _TRANSACTION_TYPE = re.compile(r"^[A-Z][A-Z0-9_.]{0,127}$")
 _MONEY_QUANTUM = Decimal("0.01")
 _MAX_MONEY = Decimal("999999999999999999.99")
+
+
+def _legacy_line_type_default(context: Any) -> str:
+    return (
+        "CONSENT"
+        if context.get_current_parameters().get("routing_mode") == "AUTHORITY_ROLE"
+        else "APPROVAL"
+    )
+
+
+def _legacy_line_order_default(context: Any) -> int:
+    return int(context.get_current_parameters()["stage_order"])
 
 
 def approval_stage_role_ref(stage: Mapping[str, Any]) -> str | None:
@@ -125,7 +141,9 @@ EOS_APPROVAL_POLICY_STAGE_TABLE = Table(
     Column("tenant_id", String(128), primary_key=True),
     Column("approval_policy_id", Uuid(as_uuid=False), primary_key=True),
     Column("stage_order", Integer, primary_key=True),
-    Column("position_type", String(32), nullable=False),
+    Column("line_type", String(16), nullable=False, default=_legacy_line_type_default),
+    Column("line_order", Integer, nullable=False, default=_legacy_line_order_default),
+    Column("position_type", String(32), nullable=True),
     Column(
         "routing_mode",
         String(32),
@@ -144,17 +162,54 @@ EOS_APPROVAL_POLICY_STAGE_TABLE = Table(
         name="fk_eos_approval_policy_stage_policy",
         ondelete="CASCADE",
     ),
-    UniqueConstraint(
-        "tenant_id",
-        "approval_policy_id",
-        "position_type",
-        name="ux_eos_approval_policy_stage_position",
-    ),
     CheckConstraint(
-        "stage_order BETWEEN 1 AND 5",
+        "stage_order BETWEEN 1 AND 9",
         name="ck_eos_approval_policy_stage_order",
     ),
+    CheckConstraint(
+        "line_type IN ('APPROVAL', 'CONSENT')",
+        name="ck_eos_approval_policy_stage_line_type",
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' AND line_order BETWEEN 1 AND 4) OR "
+        "(line_type = 'CONSENT' AND line_order BETWEEN 1 AND 5)",
+        name="ck_eos_approval_policy_stage_line_order",
+    ),
+    CheckConstraint(
+        "(line_type = 'APPROVAL' "
+        "AND routing_mode = 'ORGANIZATION_LADDER' "
+        "AND position_type IS NOT NULL AND authority_role IS NULL) OR "
+        "(line_type = 'CONSENT' AND routing_mode = 'AUTHORITY_ROLE' "
+        "AND position_type IS NULL AND authority_role IS NOT NULL)",
+        name="ck_eos_approval_policy_stage_routing",
+    ),
     CheckConstraint("quorum_count > 0", name="ck_eos_approval_policy_stage_quorum"),
+)
+Index(
+    "ux_eos_approval_policy_stage_line_order",
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_type,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_order,
+    unique=True,
+)
+Index(
+    "ux_eos_approval_policy_stage_approval_position",
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.position_type,
+    unique=True,
+    sqlite_where=EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_type == "APPROVAL",
+    postgresql_where=EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_type == "APPROVAL",
+)
+Index(
+    "ux_eos_approval_policy_stage_consent_role",
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id,
+    EOS_APPROVAL_POLICY_STAGE_TABLE.c.authority_role,
+    unique=True,
+    sqlite_where=EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_type == "CONSENT",
+    postgresql_where=EOS_APPROVAL_POLICY_STAGE_TABLE.c.line_type == "CONSENT",
 )
 
 
@@ -168,11 +223,13 @@ class EosApprovalPolicyError(RuntimeError):
 
 @dataclass(frozen=True)
 class ApprovalPolicyStageInput:
-    position_type: str
+    position_type: str | None = None
     quorum_count: int = 1
     separation_policy: str = "REQUESTER_EXCLUDED"
     routing_mode: str = "ORGANIZATION_LADDER"
     authority_role: str | None = None
+    line_type: str | None = None
+    line_order: int | None = None
 
 
 @dataclass(frozen=True)
@@ -424,7 +481,7 @@ def _policy_records(
         raise _invalid("maximum_amount", "must be greater than minimum_amount")
     stage_values = _stages(value.stages)
     semantic = {
-        "schema_version": "eos_approval_policy.v1",
+        "schema_version": "eos_approval_policy.v2",
         "tenant_id": tenant_id,
         "approval_policy_id": approval_policy_id,
         "policy_key": _scoped_id("policy_key", value.policy_key),
@@ -468,8 +525,6 @@ def _policy_records(
             "approval_policy_id": approval_policy_id,
             "stage_order": index,
             **stage,
-            "routing_mode": stage.get("routing_mode", "ORGANIZATION_LADDER"),
-            "authority_role": stage.get("authority_role"),
         }
         for index, stage in enumerate(stage_values, start=1)
     ]
@@ -502,16 +557,15 @@ def _selection_record(value: ApprovalPolicySelection) -> dict[str, Any]:
 def _stages(values: Sequence[ApprovalPolicyStageInput]) -> list[dict[str, Any]]:
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise _invalid("stages", "must be a sequence")
-    if not 1 <= len(values) <= len(EOS_APPROVAL_LADDER):
-        raise _invalid("stages", "must contain 1..5 ordered stages")
+    if not 1 <= len(values) <= EOS_BLOCKING_GATE_MAX:
+        raise _invalid("stages", "must contain 1..9 ordered blocking gates")
     result: list[dict[str, Any]] = []
     ladder_positions: list[int] = []
+    line_counts = {"APPROVAL": 0, "CONSENT": 0}
+    consent_roles: set[str] = set()
     for value in values:
         if not isinstance(value, ApprovalPolicyStageInput):
             raise _invalid("stages", "must contain ApprovalPolicyStageInput values")
-        position_type = _choice(
-            "position_type", value.position_type, EOS_POSITION_TYPES
-        )
         quorum_count = _positive_int("quorum_count", value.quorum_count)
         if quorum_count != 1:
             raise _invalid("quorum_count", "must be 1 in the P8.7 initial profile")
@@ -523,32 +577,71 @@ def _stages(values: Sequence[ApprovalPolicyStageInput]) -> list[dict[str, Any]]:
         routing_mode = _choice(
             "routing_mode", value.routing_mode, EOS_APPROVAL_ROUTING_MODES
         )
+        inferred_line_type = (
+            "CONSENT" if routing_mode == "AUTHORITY_ROLE" else "APPROVAL"
+        )
+        line_type = _choice(
+            "line_type",
+            value.line_type or inferred_line_type,
+            EOS_APPROVAL_LINE_TYPES,
+        )
+        line_counts[line_type] += 1
+        expected_line_order = line_counts[line_type]
+        line_order = (
+            expected_line_order
+            if value.line_order is None
+            else _positive_int("line_order", value.line_order)
+        )
+        if line_order != expected_line_order:
+            raise _invalid("line_order", "must be contiguous within each line")
         authority_role = (
             _scoped_id("authority_role", value.authority_role)
             if value.authority_role is not None
             else None
         )
-        if routing_mode == "ORGANIZATION_LADDER" and authority_role is not None:
-            raise _invalid(
-                "authority_role",
-                "must be omitted for ORGANIZATION_LADDER routing",
+        if line_type == "APPROVAL":
+            if line_counts[line_type] > EOS_APPROVAL_MAX_DECISION_STAGES:
+                raise _invalid("stages", "approval line must contain at most 4 gates")
+            if authority_role is not None:
+                raise _invalid(
+                    "authority_role",
+                    "must be omitted for APPROVAL gates",
+                )
+            if routing_mode != "ORGANIZATION_LADDER":
+                raise _invalid(
+                    "routing_mode",
+                    "APPROVAL gates require ORGANIZATION_LADDER routing",
+                )
+            position_type = _choice(
+                "position_type", value.position_type, EOS_POSITION_TYPES
             )
-        if routing_mode == "AUTHORITY_ROLE" and authority_role is None:
-            raise _invalid(
-                "authority_role",
-                "is required for AUTHORITY_ROLE routing",
-            )
-        ladder_positions.append(EOS_APPROVAL_LADDER.index(position_type))
+            ladder_positions.append(EOS_APPROVAL_LADDER.index(position_type))
+        else:
+            if line_counts[line_type] > EOS_CONSENT_MAX_GATES:
+                raise _invalid("stages", "consent line must contain at most 5 gates")
+            if authority_role is None:
+                raise _invalid(
+                    "authority_role",
+                    "is required for CONSENT gates",
+                )
+            if routing_mode != "AUTHORITY_ROLE":
+                raise _invalid(
+                    "routing_mode",
+                    "CONSENT gates require AUTHORITY_ROLE routing",
+                )
+            if authority_role in consent_roles:
+                raise _invalid("authority_role", "must be unique within consent line")
+            consent_roles.add(authority_role)
+            position_type = None
         stage = {
+            "line_type": line_type,
+            "line_order": line_order,
             "position_type": position_type,
+            "routing_mode": routing_mode,
+            "authority_role": authority_role,
             "quorum_count": quorum_count,
             "separation_policy": separation_policy,
         }
-        if routing_mode == "AUTHORITY_ROLE":
-            stage.update(
-                routing_mode=routing_mode,
-                authority_role=authority_role,
-            )
         result.append(stage)
     if ladder_positions != sorted(set(ladder_positions)):
         raise _invalid("stages", "must be a unique ordered leadership subset")
@@ -586,7 +679,7 @@ def _projection(
     policy: Mapping[str, Any], stages: Sequence[Mapping[str, Any]]
 ) -> dict[str, Any]:
     return {
-        "schema_version": "eos_approval_policy.v1",
+        "schema_version": "eos_approval_policy.v2",
         "tenant_id": policy["tenant_id"],
         "approval_policy_id": str(policy["approval_policy_id"]),
         "policy_key": policy["policy_key"],
@@ -620,15 +713,16 @@ def _projection(
 def _stage_projection(stage: Mapping[str, Any]) -> dict[str, Any]:
     result = {
         "stage_order": stage["stage_order"],
+        "execution_order": stage["stage_order"],
+        "line_type": stage.get("line_type") or "APPROVAL",
+        "line_order": stage.get("line_order") or stage["stage_order"],
         "position_type": stage["position_type"],
         "quorum_count": stage["quorum_count"],
         "separation_policy": stage["separation_policy"],
+        "routing_mode": stage.get("routing_mode") or "ORGANIZATION_LADDER",
     }
     if stage.get("routing_mode") == "AUTHORITY_ROLE":
-        result.update(
-            routing_mode="AUTHORITY_ROLE",
-            authority_role=stage.get("authority_role"),
-        )
+        result["authority_role"] = stage.get("authority_role")
     return result
 
 

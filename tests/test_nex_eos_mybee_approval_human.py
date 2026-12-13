@@ -561,6 +561,9 @@ def test_next_accounting_stage_uses_authority_role_routing() -> None:
                 EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == 2,
             )
             .values(
+                line_type="CONSENT",
+                line_order=1,
+                position_type=None,
                 routing_mode="AUTHORITY_ROLE",
                 authority_role="finance_approver",
             )
