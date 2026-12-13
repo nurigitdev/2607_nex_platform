@@ -1,0 +1,2 @@
+# New local evidence tool only; original source checkout rules are unchanged.
+review_r15_local_evidence.py text eol=lf
