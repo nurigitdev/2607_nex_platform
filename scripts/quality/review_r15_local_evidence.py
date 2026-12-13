@@ -7,7 +7,7 @@ cutover decision. Exit 0 means local consistency, with operating work deferred.
 from __future__ import annotations
 
 import argparse
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 import hashlib
 import json
 import os
@@ -88,8 +88,13 @@ def decode(raw):
             result[key] = value
         return result
     def reject(_):raise ReviewError('JSON_NONFINITE_NUMBER')
+    def number(raw_number):
+        try:value = Decimal(raw_number)
+        except DecimalException:raise ReviewError('JSON_NUMBER_RANGE')from None
+        if not value.is_finite():raise ReviewError('JSON_NUMBER_RANGE')
+        return value
     try:
-        value = json.loads(raw.decode('utf-8'), object_pairs_hook=pairs, parse_float=Decimal, parse_constant=reject)
+        value = json.loads(raw.decode('utf-8'), object_pairs_hook=pairs, parse_float=number, parse_constant=reject)
         pending = [(value, 1)]; nodes = 0
         while pending:
             item, depth = pending.pop(); nodes += 1
@@ -110,6 +115,9 @@ def canonical(value):
 class LocalRepository:
     """Allowlisted caller paths; no external configuration dereferencing."""
     def __init__(self, root):
+        supplied = os.fspath(root)
+        if supplied.startswith(('//', '\\\\')) or '://' in supplied:
+            raise ReviewError('LOCAL_ROOT_REQUIRED')
         try:
             self.root = Path(root).resolve()
             if not self.root.is_dir():raise ReviewError('LOCAL_ROOT_UNAVAILABLE')
@@ -159,7 +167,7 @@ class LocalRepository:
                 if mode not in (b'100644', b'100755') or kind != b'blob' or not 0 <= size <= FILE_LIMIT or name in result:raise ReviewError('INVALID_INVENTORY')
                 if not any(name == p or name.startswith(p+'/') for p in prefixes):raise ReviewError('INVALID_INVENTORY')
                 oid = oid.decode('ascii')
-                if re.fullmatch('[0-9a-f]{40,64}',oid)is None:raise ReviewError('INVALID_INVENTORY')
+                if re.fullmatch('(?:[0-9a-f]{40}|[0-9a-f]{64})',oid)is None:raise ReviewError('INVALID_INVENTORY')
                 result[name] = (oid, size);total += size
             if total > TREE_LIMIT:raise ReviewError('INVENTORY_BYTES_LIMIT')
             return result
@@ -167,7 +175,7 @@ class LocalRepository:
         except (ValueError, UnicodeError):raise ReviewError('INVALID_INVENTORY') from None
 
     def object(self, oid, size):
-        if type(oid)is not str or re.fullmatch('[0-9a-f]{40,64}',oid)is None or type(size)is not int or not 0 <= size <= FILE_LIMIT:raise ReviewError('INVALID_GIT_OBJECT')
+        if type(oid)is not str or re.fullmatch('(?:[0-9a-f]{40}|[0-9a-f]{64})',oid)is None or type(size)is not int or not 0 <= size <= FILE_LIMIT:raise ReviewError('INVALID_GIT_OBJECT')
         raw = self.git('cat-file', 'blob', oid)
         if len(raw) != size:raise ReviewError('INVALID_GIT_OBJECT')
         return raw

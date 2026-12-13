@@ -319,3 +319,22 @@ def test_inventory_count_and_decimal_parser_failure_boundaries(tmp_path,monkeypa
     monkeypatch.setattr(r,'git',lambda *_:b'100644 blob '+b'a'*40+b' 1\t\xff\0')
     with pytest.raises(m.ReviewError):r.tree(m.NSL_SOURCE,('rust',))
     with pytest.raises(m.ReviewError):m.decode(b'['*2000+b'0'+b']'*2000)
+
+
+@pytest.mark.parametrize('trapped',[True,False])
+def test_extreme_json_exponent_cannot_become_nan_under_caller_context(trapped):
+    from decimal import getcontext,InvalidOperation
+    previous=getcontext().traps[InvalidOperation]
+    try:
+        getcontext().traps[InvalidOperation]=trapped
+        with pytest.raises(m.ReviewError)as e:m.decode(b'{"x":1e999999999999999999999999}')
+        assert e.value.code=='JSON_NUMBER_RANGE'
+    finally:getcontext().traps[InvalidOperation]=previous
+
+
+@pytest.mark.parametrize('root',['//server/share','\\\\server\\share','https://server/repository'])
+def test_remote_root_syntax_is_rejected_before_filesystem_resolution(root,monkeypatch):
+    def forbidden(*_,**__):pytest.fail('remote root reached filesystem resolution')
+    monkeypatch.setattr(Path,'resolve',forbidden)
+    with pytest.raises(m.ReviewError)as e:m.LocalRepository(root)
+    assert e.value.code=='LOCAL_ROOT_REQUIRED'
