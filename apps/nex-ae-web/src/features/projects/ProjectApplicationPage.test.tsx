@@ -32,6 +32,7 @@ describe("Project application page", () => {
     fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "신규 개발" } });
     fireEvent.change(screen.getByLabelText(/Project Manager/), { target: { value: "employee-3" } });
     fireEvent.change(screen.getByLabelText("시작일"), { target: { value: "2027/01/01" } });
+    fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2028/06/30" } });
     fireEvent.change(screen.getByLabelText(/예산 산정 근거/), { target: { value: "초기 사업 계획" } });
     fireEvent.change(screen.getByLabelText(/예산 총액 \(KRW\)/), { target: { value: "1000000" } });
     await user.click(screen.getByRole("button", { name: "멤버 추가" }));
@@ -40,7 +41,7 @@ describe("Project application page", () => {
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       project_manager_subject_id: "employee-3",
       initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
-      budget_intent: expect.objectContaining({ mode: "ROUGH", rough: { currency: "KRW", total_amount: "1000000.0000" } }),
+      budget_intent: expect.objectContaining({ mode: "ROUGH", effective_until: "2027-12-31", rough: { currency: "KRW", total_amount: "1000000.0000" } }),
     }));
     expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("project_owner_subject_id");
     expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("company_id");
@@ -109,7 +110,7 @@ describe("Project application page", () => {
     await user.click(screen.getByRole("button", { name: "신청서 작성" }));
     fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "상세 예산 Project" } });
     fireEvent.change(screen.getByLabelText("시작일"), { target: { value: "2027/01/01" } });
-    fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2027/12/31" } });
+    fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2028/12/31" } });
     fireEvent.change(screen.getByLabelText(/예산 산정 근거/), { target: { value: "승인 대상 상세 예산" } });
     fireEvent.change(screen.getByLabelText("예산 작성 방식"), { target: { value: "ACCOUNT_DETAILED" } });
     await user.click(screen.getByRole("button", { name: "계정과목 추가" }));
@@ -121,7 +122,8 @@ describe("Project application page", () => {
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       budget_intent: expect.objectContaining({
         mode: "ACCOUNT_DETAILED",
-        account_lines: [expect.objectContaining({ account_code: "8110", amount: "2500000.0000" })],
+        effective_until: "2027-12-31",
+        account_lines: [expect.objectContaining({ account_code: "8110", amount: "2500000.0000", effective_until: "2027-12-31" })],
       }),
     }));
   });

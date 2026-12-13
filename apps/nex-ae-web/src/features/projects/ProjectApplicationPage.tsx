@@ -308,12 +308,13 @@ function draftInput(value: DraftState): ProjectApplicationDraftInput {
 function projectBudgetIntentInput(value: DraftState, startDate: string, endDate: string | null): ProjectBudgetIntentInput {
   const rationale = value.budgetRationale.trim();
   if (!rationale) throw new Error("예산 산정 근거를 입력해 주세요.");
+  const effectiveUntil = fiscalPeriodEnd(startDate, endDate);
   const base = {
     schema_version: "eos_project_budget_intent.v1" as const,
     requested_posting_policy: null,
     fiscal_year: Number(startDate.slice(0, 4)),
     effective_from: startDate,
-    effective_until: endDate,
+    effective_until: effectiveUntil,
     rationale,
   };
   if (value.budgetMode === "ROUGH") {
@@ -327,7 +328,7 @@ function projectBudgetIntentInput(value: DraftState, startDate: string, endDate:
     if (!accountCode || !lineRationale) throw new Error("모든 예산 라인의 계정과목과 근거를 입력해 주세요.");
     if (seen.has(accountCode)) throw new Error("동일 계정과목은 한 번만 입력할 수 있습니다.");
     seen.add(accountCode);
-    return { line_no: index + 1, account_code: accountCode, currency: value.currency, amount: canonicalAmount(line.amount, false), partition_intent: null, effective_from: startDate, effective_until: endDate, rationale: lineRationale };
+    return { line_no: index + 1, account_code: accountCode, currency: value.currency, amount: canonicalAmount(line.amount, false), partition_intent: null, effective_from: startDate, effective_until: effectiveUntil, rationale: lineRationale };
   });
   return { ...base, mode: "ACCOUNT_DETAILED", rough: null, account_lines: accountLines };
 }
@@ -336,6 +337,7 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
   const application = value.application;
   if (!application.startDate) throw new Error("승인된 Project 시작일을 확인할 수 없습니다.");
   const effectiveFrom = application.startDate;
+  const effectiveUntil = application.budgetIntent?.effective_until ?? fiscalPeriodEnd(effectiveFrom, application.endDate);
   const rationale = value.rationale.trim();
   if (!rationale) throw new Error("상세 예산 산정 근거를 입력해 주세요.");
   if (!value.lines.length) throw new Error("상세 예산 계정과목을 하나 이상 추가해 주세요.");
@@ -353,7 +355,7 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
       amount: canonicalAmount(line.amount, false),
       partition_intent: null,
       effective_from: effectiveFrom,
-      effective_until: application.endDate,
+      effective_until: effectiveUntil,
       rationale: lineRationale,
     };
   });
@@ -363,7 +365,7 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
     requested_posting_policy: application.budgetIntent?.requested_posting_policy ?? null,
     fiscal_year: application.budgetIntent?.fiscal_year ?? Number(effectiveFrom.slice(0, 4)),
     effective_from: effectiveFrom,
-    effective_until: application.endDate,
+    effective_until: effectiveUntil,
     rationale,
     rough: null,
     account_lines: accountLines,
@@ -371,6 +373,7 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
 }
 
 function emptyBudgetLine(): BudgetLineDraft { return { rowId: crypto.randomUUID(), accountCode: "", amount: "", rationale: "" }; }
+function fiscalPeriodEnd(startDate: string, projectEndDate: string | null) { if (!projectEndDate) return null; const fiscalEnd = `${startDate.slice(0, 4)}-12-31`; return projectEndDate < fiscalEnd ? projectEndDate : fiscalEnd; }
 function canonicalAmount(value: string, allowZero: boolean) { const normalized = value.trim().replaceAll(",", ""); if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(normalized)) throw new Error("예산 금액은 소수점 4자리 이내의 숫자로 입력해 주세요."); const amount = Number(normalized); if (!Number.isFinite(amount) || (allowZero ? amount < 0 : amount <= 0)) throw new Error(allowZero ? "예산 총액은 0 이상이어야 합니다." : "상세 예산 금액은 0보다 커야 합니다."); return amount.toFixed(4); }
 function decimalValue(value: string) { const amount = Number(value.replaceAll(",", "")); return Number.isFinite(amount) ? amount : 0; }
 function formatAmount(value: number, currency: string) { return new Intl.NumberFormat("ko-KR", { style: "currency", currency, maximumFractionDigits: ["KRW", "JPY", "VND"].includes(currency) ? 0 : 2 }).format(value); }

@@ -339,7 +339,12 @@ async function createDraft(page, value) {
   await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
   const response = await responsePromise;
   const body = await response.json().catch(() => ({}));
-  if (!response.ok()) throw new Error(`ProjectDraftCreateFailed:${response.status()}`);
+  if (!response.ok()) {
+    const diagnostic = String(body.error_code ?? body.detail ?? "unknown")
+      .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
+      .slice(0, 160);
+    throw new Error(`ProjectDraftCreateFailed:${response.status()}:${diagnostic}`);
+  }
   const code = body.project_request_code;
   if (!/^[A-Z0-9]{4}R[0-9]{6}$/.test(code)) throw new Error("ProjectRequestCodeInvalid");
   const row = page.locator("tbody tr").filter({ hasText: project.name }).first();
