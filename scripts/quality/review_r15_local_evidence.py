@@ -343,10 +343,10 @@ def main(argv=None):
             if not args.output.startswith('reports/r15-local-evidence/')or not args.output.endswith('.json'):raise ReviewError('OUTPUT_LOCATION_REJECTED')
         result = review(args.platform_root,args.nsl_root);raw = canonical(result)
         if args.output is not None:write_report(args.platform_root,args.output,raw)
-        sys.stdout.write(raw.decode()+'\n')
+        sys.stdout.buffer.write(raw+b'\n')
         return 0 if result['local_evidence_status']=='CONSISTENT'else 1
     except ReviewError as error:
-        print(json.dumps(dict(error=error.code,production_authorization=False,operating_status=dict(r15_s02='INCOMPLETE',r15_s03='OPERATING_ACCEPTANCE_DEFERRED',r15_s04='NOT_READY'))))
+        sys.stdout.buffer.write(canonical(dict(error=error.code,production_authorization=False,operating_status=dict(r15_s02='INCOMPLETE',r15_s03='OPERATING_ACCEPTANCE_DEFERRED',r15_s04='NOT_READY')))+b'\n')
         return 2
 
 

@@ -230,7 +230,9 @@ def test_missing_git_objects_never_trigger_fetch_in_reviewer(snapshot):
 def test_cli_returns_consistency_not_operating_pass(snapshot,tmp_path,monkeypatch,capsys):
     monkeypatch.setattr(m,'review',lambda *_:deepcopy(snapshot[2]))
     assert m.main(['--nsl-root',str(NSL),'--platform-root',str(tmp_path),'--output','reports/r15-local-evidence/result.json'])==0
-    r=json.loads(capsys.readouterr().out);blocked(r)
+    output=capsys.readouterr().out
+    assert (tmp_path/'reports/r15-local-evidence/result.json').read_bytes()==output.encode('utf-8')
+    r=json.loads(output);blocked(r)
     assert m.main(['--nsl-root',str(NSL),'--output','deployment/production.json'])==2
     assert json.loads(capsys.readouterr().out)['error']=='OUTPUT_LOCATION_REJECTED'
     invalid=deepcopy(snapshot[2]);invalid['local_evidence_status']='INVALID';monkeypatch.setattr(m,'review',lambda *_:invalid)
@@ -242,7 +244,7 @@ def test_cli_smoke_has_one_json_result_and_no_writes_by_default(tmp_path):
     command=[sys.executable,'-I','-B',str(ROOT/'scripts/quality/review_r15_local_evidence.py'),'--platform-root',str(ROOT),'--nsl-root',str(NSL)]
     first=subprocess.run(command,capture_output=True,timeout=180);second=subprocess.run(command,capture_output=True,timeout=180)
     assert first.returncode==second.returncode==0 and not first.stderr and not second.stderr
-    assert first.stdout==second.stdout;blocked(json.loads(first.stdout))
+    assert first.stdout==second.stdout and first.stdout.endswith(b'\n')and not first.stdout.endswith(b'\r\n');blocked(json.loads(first.stdout))
 
 
 def test_unavailable_root_is_a_controlled_cli_error(tmp_path,monkeypatch,capsys):
