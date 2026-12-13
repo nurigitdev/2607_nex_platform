@@ -95,7 +95,46 @@ CI 기록은 고정된 과거 문서의 범위로만 확인한다. 원본 zip �
 NSL-RUST-CUT-002/006/007/008의 **기존 근거 보존·누락 보고** 범위다. 운영
 요구사항을 IMPLEMENTED로 승격하거나 frozen traceability fingerprint를 바꾸지 않는다.
 
-VALIDATION_PENDING
+| 검증 | 결과 |
+| --- | --- |
+| 새 점검기 테스트 | 로컬·Linux CI·Windows CI 각각 71 passed, 0 skipped |
+| 새 점검기 커버리지 | statement **100.00%** (275/275), branch **99.18%** (121/122), 제외 0행 |
+| NSL 기존 Python 품질 게이트 | 1회 실행, **2,391 passed**, statement **99.28%**, branch **98.11%** |
+| Platform 기존 checkpoint 게이트 | **24,212 passed**, 247 skipped, statement **98.25%**, branch **96.77%**, 계약·아키텍처 감사 포함 **5/5 PASS** |
+| Rust 커버리지 | 기존 R15-S03 측정 **99.00% / 98.03%** 보존. 이번 작업에서 Rust 재측정 없음 |
+| 새 점검기 CI | [Linux·Windows 모두 PASS](https://github.com/nurigitdev/2607_nex_platform/actions/runs/49068887622), 소스 `8efba6218c48efcaf7b79eb87dfa3c9543ed2d55` |
+
+로컬 필수 파일·메타데이터와 선택적 바이너리 캐시를 포함한 1,562개 경로의
+점검 결과는 `CONSISTENT`, 정합성 finding은 0개다. 운영 공백 7개는 그대로
+남아 있다. 기본 로컬 보고서와 재생성 보고서, 각각의 stdout을 비교해 네 파일이
+모두 같음을 확인했다. SHA-256:
+
+```text
+f7648d653f249c9e09079bb99c2a34f7eeb4602ed094cb8f8f1b6930ce64a443
+```
+
+새 CI checkout에는 선택적인 원본 바이너리 캐시 4개가 없다. 두 OS 모두 이를
+`NOT_AVAILABLE`로 보고하며 필수 메타데이터·소스 점검을 수행한다. OS별 2회
+생성 및 stdout 일치에 더해 Linux·Windows 보고서도 바이트 단위로 같다.
+두 CI 보고서의 SHA-256:
+
+```text
+fac0ec13d60c511b4318e355b9861e481b3a2692c0116c278086dfe3d28af189
+```
+
+초기 Windows CI에서 stdout 리다이렉션만 CRLF로 변환되는 실패를 확인했다.
+stdout을 UTF-8/LF 원본 바이트로 쓰도록 수정했고, 파일·stdout의 원래 바이트
+비교 조건을 유지한 채 양 OS를 재검증했다. 최종 소스 변경 전 중단한 checkpoint
+시도는 통과 근거로 사용하지 않는다. 위 CI는 **새 점검기 자체와 오프라인 증거
+점검** 범위이며, 실제 운영 acceptance나 새 Rust 품질 실행을 뜻하지 않는다.
+
+기존 checkpoint는 표준 `test_s*_closure.py` 제외 규칙을 사용하고 services/providers의
+커버리지를 측정했다. 운영·보호된 rehearsal과 별도 artifact/Oracle qualification의
+조건부 테스트는 활성화하지 않았으며, 건너뜀은 운영 acceptance 근거로 사용하지 않는다.
+
+상세 근거: [검증 기록](r15_local_evidence_review_validation.json). 로컬 원본
+보고서는 `reports/r15-local-evidence/review.json`에 보관한다. Oracle/parity lock,
+기존 acceptance·admission·생산 정책은 수정하지 않았다.
 
 ## 관련 문서
 

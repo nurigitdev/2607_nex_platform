@@ -1,0 +1,235 @@
+{
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 49068887622,
+    "headSha": "8efba6218c48efcaf7b79eb87dfa3c9543ed2d55",
+    "jobs": [
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "88fd70d4c2dcd430d12aed6a1216e1cad9903b86dd508503cd033703cb773ef3",
+          "first.json": "fac0ec13d60c511b4318e355b9861e481b3a2692c0116c278086dfe3d28af189",
+          "junit.xml": "4ccf5ff894289c153c7e7f1833937b92752122813129a9ae51d332fc5c89cd6a"
+        },
+        "checked_paths": 1562,
+        "completedAt": "2026-12-13T04:54:26Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "99.18",
+          "branches": 122,
+          "covered_branches": 121,
+          "covered_statements": 275,
+          "excluded_lines": 0,
+          "report_sha256": "88fd70d4c2dcd430d12aed6a1216e1cad9903b86dd508503cd033703cb773ef3",
+          "statement_percent": "100.00",
+          "statements": 275
+        },
+        "evidence_status": "CONSISTENT",
+        "missing_operating_evidence": 7,
+        "name": "review (ubuntu-latest, 3.12.16)",
+        "original_binary_cache_missing": 4,
+        "report_sha256": "fac0ec13d60c511b4318e355b9861e481b3a2692c0116c278086dfe3d28af189",
+        "skipped": 0,
+        "startedAt": "2026-12-13T04:53:51Z",
+        "tests_passed": 71,
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49068887622/job/150937575775"
+      },
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "2abb1a7d2606486b65364638ec0a8c17807637b8957a14739f1865fdb172b7c8",
+          "first.json": "fac0ec13d60c511b4318e355b9861e481b3a2692c0116c278086dfe3d28af189",
+          "junit.xml": "cc27452313b4a9fd78effd89b7b5e9db2cc71385229caf3722badc0d6e5c99af"
+        },
+        "checked_paths": 1562,
+        "completedAt": "2026-12-13T04:56:59Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "99.18",
+          "branches": 122,
+          "covered_branches": 121,
+          "covered_statements": 275,
+          "excluded_lines": 0,
+          "report_sha256": "2abb1a7d2606486b65364638ec0a8c17807637b8957a14739f1865fdb172b7c8",
+          "statement_percent": "100.00",
+          "statements": 275
+        },
+        "evidence_status": "CONSISTENT",
+        "missing_operating_evidence": 7,
+        "name": "review (windows-latest, 3.12.10)",
+        "original_binary_cache_missing": 4,
+        "report_sha256": "fac0ec13d60c511b4318e355b9861e481b3a2692c0116c278086dfe3d28af189",
+        "skipped": 0,
+        "startedAt": "2026-12-13T04:53:52Z",
+        "tests_passed": 71,
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49068887622/job/150937575909"
+      }
+    ],
+    "linux_windows_report_bytes_identical": true,
+    "scope": "Standalone reviewer tests, coverage, immutable source/metadata review, two-run and stdout byte comparison; no operating access or fresh Rust gate.",
+    "status": "completed",
+    "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49068887622"
+  },
+  "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "fresh_rust_measurement_performed": false,
+  "historical_rust_coverage": {
+    "branch_percent": "98.03",
+    "llvm_warnings": 0,
+    "measurement_slice": "R15-S03",
+    "source": "pinned acceptance record; not a new measurement",
+    "statement_percent": "99.00"
+  },
+  "implementation_commit": "8efba6218c48efcaf7b79eb87dfa3c9543ed2d55",
+  "kind": "OFFLINE_PREPARATION_TOOL_VALIDATION",
+  "local_review": {
+    "checked_paths": 1562,
+    "findings": [],
+    "inventory_counts": {
+      "original-locks": 56,
+      "original-rust-bundle-records": 13,
+      "parent:x86_64-pc-windows-msvc": 660,
+      "parent:x86_64-unknown-linux-gnu": 660,
+      "qualified-python-source": 65,
+      "qualified-rust-source": 697,
+      "qualified-workflow-source": 2,
+      "read:x86_64-pc-windows-msvc": 701,
+      "read:x86_64-unknown-linux-gnu": 701,
+      "watch": 13
+    },
+    "missing_operating_evidence": [
+      {
+        "item": "ACTUAL_OPERATING_TENANT_AND_AUTHORITY",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "PROTECTED_OPERATING_CONFIGURATION",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "PRODUCTION_HOST_AND_ADMISSION",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "BOUNDED_OPERATING_PRIMARY_ACCEPTANCE",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "OPERATING_WATCH_AUTHORITY_AND_EVIDENCE",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "OPERATING_ROLLBACK_VERIFICATION",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      },
+      {
+        "item": "CUTOVER_BOUND_EOS_AND_DEFECT_REVIEW",
+        "status": "NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS"
+      }
+    ],
+    "original_binary_cache_missing": 0,
+    "report_sha256": "f7648d653f249c9e09079bb99c2a34f7eeb4602ed094cb8f8f1b6930ce64a443",
+    "status": "CONSISTENT",
+    "two_runs_and_stdout_identical": true
+  },
+  "notes": [
+    "The reviewer never performs network/quality/coverage/CI runs; separately executed validation is reported here.",
+    "Initial Windows CI exposed CRLF translation of redirected stdout; fixed binary UTF-8/LF output without weakening byte comparisons. Final source passed on Linux and Windows.",
+    "Two checkpoint attempts interrupted before final source stabilization are not counted as passing evidence.",
+    "All operating gaps remain NOT_ESTABLISHED_BY_QUALIFIED_LOCAL_RECORDS. No operating references were resolved, no operating connection or configuration change was made.",
+    "Optional original binary caches exist and match locally; all four are absent in fresh CI. Neither case is an operating acceptance claim.",
+    "Rust 99.00% statement and 98.03% branch are preserved R15-S03 historical measurements, not new measurements."
+  ],
+  "operating_status": {
+    "r15_s02": "INCOMPLETE",
+    "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+    "r15_s04": "NOT_READY"
+  },
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "oracle_lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "preserved_policy_sha256": "46e39882fac3d54a3b80791d76f5fa2ed3bf47613b1d0d70a11a230ac4ca69d6",
+  "production_authorization": false,
+  "production_configuration_changed": false,
+  "production_contact": false,
+  "quality": {
+    "nsl_python_existing_gate": {
+      "command": ".venv/bin/python tools/run_quality.py",
+      "coverage": {
+        "branch_percent": "98.11",
+        "branches": 3704,
+        "covered_branches": 3634,
+        "covered_statements": 10937,
+        "excluded_lines": 226,
+        "report_sha256": "6446381bd4fdc987d23919d31d79a2c396aecb38d28462fc46dd64540e5b7bf3",
+        "statement_percent": "99.28",
+        "statements": 11016
+      },
+      "execution_count": 1,
+      "log_sha256": "5198241e9a35b34ba615a296dd218098f3612d04dab56b7b37c9ac7ef9e945f4",
+      "python": "3.12.3",
+      "skipped": 0,
+      "status": "PASS",
+      "tests_passed": 2391
+    },
+    "platform_checkpoint": {
+      "command": "PYTHON_BIN=.venv-qualified/bin/python COVERAGE_FILE=reports/r15-local-evidence/.final-checkpoint .venv-qualified/bin/python scripts/quality/run_tiered_quality_gate.py checkpoint --report-path reports/quality/r15-local-evidence-final-checkpoint.coverage.json",
+      "command_count": 5,
+      "completed_commands": 5,
+      "coverage": {
+        "branch_percent": "96.77",
+        "branches": 43036,
+        "covered_branches": 41644,
+        "covered_statements": 143250,
+        "excluded_lines": 3238,
+        "report_sha256": "1f333eef02e168c958fdfd22c782a4d2dd83bd53c001301eed43eec55044dad1",
+        "statement_percent": "98.25",
+        "statements": 145795
+      },
+      "gate_evidence": {
+        "command_count": 5,
+        "completed_command_count": 5,
+        "coverage_report": "reports/quality/r15-local-evidence-final-checkpoint.coverage.json",
+        "duration_seconds": 1317.445,
+        "exit_code": 0,
+        "failed_command": null,
+        "full_gate_fallback": "scripts/quality/run_quality_gate.sh",
+        "gate_schema_version": "nex_tiered_quality_gate.v1",
+        "service": null,
+        "status": "PASS",
+        "test_count": null,
+        "tier": "checkpoint"
+      },
+      "gate_evidence_sha256": "e9e6e85f7ef4d4fbcc5e63855109e5ba6931bf10093a1515a9980b5dce8b893b",
+      "log_sha256": "061a68a49914d0c29136e3deb49f3a6baa67c8cb127a12800d274e8e74fdd0dc",
+      "python": "3.12.15",
+      "scope": "Existing checkpoint: all tests except test_s*_closure.py; services/providers coverage. Protected operating/rehearsal cases remain disabled; skips do not establish operating acceptance.",
+      "skipped": 247,
+      "status": "PASS",
+      "tests_passed": 24212,
+      "warnings": 1401
+    },
+    "standalone_reviewer": {
+      "coverage": {
+        "branch_percent": "99.18",
+        "branches": 122,
+        "covered_branches": 121,
+        "covered_statements": 275,
+        "excluded_lines": 0,
+        "report_sha256": "e79a9a5fb7f2d5808fdc30e8e53e2d60e40f002dc7f97b201952253ca6be932d",
+        "statement_percent": "100.00",
+        "statements": 275
+      },
+      "local_python": "3.12.15",
+      "local_skipped": 0,
+      "local_tests_passed": 71,
+      "status": "PASS"
+    }
+  },
+  "slice_completion_claimed": false,
+  "source_files_sha256": {
+    ".github/workflows/nsl-local-evidence-review.yml": "14ef20aae4f0bdd879c479557756281b7d455bb06a4d344bad86e963b6de2e57",
+    "scripts/quality/.gitattributes": "871c67681cb019014a744731447c7596ff28a0e8259bb8b886d58405beab8b4d",
+    "scripts/quality/review_r15_local_evidence.py": "3ea52bdc494f690eddec8e9779a9a5dac9ef8d08bd04831477fedddf68101e0b",
+    "tests/test_r15_local_evidence_review.py": "05ffa4baf9ecc84559d29cd5881ae100b3420543f0fe82f5737431ed9680a293"
+  },
+  "validation_date": "2026-12-13",
+  "verification_id": "R15-LOCAL-EVIDENCE-01"
+}
