@@ -609,6 +609,25 @@ async function budgetDetailPhase(browser, value, password) {
   const { context, page } = await authenticatedPage(browser, finance.employee_id, password);
   try {
     await openProjectApplications(page);
+    const deadline = Date.now() + 180_000;
+    let detailRequired = null;
+    while (Date.now() < deadline && detailRequired === null) {
+      let response;
+      try {
+        response = await fetchJson(page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+      } catch {
+        await page.waitForTimeout(500);
+        continue;
+      }
+      if (response.status !== 200) throw new Error(`BudgetDetailProjectListStatus${response.status}`);
+      detailRequired = (response.body?.items ?? []).find(item =>
+        item.name === project.name &&
+        item.handoff_readiness?.budget_readiness === "BUDGET_DETAIL_REQUIRED"
+      ) ?? null;
+      if (detailRequired === null) await page.waitForTimeout(500);
+    }
+    if (detailRequired === null) throw new Error("BudgetDetailReadinessTimeout");
+    await page.getByRole("button", { name: "새로고침", exact: true }).click();
     const row = page.locator("tbody tr").filter({ hasText: project.name }).first();
     await row.getByRole("button", { name: "상세 예산 입력", exact: true }).click();
     await page.getByRole("heading", { name: "초기 상세 예산 입력", exact: true }).waitFor();

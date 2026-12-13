@@ -62,6 +62,14 @@ def test_budget_amendment_uses_authoritative_project_intent_semantics() -> None:
     assert 'filter({ hasText: approved.approved_project_code })' not in source
 
 
+def test_rough_detail_waits_for_authoritative_readiness_before_ui_action() -> None:
+    source = PROJECT_BROWSER_PATH.read_text(encoding="utf-8")
+
+    assert 'item.handoff_readiness?.budget_readiness === "BUDGET_DETAIL_REQUIRED"' in source
+    assert 'throw new Error("BudgetDetailReadinessTimeout")' in source
+    assert 'getByRole("button", { name: "새로고침", exact: true }).click()' in source
+
+
 def test_two_modes_use_distinct_runs_and_require_zero_residue(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
