@@ -57,6 +57,7 @@ MyBee office-work AX Service Phase-1 program.
 50. `NeX_MyBee_W80_CA00S_Annual_Mother_Project_Account_Budget_and_Budget_Control_Boundary_v1.0.md`
 51. `NeX_MyBee_W80_CA00S_8B_CA01_Composite_Project_Approval_and_Initial_Budget_Authority_Design_Reconciliation_v1.0.md`
 52. `NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`
+53. `NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -390,6 +391,21 @@ is introduced. It must be read after the active v1.1 contract and before
 implementing W80-CA00S.8B.4:
 
 [`NeX_MyBee_W80_CA00S_8B_4A_Atomic_Initial_Budget_and_D12_PA_Dependency_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00S_8B_4A_Atomic_Initial_Budget_and_D12_PA_Dependency_Reconciliation_v1.0.md).
+
+W80-CA00T generalizes the human-participation boundary exposed by the installed
+Project/Budget journey. It separates the requester-relative organizational
+`APPROVAL` line, blocking functional-authority `CONSENT` line, and non-blocking
+`REFERENCE` line. The requester is visible but is not a decision stage;
+approval admits at most four decision actors, while consent and reference each
+admit at most five participants. This amendment takes precedence over the
+W80-CA00S.8B phrase `finance stage`: positive initial Budget finance authority
+is a consent gate in the same composite case, not a fabricated organization
+position or a second Budget approval case. OA remains authority SoR, EOS owns
+policy and immutable line revisions, and WC reuses its existing claim,
+decision, and delivery mechanisms. W80-CA00S.8B.7 resumes only after the
+required CA00T foundation is implemented:
+
+[`NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`](NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
