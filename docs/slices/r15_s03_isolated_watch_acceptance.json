@@ -1,0 +1,207 @@
+{
+  "format": "NEX-R15-S03-ISOLATED-WATCH-ACCEPTANCE",
+  "schema_version": "1.0",
+  "slice": "R15-S03",
+  "slice_status": "PARTIAL_OPERATING_ACCEPTANCE_DEFERRED",
+  "development_isolated_status": "PASS",
+  "r15_s02": "INCOMPLETE",
+  "production_admission": false,
+  "production_contact": false,
+  "production_observation_started": false,
+  "approved_scope": "Development/isolated Watch before S02 completion; preserve Primary on observer failure, no live WRITE or automatic retry",
+  "implementation_source": "83d62aede7f14453056647cf8cccc2ade7dfb685",
+  "runtime_source": "391c3841cb250715ed29e65f610b2e8cafac90d7",
+  "subsequent_source_change": "CI checkout setting only: preserve exact Git blob bytes; runtime/probes/tests unchanged",
+  "source_files_sha256": {
+    ".github/workflows/.gitattributes": "197bd40c56ac66f81ada843c04c5a988ef921f2d8d506bf6a19e18c26bd66976",
+    ".github/workflows/nsl-compatibility-watch.yml": "29039497460eb5b40cfb686fcf2d0986ace8732cec7d47e452e93033e44f3d35",
+    "services/nsl-watch/.gitattributes": "8577ff76c0bf341faa32e9b45e9eabb14dbb3a4f3175baa2780a20b4f2bcdd99",
+    "services/nsl-watch/nex_nsl_watch/__init__.py": "dabf69e3b97f95879fe90d590fe901e405f0cdca0ad84baad46a7efcb9dee7dc",
+    "services/nsl-watch/nex_nsl_watch/model.py": "022b3ab8b8375b20e6ef2b098ac9c0bb47f5a0dbddd9e99b1182201c1a325998",
+    "services/nsl-watch/nex_nsl_watch/probes.py": "68b9554733967ae85af0d15d1c9314e8c4121a9ec0c5820191b6427f0b865e2d",
+    "services/nsl-watch/verify.py": "ffea04abb7368a5468bed01247c7e82d3f2d3a756846a9a0104cfa82afea9087",
+    "tests/.gitattributes": "a56a73e21a06e0f529a68f3a5094ee69dff49be47f80d73e666ebec5daa4f304",
+    "tests/r15_s03_support.py": "d6a1dd30f0099552f3bbd6630f35f5ea42973be83e34fe80fbee6551dff9f697",
+    "tests/test_r15_s03_boundaries.py": "37458aeb35afcf0bd28de8f11884729e7d4ccb7b240d9364ec852f3eb3269c7d",
+    "tests/test_r15_s03_qualification.py": "6295862961ba59e48790f641db0c212a89e9ccf5851412540d2cc8b24acf14b5",
+    "tests/test_r15_s03_watch.py": "a37570a4693a1c334afa37f7faabbdcc53014c271c1e2c3214db01cca0609abc",
+    "tests/test_r15_s03_worker.py": "23c43668d968260384f1a64b4f1caa8ddd4d7256ffe7408178c593e6769547ee"
+  },
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "oracle_lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+  "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "parent_admission_sha256": "7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896",
+  "r15_s02_admission_sha256": "362e9760432af637dfeb97eba8becedbc7a260e40c543b03326c59c6ce06721b",
+  "reference_wheel_sha256": "a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb",
+  "preservation": {
+    "original_s01_sources": 660,
+    "original_s02_sources": 701,
+    "original_locks": 56,
+    "changed": 0
+  },
+  "watch_report_sha256": "18bd021cc86c2b2a7f75752ce14b247a3fbd3e837bdce9930bb5b292f94baa00",
+  "cross_platform_identical_bytes": true,
+  "oracle_repeat_identical": true,
+  "qualification_cases": 10,
+  "live_read_calls": 0,
+  "live_write_calls": 0,
+  "automatic_write_retries": 0,
+  "quality": {
+    "nsl_python": {
+      "invocations_this_slice": 1,
+      "passed": 2391,
+      "statement_percent": 99.28,
+      "branch_percent": 98.11
+    },
+    "platform_checkpoint": {
+      "passed": 24143,
+      "skipped": 245,
+      "commands_passed": 5,
+      "commands_total": 5,
+      "statement_percent": 98.3,
+      "branch_percent": 96.8
+    },
+    "new_watch_tests": {
+      "passed": 84,
+      "scope": "Complete Watch package and qualification driver"
+    },
+    "watch_coverage_scope": "services/nsl-watch, including qualification driver; existing global __init__.py omission only",
+    "frozen_rust_core": {
+      "counts": [
+        22532,
+        22759,
+        3084,
+        3146
+      ],
+      "statement_percent": 99.0,
+      "branch_percent": 98.03,
+      "llvm_warnings": 0,
+      "definition": "Qualified R13 executable-line statement equivalent and branch aggregation; unchanged denominator"
+    }
+  },
+  "ci": {
+    "watch": {
+      "run_id": 49054962699,
+      "source": "83d62aede7f14453056647cf8cccc2ade7dfb685",
+      "conclusion": "success",
+      "all_three_jobs_success": true,
+      "targets": {
+        "x86_64-pc-windows-msvc": {
+          "tests": 453,
+          "passed": 420,
+          "skipped": 33,
+          "failures": 0,
+          "errors": 0,
+          "skip_scope": "33 existing protected live PostgreSQL cases intentionally disabled; this Slice uses recorded evidence only",
+          "statement_percent": 100.0,
+          "branch_percent": 100.0,
+          "counts": [
+            309,
+            309,
+            88,
+            88
+          ],
+          "qualification": {
+            "automatic_write_retries": 0,
+            "cases": 10,
+            "frozen_core": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+            "live_read_calls": 0,
+            "live_write_calls": 0,
+            "oracle": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+            "oracle_repeat_identical": true,
+            "original_admission_sha256": "7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896",
+            "original_producer": "8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab",
+            "production_acceptance": "DEFERRED",
+            "reference_wheel_sha256": "a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb",
+            "scope": "ARCHIVED_SYNTHETIC_DEV_TEST_ONLY",
+            "status": "PASS",
+            "watch_sha256": "18bd021cc86c2b2a7f75752ce14b247a3fbd3e837bdce9930bb5b292f94baa00"
+          }
+        },
+        "x86_64-unknown-linux-gnu": {
+          "tests": 453,
+          "passed": 420,
+          "skipped": 33,
+          "failures": 0,
+          "errors": 0,
+          "skip_scope": "33 existing protected live PostgreSQL cases intentionally disabled; this Slice uses recorded evidence only",
+          "statement_percent": 100.0,
+          "branch_percent": 100.0,
+          "counts": [
+            309,
+            309,
+            88,
+            88
+          ],
+          "qualification": {
+            "automatic_write_retries": 0,
+            "cases": 10,
+            "frozen_core": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+            "live_read_calls": 0,
+            "live_write_calls": 0,
+            "oracle": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+            "oracle_repeat_identical": true,
+            "original_admission_sha256": "7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896",
+            "original_producer": "8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab",
+            "production_acceptance": "DEFERRED",
+            "reference_wheel_sha256": "a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb",
+            "scope": "ARCHIVED_SYNTHETIC_DEV_TEST_ONLY",
+            "status": "PASS",
+            "watch_sha256": "18bd021cc86c2b2a7f75752ce14b247a3fbd3e837bdce9930bb5b292f94baa00"
+          }
+        }
+      },
+      "artifacts": [
+        {
+          "id": 16650623436,
+          "name": "r15-s03-watch-x86_64-pc-windows-msvc",
+          "digest": "sha256:6d544ba483058c565905d04123bbb14f32d9051d445794c01fb4076c82bd0b7c",
+          "size_in_bytes": 11784
+        },
+        {
+          "id": 16650404579,
+          "name": "r15-s03-watch-x86_64-unknown-linux-gnu",
+          "digest": "sha256:312fbee1de2749370f866f5fc73fa0d747ce5bedcf8b8cc84af0c99b803db636",
+          "size_in_bytes": 11706
+        }
+      ]
+    },
+    "rust": {
+      "run_id": 49054043969,
+      "source": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+      "conclusion": "success",
+      "jobs": [
+        "Qualified Rust coverage (Linux)",
+        "Rust Quality Gate (windows-latest)",
+        "Rust Quality Gate (ubuntu-latest)"
+      ]
+    },
+    "python": {
+      "run_id": 49054046568,
+      "source": "3100ccf58ff70658e3bc08f4670af2f9895ad8ae",
+      "conclusion": "success",
+      "jobs": [
+        "Quality Gate (Python 3.12 / Linux)",
+        "Quality Gate (Python 3.12 / Windows)"
+      ]
+    }
+  },
+  "verification_ids": [
+    "R15S03-WATCH-01",
+    "R15S03-REPLAY-01",
+    "R15S03-PRIMARY-01",
+    "R15S03-COMPILE-01",
+    "R15S03-ORACLE-01"
+  ],
+  "operating_acceptance_remaining": [
+    "actual production tenant and protected configuration",
+    "production Rust Primary admission and execution",
+    "admitted operating Watch integration and bounded observation"
+  ],
+  "diagnostic_history": {
+    "failed_watch_run": 49054571794,
+    "cause": "Windows CRLF checkout of four existing Git source blobs",
+    "reproduction": "4 mismatches -> 0 with core.autocrlf=false; original blobs, source inventory and byte comparisons unchanged"
+  }
+}
