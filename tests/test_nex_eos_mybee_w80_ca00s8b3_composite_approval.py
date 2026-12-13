@@ -1591,7 +1591,7 @@ def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
         "object_ref": "s3://project-application/evidence.pdf",
         "size_bytes": 128,
         "media_type": "application/pdf",
-        "content_sha256": HASH,
+        "content_sha256": HASH.removeprefix("sha256:"),
     }
     assert _budget_attachments({"attachment_manifest": {"items": [attachment]}}) == (
         {
@@ -1601,6 +1601,24 @@ def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
             "content_hash": HASH,
         },
     )
+    assert _budget_attachments(
+        {
+            "attachment_manifest": {
+                "items": [{**attachment, "content_sha256": HASH}]
+            }
+        }
+    )[0]["content_hash"] == HASH
+    with pytest.raises(
+        EosProjectInitialBudgetFinalizerError,
+        match="attachment content hash is malformed",
+    ):
+        _budget_attachments(
+            {
+                "attachment_manifest": {
+                    "items": [{**attachment, "content_sha256": "not-a-hash"}]
+                }
+            }
+        )
     with pytest.raises(
         EosProjectInitialBudgetFinalizerError,
         match="attachment manifest is malformed",

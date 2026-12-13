@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid5
 
+from nex_runtime.semantic_hashes import validate_hash_ref
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -437,10 +438,20 @@ def _budget_attachments(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...
             "object_ref": str(item["object_ref"]),
             "size": int(item["size_bytes"]),
             "media_type": str(item["media_type"]),
-            "content_hash": str(item["content_sha256"]),
+            "content_hash": _attachment_content_hash_ref(item["content_sha256"]),
         }
         for item in items
     )
+
+
+def _attachment_content_hash_ref(value: object) -> str:
+    normalized = str(value).strip()
+    if len(normalized) == 64 and all(character in "0123456789abcdef" for character in normalized):
+        normalized = f"sha256:{normalized}"
+    try:
+        return validate_hash_ref(normalized)
+    except (TypeError, ValueError) as exc:
+        raise _conflict("Project application attachment content hash is malformed") from exc
 
 
 def _derived_uuid(seed: str, purpose: str) -> str:
