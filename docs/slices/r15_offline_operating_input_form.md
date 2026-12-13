@@ -74,8 +74,8 @@ Core 규칙·Oracle을 변경하거나 모든 규칙이 동일하다고 주장�
 
 오류에는 고정된 필드 경로와 코드만 포함한다. 미등록 필드명, 원문 값,
 parser exception, tenant·경로·URI의 원문이나 해시를 보고서에 포함하지 않는다.
-입력 순서·YAML/JSON 표기 차이가 같은 전달 정보를 나타내면 같은 결과 바이트를
-출력한다. 출력은 Windows에서도 UTF-8/LF 바이트다.
+형식이 유효한 입력은 필드 순서·YAML/JSON 표기가 달라도 같은 필드 제공 상태라면
+같은 결과 바이트를 출력한다. 거부 입력은 최초 검출 단계의 안전한 오류를 보고한다. 출력은 Windows에서도 UTF-8/LF 바이트다.
 
 ## 실행과 결과
 
@@ -122,4 +122,31 @@ traceability fingerprint 변경은 없다.
 secret/encoded secret·unknown key의 원문 비노출, stdin/stdout 오류와 반복 생성,
 실제 파일/네트워크 함수 차단 상태에서의 참조 검사를 포함한다.
 
-VALIDATION_PENDING
+| 검증 | 결과 |
+| --- | --- |
+| 새 검증기 경계 테스트 | 로컬·Linux·Windows 각각 **112 passed**, 0 skipped |
+| 새 검증기 커버리지 | statement **99.31%** (144/145), branch **98.08%** (51/52), 제외 0행 |
+| 기존 증거·admission 보존 CI 테스트 | 각 OS **73 passed**, 0 skipped |
+| 기존 NSL Python 품질 | 정확히 1회, **2,391 passed**, statement **99.28%**, branch **98.11%** |
+| Platform 전체 checkpoint | **24,324 passed**, 247 skipped, statement **98.25%**, branch **96.77%**, 계약·아키텍처 감사 포함 **5/5 PASS** |
+| Linux·Windows 새 도구 CI | [양 OS PASS](https://github.com/nurigitdev/2607_nex_platform/actions/runs/49074221592), 소스 `25134786c21c15e7560d45dcc8b07962a737b7a3` |
+
+원본 소스·lock 정합성은 기존 점검기의 **1,562개 경로, CONSISTENT, finding 0개**로
+확인했다. 새 도구는 보호된 설정을 참조하지 않았고, Runtime·Rust 코드와 원본
+Oracle/parity lock을 변경하지 않았다. Rust의 새 측정은 수행하지 않았다.
+
+합성 양식의 반복 출력과 로컬·Linux·Windows의 출력은 바이트 단위로 일치한다.
+SHA-256:
+
+```text
+1070ab2ecb5a44f202a0296088d38a633d4ae892f2c7f74e4da82bf9a83cd38b
+```
+
+상세 검증 기록: [오프라인 양식 검증 근거](r15_offline_operating_input_form_validation.json).
+실제 운영 입력이나 비밀값은 이 문서·검증 기록·합성 fixture에 포함하지 않는다.
+
+기존 checkpoint는 표준 `test_s*_closure.py` 제외 규칙을 사용하며 services/providers의
+커버리지를 측정한다. 운영·보호된 PostgreSQL rehearsal 및 별도 원본 artifact/Oracle
+qualification의 조건부 테스트는 활성화하지 않았다. 건너뜀은 운영 acceptance의
+통과 근거로 사용하지 않는다. 새 도구 CI는 형식·보안 경계·증거 보존·출력 재현성의
+검증이며 실제 운영 접속·권한·admission 검증이나 새로운 Rust 품질 실행이 아니다.

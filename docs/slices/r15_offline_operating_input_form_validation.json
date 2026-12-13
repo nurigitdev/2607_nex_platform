@@ -1,0 +1,200 @@
+{
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 49074221592,
+    "headSha": "25134786c21c15e7560d45dcc8b07962a737b7a3",
+    "jobs": [
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "f6f944e4594eaf7e36572a7bcced1e524c9413f9cad32ccd085ae4405eb55946",
+          "first.json": "1070ab2ecb5a44f202a0296088d38a633d4ae892f2c7f74e4da82bf9a83cd38b",
+          "junit.xml": "71fb1984294e7433f488cdeb0fbd0f2ac6fb8e2c36c1d753ea26fe55198c6699",
+          "preservation.xml": "c279653e4ebd9ca96cba41a00e7687f2f6ccae0d8fcf4c74fcbcd81cb40fa28f"
+        },
+        "completedAt": "2026-12-13T06:00:27Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "98.08",
+          "branches": 52,
+          "covered_branches": 51,
+          "covered_statements": 144,
+          "excluded_lines": 0,
+          "report_sha256": "f6f944e4594eaf7e36572a7bcced1e524c9413f9cad32ccd085ae4405eb55946",
+          "statement_percent": "99.31",
+          "statements": 145
+        },
+        "form_tests_passed": 112,
+        "name": "validate (windows-latest, 3.12.10)",
+        "preservation_tests_passed": 73,
+        "skipped": 0,
+        "startedAt": "2026-12-13T05:58:02Z",
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49074221592/job/150954441983"
+      },
+      {
+        "artifact_files_sha256": {
+          "coverage.json": "d6ce35fc269bfdceb321ce9ef2781848f549a9c7e03e5c2e16846810a52565ae",
+          "first.json": "1070ab2ecb5a44f202a0296088d38a633d4ae892f2c7f74e4da82bf9a83cd38b",
+          "junit.xml": "41ad4c6168d3ff054fa172cd3ece06b7a4350c83700c99da3e4be4afb21c4b48",
+          "preservation.xml": "4560141e7710f42ee8afef23325b5f85ff6de9822bdd33f61efba629a531801e"
+        },
+        "completedAt": "2026-12-13T05:58:28Z",
+        "conclusion": "success",
+        "coverage": {
+          "branch_percent": "98.08",
+          "branches": 52,
+          "covered_branches": 51,
+          "covered_statements": 144,
+          "excluded_lines": 0,
+          "report_sha256": "d6ce35fc269bfdceb321ce9ef2781848f549a9c7e03e5c2e16846810a52565ae",
+          "statement_percent": "99.31",
+          "statements": 145
+        },
+        "form_tests_passed": 112,
+        "name": "validate (ubuntu-latest, 3.12.16)",
+        "preservation_tests_passed": 73,
+        "skipped": 0,
+        "startedAt": "2026-12-13T05:58:02Z",
+        "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49074221592/job/150954442363"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/nurigitdev/2607_nex_platform/actions/runs/49074221592"
+  },
+  "configuration_changed": false,
+  "core_commit": "8352c9eefd89d28ca242198fc2d14316a342b5fd",
+  "fresh_rust_measurement_performed": false,
+  "immutable_baseline": {
+    "checked_paths": 1562,
+    "findings": [],
+    "report_sha256": "f7648d653f249c9e09079bb99c2a34f7eeb4602ed094cb8f8f1b6930ce64a443",
+    "source_group_counts": {
+      "original-locks": 56,
+      "original-rust-bundle-records": 13,
+      "parent:x86_64-pc-windows-msvc": 660,
+      "parent:x86_64-unknown-linux-gnu": 660,
+      "qualified-python-source": 65,
+      "qualified-rust-source": 697,
+      "qualified-workflow-source": 2,
+      "read:x86_64-pc-windows-msvc": 701,
+      "read:x86_64-unknown-linux-gnu": 701,
+      "watch": 13
+    },
+    "status": "CONSISTENT"
+  },
+  "implementation_commit": "25134786c21c15e7560d45dcc8b07962a737b7a3",
+  "input_contract": {
+    "known_credential_markers_only": true,
+    "maximum_fields": 8,
+    "maximum_input_bytes": 32768,
+    "maximum_value_utf8_bytes": 2048,
+    "reference_grammar_or_authority_verified": false,
+    "requested_window_semantics_verified": false,
+    "required_fields": [
+      "tenant_id",
+      "protected_config_ref"
+    ]
+  },
+  "new_validator": {
+    "coverage": {
+      "branch_percent": "98.08",
+      "branches": 52,
+      "covered_branches": 51,
+      "covered_statements": 144,
+      "excluded_lines": 0,
+      "report_sha256": "70cb52abb76536f5a38c083c73b2eb4cc1d1d203eefe07590f37e5b5254da26d",
+      "statement_percent": "99.31",
+      "statements": 145
+    },
+    "local_python": "3.12.15",
+    "skipped": 0,
+    "tests_passed": 112
+  },
+  "notes": [
+    "No new runtime, approval, admission, scheduling, resolver or persistence contract is created.",
+    "A format-valid form does not verify a production tenant, protected configuration, requested operating window or current permissions.",
+    "The credential screen recognises known markers; arbitrary unlabelled secrets cannot be identified from syntax alone."
+  ],
+  "nsl_python_quality": {
+    "command": ".venv/bin/python tools/run_quality.py",
+    "coverage": {
+      "branch_percent": "98.11",
+      "branches": 3704,
+      "covered_branches": 3634,
+      "covered_statements": 10937,
+      "excluded_lines": 226,
+      "report_sha256": "68fb58eb2e7d5294596efac34c2fb6c2b26e73932a2eb99952f7e73047531203",
+      "statement_percent": "99.28",
+      "statements": 11016
+    },
+    "execution_count": 1,
+    "log_sha256": "84f66ac17d6cb6059e324f330a24b925435b2531da8af2ae39ca75cf6254aa38",
+    "python": "3.12.3",
+    "status": "PASS",
+    "tests_passed": 2391
+  },
+  "operating_status": {
+    "r15_s02": "INCOMPLETE",
+    "r15_s03": "OPERATING_ACCEPTANCE_DEFERRED",
+    "r15_s04": "NOT_READY"
+  },
+  "oracle_commit": "28a949ec96581cbdc52c8133527b23bb5b72ee0a",
+  "oracle_lock_sha256": "0fa65de90dd3fb1742e51754615cd14bfab371128e92338d985191648d1d37ce",
+  "parity_lock_sha256": "0b75d92fce9abbc420eaaaf560e729fc314713708bf6d890c33a523b4fb16074",
+  "platform_checkpoint": {
+    "command": "PYTHON_BIN=.venv-qualified/bin/python COVERAGE_FILE=reports/r15-input-form/.checkpoint .venv-qualified/bin/python scripts/quality/run_tiered_quality_gate.py checkpoint --report-path reports/quality/r15-input-form-checkpoint.coverage.json",
+    "coverage": {
+      "branch_percent": "96.77",
+      "branches": 43036,
+      "covered_branches": 41644,
+      "covered_statements": 143250,
+      "excluded_lines": 3238,
+      "report_sha256": "bc4867840114e0af6d2d75d8e749f25428a55a4f111f0ac73ce78cee435adf14",
+      "statement_percent": "98.25",
+      "statements": 145795
+    },
+    "gate_evidence": {
+      "command_count": 5,
+      "completed_command_count": 5,
+      "coverage_report": "reports/quality/r15-input-form-checkpoint.coverage.json",
+      "duration_seconds": 1318.891,
+      "exit_code": 0,
+      "failed_command": null,
+      "full_gate_fallback": "scripts/quality/run_quality_gate.sh",
+      "gate_schema_version": "nex_tiered_quality_gate.v1",
+      "service": null,
+      "status": "PASS",
+      "test_count": null,
+      "tier": "checkpoint"
+    },
+    "gate_evidence_sha256": "c3c31cf595eba13f39f32ae912050b832cb18f9d59d82a402b68a17f4605f130",
+    "log_sha256": "046ec94809fc5c370856c58a06df2b412e35eccb699fc13a6308bedaeac739c1",
+    "python": "3.12.15",
+    "scope": "Existing checkpoint excludes test_s*_closure.py and measures services/providers. Protected operating/rehearsal and separate original-artifact/Oracle qualification cases remain disabled. Skips do not establish operating acceptance.",
+    "skipped": 247,
+    "status": "PASS",
+    "tests_passed": 24324,
+    "warnings": 1401
+  },
+  "production_authorization": false,
+  "production_contact": false,
+  "protected_configuration_references_resolved": false,
+  "scope": "OFFLINE_INFORMATION_FORM_ONLY",
+  "slice_completion_claimed": false,
+  "source_files_sha256": {
+    ".github/workflows/nsl-input-form-validation.yml": "ae74aac1539a01a4473e93433fd837649848041209d36cbf7bfa2fcefd524d36",
+    "scripts/quality/r15_input_form/.gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "scripts/quality/r15_input_form/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "scripts/quality/r15_input_form/validate_form.py": "3090e6f80a3fce666fc6e28745f55687270f4a9a33c1844e9484b63a1e3acd62",
+    "tests/r15_input_form/.gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "tests/r15_input_form/fixtures/synthetic.yaml": "255f6376c28ca14bdde0db3452109c67f9c4a0f96d97310093a9bad12a8246b6",
+    "tests/r15_input_form/test_validate_form.py": "cce9235a2ba232763e915dbd09e65b96abfa77ab1fd982b4d5a25ab6fd786f00"
+  },
+  "synthetic_report": {
+    "input_values_returned": false,
+    "local_linux_windows_bytes_equal": true,
+    "sha256": "1070ab2ecb5a44f202a0296088d38a633d4ae892f2c7f74e4da82bf9a83cd38b",
+    "two_runs_equal": true
+  },
+  "validation_date": "2026-12-13",
+  "verification_id": "R15-INPUT-FORM-01"
+}
