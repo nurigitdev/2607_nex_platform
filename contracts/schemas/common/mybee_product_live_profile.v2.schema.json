@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/common/mybee_product_live_profile.v2.schema.json",
+  "title": "NeX MyBee Product Live Journey Profile v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "profile_id", "tenant", "organizations", "actors", "scenarios"],
+  "properties": {
+    "schema_version": {"const": "mybee_product_live_profile.v2"},
+    "profile_id": {"$ref": "#/$defs/identifier"},
+    "tenant": {"$ref": "#/$defs/tenant"},
+    "organizations": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/organization"}
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/actor"}
+    },
+    "scenarios": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "proposal_two_stage",
+        "proposal_three_stage",
+        "expenses",
+        "project_pnl",
+        "operational_variants"
+      ],
+      "properties": {
+        "project": {"$ref": "#/$defs/project"},
+        "proposal_two_stage": {"$ref": "#/$defs/proposal"},
+        "proposal_three_stage": {"$ref": "#/$defs/proposal"},
+        "expenses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dinner", "night_taxi"],
+          "properties": {
+            "dinner": {"$ref": "#/$defs/expense"},
+            "night_taxi": {"$ref": "#/$defs/expense"}
+          }
+        },
+        "project_pnl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["period_start", "period_end"],
+          "properties": {
+            "period_start": {"type": "string", "format": "date"},
+            "period_end": {"type": "string", "format": "date"}
+          }
+        },
+        "operational_variants": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["restart_replay", "ack_loss", "authority_revocation", "cross_tenant", "zero_residue"],
+          "properties": {
+            "restart_replay": {"const": true},
+            "ack_loss": {"const": true},
+            "authority_revocation": {"const": true},
+            "cross_tenant": {"const": true},
+            "zero_residue": {"const": true}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+    },
+    "alias": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "displayText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "currency": {
+      "enum": ["KRW", "USD", "JPY", "CNY", "VND", "EUR"]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,2})?$"
+    },
+    "semanticEnum": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+    },
+    "fixtureAliases": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/alias"}
+    },
+    "tenant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenant_id", "display_name", "legal_entity"],
+      "properties": {
+        "tenant_id": {"type": "string", "pattern": "^[A-Z0-9]{4}$"},
+        "display_name": {"$ref": "#/$defs/displayText"},
+        "legal_entity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["company_code", "name", "functional_currency", "business_timezone", "effective_from"],
+          "properties": {
+            "company_code": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9_-]{1,15}$"},
+            "name": {"$ref": "#/$defs/displayText"},
+            "functional_currency": {"$ref": "#/$defs/currency"},
+            "business_timezone": {"const": "Asia/Seoul"},
+            "effective_from": {"type": "string", "format": "date"}
+          }
+        }
+      }
+    },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias", "organization_code", "display_name", "organization_type", "parent_alias"],
+      "properties": {
+        "alias": {"$ref": "#/$defs/alias"},
+        "organization_code": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$"},
+        "display_name": {"$ref": "#/$defs/displayText"},
+        "organization_type": {"enum": ["COMPANY", "GROUP", "TEAM", "PART"]},
+        "parent_alias": {
+          "oneOf": [
+            {"$ref": "#/$defs/alias"},
+            {"type": "null"}
+          ]
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias", "employee_id", "display_name", "organization_alias", "position_type", "authority_profiles", "contact"],
+      "properties": {
+        "alias": {"$ref": "#/$defs/alias"},
+        "employee_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"},
+        "display_name": {"$ref": "#/$defs/displayText"},
+        "organization_alias": {"$ref": "#/$defs/alias"},
+        "position_type": {"enum": ["CEO", "GROUP_LEAD", "TEAM_LEAD", "PART_LEAD", "EMPLOYEE"]},
+        "work_responsibility": {"type": ["string", "null"], "maxLength": 200},
+        "authority_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "TENANT_ADMIN",
+              "ORDINARY_USER",
+              "BUSINESS_APPROVER",
+              "ACCOUNTING_APPROVER",
+              "PROJECT_COMMITTEE_APPROVER",
+              "FINANCE_CONSENTER",
+              "HR_CONSENTER"
+            ]
+          }
+        },
+        "contact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["email", "phone"],
+          "properties": {
+            "email": {"type": "string", "format": "email", "maxLength": 254},
+            "phone": {"type": "string", "pattern": "^[0-9+() -]{8,32}$"}
+          }
+        }
+      }
+    },
+    "participantSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector_type", "selector_value", "mandatory"],
+      "properties": {
+        "selector_type": {"enum": ["ACTOR_ALIAS", "POSITION_TYPE", "AUTHORITY_PROFILE"]},
+        "selector_value": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"},
+        "mandatory": {"type": "boolean"}
+      }
+    },
+    "participationLines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approval", "consent", "reference"],
+      "properties": {
+        "approval": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {"$ref": "#/$defs/participantSelector"}
+        },
+        "consent": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {"$ref": "#/$defs/participantSelector"}
+        },
+        "reference": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {"$ref": "#/$defs/participantSelector"}
+        }
+      }
+    },
+    "budgetAccountLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["account_code", "amount", "rationale"],
+      "properties": {
+        "account_code": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"},
+        "amount": {"$ref": "#/$defs/amount"},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 1000}
+      }
+    },
+    "budgetIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "total_amount", "rationale", "account_lines"],
+      "properties": {
+        "mode": {"enum": ["ROUGH", "ACCOUNT_DETAILED"]},
+        "total_amount": {"$ref": "#/$defs/amount"},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "account_lines": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {"$ref": "#/$defs/budgetAccountLine"}
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "purpose_type",
+        "overview",
+        "start_date",
+        "end_date",
+        "currency",
+        "owner_alias",
+        "manager_alias",
+        "member_aliases",
+        "attachment_fixture_aliases",
+        "budget_intent",
+        "participation_lines"
+      ],
+      "properties": {
+        "name": {"$ref": "#/$defs/displayText"},
+        "purpose_type": {"enum": ["D", "M", "S", "O", "I", "G"]},
+        "overview": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "start_date": {"type": "string", "format": "date"},
+        "end_date": {"type": "string", "format": "date"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "owner_alias": {"$ref": "#/$defs/alias"},
+        "manager_alias": {"$ref": "#/$defs/alias"},
+        "member_aliases": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/alias"}
+        },
+        "attachment_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"},
+        "budget_intent": {"$ref": "#/$defs/budgetIntent"},
+        "participation_lines": {"$ref": "#/$defs/participationLines"}
+      }
+    },
+    "approvalExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision_stage_count", "rejection_stage", "consent_selectors", "reference_selectors"],
+      "properties": {
+        "decision_stage_count": {"type": "integer", "minimum": 1, "maximum": 4},
+        "rejection_stage": {
+          "oneOf": [
+            {"type": "integer", "minimum": 1, "maximum": 4},
+            {"type": "null"}
+          ]
+        },
+        "consent_selectors": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {"$ref": "#/$defs/participantSelector"}
+        },
+        "reference_selectors": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {"$ref": "#/$defs/participantSelector"}
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "content", "amount", "currency", "requester_alias", "attachment_fixture_aliases", "approval_expectation"],
+      "properties": {
+        "title": {"$ref": "#/$defs/displayText"},
+        "content": {"type": "string", "minLength": 1, "maxLength": 8000},
+        "amount": {"$ref": "#/$defs/amount"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "requester_alias": {"$ref": "#/$defs/alias"},
+        "attachment_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"},
+        "approval_expectation": {"$ref": "#/$defs/approvalExpectation"}
+      }
+    },
+    "expense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "amount",
+        "currency",
+        "expense_date",
+        "counterparty",
+        "source_kind",
+        "expense_purpose",
+        "settlement_method",
+        "evidence_kind",
+        "initial_evidence_fixture_aliases",
+        "receipt_fixture_alias"
+      ],
+      "properties": {
+        "title": {"$ref": "#/$defs/displayText"},
+        "amount": {"$ref": "#/$defs/amount"},
+        "currency": {"$ref": "#/$defs/currency"},
+        "expense_date": {"type": "string", "format": "date"},
+        "counterparty": {"$ref": "#/$defs/displayText"},
+        "source_kind": {"enum": ["CORPORATE_CARD", "PERSONAL_REIMBURSEMENT", "BANK_TRANSFER"]},
+        "expense_purpose": {"$ref": "#/$defs/semanticEnum"},
+        "settlement_method": {"$ref": "#/$defs/semanticEnum"},
+        "evidence_kind": {"$ref": "#/$defs/semanticEnum"},
+        "initial_evidence_fixture_aliases": {"$ref": "#/$defs/fixtureAliases"},
+        "receipt_fixture_alias": {"$ref": "#/$defs/alias"}
+      }
+    }
+  }
+}

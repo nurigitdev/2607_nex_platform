@@ -1305,6 +1305,11 @@
       "name": "mybee_product_live_profile_secret_leak",
       "path": "tests/negative/common/mybee_product_live_profile.secret_leak.json",
       "schema": "schemas/common/mybee_product_live_profile.v1.schema.json"
+    },
+    {
+      "name": "mybee_product_live_profile_v2_secret_leak",
+      "path": "tests/negative/common/mybee_product_live_profile.v2.secret_leak.json",
+      "schema": "schemas/common/mybee_product_live_profile.v2.schema.json"
     }
   ]
 }

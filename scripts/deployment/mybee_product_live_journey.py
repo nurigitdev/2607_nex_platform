@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,11 @@ from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from nex_runtime.semantic_hashes import canonical_json, semantic_sha256_hash_ref
 
 PROFILE_SCHEMA_VERSION = "mybee_product_live_profile.v1"
+CA00U_PROFILE_SCHEMA_VERSION = "mybee_product_live_profile.v2"
+SUPPORTED_PROFILE_SCHEMA_VERSIONS = (
+    PROFILE_SCHEMA_VERSION,
+    CA00U_PROFILE_SCHEMA_VERSION,
+)
 RUN_SCHEMA_VERSION = "mybee_product_live_journey_run.v1"
 STAGE_RECEIPT_SCHEMA_VERSION = "mybee_product_live_journey_stage_receipt.v1"
 PROFILE_FILE_ENV = "NEX_MYBEE_LIVE_PROFILE_FILE"
@@ -70,7 +76,8 @@ class ProtectedLiveProfile:
     initial_password: str = field(repr=False)
 
     def receipt(self) -> dict[str, Any]:
-        return {
+        profile_schema_version = str(self.profile["schema_version"])
+        receipt = {
             "schema_version": "mybee_product_live_profile_admission.v1",
             "profile_id": str(self.profile["profile_id"]),
             "profile_hash": self.profile_hash,
@@ -85,6 +92,12 @@ class ProtectedLiveProfile:
             "secret_included": False,
             "contact_values_included": False,
         }
+        if profile_schema_version == CA00U_PROFILE_SCHEMA_VERSION:
+            receipt.update(
+                schema_version="mybee_product_live_profile_admission.v2",
+                profile_schema_version=profile_schema_version,
+            )
+        return receipt
 
 
 def admit_live_profile(
@@ -92,6 +105,7 @@ def admit_live_profile(
     *,
     schema_path: Path,
     expected_tenant_id: str | None = None,
+    required_schema_version: str | None = None,
 ) -> ProtectedLiveProfile:
     profile_path = _required_secure_file(environ, PROFILE_FILE_ENV)
     password_path = _required_secure_file(environ, INITIAL_PASSWORD_FILE_ENV)
@@ -109,6 +123,17 @@ def admit_live_profile(
             "mybee_live_profile.schema_invalid",
             f"live profile does not satisfy the admitted schema: {exc.message}",
         ) from exc
+    schema_version = str(profile.get("schema_version") or "")
+    if schema_version not in SUPPORTED_PROFILE_SCHEMA_VERSIONS:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.schema_version_unsupported",
+            "live profile schema version is not supported",
+        )
+    if required_schema_version is not None and schema_version != required_schema_version:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.schema_version_mismatch",
+            "live profile schema version does not match the required acceptance profile",
+        )
     tenant_id = str(profile["tenant"]["tenant_id"])
     if expected_tenant_id is not None and tenant_id != expected_tenant_id:
         raise ProductLiveJourneyError(
@@ -125,15 +150,20 @@ def admit_live_profile(
     )
     _require_expenses_within_project_window(profile)
     _require_expense_semantics(profile)
+    if schema_version == CA00U_PROFILE_SCHEMA_VERSION:
+        _require_v2_semantics(profile)
     password = password_path.read_text(encoding="utf-8").rstrip("\r\n")
     if not 8 <= len(password) <= 512 or password.strip() != password:
         raise ProductLiveJourneyError(
             "mybee_live_profile.initial_password_invalid",
             "initial password must be a bounded non-blank protected value",
         )
-    profile_hash = semantic_sha256_hash_ref(
-        {"domain": "MYBEE-PRODUCT-LIVE-PROFILE-V1", "profile": profile}
+    hash_domain = (
+        "MYBEE-PRODUCT-LIVE-PROFILE-V1"
+        if schema_version == PROFILE_SCHEMA_VERSION
+        else "MYBEE-PRODUCT-LIVE-PROFILE-V2"
     )
+    profile_hash = semantic_sha256_hash_ref({"domain": hash_domain, "profile": profile})
     return ProtectedLiveProfile(
         profile=profile,
         profile_hash=profile_hash,
@@ -163,6 +193,146 @@ def _require_expense_semantics(profile: Mapping[str, Any]) -> None:
             )
 
 
+def _require_v2_semantics(profile: Mapping[str, Any]) -> None:
+    actors = tuple(profile["actors"])
+    actor_aliases = {str(actor["alias"]) for actor in actors}
+    positions = {str(actor["position_type"]) for actor in actors}
+    authorities = {
+        str(authority)
+        for actor in actors
+        for authority in actor["authority_profiles"]
+    }
+    organizations = tuple(profile["organizations"])
+    organization_aliases = {str(item["alias"]) for item in organizations}
+    for organization in organizations:
+        parent = organization.get("parent_alias")
+        if parent is not None and str(parent) not in organization_aliases:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.organization_parent_unknown",
+                "organization parent selector does not resolve",
+            )
+    for actor in actors:
+        if str(actor["organization_alias"]) not in organization_aliases:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.actor_organization_unknown",
+                "actor organization selector does not resolve",
+            )
+
+    scenarios = profile["scenarios"]
+    project = scenarios["project"]
+    project_actor_aliases = {
+        str(project["owner_alias"]),
+        str(project["manager_alias"]),
+        *(str(value) for value in project["member_aliases"]),
+    }
+    if not project_actor_aliases <= actor_aliases:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.project_actor_unknown",
+            "Project actor selector does not resolve",
+        )
+    for line_name, selectors in project["participation_lines"].items():
+        _require_selectors(
+            selectors,
+            line_name=line_name,
+            actor_aliases=actor_aliases,
+            positions=positions,
+            authorities=authorities,
+        )
+
+    budget = project["budget_intent"]
+    total = Decimal(str(budget["total_amount"]))
+    lines = tuple(budget["account_lines"])
+    if budget["mode"] == "ROUGH" and lines:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.rough_budget_has_account_lines",
+            "ROUGH Budget intent cannot contain Account detail lines",
+        )
+    if budget["mode"] == "ACCOUNT_DETAILED":
+        if not lines:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.detailed_budget_lines_required",
+                "ACCOUNT_DETAILED Budget intent requires Account lines",
+            )
+        account_codes = [str(line["account_code"]) for line in lines]
+        if len(account_codes) != len(set(account_codes)):
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.budget_account_duplicate",
+                "Budget Account lines must be unique",
+            )
+        if sum(Decimal(str(line["amount"])) for line in lines) != total:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.budget_total_mismatch",
+                "Budget Account line sum must equal the total amount",
+            )
+
+    for scenario_name, expected_stages in (
+        ("proposal_two_stage", 2),
+        ("proposal_three_stage", 3),
+    ):
+        proposal = scenarios[scenario_name]
+        expectation = proposal["approval_expectation"]
+        if int(expectation["decision_stage_count"]) != expected_stages:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.proposal_stage_count_invalid",
+                f"{scenario_name} requires exactly {expected_stages} decision stages",
+            )
+        rejection_stage = expectation.get("rejection_stage")
+        if rejection_stage is not None and int(rejection_stage) > expected_stages:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.proposal_rejection_stage_invalid",
+                "proposal rejection stage exceeds the decision line",
+            )
+        for line_name in ("consent", "reference"):
+            _require_selectors(
+                expectation[f"{line_name}_selectors"],
+                line_name=line_name,
+                actor_aliases=actor_aliases,
+                positions=positions,
+                authorities=authorities,
+            )
+
+    project_start = date.fromisoformat(str(project["start_date"]))
+    project_end = date.fromisoformat(str(project["end_date"]))
+    pnl = scenarios["project_pnl"]
+    pnl_start = date.fromisoformat(str(pnl["period_start"]))
+    pnl_end = date.fromisoformat(str(pnl["period_end"]))
+    if not project_start <= pnl_start <= pnl_end <= project_end:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.pnl_period_outside_project",
+            "Project P&L period must be inside the Project operating window",
+        )
+
+
+def _require_selectors(
+    selectors: Sequence[Mapping[str, Any]],
+    *,
+    line_name: str,
+    actor_aliases: set[str],
+    positions: set[str],
+    authorities: set[str],
+) -> None:
+    identities = [
+        (str(selector["selector_type"]), str(selector["selector_value"]))
+        for selector in selectors
+    ]
+    if len(identities) != len(set(identities)):
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.participant_selector_duplicate",
+            f"{line_name} participant selectors must be unique",
+        )
+    for selector_type, selector_value in identities:
+        known = {
+            "ACTOR_ALIAS": actor_aliases,
+            "POSITION_TYPE": positions,
+            "AUTHORITY_PROFILE": authorities,
+        }[selector_type]
+        if selector_value not in known:
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.participant_selector_unknown",
+                f"{line_name} participant selector does not resolve",
+            )
+
+
 def validate_profile_contract(
     *, schema_path: Path, example_path: Path, negative_path: Path
 ) -> dict[str, Any]:
@@ -172,13 +342,19 @@ def validate_profile_contract(
     example = _load_json_object(example_path, max_bytes=262_144)
     negative = _load_json_object(negative_path, max_bytes=262_144)
     validator.validate(example)
+    schema_version = str(example.get("schema_version") or "")
+    if schema_version not in SUPPORTED_PROFILE_SCHEMA_VERSIONS:
+        raise ProductLiveJourneyError(
+            "mybee_live_profile.schema_version_unsupported",
+            "profile contract example uses an unsupported schema version",
+        )
     if not tuple(validator.iter_errors(negative)):
         raise ProductLiveJourneyError(
             "mybee_live_profile.negative_example_admitted",
             "secret-bearing negative profile unexpectedly satisfied the schema",
         )
     return {
-        "schema_version": PROFILE_SCHEMA_VERSION,
+        "schema_version": schema_version,
         "example_hash": semantic_sha256_hash_ref(example),
         "negative_example_rejected": True,
     }

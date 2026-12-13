@@ -1619,6 +1619,11 @@
       "name": "mybee_product_live_profile_synthetic",
       "path": "examples/common/mybee_product_live_profile.synthetic.json",
       "schema": "schemas/common/mybee_product_live_profile.v1.schema.json"
+    },
+    {
+      "name": "mybee_product_live_profile_v2_synthetic",
+      "path": "examples/common/mybee_product_live_profile.v2.synthetic.json",
+      "schema": "schemas/common/mybee_product_live_profile.v2.schema.json"
     }
   ]
 }
