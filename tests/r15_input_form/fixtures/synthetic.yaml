@@ -1,0 +1,9 @@
+# Synthetic information only. No operating tenant, authority or configuration.
+tenant_id: OFFLINE-SYNTHETIC
+tenant_authority_ref: registry:synthetic/tenant
+protected_config_ref: vault://synthetic/unresolved/config
+deployment_ref: registry:synthetic/deployment
+execution_principal_ref: registry:synthetic/principal
+read_cases_ref: registry:synthetic/cases
+operator_ref: registry:synthetic/operator
+requested_window_kst: "희망 시각은 담당자와 확인 (+09:00)"

@@ -1,0 +1,82 @@
+name: NSL Offline Operating Input Form
+on:
+  push:
+    branches: [codex/r15-offline-input-validation]
+    paths:
+      - 'scripts/quality/r15_input_form/**'
+      - 'tests/r15_input_form/**'
+      - '.github/workflows/nsl-input-form-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12.16'
+          - os: windows-latest
+            python: '3.12.10'
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      NEX_LOCAL_EVIDENCE_NSL_ROOT: ${{ github.workspace }}/frozen-nsl
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: nurigitdev/2608_nsl
+          ref: 3100ccf58ff70658e3bc08f4670af2f9895ad8ae
+          path: frozen-nsl
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install already reviewed test dependency versions
+        run: python -m pip install pytest==8.4.2 pytest-cov==7.1.0 coverage==7.18.0 PyYAML==6.0.4
+      - name: Boundary and no-resolution tests
+        run: |
+          mkdir -p test reports/r15-input-form
+          python -m pytest -q tests/r15_input_form --basetemp=test/r15-input-form --cov=r15_input_form.validate_form --cov-branch --cov-report=json:reports/r15-input-form/coverage.json --junitxml=reports/r15-input-form/junit.xml
+          python scripts/quality/check_coverage_thresholds.py reports/r15-input-form/coverage.json 95 94
+      - name: Preserve original evidence and admissions
+        run: python -m pytest -q tests/test_r15_local_evidence_review.py tests/test_r15_s02_preservation.py --basetemp=test/r15-input-preservation --no-cov --junitxml=reports/r15-input-form/preservation.xml
+      - name: Two identical synthetic reports and stdout bytes
+        run: |
+          python -I -B scripts/quality/r15_input_form/validate_form.py < tests/r15_input_form/fixtures/synthetic.yaml > reports/r15-input-form/first.json
+          python -I -B scripts/quality/r15_input_form/validate_form.py < tests/r15_input_form/fixtures/synthetic.yaml > reports/r15-input-form/second.json
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('reports/r15-input-form')
+          a=(root/'first.json').read_bytes();b=(root/'second.json').read_bytes();assert a==b and b'\r'not in a
+          d=json.loads(a);assert d['form_status']=='FORMAT_VALID'
+          assert d['production_authorization']is False and d['operating_references_resolved']is False
+          assert d['operating_status']=={'r15_s02':'INCOMPLETE','r15_s03':'OPERATING_ACCEPTANCE_DEFERRED','r15_s04':'NOT_READY'}
+          assert b'OFFLINE-SYNTHETIC'not in a and b'vault://'not in a
+          print('Synthetic offline report SHA-256:',hashlib.sha256(a).hexdigest())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: offline-input-form-${{ matrix.os }}
+          path: |
+            reports/r15-input-form/first.json
+            reports/r15-input-form/coverage.json
+            reports/r15-input-form/junit.xml
+            reports/r15-input-form/preservation.xml
+          if-no-files-found: error
