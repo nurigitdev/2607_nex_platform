@@ -361,19 +361,6 @@ def test_ca00t2_policy_blocking_gate_count_must_match() -> None:
             "consent roles must be unique",
         ),
         ((_entries()[3],), "contiguous blocking order"),
-        (
-            (
-                _entries()[0],
-                _entries()[1],
-                replace(
-                    _entries()[2],
-                    routing_mode="DIRECT_PRINCIPAL",
-                    principal_ref="direct-finance-approver",
-                    authority_role=None,
-                ),
-            ),
-            "differs from admitted policy",
-        ),
     ),
 )
 def test_ca00t2_malformed_entry_shapes_fail_closed(entries, detail) -> None:

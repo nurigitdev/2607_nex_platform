@@ -178,6 +178,140 @@ def test_effective_authorization_projects_active_grants_as_project_codes() -> No
     assert len(authorization["revision_hash"]) == 64
 
 
+def test_effective_role_candidates_include_group_role_with_decision_scope() -> None:
+    service, _repository, _sessions, _client = _stack()
+    service.upsert_role(
+        tenant_id="tenant-a",
+        role_id="finance_approver",
+        payload={"scopes": ["approval:decide"], "expected_revision": 0},
+        context=CONTEXT,
+    )
+    service.upsert_group(
+        tenant_id="tenant-a",
+        group_id="finance-team",
+        payload={"expected_revision": 0},
+        context=CONTEXT,
+    )
+    service.upsert_group_member(
+        tenant_id="tenant-a",
+        group_id="finance-team",
+        subject_id="user-a",
+        payload={"expected_revision": 0},
+        context=CONTEXT,
+    )
+    service.upsert_group_role(
+        tenant_id="tenant-a",
+        group_id="finance-team",
+        role_id="finance_approver",
+        payload={"expected_revision": 0},
+        context=CONTEXT,
+    )
+
+    candidates = service.list_effective_role_candidates(
+        tenant_id="tenant-a",
+        role="finance_approver",
+    )
+
+    assert len(candidates) == 1
+    assert candidates[0]["subject_id"] == "user-a"
+    assert candidates[0]["authority_role"] == "finance_approver"
+    assert candidates[0]["authority_hash"].startswith("sha256:")
+
+
+@pytest.mark.parametrize(
+    "role,limit,error_code",
+    (
+        ("", 100, "oa.authorization_role_invalid"),
+        ("bad role", 100, "oa.authorization_role_invalid"),
+        ("finance_approver", True, "oa.authorization_candidate_limit_invalid"),
+        ("finance_approver", 101, "oa.authorization_candidate_limit_invalid"),
+    ),
+)
+def test_effective_role_candidate_query_rejects_invalid_bounds(
+    role, limit, error_code
+) -> None:
+    service, _repository, _sessions, _client = _stack()
+
+    with pytest.raises(OaAuthorizationError) as caught:
+        service.list_effective_role_candidates(
+            tenant_id="tenant-a",
+            role=role,
+            limit=limit,
+        )
+
+    assert caught.value.error_code == error_code
+
+
+def test_effective_role_candidate_requires_decision_scope() -> None:
+    service, _repository, _sessions, _client = _stack()
+    service.membership_registry.replace_authority(
+        tenant_id="tenant-a",
+        subject_id="user-a",
+        payload={
+            "expected_revision": 1,
+            "roles": ["finance_approver"],
+            "scopes": ["approval:read"],
+        },
+    )
+
+    assert (
+        service.list_effective_role_candidates(
+            tenant_id="tenant-a",
+            role="finance_approver",
+            limit=1,
+        )
+        == []
+    )
+
+    service.membership_registry.replace_authority(
+        tenant_id="tenant-a",
+        subject_id="user-a",
+        payload={
+            "expected_revision": 2,
+            "roles": ["finance_approver"],
+            "scopes": ["approval:decide"],
+        },
+    )
+    assert (
+        len(
+            service.list_effective_role_candidates(
+                tenant_id="tenant-a",
+                role="finance_approver",
+                limit=1,
+            )
+        )
+        == 1
+    )
+
+
+def test_effective_role_candidate_omits_missing_subject_projection(monkeypatch) -> None:
+    service, _repository, _sessions, _client = _stack()
+    monkeypatch.setattr(
+        service,
+        "effective_authorization",
+        lambda **_kwargs: {
+            "authorization": {
+                "roles": ("finance_approver",),
+                "scopes": ("approval:decide",),
+                "revision_hash": "a" * 64,
+            }
+        },
+    )
+    monkeypatch.setattr(
+        service.membership_registry,
+        "get_membership",
+        lambda **_kwargs: None,
+    )
+
+    assert (
+        service.list_effective_role_candidates(
+            tenant_id="tenant-a",
+            role="finance_approver",
+        )
+        == []
+    )
+
+
 def test_project_grant_change_updates_effective_authorization_revision() -> None:
     service, _repository, _sessions, _client = _stack()
     project_grants = InMemoryOaProjectGrantRepository()

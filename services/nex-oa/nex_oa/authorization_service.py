@@ -16,6 +16,7 @@ from nex_runtime import (
     trace_id_from_headers,
     validate_authorization_header,
 )
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 from nex_oa.authorization import OaAuthorizationError
 from nex_oa.authorization_repository import OaAuthorizationRepository
@@ -171,6 +172,85 @@ class OaAuthorizationService:
             "service_id": "nex-oa",
             "authorization": resolved,
         }
+
+    def list_effective_role_candidates(
+        self,
+        *,
+        tenant_id: str,
+        role: str,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        normalized_role = str(role or "").strip()
+        if (
+            not normalized_role
+            or len(normalized_role) > 64
+            or any(character.isspace() for character in normalized_role)
+        ):
+            raise OaAuthorizationError(
+                status_code=422,
+                error_code="oa.authorization_role_invalid",
+                detail="effective authorization role is invalid.",
+            )
+        if (
+            isinstance(limit, bool)
+            or not isinstance(limit, int)
+            or not 1 <= limit <= 100
+        ):
+            raise OaAuthorizationError(
+                status_code=422,
+                error_code="oa.authorization_candidate_limit_invalid",
+                detail="effective authorization candidate limit is invalid.",
+            )
+        selected: list[dict[str, Any]] = []
+        for subject_id in self.membership_registry.list_active_subject_ids(
+            tenant_id=tenant_id,
+            limit=100,
+        ):
+            response = self.effective_authorization(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+            authorization = response["authorization"]
+            if normalized_role not in authorization.get(
+                "roles", ()
+            ) or "approval:decide" not in authorization.get("scopes", ()):
+                continue
+            membership = self.membership_registry.get_membership(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+            subject_snapshot = (
+                membership.get("subject_registry_snapshot")
+                if isinstance(membership, Mapping)
+                else None
+            )
+            subject = (
+                subject_snapshot.get("subject")
+                if isinstance(subject_snapshot, Mapping)
+                else None
+            )
+            if not isinstance(subject, Mapping) or subject.get("status") != "ACTIVE":
+                continue
+            evidence = {
+                "schema_version": "oa_effective_role_candidate.v1",
+                "tenant_id": tenant_id,
+                "subject_id": subject_id,
+                "authority_role": normalized_role,
+                "authorization_revision_hash": authorization["revision_hash"],
+            }
+            selected.append(
+                {
+                    "subject_id": subject_id,
+                    "display_name": str(subject["display_name"]),
+                    "position_type": normalized_role,
+                    "authority_role": normalized_role,
+                    "active": True,
+                    "authority_hash": semantic_sha256_hash_ref(evidence),
+                }
+            )
+            if len(selected) >= limit:
+                break
+        return selected
 
     def list_events(self, *, tenant_id: str, limit: object = 100) -> dict[str, Any]:
         events = self.repository.list_events(tenant_id=tenant_id, limit=limit)

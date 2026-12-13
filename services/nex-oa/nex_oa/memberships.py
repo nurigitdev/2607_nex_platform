@@ -93,16 +93,14 @@ class OaMembershipError(Exception):
 
 
 class OaTenantMembershipRegistry(Protocol):
-    def ensure_membership(self, payload: Mapping[str, Any]) -> dict[str, Any]:
-        ...
+    def ensure_membership(self, payload: Mapping[str, Any]) -> dict[str, Any]: ...
 
     def get_membership(
         self,
         *,
         tenant_id: str,
         subject_id: str,
-    ) -> dict[str, Any] | None:
-        ...
+    ) -> dict[str, Any] | None: ...
 
     def replace_authority(
         self,
@@ -110,8 +108,7 @@ class OaTenantMembershipRegistry(Protocol):
         tenant_id: str,
         subject_id: str,
         payload: Mapping[str, Any],
-    ) -> dict[str, Any]:
-        ...
+    ) -> dict[str, Any]: ...
 
     def list_active_by_role(
         self,
@@ -121,10 +118,19 @@ class OaTenantMembershipRegistry(Protocol):
         limit: int = 100,
     ) -> list[dict[str, Any]]: ...
 
+    def list_active_subject_ids(
+        self,
+        *,
+        tenant_id: str,
+        limit: int = 100,
+    ) -> tuple[str, ...]: ...
+
 
 @dataclass
 class InMemoryOaTenantMembershipRegistry:
-    subject_registry: OaSubjectRegistry = field(default_factory=InMemoryOaSubjectRegistry)
+    subject_registry: OaSubjectRegistry = field(
+        default_factory=InMemoryOaSubjectRegistry
+    )
     memberships: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
 
     def ensure_membership(self, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -237,6 +243,32 @@ class InMemoryOaTenantMembershipRegistry:
             if len(selected) >= maximum:
                 break
         return selected
+
+    def list_active_subject_ids(
+        self,
+        *,
+        tenant_id: str,
+        limit: int = 100,
+    ) -> tuple[str, ...]:
+        tenant = _normalize_ref_id(tenant_id, field_name="tenant_id")
+        maximum = _candidate_limit(limit)
+        selected: list[str] = []
+        for (item_tenant, subject_id), record in sorted(self.memberships.items()):
+            if item_tenant != tenant or record["status"] != "ACTIVE":
+                continue
+            subject = _get_subject_snapshot(
+                self.subject_registry, tenant_id=tenant, subject_id=subject_id
+            )
+            subject_record = subject.get("subject") if subject is not None else None
+            if (
+                not isinstance(subject_record, Mapping)
+                or subject_record.get("status") != "ACTIVE"
+            ):
+                continue
+            selected.append(subject_id)
+            if len(selected) >= maximum:
+                break
+        return tuple(selected)
 
 
 class SqlAlchemyOaTenantMembershipRegistry:
@@ -364,8 +396,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
         try:
             with self._session_factory() as session:
                 rows = session.execute(
-                    text(
-                        """
+                    text("""
                         SELECT tenant_id, subject_ref_type, subject_id,
                                membership_schema_version, status, revision,
                                roles, scopes, metadata, created_at, updated_at
@@ -374,8 +405,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
                           AND subject_ref_type = :subject_ref_type
                           AND status = 'ACTIVE'
                         ORDER BY subject_id
-                        """
-                    ),
+                        """),
                     {"tenant_id": tenant, "subject_ref_type": OA_USER_REF_TYPE},
                 ).mappings()
                 records = [_membership_from_row(row) for row in rows]
@@ -395,6 +425,46 @@ class SqlAlchemyOaTenantMembershipRegistry:
             if len(selected) >= maximum:
                 break
         return selected
+
+    def list_active_subject_ids(
+        self,
+        *,
+        tenant_id: str,
+        limit: int = 100,
+    ) -> tuple[str, ...]:
+        tenant = _normalize_ref_id(tenant_id, field_name="tenant_id")
+        maximum = _candidate_limit(limit)
+        try:
+            with self._session_factory() as session:
+                rows = session.execute(
+                    text("""
+                        SELECT subject_id
+                        FROM oa_tenant_memberships
+                        WHERE tenant_id = :tenant_id
+                          AND subject_ref_type = :subject_ref_type
+                          AND status = 'ACTIVE'
+                        ORDER BY subject_id
+                        LIMIT :limit
+                        """),
+                    {
+                        "tenant_id": tenant,
+                        "subject_ref_type": OA_USER_REF_TYPE,
+                        "limit": maximum,
+                    },
+                ).mappings()
+                subject_ids = tuple(str(row["subject_id"]) for row in rows)
+        except SQLAlchemyError as exc:
+            raise _membership_unavailable() from exc
+        return tuple(
+            subject_id
+            for subject_id in subject_ids
+            if _get_subject_snapshot(
+                self._subject_registry,
+                tenant_id=tenant,
+                subject_id=subject_id,
+            )
+            is not None
+        )
 
     def _run_in_transaction(self, operation: Any) -> Any:
         session = self._session_factory()
@@ -439,8 +509,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
         scopes_expression = _json_sql_expression(session, "scopes")
         metadata_expression = _json_sql_expression(session, "metadata")
         session.execute(
-            text(
-                f"""
+            text(f"""
                 INSERT INTO oa_tenant_memberships (
                     tenant_id,
                     subject_ref_type,
@@ -467,8 +536,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
                     :created_at,
                     :updated_at
                 )
-                """
-            ),
+                """),
             {
                 "tenant_id": record["tenant_ref"]["id"],
                 "subject_ref_type": record["subject_ref"]["type"],
@@ -507,8 +575,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
         roles_expression = _json_sql_expression(session, "roles")
         scopes_expression = _json_sql_expression(session, "scopes")
         result = session.execute(
-            text(
-                f"""
+            text(f"""
                 UPDATE oa_tenant_memberships
                 SET roles = {roles_expression},
                     scopes = {scopes_expression},
@@ -518,8 +585,7 @@ class SqlAlchemyOaTenantMembershipRegistry:
                   AND subject_id = :subject_id
                   AND subject_ref_type = :subject_ref_type
                   AND revision = :expected_revision
-                """
-            ),
+                """),
             {
                 "tenant_id": tenant_id,
                 "subject_id": subject_id,
@@ -558,9 +624,9 @@ class SqlAlchemyOaTenantMembershipRegistry:
         tenant_id: str,
         subject_id: str,
     ) -> dict[str, Any] | None:
-        row = session.execute(
-            text(
-                """
+        row = (
+            session.execute(
+                text("""
                 SELECT
                     tenant_id,
                     subject_ref_type,
@@ -577,14 +643,16 @@ class SqlAlchemyOaTenantMembershipRegistry:
                 WHERE tenant_id = :tenant_id
                   AND subject_id = :subject_id
                   AND subject_ref_type = :subject_ref_type
-                """
-            ),
-            {
-                "tenant_id": tenant_id,
-                "subject_id": subject_id,
-                "subject_ref_type": OA_USER_REF_TYPE,
-            },
-        ).mappings().first()
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "subject_id": subject_id,
+                    "subject_ref_type": OA_USER_REF_TYPE,
+                },
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             return None
         return _membership_from_row(row)
@@ -615,6 +683,7 @@ def register_identity_membership_routes(
     app: FastAPI,
     *,
     registry: OaTenantMembershipRegistry | None = None,
+    effective_candidate_source: Any | None = None,
 ) -> None:
     membership_registry = registry or DEFAULT_TENANT_MEMBERSHIP_REGISTRY
 
@@ -712,10 +781,18 @@ def register_identity_membership_routes(
         if auth_problem is not None:
             return auth_problem
         try:
-            candidates = membership_registry.list_active_by_role(
-                tenant_id=tenant_id,
-                role=position_type,
-                limit=limit,
+            candidates = (
+                effective_candidate_source.list_effective_role_candidates(
+                    tenant_id=tenant_id,
+                    role=position_type,
+                    limit=limit,
+                )
+                if effective_candidate_source is not None
+                else membership_registry.list_active_by_role(
+                    tenant_id=tenant_id,
+                    role=position_type,
+                    limit=limit,
+                )
             )
         except OaMembershipError as exc:
             return _membership_problem_response(request, exc)
@@ -921,9 +998,7 @@ def _normalize_authority_replacement(
             detail="expected_revision must be a positive integer.",
         )
     roles = list(_string_list(payload.get("roles"), default=(), field_name="roles"))
-    scopes = list(
-        _string_list(payload.get("scopes"), default=(), field_name="scopes")
-    )
+    scopes = list(_string_list(payload.get("scopes"), default=(), field_name="scopes"))
     if len(set(roles)) != len(roles) or len(set(scopes)) != len(scopes):
         raise OaMembershipError(
             status_code=400,
@@ -980,7 +1055,9 @@ def _get_subject_snapshot(
         raise _membership_error_from_subject_error(exc) from exc
 
 
-def _membership_error_from_subject_error(exc: SubjectRegistryError) -> OaMembershipError:
+def _membership_error_from_subject_error(
+    exc: SubjectRegistryError,
+) -> OaMembershipError:
     return OaMembershipError(
         status_code=exc.status_code,
         error_code=exc.error_code,
@@ -1098,7 +1175,9 @@ def _reject_private_identity_payload(value: object) -> None:
         )
 
 
-def _attach_request_context(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+def _attach_request_context(
+    payload: dict[str, Any], request: Request
+) -> dict[str, Any]:
     return {
         **payload,
         "trace_id": trace_id_from_headers(request),

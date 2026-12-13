@@ -98,6 +98,14 @@ from .approval_instances import (
     EosApprovalInstanceError,
     SqlAlchemyEosApprovalInstanceRepository,
 )
+from .approval_line_authority import (
+    ApprovalLineAuthorityRequest,
+    ApprovalLineAuthorityResolution,
+    ApprovalLinePrincipalSelection,
+    ApprovalLineReferenceSelection,
+    EosApprovalLineAuthorityError,
+    EosApprovalLineAuthorityService,
+)
 from .approval_lines import (
     EOS_APPROVAL_LINE_ENTRY_TABLE,
     EOS_APPROVAL_LINE_REVISION_TABLE,
@@ -1344,7 +1352,11 @@ __all__ = (
     "AllocationPlanRepository",
     "AllocationSourceInput",
     "ApprovalInstanceInput",
+    "ApprovalLineAuthorityRequest",
+    "ApprovalLineAuthorityResolution",
     "ApprovalLineEntryInput",
+    "ApprovalLinePrincipalSelection",
+    "ApprovalLineReferenceSelection",
     "ApprovalLineRevisionInput",
     "ApprovalLineSelectionInput",
     "ApprovalPolicyInput",
@@ -1387,7 +1399,9 @@ __all__ = (
     "EosAllocationReconciliationError",
     "EosAllocationReconciliationService",
     "EosApprovalInstanceError",
+    "EosApprovalLineAuthorityError",
     "EosApprovalLineError",
+    "EosApprovalLineAuthorityService",
     "EosApprovalPolicyError",
     "EosApprovalTransitionError",
     "EosApprovedDocumentConsumptionAdapter",

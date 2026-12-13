@@ -494,7 +494,24 @@ def _require_policy_match(
             "position_type": stage.get("position_type"),
             "authority_role": stage.get("authority_role"),
         }
-        if any(entry.get(key) != value for key, value in expected.items()):
+        direct_consent = (
+            expected["line_type"] == "CONSENT"
+            and expected["routing_mode"] == "AUTHORITY_ROLE"
+            and entry.get("routing_mode") == "DIRECT_PRINCIPAL"
+            and entry.get("principal_ref") is not None
+            and entry.get("authority_role") is None
+        )
+        compared_keys = (
+            (
+                "line_type",
+                "line_order",
+                "execution_order",
+                "position_type",
+            )
+            if direct_consent
+            else tuple(expected)
+        )
+        if any(entry.get(key) != expected[key] for key in compared_keys):
             raise _conflict("Approval line differs from admitted policy")
 
 

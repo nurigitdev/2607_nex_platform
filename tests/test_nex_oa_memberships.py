@@ -94,9 +94,7 @@ def build_client(
 def sqlite_membership_registry() -> tuple[SqlAlchemyOaTenantMembershipRegistry, object]:
     engine = build_engine("sqlite+pysqlite:///:memory:")
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                """
+        connection.execute(text("""
                 CREATE TABLE oa_tenants (
                     tenant_id TEXT PRIMARY KEY,
                     tenant_ref_type TEXT NOT NULL DEFAULT 'oa.tenant',
@@ -106,12 +104,8 @@ def sqlite_membership_registry() -> tuple[SqlAlchemyOaTenantMembershipRegistry, 
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
-                """
-            )
-        )
-        connection.execute(
-            text(
-                """
+                """))
+        connection.execute(text("""
                 CREATE TABLE oa_subjects (
                     tenant_id TEXT NOT NULL,
                     subject_id TEXT NOT NULL,
@@ -124,12 +118,8 @@ def sqlite_membership_registry() -> tuple[SqlAlchemyOaTenantMembershipRegistry, 
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (tenant_id, subject_ref_type, subject_id)
                 )
-                """
-            )
-        )
-        connection.execute(
-            text(
-                """
+                """))
+        connection.execute(text("""
                 CREATE TABLE oa_tenant_memberships (
                     tenant_id TEXT NOT NULL,
                     subject_ref_type TEXT NOT NULL DEFAULT 'oa.user',
@@ -144,9 +134,7 @@ def sqlite_membership_registry() -> tuple[SqlAlchemyOaTenantMembershipRegistry, 
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (tenant_id, subject_ref_type, subject_id)
                 )
-                """
-            )
-        )
+                """))
     return SqlAlchemyOaTenantMembershipRegistry(build_session_factory(engine)), engine
 
 
@@ -353,7 +341,9 @@ def test_membership_authority_replacement_rejects_missing_membership(
     assert raised.value.error_code == "oa.membership_not_found"
 
 
-def test_membership_authority_api_requires_lifecycle_scope_and_updates_profile() -> None:
+def test_membership_authority_api_requires_lifecycle_scope_and_updates_profile() -> (
+    None
+):
     client = build_client()
     client.post(
         "/internal/v1/identity/memberships/ensure",
@@ -441,9 +431,7 @@ def test_membership_authority_replacement_rejects_invalid_contract(
     payload, error_code
 ) -> None:
     registry = InMemoryOaTenantMembershipRegistry()
-    registry.ensure_membership(
-        {"tenant_id": "tenant-a", "subject_id": "subject-a"}
-    )
+    registry.ensure_membership({"tenant_id": "tenant-a", "subject_id": "subject-a"})
 
     with pytest.raises(OaMembershipError) as raised:
         registry.replace_authority(
@@ -454,15 +442,20 @@ def test_membership_authority_replacement_rejects_invalid_contract(
     assert raised.value.error_code == error_code
 
 
-def test_membership_validation_rejects_invalid_status_refs_and_private_payloads() -> None:
+def test_membership_validation_rejects_invalid_status_refs_and_private_payloads() -> (
+    None
+):
     assert normalize_membership_status("disabled") == "DISABLED"
-    assert str(
-        OaMembershipError(
-            status_code=400,
-            error_code="example",
-            detail="plain detail",
+    assert (
+        str(
+            OaMembershipError(
+                status_code=400,
+                error_code="example",
+                detail="plain detail",
+            )
         )
-    ) == "plain detail"
+        == "plain detail"
+    )
 
     for payload, error_code in [
         ({"membership_status": "LOCKED"}, "oa.membership_status_invalid"),
@@ -473,12 +466,18 @@ def test_membership_validation_rejects_invalid_status_refs_and_private_payloads(
         ({"membership_metadata": None}, None),
         ({"membership_metadata": []}, "oa.membership_metadata_invalid"),
         ({"membership_metadata": {"bad": {1, 2}}}, "oa.membership_metadata_invalid"),
-        ({"membership_metadata": {"api_token": "secret-value"}}, "oa.private_identity_payload_rejected"),
+        (
+            {"membership_metadata": {"api_token": "secret-value"}},
+            "oa.private_identity_payload_rejected",
+        ),
     ]:
         if error_code is None:
-            assert build_membership_record(payload, subject_snapshot=subject_snapshot())[
-                "metadata"
-            ] == {}
+            assert (
+                build_membership_record(payload, subject_snapshot=subject_snapshot())[
+                    "metadata"
+                ]
+                == {}
+            )
             continue
         with pytest.raises(OaMembershipError) as exc:
             build_membership_record(payload, subject_snapshot=subject_snapshot())
@@ -580,7 +579,9 @@ def test_membership_api_requires_service_claim_and_supports_readback() -> None:
     assert missing.json()["error_code"] == "oa.membership_not_found"
 
 
-def test_sqlalchemy_membership_registry_persists_membership_without_private_data() -> None:
+def test_sqlalchemy_membership_registry_persists_membership_without_private_data() -> (
+    None
+):
     registry, engine = sqlite_membership_registry()
     snapshot = registry.ensure_membership(
         {
@@ -600,7 +601,10 @@ def test_sqlalchemy_membership_registry_persists_membership_without_private_data
     )
 
     assert duplicate == snapshot
-    assert registry.get_membership(tenant_id="tenant-sql", subject_id="user-sql") == snapshot
+    assert (
+        registry.get_membership(tenant_id="tenant-sql", subject_id="user-sql")
+        == snapshot
+    )
     assert registry.get_membership(tenant_id="tenant-sql", subject_id="missing") is None
     with engine.connect() as connection:
         table_dump = "\n".join(
@@ -615,7 +619,9 @@ def test_sqlalchemy_membership_registry_persists_membership_without_private_data
     assert "token" not in table_dump.lower()
 
 
-def test_sqlalchemy_membership_registry_reports_unavailable_when_tables_are_missing() -> None:
+def test_sqlalchemy_membership_registry_reports_unavailable_when_tables_are_missing() -> (
+    None
+):
     engine = build_engine("sqlite+pysqlite:///:memory:")
     registry = SqlAlchemyOaTenantMembershipRegistry(build_session_factory(engine))
 
@@ -771,7 +777,10 @@ def test_sqlalchemy_membership_integrity_fallbacks_and_rollback(monkeypatch) -> 
         ),
     )
     monkeypatch.setattr(registry, "get_membership", lambda **kwargs: existing)
-    assert registry.ensure_membership({"tenant_id": "tenant-a", "subject_id": "user-a"}) == existing
+    assert (
+        registry.ensure_membership({"tenant_id": "tenant-a", "subject_id": "user-a"})
+        == existing
+    )
 
     monkeypatch.setattr(registry, "get_membership", lambda **kwargs: None)
     with pytest.raises(OaMembershipError) as integrity_missing:
@@ -861,7 +870,10 @@ def test_membership_json_and_timestamp_helpers_cover_storage_variants() -> None:
         def get_bind(self):
             return SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
 
-    assert _json_sql_expression(PostgresSession(), "metadata") == "CAST(:metadata AS JSONB)"
+    assert (
+        _json_sql_expression(PostgresSession(), "metadata")
+        == "CAST(:metadata AS JSONB)"
+    )
 
 
 def test_membership_factory_selects_persistence_adapter() -> None:
@@ -885,6 +897,123 @@ def test_membership_factory_selects_persistence_adapter() -> None:
     assert memory.subject_registry is subject_registry
     assert isinstance(postgres, SqlAlchemyOaTenantMembershipRegistry)
     assert isinstance(default_memory, InMemoryOaTenantMembershipRegistry)
+
+
+def test_active_subject_inventory_is_tenant_scoped_bounded_and_status_aware() -> None:
+    registry = InMemoryOaTenantMembershipRegistry()
+    for tenant_id, subject_id in (
+        ("tenant-a", "user-a"),
+        ("tenant-a", "user-b"),
+        ("tenant-b", "user-c"),
+    ):
+        registry.ensure_membership({"tenant_id": tenant_id, "subject_id": subject_id})
+    registry.memberships[("tenant-a", "user-b")]["status"] = "DISABLED"
+
+    assert registry.list_active_subject_ids(tenant_id="tenant-a") == ("user-a",)
+    assert registry.list_active_subject_ids(tenant_id="tenant-b", limit=1) == (
+        "user-c",
+    )
+
+
+def test_active_candidate_inventory_excludes_missing_or_inactive_subjects() -> None:
+    registry = InMemoryOaTenantMembershipRegistry()
+    for subject_id in ("active", "inactive-subject", "missing-subject"):
+        registry.ensure_membership(
+            {
+                "tenant_id": "tenant-a",
+                "subject_id": subject_id,
+                "roles": ["TEAM_LEAD"],
+            }
+        )
+    registry.subject_registry.subjects[("tenant-a", "inactive-subject")][
+        "status"
+    ] = "DISABLED"
+    del registry.subject_registry.subjects[("tenant-a", "missing-subject")]
+
+    assert registry.list_active_subject_ids(tenant_id="tenant-a") == ("active",)
+    assert [
+        item["subject_id"]
+        for item in registry.list_active_by_role(tenant_id="tenant-a", role="TEAM_LEAD")
+    ] == ["active"]
+
+
+def test_sqlalchemy_active_subject_inventory_and_failure_boundary(monkeypatch) -> None:
+    registry, _engine = sqlite_membership_registry()
+    registry.ensure_membership({"tenant_id": "tenant-a", "subject_id": "user-a"})
+    registry.ensure_membership({"tenant_id": "tenant-a", "subject_id": "user-b"})
+
+    assert registry.list_active_subject_ids(tenant_id="tenant-a", limit=1) == (
+        "user-a",
+    )
+    assert (
+        len(
+            registry.list_active_by_role(
+                tenant_id="tenant-a",
+                role="employee",
+                limit=1,
+            )
+        )
+        == 1
+    )
+    assert (
+        registry.list_active_by_role(
+            tenant_id="tenant-a",
+            role="missing-role",
+        )
+        == []
+    )
+
+    registry._subject_registry = InMemoryOaSubjectRegistry()
+    assert (
+        registry.list_active_by_role(
+            tenant_id="tenant-a",
+            role="employee",
+        )
+        == []
+    )
+
+    monkeypatch.setattr(
+        registry,
+        "_session_factory",
+        lambda: (_ for _ in ()).throw(SQLAlchemyError("boom")),
+    )
+    with pytest.raises(OaMembershipError) as caught:
+        registry.list_active_subject_ids(tenant_id="tenant-a")
+    assert caught.value.error_code == "oa.membership_registry_unavailable"
+    with pytest.raises(OaMembershipError) as role_caught:
+        registry.list_active_by_role(tenant_id="tenant-a", role="employee")
+    assert role_caught.value.error_code == "oa.membership_registry_unavailable"
+
+
+def test_candidate_route_can_use_effective_authorization_source() -> None:
+    class EffectiveCandidates:
+        def list_effective_role_candidates(self, *, tenant_id, role, limit):
+            assert (tenant_id, role, limit) == ("tenant-a", "finance_approver", 1)
+            return [
+                {
+                    "subject_id": "user-a",
+                    "display_name": "User A",
+                    "position_type": role,
+                    "authority_role": role,
+                    "active": True,
+                    "authority_hash": "sha256:" + "a" * 64,
+                }
+            ]
+
+    app = build_service_app(SERVICE_SPECS["nex-oa"])
+    register_identity_membership_routes(
+        app,
+        registry=InMemoryOaTenantMembershipRegistry(),
+        effective_candidate_source=EffectiveCandidates(),
+    )
+    response = TestClient(app).get(
+        "/internal/v1/identity/memberships/tenants/tenant-a/approver-candidates",
+        params={"position_type": "finance_approver", "limit": 1},
+        headers=auth_headers(bootstrap_scope=False),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["authority_role"] == "finance_approver"
 
 
 def test_nex_oa_entrypoint_registers_membership_routes() -> None:

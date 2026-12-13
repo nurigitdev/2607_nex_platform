@@ -429,9 +429,14 @@ As-Built evidence:
 
 ### W80-CA00T.3: OA Candidate and Authority Resolution
 
+**Status:** COMPLETE
+
 - resolve organization approvers, direct consent principals, and role pools;
 - enforce active state, Tenant scope, SoD, and revocation;
 - support bounded candidate search for the UI.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_3_oa_candidate_and_authority_resolution.md`](../../slices/w80_ca00t_3_oa_candidate_and_authority_resolution.md).
 
 ### W80-CA00T.4: WC Blocking Routing and Reference Delivery
 

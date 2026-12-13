@@ -293,7 +293,11 @@ register_credential_security_routes(
     repository=CREDENTIAL_SECURITY_REPOSITORY,
     auth_event_repository=AUTH_EVENT_REPOSITORY,
 )
-register_identity_membership_routes(app, registry=TENANT_MEMBERSHIP_REGISTRY)
+register_identity_membership_routes(
+    app,
+    registry=TENANT_MEMBERSHIP_REGISTRY,
+    effective_candidate_source=AUTHORIZATION_SERVICE,
+)
 register_employee_batch_resolution_routes(app, resolver=EMPLOYEE_BATCH_RESOLVER)
 register_subject_verification_routes(app, verifier=SUBJECT_VERIFIER)
 register_authorization_routes(app, service=AUTHORIZATION_SERVICE)
