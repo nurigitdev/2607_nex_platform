@@ -413,14 +413,19 @@ input data, but may not execute product behavior or bypass public contracts.
 - prove historical approval-only rows remain readable.
 
 As-Built evidence:
-[`docs/slices/w80_ca00t_1_source_and_migration_contract_closure.md`](../../../slices/w80_ca00t_1_source_and_migration_contract_closure.md).
+[`docs/slices/w80_ca00t_1_source_and_migration_contract_closure.md`](../../slices/w80_ca00t_1_source_and_migration_contract_closure.md).
 
 ### W80-CA00T.2: Policy Composition and Immutable Line Revision
+
+**Status:** COMPLETE
 
 - implement policy-driven approval, consent, and reference composition;
 - add server-side manual-change validation;
 - persist immutable line revision and semantic hash;
 - prove replay, stale preview, and conflict behavior.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_2_policy_composition_and_immutable_line_revision.md`](../../slices/w80_ca00t_2_policy_composition_and_immutable_line_revision.md).
 
 ### W80-CA00T.3: OA Candidate and Authority Resolution
 

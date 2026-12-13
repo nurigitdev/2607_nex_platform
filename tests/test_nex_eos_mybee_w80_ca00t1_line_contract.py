@@ -72,7 +72,11 @@ def _full_blocking_plan() -> tuple[ApprovalPolicyStageInput, ...]:
 
 
 def test_ca00t1_migration_reconciles_lines_and_preserves_existing_evidence() -> None:
-    migration = load_migrations("nex-eos")[-1]
+    migration = next(
+        item
+        for item in load_migrations("nex-eos")
+        if item.version == "2574_eos_approval_line_foundation"
+    )
     compact = " ".join(migration.sql.lower().split())
 
     assert migration.version == "2574_eos_approval_line_foundation"
