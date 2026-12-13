@@ -61,8 +61,19 @@ _PURPOSE_TYPES = frozenset({"D", "M", "S", "O", "I", "G"})
 _MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
 _PROJECT_STATES = frozenset({"ACTIVE", "INACTIVE", "CLOSING", "CLOSED"})
 _SYNC_STATES = frozenset({"PENDING", "IN_SYNC", "FAILED"})
+_BUDGET_READINESS_STATES = frozenset(
+    {
+        "LEGACY_NOT_DECLARED",
+        "BUDGET_DETAIL_REQUIRED",
+        "INITIAL_FINALIZATION_PENDING",
+        "BUDGET_APPROVED",
+        "BUDGET_AMENDMENT_PENDING",
+        "BUDGET_BLOCKED",
+    }
+)
 _REQUEST_CODE = re.compile(r"^[A-Z0-9]{4}R[0-9]{6}$")
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
+_HASH_REF = re.compile(r"^sha256:[0-9a-f]{64}$")
 _WRITE_FIELDS = frozenset(
     {
         "purpose_type",
@@ -74,6 +85,7 @@ _WRITE_FIELDS = frozenset(
         "currency",
         "overview",
         "attachment_manifest",
+        "budget_intent",
     }
 )
 
@@ -412,6 +424,40 @@ def register_project_application_facade_routes(
             session_mode=session_mode,
         )
 
+    @app.post(
+        "/api/v1/project-applications/{project_request_code}:admit-budget-detail",
+        response_model=None,
+    )
+    def admit_project_initial_budget_detail(
+        project_request_code: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        try:
+            if set(payload) != {"budget_intent"} or not isinstance(
+                payload.get("budget_intent"), Mapping
+            ):
+                raise ProjectApplicationFacadeError(
+                    422,
+                    "ae.project_initial_budget_detail_invalid",
+                    "budget_intent is the only admitted command field.",
+                )
+            path = _application_path(project_request_code)
+        except ProjectApplicationFacadeError as exc:
+            return _problem(request, exc)
+        return _forward(
+            request,
+            authorization,
+            client,
+            "POST",
+            f"{path}:admit-budget-detail",
+            payload={"budget_intent": dict(payload["budget_intent"])},
+            budget_detail_response=True,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
 
 def _register_command(
     app: FastAPI,
@@ -468,6 +514,7 @@ def _forward(
     list_response: bool = False,
     nvt_list_response: bool = False,
     company_list_response: bool = False,
+    budget_detail_response: bool = False,
     oa_session_client: OaUserSessionClient | None,
     session_mode: str | None,
 ):
@@ -506,21 +553,24 @@ def _forward(
             params=params,
             payload=admitted_payload,
         )
-        body = _attach_requester_rejection_receipts(
-            body,
-            client=client,
-            tenant_id=auth.browser_context.tenant_id,
-            subject_id=auth.browser_context.user_id,
-            request_id=request_id_from_headers(request),
-            trace_id=trace_id_from_headers(request),
-            list_response=list_response,
-        )
+        if not budget_detail_response:
+            body = _attach_requester_rejection_receipts(
+                body,
+                client=client,
+                tenant_id=auth.browser_context.tenant_id,
+                subject_id=auth.browser_context.user_id,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+                list_response=list_response,
+            )
         if list_response:
             projected = _project_application_list(body)
         elif nvt_list_response:
             projected = _project_nvt_reference_list(body)
         elif company_list_response:
             projected = _project_company_reference_list(body)
+        elif budget_detail_response:
+            projected = _project_budget_detail_receipt(body)
         elif path.endswith(":request-approval"):
             projected = _project_application_approval_receipt(body)
         else:
@@ -535,6 +585,29 @@ def _forward(
             retryable=exc.retryable,
         )
     return JSONResponse(projected, status_code=status_code)
+
+
+def _project_budget_detail_receipt(body: Mapping[str, Any]) -> dict[str, Any]:
+    if body.get("schema_version") != (
+        "eos_project_initial_budget_detail_admission.v1"
+    ):
+        raise _invalid_response()
+    spending_authority = body.get("spending_authority")
+    if body.get("budget_readiness") != "BUDGET_APPROVED" or spending_authority not in {
+        "AVAILABLE",
+        "BLOCKED",
+    }:
+        raise _invalid_response()
+    return {
+        "schema_version": "ae_project_initial_budget_detail_admission.v1",
+        "project_request_code": _required_text(body, "project_request_code"),
+        "project_code": _required_text(body, "project_code"),
+        "budget_readiness": "BUDGET_APPROVED",
+        "spending_authority": spending_authority,
+        "detail_admission_hash": _required_hash_ref(
+            body, "detail_admission_hash"
+        ),
+    }
 
 
 def _attach_requester_rejection_receipts(
@@ -1021,6 +1094,9 @@ def _project_application_item(value: Any) -> dict[str, Any]:
         "attachment_manifest": _project_attachment_manifest_projection(
             payload.get("attachment_manifest")
         ),
+        "budget_intent": _project_budget_intent_projection(
+            payload.get("budget_intent")
+        ),
         "created_at": _optional_text(value, "created_at"),
         "updated_at": _optional_text(value, "updated_at"),
         "submitted_at": _optional_text(value, "submitted_at"),
@@ -1077,6 +1153,69 @@ def _project_attachment_manifest_projection(value: Any) -> dict[str, Any] | None
         raise _invalid_response() from exc
 
 
+def _project_budget_intent_projection(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, Mapping) or value.get("schema_version") != (
+        "eos_project_budget_intent.v1"
+    ):
+        raise _invalid_response()
+    mode = _enum(value, "mode", frozenset({"ROUGH", "ACCOUNT_DETAILED"}))
+    context_kind = _enum(
+        value, "context_kind", frozenset({"ANNUAL_MOTHER", "CHILD_PROJECT"})
+    )
+    account_lines = value.get("account_lines")
+    if not isinstance(account_lines, Sequence) or isinstance(
+        account_lines, (str, bytes)
+    ):
+        raise _invalid_response()
+    projected_lines: list[dict[str, Any]] = []
+    for line in account_lines:
+        if not isinstance(line, Mapping):
+            raise _invalid_response()
+        projected_lines.append(
+            {
+                "line_no": _positive_projection_int(line, "line_no"),
+                "account_code": _required_text(line, "account_code"),
+                "currency": _required_text(line, "currency"),
+                "amount": _required_text(line, "amount"),
+                "partition_intent": _optional_text(line, "partition_intent"),
+                "effective_from": _required_text(line, "effective_from"),
+                "effective_until": _optional_text(line, "effective_until"),
+                "rationale": _required_text(line, "rationale"),
+            }
+        )
+    rough = value.get("rough")
+    projected_rough = None
+    if rough is not None:
+        if not isinstance(rough, Mapping):
+            raise _invalid_response()
+        projected_rough = {
+            "currency": _required_text(rough, "currency"),
+            "total_amount": _required_text(rough, "total_amount"),
+        }
+    if (mode == "ROUGH") != (projected_rough is not None) or (
+        mode == "ROUGH" and projected_lines
+    ) or (mode == "ACCOUNT_DETAILED" and not projected_lines):
+        raise _invalid_response()
+    intent_hash = _required_hash_ref(value, "intent_hash")
+    return {
+        "schema_version": "ae_project_budget_intent.v1",
+        "mode": mode,
+        "context_kind": context_kind,
+        "requested_posting_policy": _optional_text(
+            value, "requested_posting_policy"
+        ),
+        "fiscal_year": _positive_projection_int(value, "fiscal_year"),
+        "effective_from": _required_text(value, "effective_from"),
+        "effective_until": _optional_text(value, "effective_until"),
+        "rationale": _required_text(value, "rationale"),
+        "rough": projected_rough,
+        "account_lines": projected_lines,
+        "intent_hash": intent_hash,
+    }
+
+
 def _member(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping):
         raise _invalid_response()
@@ -1106,6 +1245,16 @@ def _project_handoff_readiness(
     project_status = _enum(value, "project_status", _PROJECT_STATES)
     authorization_sync_state = _enum(value, "authorization_sync_state", _SYNC_STATES)
     agent_sync_state = _enum(value, "agent_sync_state", _SYNC_STATES)
+    budget_readiness = (
+        "LEGACY_NOT_DECLARED"
+        if value.get("budget_readiness") is None
+        else _enum(value, "budget_readiness", _BUDGET_READINESS_STATES)
+    )
+    spending_authority = value.get("spending_authority", "BLOCKED")
+    if spending_authority not in {"AVAILABLE", "BLOCKED"}:
+        raise _invalid_response()
+    if budget_readiness != "BUDGET_APPROVED" and spending_authority != "BLOCKED":
+        raise _invalid_response()
     downstream_ready = value.get("downstream_ready")
     if not isinstance(downstream_ready, bool):
         raise _invalid_response()
@@ -1123,6 +1272,9 @@ def _project_handoff_readiness(
         "project_version": _positive_projection_int(value, "project_version"),
         "authorization_sync_state": authorization_sync_state,
         "agent_sync_state": agent_sync_state,
+        "budget_readiness": budget_readiness,
+        "budget_block_reason": _optional_text(value, "budget_block_reason"),
+        "spending_authority": spending_authority,
         "downstream_ready": downstream_ready,
     }
 
@@ -1158,6 +1310,13 @@ def _required_uuid(value: Mapping[str, Any], field: str) -> str:
             "ae.project_application_payload_invalid",
             f"{field} must be a UUID.",
         ) from exc
+
+
+def _required_hash_ref(value: Mapping[str, Any], field: str) -> str:
+    item = value.get(field)
+    if not isinstance(item, str) or _HASH_REF.fullmatch(item) is None:
+        raise _invalid_response()
+    return item
 
 
 def _required_text(value: Mapping[str, Any], field: str) -> str:

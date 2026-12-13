@@ -34,6 +34,10 @@ from .account_catalog import EOS_COMPANY_ACCOUNT_POLICY_TABLE
 from .accounts import EOS_ACCOUNT_TABLE
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .budget_books import EOS_BUDGET_BOOK_TABLE
+from .budget_requests import (
+    EOS_BUDGET_REQUEST_REVISION_TABLE,
+    EOS_BUDGET_REQUEST_TABLE,
+)
 from .business_transactions import EOS_METADATA
 from .legal_entities import EOS_LEGAL_ENTITY_TABLE
 from .organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
@@ -43,6 +47,7 @@ from .project_budget_intents import (
     bind_project_budget_intent_to_application,
     project_budget_intent_from_application,
 )
+from .project_budget_bindings import EOS_PROJECT_BUDGET_BINDING_TABLE
 from .projects import (
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_TABLE,
@@ -514,8 +519,14 @@ class SqlAlchemyEosProjectApplicationRepository:
                         "mother_project_code": str(latest_book["mother_project_code"]),
                         "posting_policy": str(latest_book["posting_policy"]),
                     }
+                business_intent = dict(budget_intent)
+                if (
+                    context_kind == "ANNUAL_MOTHER"
+                    and business_intent.get("requested_posting_policy") is None
+                ):
+                    business_intent["requested_posting_policy"] = "CHILD_ONLY"
                 canonical = authority_bind_project_budget_intent(
-                    budget_intent,
+                    business_intent,
                     context_kind=context_kind,
                 )
                 _require_budget_book_covers_intent(latest_book, canonical)
@@ -1225,11 +1236,14 @@ class SqlAlchemyEosProjectApplicationRepository:
                 status_code=503,
                 retryable=True,
             )
-        handoff_readiness = _project_handoff_readiness(session, record)
+        payload = json.loads(revision["payload_json"])
+        handoff_readiness = _project_handoff_readiness(
+            session, record, application_payload=payload
+        )
         return {
             **_wire(record),
             "request_hash": revision["request_hash"],
-            "payload": json.loads(revision["payload_json"]),
+            "payload": payload,
             "handoff_readiness": handoff_readiness,
         }
 
@@ -1943,7 +1957,10 @@ def _wire(value: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _project_handoff_readiness(
-    session: Session, application: Mapping[str, Any]
+    session: Session,
+    application: Mapping[str, Any],
+    *,
+    application_payload: Mapping[str, Any],
 ) -> dict[str, Any] | None:
     project_id = application.get("approved_project_id")
     project_code = application.get("approved_project_code")
@@ -1989,6 +2006,11 @@ def _project_handoff_readiness(
     project_status = str(project["status"])
     authorization_sync_state = str(project["authorization_sync_state"])
     agent_sync_state = str(project["agent_sync_state"])
+    budget_readiness, blocked_reason, spending_authority = _project_budget_readiness(
+        session,
+        application=application,
+        application_payload=application_payload,
+    )
     return {
         "schema_version": "eos_project_handoff_readiness.v1",
         "project_code": str(project_code),
@@ -1996,12 +2018,75 @@ def _project_handoff_readiness(
         "project_version": int(project["version"]),
         "authorization_sync_state": authorization_sync_state,
         "agent_sync_state": agent_sync_state,
+        "budget_readiness": budget_readiness,
+        "budget_block_reason": blocked_reason,
+        "spending_authority": spending_authority,
         "downstream_ready": (
             project_status == "ACTIVE"
             and authorization_sync_state == "IN_SYNC"
             and agent_sync_state == "IN_SYNC"
         ),
     }
+
+
+def _project_budget_readiness(
+    session: Session,
+    *,
+    application: Mapping[str, Any],
+    application_payload: Mapping[str, Any],
+) -> tuple[str, str | None, str]:
+    intent = project_budget_intent_from_application(application_payload)
+    if intent is None:
+        return "LEGACY_NOT_DECLARED", None, "BLOCKED"
+    approved_request = session.scalar(
+        select(EOS_BUDGET_REQUEST_TABLE.c.request_id)
+        .join(
+            EOS_BUDGET_REQUEST_REVISION_TABLE,
+            (
+                EOS_BUDGET_REQUEST_REVISION_TABLE.c.tenant_id
+                == EOS_BUDGET_REQUEST_TABLE.c.tenant_id
+            )
+            & (
+                EOS_BUDGET_REQUEST_REVISION_TABLE.c.request_id
+                == EOS_BUDGET_REQUEST_TABLE.c.request_id
+            )
+            & (
+                EOS_BUDGET_REQUEST_REVISION_TABLE.c.revision_no
+                == EOS_BUDGET_REQUEST_TABLE.c.current_revision_no
+            ),
+        )
+        .where(
+            EOS_BUDGET_REQUEST_TABLE.c.tenant_id == application["tenant_id"],
+            EOS_BUDGET_REQUEST_TABLE.c.state == "APPROVED",
+            EOS_BUDGET_REQUEST_REVISION_TABLE.c.source_application_id
+            == application["application_id"],
+            EOS_BUDGET_REQUEST_REVISION_TABLE.c.source_application_revision
+            == application["current_revision"],
+            EOS_BUDGET_REQUEST_REVISION_TABLE.c.source_kind
+            == "PROJECT_APPLICATION_BUDGET_INTENT",
+        )
+        .limit(1)
+    )
+    if approved_request is not None:
+        binding = session.scalar(
+            select(EOS_PROJECT_BUDGET_BINDING_TABLE.c.binding_id)
+            .where(
+                EOS_PROJECT_BUDGET_BINDING_TABLE.c.tenant_id
+                == application["tenant_id"],
+                EOS_PROJECT_BUDGET_BINDING_TABLE.c.project_id
+                == application["approved_project_id"],
+                EOS_PROJECT_BUDGET_BINDING_TABLE.c.state == "APPROVED",
+            )
+            .limit(1)
+        )
+        return (
+            "BUDGET_APPROVED",
+            None,
+            "AVAILABLE" if binding is not None else "BLOCKED",
+        )
+    if intent["mode"] == "ROUGH":
+        return "BUDGET_DETAIL_REQUIRED", None, "BLOCKED"
+    return "BUDGET_BLOCKED", "INITIAL_BUDGET_AUTHORITY_MISSING", "BLOCKED"
 
 
 def _instant(value: datetime | None) -> datetime:

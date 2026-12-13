@@ -191,6 +191,67 @@ def test_projection_admits_schema_valid_project_application_review() -> None:
     assert projection["project_application"]["attachment_count"] == 1
 
 
+def test_projection_admits_v2_project_budget_for_human_committee_review() -> None:
+    projection = build_user_approval_projection(
+        tenant_id="tenant-s08",
+        detail=_detail(formal=True),
+        project_application_display={
+            "schema_version": "eos_project_application_review_display.v2",
+            "tenant_id": "tenant-s08",
+            "project_request_code": "VO00R260001",
+            "application_revision": 3,
+            "application_state": "SUBMITTED",
+            "approval_state": "PENDING",
+            "name": "연간 공통비용 Project",
+            "overview": "연간 운영 비용",
+            "purpose_type": "O",
+            "requester_subject_id": "employee-s08",
+            "project_owner_subject_id": "employee-s08",
+            "project_manager_subject_id": "manager-s08",
+            "company_id": "82000000-0000-4000-8000-000000000081",
+            "nvt_project_id": None,
+            "start_date": "2027-01-01",
+            "end_date": "2027-12-31",
+            "currency": "KRW",
+            "initial_members": [
+                {"subject_id": "employee-s08", "member_role": "OWNER"},
+                {"subject_id": "manager-s08", "member_role": "MANAGER"},
+            ],
+            "attachments": [],
+            "budget_intent": {
+                "schema_version": "eos_project_budget_intent.v1",
+                "mode": "ACCOUNT_DETAILED",
+                "context_kind": "ANNUAL_MOTHER",
+                "requested_posting_policy": "CHILD_ONLY",
+                "fiscal_year": 2027,
+                "effective_from": "2027-01-01",
+                "effective_until": "2027-12-31",
+                "rationale": "연간 예산 심의",
+                "rough": None,
+                "account_lines": [
+                    {
+                        "line_no": 1,
+                        "account_code": "8110",
+                        "currency": "KRW",
+                        "amount": "1000000.0000",
+                        "effective_from": "2027-01-01",
+                        "effective_until": "2027-12-31",
+                        "rationale": "외부 인건비",
+                        "partition_intent": "UNALLOCATED_POOL",
+                    }
+                ],
+                "intent_hash": f"sha256:{'a' * 64}",
+            },
+        },
+    )
+
+    _validate_schema(projection)
+    budget = projection["project_application"]["budget_intent"]
+    assert budget["mode"] == "ACCOUNT_DETAILED"
+    assert budget["account_lines"][0]["amount"] == "1000000.0000"
+    assert "intent_hash" not in budget
+
+
 def test_projection_admits_display_safe_business_authority_fields() -> None:
     summary = json.dumps(
         {

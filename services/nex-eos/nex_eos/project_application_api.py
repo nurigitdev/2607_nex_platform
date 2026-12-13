@@ -18,6 +18,9 @@ from .project_applications import (
     ProjectApplicationDraft,
     ProjectApplicationMember,
 )
+from .project_initial_budget_detail_admission import (
+    EosProjectInitialBudgetDetailAdmissionError,
+)
 
 
 def register_project_application_routes(app: FastAPI) -> None:
@@ -207,6 +210,40 @@ def register_project_application_routes(app: FastAPI) -> None:
             lambda service: service.get_review_display(
                 tenant_id=tenant_id,
                 project_request_code=project_request_code,
+            ),
+        )
+
+    @app.post(
+        "/internal/v2/project-applications/{project_request_code}:admit-budget-detail",
+        response_model=None,
+        operation_id="FINANCE.PROJECT_INITIAL_BUDGET.DETAIL_ADMIT",
+    )
+    def admit_project_initial_budget_detail(
+        project_request_code: str,
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        budget_intent = payload.get("budget_intent")
+        if not isinstance(budget_intent, dict) or set(payload) != {"budget_intent"}:
+            return problem_response(
+                request,
+                status_code=422,
+                error_code="EOS_PROJECT_INITIAL_BUDGET_DETAIL_INVALID",
+                title="EOS initial Budget detail admission failed",
+                detail="budget_intent is the only admitted command field",
+                retryable=False,
+            )
+        return _detail_admission_call(
+            request,
+            authorization,
+            lambda service: service.admit(
+                tenant_id=tenant_id,
+                project_request_code=project_request_code,
+                detailed_budget_intent=budget_intent,
+                admitted_by=requester_subject_id,
             ),
         )
 
@@ -449,6 +486,46 @@ def _approval_call(
             retryable=exc.retryable,
         )
     return JSONResponse(result, status_code=200)
+
+
+def _detail_admission_call(
+    request: Request,
+    authorization: str | None,
+    operation: Callable,
+):
+    admitted = admit_service_token_from_request(
+        request,
+        authorization,
+        expected_audience="nex-eos",
+        required_scopes=(DEFAULT_SERVICE_SCOPE,),
+    )
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    service = getattr(
+        request.app.state,
+        "eos_project_initial_budget_detail_admission_service",
+        None,
+    )
+    if service is None:
+        return problem_response(
+            request,
+            status_code=503,
+            error_code="EOS_PROJECT_INITIAL_BUDGET_DETAIL_UNAVAILABLE",
+            title="EOS initial Budget detail admission unavailable",
+            detail="Initial Budget detail dependencies are not configured",
+            retryable=True,
+        )
+    try:
+        return JSONResponse(operation(service), status_code=200)
+    except EosProjectInitialBudgetDetailAdmissionError as exc:
+        return problem_response(
+            request,
+            status_code=exc.status_code,
+            error_code=exc.error_code,
+            title="EOS initial Budget detail admission failed",
+            detail=exc.detail,
+            retryable=exc.retryable,
+        )
 
 
 def _optional_string(value: object) -> str | None:

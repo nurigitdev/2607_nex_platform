@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { BusinessAccountCatalogClientPort } from "../../app/api/businessAccountCatalogClientPort";
 import type { ProjectApplication, ProjectApplicationClientPort } from "../../app/api/projectApplicationClientPort";
 import { SessionProvider } from "../../app/providers/SessionProvider";
 import { ProjectApplicationPage } from "./ProjectApplicationPage";
@@ -30,12 +31,16 @@ describe("Project application page", () => {
     await user.click(screen.getByRole("button", { name: "신청서 작성" }));
     fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "신규 개발" } });
     fireEvent.change(screen.getByLabelText(/Project Manager/), { target: { value: "employee-3" } });
+    fireEvent.change(screen.getByLabelText("시작일"), { target: { value: "2027/01/01" } });
+    fireEvent.change(screen.getByLabelText(/예산 산정 근거/), { target: { value: "초기 사업 계획" } });
+    fireEvent.change(screen.getByLabelText(/예산 총액 \(KRW\)/), { target: { value: "1000000" } });
     await user.click(screen.getByRole("button", { name: "멤버 추가" }));
     fireEvent.change(screen.getByLabelText(/사용자/), { target: { value: "employee-4" } });
     await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       project_manager_subject_id: "employee-3",
       initial_members: [{ subject_id: "employee-4", member_role: "MEMBER" }],
+      budget_intent: expect.objectContaining({ mode: "ROUGH", rough: { currency: "KRW", total_amount: "1000000.0000" } }),
     }));
     expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("project_owner_subject_id");
     expect(source.create.mock.calls[0]?.[0]).not.toHaveProperty("company_id");
@@ -75,12 +80,50 @@ describe("Project application page", () => {
         projectVersion: 1,
         authorizationSyncState: "IN_SYNC",
         agentSyncState: "IN_SYNC",
+        budgetReadiness: "BUDGET_APPROVED",
+        budgetBlockReason: null,
+        spendingAuthority: "AVAILABLE",
         downstreamReady: true,
       },
     }] };
     renderPage(source);
     expect(await screen.findByText("사용 가능")).toBeInTheDocument();
     expect(screen.getByText("VO00D260001")).toBeInTheDocument();
+    expect(screen.getByText("가능")).toBeInTheDocument();
+  });
+
+  it("authors account-detailed Budget lines from the authority-projected COA", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    const accounts: BusinessAccountCatalogClientPort = {
+      clientMode: "fetch",
+      get: vi.fn(async () => ({
+        company_id: COMPANY_ID,
+        effective_on: "2027-01-01",
+        transaction_currency: "KRW",
+        accounts: [{ account_code: "8110", account_name: "외부 인건비", category: "EXPENSE", account_type: "EXPENSE" }],
+      })),
+    };
+    renderPage(source, accounts);
+    await screen.findByText("VO00R260001");
+    await user.click(screen.getByRole("button", { name: "신청서 작성" }));
+    fireEvent.change(screen.getByLabelText(/Project 이름/), { target: { value: "상세 예산 Project" } });
+    fireEvent.change(screen.getByLabelText("시작일"), { target: { value: "2027/01/01" } });
+    fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2027/12/31" } });
+    fireEvent.change(screen.getByLabelText(/예산 산정 근거/), { target: { value: "승인 대상 상세 예산" } });
+    fireEvent.change(screen.getByLabelText("예산 작성 방식"), { target: { value: "ACCOUNT_DETAILED" } });
+    await user.click(screen.getByRole("button", { name: "계정과목 추가" }));
+    expect(await screen.findByText("8110 · 외부 인건비")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/계정과목 1/), { target: { value: "8110" } });
+    fireEvent.change(screen.getByLabelText(/금액 \(KRW\)/), { target: { value: "2500000" } });
+    fireEvent.change(screen.getByLabelText(/라인 근거/), { target: { value: "외부 개발 인력" } });
+    await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
+    expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
+      budget_intent: expect.objectContaining({
+        mode: "ACCOUNT_DETAILED",
+        account_lines: [expect.objectContaining({ account_code: "8110", amount: "2500000.0000" })],
+      }),
+    }));
   });
 
   it("uses Korean dates, six currencies, overview, and requester rejection receipt", async () => {
@@ -110,9 +153,9 @@ describe("Project application page", () => {
   });
 });
 
-function renderPage(source: ProjectApplicationClientPort) {
+function renderPage(source: ProjectApplicationClientPort, accountCatalogClient: BusinessAccountCatalogClientPort | null = null) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} /></QueryClientProvider></SessionProvider>);
+  return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} accountCatalogClient={accountCatalogClient} /></QueryClientProvider></SessionProvider>);
 }
 
 function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly revise: ReturnType<typeof vi.fn>; readonly uploadAttachments: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn> } {
@@ -136,6 +179,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
     revise,
     submit,
     requestApproval,
+    admitBudgetDetail: vi.fn(async () => ({ projectRequestCode: "VO00R260001", projectCode: "VO00D260001", budgetReadiness: "BUDGET_APPROVED" as const, spendingAuthority: "AVAILABLE" as const, detailAdmissionHash: `sha256:${"2".repeat(64)}` })),
   };
 }
 
@@ -162,6 +206,19 @@ const APPLICATION: ProjectApplication = {
   currency: "KRW",
   overview: "기존 Project 개요",
   attachmentManifest: null,
+  budgetIntent: {
+    schema_version: "ae_project_budget_intent.v1",
+    mode: "ROUGH",
+    context_kind: "ANNUAL_MOTHER",
+    requested_posting_policy: "CHILD_ONLY",
+    fiscal_year: 2027,
+    effective_from: "2027-01-01",
+    effective_until: null,
+    rationale: "기존 예산 계획",
+    rough: { currency: "KRW", total_amount: "1000000.0000" },
+    account_lines: [],
+    intent_hash: `sha256:${"1".repeat(64)}`,
+  },
   rejectionReceipt: null,
   createdAt: "2026-12-04T01:00:00Z",
   updatedAt: "2026-12-04T01:00:00Z",

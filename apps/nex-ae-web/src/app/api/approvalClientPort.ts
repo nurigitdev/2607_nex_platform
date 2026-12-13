@@ -133,7 +133,7 @@ export interface ProjectApplicationReviewProjection {
   readonly project_owner_subject_id: string;
   readonly project_manager_subject_id: string;
   readonly company_id: string;
-  readonly nvt_project_id: string;
+  readonly nvt_project_id: string | null;
   readonly start_date: string | null;
   readonly end_date: string | null;
   readonly currency: string;
@@ -142,6 +142,29 @@ export interface ProjectApplicationReviewProjection {
     readonly member_role: string;
   }[];
   readonly attachment_count: number;
+  readonly budget_intent?: ProjectApprovalBudgetIntent;
+}
+
+export interface ProjectApprovalBudgetIntent {
+  readonly schema_version: "ae_project_budget_intent.v1";
+  readonly mode: "ROUGH" | "ACCOUNT_DETAILED";
+  readonly context_kind: "ANNUAL_MOTHER" | "CHILD_PROJECT";
+  readonly requested_posting_policy: "CHILD_ONLY" | "MOTHER_AND_CHILD" | null;
+  readonly fiscal_year: number;
+  readonly effective_from: string;
+  readonly effective_until: string | null;
+  readonly rationale: string;
+  readonly rough: { readonly currency: string; readonly total_amount: string } | null;
+  readonly account_lines: readonly {
+    readonly line_no: number;
+    readonly account_code: string;
+    readonly currency: string;
+    readonly amount: string;
+    readonly effective_from: string;
+    readonly effective_until: string | null;
+    readonly rationale: string;
+    readonly partition_intent: "MOTHER_DIRECT" | "UNALLOCATED_POOL" | null;
+  }[];
 }
 
 export interface AccountingDocumentProjection {

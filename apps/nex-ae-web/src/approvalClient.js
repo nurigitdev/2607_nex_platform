@@ -630,6 +630,9 @@ function normalizeProjectApplicationReviewProjection(value) {
       member_role: member.member_role
     };
   });
+  const budgetIntent = value.budget_intent == null
+    ? null
+    : normalizeProjectApprovalBudgetIntent(value.budget_intent);
   return {
     schema_version: value.schema_version,
     project_request_code: safeProjectionText(
@@ -661,15 +664,79 @@ function normalizeProjectApplicationReviewProjection(value) {
       value.company_id,
       "project_application.company_id"
     ),
-    nvt_project_id: safeProjectionText(
-      value.nvt_project_id,
-      "project_application.nvt_project_id"
-    ),
+    nvt_project_id: value.nvt_project_id == null
+      ? null
+      : safeProjectionText(
+        value.nvt_project_id,
+        "project_application.nvt_project_id"
+      ),
     start_date: value.start_date == null ? null : requiredDate(value.start_date),
     end_date: value.end_date == null ? null : requiredDate(value.end_date),
     currency: requiredCurrency(value.currency),
     initial_members: initialMembers,
-    attachment_count: value.attachment_count
+    attachment_count: value.attachment_count,
+    ...(budgetIntent ? { budget_intent: budgetIntent } : {})
+  };
+}
+
+function normalizeProjectApprovalBudgetIntent(value) {
+  if (
+    !isObject(value) ||
+    value.schema_version !== "ae_project_budget_intent.v1" ||
+    !["ROUGH", "ACCOUNT_DETAILED"].includes(value.mode) ||
+    !["ANNUAL_MOTHER", "CHILD_PROJECT"].includes(value.context_kind) ||
+    !Number.isInteger(value.fiscal_year) ||
+    value.fiscal_year < 2000 ||
+    !Array.isArray(value.account_lines)
+  ) {
+    throw projectionInvalid();
+  }
+  const postingPolicy = value.requested_posting_policy == null
+    ? null
+    : requiredChoice(
+      value.requested_posting_policy,
+      ["CHILD_ONLY", "MOTHER_AND_CHILD"]
+    );
+  const rough = value.rough == null ? null : (() => {
+    if (!isObject(value.rough)) throw projectionInvalid();
+    return {
+      currency: requiredCurrency(value.rough.currency),
+      total_amount: requiredAmount(value.rough.total_amount)
+    };
+  })();
+  const lines = value.account_lines.map((line, index) => {
+    if (!isObject(line) || line.line_no !== index + 1) throw projectionInvalid();
+    return {
+      line_no: line.line_no,
+      account_code: safeProjectionText(line.account_code, "project_budget.account_code"),
+      currency: requiredCurrency(line.currency),
+      amount: requiredAmount(line.amount),
+      effective_from: requiredDate(line.effective_from),
+      effective_until: line.effective_until == null ? null : requiredDate(line.effective_until),
+      rationale: safeProjectionText(line.rationale, "project_budget.rationale"),
+      partition_intent: line.partition_intent == null
+        ? null
+        : requiredChoice(line.partition_intent, ["MOTHER_DIRECT", "UNALLOCATED_POOL"])
+    };
+  });
+  if (
+    (value.mode === "ROUGH") !== (rough !== null) ||
+    (value.mode === "ROUGH" && lines.length > 0) ||
+    (value.mode === "ACCOUNT_DETAILED" && lines.length === 0)
+  ) {
+    throw projectionInvalid();
+  }
+  return {
+    schema_version: value.schema_version,
+    mode: value.mode,
+    context_kind: value.context_kind,
+    requested_posting_policy: postingPolicy,
+    fiscal_year: value.fiscal_year,
+    effective_from: requiredDate(value.effective_from),
+    effective_until: value.effective_until == null ? null : requiredDate(value.effective_until),
+    rationale: safeProjectionText(value.rationale, "project_budget.rationale"),
+    rough,
+    account_lines: lines
   };
 }
 
@@ -1328,6 +1395,13 @@ function safeProjectionText(value, field) {
 
 function requiredCurrency(value) {
   if (typeof value !== "string" || !CURRENCY.test(value)) {
+    throw projectionInvalid();
+  }
+  return value;
+}
+
+function requiredChoice(value, choices) {
+  if (typeof value !== "string" || !choices.includes(value)) {
     throw projectionInvalid();
   }
   return value;

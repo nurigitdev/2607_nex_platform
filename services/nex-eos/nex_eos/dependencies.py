@@ -142,6 +142,10 @@ from .pnl_privacy import (
     SqlAlchemyEosPnlPrivacyRepository,
 )
 from .project_application_approvals import EosProjectApplicationApprovalService
+from .project_initial_budget_detail_admission import (
+    EosProjectInitialBudgetDetailAdmissionService,
+)
+from .project_initial_budget_finalizer import EosProjectInitialBudgetFinalizer
 from .project_applications import (
     EosProjectApplicationService,
     SqlAlchemyEosProjectApplicationRepository,
@@ -226,6 +230,9 @@ class EosDependencies:
     projects: SqlAlchemyEosProjectRepository | None
     project_application_service: EosProjectApplicationService | None
     project_application_approval_service: EosProjectApplicationApprovalService | None
+    project_initial_budget_detail_admission_service: (
+        EosProjectInitialBudgetDetailAdmissionService | None
+    )
     project_memberships: SqlAlchemyEosProjectMembershipRepository | None
     project_operations: EosGovernedProjectService | None
     project_entitlement_reconciliation: (
@@ -583,13 +590,18 @@ def build_eos_dependencies(
         if spend_executions is not None and project_authorizer is not None
         else None
     )
+    project_application_repository = (
+        SqlAlchemyEosProjectApplicationRepository(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
     project_application_service = (
         EosProjectApplicationService(
-            SqlAlchemyEosProjectApplicationRepository(database_runtime.session_factory),
+            project_application_repository,
             authorization_source,
             projects,
         )
-        if database_runtime is not None
+        if project_application_repository is not None
         and authorization_source is not None
         and projects is not None
         else None
@@ -612,6 +624,22 @@ def build_eos_dependencies(
         and approver_resolution_service is not None
         and wc_token
         and environ.get("NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF", "").strip()
+        else None
+    )
+    project_initial_budget_detail_admission_service = (
+        EosProjectInitialBudgetDetailAdmissionService(
+            session_factory=database_runtime.session_factory,
+            applications=project_application_repository,
+            finalizer=EosProjectInitialBudgetFinalizer(
+                session_factory=database_runtime.session_factory,
+                coordinator=business_transactions,
+            ),
+            authorization_source=authorization_source,
+        )
+        if database_runtime is not None
+        and business_transactions is not None
+        and project_application_repository is not None
+        and authorization_source is not None
         else None
     )
     approved_documents = (
@@ -1294,6 +1322,9 @@ def build_eos_dependencies(
         projects=projects,
         project_application_service=project_application_service,
         project_application_approval_service=project_application_approval_service,
+        project_initial_budget_detail_admission_service=(
+            project_initial_budget_detail_admission_service
+        ),
         project_memberships=project_memberships,
         project_operations=project_operations,
         project_entitlement_reconciliation=project_entitlement_reconciliation,

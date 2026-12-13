@@ -125,6 +125,16 @@ class FakeEos:
             }, 200
         if method == "POST" and path == "/internal/v2/project-applications":
             return item, 201
+        if method == "POST" and path.endswith(":admit-budget-detail"):
+            return {
+                "schema_version": "eos_project_initial_budget_detail_admission.v1",
+                "project_request_code": REQUEST_CODE,
+                "project_code": PROJECT_CODE,
+                "budget_readiness": "BUDGET_APPROVED",
+                "spending_authority": "AVAILABLE",
+                "detail_admission_hash": f"sha256:{'d' * 64}",
+                "budget_request_id": "73d19ba6-17c0-4f44-a0de-8d22e3547dc3",
+            }, 200
         if method == "POST" and path.endswith(":request-approval"):
             return _approval_receipt(), 200
         return item, 200
@@ -503,6 +513,9 @@ def test_facade_projects_only_consistent_active_handoff_readiness() -> None:
         "project_version": 1,
         "authorization_sync_state": "IN_SYNC",
         "agent_sync_state": "IN_SYNC",
+        "budget_readiness": "LEGACY_NOT_DECLARED",
+        "budget_block_reason": None,
+        "spending_authority": "BLOCKED",
         "downstream_ready": True,
     }
 
@@ -545,6 +558,100 @@ def test_facade_create_generates_identity_and_ignores_no_authority_fields() -> N
     assert authority_denied.status_code == 422
     assert len(source.calls) == 1
 
+
+def test_facade_projects_budget_intent_and_forwards_detail_without_authority_fields() -> None:
+    source = FakeEos()
+    original = source.request
+    rough = {
+        "schema_version": "eos_project_budget_intent.v1",
+        "mode": "ROUGH",
+        "context_kind": "ANNUAL_MOTHER",
+        "requested_posting_policy": "CHILD_ONLY",
+        "fiscal_year": 2027,
+        "effective_from": "2027-01-01",
+        "effective_until": "2027-12-31",
+        "rationale": "Annual ceiling",
+        "rough": {"currency": "KRW", "total_amount": "1000000.0000"},
+        "account_lines": [],
+        "intent_hash": f"sha256:{'b' * 64}",
+    }
+
+    def with_budget(method, path, **kwargs):
+        body, status = original(method, path, **kwargs)
+        if method == "GET" and path == "/internal/v2/project-applications":
+            body["items"][0]["payload"] = {
+                **body["items"][0]["payload"],
+                "schema_version": "eos_project_application_draft.v3",
+                "budget_intent": rough,
+            }
+        return body, status
+
+    source.request = with_budget  # type: ignore[method-assign]
+    client, _ = _client(source)
+    listed = client.get("/api/v1/project-applications", headers=_headers())
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["budget_intent"]["rough"] == {
+        "currency": "KRW",
+        "total_amount": "1000000.0000",
+    }
+    business_detail = {
+        "schema_version": "eos_project_budget_intent.v1",
+        "mode": "ACCOUNT_DETAILED",
+        "requested_posting_policy": "CHILD_ONLY",
+        "fiscal_year": 2027,
+        "effective_from": "2027-01-01",
+        "effective_until": "2027-12-31",
+        "rationale": "Reviewed detail",
+        "rough": None,
+        "account_lines": [{
+            "line_no": 1,
+            "account_code": "8110",
+            "currency": "KRW",
+            "amount": "1000000.0000",
+            "partition_intent": "UNALLOCATED_POOL",
+            "effective_from": "2027-01-01",
+            "effective_until": "2027-12-31",
+            "rationale": "External labor",
+        }],
+    }
+    admitted = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:admit-budget-detail",
+        headers=_headers(),
+        json={"budget_intent": business_detail},
+    )
+    assert admitted.status_code == 200
+    assert admitted.json() == {
+        "schema_version": "ae_project_initial_budget_detail_admission.v1",
+        "project_request_code": REQUEST_CODE,
+        "project_code": PROJECT_CODE,
+        "budget_readiness": "BUDGET_APPROVED",
+        "spending_authority": "AVAILABLE",
+        "detail_admission_hash": f"sha256:{'d' * 64}",
+    }
+    assert source.calls[-1]["payload"] == {"budget_intent": business_detail}
+    denied = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:admit-budget-detail",
+        headers=_headers(),
+        json={"budget_intent": business_detail, "tenant_id": "EVIL"},
+    )
+    assert denied.status_code == 422
+
+    valid_source_request = source.request
+
+    def with_invalid_budget_readiness(method, path, **kwargs):
+        body, status = valid_source_request(method, path, **kwargs)
+        if method == "POST" and path.endswith(":admit-budget-detail"):
+            body["budget_readiness"] = "BUDGET_DETAIL_REQUIRED"
+        return body, status
+
+    source.request = with_invalid_budget_readiness  # type: ignore[method-assign]
+    invalid_receipt = client.post(
+        f"/api/v1/project-applications/{REQUEST_CODE}:admit-budget-detail",
+        headers=_headers(),
+        json={"budget_intent": business_detail},
+    )
+    assert invalid_receipt.status_code == 502
+    assert invalid_receipt.json()["error_code"] == "ae.project_application_response_invalid"
 
 def test_facade_get_revise_submit_and_request_approval() -> None:
     client, source = _client()

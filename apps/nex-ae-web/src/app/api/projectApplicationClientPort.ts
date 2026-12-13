@@ -36,7 +36,56 @@ export interface ProjectHandoffReadiness {
   readonly projectVersion: number;
   readonly authorizationSyncState: "PENDING" | "IN_SYNC" | "FAILED";
   readonly agentSyncState: "PENDING" | "IN_SYNC" | "FAILED";
+  readonly budgetReadiness: "LEGACY_NOT_DECLARED" | "BUDGET_DETAIL_REQUIRED" | "INITIAL_FINALIZATION_PENDING" | "BUDGET_APPROVED" | "BUDGET_AMENDMENT_PENDING" | "BUDGET_BLOCKED";
+  readonly budgetBlockReason: string | null;
+  readonly spendingAuthority: "AVAILABLE" | "BLOCKED";
   readonly downstreamReady: boolean;
+}
+
+export interface ProjectBudgetIntentLine {
+  readonly line_no: number;
+  readonly account_code: string;
+  readonly currency: string;
+  readonly amount: string;
+  readonly partition_intent: "MOTHER_DIRECT" | "UNALLOCATED_POOL" | null;
+  readonly effective_from: string;
+  readonly effective_until: string | null;
+  readonly rationale: string;
+}
+
+export interface ProjectBudgetIntent {
+  readonly schema_version: "ae_project_budget_intent.v1";
+  readonly mode: "ROUGH" | "ACCOUNT_DETAILED";
+  readonly context_kind: "ANNUAL_MOTHER" | "CHILD_PROJECT";
+  readonly requested_posting_policy: "CHILD_ONLY" | "MOTHER_AND_CHILD" | null;
+  readonly fiscal_year: number;
+  readonly effective_from: string;
+  readonly effective_until: string | null;
+  readonly rationale: string;
+  readonly rough: { readonly currency: string; readonly total_amount: string } | null;
+  readonly account_lines: readonly ProjectBudgetIntentLine[];
+  readonly intent_hash: string;
+}
+
+export interface ProjectBudgetIntentInput {
+  readonly schema_version: "eos_project_budget_intent.v1";
+  readonly mode: "ROUGH" | "ACCOUNT_DETAILED";
+  readonly requested_posting_policy: "CHILD_ONLY" | "MOTHER_AND_CHILD" | null;
+  readonly fiscal_year: number;
+  readonly effective_from: string;
+  readonly effective_until: string | null;
+  readonly rationale: string;
+  readonly rough: { readonly currency: string; readonly total_amount: string } | null;
+  readonly account_lines: readonly {
+    readonly line_no: number;
+    readonly account_code: string;
+    readonly currency: string;
+    readonly amount: string;
+    readonly partition_intent: "MOTHER_DIRECT" | "UNALLOCATED_POOL" | null;
+    readonly effective_from: string;
+    readonly effective_until: string | null;
+    readonly rationale: string;
+  }[];
 }
 
 export interface ProjectApplication {
@@ -60,6 +109,7 @@ export interface ProjectApplication {
   readonly currency: string;
   readonly overview: string;
   readonly attachmentManifest: ProjectApplicationAttachmentManifest | null;
+  readonly budgetIntent: ProjectBudgetIntent | null;
   readonly rejectionReceipt: ProjectApplicationRejectionReceipt | null;
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
@@ -101,6 +151,7 @@ export interface ProjectApplicationDraftInput {
   readonly currency: string;
   readonly overview: string;
   readonly attachment_manifest: ProjectApplicationAttachmentManifest | null;
+  readonly budget_intent?: ProjectBudgetIntentInput;
 }
 
 export interface ProjectApplicationApprovalReceipt {
@@ -137,6 +188,16 @@ export interface ProjectApplicationClientPort {
     projectRequestCode: string,
     expectedVersion: number,
   ) => Promise<ProjectApplicationApprovalReceipt>;
+  readonly admitBudgetDetail: (
+    projectRequestCode: string,
+    budgetIntent: ProjectBudgetIntentInput,
+  ) => Promise<{
+    readonly projectRequestCode: string;
+    readonly projectCode: string;
+    readonly budgetReadiness: "BUDGET_APPROVED";
+    readonly spendingAuthority: "AVAILABLE" | "BLOCKED";
+    readonly detailAdmissionHash: string;
+  }>;
 }
 
 export class ProjectApplicationClientError extends Error {
@@ -260,6 +321,24 @@ export function createProjectApplicationClient({
           stageCount: 2,
         });
       },
+      async admitBudgetDetail(code: string, budgetIntent: ProjectBudgetIntentInput) {
+        const existing = values.find(value => value.projectRequestCode === code);
+        if (!existing || existing.handoffReadiness?.budgetReadiness !== "BUDGET_DETAIL_REQUIRED") {
+          throw new ProjectApplicationClientError("상세 예산을 입력할 수 있는 Project가 아닙니다.", "PROJECT_BUDGET_DETAIL_CONFLICT", 409);
+        }
+        const detailAdmissionHash = `sha256:${"2".repeat(64)}`;
+        values = values.map(value => value.projectRequestCode === code ? Object.freeze({
+          ...value,
+          budgetIntent: mockProjectedBudgetIntent(budgetIntent, detailAdmissionHash),
+          handoffReadiness: Object.freeze({
+            ...value.handoffReadiness!,
+            budgetReadiness: "BUDGET_APPROVED" as const,
+            budgetBlockReason: null,
+            spendingAuthority: "AVAILABLE" as const,
+          }),
+        }) : value);
+        return Object.freeze({ projectRequestCode: code, projectCode: existing.approvedProjectCode!, budgetReadiness: "BUDGET_APPROVED" as const, spendingAuthority: "AVAILABLE" as const, detailAdmissionHash });
+      },
     });
   }
   if (typeof fetchImpl !== "function") throw new ProjectApplicationClientError("Fetch is unavailable.", "FETCH_UNAVAILABLE");
@@ -337,6 +416,21 @@ export function createProjectApplicationClient({
         { expected_version: expectedVersion },
       ));
     },
+    async admitBudgetDetail(code: string, budgetIntent: ProjectBudgetIntentInput) {
+      const value = await request(
+        "POST",
+        `/api/v1/project-applications/${segment(code)}:admit-budget-detail`,
+        { budget_intent: budgetIntent },
+      );
+      if (value.schema_version !== "ae_project_initial_budget_detail_admission.v1") throw invalidResponse();
+      return Object.freeze({
+        projectRequestCode: requiredRequestCode(value.project_request_code),
+        projectCode: requiredProjectCode(value.project_code),
+        budgetReadiness: requiredEnum(value.budget_readiness, ["BUDGET_APPROVED"] as const),
+        spendingAuthority: requiredEnum(value.spending_authority, ["AVAILABLE", "BLOCKED"] as const),
+        detailAdmissionHash: requiredHashRef(value.detail_admission_hash),
+      });
+    },
   });
 }
 
@@ -383,6 +477,9 @@ export function projectApplication(value: unknown): ProjectApplication {
     attachmentManifest: value.attachment_manifest === null || value.attachment_manifest === undefined
       ? null
       : projectApplicationAttachmentManifest(value.attachment_manifest),
+    budgetIntent: value.budget_intent === null || value.budget_intent === undefined
+      ? null
+      : projectBudgetIntent(value.budget_intent),
     rejectionReceipt: projectApplicationRejectionReceipt(value.rejection_receipt, value.state, value.decided_at),
     createdAt: nullableText(value.created_at),
     updatedAt: nullableText(value.updated_at),
@@ -445,6 +542,9 @@ function projectHandoffReadiness(
   const projectStatus = requiredEnum(value.project_status, ["ACTIVE", "INACTIVE", "CLOSING", "CLOSED"] as const);
   const authorizationSyncState = requiredEnum(value.authorization_sync_state, ["PENDING", "IN_SYNC", "FAILED"] as const);
   const agentSyncState = requiredEnum(value.agent_sync_state, ["PENDING", "IN_SYNC", "FAILED"] as const);
+  const budgetReadiness = requiredEnum(value.budget_readiness ?? "LEGACY_NOT_DECLARED", ["LEGACY_NOT_DECLARED", "BUDGET_DETAIL_REQUIRED", "INITIAL_FINALIZATION_PENDING", "BUDGET_APPROVED", "BUDGET_AMENDMENT_PENDING", "BUDGET_BLOCKED"] as const);
+  const spendingAuthority = requiredEnum(value.spending_authority ?? "BLOCKED", ["AVAILABLE", "BLOCKED"] as const);
+  if (budgetReadiness !== "BUDGET_APPROVED" && spendingAuthority !== "BLOCKED") throw invalidResponse();
   const downstreamReady = requiredBoolean(value.downstream_ready);
   const expectedReady = projectStatus === "ACTIVE" && authorizationSyncState === "IN_SYNC" && agentSyncState === "IN_SYNC";
   if (downstreamReady !== expectedReady) throw invalidResponse();
@@ -454,7 +554,49 @@ function projectHandoffReadiness(
     projectVersion: positiveInteger(value.project_version),
     authorizationSyncState,
     agentSyncState,
+    budgetReadiness,
+    budgetBlockReason: nullableText(value.budget_block_reason),
+    spendingAuthority,
     downstreamReady,
+  });
+}
+
+function projectBudgetIntent(value: unknown): ProjectBudgetIntent {
+  if (!isObject(value) || value.schema_version !== "ae_project_budget_intent.v1") throw invalidResponse();
+  const mode = requiredEnum(value.mode, ["ROUGH", "ACCOUNT_DETAILED"] as const);
+  const rough = value.rough === null ? null : (() => {
+    if (!isObject(value.rough)) throw invalidResponse();
+    return Object.freeze({ currency: requiredCurrency(value.rough.currency), total_amount: requiredDecimal(value.rough.total_amount) });
+  })();
+  const accountLines = array(value.account_lines).map((item, index) => {
+    if (!isObject(item)) throw invalidResponse();
+    const partition = item.partition_intent === null ? null : requiredEnum(item.partition_intent, ["MOTHER_DIRECT", "UNALLOCATED_POOL"] as const);
+    const line = Object.freeze({
+      line_no: positiveInteger(item.line_no),
+      account_code: requiredText(item.account_code),
+      currency: requiredCurrency(item.currency),
+      amount: requiredDecimal(item.amount),
+      partition_intent: partition,
+      effective_from: requiredDate(item.effective_from),
+      effective_until: nullableDate(item.effective_until),
+      rationale: requiredText(item.rationale),
+    });
+    if (line.line_no !== index + 1) throw invalidResponse();
+    return line;
+  });
+  if ((mode === "ROUGH") !== (rough !== null) || (mode === "ROUGH" && accountLines.length) || (mode === "ACCOUNT_DETAILED" && !accountLines.length)) throw invalidResponse();
+  return Object.freeze({
+    schema_version: "ae_project_budget_intent.v1" as const,
+    mode,
+    context_kind: requiredEnum(value.context_kind, ["ANNUAL_MOTHER", "CHILD_PROJECT"] as const),
+    requested_posting_policy: value.requested_posting_policy === null ? null : requiredEnum(value.requested_posting_policy, ["CHILD_ONLY", "MOTHER_AND_CHILD"] as const),
+    fiscal_year: positiveInteger(value.fiscal_year),
+    effective_from: requiredDate(value.effective_from),
+    effective_until: nullableDate(value.effective_until),
+    rationale: requiredText(value.rationale),
+    rough,
+    account_lines: Object.freeze(accountLines),
+    intent_hash: requiredHashRef(value.intent_hash),
   });
 }
 
@@ -490,8 +632,20 @@ function projectDraftFields(input: ProjectApplicationDraftInput) {
     currency: input.currency,
     overview: input.overview,
     attachmentManifest: input.attachment_manifest,
+    budgetIntent: input.budget_intent ? mockProjectedBudgetIntent(input.budget_intent, `sha256:${"1".repeat(64)}`) : null,
     rejectionReceipt: null,
   };
+}
+
+function mockProjectedBudgetIntent(input: ProjectBudgetIntentInput, intentHash: string): ProjectBudgetIntent {
+  return Object.freeze({
+    ...input,
+    schema_version: "ae_project_budget_intent.v1" as const,
+    context_kind: "CHILD_PROJECT" as const,
+    account_lines: Object.freeze(input.account_lines.map(item => Object.freeze({ ...item }))),
+    rough: input.rough ? Object.freeze({ ...input.rough }) : null,
+    intent_hash: intentHash,
+  });
 }
 
 function projectApplicationAttachmentManifest(value: unknown): ProjectApplicationAttachmentManifest {
@@ -609,6 +763,18 @@ function nullableDate(value: unknown) {
   if (value === null || value === undefined) return null;
   const result = requiredText(value);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(result)) throw invalidResponse();
+  return result;
+}
+
+function requiredDate(value: unknown) {
+  const result = nullableDate(value);
+  if (result === null) throw invalidResponse();
+  return result;
+}
+
+function requiredDecimal(value: unknown) {
+  const result = requiredText(value);
+  if (!/^(?:0|[1-9]\d{0,15})(?:\.\d{1,4})?$/.test(result)) throw invalidResponse();
   return result;
 }
 

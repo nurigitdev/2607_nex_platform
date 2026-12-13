@@ -6,6 +6,7 @@ import type {
   ApprovalClientPort,
   ApprovalGate,
   ApprovalGateDetail,
+  ProjectApplicationReviewProjection,
   UserApprovalProjection,
 } from "../../app/api/approvalClientPort";
 import {
@@ -455,6 +456,7 @@ function ProjectApplicationReview({
         <h4>Project 개요</h4>
         <p>{document.overview || "개요가 입력되지 않았습니다."}</p>
       </div>
+      {document.budget_intent ? <ProjectBudgetReview budget={document.budget_intent} /> : null}
       <div className={styles.projectApplicationMembers}>
         <h4>초기 멤버</h4>
         <ul>
@@ -466,6 +468,40 @@ function ProjectApplicationReview({
         </ul>
       </div>
     </section>
+  );
+}
+
+function ProjectBudgetReview({
+  budget,
+}: {
+  readonly budget: NonNullable<ProjectApplicationReviewProjection["budget_intent"]>;
+}) {
+  return (
+    <div className={styles.projectApplicationBudget}>
+      <div className={styles.sectionHeading}>
+        <h4>초기 예산 계획</h4>
+        <span>{budget.mode === "ROUGH" ? "개략 총액" : "계정과목별 상세"}</span>
+      </div>
+      <p>{budget.rationale}</p>
+      {budget.rough ? (
+        <strong>{formatMoney(budget.rough.total_amount, budget.rough.currency)}</strong>
+      ) : (
+        <div className={styles.projectBudgetTableFrame}>
+          <table className={styles.projectBudgetTable}>
+            <thead><tr><th>계정과목</th><th>산정 근거</th><th>금액</th></tr></thead>
+            <tbody>{budget.account_lines.map(line => (
+              <tr key={`${line.line_no}:${line.account_code}`}>
+                <td>{line.account_code}</td>
+                <td>{line.rationale}</td>
+                <td>{formatMoney(line.amount, line.currency)}</td>
+              </tr>
+            ))}</tbody>
+            <tfoot><tr><th colSpan={2}>합계</th><td>{formatMoney(budget.account_lines.reduce((sum, line) => sum + Number(line.amount), 0).toFixed(4), budget.account_lines[0].currency)}</td></tr></tfoot>
+          </table>
+        </div>
+      )}
+      <small>{formatProjectDateRange(budget.effective_from, budget.effective_until)}</small>
+    </div>
   );
 }
 

@@ -100,7 +100,10 @@ function ProjectRoute() {
 
 function ProjectApplicationRoute() {
   const runtime = useOptionalInstalledRuntime();
-  return <ProjectApplicationPage client={runtime?.clients.projectApplication ?? null} />;
+  return <ProjectApplicationPage
+    client={runtime?.clients.projectApplication ?? null}
+    accountCatalogClient={runtime?.clients.businessAccountCatalog ?? null}
+  />;
 }
 
 function ProjectBudgetRoute() {

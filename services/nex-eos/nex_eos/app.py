@@ -109,6 +109,9 @@ def create_eos_app(
     app.state.eos_project_application_approval_service = (
         dependencies.project_application_approval_service
     )
+    app.state.eos_project_initial_budget_detail_admission_service = (
+        dependencies.project_initial_budget_detail_admission_service
+    )
     app.state.eos_project_memberships = dependencies.project_memberships
     app.state.eos_project_operations = dependencies.project_operations
     app.state.eos_project_entitlement_reconciliation = (

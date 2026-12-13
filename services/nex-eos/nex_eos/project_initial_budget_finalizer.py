@@ -158,6 +158,90 @@ class EosProjectInitialBudgetFinalizer:
             "bindings": bindings,
         }
 
+    def admit_rough_detail_in_session(
+        self,
+        session: Session,
+        *,
+        application: Mapping[str, Any],
+        revision: Mapping[str, Any],
+        approval: Mapping[str, Any],
+        detailed_intent: Mapping[str, Any],
+        admitted_by: str,
+        detail_admission_hash: str,
+        admitted_at: datetime,
+    ) -> dict[str, Any]:
+        """Activate exact detail under the original ROUGH committee proof."""
+        authority_ref = (
+            f"eos.project-application-approval:{approval['approval_case_id']}:"
+            f"detail-admission:{detailed_intent['intent_hash'].removeprefix('sha256:')}"
+        )
+        approval_context = {
+            "decided_by_id": admitted_by,
+            "approval_proof_ref": authority_ref,
+            "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+            "authority_basis_ref": authority_ref,
+            "authority_basis_hash": detail_admission_hash,
+        }
+        authority = ProjectBudgetBindingAuthority(
+            kind="PROJECT_COMMITTEE_INITIAL",
+            ref=authority_ref,
+            hash=detail_admission_hash,
+        )
+        detailed_payload = {
+            **dict(revision["payload"]),
+            "budget_intent": dict(detailed_intent),
+        }
+        detailed_revision = {**dict(revision), "payload": detailed_payload}
+        project_id = str(application["approved_project_id"])
+        project_code = str(application["approved_project_code"])
+        book, book_result = self._resolve_or_create_book(
+            session,
+            application=application,
+            revision=detailed_revision,
+            intent=detailed_intent,
+            authority_context=revision["payload"]["budget_authority_context"],
+            project_id=project_id,
+            project_code=project_code,
+            authority_ref=authority_ref,
+            authority_hash=detail_admission_hash,
+            approval=approval_context,
+            finalized_at=admitted_at,
+        )
+        request_input = self._request_input(
+            application=application,
+            revision=detailed_revision,
+            intent=detailed_intent,
+            budget_book_id=str(book["budget_book_id"]),
+            book_version=int(book["book_version"]),
+            project_code=project_code,
+        )
+        request = self._requests.create_initial_approved_in_session(
+            session,
+            request_input,
+            approval_case_id=str(approval["approval_case_id"]),
+            created_at=admitted_at,
+        )
+        budgets, bindings = self._materializer.activate_amounts(
+            session,
+            request=request,
+            revision=request["current_revision"],
+            approval_proof_id=str(approval["approval_case_id"]),
+            approval=approval_context,
+            created_at=admitted_at,
+            binding_authority=authority,
+        )
+        return {
+            "budget_readiness": "BUDGET_APPROVED",
+            "detail_admission_hash": detail_admission_hash,
+            "budget_book": book_result,
+            "budget_request_id": request["request_id"],
+            "budget_request_revision_hash": request["current_revision"][
+                "revision_hash"
+            ],
+            "budgets": budgets,
+            "bindings": bindings,
+        }
+
     def _resolve_or_create_book(
         self,
         session: Session,

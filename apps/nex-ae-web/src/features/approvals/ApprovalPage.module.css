@@ -37,13 +37,19 @@
 .projectApplicationFacts div { display: grid; gap: var(--nex-space-1); min-width: 0; }
 .projectApplicationFacts dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .projectApplicationFacts dd { font: var(--nex-text-body); margin: 0; overflow-wrap: anywhere; }
-.projectApplicationOverview, .projectApplicationMembers { display: grid; gap: var(--nex-space-2); }
-.projectApplicationOverview h4, .projectApplicationMembers h4 { font: var(--nex-text-label); margin: 0; }
+.projectApplicationOverview, .projectApplicationMembers, .projectApplicationBudget { display: grid; gap: var(--nex-space-2); }
+.projectApplicationOverview h4, .projectApplicationMembers h4, .projectApplicationBudget h4 { font: var(--nex-text-label); margin: 0; }
 .projectApplicationOverview p { color: var(--nex-text-secondary); font: var(--nex-text-body); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .projectApplicationMembers ul { display: flex; flex-wrap: wrap; gap: var(--nex-space-2); list-style: none; margin: 0; padding: 0; }
 .projectApplicationMembers li { align-items: center; border: 1px solid var(--nex-border-default); border-radius: var(--nex-radius-sm); display: inline-flex; gap: var(--nex-space-2); padding: var(--nex-space-1) var(--nex-space-2); }
 .projectApplicationMembers li span { font: var(--nex-text-label); }
 .projectApplicationMembers li small { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.projectApplicationBudget > p, .projectApplicationBudget > small { color: var(--nex-text-secondary); margin: 0; }
+.projectBudgetTableFrame { overflow-x: auto; border: 1px solid var(--nex-border-default); }
+.projectBudgetTable { width: 100%; border-collapse: collapse; }
+.projectBudgetTable th, .projectBudgetTable td { padding: var(--nex-space-2) var(--nex-space-3); border-bottom: 1px solid var(--nex-border-default); text-align: left; }
+.projectBudgetTable th:last-child, .projectBudgetTable td:last-child { text-align: right; }
+.projectBudgetTable tfoot th, .projectBudgetTable tfoot td { border-bottom: 0; font-weight: var(--nex-weight-semibold); }
 .accountingUnavailable { background: var(--nex-warning-bg); border: 1px solid var(--nex-warning-border); border-radius: var(--nex-radius-sm); color: var(--nex-text-secondary); font: var(--nex-text-body); margin: 0; padding: var(--nex-space-3); }
 .accountingHeader { display: grid; gap: var(--nex-space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
 .accountingHeader div { display: grid; gap: var(--nex-space-1); min-width: 0; }

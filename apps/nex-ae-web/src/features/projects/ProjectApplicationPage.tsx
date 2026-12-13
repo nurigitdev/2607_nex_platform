@@ -11,7 +11,9 @@ import type {
   ProjectApplicationPurpose,
   ProjectApplicationSubjectReference,
   ProjectApplicationState,
+  ProjectBudgetIntentInput,
 } from "../../app/api/projectApplicationClientPort";
+import type { BusinessAccountCatalogClientPort } from "../../app/api/businessAccountCatalogClientPort";
 import { useSession } from "../../app/providers/SessionProvider";
 import { Button, EmptyState, Input, Select, StatusPill, Textarea } from "../../design-system/components";
 import styles from "./ProjectApplicationPage.module.css";
@@ -20,6 +22,13 @@ interface MemberDraft {
   readonly rowId: string;
   readonly subjectId: string;
   readonly memberRole: ProjectApplicationMemberRole;
+}
+
+interface BudgetLineDraft {
+  readonly rowId: string;
+  readonly accountCode: string;
+  readonly amount: string;
+  readonly rationale: string;
 }
 
 interface DraftState {
@@ -37,9 +46,14 @@ interface DraftState {
   readonly members: readonly MemberDraft[];
   readonly sourceState: ProjectApplicationState | null;
   readonly rejectionReceipt: ProjectApplication["rejectionReceipt"];
+  readonly companyId: string;
+  readonly budgetMode: "ROUGH" | "ACCOUNT_DETAILED";
+  readonly budgetRationale: string;
+  readonly roughTotalAmount: string;
+  readonly budgetLines: readonly BudgetLineDraft[];
 }
 
-export function ProjectApplicationPage({ client }: { readonly client: ProjectApplicationClientPort | null }) {
+export function ProjectApplicationPage({ client, accountCatalogClient = null }: { readonly client: ProjectApplicationClientPort | null; readonly accountCatalogClient?: BusinessAccountCatalogClientPort | null }) {
   const queryClient = useQueryClient();
   const { employeeId, sessionState } = useSession();
   const applicantAccount = employeeId || sessionState.subjectRef?.id || "";
@@ -53,6 +67,11 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
   const subjects = useQuery({
     queryKey: ["project-application-subjects", client?.clientMode],
     queryFn: () => client!.listSubjects(),
+    enabled: client !== null,
+  });
+  const companies = useQuery({
+    queryKey: ["project-application-companies", client?.clientMode],
+    queryFn: () => client!.listCompanies(),
     enabled: client !== null,
   });
   const save = useMutation({
@@ -89,7 +108,7 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
   const rows = useMemo(() => applications.data ?? [], [applications.data]);
   const canCreate = Boolean(client && subjects.data?.some(item => item.subjectId === applicantAccount));
 
-  const startNew = () => setDraft(emptyDraft(applicantAccount));
+  const startNew = () => setDraft(emptyDraft(applicantAccount, companies.data?.[0]?.companyId ?? ""));
   const error = save.error ?? submit.error;
 
   return (
@@ -102,12 +121,13 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         </div>
       </header>
 
-      {!client || applications.isError || subjects.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
-      {client && (applications.isPending || subjects.isPending) ? <div className={styles.notice} role="status">Project 신청 정보를 확인하고 있습니다.</div> : null}
+      {!client || applications.isError || subjects.isError || companies.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
+      {client && (applications.isPending || subjects.isPending || companies.isPending) ? <div className={styles.notice} role="status">Project 신청 정보를 확인하고 있습니다.</div> : null}
       {client && !subjects.isPending && !subjects.isError && !canCreate ? <div className={styles.notice} role="alert">현재 사용자의 ACTIVE 조직 소속을 확인할 수 없습니다.</div> : null}
       {error ? <div className={styles.notice} role="alert">{error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}</div> : null}
 
       {draft ? <DraftEditor
+        accountCatalogClient={accountCatalogClient}
         applicant={applicantAccount}
         draft={draft}
         subjects={subjects.data ?? []}
@@ -124,9 +144,9 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
         <span aria-live="polite">{rows.length}건</span>
       </div>
       {rows.length ? <div className={styles.tableFrame}><table className={styles.table}>
-        <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>상태</th><th>상신일</th><th>등록코드</th><th>활성화 준비</th><th>작업</th></tr></thead>
+        <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>Project 승인</th><th>상신일</th><th>등록코드</th><th>Project 준비</th><th>예산 준비</th><th>비용 집행</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
-          <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{subjectDisplay(item.projectManagerSubjectId, subjects.data ?? [])}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill>{item.rejectionReceipt ? <div className={styles.rejection}><time>{formatDateTime(item.rejectionReceipt.rejectedAt)}</time><span>{item.rejectionReceipt.rejectionReason}</span></div> : null}</td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{readinessProjection(item)}</td>
+          <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{subjectDisplay(item.projectManagerSubjectId, subjects.data ?? [])}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill>{item.rejectionReceipt ? <div className={styles.rejection}><time>{formatDateTime(item.rejectionReceipt.rejectedAt)}</time><span>{item.rejectionReceipt.rejectionReason}</span></div> : null}</td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{projectReadinessProjection(item)}</td><td>{budgetReadinessProjection(item)}</td><td>{spendingAuthorityProjection(item)}</td>
           <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
@@ -134,7 +154,8 @@ export function ProjectApplicationPage({ client }: { readonly client: ProjectApp
   );
 }
 
-function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, onSave }: {
+function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending, onCancel, onChange, onSave }: {
+  readonly accountCatalogClient: BusinessAccountCatalogClientPort | null;
   readonly applicant: string;
   readonly draft: DraftState;
   readonly subjects: readonly ProjectApplicationSubjectReference[];
@@ -146,6 +167,14 @@ function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, 
   const readOnly = draft.projectRequestCode !== null && draft.expectedVersion === null;
   const update = <K extends keyof DraftState>(key: K, value: DraftState[K]) => onChange({ ...draft, [key]: value });
   const updateMember = (rowId: string, patch: Partial<MemberDraft>) => update("members", draft.members.map(member => member.rowId === rowId ? { ...member, ...patch } : member));
+  const effectiveOn = wireDateForQuery(draft.startDate);
+  const accountCatalog = useQuery({
+    queryKey: ["project-budget-account-catalog", accountCatalogClient?.clientMode, draft.companyId, effectiveOn, draft.currency],
+    queryFn: () => accountCatalogClient!.get({ companyId: draft.companyId, effectiveOn, transactionCurrency: draft.currency }),
+    enabled: Boolean(accountCatalogClient && draft.budgetMode === "ACCOUNT_DETAILED" && draft.companyId && effectiveOn),
+  });
+  const updateBudgetLine = (rowId: string, patch: Partial<BudgetLineDraft>) => update("budgetLines", draft.budgetLines.map(line => line.rowId === rowId ? { ...line, ...patch } : line));
+  const detailedTotal = draft.budgetLines.reduce((sum, line) => sum + decimalValue(line.amount), 0);
   return <form className={styles.editor} onSubmit={event => { event.preventDefault(); onSave(); }}>
     <header className={styles.editorHeader}><div><p>{draft.projectRequestCode ?? "신규 신청"}</p><h2>Project 신청서</h2></div><div className={styles.headerActions}><Button type="button" size="sm" variant="ghost" onClick={onCancel}>닫기</Button>{!readOnly ? <Button type="submit" size="sm" disabled={pending}>{pending ? "저장 중" : "DRAFT 저장"}</Button> : null}</div></header>
     {draft.sourceState === "REJECTED" && draft.rejectionReceipt ? <div className={styles.notice} role="status"><strong>반려 보완</strong><span>{formatDateTime(draft.rejectionReceipt.rejectedAt)} · {draft.rejectionReceipt.rejectionReason}</span><small>내용을 변경해 새 revision으로 저장한 뒤 다시 상신할 수 있습니다.</small></div> : null}
@@ -165,6 +194,33 @@ function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, 
       {draft.pendingFiles.length ? <ul>{draft.pendingFiles.map(file => <li key={`${file.name}-${file.size}`}><span>{file.name}</span><small>저장 시 업로드 · {formatBytes(file.size)}</small></li>)}</ul> : null}
       {!readOnly ? <Input label="첨부파일 선택" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.zip,.docx,.xlsx,.pptx,.hwp" disabled={!draft.projectRequestCode} hint={draft.projectRequestCode ? "저장하면 선택한 파일을 불변 manifest로 잠급니다." : "DRAFT를 먼저 저장한 후 첨부할 수 있습니다."} onChange={event => update("pendingFiles", Array.from(event.currentTarget.files ?? []))} /> : null}
     </section>
+    <section className={styles.budget} aria-labelledby="project-budget-editor-title">
+      <header><div><p>초기 예산</p><h3 id="project-budget-editor-title">Project 예산 계획</h3></div><span>{draft.budgetMode === "ROUGH" ? "개략 예산" : `${draft.budgetLines.length}개 계정 · ${formatAmount(detailedTotal, draft.currency)}`}</span></header>
+      <div className={styles.formGrid}>
+        <Select label="예산 작성 방식" value={draft.budgetMode} disabled={readOnly} onChange={event => update("budgetMode", event.target.value as DraftState["budgetMode"])}>
+          <option value="ROUGH">개략 총액</option>
+          <option value="ACCOUNT_DETAILED">계정과목별 상세</option>
+        </Select>
+        {draft.budgetMode === "ROUGH" ? <Input label={`예산 총액 (${draft.currency})`} value={draft.roughTotalAmount} inputMode="decimal" required readOnly={readOnly} onChange={event => update("roughTotalAmount", event.target.value)} /> : null}
+      </div>
+      <Textarea label="예산 산정 근거" rows={3} value={draft.budgetRationale} required disabled={readOnly} maxLength={1000} onChange={event => update("budgetRationale", event.target.value)} />
+      {draft.budgetMode === "ACCOUNT_DETAILED" ? <>
+        {accountCatalog.isError ? <div className={styles.notice} role="alert">회사·시작일·통화 기준의 계정과목을 불러오지 못했습니다.</div> : null}
+        <div className={styles.budgetLines}>
+          {draft.budgetLines.map((line, index) => <div className={styles.budgetLine} key={line.rowId}>
+            <Select label={`계정과목 ${index + 1}`} value={line.accountCode} required disabled={readOnly || accountCatalog.isPending} onChange={event => updateBudgetLine(line.rowId, { accountCode: event.target.value })}>
+              <option value="" disabled>계정과목 선택</option>
+              {(accountCatalog.data?.accounts ?? []).map(account => <option key={account.account_code} value={account.account_code}>{account.account_code} · {account.account_name}</option>)}
+            </Select>
+            <Input label={`금액 (${draft.currency})`} value={line.amount} inputMode="decimal" required readOnly={readOnly} onChange={event => updateBudgetLine(line.rowId, { amount: event.target.value })} />
+            <Input label="라인 근거" value={line.rationale} required readOnly={readOnly} onChange={event => updateBudgetLine(line.rowId, { rationale: event.target.value })} />
+            {!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("budgetLines", draft.budgetLines.filter(item => item.rowId !== line.rowId))}>삭제</Button> : null}
+          </div>)}
+        </div>
+        {!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => update("budgetLines", [...draft.budgetLines, emptyBudgetLine()])}>계정과목 추가</Button> : null}
+      </> : null}
+      <small className={styles.budgetHint}>{draft.budgetMode === "ROUGH" ? "Project 승인 후에도 계정과목별 상세 예산이 승인되기 전에는 비용을 집행할 수 없습니다." : "Project 심의위원회가 이 계정과목별 예산을 Project와 함께 승인합니다."}</small>
+    </section>
     <section className={styles.members} aria-labelledby="project-member-editor-title"><header><div><p>초기 멤버</p><h3 id="project-member-editor-title">Project 멤버</h3></div>{!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => update("members", [...draft.members, { rowId: crypto.randomUUID(), subjectId: "", memberRole: "MEMBER" }])}>멤버 추가</Button> : null}</header>
       {draft.members.map(member => <div className={styles.memberRow} key={member.rowId}><Select label="사용자" value={member.subjectId} required disabled={readOnly} onChange={event => updateMember(member.rowId, { subjectId: event.target.value })}><option value="" disabled>멤버 선택</option>{subjects.map(item => <option key={item.subjectId} value={item.subjectId}>{subjectLabel(item)}</option>)}</Select><Select label="역할" value={member.memberRole} disabled={readOnly} onChange={event => updateMember(member.rowId, { memberRole: event.target.value as ProjectApplicationMemberRole })}><option value="MEMBER">Member</option><option value="VIEWER">Viewer</option></Select>{!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("members", draft.members.filter(item => item.rowId !== member.rowId))}>삭제</Button> : null}</div>)}
       {!draft.members.length ? <p className={styles.emptyMembers}>추가 멤버가 없습니다. Owner와 PM은 자동으로 포함됩니다.</p> : null}
@@ -172,12 +228,13 @@ function DraftEditor({ applicant, draft, subjects, pending, onCancel, onChange, 
   </form>;
 }
 
-function emptyDraft(applicant: string): DraftState {
-  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], sourceState: null, rejectionReceipt: null };
+function emptyDraft(applicant: string, companyId: string): DraftState {
+  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], sourceState: null, rejectionReceipt: null, companyId, budgetMode: "ROUGH", budgetRationale: "", roughTotalAmount: "0", budgetLines: [] };
 }
 
 function toDraft(value: ProjectApplication): DraftState {
-  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt };
+  const intent = value.budgetIntent;
+  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt, companyId: value.companyId, budgetMode: intent?.mode ?? "ROUGH", budgetRationale: intent?.rationale ?? "", roughTotalAmount: intent?.rough?.total_amount ?? "0", budgetLines: intent?.account_lines.map(line => ({ rowId: crypto.randomUUID(), accountCode: line.account_code, amount: line.amount, rationale: line.rationale })) ?? [] };
 }
 
 function draftInput(value: DraftState): ProjectApplicationDraftInput {
@@ -186,8 +243,43 @@ function draftInput(value: DraftState): ProjectApplicationDraftInput {
   if (endDate && startDate && endDate < startDate) throw new Error("종료일은 시작일보다 빠를 수 없습니다.");
   const members = value.members.map(item => ({ subject_id: item.subjectId.trim(), member_role: item.memberRole }));
   if (members.some(item => !item.subject_id)) throw new Error("멤버 계정을 입력해 주세요.");
-  return { purpose_type: value.purposeType, name: value.name.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, start_date: startDate, end_date: endDate, currency: value.currency, overview: value.overview.trim(), attachment_manifest: value.attachmentManifest };
+  if (!startDate) throw new Error("Project 시작일을 입력해 주세요.");
+  const budgetIntent = projectBudgetIntentInput(value, startDate, endDate);
+  return { purpose_type: value.purposeType, name: value.name.trim(), project_manager_subject_id: value.managerSubjectId.trim(), initial_members: members, start_date: startDate, end_date: endDate, currency: value.currency, overview: value.overview.trim(), attachment_manifest: value.attachmentManifest, budget_intent: budgetIntent };
 }
+
+function projectBudgetIntentInput(value: DraftState, startDate: string, endDate: string | null): ProjectBudgetIntentInput {
+  const rationale = value.budgetRationale.trim();
+  if (!rationale) throw new Error("예산 산정 근거를 입력해 주세요.");
+  const base = {
+    schema_version: "eos_project_budget_intent.v1" as const,
+    requested_posting_policy: null,
+    fiscal_year: Number(startDate.slice(0, 4)),
+    effective_from: startDate,
+    effective_until: endDate,
+    rationale,
+  };
+  if (value.budgetMode === "ROUGH") {
+    return { ...base, mode: "ROUGH", rough: { currency: value.currency, total_amount: canonicalAmount(value.roughTotalAmount, true) }, account_lines: [] };
+  }
+  if (!value.budgetLines.length) throw new Error("상세 예산 계정과목을 하나 이상 추가해 주세요.");
+  const seen = new Set<string>();
+  const accountLines = value.budgetLines.map((line, index) => {
+    const accountCode = line.accountCode.trim();
+    const lineRationale = line.rationale.trim();
+    if (!accountCode || !lineRationale) throw new Error("모든 예산 라인의 계정과목과 근거를 입력해 주세요.");
+    if (seen.has(accountCode)) throw new Error("동일 계정과목은 한 번만 입력할 수 있습니다.");
+    seen.add(accountCode);
+    return { line_no: index + 1, account_code: accountCode, currency: value.currency, amount: canonicalAmount(line.amount, false), partition_intent: null, effective_from: startDate, effective_until: endDate, rationale: lineRationale };
+  });
+  return { ...base, mode: "ACCOUNT_DETAILED", rough: null, account_lines: accountLines };
+}
+
+function emptyBudgetLine(): BudgetLineDraft { return { rowId: crypto.randomUUID(), accountCode: "", amount: "", rationale: "" }; }
+function canonicalAmount(value: string, allowZero: boolean) { const normalized = value.trim().replaceAll(",", ""); if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(normalized)) throw new Error("예산 금액은 소수점 4자리 이내의 숫자로 입력해 주세요."); const amount = Number(normalized); if (!Number.isFinite(amount) || (allowZero ? amount < 0 : amount <= 0)) throw new Error(allowZero ? "예산 총액은 0 이상이어야 합니다." : "상세 예산 금액은 0보다 커야 합니다."); return amount.toFixed(4); }
+function decimalValue(value: string) { const amount = Number(value.replaceAll(",", "")); return Number.isFinite(amount) ? amount : 0; }
+function formatAmount(value: number, currency: string) { return new Intl.NumberFormat("ko-KR", { style: "currency", currency, maximumFractionDigits: ["KRW", "JPY", "VND"].includes(currency) ? 0 : 2 }).format(value); }
+function wireDateForQuery(value: string) { return /^\d{4}\/\d{2}\/\d{2}$/.test(value.trim()) ? value.trim().replaceAll("/", "-") : ""; }
 
 function subjectLabel(value: ProjectApplicationSubjectReference) { return `${value.accountId} · ${value.displayName} · ${value.departmentName}`; }
 function subjectDisplay(subjectId: string, subjects: readonly ProjectApplicationSubjectReference[]) { const found = subjects.find(item => item.subjectId === subjectId); return found ? subjectLabel(found) : subjectId; }
@@ -199,7 +291,7 @@ function stateLabel(value: ProjectApplicationState) { return ({ DRAFT: "작성 �
 function stateTone(value: ProjectApplicationState): "neutral" | "info" | "success" | "danger" { return value === "APPROVED" ? "success" : value === "REJECTED" ? "danger" : value === "SUBMITTED" ? "info" : "neutral"; }
 function purposeLabel(value: ProjectApplicationPurpose) { return ({ D: "개발", M: "제조", S: "영업", O: "운영", I: "투자", G: "경영" } as const)[value]; }
 function formatDateTime(value: string | null) { if (!value) return "-"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "-"; const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(date); const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? ""; return `${part("year")}/${part("month")}/${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`; }
-function readinessProjection(value: ProjectApplication) {
+function projectReadinessProjection(value: ProjectApplication) {
   const readiness = value.handoffReadiness;
   if (!readiness) return "-";
   if (readiness.downstreamReady) return <StatusPill tone="success">사용 가능</StatusPill>;
@@ -209,4 +301,16 @@ function readinessProjection(value: ProjectApplication) {
       ? "권한 동기화 중"
       : "Project Agent 동기화 중";
   return <StatusPill tone={readiness.authorizationSyncState === "FAILED" || readiness.agentSyncState === "FAILED" ? "danger" : "info"}>{detail}</StatusPill>;
+}
+function budgetReadinessProjection(value: ProjectApplication) {
+  const readiness = value.handoffReadiness;
+  if (!readiness) return "-";
+  const labels = { LEGACY_NOT_DECLARED: "기존 Project", BUDGET_DETAIL_REQUIRED: "상세 필요", INITIAL_FINALIZATION_PENDING: "승격 중", BUDGET_APPROVED: "승인", BUDGET_AMENDMENT_PENDING: "변경 결재 중", BUDGET_BLOCKED: "차단" } as const;
+  const tone = readiness.budgetReadiness === "BUDGET_APPROVED" ? "success" : readiness.budgetReadiness === "BUDGET_BLOCKED" ? "danger" : "info";
+  return <span title={readiness.budgetBlockReason ?? undefined}><StatusPill tone={tone}>{labels[readiness.budgetReadiness]}</StatusPill></span>;
+}
+function spendingAuthorityProjection(value: ProjectApplication) {
+  const authority = value.handoffReadiness?.spendingAuthority;
+  if (!authority) return "-";
+  return <StatusPill tone={authority === "AVAILABLE" ? "success" : "neutral"}>{authority === "AVAILABLE" ? "가능" : "차단"}</StatusPill>;
 }

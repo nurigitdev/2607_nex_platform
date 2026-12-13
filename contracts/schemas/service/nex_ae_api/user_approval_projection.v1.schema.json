@@ -305,7 +305,9 @@
         "project_owner_subject_id": {"$ref": "#/$defs/text"},
         "project_manager_subject_id": {"$ref": "#/$defs/text"},
         "company_id": {"type": "string", "format": "uuid"},
-        "nvt_project_id": {"type": "string", "format": "uuid"},
+        "nvt_project_id": {
+          "oneOf": [{"type": "null"}, {"type": "string", "format": "uuid"}]
+        },
         "start_date": {
           "oneOf": [{"type": "null"}, {"type": "string", "format": "date"}]
         },
@@ -326,7 +328,69 @@
             }
           }
         },
-        "attachment_count": {"type": "integer", "minimum": 0, "maximum": 20}
+        "attachment_count": {"type": "integer", "minimum": 0, "maximum": 20},
+        "budget_intent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version", "mode", "context_kind", "requested_posting_policy",
+            "fiscal_year", "effective_from", "effective_until", "rationale",
+            "rough", "account_lines"
+          ],
+          "properties": {
+            "schema_version": {"const": "ae_project_budget_intent.v1"},
+            "mode": {"enum": ["ROUGH", "ACCOUNT_DETAILED"]},
+            "context_kind": {"enum": ["ANNUAL_MOTHER", "CHILD_PROJECT"]},
+            "requested_posting_policy": {
+              "oneOf": [{"type": "null"}, {"enum": ["CHILD_ONLY", "MOTHER_AND_CHILD"]}]
+            },
+            "fiscal_year": {"type": "integer", "minimum": 2000, "maximum": 9999},
+            "effective_from": {"type": "string", "format": "date"},
+            "effective_until": {
+              "oneOf": [{"type": "null"}, {"type": "string", "format": "date"}]
+            },
+            "rationale": {"$ref": "#/$defs/text"},
+            "rough": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["currency", "total_amount"],
+                  "properties": {
+                    "currency": {"$ref": "#/$defs/currency"},
+                    "total_amount": {"$ref": "#/$defs/amount"}
+                  }
+                }
+              ]
+            },
+            "account_lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line_no", "account_code", "currency", "amount",
+                  "effective_from", "effective_until", "rationale", "partition_intent"
+                ],
+                "properties": {
+                  "line_no": {"type": "integer", "minimum": 1},
+                  "account_code": {"$ref": "#/$defs/text"},
+                  "currency": {"$ref": "#/$defs/currency"},
+                  "amount": {"$ref": "#/$defs/amount"},
+                  "effective_from": {"type": "string", "format": "date"},
+                  "effective_until": {
+                    "oneOf": [{"type": "null"}, {"type": "string", "format": "date"}]
+                  },
+                  "rationale": {"$ref": "#/$defs/text"},
+                  "partition_intent": {
+                    "oneOf": [{"type": "null"}, {"enum": ["MOTHER_DIRECT", "UNALLOCATED_POOL"]}]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "metadata": {

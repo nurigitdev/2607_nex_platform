@@ -438,6 +438,18 @@ describe("Approval Inbox React surface", () => {
           { subject_id: "employee-2001", member_role: "MANAGER" },
         ],
         attachment_count: 1,
+        budget_intent: {
+          schema_version: "ae_project_budget_intent.v1" as const,
+          mode: "ROUGH" as const,
+          context_kind: "ANNUAL_MOTHER" as const,
+          requested_posting_policy: "CHILD_ONLY" as const,
+          fiscal_year: 2027,
+          effective_from: "2027-01-01",
+          effective_until: "2027-12-31",
+          rationale: "연간 운영 예산",
+          rough: { currency: "KRW", total_amount: "300000000.0000" },
+          account_lines: [],
+        },
       },
     }));
     renderPage({ ...base, getApprovalProjection });
@@ -446,6 +458,9 @@ describe("Approval Inbox React surface", () => {
     expect(screen.getByText("고객용 개발 환경과 운영 절차를 구축합니다.")).toBeInTheDocument();
     expect(screen.getByText("2026/12/01 - 2027/11/30")).toBeInTheDocument();
     expect(screen.getAllByText("employee-2001")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "초기 예산 계획" })).toBeInTheDocument();
+    expect(screen.getByText("연간 운영 예산")).toBeInTheDocument();
+    expect(screen.getByText(/300,000,000/)).toBeInTheDocument();
     expect(screen.queryByText("company-internal")).toBeNull();
     expect(screen.queryByText("nvt-internal")).toBeNull();
   });

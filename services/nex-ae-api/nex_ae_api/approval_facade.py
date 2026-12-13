@@ -979,7 +979,10 @@ def _load_project_application_review_display(
     )
     if (
         display.get("schema_version")
-        != "eos_project_application_review_display.v1"
+        not in {
+            "eos_project_application_review_display.v1",
+            "eos_project_application_review_display.v2",
+        }
         or display.get("tenant_id") != tenant_id
         or display.get("project_request_code") != request_code
         or not isinstance(display.get("attachments"), list)
@@ -1177,6 +1180,7 @@ def _project_application_user_display(
         "end_date",
         "currency",
         "initial_members",
+        "budget_intent",
     )
     return {field: display.get(field) for field in fields}
 

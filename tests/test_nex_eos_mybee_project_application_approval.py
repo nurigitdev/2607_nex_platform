@@ -622,7 +622,13 @@ def test_project_handoff_readiness_rejects_inconsistent_application_binding(
     application,
 ) -> None:
     with pytest.raises(EosProjectApplicationError, match="Project binding"):
-        _project_handoff_readiness(MagicMock(), application)
+        _project_handoff_readiness(
+            MagicMock(),
+            application,
+            application_payload={
+                "schema_version": "eos_project_application_draft.v2"
+            },
+        )
 
 
 @pytest.mark.parametrize("project", (None, {"project_code": "VO00D269999"}))
@@ -641,6 +647,9 @@ def test_project_handoff_readiness_rejects_missing_or_mismatched_project(
                 "tenant_id": TENANT,
                 "approved_project_id": APPLICATION_ID,
                 "approved_project_code": "VO00D260001",
+            },
+            application_payload={
+                "schema_version": "eos_project_application_draft.v2"
             },
         )
 
@@ -828,6 +837,9 @@ def test_two_stage_committee_finalizes_one_project_and_exact_replay(runtime) -> 
         "project_version": 1,
         "authorization_sync_state": "PENDING",
         "agent_sync_state": "PENDING",
+        "budget_readiness": "LEGACY_NOT_DECLARED",
+        "budget_block_reason": None,
+        "spending_authority": "BLOCKED",
         "downstream_ready": False,
     }
 

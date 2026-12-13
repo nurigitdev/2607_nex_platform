@@ -34,6 +34,8 @@ from nex_eos import (
 )
 from nex_eos import approval_policies as approval_policy_module
 from nex_eos import project_application_approvals as approval_module
+from nex_eos import project_initial_budget_detail_admission as detail_admission_module
+from nex_eos.authorization import AuthorizationSubjectDenied
 from nex_eos.budget_books import BudgetBookCommitCommand
 from nex_eos.budget_requests import EosBudgetRequestError, _source_lineage
 from nex_eos.project_budget_intents import (
@@ -49,12 +51,17 @@ from nex_eos.project_initial_budget_finalizer import (
     EosProjectInitialBudgetFinalizerError,
     _budget_attachments,
 )
+from nex_eos.project_initial_budget_detail_admission import (
+    EosProjectInitialBudgetDetailAdmissionError,
+    EosProjectInitialBudgetDetailAdmissionService,
+)
 from nex_runtime import psycopg_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
 from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -76,6 +83,9 @@ NOW = datetime(2027, 1, 2, 9, tzinfo=UTC)
 HASH = "sha256:" + "a" * 64
 DATABASE_URL = os.getenv("NEX_EOS_TEST_DATABASE_URL", "")
 POSTGRES_SMOKE = os.getenv("NEX_EOS_MYBEE_W80_CA00S8B4_POSTGRES_SMOKE") == "1"
+POSTGRES_DETAIL_SMOKE = (
+    os.getenv("NEX_EOS_MYBEE_W80_CA00S8B5_POSTGRES_SMOKE") == "1"
+)
 
 
 class AuthorizationSource:
@@ -571,6 +581,16 @@ def test_positive_budget_final_approval_atomically_activates_initial_authority()
         assert finalized["approval_state"] == "APPROVED"
         assert finalized["application_state"] == "APPROVED"
         assert replay["created"] is False
+        projected = SqlAlchemyEosProjectApplicationRepository(
+            sessions
+        ).get_by_request_code(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+        )
+        assert projected["handoff_readiness"]["budget_readiness"] == (
+            "BUDGET_APPROVED"
+        )
+        assert projected["handoff_readiness"]["spending_authority"] == "AVAILABLE"
         with sessions() as session:
             for table in (
                 EOS_PROJECT_TABLE,
@@ -665,6 +685,524 @@ def test_rough_budget_approval_activates_project_without_spend_authority():
                 EOS_PROJECT_BUDGET_BINDING_TABLE,
             ):
                 assert session.scalar(select(func.count()).select_from(table)) == 0
+    finally:
+        engine.dispose()
+
+
+def _approved_rough_detail_runtime(*, engine_override=None):
+    engine, sessions, submitted, authorization, _wc, approval, _intent = _runtime(
+        budget_mode="ROUGH", engine=engine_override
+    )
+    first = approval.request_approval(
+        tenant_id=TENANT,
+        project_request_code=submitted["project_request_code"],
+        approval_policy_id=POLICY,
+        expected_version=submitted["version"],
+        requester_subject_id=APPLICANT,
+    )["wc_publication"]["work_item"]
+    finance = approval.ingest_wc_delivery(
+        _delivery(first, principal=TEAM_LEAD, decision="APPROVE", suffix=1)
+    )["wc_publication"]["work_item"]
+    approval.ingest_wc_delivery(
+        _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=2)
+    )
+    detail = EosProjectInitialBudgetDetailAdmissionService(
+        session_factory=sessions,
+        applications=SqlAlchemyEosProjectApplicationRepository(sessions),
+        finalizer=approval._initial_budget_finalizer,
+        authorization_source=authorization,
+        clock=lambda: NOW + timedelta(minutes=3),
+    )
+    business_detail = {
+        key: value
+        for key, value in _budget_intent().items()
+        if key not in {"context_kind", "intent_hash"}
+    }
+    return engine, sessions, submitted, detail, business_detail
+
+
+def test_rough_budget_detail_admission_is_exact_replay_safe_and_unlocks_spend():
+    engine, sessions, submitted, service, business_detail = (
+        _approved_rough_detail_runtime()
+    )
+    try:
+        first = service.admit(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            detailed_budget_intent=business_detail,
+            admitted_by=FINANCE,
+        )
+        replay = service.admit(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            detailed_budget_intent=business_detail,
+            admitted_by=FINANCE,
+        )
+        implicit_policy_replay = service.admit(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            detailed_budget_intent={
+                **business_detail,
+                "requested_posting_policy": None,
+            },
+            admitted_by=FINANCE,
+        )
+        assert replay["detail_admission_hash"] == first["detail_admission_hash"]
+        assert implicit_policy_replay["detail_admission_hash"] == first[
+            "detail_admission_hash"
+        ]
+        assert replay["budget_request_id"] == first["budget_request_id"]
+        assert replay["budget_readiness"] == "BUDGET_APPROVED"
+        assert replay["spending_authority"] == "BLOCKED"
+        application = SqlAlchemyEosProjectApplicationRepository(
+            sessions
+        ).get_by_request_code(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+        )
+        assert application["handoff_readiness"]["budget_readiness"] == (
+            "BUDGET_APPROVED"
+        )
+        assert application["handoff_readiness"]["spending_authority"] == "BLOCKED"
+        with sessions() as session:
+            for table in (
+                EOS_BUDGET_BOOK_TABLE,
+                EOS_BUDGET_REQUEST_TABLE,
+                EOS_BUDGET_TABLE,
+            ):
+                assert session.scalar(select(func.count()).select_from(table)) == 1
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(
+                        EOS_PROJECT_BUDGET_BINDING_TABLE
+                    )
+                )
+                == 0
+            )
+    finally:
+        engine.dispose()
+
+
+def test_rough_budget_detail_admission_rejects_sod_and_ceiling_expansion():
+    engine, _sessions, submitted, service, business_detail = (
+        _approved_rough_detail_runtime()
+    )
+    try:
+        with pytest.raises(
+            EosProjectInitialBudgetDetailAdmissionError,
+            match="Fresh finance authority",
+        ):
+            service.admit(
+                tenant_id=TENANT,
+                project_request_code=submitted["project_request_code"],
+                detailed_budget_intent=business_detail,
+                admitted_by=TEAM_LEAD,
+            )
+        expanded = {
+            **business_detail,
+            "account_lines": [
+                {**business_detail["account_lines"][0], "amount": "1000001.0000"}
+            ],
+        }
+        with pytest.raises(
+            EosProjectInitialBudgetDetailAdmissionError,
+            match="must equal the approved ROUGH ceiling",
+        ):
+            service.admit(
+                tenant_id=TENANT,
+                project_request_code=submitted["project_request_code"],
+                detailed_budget_intent=expanded,
+                admitted_by=FINANCE,
+            )
+    finally:
+        engine.dispose()
+
+
+class _DetailAdmissionApplicationSource:
+    def __init__(self, value=None, *, error=None) -> None:
+        self.value = value
+        self.error = error
+
+    def get_by_request_code(self, **_kwargs):
+        return self.value
+
+    def admit_budget_intent(self, **_kwargs):
+        if self.error is not None:
+            raise self.error
+        raise AssertionError("detail admission was not expected")
+
+
+class _DetailAdmissionAuthorizationSource:
+    def __init__(self, value=None, *, error=None) -> None:
+        self.value = value
+        self.error = error
+
+    def effective_authorization(self, **_kwargs):
+        if self.error is not None:
+            raise self.error
+        return self.value
+
+
+def _detail_authorization(*, subject_id=FINANCE):
+    return {
+        "active": True,
+        "tenant_id": TENANT,
+        "subject_id": subject_id,
+        "scopes": [PROJECT_INITIAL_BUDGET_FINANCE_SCOPE],
+        "roles": ["finance_approver"],
+        "revision_hash": HASH,
+    }
+
+
+def _detail_application(*, state="APPROVED", payload=None, applicant=APPLICANT):
+    return {
+        "tenant_id": TENANT,
+        "application_id": APPLICATION,
+        "current_revision": 1,
+        "state": state,
+        "applicant_subject_id": applicant,
+        "approved_project_id": NVT,
+        "approved_project_code": "VO00O270001",
+        "payload": payload
+        if payload is not None
+        else {
+            "schema_version": "eos_project_application_draft.v3",
+            "company_id": COMPANY,
+            "nvt_project_id": NVT,
+            "budget_intent": _rough_budget_intent(),
+            "budget_authority_context": {
+                "schema_version": "eos_project_budget_authority_context.v1",
+                "context_kind": "ANNUAL_MOTHER",
+                "fiscal_year": 2027,
+                "budget_book_status": None,
+                "book_version": None,
+                "mother_project_code": None,
+                "posting_policy": None,
+            },
+        },
+    }
+
+
+def _detail_service(*, application=None, authorization=None, application_error=None):
+    return EosProjectInitialBudgetDetailAdmissionService(
+        session_factory=None,
+        applications=_DetailAdmissionApplicationSource(
+            application, error=application_error
+        ),
+        finalizer=None,
+        authorization_source=_DetailAdmissionAuthorizationSource(
+            authorization or _detail_authorization()
+        ),
+        clock=lambda: NOW,
+    )
+
+
+@pytest.mark.parametrize(
+    ("application", "subject_id", "match"),
+    [
+        (None, FINANCE, "not found"),
+        (
+            _detail_application(
+                payload={
+                    "schema_version": "eos_project_application_draft.v2",
+                }
+            ),
+            FINANCE,
+            "not awaiting",
+        ),
+        (_detail_application(state="SUBMITTED"), FINANCE, "must be approved"),
+        (_detail_application(applicant=FINANCE), FINANCE, "cannot admit"),
+    ],
+)
+def test_detail_admission_rejects_ineligible_project_sources(
+    application, subject_id, match
+):
+    service = _detail_service(application=application)
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match=match):
+        service.admit(
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+            detailed_budget_intent={},
+            admitted_by=subject_id,
+        )
+
+
+@pytest.mark.parametrize(
+    ("source", "match", "status_code"),
+    [
+        (
+            _DetailAdmissionAuthorizationSource(
+                error=AuthorizationSubjectDenied("inactive")
+            ),
+            "OA denied",
+            403,
+        ),
+        (
+            _DetailAdmissionAuthorizationSource(error=RuntimeError("offline")),
+            "unavailable",
+            503,
+        ),
+        (
+            _DetailAdmissionAuthorizationSource(value={"active": True}),
+            "Fresh finance authority",
+            403,
+        ),
+    ],
+)
+def test_detail_admission_authority_is_typed_and_fail_closed(
+    source, match, status_code
+):
+    service = EosProjectInitialBudgetDetailAdmissionService(
+        session_factory=None,
+        applications=_DetailAdmissionApplicationSource(None),
+        finalizer=None,
+        authorization_source=source,
+    )
+    with pytest.raises(
+        EosProjectInitialBudgetDetailAdmissionError, match=match
+    ) as raised:
+        service._authorize(tenant_id=TENANT, subject_id=FINANCE)
+    assert raised.value.status_code == status_code
+
+
+def test_detail_admission_wraps_application_contract_error_and_invalid_replay():
+    contract_error = EosProjectBudgetIntentError("EOS_BUDGET_INVALID", "bad detail")
+    service = _detail_service(
+        application=_detail_application(), application_error=contract_error
+    )
+    service._source_detail_hashes = lambda **_kwargs: set()
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as raised:
+        service.admit(
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+            detailed_budget_intent={},
+            admitted_by=FINANCE,
+        )
+    assert raised.value.error_code == "EOS_PROJECT_INITIAL_BUDGET_DETAIL_INVALID"
+    assert raised.value.status_code == 422
+
+    class ApplicationAdmissionError(RuntimeError):
+        error_code = "EOS_PROJECT_APPLICATION_DETAIL_DENIED"
+        status_code = 409
+        detail = "application detail denied"
+        retryable = False
+
+    service._applications.error = ApplicationAdmissionError()
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as mapped:
+        service.admit(
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+            detailed_budget_intent={},
+            admitted_by=FINANCE,
+        )
+    assert mapped.value.error_code == "EOS_PROJECT_APPLICATION_DETAIL_DENIED"
+
+    original_error = EosProjectInitialBudgetDetailAdmissionError(
+        "EOS_DETAIL_ALREADY_TYPED", "already typed"
+    )
+    service._applications.error = original_error
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as unchanged:
+        service.admit(
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+            detailed_budget_intent={},
+            admitted_by=FINANCE,
+        )
+    assert unchanged.value is original_error
+
+    service._source_detail_hashes = lambda **_kwargs: {HASH}
+    with pytest.raises(
+        EosProjectInitialBudgetDetailAdmissionError,
+        match="must not contain authority fields",
+    ):
+        service.admit(
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+            detailed_budget_intent={},
+            admitted_by=FINANCE,
+        )
+
+
+@pytest.mark.parametrize(
+    ("detailed_patch", "context_patch", "match"),
+    [
+        ({"mode": "ROUGH"}, {}, "requires ACCOUNT_DETAILED"),
+        ({"fiscal_year": 2028}, {}, "changed the approved ROUGH scope"),
+        ({}, {"fiscal_year": 2028}, "authority context changed"),
+        (
+            {"account_lines": [{**_budget_intent()["account_lines"][0], "currency": "USD"}]},
+            {},
+            "currency differs",
+        ),
+    ],
+)
+def test_detail_admission_exact_scope_rejects_drift(
+    detailed_patch, context_patch, match
+):
+    original = _rough_budget_intent()
+    detailed = {**_budget_intent(), **detailed_patch}
+    context = _detail_application()["payload"]["budget_authority_context"]
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match=match):
+        detail_admission_module._require_exact_detail(
+            original=original,
+            detailed=detailed,
+            original_context=context,
+            admitted_context={**context, **context_patch},
+        )
+
+
+class _DetailAdmissionResult:
+    def __init__(self, value=None, *, scalars=()) -> None:
+        self.value = value
+        self.scalar_values = scalars
+
+    def mappings(self):
+        return self
+
+    def one_or_none(self):
+        return self.value
+
+    def scalars(self):
+        return self.scalar_values
+
+
+class _DetailAdmissionSession:
+    def __init__(self, values) -> None:
+        self.values = iter(values)
+
+    def execute(self, _statement):
+        value = next(self.values)
+        if isinstance(value, _DetailAdmissionResult):
+            return value
+        return _DetailAdmissionResult(value)
+
+
+def test_detail_admission_persistence_guards_reject_missing_or_drifted_sources():
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="not found"):
+        detail_admission_module._load_application(
+            _DetailAdmissionSession([None]),
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="not approved"):
+        detail_admission_module._load_application(
+            _DetailAdmissionSession([{"state": "SUBMITTED"}]),
+            tenant_id=TENANT,
+            project_request_code="VO00R270001",
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="revision"):
+        detail_admission_module._load_revision(
+            _DetailAdmissionSession([None]), _detail_application()
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="proof"):
+        detail_admission_module._load_approval(
+            _DetailAdmissionSession([None]), _detail_application()
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="not ACTIVE"):
+        detail_admission_module._require_active_project(
+            _DetailAdmissionSession([None]), _detail_application()
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="changed"):
+        detail_admission_module._require_unchanged_source(
+            application={"current_revision": 1},
+            revision={"payload": {"schema_version": "eos_project_application_draft.v2"}},
+            approval={
+                "budget_intent_hash": HASH,
+                "application_revision": 1,
+                "composite_approval_hash": HASH,
+            },
+            original_intent_hash=HASH,
+        )
+
+
+def test_detail_admission_rejects_different_replay_and_naive_clock():
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="different"):
+        detail_admission_module._require_single_detail_semantics(
+            _DetailAdmissionSession(
+                [_DetailAdmissionResult(scalars=["sha256:" + "c" * 64])]
+            ),
+            tenant_id=TENANT,
+            application_id=APPLICATION,
+            application_revision=1,
+            detailed_intent_hash="sha256:" + "b" * 64,
+        )
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError, match="timezone"):
+        detail_admission_module._aware(datetime(2027, 1, 1))
+
+
+def test_detail_admission_source_lookup_database_failure_is_retryable():
+    class FailingSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _statement):
+            raise SQLAlchemyError("source lookup failed")
+
+    service = _detail_service(application=_detail_application())
+    service._session_factory = lambda: FailingSession()
+    with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as raised:
+        service._source_detail_hashes(
+            tenant_id=TENANT,
+            application_id=APPLICATION,
+            application_revision=1,
+        )
+    assert raised.value.status_code == 503
+    assert raised.value.retryable is True
+
+
+def test_detail_admission_maps_finalizer_and_database_failures():
+    engine, _sessions, submitted, service, business_detail = (
+        _approved_rough_detail_runtime()
+    )
+
+    class FailingFinalizer:
+        def __init__(self, error) -> None:
+            self.error = error
+
+        def admit_rough_detail_in_session(self, *_args, **_kwargs):
+            raise self.error
+
+    try:
+        service._finalizer = FailingFinalizer(
+            EosProjectInitialBudgetFinalizerError("EOS_DETAIL_FINALIZER", "failed")
+        )
+        with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as finalizer:
+            service.admit(
+                tenant_id=TENANT,
+                project_request_code=submitted["project_request_code"],
+                detailed_budget_intent=business_detail,
+                admitted_by=FINANCE,
+            )
+        assert finalizer.value.error_code == "EOS_DETAIL_FINALIZER"
+
+        service._finalizer = FailingFinalizer(SQLAlchemyError("database failed"))
+        with pytest.raises(
+            EosProjectInitialBudgetDetailAdmissionError, match="persistence"
+        ) as database:
+            service.admit(
+                tenant_id=TENANT,
+                project_request_code=submitted["project_request_code"],
+                detailed_budget_intent=business_detail,
+                admitted_by=FINANCE,
+            )
+        assert database.value.status_code == 503
+        assert database.value.retryable is True
+
+        typed = EosProjectInitialBudgetDetailAdmissionError(
+            "EOS_DETAIL_TYPED", "typed failure"
+        )
+        service._finalizer = FailingFinalizer(typed)
+        with pytest.raises(EosProjectInitialBudgetDetailAdmissionError) as unchanged:
+            service.admit(
+                tenant_id=TENANT,
+                project_request_code=submitted["project_request_code"],
+                detailed_budget_intent=business_detail,
+                admitted_by=FINANCE,
+            )
+        assert unchanged.value is typed
     finally:
         engine.dispose()
 
@@ -1190,6 +1728,83 @@ def test_actual_postgres_atomic_project_and_initial_budget_finalization():
                 "AND NOT tgisinternal"
             ).scalar_one()
             assert trigger == 1
+    finally:
+        engine.dispose()
+        with (
+            psycopg.connect(psycopg_url, autocommit=True) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute(
+                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(
+                    sql.Identifier(schema_name)
+                )
+            )
+
+
+@pytest.mark.skipif(
+    not DATABASE_URL or not POSTGRES_DETAIL_SMOKE,
+    reason="Protected W80-CA00S.8B.5 ROUGH detail PostgreSQL smoke is disabled",
+)
+def test_actual_postgres_rough_detail_admission_replay_and_readiness():
+    schema_name = f"mybee_w80ca00s8b5_{uuid.uuid4().hex}"
+    psycopg_url = psycopg_database_url(DATABASE_URL)
+    with (
+        psycopg.connect(psycopg_url, autocommit=True) as connection,
+        connection.cursor() as cursor,
+    ):
+        cursor.execute("SELECT current_database(), current_user")
+        assert cursor.fetchone() == ("nex_eos_test", "nex_eos_user")
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema_name)))
+    scoped_url = (
+        make_url(DATABASE_URL)
+        .update_query_dict({"options": f"-csearch_path={schema_name}"})
+        .render_as_string(hide_password=False)
+    )
+    engine = create_engine(scoped_url)
+    try:
+        run_service_migrations("nex-eos", database_url=scoped_url, profile="test")
+        _runtime_engine, sessions, submitted, service, business_detail = (
+            _approved_rough_detail_runtime(engine_override=engine)
+        )
+        first = service.admit(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            detailed_budget_intent=business_detail,
+            admitted_by=FINANCE,
+        )
+        replay = service.admit(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            detailed_budget_intent=business_detail,
+            admitted_by=FINANCE,
+        )
+        assert replay["budget_request_id"] == first["budget_request_id"]
+        assert replay["spending_authority"] == "BLOCKED"
+        projected = SqlAlchemyEosProjectApplicationRepository(
+            sessions
+        ).get_by_request_code(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+        )
+        assert projected["handoff_readiness"]["budget_readiness"] == (
+            "BUDGET_APPROVED"
+        )
+        assert projected["handoff_readiness"]["spending_authority"] == "BLOCKED"
+        with sessions() as session:
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(EOS_BUDGET_REQUEST_TABLE)
+                )
+                == 1
+            )
+            assert (
+                session.scalar(
+                    select(func.count()).select_from(
+                        EOS_PROJECT_BUDGET_BINDING_TABLE
+                    )
+                )
+                == 0
+            )
     finally:
         engine.dispose()
         with (

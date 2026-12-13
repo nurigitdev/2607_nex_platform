@@ -19,6 +19,14 @@ describe("project application client port", () => {
         items: [{ subject_id: "employee-3", account_id: "1003", display_name: "홍길동", department_code: "DEV", department_name: "개발팀" }],
       });
       if (url.endsWith(":request-approval")) return response(APPROVAL_RECEIPT);
+      if (url.endsWith(":admit-budget-detail")) return response({
+        schema_version: "ae_project_initial_budget_detail_admission.v1",
+        project_request_code: "VO00R260001",
+        project_code: "VO00D260001",
+        budget_readiness: "BUDGET_APPROVED",
+        spending_authority: "AVAILABLE",
+        detail_admission_hash: `sha256:${"2".repeat(64)}`,
+      });
       if (init?.method === "POST") return response(APPLICATION, 201);
       return response({ schema_version: "ae_project_application_list.v1", items: [APPLICATION], next_cursor: null });
     }) as unknown as typeof globalThis.fetch;
@@ -32,6 +40,10 @@ describe("project application client port", () => {
     await expect(client.requestApproval("VO00R260001", 2)).resolves.toMatchObject({
       approvalCaseId: "00000000-0000-4000-8000-000000000001",
       applicationRevision: 1,
+    });
+    await expect(client.admitBudgetDetail("VO00R260001", BUDGET_INPUT)).resolves.toMatchObject({
+      projectCode: "VO00D260001",
+      spendingAuthority: "AVAILABLE",
     });
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications", expect.objectContaining({ method: "POST", body: JSON.stringify(INPUT) }));
@@ -147,6 +159,26 @@ const INPUT = {
   currency: "KRW",
   overview: "Project 개요",
   attachment_manifest: null,
+};
+const BUDGET_INPUT = {
+  schema_version: "eos_project_budget_intent.v1" as const,
+  mode: "ACCOUNT_DETAILED" as const,
+  requested_posting_policy: null,
+  fiscal_year: 2027,
+  effective_from: "2027-01-01",
+  effective_until: null,
+  rationale: "Reviewed detail",
+  rough: null,
+  account_lines: [{
+    line_no: 1,
+    account_code: "8110",
+    currency: "KRW",
+    amount: "1000000.0000",
+    partition_intent: null,
+    effective_from: "2027-01-01",
+    effective_until: null,
+    rationale: "External labor",
+  }],
 };
 const APPLICATION = {
   schema_version: "ae_project_application.v1",

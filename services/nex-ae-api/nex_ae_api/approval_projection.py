@@ -357,7 +357,10 @@ def _project_application_projection(
 ) -> dict[str, Any]:
     if (
         value.get("schema_version")
-        != "eos_project_application_review_display.v1"
+        not in {
+            "eos_project_application_review_display.v1",
+            "eos_project_application_review_display.v2",
+        }
         or value.get("tenant_id") != tenant_id
     ):
         raise ApprovalProjectionError("Project application display is invalid.")
@@ -387,7 +390,7 @@ def _project_application_projection(
                 ),
             }
         )
-    return {
+    projection = {
         "schema_version": "ae_project_application_review_projection.v1",
         "project_request_code": _safe_display_text(
             value.get("project_request_code"), "project_application.project_request_code"
@@ -421,14 +424,103 @@ def _project_application_projection(
         "company_id": _safe_display_text(
             value.get("company_id"), "project_application.company_id"
         ),
-        "nvt_project_id": _safe_display_text(
-            value.get("nvt_project_id"), "project_application.nvt_project_id"
-        ),
+        "nvt_project_id": _optional_text(value.get("nvt_project_id")),
         "start_date": _optional_date(value.get("start_date")),
         "end_date": _optional_date(value.get("end_date")),
         "currency": currency,
         "initial_members": projected_members,
         "attachment_count": len(attachments),
+    }
+    budget_intent = value.get("budget_intent")
+    if value.get("schema_version") == "eos_project_application_review_display.v2":
+        projection["budget_intent"] = _project_budget_intent_projection(
+            budget_intent
+        )
+    elif budget_intent is not None:
+        raise ApprovalProjectionError("Legacy Project application has Budget intent.")
+    return projection
+
+
+def _project_budget_intent_projection(value: object) -> dict[str, Any]:
+    if not isinstance(value, Mapping) or value.get("schema_version") != (
+        "eos_project_budget_intent.v1"
+    ):
+        raise ApprovalProjectionError("Project Budget intent is invalid.")
+    mode = value.get("mode")
+    context_kind = value.get("context_kind")
+    lines = value.get("account_lines")
+    if (
+        mode not in {"ROUGH", "ACCOUNT_DETAILED"}
+        or context_kind not in {"ANNUAL_MOTHER", "CHILD_PROJECT"}
+        or not isinstance(lines, list)
+    ):
+        raise ApprovalProjectionError("Project Budget intent is invalid.")
+    projected_lines: list[dict[str, Any]] = []
+    for line in lines:
+        if not isinstance(line, Mapping):
+            raise ApprovalProjectionError("Project Budget line is invalid.")
+        currency = _optional_currency(line.get("currency"))
+        effective_from = _optional_date(line.get("effective_from"))
+        if currency is None or effective_from is None:
+            raise ApprovalProjectionError("Project Budget line is invalid.")
+        projected_lines.append(
+            {
+                "line_no": _positive_integer(
+                    line.get("line_no"), "project_budget.line_no"
+                ),
+                "account_code": _safe_display_text(
+                    line.get("account_code"), "project_budget.account_code"
+                ),
+                "currency": currency,
+                "amount": _safe_display_text(
+                    line.get("amount"), "project_budget.amount"
+                ),
+                "effective_from": effective_from,
+                "effective_until": _optional_date(line.get("effective_until")),
+                "rationale": _safe_display_text(
+                    line.get("rationale"), "project_budget.rationale"
+                ),
+                "partition_intent": _optional_text(line.get("partition_intent")),
+            }
+        )
+    rough = value.get("rough")
+    projected_rough = None
+    if rough is not None:
+        if not isinstance(rough, Mapping):
+            raise ApprovalProjectionError("Project ROUGH Budget is invalid.")
+        currency = _optional_currency(rough.get("currency"))
+        if currency is None:
+            raise ApprovalProjectionError("Project ROUGH Budget is invalid.")
+        projected_rough = {
+            "currency": currency,
+            "total_amount": _safe_display_text(
+                rough.get("total_amount"), "project_budget.total_amount"
+            ),
+        }
+    if (mode == "ROUGH") != (projected_rough is not None) or (
+        mode == "ROUGH" and projected_lines
+    ) or (mode == "ACCOUNT_DETAILED" and not projected_lines):
+        raise ApprovalProjectionError("Project Budget mode is inconsistent.")
+    effective_from = _optional_date(value.get("effective_from"))
+    if effective_from is None:
+        raise ApprovalProjectionError("Project Budget effective period is invalid.")
+    return {
+        "schema_version": "ae_project_budget_intent.v1",
+        "mode": mode,
+        "context_kind": context_kind,
+        "requested_posting_policy": _optional_text(
+            value.get("requested_posting_policy")
+        ),
+        "fiscal_year": _positive_integer(
+            value.get("fiscal_year"), "project_budget.fiscal_year"
+        ),
+        "effective_from": effective_from,
+        "effective_until": _optional_date(value.get("effective_until")),
+        "rationale": _safe_display_text(
+            value.get("rationale"), "project_budget.rationale"
+        ),
+        "rough": projected_rough,
+        "account_lines": projected_lines,
     }
 
 

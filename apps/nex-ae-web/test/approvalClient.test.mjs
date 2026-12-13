@@ -306,13 +306,36 @@ describe("AE Web approval client", () => {
   });
 
   it("preserves authority-bound Project application review projections", () => {
+    const budget_intent = {
+      schema_version: "ae_project_budget_intent.v1",
+      mode: "ACCOUNT_DETAILED",
+      context_kind: "CHILD_PROJECT",
+      requested_posting_policy: null,
+      fiscal_year: 2027,
+      effective_from: "2027-01-01",
+      effective_until: "2027-12-31",
+      rationale: "Reviewed account plan",
+      rough: null,
+      account_lines: [{
+        line_no: 1,
+        account_code: "8110",
+        currency: "KRW",
+        amount: "1000000.0000",
+        effective_from: "2027-01-01",
+        effective_until: "2027-12-31",
+        rationale: "External labor",
+        partition_intent: null
+      }]
+    };
     const projected = normalizeUserApprovalProjection(
-      userProjection({ project_application: projectApplicationProjection() })
+      userProjection({ project_application: projectApplicationProjection({ nvt_project_id: null, budget_intent }) })
     );
 
     assert.equal(projected.project_application.project_request_code, "VO00R260001");
     assert.equal(projected.project_application.initial_members.length, 2);
     assert.equal(projected.project_application.attachment_count, 1);
+    assert.equal(projected.project_application.nvt_project_id, null);
+    assert.equal(projected.project_application.budget_intent.account_lines[0].amount, "1000000.0000");
     assert.throws(
       () => normalizeUserApprovalProjection(
         userProjection({
