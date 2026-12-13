@@ -14,6 +14,10 @@ permissions:
   actions: read
 env:
   PYTHONUTF8: '1'
+  # Preserve exact original Git blob bytes, including the root attributes file.
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
   PRIMARY_ENTRY: deployment/locks/nsl-rust-native-primary-v1-8e4906e2b0e485a1ee90e65b42a4bcfd3ed6caab.json
   PRIMARY_PIN: 7db6ffe8fdb833df5035c09d46bbf178d92dcdaad141407be6eb1f05b52c2896
   PRODUCER_RUN: '48710315238'
