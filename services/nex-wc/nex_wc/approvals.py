@@ -68,7 +68,7 @@ _OPTIONAL_FIELDS = frozenset(
     }
 )
 APPROVAL_ROUTING_MODES = frozenset(
-    {"LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"}
+    {"LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL", "REFERENCE"}
 )
 _DOMAIN_BINDINGS = {
     "NSL_WRITE": frozenset(
@@ -828,6 +828,10 @@ class ApprovalDecisionService:
         )
         if item is None:
             raise _decision_not_found()
+        if item.get("routing_mode") == "REFERENCE":
+            raise _decision_invalid(
+                "Reference participation does not admit an approval decision."
+            )
         decision_value = _decision_value(decision)
         comment = _decision_comment(decision_comment)
         if (
@@ -967,8 +971,18 @@ def validate_approval_work_item(value: Mapping[str, Any]) -> dict[str, Any]:
             )
     if routing_mode == "DIRECT_PRINCIPAL" and record.get("target_approver_ref") is None:
         raise _invalid("DIRECT_PRINCIPAL routing requires target_approver_ref.")
-    if routing_mode == "AUTHORITY_ROLE_POOL" and record.get("target_approver_ref") is not None:
+    if (
+        routing_mode == "AUTHORITY_ROLE_POOL"
+        and record.get("target_approver_ref") is not None
+    ):
         raise _invalid("AUTHORITY_ROLE_POOL routing cannot target one principal.")
+    if routing_mode == "REFERENCE":
+        if record.get("target_approver_ref") is None:
+            raise _invalid("REFERENCE routing requires target_approver_ref.")
+        if record.get("required_authority_role_ref") is not None:
+            raise _invalid("REFERENCE routing cannot require a decision role.")
+        if record.get("requester_subject_ref") is None:
+            raise _invalid("REFERENCE routing requires requester lineage.")
     if record.get("protected_request_ref") is not None:
         record["protected_request_ref"] = _bounded(
             "protected_request_ref", record["protected_request_ref"], 512
@@ -1326,6 +1340,9 @@ def _human_gate_view(
             "claimed_by": claim.get("claimed_by") if claim is not None else None,
             "claimed_at": claim.get("claimed_at") if claim is not None else None,
         },
+        "participation_type": (
+            "REFERENCE" if item.get("routing_mode") == "REFERENCE" else "DECISION"
+        ),
     }
     if item["approval_domain"] == "BUSINESS_FORMAL":
         view["formal_approval"] = _business_formal_gate_view(item)
@@ -1367,7 +1384,7 @@ def _business_formal_gate_view(item: Mapping[str, Any]) -> dict[str, Any]:
             and not isinstance(candidate_stage, bool)
             and isinstance(candidate_count, int)
             and not isinstance(candidate_count, bool)
-            and 1 <= candidate_stage <= candidate_count <= 5
+            and 1 <= candidate_stage <= candidate_count <= 9
         ):
             current_stage = candidate_stage
             stage_count = candidate_count
@@ -1388,12 +1405,13 @@ def _approval_gate_detail(
     work_item: Mapping[str, Any], *, claim: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
     item = validate_approval_work_item(work_item)
+    is_reference = item.get("routing_mode") == "REFERENCE"
     return {
         "schema_version": "wc_approval_gate_detail.v1",
         "gate": _human_gate_view(item, claim=claim),
         "created_at": item["created_at"],
         "version": item["version"],
-        "decision_options": ["APPROVE", "REJECT"],
+        "decision_options": [] if is_reference else ["APPROVE", "REJECT"],
     }
 
 

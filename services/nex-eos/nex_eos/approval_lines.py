@@ -406,7 +406,7 @@ def _entries(
             direct = (
                 routing_mode == "DIRECT_PRINCIPAL"
                 and principal_ref is not None
-                and authority_role is None
+                and authority_role is not None
             )
             pooled = (
                 routing_mode == "AUTHORITY_ROLE"
@@ -499,7 +499,7 @@ def _require_policy_match(
             and expected["routing_mode"] == "AUTHORITY_ROLE"
             and entry.get("routing_mode") == "DIRECT_PRINCIPAL"
             and entry.get("principal_ref") is not None
-            and entry.get("authority_role") is None
+            and entry.get("authority_role") == expected["authority_role"]
         )
         compared_keys = (
             (

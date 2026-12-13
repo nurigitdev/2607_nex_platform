@@ -440,6 +440,8 @@ As-Built evidence:
 
 ### W80-CA00T.4: WC Blocking Routing and Reference Delivery
 
+**Status:** COMPLETE
+
 - route approval and consent gates by frozen execution order;
 - reuse direct and atomic role-pool claim behavior;
 - deliver references through non-blocking outbox/inbox evidence;
@@ -447,6 +449,9 @@ As-Built evidence:
 
 **Checkpoint Gate:** actual EOS/OA/WC PostgreSQL migration, policy, claim, and
 delivery smoke after W80-CA00T.4.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_4_wc_blocking_routing_and_reference_delivery.md`](../../slices/w80_ca00t_4_wc_blocking_routing_and_reference_delivery.md).
 
 ### W80-CA00T.5: AE API and Three-Line Review UI
 

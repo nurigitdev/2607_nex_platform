@@ -206,6 +206,7 @@ class EosApprovalLineAuthorityService:
                             execution_order=stage["execution_order"],
                             routing_mode="DIRECT_PRINCIPAL",
                             principal_ref=chosen["subject_id"],
+                            authority_role=stage["authority_role"],
                             authority_hash=chosen["authority_hash"],
                             manually_changed=True,
                             manual_change_reason=selection.manual_change_reason,

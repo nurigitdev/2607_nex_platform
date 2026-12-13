@@ -129,7 +129,11 @@ def _revision(policy: dict, **overrides) -> ApprovalLineRevisionInput:
 
 
 def test_ca00t2_migration_adds_only_immutable_line_revision_storage() -> None:
-    migration = load_migrations("nex-eos")[-1]
+    migration = next(
+        item
+        for item in load_migrations("nex-eos")
+        if item.version == "2575_eos_approval_line_revision"
+    )
     compact = " ".join(migration.sql.lower().split())
 
     assert migration.version == "2575_eos_approval_line_revision"

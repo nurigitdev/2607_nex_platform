@@ -199,6 +199,7 @@ def test_ca00t3_direct_consent_selection_freezes_against_role_policy() -> None:
 
     assert resolution.entries[1].routing_mode == "DIRECT_PRINCIPAL"
     assert resolution.entries[1].principal_ref == "finance-2"
+    assert resolution.entries[1].authority_role == "finance_approver"
     assert frozen["entries"][1]["principal_ref"] == "finance-2"
 
 

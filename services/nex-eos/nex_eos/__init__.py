@@ -106,6 +106,12 @@ from .approval_line_authority import (
     EosApprovalLineAuthorityError,
     EosApprovalLineAuthorityService,
 )
+from .approval_line_wc import (
+    ApprovalLineWcRoutingRequest,
+    EosApprovalLineWcError,
+    EosApprovalLineWcRouter,
+    deterministic_approval_line_work_item_id,
+)
 from .approval_lines import (
     EOS_APPROVAL_LINE_ENTRY_TABLE,
     EOS_APPROVAL_LINE_REVISION_TABLE,
@@ -1359,6 +1365,7 @@ __all__ = (
     "ApprovalLineReferenceSelection",
     "ApprovalLineRevisionInput",
     "ApprovalLineSelectionInput",
+    "ApprovalLineWcRoutingRequest",
     "ApprovalPolicyInput",
     "ApprovalPolicySelection",
     "ApprovalPolicyStageInput",
@@ -1402,6 +1409,8 @@ __all__ = (
     "EosApprovalLineAuthorityError",
     "EosApprovalLineError",
     "EosApprovalLineAuthorityService",
+    "EosApprovalLineWcError",
+    "EosApprovalLineWcRouter",
     "EosApprovalPolicyError",
     "EosApprovalTransitionError",
     "EosApprovedDocumentConsumptionAdapter",
@@ -1689,6 +1698,7 @@ __all__ = (
     "cost_allocation_payload_hash",
     "create_eos_app",
     "deterministic_allocate",
+    "deterministic_approval_line_work_item_id",
     "deterministic_business_formal_work_item_id",
     "deterministic_project_membership_id",
     "deterministic_scoped_approval_work_item_id",
