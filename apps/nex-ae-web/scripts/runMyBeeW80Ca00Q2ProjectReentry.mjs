@@ -568,7 +568,14 @@ async function projectPhase(browser, value, password) {
     } else {
       await row.locator("td").nth(4).getByText("승인", { exact: true }).waitFor();
       await row.locator("td").nth(8).getByText("승인", { exact: true }).waitFor();
-      await row.getByText("가능", { exact: true }).waitFor();
+      const spendingAuthority = approved.handoff_readiness?.spending_authority;
+      if (!["AVAILABLE", "BLOCKED"].includes(spendingAuthority)) {
+        throw new Error("ApprovedProjectSpendingAuthorityUnavailable");
+      }
+      await row.locator("td").nth(9).getByText(
+        spendingAuthority === "AVAILABLE" ? "가능" : "차단",
+        { exact: true }
+      ).waitFor();
     }
     screenshots.push(await capture(finalSession.page, "10-project-corrected-approved-ready.png"));
     return {
@@ -585,6 +592,7 @@ async function projectPhase(browser, value, password) {
       rejection_reason: rejectionReason,
       downstream_ready: true,
       budget_mode: draft.budgetMode,
+      spending_authority: approved.handoff_readiness?.spending_authority,
       budget_account_code: draft.budgetAccountCode,
       budget_amount: draft.budgetAmount,
       screenshots

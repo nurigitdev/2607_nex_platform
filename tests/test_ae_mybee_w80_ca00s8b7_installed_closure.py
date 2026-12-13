@@ -47,6 +47,9 @@ def test_detailed_project_readiness_uses_semantic_table_columns() -> None:
 
     assert 'row.locator("td").nth(4).getByText("승인"' in source
     assert 'row.locator("td").nth(8).getByText("승인"' in source
+    assert 'approved.handoff_readiness?.spending_authority' in source
+    assert 'row.locator("td").nth(9).getByText(' in source
+    assert 'spendingAuthority === "AVAILABLE" ? "가능" : "차단"' in source
 
 
 def test_two_modes_use_distinct_runs_and_require_zero_residue(
