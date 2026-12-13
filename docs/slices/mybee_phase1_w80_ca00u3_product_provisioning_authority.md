@@ -2,7 +2,7 @@
 
 ## Status
 
-- Status: CLOSED
+- Status: IMPLEMENTED / PROTECTED GATE PENDING
 - Parent: `W80-CA00U`
 - Journey: `TEST_MYBEE_001`
 - Compatibility source: `W80-CA00Q.1`
@@ -88,10 +88,15 @@ remain enforced before and after restart.
 - `git diff --check`: PASS.
 - Product service source coverage: unchanged because no service product module
   was modified.
+- The repository-private installed profile remains
+  `mybee_product_live_profile.v1`; therefore the v2-only installed Compose,
+  PostgreSQL, and Playwright gate has not been run and is not claimed here.
 
 ## Closure
 
-`TEST_MYBEE_001` is admitted on the v2 protected profile and no longer relies
-on acceptance-only database mutation. The authority foundation is created and
-replayed through canonical signed OA boundaries, and the inventory gate will
-reject recurrence of the removed helper pattern.
+`TEST_MYBEE_001` implementation is admitted on the v2 protected profile and no
+longer relies on acceptance-only database mutation. The authority foundation
+is created and replayed through canonical signed OA boundaries, and the
+inventory gate will reject recurrence of the removed helper pattern. Closure
+requires an admitted protected v2 profile and one installed OA/AE/EOS journey;
+until that evidence exists, this Slice is not marked CLOSED.
