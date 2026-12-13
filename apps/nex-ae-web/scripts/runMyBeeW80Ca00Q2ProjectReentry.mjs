@@ -651,11 +651,40 @@ async function budgetDetailPhase(browser, value, password) {
     if (!["AVAILABLE", "BLOCKED"].includes(body.spending_authority)) {
       throw new Error("BudgetDetailSpendingAuthorityUnavailable");
     }
-    await row.locator("td").nth(8).getByText("승인", { exact: true }).waitFor();
-    await row.locator("td").nth(9).getByText(
-      body.spending_authority === "AVAILABLE" ? "가능" : "차단",
-      { exact: true }
-    ).waitFor();
+    const requester = actorByAlias(value, "requester");
+    const requesterSession = await authenticatedPage(browser, requester.employee_id, password);
+    let screenshot;
+    try {
+      await openProjectApplications(requesterSession.page);
+      const ownerDeadline = Date.now() + 60_000;
+      let admitted = null;
+      while (Date.now() < ownerDeadline && admitted === null) {
+        const ownerResponse = await fetchJson(
+          requesterSession.page,
+          "/ae-api/api/v1/project-applications?state=APPROVED&limit=100"
+        );
+        if (ownerResponse.status !== 200) {
+          throw new Error(`BudgetDetailOwnerProjectListStatus${ownerResponse.status}`);
+        }
+        admitted = (ownerResponse.body?.items ?? []).find(item =>
+          item.project_request_code === body.project_request_code &&
+          item.handoff_readiness?.budget_readiness === "BUDGET_APPROVED"
+        ) ?? null;
+        if (admitted === null) await requesterSession.page.waitForTimeout(500);
+      }
+      if (admitted === null) throw new Error("BudgetDetailOwnerProjectionTimeout");
+      await requesterSession.page.getByRole("button", { name: "새로고침", exact: true }).click();
+      const ownerRow = requesterSession.page.locator("tbody tr").filter({ hasText: project.name }).first();
+      await ownerRow.getByText(body.project_code, { exact: true }).waitFor();
+      await ownerRow.locator("td").nth(8).getByText("승인", { exact: true }).waitFor();
+      await ownerRow.locator("td").nth(9).getByText(
+        body.spending_authority === "AVAILABLE" ? "가능" : "차단",
+        { exact: true }
+      ).waitFor();
+      screenshot = await capture(requesterSession.page, "10-project-rough-detail-admitted.png");
+    } finally {
+      await requesterSession.context.close();
+    }
     return {
       status: "PASS",
       project_request_code: body.project_request_code,
@@ -663,7 +692,7 @@ async function budgetDetailPhase(browser, value, password) {
       account_code: accountCode,
       detail_admission_hash: body.detail_admission_hash,
       spending_authority: body.spending_authority,
-      screenshots: [await capture(page, "10-project-rough-detail-admitted.png")]
+      screenshots: [screenshot]
     };
   } finally {
     await context.close();

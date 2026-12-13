@@ -62,7 +62,7 @@ def test_budget_amendment_uses_authoritative_project_intent_semantics() -> None:
     assert 'filter({ hasText: approved.approved_project_code })' not in source
 
 
-def test_rough_detail_waits_for_authoritative_readiness_before_ui_action() -> None:
+def test_rough_detail_uses_finance_review_then_owner_completion_projection() -> None:
     source = PROJECT_BROWSER_PATH.read_text(encoding="utf-8")
     budget_detail_source = source.split("async function budgetDetailPhase", 1)[1].split(
         "async function budgetAmendmentPhase", 1
@@ -74,9 +74,12 @@ def test_rough_detail_waits_for_authoritative_readiness_before_ui_action() -> No
     )
     assert (
         '"/ae-api/api/v1/project-applications?state=APPROVED&limit=100"'
-        not in budget_detail_source
+        in budget_detail_source
     )
     assert 'item.handoff_readiness?.budget_readiness === "BUDGET_DETAIL_REQUIRED"' in source
+    assert 'const requester = actorByAlias(value, "requester")' in budget_detail_source
+    assert 'item.handoff_readiness?.budget_readiness === "BUDGET_APPROVED"' in budget_detail_source
+    assert 'throw new Error("BudgetDetailOwnerProjectionTimeout")' in budget_detail_source
     assert 'throw new Error("BudgetDetailReadinessTimeout")' in source
     assert 'getByRole("button", { name: "새로고침", exact: true }).click()' in source
 
