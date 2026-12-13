@@ -132,10 +132,19 @@ def test_budget_database_evidence_distinguishes_initial_and_amendment_rows(
                     "request_id": "initial",
                     "state": "APPROVED",
                     "amendment_kind": "INITIAL",
-                    "source_kind": "PROJECT_APPLICATION_INITIAL_BUDGET",
+                    "source_kind": "PROJECT_APPLICATION_BUDGET_INTENT",
                     "source_project_request_code": "VO00R260001",
                     "source_application_revision": 2,
                     "source_budget_intent_hash": "sha256:" + "1" * 64,
+                    "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+                }],
+                [{
+                    "budget_id": "budget",
+                    "budget_version": 1,
+                    "state": "APPROVED",
+                    "approved_proof": "approval-case",
+                    "source_ref": "eos.budget-request:initial:revision:1",
+                    "source_hash": "sha256:" + "2" * 64,
                 }],
                 [{
                     "binding_id": "binding",
@@ -183,8 +192,87 @@ def test_budget_database_evidence_distinguishes_initial_and_amendment_rows(
         project_code="VO00D260001",
         expected_mode="ACCOUNT_DETAILED",
         amendment_required=True,
+        binding_required=True,
     )
 
     assert all(result["checks"].values())
     assert result["amendment_requests"][0]["state"] == "SUBMITTED"
     assert result["evidence_hash"].startswith("sha256:")
+
+
+def test_unallocated_pool_requires_budget_without_project_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Rows:
+        def __init__(self, values):
+            self.values = values
+
+        def mappings(self):
+            return iter(self.values)
+
+    class Connection:
+        def __init__(self):
+            self.index = 0
+
+        def execute(self, *_args, **_kwargs):
+            values = (
+                [{
+                    "request_id": "initial",
+                    "state": "APPROVED",
+                    "amendment_kind": "INITIAL",
+                    "source_kind": "PROJECT_APPLICATION_BUDGET_INTENT",
+                    "source_project_request_code": "VO00R260001",
+                    "source_application_revision": 2,
+                    "source_budget_intent_hash": "sha256:" + "1" * 64,
+                    "authority_kind": "PROJECT_COMMITTEE_INITIAL",
+                }],
+                [{
+                    "budget_id": "budget",
+                    "budget_version": 1,
+                    "state": "APPROVED",
+                    "approved_proof": "approval-case",
+                    "source_ref": "eos.budget-request:initial:revision:1",
+                    "source_hash": "sha256:" + "2" * 64,
+                }],
+                [],
+                [{
+                    "request_id": "amendment",
+                    "state": "SUBMITTED",
+                    "amendment_kind": "INCREASE",
+                    "rationale": "Pool increase",
+                    "project_code": "VO00D260001",
+                    "account_code": "8110",
+                    "amount": "100000.0000",
+                    "change_direction": "INCREASE",
+                }],
+            )[self.index]
+            self.index += 1
+            return Rows(values)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+        def dispose(self):
+            return None
+
+    monkeypatch.setattr(module, "create_engine", lambda *_args, **_kwargs: Engine())
+    result = module._budget_database_evidence(
+        "postgresql://example",
+        tenant_id="VO00",
+        project_request_code="VO00R260001",
+        project_code="VO00D260001",
+        expected_mode="ACCOUNT_DETAILED",
+        amendment_required=True,
+        binding_required=False,
+    )
+
+    assert all(result["checks"].values())
+    assert result["bindings"] == []
+    assert result["budgets"][0]["state"] == "APPROVED"

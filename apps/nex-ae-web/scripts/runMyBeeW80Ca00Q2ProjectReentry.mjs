@@ -629,8 +629,14 @@ async function budgetDetailPhase(browser, value, password) {
     if (!response.ok() || body.budget_readiness !== "BUDGET_APPROVED") {
       throw new Error(`BudgetDetailAdmissionFailed:${response.status()}:${body.error_code ?? "unknown"}`);
     }
-    await row.getByText("승인", { exact: true }).waitFor();
-    await row.getByText("가능", { exact: true }).waitFor();
+    if (!["AVAILABLE", "BLOCKED"].includes(body.spending_authority)) {
+      throw new Error("BudgetDetailSpendingAuthorityUnavailable");
+    }
+    await row.locator("td").nth(8).getByText("승인", { exact: true }).waitFor();
+    await row.locator("td").nth(9).getByText(
+      body.spending_authority === "AVAILABLE" ? "가능" : "차단",
+      { exact: true }
+    ).waitFor();
     return {
       status: "PASS",
       project_request_code: body.project_request_code,
@@ -692,6 +698,7 @@ async function budgetAmendmentPhase(browser, value, password) {
       project_code: approved.approved_project_code,
       account_code: accountCode,
       allocation_target: allocationTarget,
+      spending_authority: approved.handoff_readiness?.spending_authority,
       request_id: submitted.request_id,
       request_state: submitted.state,
       screenshots: [await capture(page, "10-project-budget-amendment-submitted.png")]

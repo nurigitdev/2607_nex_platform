@@ -163,6 +163,12 @@ def _run_mode(
         phase = "budget-amendment" if mode == "ACCOUNT_DETAILED" else "budget-detail"
         browser = q2._run_browser(browser_env, phase=phase)
         q2._require_pass(browser, phase)
+        spending_authority = str(browser.get("spending_authority") or "")
+        if spending_authority not in {"AVAILABLE", "BLOCKED"}:
+            raise InstalledBudgetClosureError(
+                f"{mode} browser omitted authoritative spending authority"
+            )
+        binding_required = spending_authority == "AVAILABLE"
         project = values["state"]["project"]
         database = _budget_database_evidence(
             values["urls"]["nex-eos"],
@@ -171,6 +177,7 @@ def _run_mode(
             project_code=str(project["approved_project_code"]),
             expected_mode=mode,
             amendment_required=mode == "ACCOUNT_DETAILED",
+            binding_required=binding_required,
         )
         if not all(database["checks"].values()):
             failed = [key for key, passed in database["checks"].items() if not passed]
@@ -182,6 +189,7 @@ def _run_mode(
 
     def post_restart_hook(**values: Any) -> Mapping[str, Any]:
         project = values["state"]["project"]
+        previous = values["state"]["budget_extension"]
         database = _budget_database_evidence(
             values["urls"]["nex-eos"],
             tenant_id=str(values["admitted"].profile["tenant"]["tenant_id"]),
@@ -189,12 +197,13 @@ def _run_mode(
             project_code=str(project["approved_project_code"]),
             expected_mode=mode,
             amendment_required=mode == "ACCOUNT_DETAILED",
+            binding_required=bool(previous["binding_required"]),
         )
-        previous = values["state"]["budget_extension"]
         checks = {
             "database_checks_pass": all(database["checks"].values()),
             "initial_request_stable": database["initial_requests"]
             == previous["initial_requests"],
+            "budget_stable": database["budgets"] == previous["budgets"],
             "binding_stable": database["bindings"] == previous["bindings"],
             "amendment_stable": database["amendment_requests"]
             == previous["amendment_requests"],
@@ -252,6 +261,7 @@ def _budget_database_evidence(
     project_code: str,
     expected_mode: str,
     amendment_required: bool,
+    binding_required: bool,
 ) -> dict[str, Any]:
     engine = create_engine(sqlalchemy_database_url(database_url), poolclass=NullPool)
     try:
@@ -262,13 +272,35 @@ def _budget_database_evidence(
                     text(
                         "SELECT r.request_id::text, r.state, r.amendment_kind, "
                         "v.source_kind, v.source_project_request_code, "
-                        "v.source_application_revision, v.source_budget_intent_hash "
+                        "v.source_application_revision, v.source_budget_intent_hash, "
+                        "v.authority_kind "
                         "FROM eos_budget_request r JOIN eos_budget_request_revision v "
                         "ON v.tenant_id=r.tenant_id AND v.request_id=r.request_id "
                         "AND v.revision_no=r.current_revision_no "
                         "WHERE r.tenant_id=:tenant AND r.amendment_kind='INITIAL' "
                         "AND v.source_project_request_code=:request_code "
                         "ORDER BY r.request_id"
+                    ),
+                    {"tenant": tenant_id, "request_code": project_request_code},
+                ).mappings()
+            ]
+            budgets = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT b.budget_id::text, b.budget_version, b.state, "
+                        "b.approved_proof, b.source_ref, b.source_hash "
+                        "FROM eos_budget b JOIN eos_budget_request r "
+                        "ON r.tenant_id=b.tenant_id "
+                        "AND b.source_ref=('eos.budget-request:' || "
+                        "r.request_id::text || ':revision:' || "
+                        "r.current_revision_no::text) "
+                        "JOIN eos_budget_request_revision v "
+                        "ON v.tenant_id=r.tenant_id AND v.request_id=r.request_id "
+                        "AND v.revision_no=r.current_revision_no "
+                        "WHERE r.tenant_id=:tenant AND r.amendment_kind='INITIAL' "
+                        "AND v.source_project_request_code=:request_code "
+                        "ORDER BY b.budget_id, b.budget_version"
                     ),
                     {"tenant": tenant_id, "request_code": project_request_code},
                 ).mappings()
@@ -317,9 +349,18 @@ def _budget_database_evidence(
             == project_request_code
             and initial_requests[0]["source_budget_intent_hash"]
         ),
-        "budget_binding_available": len(bindings) >= 1,
+        "initial_budget_available": bool(
+            budgets and all(row["state"] == "APPROVED" for row in budgets)
+        ),
+        "budget_binding_matches_partition": (
+            len(bindings) >= 1 if binding_required else not bindings
+        ),
         "committee_authority_basis": bool(
-            bindings
+            initial_requests
+            and all(
+                row["authority_kind"] == "PROJECT_COMMITTEE_INITIAL"
+                for row in initial_requests
+            )
             and all(
                 row["authority_basis_kind"] == "PROJECT_COMMITTEE_INITIAL"
                 for row in bindings
@@ -338,8 +379,10 @@ def _budget_database_evidence(
         "project_request_code": project_request_code,
         "project_code": project_code,
         "expected_mode": expected_mode,
+        "binding_required": binding_required,
         "checks": checks,
         "initial_requests": initial_requests,
+        "budgets": budgets,
         "bindings": bindings,
         "amendment_requests": amendment_requests,
         "secret_included": False,
