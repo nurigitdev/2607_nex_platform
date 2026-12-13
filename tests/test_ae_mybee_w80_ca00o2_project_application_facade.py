@@ -218,6 +218,20 @@ def test_facade_lists_and_projects_applicant_owned_items() -> None:
     assert "tenant_id" not in response.text
 
 
+def test_facade_forwards_finance_budget_detail_review_view() -> None:
+    client, source = _client()
+    response = client.get(
+        "/api/v1/project-applications",
+        params={"view": "BUDGET_DETAIL_REVIEW", "limit": 25},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    assert source.calls[0]["params"] == {
+        "view": "BUDGET_DETAIL_REVIEW",
+        "limit": 25,
+    }
+
+
 def test_facade_projects_requester_rejection_receipt_from_authority() -> None:
     client, source = _client(RejectedEos())
     response = client.get("/api/v1/project-applications", headers=_headers())

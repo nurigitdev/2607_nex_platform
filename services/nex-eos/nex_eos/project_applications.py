@@ -41,13 +41,14 @@ from .budget_requests import (
 from .business_transactions import EOS_METADATA
 from .legal_entities import EOS_LEGAL_ENTITY_TABLE
 from .organization import EOS_ORG_MEMBERSHIP_TABLE, EOS_ORG_UNIT_TABLE
+from .project_budget_bindings import EOS_PROJECT_BUDGET_BINDING_TABLE
 from .project_budget_intents import (
+    PROJECT_INITIAL_BUDGET_FINANCE_SCOPE,
     EosProjectBudgetIntentError,
     authority_bind_project_budget_intent,
     bind_project_budget_intent_to_application,
     project_budget_intent_from_application,
 )
-from .project_budget_bindings import EOS_PROJECT_BUDGET_BINDING_TABLE
 from .projects import (
     EOS_NVT_PROJECT_TABLE,
     EOS_PROJECT_TABLE,
@@ -980,6 +981,58 @@ class SqlAlchemyEosProjectApplicationRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def list_budget_detail_reviews(
+        self,
+        *,
+        tenant_id: str,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        tenant_id = _tenant_code(tenant_id)
+        normalized_cursor = _request_code(cursor) if cursor is not None else None
+        normalized_limit = _bounded_limit(limit)
+        try:
+            with self._session_factory() as session:
+                statement = select(EOS_PROJECT_APPLICATION_TABLE).where(
+                    EOS_PROJECT_APPLICATION_TABLE.c.tenant_id == tenant_id,
+                    EOS_PROJECT_APPLICATION_TABLE.c.state == "APPROVED",
+                )
+                if normalized_cursor is not None:
+                    statement = statement.where(
+                        EOS_PROJECT_APPLICATION_TABLE.c.project_request_code
+                        < normalized_cursor
+                    )
+                matched: list[dict[str, Any]] = []
+                rows = session.execute(
+                    statement.order_by(
+                        EOS_PROJECT_APPLICATION_TABLE.c.project_request_code.desc()
+                    )
+                ).mappings()
+                for row in rows:
+                    projection = self._projection(session, row)
+                    handoff_readiness = projection.get("handoff_readiness")
+                    if (
+                        isinstance(handoff_readiness, Mapping)
+                        and handoff_readiness.get("budget_readiness")
+                        == "BUDGET_DETAIL_REQUIRED"
+                    ):
+                        matched.append(projection)
+                        if len(matched) > normalized_limit:
+                            break
+                has_more = len(matched) > normalized_limit
+                admitted = matched[:normalized_limit]
+                return {
+                    "schema_version": "eos_project_application_list.v1",
+                    "items": admitted,
+                    "next_cursor": (
+                        admitted[-1]["project_request_code"] if has_more else None
+                    ),
+                }
+        except EosProjectApplicationError:
+            raise
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
     def allocate_registration_code(
         self,
         *,
@@ -1462,6 +1515,22 @@ class EosProjectApplicationService:
             tenant_id=tenant_id,
             applicant_subject_id=requester,
             state=state,
+            cursor=cursor,
+            limit=limit,
+        )
+
+    def list_budget_detail_reviews(
+        self,
+        *,
+        tenant_id: str,
+        requester_subject_id: str,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        requester = _scoped_id("requester_subject_id", requester_subject_id)
+        self._authorize(tenant_id, requester, PROJECT_INITIAL_BUDGET_FINANCE_SCOPE)
+        return self._repository.list_budget_detail_reviews(
+            tenant_id=tenant_id,
             cursor=cursor,
             limit=limit,
         )

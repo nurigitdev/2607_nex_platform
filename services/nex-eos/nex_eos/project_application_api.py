@@ -32,12 +32,33 @@ def register_project_application_routes(app: FastAPI) -> None:
     def list_project_applications(
         request: Request,
         state: str | None = None,
+        view: str | None = None,
         cursor: str | None = None,
         limit: int = 50,
         tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
         requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        if view == "BUDGET_DETAIL_REVIEW":
+            return _call(
+                request,
+                authorization,
+                lambda service: service.list_budget_detail_reviews(
+                    tenant_id=tenant_id,
+                    requester_subject_id=requester_subject_id,
+                    cursor=cursor,
+                    limit=limit,
+                ),
+            )
+        if view is not None:
+            return problem_response(
+                request,
+                status_code=422,
+                error_code="EOS_PROJECT_APPLICATION_VIEW_INVALID",
+                title="EOS Project application list failed",
+                detail="Unsupported Project application list view",
+                retryable=False,
+            )
         return _call(
             request,
             authorization,

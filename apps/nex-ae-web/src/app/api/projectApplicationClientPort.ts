@@ -166,7 +166,7 @@ export interface ProjectApplicationApprovalReceipt {
 
 export interface ProjectApplicationClientPort {
   readonly clientMode: "mock" | "fetch";
-  readonly list: (state?: ProjectApplicationState) => Promise<readonly ProjectApplication[]>;
+  readonly list: (state?: ProjectApplicationState, view?: "BUDGET_DETAIL_REVIEW") => Promise<readonly ProjectApplication[]>;
   readonly listNvtProjects: () => Promise<readonly NvtProjectReference[]>;
   readonly listCompanies: () => Promise<readonly ProjectCompanyReference[]>;
   readonly listSubjects: () => Promise<readonly ProjectApplicationSubjectReference[]>;
@@ -240,7 +240,10 @@ export function createProjectApplicationClient({
     let values = applications.map(value => Object.freeze({ ...value }));
     return Object.freeze({
       clientMode: "mock" as const,
-      async list(state?: ProjectApplicationState) {
+      async list(state?: ProjectApplicationState, view?: "BUDGET_DETAIL_REVIEW") {
+        if (view === "BUDGET_DETAIL_REVIEW") {
+          return values.filter(value => value.handoffReadiness?.budgetReadiness === "BUDGET_DETAIL_REQUIRED");
+        }
         return values.filter(value => !state || value.state === state);
       },
       async listNvtProjects() {
@@ -370,9 +373,10 @@ export function createProjectApplicationClient({
   };
   return Object.freeze({
     clientMode: "fetch" as const,
-    async list(state?: ProjectApplicationState) {
+    async list(state?: ProjectApplicationState, view?: "BUDGET_DETAIL_REVIEW") {
       const params = new URLSearchParams({ limit: "100" });
       if (state) params.set("state", state);
+      if (view) params.set("view", view);
       const payload = await request("GET", `/api/v1/project-applications?${params.toString()}`);
       if (payload.schema_version !== "ae_project_application_list.v1" || !Array.isArray(payload.items)) throw invalidResponse();
       return payload.items.map(projectApplication);

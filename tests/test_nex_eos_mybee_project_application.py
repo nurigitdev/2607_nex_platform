@@ -534,6 +534,108 @@ def test_application_list_is_applicant_scoped_filtered_and_cursor_paginated(
     assert unavailable.value.error_code == "EOS_PROJECT_APPLICATION_PERSISTENCE_FAILED"
 
 
+def test_budget_detail_review_list_requires_finance_authority(runtime) -> None:
+    _engine, _factory, projects, _applications, authorization, _service = runtime
+    repository = MagicMock()
+    repository.list_budget_detail_reviews.return_value = {
+        "schema_version": "eos_project_application_list.v1",
+        "items": [],
+        "next_cursor": None,
+    }
+    service = EosProjectApplicationService(repository, authorization, projects)
+
+    with pytest.raises(EosProjectApplicationError) as denied:
+        service.list_budget_detail_reviews(
+            tenant_id=TENANT,
+            requester_subject_id="finance-approver",
+        )
+    assert denied.value.error_code == "EOS_PROJECT_APPLICATION_AUTHORIZATION_DENIED"
+    repository.list_budget_detail_reviews.assert_not_called()
+
+    authorization.value["scopes"].append("finance:budget:approve")
+    result = service.list_budget_detail_reviews(
+        tenant_id=TENANT,
+        requester_subject_id="finance-approver",
+        cursor="VO00R260010",
+        limit=10,
+    )
+    assert result["items"] == []
+    repository.list_budget_detail_reviews.assert_called_once_with(
+        tenant_id=TENANT,
+        cursor="VO00R260010",
+        limit=10,
+    )
+
+
+def test_budget_detail_review_repository_filters_and_paginates_readiness() -> None:
+    session = MagicMock()
+    context = MagicMock()
+    context.__enter__.return_value = session
+    factory = MagicMock(return_value=context)
+    repository = SqlAlchemyEosProjectApplicationRepository(factory)
+    repository._projection = lambda _session, row: row["projection"]  # type: ignore[method-assign]
+    session.execute.return_value.mappings.return_value = [
+        {
+            "projection": {
+                "project_request_code": "VO00R260004",
+                "handoff_readiness": None,
+            }
+        },
+        {
+            "projection": {
+                "project_request_code": "VO00R260003",
+                "handoff_readiness": {"budget_readiness": "BUDGET_APPROVED"},
+            }
+        },
+        {
+            "projection": {
+                "project_request_code": "VO00R260002",
+                "handoff_readiness": {
+                    "budget_readiness": "BUDGET_DETAIL_REQUIRED"
+                },
+            }
+        },
+        {
+            "projection": {
+                "project_request_code": "VO00R260001",
+                "handoff_readiness": {
+                    "budget_readiness": "BUDGET_DETAIL_REQUIRED"
+                },
+            }
+        },
+    ]
+
+    first = repository.list_budget_detail_reviews(
+        tenant_id=TENANT,
+        cursor="VO00R260010",
+        limit=1,
+    )
+    assert [item["project_request_code"] for item in first["items"]] == [
+        "VO00R260002"
+    ]
+    assert first["next_cursor"] == "VO00R260002"
+
+    session.execute.return_value.mappings.return_value = [
+        {
+            "projection": {
+                "project_request_code": "VO00R260001",
+                "handoff_readiness": {
+                    "budget_readiness": "BUDGET_DETAIL_REQUIRED"
+                },
+            }
+        }
+    ]
+    final = repository.list_budget_detail_reviews(tenant_id=TENANT, limit=2)
+    assert final["next_cursor"] is None
+
+    unavailable = SqlAlchemyEosProjectApplicationRepository(
+        MagicMock(side_effect=SQLAlchemyError("database unavailable"))
+    )
+    with pytest.raises(EosProjectApplicationError) as failed:
+        unavailable.list_budget_detail_reviews(tenant_id=TENANT)
+    assert failed.value.error_code == "EOS_PROJECT_APPLICATION_PERSISTENCE_FAILED"
+
+
 def test_code_kinds_year_boundaries_exhaustion_and_validation(runtime) -> None:
     _engine, factory, _projects, applications, _authorization, _service = runtime
     before = datetime(2026, 6, 1, tzinfo=UTC)
@@ -1261,6 +1363,24 @@ def test_internal_application_api_signed_trust_and_validation(runtime) -> None:
     assert listed.status_code == 200
     assert listed.json()["items"][0]["project_request_code"] == code
     assert listed.json()["next_cursor"] is None
+    invalid_view = client.get(
+        "/internal/v2/project-applications",
+        params={"view": "UNKNOWN"},
+        headers=headers,
+    )
+    assert invalid_view.status_code == 422
+    _authorization.value["scopes"].append("finance:budget:approve")
+    budget_reviews = client.get(
+        "/internal/v2/project-applications",
+        params={"view": "BUDGET_DETAIL_REVIEW"},
+        headers=headers,
+    )
+    assert budget_reviews.status_code == 200
+    assert budget_reviews.json() == {
+        "schema_version": "eos_project_application_list.v1",
+        "items": [],
+        "next_cursor": None,
+    }
     companies = client.get(
         "/internal/v2/project-application-references/legal-entities",
         headers=headers,

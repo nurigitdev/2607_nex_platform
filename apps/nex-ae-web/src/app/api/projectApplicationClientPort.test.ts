@@ -33,6 +33,7 @@ describe("project application client port", () => {
     const client = createProjectApplicationClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
 
     expect((await client.list())[0]).toMatchObject({ projectRequestCode: "VO00R260001", name: "Project 신청", applicantSubjectId: "employee-1" });
+    expect((await client.list(undefined, "BUDGET_DETAIL_REVIEW"))[0]).toMatchObject({ projectRequestCode: "VO00R260001" });
     expect((await client.listNvtProjects())[0]).toEqual({ nvtProjectId: NVT_ID, nvtProjectCode: "NVT0", name: "NVT" });
     expect((await client.listCompanies())[0]).toEqual({ companyId: COMPANY_ID, companyCode: "VO00", name: "VO00 Company", functionalCurrency: "KRW" });
     expect((await client.listSubjects())[0]).toEqual({ subjectId: "employee-3", accountId: "1003", displayName: "홍길동", departmentCode: "DEV", departmentName: "개발팀" });
@@ -46,6 +47,7 @@ describe("project application client port", () => {
       spendingAuthority: "AVAILABLE",
     });
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100", expect.objectContaining({ credentials: "include" }));
+    expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications?limit=100&view=BUDGET_DETAIL_REVIEW", expect.objectContaining({ credentials: "include" }));
     expect(fetchImpl).toHaveBeenCalledWith("/ae-api/api/v1/project-applications", expect.objectContaining({ method: "POST", body: JSON.stringify(INPUT) }));
     expect(fetchImpl).toHaveBeenCalledWith(
       "/ae-api/api/v1/project-applications/VO00R260001:request-approval",

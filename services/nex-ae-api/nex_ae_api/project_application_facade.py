@@ -272,6 +272,7 @@ def register_project_application_facade_routes(
     def list_project_applications(
         request: Request,
         state: str | None = Query(default=None),
+        view: str | None = Query(default=None),
         cursor: str | None = Query(default=None),
         limit: int = Query(default=50, ge=1, le=100),
         authorization: str | None = Header(default=None),
@@ -281,6 +282,8 @@ def register_project_application_facade_routes(
             params["state"] = state
         if cursor is not None:
             params["cursor"] = cursor
+        if view is not None:
+            params["view"] = view
         return _forward(
             request,
             authorization,

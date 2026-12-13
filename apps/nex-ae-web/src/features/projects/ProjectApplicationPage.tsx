@@ -63,6 +63,7 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
   const queryClient = useQueryClient();
   const { employeeId, sessionState } = useSession();
   const applicantAccount = employeeId || sessionState.subjectRef?.id || "";
+  const canAdmitBudgetDetail = sessionState.scopes.includes("finance:budget:approve");
   const [stateFilter, setStateFilter] = useState<ProjectApplicationState | "ALL">("ALL");
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [budgetDetail, setBudgetDetail] = useState<BudgetDetailDraft | null>(null);
@@ -70,6 +71,11 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
     queryKey: ["project-applications", client?.clientMode, stateFilter],
     queryFn: () => client!.list(stateFilter === "ALL" ? undefined : stateFilter),
     enabled: client !== null,
+  });
+  const budgetDetailReviews = useQuery({
+    queryKey: ["project-applications", client?.clientMode, "budget-detail-review"],
+    queryFn: () => client!.list(undefined, "BUDGET_DETAIL_REVIEW"),
+    enabled: client !== null && canAdmitBudgetDetail,
   });
   const subjects = useQuery({
     queryKey: ["project-application-subjects", client?.clientMode],
@@ -122,7 +128,10 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
       void queryClient.invalidateQueries({ queryKey: ["project-applications"] });
     },
   });
-  const rows = useMemo(() => applications.data ?? [], [applications.data]);
+  const rows = useMemo(() => {
+    const values = [...(applications.data ?? []), ...(budgetDetailReviews.data ?? [])];
+    return values.filter((value, index) => values.findIndex(item => item.projectRequestCode === value.projectRequestCode) === index);
+  }, [applications.data, budgetDetailReviews.data]);
   const canCreate = Boolean(client && subjects.data?.some(item => item.subjectId === applicantAccount));
 
   const startNew = () => setDraft(emptyDraft(applicantAccount, companies.data?.[0]?.companyId ?? ""));
@@ -133,12 +142,12 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
       <header className={styles.header}>
         <div><p>Project</p><h1 id="project-applications-title">Project 신청</h1></div>
         <div className={styles.headerActions}>
-          <Button variant="secondary" size="sm" leadingIcon={<RefreshCw aria-hidden="true" size={16} />} disabled={!client || applications.isFetching} onClick={() => void applications.refetch()}>새로고침</Button>
+          <Button variant="secondary" size="sm" leadingIcon={<RefreshCw aria-hidden="true" size={16} />} disabled={!client || applications.isFetching || budgetDetailReviews.isFetching} onClick={() => { void applications.refetch(); if (canAdmitBudgetDetail) void budgetDetailReviews.refetch(); }}>새로고침</Button>
           <Button size="sm" leadingIcon={<FilePlus2 aria-hidden="true" size={16} />} disabled={!canCreate} onClick={startNew}>신청서 작성</Button>
         </div>
       </header>
 
-      {!client || applications.isError || subjects.isError || companies.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
+      {!client || applications.isError || budgetDetailReviews.isError || subjects.isError || companies.isError ? <div className={styles.notice} role="alert">Project 신청 기준정보를 불러오지 못했습니다.</div> : null}
       {client && (applications.isPending || subjects.isPending || companies.isPending) ? <div className={styles.notice} role="status">Project 신청 정보를 확인하고 있습니다.</div> : null}
       {client && !subjects.isPending && !subjects.isError && !canCreate ? <div className={styles.notice} role="alert">현재 사용자의 ACTIVE 조직 소속을 확인할 수 없습니다.</div> : null}
       {error ? <div className={styles.notice} role="alert">{error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}</div> : null}
@@ -172,7 +181,7 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
         <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>Project 승인</th><th>상신일</th><th>등록코드</th><th>Project 준비</th><th>예산 준비</th><th>비용 집행</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
           <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{subjectDisplay(item.projectManagerSubjectId, subjects.data ?? [])}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill>{item.rejectionReceipt ? <div className={styles.rejection}><time>{formatDateTime(item.rejectionReceipt.rejectedAt)}</time><span>{item.rejectionReceipt.rejectionReason}</span></div> : null}</td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{projectReadinessProjection(item)}</td><td>{budgetReadinessProjection(item)}</td><td>{spendingAuthorityProjection(item)}</td>
-          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}{item.state === "APPROVED" && item.handoffReadiness?.budgetReadiness === "BUDGET_DETAIL_REQUIRED" ? <Button size="sm" onClick={() => setBudgetDetail({ application: item, rationale: "", lines: [emptyBudgetLine()] })}>상세 예산 입력</Button> : null}</>}</div></td>
+          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}{canAdmitBudgetDetail && item.state === "APPROVED" && item.handoffReadiness?.budgetReadiness === "BUDGET_DETAIL_REQUIRED" ? <Button size="sm" onClick={() => setBudgetDetail({ application: item, rationale: "", lines: [emptyBudgetLine()] })}>상세 예산 입력</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
     </section>

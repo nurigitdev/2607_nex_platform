@@ -131,7 +131,7 @@ describe("Project application page", () => {
   it("admits exact Account detail for an approved ROUGH Project without revising the application", async () => {
     const user = userEvent.setup();
     const source = client();
-    source.list = async () => [{
+    source.list = async (_state, view) => view === "BUDGET_DETAIL_REVIEW" ? [{
       ...APPLICATION,
       state: "APPROVED",
       approvedProjectCode: "VO00D260001",
@@ -146,7 +146,7 @@ describe("Project application page", () => {
         spendingAuthority: "BLOCKED",
         downstreamReady: true,
       },
-    }];
+    }] : [];
     const accounts: BusinessAccountCatalogClientPort = {
       clientMode: "fetch",
       get: vi.fn(async () => ({
@@ -156,7 +156,7 @@ describe("Project application page", () => {
         accounts: [{ account_code: "8110", account_name: "외부 인건비", category: "EXPENSE", account_type: "EXPENSE" }],
       })),
     };
-    renderPage(source, accounts);
+    renderPage(source, accounts, ["user:access", "finance:budget:approve"]);
     await user.click(await screen.findByRole("button", { name: "상세 예산 입력" }));
     expect(screen.getByLabelText("Project Code")).toHaveValue("VO00D260001");
     fireEvent.change(screen.getByLabelText(/상세 예산 산정 근거/), { target: { value: "승인 개략 한도의 계정별 확정" } });
@@ -201,9 +201,13 @@ describe("Project application page", () => {
   });
 });
 
-function renderPage(source: ProjectApplicationClientPort, accountCatalogClient: BusinessAccountCatalogClientPort | null = null) {
+function renderPage(
+  source: ProjectApplicationClientPort,
+  accountCatalogClient: BusinessAccountCatalogClientPort | null = null,
+  scopes: readonly string[] = ["user:access"],
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} accountCatalogClient={accountCatalogClient} /></QueryClientProvider></SessionProvider>);
+  return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes, roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} accountCatalogClient={accountCatalogClient} /></QueryClientProvider></SessionProvider>);
 }
 
 function client(): ProjectApplicationClientPort & { list: ProjectApplicationClientPort["list"]; readonly create: ReturnType<typeof vi.fn>; readonly revise: ReturnType<typeof vi.fn>; readonly uploadAttachments: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn>; readonly admitBudgetDetail: ReturnType<typeof vi.fn> } {
