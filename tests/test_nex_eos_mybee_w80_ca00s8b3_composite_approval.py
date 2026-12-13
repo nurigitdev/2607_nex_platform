@@ -255,6 +255,7 @@ def _child_budget_intent():
 def _runtime(
     *,
     include_finance_stage=True,
+    finance_stage_first=False,
     expert_policy="OPTIONAL",
     mother_direct=False,
     budget_mode="ACCOUNT_DETAILED",
@@ -364,15 +365,18 @@ def _runtime(
                 created_at=NOW,
             )
         )
-    stages = [ApprovalPolicyStageInput("TEAM_LEAD")]
-    if include_finance_stage:
-        stages.append(
-            ApprovalPolicyStageInput(
-                "GROUP_LEAD",
-                routing_mode="AUTHORITY_ROLE",
-                authority_role="finance_approver",
-            )
-        )
+    finance_stage = ApprovalPolicyStageInput(
+        "GROUP_LEAD",
+        routing_mode="AUTHORITY_ROLE",
+        authority_role="finance_approver",
+    )
+    stages = (
+        [finance_stage, ApprovalPolicyStageInput("TEAM_LEAD")]
+        if include_finance_stage and finance_stage_first
+        else [ApprovalPolicyStageInput("TEAM_LEAD")]
+    )
+    if include_finance_stage and not finance_stage_first:
+        stages.append(finance_stage)
     SqlAlchemyEosApprovalPolicyRepository(sessions).create_policy(
         ApprovalPolicyInput(
             tenant_id=TENANT,
@@ -666,6 +670,41 @@ def test_positive_budget_final_approval_atomically_activates_initial_authority()
                     approval_case_id=APPLICATION,
                     decided_at=NOW,
                 )
+    finally:
+        engine.dispose()
+
+
+def test_finance_consent_can_precede_terminal_organization_approval():
+    engine, sessions, submitted, _auth, _wc, service, _intent = _runtime(
+        finance_stage_first=True
+    )
+    try:
+        finance = service.request_approval(
+            tenant_id=TENANT,
+            project_request_code=submitted["project_request_code"],
+            approval_policy_id=POLICY,
+            expected_version=submitted["version"],
+            requester_subject_id=APPLICANT,
+        )["wc_publication"]["work_item"]
+        assert finance["required_authority_role_ref"] == "finance_approver"
+
+        organization = service.ingest_wc_delivery(
+            _delivery(finance, principal=FINANCE, decision="APPROVE", suffix=1)
+        )["wc_publication"]["work_item"]
+        assert organization["target_approver_ref"] == TEAM_LEAD
+
+        finalized = service.ingest_wc_delivery(
+            _delivery(
+                organization,
+                principal=TEAM_LEAD,
+                decision="APPROVE",
+                suffix=2,
+            )
+        )
+        assert finalized["approval_state"] == "APPROVED"
+        with sessions() as session:
+            assert session.scalar(select(func.count()).select_from(EOS_PROJECT_TABLE)) == 1
+            assert session.scalar(select(func.count()).select_from(EOS_BUDGET_TABLE)) == 1
     finally:
         engine.dispose()
 
@@ -1496,6 +1535,7 @@ def test_initial_budget_authority_migration_preserves_immutable_binding_guard():
 
 def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
     approval = {
+        "approval_case_id": APPLICATION,
         "application_revision": 1,
         "budget_intent_hash": HASH,
         "composite_approval_hash": HASH,
@@ -1512,6 +1552,9 @@ def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
         "subject_id": FINANCE,
         "scopes": [PROJECT_INITIAL_BUDGET_FINANCE_SCOPE],
         "roles": ["finance_approver"],
+        "approval_case_id": APPLICATION,
+        "line_type": "CONSENT",
+        "decision_hash": "sha256:" + "1" * 64,
     }
     application = {"tenant_id": TENANT, "current_revision": 1}
     intent = {"intent_hash": HASH}
@@ -1532,7 +1575,7 @@ def test_initial_budget_finalizer_rejects_authority_and_attachment_drift():
 
     with pytest.raises(
         EosProjectInitialBudgetFinalizerError,
-        match="Fresh finance authority",
+        match="Admitted finance consent authority",
     ):
         EosProjectInitialBudgetFinalizer._require_composite_authority(
             application=application,

@@ -47,6 +47,7 @@ def test_two_modes_use_distinct_runs_and_require_zero_residue(
     profile.write_text("{}\n", encoding="utf-8")
     password.write_text("protected-value\n", encoding="utf-8")
     observed: list[dict[str, object]] = []
+    monkeypatch.chdir(tmp_path)
 
     def fake_run(env, **kwargs):
         observed.append({"env": dict(env), **kwargs})
@@ -61,8 +62,8 @@ def test_two_modes_use_distinct_runs_and_require_zero_residue(
     result = module.run_installed_budget_closure(
         {
             module.EXECUTION_ENV: "1",
-            "NEX_MYBEE_LIVE_PROFILE_FILE": str(profile),
-            "NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE": str(password),
+            "NEX_MYBEE_LIVE_PROFILE_FILE": profile.name,
+            "NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE": password.name,
             "NEX_MYBEE_LIVE_CHECKPOINT_ROOT": str(tmp_path / "checkpoints"),
             "NEX_MYBEE_LIVE_RUN_ID": "acceptance-run",
         },
@@ -81,6 +82,11 @@ def test_two_modes_use_distinct_runs_and_require_zero_residue(
         "acceptance-run-detailed",
         "acceptance-run-rough",
     ]
+    assert all(
+        item["env"]["NEX_MYBEE_LIVE_PROFILE_FILE"] == str(profile)
+        and item["env"]["NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE"] == str(password)
+        for item in observed
+    )
 
 
 def test_budget_database_evidence_distinguishes_initial_and_amendment_rows(

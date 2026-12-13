@@ -870,7 +870,6 @@ class EosProjectApplicationApprovalService:
                         application=application,
                         approval=approval,
                         admitted=admitted,
-                        finance_authorization=authorization,
                         recorded_at=recorded_at,
                         project_agent_profile_policy_ref=(
                             self._project_agent_profile_policy_ref
@@ -1300,7 +1299,6 @@ def _advance_approval(
     application: Mapping[str, Any],
     approval: Mapping[str, Any],
     admitted: Mapping[str, Any],
-    finance_authorization: Mapping[str, Any],
     recorded_at: datetime,
     project_agent_profile_policy_ref: str,
     initial_budget_finalizer: EosProjectInitialBudgetFinalizer,
@@ -1431,7 +1429,10 @@ def _advance_approval(
         revision=revision,
         approval=approval,
         admitted=admitted,
-        finance_authorization=finance_authorization,
+        finance_authorization=_finance_consent_authorization_evidence(
+            session,
+            approval=approval,
+        ),
         decision_hashes=decision_hashes,
         project_id=project_id,
         project_code=project_code,
@@ -1491,6 +1492,66 @@ def _advance_approval(
         approved_project_id=project_id,
         approved_project_code=project_code,
     )
+
+
+def _finance_consent_authorization_evidence(
+    session: Session,
+    *,
+    approval: Mapping[str, Any],
+) -> dict[str, Any]:
+    if approval.get("budget_intent_hash") is None:
+        return {}
+    bindings = list(
+        session.execute(
+            select(EOS_PROJECT_APP_STAGE_BINDING_TABLE).where(
+                EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.tenant_id
+                == approval["tenant_id"],
+                EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.approval_case_id
+                == approval["approval_case_id"],
+                EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.routing_mode
+                == "AUTHORITY_ROLE",
+                EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.required_authority_role_ref
+                == PROJECT_INITIAL_BUDGET_FINANCE_ROLE,
+            )
+        ).mappings()
+    )
+    if len(bindings) != 1 or str(bindings[0].get("line_type")) != "CONSENT":
+        raise _conflict(
+            "Initial Budget finance consent binding is unavailable or ambiguous"
+        )
+    binding = bindings[0]
+    decisions = list(
+        session.execute(
+            select(EOS_PROJECT_APP_DECISION_TABLE).where(
+                EOS_PROJECT_APP_DECISION_TABLE.c.tenant_id
+                == approval["tenant_id"],
+                EOS_PROJECT_APP_DECISION_TABLE.c.approval_case_id
+                == approval["approval_case_id"],
+                EOS_PROJECT_APP_DECISION_TABLE.c.stage_order
+                == binding["stage_order"],
+            )
+        ).mappings()
+    )
+    if (
+        len(decisions) != 1
+        or decisions[0]["decision"] != "APPROVE"
+        or decisions[0]["line_type"] != "CONSENT"
+    ):
+        raise _conflict("Initial Budget finance consent decision is unavailable")
+    decision = decisions[0]
+    return {
+        "active": True,
+        "tenant_id": str(decision["tenant_id"]),
+        "subject_id": str(decision["decided_by"]),
+        "scopes": [PROJECT_INITIAL_BUDGET_FINANCE_SCOPE],
+        "roles": [PROJECT_INITIAL_BUDGET_FINANCE_ROLE],
+        "revision_hash": str(decision["authorization_revision_hash"]),
+        "decision_ref": str(decision["oa_decision_ref"]),
+        "approval_case_id": str(decision["approval_case_id"]),
+        "stage_order": int(decision["stage_order"]),
+        "line_type": str(decision["line_type"]),
+        "decision_hash": str(decision["decision_hash"]),
+    }
 
 
 def _project_parties(

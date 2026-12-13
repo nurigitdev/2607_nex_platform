@@ -64,6 +64,8 @@ def run_installed_budget_closure(
         raise InstalledBudgetClosureError(
             "protected live profile and initial password files are required"
         )
+    env["NEX_MYBEE_LIVE_PROFILE_FILE"] = str(profile.resolve())
+    env["NEX_MYBEE_LIVE_INITIAL_PASSWORD_FILE"] = str(password.resolve())
     checkpoint_root = Path(
         env.get("NEX_MYBEE_LIVE_CHECKPOINT_ROOT")
         or root / "reports/private/mybee-live-checkpoints"

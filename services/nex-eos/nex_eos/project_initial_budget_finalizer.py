@@ -413,11 +413,16 @@ class EosProjectInitialBudgetFinalizer:
         if (
             finance_authorization.get("active") is not True
             or finance_authorization.get("tenant_id") != application["tenant_id"]
-            or finance_authorization.get("subject_id") != admitted["decided_by"]
+            or finance_authorization.get("approval_case_id")
+            != approval["approval_case_id"]
+            or finance_authorization.get("line_type") != "CONSENT"
+            or finance_authorization.get("decision_hash") not in decision_hashes
             or PROJECT_INITIAL_BUDGET_FINANCE_SCOPE not in scopes
             or "finance_approver" not in roles
         ):
-            raise _conflict("Fresh finance authority is required for initial Budget")
+            raise _conflict(
+                "Admitted finance consent authority is required for initial Budget"
+            )
 
 
 def _budget_attachments(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
