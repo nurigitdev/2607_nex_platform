@@ -566,7 +566,8 @@ async function projectPhase(browser, value, password) {
       await row.getByText("상세 필요", { exact: true }).waitFor();
       await row.getByText("차단", { exact: true }).waitFor();
     } else {
-      await row.getByText("승인", { exact: true }).waitFor();
+      await row.locator("td").nth(4).getByText("승인", { exact: true }).waitFor();
+      await row.locator("td").nth(8).getByText("승인", { exact: true }).waitFor();
       await row.getByText("가능", { exact: true }).waitFor();
     }
     screenshots.push(await capture(finalSession.page, "10-project-corrected-approved-ready.png"));

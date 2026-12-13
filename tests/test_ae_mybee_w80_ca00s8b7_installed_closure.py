@@ -14,6 +14,9 @@ SPEC = importlib.util.spec_from_file_location("w80_ca00s8b7_installed", MODULE_P
 assert SPEC is not None and SPEC.loader is not None
 module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
+PROJECT_BROWSER_PATH = (
+    ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q2ProjectReentry.mjs"
+)
 
 
 def test_source_admission_freezes_installed_budget_closure() -> None:
@@ -37,6 +40,13 @@ def test_execute_requires_protected_profile_and_password(tmp_path: Path) -> None
             {module.EXECUTION_ENV: "1"},
             execute=True,
         )
+
+
+def test_detailed_project_readiness_uses_semantic_table_columns() -> None:
+    source = PROJECT_BROWSER_PATH.read_text(encoding="utf-8")
+
+    assert 'row.locator("td").nth(4).getByText("승인"' in source
+    assert 'row.locator("td").nth(8).getByText("승인"' in source
 
 
 def test_two_modes_use_distinct_runs_and_require_zero_residue(
