@@ -154,6 +154,7 @@ def test_preview_excludes_requester_and_rejects_stale_or_unlisted_selection() ->
     assert [item["subject_id"] for item in preview["required_stages"][0]["candidates"]] == [
         "manager-1"
     ]
+    assert preview["required_stages"][0]["position_type"] == "TEAM_LEAD"
 
     with pytest.raises(ElectronicApprovalWorkflowError, match="stale") as stale:
         service.select_line(
@@ -298,6 +299,82 @@ def test_policy_shape_and_status_fail_closed(policy) -> None:
             owner_subject_id=SUBJECT,
             effective_at=NOW,
         )
+
+
+def test_leave_policy_composes_organization_approval_and_hr_consent() -> None:
+    policy = {
+        "status": "ACTIVE",
+        "approval_policy_id": "policy-hr-leave-v2",
+        "policy_hash": semantic_sha256_hash_ref({"policy": "hr-leave-v2"}),
+        "stages": [
+            {
+                "stage_order": 1,
+                "line_type": "APPROVAL",
+                "line_order": 1,
+                "position_type": "TEAM_LEAD",
+                "routing_mode": "ORGANIZATION_LADDER",
+                "authority_role": None,
+                "quorum_count": 1,
+                "separation_policy": "REQUESTER_EXCLUDED",
+            },
+            {
+                "stage_order": 2,
+                "line_type": "CONSENT",
+                "line_order": 1,
+                "position_type": None,
+                "routing_mode": "AUTHORITY_ROLE",
+                "authority_role": "hr_approver",
+                "quorum_count": 1,
+                "separation_policy": "REQUESTER_EXCLUDED",
+            },
+        ],
+    }
+    service, dependencies = _service(policies=Policies(policy))
+
+    preview = service.preview(
+        tenant_id=TENANT,
+        document_id=DOCUMENT_ID,
+        owner_subject_id=SUBJECT,
+        effective_at=NOW,
+    )
+    line = service.select_line(
+        preview=preview,
+        preview_hash=preview["preview_hash"],
+        revision_no=1,
+        selected_approvers=[{"stage_order": 1, "subject_id": "manager-1"}],
+    )
+
+    assert [stage["line_type"] for stage in preview["required_stages"]] == [
+        "APPROVAL",
+        "CONSENT",
+    ]
+    assert line["approvers"][0]["subject_id"] == "manager-1"
+    assert line["consents"] == [
+        {
+            "stage_order": 2,
+            "line_type": "CONSENT",
+            "line_order": 1,
+            "routing_mode": "AUTHORITY_ROLE",
+            "authority_role": "hr_approver",
+        }
+    ]
+
+    service.submit(
+        tenant_id=TENANT,
+        document_id=DOCUMENT_ID,
+        owner_subject_id=SUBJECT,
+        expected_version=1,
+        expected_revision=1,
+        content_hash=HASH,
+        effective_at=NOW,
+        preview_hash=preview["preview_hash"],
+        selected_approvers=[{"stage_order": 1, "subject_id": "manager-1"}],
+    )
+    request, _caller = dependencies["scoped_approvals"].requests[0]
+    assert [
+        nomination["stage_order"]
+        for nomination in request["case"]["stage_nominations"]
+    ] == [1]
 
 
 def test_candidate_filtering_and_missing_document_fail_closed() -> None:

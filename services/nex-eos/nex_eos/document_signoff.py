@@ -284,8 +284,17 @@ class EosDocumentSignoffService:
                     context,
                     admitted,
                 )
+                current_stage = _policy_stage(
+                    session,
+                    tenant_id=str(case["tenant_id"]),
+                    approval_policy_id=str(case["approval_policy_id"]),
+                    stage_order=int(case["active_stage_order"]),
+                )
                 _require_current_authorization(
-                    authorization, case=case, decided_by=admitted["decided_by"]
+                    authorization,
+                    case=case,
+                    decided_by=admitted["decided_by"],
+                    line_type=str(current_stage.get("line_type") or "APPROVAL"),
                 )
                 existing = _load_decision_by_identity(session, admitted)
                 if existing is not None:
@@ -504,16 +513,21 @@ class EosDocumentSignoffService:
             values = _terminal_values(case, "REJECTED", admitted, recorded_at)
         elif admitted["stage_order"] < int(case["stage_count"]):
             next_order = admitted["stage_order"] + 1
-            next_role = session.execute(
-                select(EOS_APPROVAL_POLICY_STAGE_TABLE.c.position_type).where(
+            next_stage = session.execute(
+                select(EOS_APPROVAL_POLICY_STAGE_TABLE).where(
                     EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == case["tenant_id"],
                     EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id
                     == case["approval_policy_id"],
                     EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == next_order,
                 )
-            ).scalar_one_or_none()
-            if next_role is None:
+            ).mappings().one_or_none()
+            if next_stage is None:
                 raise _conflict("Document approval policy next stage is unavailable")
+            next_role = (
+                next_stage["authority_role"]
+                if next_stage.get("line_type") == "CONSENT"
+                else next_stage["position_type"]
+            )
             next_approver = session.scalar(
                 select(EOS_SCOPED_APPROVAL_NOMINATION_TABLE.c.subject_id).where(
                     EOS_SCOPED_APPROVAL_NOMINATION_TABLE.c.tenant_id
@@ -909,7 +923,7 @@ def _require_document_boundary(case, bindings, context, admitted) -> None:
         raise _conflict("WC work item terminal version is out of order")
 
 
-def _require_current_authorization(value, *, case, decided_by) -> None:
+def _require_current_authorization(value, *, case, decided_by, line_type) -> None:
     if value.get("active") is not True:
         raise _denied("Active OA Human authorization is required")
     if (
@@ -921,9 +935,17 @@ def _require_current_authorization(value, *, case, decided_by) -> None:
         "scopes", value.get("scopes")
     ):
         raise _denied("Current approval:decide scope is required")
+    if line_type not in {"APPROVAL", "CONSENT"}:
+        raise _denied("Document approval line type is invalid")
     authority_positions = value.get("leadership_position_types")
     role_field = (
-        "leadership_position_types" if authority_positions is not None else "roles"
+        "roles"
+        if line_type == "CONSENT"
+        else (
+            "leadership_position_types"
+            if authority_positions is not None
+            else "roles"
+        )
     )
     roles = {
         item.lower()
@@ -946,6 +968,30 @@ def _require_current_authorization(value, *, case, decided_by) -> None:
         or re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", revision) is None
     ):
         raise _denied("OA authorization revision is invalid")
+
+
+def _policy_stage(
+    session: Session,
+    *,
+    tenant_id: str,
+    approval_policy_id: str,
+    stage_order: int,
+) -> Mapping[str, Any]:
+    stage = (
+        session.execute(
+            select(EOS_APPROVAL_POLICY_STAGE_TABLE).where(
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.tenant_id == tenant_id,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.approval_policy_id
+                == approval_policy_id,
+                EOS_APPROVAL_POLICY_STAGE_TABLE.c.stage_order == stage_order,
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if stage is None:
+        raise _conflict("Document approval policy stage is unavailable")
+    return stage
 
 
 def _insert_evidence(session, *, case, context, admitted, authorization, recorded_at):

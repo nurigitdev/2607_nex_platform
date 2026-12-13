@@ -863,7 +863,7 @@ def _revision(proposal: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _stages(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
     raw = policy.get("stages")
-    if not isinstance(raw, list) or not raw or len(raw) > 5:
+    if not isinstance(raw, list) or not raw or len(raw) > 4:
         raise _invalid("Approval policy stages are unavailable")
     stages: list[dict[str, Any]] = []
     positions: list[int] = []
@@ -875,6 +875,16 @@ def _stages(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
             raise _invalid("Approval policy stages must be contiguous and ordered")
         if int(value.get("quorum_count", 0)) != 1:
             raise _invalid("Business proposal stages require quorum_count=1")
+        if (
+            str(value.get("line_type") or "APPROVAL") != "APPROVAL"
+            or str(value.get("routing_mode") or "ORGANIZATION_LADDER")
+            != "ORGANIZATION_LADDER"
+            or value.get("authority_role") is not None
+            or int(value.get("line_order") or expected) != expected
+        ):
+            raise _invalid(
+                "Business proposal approval stages must use the approval line"
+            )
         position_type = _scoped_id("position_type", value.get("position_type"))
         if position_type not in _BUSINESS_APPROVAL_LADDER:
             raise _invalid("Business proposal approval stages must end at CEO")

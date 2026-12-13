@@ -527,6 +527,21 @@ def test_composite_case_advances_from_direct_committee_to_finance_role_pool():
         assert finance_item["required_authority_role_ref"] == "finance_approver"
         assert finance_item["target_approver_ref"] is None
         assert finance_item["requester_subject_ref"] == APPLICANT
+        with sessions() as session:
+            bindings = list(
+                session.execute(
+                    select(
+                        approval_module.EOS_PROJECT_APP_STAGE_BINDING_TABLE
+                    ).order_by(
+                        approval_module.EOS_PROJECT_APP_STAGE_BINDING_TABLE.c.stage_order
+                    )
+                ).mappings()
+            )
+        assert [item["line_type"] for item in bindings] == [
+            "APPROVAL",
+            "CONSENT",
+        ]
+        assert [item["line_order"] for item in bindings] == [1, 1]
 
         rejected = service.ingest_wc_delivery(
             _delivery(finance_item, principal=FINANCE, decision="REJECT", suffix=2)
@@ -2130,6 +2145,24 @@ def test_policy_and_stage_resolution_reject_missing_or_unknown_role_routes():
         approval_module._require_project_application_policy(
             policy,
             [malformed],
+            NOW,
+            composite_contract=None,
+        )
+    with pytest.raises(
+        EosProjectApplicationApprovalError,
+        match="approval and consent lines",
+    ):
+        approval_module._require_project_application_policy(
+            policy,
+            [
+                {
+                    **malformed,
+                    "routing_mode": "ORGANIZATION_LADDER",
+                    "authority_role": None,
+                    "line_type": "CONSENT",
+                    "position_type": "TEAM_LEAD",
+                }
+            ],
             NOW,
             composite_contract=None,
         )

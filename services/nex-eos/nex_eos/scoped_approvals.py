@@ -999,6 +999,11 @@ def scoped_approval_work_item(
     if requires_project_scope and not project_scope_ref:
         raise _conflict("Project-scoped approval requires a canonical Project Code")
     target_project_scope_ref = project_scope_ref if requires_project_scope else None
+    target_approver_ref = scoped_case.get("target_approver_ref")
+    authority_role_pool = (
+        scoped_case["purpose"] in {"ACCOUNTING_POSTING", "DOCUMENT_SIGNOFF"}
+        and target_approver_ref is None
+    )
     semantic = {
         "schema_version": "eos_scoped_approval_wc_binding.v2",
         "tenant_id": scoped_case["tenant_id"],
@@ -1017,20 +1022,21 @@ def scoped_approval_work_item(
         "active_stage_order": stage_order,
         "stage_count": scoped_case["stage_count"],
         "target_role_ref": scoped_case["target_role_ref"],
-        "target_approver_ref": scoped_case.get("target_approver_ref"),
+        "target_approver_ref": target_approver_ref,
         "requester_subject_ref": scoped_case["requester_ref"]["id"],
         "routing_mode": (
-            (
+            "AUTHORITY_ROLE_POOL"
+            if authority_role_pool
+            else (
                 "DIRECT_PRINCIPAL"
-                if scoped_case.get("target_approver_ref") is not None
-                else "AUTHORITY_ROLE_POOL"
+                if scoped_case["purpose"] == "ACCOUNTING_POSTING"
+                else "LEGACY_TARGETS"
             )
-            if scoped_case["purpose"] == "ACCOUNTING_POSTING"
-            else "LEGACY_TARGETS"
         ),
         "required_authority_role_ref": (
             scoped_case["target_role_ref"]
             if scoped_case["purpose"] == "ACCOUNTING_POSTING"
+            or authority_role_pool
             else None
         ),
         "target_project_scope_ref": target_project_scope_ref,
@@ -1415,10 +1421,8 @@ def _case_record(
             if stages[0].get("routing_mode") == "AUTHORITY_ROLE"
             else stages[0]["position_type"]
         ),
-        "target_approver_ref": (
-            request["stage_nominations"][0]["subject_id"]
-            if request.get("stage_nominations")
-            else None
+        "target_approver_ref": _nominated_subject(
+            request.get("stage_nominations", ()), stage_order=1
         ),
         "version": 1,
         "case_hash": semantic_sha256_hash_ref(semantics),
@@ -1603,11 +1607,17 @@ def _stage_nominations(
         return []
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise _invalid("stage_nominations must be an array")
-    if len(value) != len(stages):
-        raise _invalid("stage_nominations must cover every approval stage")
+    approval_stages = [
+        stage
+        for stage in stages
+        if str(stage.get("line_type") or "APPROVAL") == "APPROVAL"
+    ]
+    if len(value) != len(approval_stages):
+        raise _invalid("stage_nominations must cover every approval-line stage")
+    stages_by_order = {int(stage["stage_order"]): stage for stage in approval_stages}
     admitted: list[dict[str, Any]] = []
     line_hashes: set[str] = set()
-    for expected, (item, stage) in enumerate(zip(value, stages), start=1):
+    for item in value:
         if not isinstance(item, Mapping):
             raise _invalid("stage_nominations entries must be objects")
         if set(item) != {
@@ -1619,11 +1629,14 @@ def _stage_nominations(
         }:
             raise _invalid("stage_nominations fields do not match the contract")
         stage_order = _positive_int("stage_order", item.get("stage_order"))
+        stage = stages_by_order.get(stage_order)
+        if stage is None:
+            raise _invalid("stage_nominations do not match the approval policy")
         position_type = _scoped_id(
             "position_type", item.get("position_type"), 32
         )
         subject_id = _scoped_id("subject_id", item.get("subject_id"), 128)
-        if stage_order != expected or position_type != stage["position_type"]:
+        if position_type != stage["position_type"]:
             raise _invalid("stage_nominations do not match the approval policy")
         if subject_id == requester_id:
             raise _denied("Document requester cannot nominate self as approver")
@@ -1645,6 +1658,19 @@ def _stage_nominations(
     if len(line_hashes) != 1:
         raise _invalid("stage_nominations must bind one approval line hash")
     return admitted
+
+
+def _nominated_subject(
+    nominations: Sequence[Mapping[str, Any]], *, stage_order: int
+) -> str | None:
+    return next(
+        (
+            str(item["subject_id"])
+            for item in nominations
+            if int(item["stage_order"]) == stage_order
+        ),
+        None,
+    )
 
 
 def _require_scope_shape(scope_type: str, project_ids: Sequence[str]) -> None:

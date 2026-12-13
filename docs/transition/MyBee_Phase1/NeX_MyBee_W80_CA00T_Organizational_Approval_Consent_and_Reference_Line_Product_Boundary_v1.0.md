@@ -467,9 +467,14 @@ As-Built evidence:
 
 ### W80-CA00T.6: Project Budget and Catalog Document Reconciliation
 
+**Status:** COMPLETE
+
 - rebind positive initial Project Budget finance authority as consent;
 - prove ordinary proposal and leave/HR policy examples without hardcoding;
 - preserve one composite Project case and atomic Project/Budget activation.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_6_project_budget_and_catalog_reconciliation.md`](../../slices/w80_ca00t_6_project_budget_and_catalog_reconciliation.md).
 
 ### W80-CA00T.7: Protected PostgreSQL and Playwright Acceptance
 

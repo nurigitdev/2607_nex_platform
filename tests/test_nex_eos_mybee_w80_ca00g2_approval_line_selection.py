@@ -1128,6 +1128,19 @@ def test_line_selection_rejects_invalid_input_types_and_scalar_shapes():
         {**_policy(), "stages": "TEAM_LEAD"},
         {**_policy(), "stages": [{**_policy()["stages"][0], "stage_order": 2}]},
         {**_policy(), "stages": [{**_policy()["stages"][0], "quorum_count": 2}]},
+        {
+            **_policy(),
+            "stages": [
+                {
+                    **_policy()["stages"][0],
+                    "line_type": "CONSENT",
+                    "line_order": 1,
+                    "position_type": None,
+                    "routing_mode": "AUTHORITY_ROLE",
+                    "authority_role": "finance_approver",
+                }
+            ],
+        },
     ],
 )
 def test_policy_stage_shape_is_fail_closed(policy):

@@ -278,7 +278,12 @@ def _runtime(*, stages=("TEAM_LEAD",), engine=None, auth=None, wc=None, observer
             approval_domain="BUSINESS_FORMAL",
             effective_from=NOW - timedelta(days=1),
             transaction_type="DOCUMENT_SIGNOFF",
-            stages=tuple(ApprovalPolicyStageInput(role) for role in stages),
+            stages=tuple(
+                stage
+                if isinstance(stage, ApprovalPolicyStageInput)
+                else ApprovalPolicyStageInput(stage)
+                for stage in stages
+            ),
         )
     )
     auth = auth or AuthorizationSource()
@@ -817,6 +822,55 @@ def test_two_stage_signoff_publishes_next_stage_then_materializes():
     assert final["case_state"] == "APPROVED"
     assert final["approved_document_envelope"]["state"] == "ACTIVE"
     assert final["approved_document_envelope"]["usable"] is False
+
+
+def test_document_signoff_routes_hr_consent_through_authority_role_pool():
+    auth = AuthorizationSource()
+    _sessions, scoped, _finalizer, router, _auth, _wc, _accounting = _runtime(
+        stages=(
+            ApprovalPolicyStageInput("TEAM_LEAD"),
+            ApprovalPolicyStageInput(
+                None,
+                routing_mode="AUTHORITY_ROLE",
+                authority_role="hr_approver",
+                line_type="CONSENT",
+            ),
+        ),
+        auth=auth,
+    )
+    payload = copy.deepcopy(dict(_request().payload))
+    payload["case"]["stage_nominations"] = [
+        {
+            "stage_order": 1,
+            "position_type": "TEAM_LEAD",
+            "subject_id": "approver-2001",
+            "authority_hash": "sha256:" + "d" * 64,
+            "approval_line_hash": "sha256:" + "e" * 64,
+        }
+    ]
+    payload["payload_hash"] = scoped_approval_payload_hash(payload)
+
+    first = scoped.request_case(
+        payload,
+        caller=EosServiceCaller("nex-ae-api", "nex-eos", ("service:call",)),
+    )["wc_publication"]["work_item"]
+    assert first["target_approver_ref"] == "approver-2001"
+    stage_one = router.ingest_wc_delivery(
+        _delivery(first, principal="approver-2001", suffix="1")
+    )
+
+    consent = stage_one["next_stage_publication"]["work_item"]
+    assert consent["routing_mode"] == "AUTHORITY_ROLE_POOL"
+    assert consent["required_authority_role_ref"] == "hr_approver"
+    assert consent["target_approver_ref"] is None
+    auth.overrides = {
+        "roles": ["hr_approver"],
+        "leadership_position_types": [],
+    }
+    terminal = router.ingest_wc_delivery(
+        _delivery(consent, principal="hr-reviewer", suffix="2")
+    )
+    assert terminal["case_state"] == "APPROVED"
 
 
 def test_selected_approvers_are_bound_to_each_sequential_wc_stage():

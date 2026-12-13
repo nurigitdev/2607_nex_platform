@@ -102,18 +102,21 @@ class EosElectronicApprovalWorkflowService:
         project_ids = self._project_ids(document)
         required_stages = []
         for stage in stages:
-            candidates = self._eligible_candidates(
-                tenant_id=tenant_id,
-                company_id=document["company_id"],
-                project_ids=project_ids,
-                requester_subject_id=owner_subject_id,
-                stage=stage,
-                effective_at=at,
-            )
-            if not candidates:
-                raise _unavailable(
-                    f"No active OA candidate is eligible for stage {stage['stage_order']}"
+            candidates: list[dict[str, Any]] = []
+            if stage["line_type"] == "APPROVAL":
+                candidates = self._eligible_candidates(
+                    tenant_id=tenant_id,
+                    company_id=document["company_id"],
+                    project_ids=project_ids,
+                    requester_subject_id=owner_subject_id,
+                    stage=stage,
+                    effective_at=at,
                 )
+                if not candidates:
+                    raise _unavailable(
+                        "No active OA candidate is eligible for stage "
+                        f"{stage['stage_order']}"
+                    )
             required_stages.append({**stage, "candidates": candidates})
         semantics = {
             "schema_version": "eos_ea_document_approval_preview.v1",
@@ -154,18 +157,38 @@ class EosElectronicApprovalWorkflowService:
         if not isinstance(required, list) or not required:
             raise _invalid("Approval preview has no stages")
         selected = _selected(selected_approvers)
-        if len(selected) != len(required):
-            raise _invalid("Exactly one approver is required for every stage")
+        approval_stages = [
+            stage
+            for stage in required
+            if isinstance(stage, Mapping) and stage.get("line_type") == "APPROVAL"
+        ]
+        if len(selected) != len(approval_stages):
+            raise _invalid("Exactly one approver is required for every approval stage")
+        selected_by_order = {item["stage_order"]: item for item in selected}
+        if len(selected_by_order) != len(selected):
+            raise _invalid("Selected approval stages must be unique")
         admitted = []
-        for expected_order, (stage, choice) in enumerate(
-            zip(required, selected, strict=True), start=1
-        ):
+        consents = []
+        for expected_order, stage in enumerate(required, start=1):
             if (
                 not isinstance(stage, Mapping)
                 or stage.get("stage_order") != expected_order
-                or choice["stage_order"] != expected_order
             ):
                 raise _invalid("Approval stages must be contiguous and ordered")
+            if stage.get("line_type") == "CONSENT":
+                consents.append(
+                    {
+                        "stage_order": expected_order,
+                        "line_type": "CONSENT",
+                        "line_order": stage["line_order"],
+                        "routing_mode": "AUTHORITY_ROLE",
+                        "authority_role": stage["authority_role"],
+                    }
+                )
+                continue
+            choice = selected_by_order.get(expected_order)
+            if choice is None:
+                raise _invalid("Every approval stage requires one selected approver")
             candidates = stage.get("candidates")
             if not isinstance(candidates, list):
                 raise _invalid("Approval candidate evidence is malformed")
@@ -183,6 +206,8 @@ class EosElectronicApprovalWorkflowService:
             admitted.append(
                 {
                     "stage_order": expected_order,
+                    "line_type": "APPROVAL",
+                    "line_order": stage["line_order"],
                     "position_type": stage["position_type"],
                     "subject_id": choice["subject_id"],
                     "display_name": candidate["display_name"],
@@ -199,6 +224,7 @@ class EosElectronicApprovalWorkflowService:
             "approval_policy_hash": preview["approval_policy_hash"],
             "candidate_evidence_hash": preview["candidate_evidence_hash"],
             "approvers": admitted,
+            "consents": consents,
         }
         return {**semantics, "approval_line_hash": semantic_sha256_hash_ref(semantics)}
 
@@ -394,20 +420,54 @@ class EosElectronicApprovalWorkflowService:
 
 def _stages(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
     raw = policy.get("stages")
-    if not isinstance(raw, list) or not raw or len(raw) > 5:
+    if not isinstance(raw, list) or not raw or len(raw) > 9:
         raise _invalid("Approval policy stages are unavailable")
     result = []
+    line_counts = {"APPROVAL": 0, "CONSENT": 0}
     for expected, value in enumerate(raw, start=1):
         if not isinstance(value, Mapping) or value.get("stage_order") != expected:
             raise _invalid("Approval policy stages must be contiguous and ordered")
         if value.get("quorum_count") != 1:
             raise _invalid("Electronic approval stages require quorum_count=1")
+        routing_mode = str(
+            value.get("routing_mode") or "ORGANIZATION_LADDER"
+        )
+        line_type = str(
+            value.get("line_type")
+            or ("CONSENT" if routing_mode == "AUTHORITY_ROLE" else "APPROVAL")
+        )
+        if line_type not in line_counts:
+            raise _invalid("Electronic approval stage line type is unsupported")
+        line_counts[line_type] += 1
+        line_order = int(value.get("line_order") or line_counts[line_type])
+        if line_order != line_counts[line_type]:
+            raise _invalid("Electronic approval line order must be contiguous")
+        if line_counts["APPROVAL"] > 4 or line_counts["CONSENT"] > 5:
+            raise _invalid("Electronic approval line limits are exceeded")
+        if line_type == "APPROVAL":
+            if routing_mode != "ORGANIZATION_LADDER" or value.get(
+                "authority_role"
+            ) is not None:
+                raise _invalid("Electronic approval stage routing is invalid")
+            position_type = _required_text(
+                "position_type", value.get("position_type")
+            )
+            authority_role = None
+        else:
+            if routing_mode != "AUTHORITY_ROLE" or value.get("position_type") is not None:
+                raise _invalid("Electronic consent stage routing is invalid")
+            position_type = None
+            authority_role = _required_text(
+                "authority_role", value.get("authority_role")
+            )
         result.append(
             {
                 "stage_order": expected,
-                "position_type": _required_text(
-                    "position_type", value.get("position_type")
-                ),
+                "line_type": line_type,
+                "line_order": line_order,
+                "position_type": position_type,
+                "routing_mode": routing_mode,
+                "authority_role": authority_role,
                 "quorum_count": 1,
                 "separation_policy": str(value.get("separation_policy")),
             }

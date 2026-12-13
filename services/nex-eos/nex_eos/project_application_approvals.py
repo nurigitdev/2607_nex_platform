@@ -1915,6 +1915,12 @@ def _stage_binding_record(
         "eos_project_committee_stage_resolution.v1"
     ):
         raise _conflict("Project committee approver resolution is malformed")
+    if (
+        str(stage.get("line_type") or "APPROVAL") != "APPROVAL"
+        or str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
+        != "ORGANIZATION_LADDER"
+    ):
+        raise _conflict("Project organization stage must use the approval line")
     principal_ref = _mapping("principal_ref", resolution.get("principal_ref"))
     org_unit_ref = _mapping("org_unit_ref", resolution.get("org_unit_ref"))
     position_ref = _mapping("position_ref", resolution.get("position_ref"))
@@ -2013,7 +2019,11 @@ def _authority_stage_binding_record(
     resolution: Mapping[str, Any],
 ) -> dict[str, Any]:
     role = approval_stage_role_ref(stage)
-    if role is None or str(stage.get("routing_mode")) != "AUTHORITY_ROLE":
+    if (
+        role is None
+        or str(stage.get("routing_mode")) != "AUTHORITY_ROLE"
+        or str(stage.get("line_type") or "CONSENT") != "CONSENT"
+    ):
         raise _conflict("Project authority stage policy is malformed")
     expected = {
         "schema_version": "eos_project_authority_stage_resolution.v1",
@@ -2412,11 +2422,27 @@ def _require_project_application_policy(
         raise _conflict(
             "Project committee requires sequential requester-excluded stages"
         )
+    approval_stages = [
+        stage
+        for stage in stages
+        if str(stage.get("routing_mode") or "ORGANIZATION_LADDER")
+        == "ORGANIZATION_LADDER"
+    ]
     authority_stages = [
         stage
         for stage in stages
         if str(stage.get("routing_mode") or "ORGANIZATION_LADDER") == "AUTHORITY_ROLE"
     ]
+    if any(
+        str(stage.get("line_type") or "APPROVAL") != "APPROVAL"
+        for stage in approval_stages
+    ) or any(
+        str(stage.get("line_type") or "CONSENT") != "CONSENT"
+        for stage in authority_stages
+    ):
+        raise _conflict(
+            "Project organization and authority stages must use approval and consent lines"
+        )
     for stage in authority_stages:
         if approval_stage_role_ref(stage) is None:
             raise _conflict("Project authority-role stage is missing its role")
