@@ -61,8 +61,8 @@ jobs:
         run: python -m pytest -q tests/r15_input_form tests/test_r15_local_evidence_review.py tests/test_r15_s02_preservation.py --basetemp=test/r15-bundle-preservation --no-cov --junitxml=reports/r15-evidence-bundle/preservation.xml
       - name: Two identical archives and safe receipts
         run: |
-          python -I -B scripts/quality/r15_evidence_bundle/bundle.py --nsl-root frozen-nsl --output reports/r15-evidence-bundle/first.zip > reports/r15-evidence-bundle/first-receipt.json
-          python -I -B scripts/quality/r15_evidence_bundle/bundle.py --nsl-root frozen-nsl --output reports/r15-evidence-bundle/second.zip > reports/r15-evidence-bundle/second-receipt.json
+          python -I -B scripts/quality/r15_evidence_bundle/bundle.py --nsl-root "$NEX_LOCAL_EVIDENCE_NSL_ROOT" --output reports/r15-evidence-bundle/first.zip > reports/r15-evidence-bundle/first-receipt.json
+          python -I -B scripts/quality/r15_evidence_bundle/bundle.py --nsl-root "$NEX_LOCAL_EVIDENCE_NSL_ROOT" --output reports/r15-evidence-bundle/second.zip > reports/r15-evidence-bundle/second-receipt.json
           python - <<'PY'
           import hashlib,io,json,zipfile
           from pathlib import Path
