@@ -290,6 +290,38 @@ _MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT = (
     "set clarification.required true instead of inventing it."
 )
 
+_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V18_CONTENT = (
+    _MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT
+    + " For a request to prepare a new Project application draft, use the "
+    "canonical intent_label PROJECT.APPLICATION.CREATE and GENERAL_ANSWER. Emit "
+    "exactly purpose_type, name, project_manager_account, start_date, currency, "
+    "budget_mode, budget_fiscal_year, budget_effective_from, and "
+    "budget_rationale plus optional end_date, overview, budget_effective_until, "
+    "and requested_posting_policy. purpose_type must be D, M, S, O, I, or G; "
+    "dates must be YYYY-MM-DD; currency must be KRW, USD, JPY, CNY, VND, or EUR; "
+    "and budget_mode must be ROUGH or ACCOUNT_DETAILED. For ROUGH emit only "
+    "budget_total_amount. For ACCOUNT_DETAILED emit contiguous indexed scalar "
+    "budget_account_code_N, budget_amount_N, and budget_line_rationale_N values, "
+    "plus budget_partition_intent_N only when the user explicitly requests "
+    "MOTHER_DIRECT or UNALLOCATED_POOL. Emit optional additional Project members "
+    "as contiguous member_account_N and matching member_role_N values, where the "
+    "role is MEMBER or VIEWER. Account and member values are untrusted lookup "
+    "candidates; EOS and OA remain authoritative for Company, NVT, Mother/Child "
+    "context, COA admission, identity, Project authority, and Budget authority. "
+    "Never emit tenant, Company ID, NVT ID, Project UUID, subject ID, Budget Book "
+    "ID, Account ID, approval proof, submit command, or authority hash. If PM, "
+    "period, Budget mode, amount, Account mapping, or member identity is missing "
+    "or ambiguous, set clarification.required true instead of inventing it."
+)
+
+_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT = (
+    _MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V18_CONTENT
+    + " When clarification.required is true, emit at most four bounded reasons "
+    "and at most four bounded questions. Combine related missing Project and "
+    "Budget fields into concise questions instead of emitting one question per "
+    "field."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -425,6 +457,73 @@ _MYBEE_PROJECT_DELEGATION_PLAN_V3_CONTENT = (
 )
 
 AE_HISTORICAL_PROMPT_SEEDS = [
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v18",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V18_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "EVIDENCE_AWARE_ACCOUNT_SEMANTICS_V1",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
+            "allocation_contract": "contiguous_indexed_scalar_pairs",
+            "authority_binding": "runtime_oa_eos_only",
+            "journal_allocation_coupling": "forbidden",
+            "electronic_approval_draft": (
+                "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE"
+            ),
+            "catalog_authority": "active_eos_definition_only",
+            "automatic_submission": "forbidden",
+            "project_pnl_reconcile": "FINANCE.PROJECT_PNL.RECONCILE",
+            "project_pnl_authority": "runtime_oa_eos_only",
+            "expense_account_semantics": "typed_policy_candidate_only",
+            "account_authority": "versioned_policy_and_eos_company_coa",
+            "project_application_draft": "PROJECT.APPLICATION.CREATE",
+            "project_budget_intent": "ROUGH_OR_ACCOUNT_DETAILED_CANDIDATE",
+            "project_application_authority": "runtime_oa_eos_only",
+            "status": "REPLAY_ONLY",
+        },
+    ),
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v17",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "EVIDENCE_AWARE_ACCOUNT_SEMANTICS_V1",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
+            "allocation_contract": "contiguous_indexed_scalar_pairs",
+            "authority_binding": "runtime_oa_eos_only",
+            "journal_allocation_coupling": "forbidden",
+            "electronic_approval_draft": (
+                "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE"
+            ),
+            "catalog_authority": "active_eos_definition_only",
+            "automatic_submission": "forbidden",
+            "project_pnl_reconcile": "FINANCE.PROJECT_PNL.RECONCILE",
+            "project_pnl_authority": "runtime_oa_eos_only",
+            "expense_account_semantics": "typed_policy_candidate_only",
+            "account_authority": "versioned_policy_and_eos_company_coa",
+            "status": "REPLAY_ONLY",
+        },
+    ),
     PromptSeed(
         service_id="nex-ae-api",
         purpose="intent_resolution",
@@ -858,10 +957,10 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v17",
+        version="v19",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_EXPENSE_ACCOUNT_SEMANTICS_INTENT_V17_CONTENT,
+        content=_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
@@ -881,6 +980,10 @@ AE_PROMPT_SEEDS = [
             "project_pnl_authority": "runtime_oa_eos_only",
             "expense_account_semantics": "typed_policy_candidate_only",
             "account_authority": "versioned_policy_and_eos_company_coa",
+            "project_application_draft": "PROJECT.APPLICATION.CREATE",
+            "project_budget_intent": "ROUGH_OR_ACCOUNT_DETAILED_CANDIDATE",
+            "project_application_authority": "runtime_oa_eos_only",
+            "clarification_question_limit": 4,
         },
     ),
     PromptSeed(
@@ -1076,8 +1179,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 evidence-aware Account semantic intent activation",
-        correlation_id="expense-account-semantics-intent-prompt-v17",
+        reason="W80 Project application Budget intent activation",
+        correlation_id="project-application-budget-intent-prompt-v19",
     )
 
 

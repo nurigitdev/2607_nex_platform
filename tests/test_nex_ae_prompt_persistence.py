@@ -295,7 +295,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
 
     after = store.get_binding(AE_INTENT_RESOLUTION_BINDING)
     version = store.get_template_version(after["prompt_template_version_id"])
-    assert version["version"] == "v17"
+    assert version["version"] == "v19"
     assert version["metadata"]["expense_account_semantics"] == (
         "typed_policy_candidate_only"
     )
@@ -304,6 +304,10 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
         "contiguous_indexed_scalar_pairs"
     )
     assert version["metadata"]["authority_binding"] == "runtime_oa_eos_only"
+    assert version["metadata"]["project_application_draft"] == (
+        "PROJECT.APPLICATION.CREATE"
+    )
+    assert version["metadata"]["clarification_question_limit"] == 4
     with factory() as session:
         history = (
             session.execute(
@@ -312,7 +316,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
                     "new_prompt_template_version_id, correlation_id "
                     "FROM ae_prompt_binding_history "
                     "WHERE correlation_id = "
-                    "'expense-account-semantics-intent-prompt-v17'"
+                    "'project-application-budget-intent-prompt-v19'"
                 )
             )
             .mappings()

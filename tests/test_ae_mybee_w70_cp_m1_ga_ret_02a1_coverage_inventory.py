@@ -34,10 +34,13 @@ ACTIVE_IMPORT_PROMOTIONS = frozenset(
         "services/nex-ae-api/nex_ae_api/product_domain_intent_activators.py",
         "services/nex-ae-api/nex_ae_api/product_planning_proposals.py",
         "services/nex-ae-api/nex_ae_api/product_plan_activation.py",
+        "services/nex-ae-api/nex_ae_api/project_application_facade.py",
+        "services/nex-ae-api/nex_ae_api/project_application_intent_activation.py",
         "services/nex-ae-api/nex_ae_api/project_pnl_intent_activation.py",
         "services/nex-ae-api/nex_ae_api/runtime_continuation_sources.py",
         "services/nex-ae-api/nex_ae_api/semantic_handoff_reuse.py",
         "services/nex-ae-api/nex_ae_api/typed_operation_binding.py",
+        "services/nex-ae-api/nex_ae_api/voucher_attachments.py",
         "services/nex-ae-api/nex_ae_api/work_result_resume.py",
     }
 )

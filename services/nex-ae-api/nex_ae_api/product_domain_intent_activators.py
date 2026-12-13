@@ -29,15 +29,25 @@ from nex_ae_api.product_capabilities import ProductCapabilityRegistry
 from nex_ae_api.product_capability_retirements import (
     ProductCapabilityRetirementProjection,
 )
-from nex_ae_api.project_pnl_intent_activation import (
-    PROJECT_PNL_INTENT_PROFILE_VERSION,
-    PROJECT_PNL_RECONCILE_OPERATION,
-    build_http_project_pnl_intent_activator,
+from nex_ae_api.project_application_facade import (
+    EosProjectApplicationClient,
+    OaProjectApplicationDirectoryClient,
+)
+from nex_ae_api.project_application_intent_activation import (
+    PROJECT_APPLICATION_DRAFT_OPERATION,
+    PROJECT_APPLICATION_INTENT_PROFILE_VERSION,
+    ProjectApplicationIntentActivator,
+    build_http_project_application_intent_activator,
 )
 from nex_ae_api.project_delegation_planning import (
     M1_PROJECT_DELEGATION_CAPABILITY_ID,
     M1_PROJECT_DELEGATION_PROFILE_VERSION,
     build_http_project_delegation_activator,
+)
+from nex_ae_api.project_pnl_intent_activation import (
+    PROJECT_PNL_INTENT_PROFILE_VERSION,
+    PROJECT_PNL_RECONCILE_OPERATION,
+    build_http_project_pnl_intent_activator,
 )
 
 
@@ -48,8 +58,19 @@ def build_active_product_domain_intent_activator_registry(
     retirement_projection: ProductCapabilityRetirementProjection,
     session_factory: Any,
     electronic_approval_client: EosElectronicApprovalClient | None = None,
+    project_application_client: EosProjectApplicationClient | None = None,
+    project_application_directory_client: (
+        OaProjectApplicationDirectoryClient | None
+    ) = None,
 ) -> DomainIntentActivatorRegistry:
     """Build only selectable product activators for the installed runtime."""
+
+    if (project_application_client is None) != (
+        project_application_directory_client is None
+    ):
+        raise ValueError(
+            "Project application intent activation requires both EOS and OA clients."
+        )
 
     registrations: list[DomainIntentActivatorRegistration] = []
     electronic_approval_activator = ElectronicApprovalIntentActivator(
@@ -62,6 +83,23 @@ def build_active_product_domain_intent_activator_registry(
             version=ELECTRONIC_APPROVAL_INTENT_PROFILE_VERSION,
             source_identity=electronic_approval_activator.profile.source_identity,
             activator=electronic_approval_activator,
+        )
+    )
+    project_application_activator = (
+        ProjectApplicationIntentActivator(
+            project_application_client,
+            project_application_directory_client,
+        )
+        if project_application_client is not None
+        and project_application_directory_client is not None
+        else build_http_project_application_intent_activator(environ)
+    )
+    registrations.append(
+        DomainIntentActivatorRegistration(
+            capability_id=PROJECT_APPLICATION_DRAFT_OPERATION,
+            version=PROJECT_APPLICATION_INTENT_PROFILE_VERSION,
+            source_identity=project_application_activator.profile.source_identity,
+            activator=project_application_activator,
         )
     )
     if not retirement_projection.is_new_selection_denied(
@@ -107,9 +145,7 @@ def build_active_product_domain_intent_activator_registry(
                     "nex-ae:accounting-allocation-domain-intent:v1:"
                     + semantic_sha256_hash_ref(
                         {
-                            "activator": (
-                                allocation_activator.profile.source_identity
-                            ),
+                            "activator": (allocation_activator.profile.source_identity),
                             "capability": allocation_capability.source_identity,
                         }
                     )

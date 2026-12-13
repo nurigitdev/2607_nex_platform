@@ -247,7 +247,7 @@ def _run(service: LiveIntentCandidateService, **overrides):
     return service.generate_and_resolve(**values)
 
 
-def test_prompt_registry_seeds_expense_account_semantics_v17_and_keeps_history() -> (
+def test_prompt_registry_seeds_project_application_budget_v19_and_keeps_history() -> (
     None
 ):
     store = _store()
@@ -255,7 +255,7 @@ def test_prompt_registry_seeds_expense_account_semantics_v17_and_keeps_history()
     version = store.get_template_version(binding["prompt_template_version_id"])
 
     assert binding["purpose"] == "intent_resolution"
-    assert version["version"] == "v17"
+    assert version["version"] == "v19"
     assert version["role"] == "system"
     assert version["metadata"] == {
         "phase": "MyBee-W80",
@@ -273,6 +273,10 @@ def test_prompt_registry_seeds_expense_account_semantics_v17_and_keeps_history()
         "project_pnl_authority": "runtime_oa_eos_only",
         "expense_account_semantics": "typed_policy_candidate_only",
         "account_authority": "versioned_policy_and_eos_company_coa",
+        "project_application_draft": "PROJECT.APPLICATION.CREATE",
+        "project_budget_intent": "ROUGH_OR_ACCOUNT_DETAILED_CANDIDATE",
+        "project_application_authority": "runtime_oa_eos_only",
+        "clarification_question_limit": 4,
     }
     assert "tenant" in version["content"]
     assert "hidden reasoning" in version["content"]
@@ -287,6 +291,20 @@ def test_prompt_registry_seeds_expense_account_semantics_v17_and_keeps_history()
     assert "field_details" in version["content"]
     assert "Never emit a bare description" in version["content"]
     assert "Never invent a document type" in version["content"]
+    assert "PROJECT.APPLICATION.CREATE" in version["content"]
+    assert "budget_account_code_N" in version["content"]
+    assert "Never emit tenant" in version["content"]
+    assert "at most four bounded questions" in version["content"]
+    assert any(
+        item["version"] == "v18"
+        for item in store.template_versions.values()
+        if item["purpose"] == "intent_resolution"
+    )
+    assert any(
+        item["version"] == "v17"
+        for item in store.template_versions.values()
+        if item["purpose"] == "intent_resolution"
+    )
     assert any(
         item["version"] == "v14"
         for item in store.template_versions.values()
@@ -355,7 +373,7 @@ def test_required_mode_generates_candidate_then_deterministic_work_intent() -> N
     assert result.prompt_provenance["prompt_binding_key"] == (
         AE_INTENT_RESOLUTION_BINDING
     )
-    assert result.prompt_provenance["prompt_template_version"] == "v17"
+    assert result.prompt_provenance["prompt_template_version"] == "v19"
     assert result.model_provenance["mo_generation_id"] == ("mo-generation-p65-s2")
 
     call = client.generation_calls[0]
@@ -839,7 +857,7 @@ def test_invalid_prompt_provenance_digest_fails_closed() -> None:
     assert raised.value.error_code == "CANDIDATE_SCHEMA_INVALID"
 
 
-def test_in_flight_binding_switch_keeps_captured_v17_snapshot() -> None:
+def test_in_flight_binding_switch_keeps_captured_v19_snapshot() -> None:
     base = _store()
     seed = next(
         item
@@ -874,7 +892,7 @@ def test_in_flight_binding_switch_keeps_captured_v17_snapshot() -> None:
     result = _run(_service(store=switching))
 
     assert switching.switched is True
-    assert result.prompt_provenance["prompt_template_version"] == "v17"
+    assert result.prompt_provenance["prompt_template_version"] == "v19"
     assert (
         base.get_binding(AE_INTENT_RESOLUTION_BINDING)["prompt_template_version_id"]
         == version["prompt_template_version_id"]
