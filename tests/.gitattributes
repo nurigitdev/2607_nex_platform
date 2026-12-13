@@ -1,0 +1,2 @@
+# New Watch evidence is byte-stable without changing existing checkout rules.
+*r15_s03*.py text eol=lf

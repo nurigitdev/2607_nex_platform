@@ -1,0 +1,2 @@
+# New isolated Watch workflow only; historical admitted files retain their rules.
+nsl-compatibility-watch.yml text eol=lf
