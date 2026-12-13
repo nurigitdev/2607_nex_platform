@@ -7,7 +7,7 @@ import { chromium } from "@playwright/test";
 
 import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 
-const PHASES = new Set(["policy", "project", "post-restart"]);
+const PHASES = new Set(["policy", "project", "budget-detail", "budget-amendment", "post-restart"]);
 const POSITION_ORDER = new Map([
   ["PART_LEAD", 1],
   ["TEAM_LEAD", 2],
@@ -30,6 +30,18 @@ function decisionGateTimeoutMs() {
     throw new Error("InvalidDecisionGateTimeout");
   }
   return seconds * 1000;
+}
+
+function initialBudgetMode() {
+  const mode = String(process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_MODE ?? "ACCOUNT_DETAILED").trim().toUpperCase();
+  if (!["ROUGH", "ACCOUNT_DETAILED"].includes(mode)) throw new Error("InvalidInitialBudgetMode");
+  return mode;
+}
+
+function initialBudgetAmount() {
+  const value = String(process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_AMOUNT ?? "1000000").trim();
+  if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(value) || Number(value) <= 0) throw new Error("InvalidInitialBudgetAmount");
+  return value;
 }
 
 async function protectedText(name) {
@@ -146,6 +158,12 @@ async function openApprovalInbox(page) {
   await page.getByRole("button", { name: "전자결재", exact: true }).click();
   await page.getByRole("link", { name: "승인함", exact: true }).click();
   await page.getByRole("heading", { name: "승인함", exact: true }).waitFor();
+}
+
+async function openProjectBudgets(page) {
+  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await page.getByRole("link", { name: "Project 예산", exact: true }).click();
+  await page.getByRole("heading", { name: "Project 예산", exact: true }).waitFor();
 }
 
 async function bindProjectManagerCapability(page, value) {
@@ -294,6 +312,22 @@ async function createDraft(page, value) {
   await page.getByLabel("종료일").fill(project.end_date.replaceAll("-", "/"));
   await page.getByLabel("통화").selectOption(project.currency);
   await page.getByLabel("Project 개요").fill(project.overview);
+  const budgetMode = initialBudgetMode();
+  await page.getByLabel("예산 작성 방식").selectOption(budgetMode);
+  await page.getByLabel(/예산 산정 근거/).fill("Project 심의 대상 초기 예산");
+  let budgetAccountCode = null;
+  if (budgetMode === "ROUGH") {
+    await page.getByLabel(new RegExp(`예산 총액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
+  } else {
+    await page.getByRole("button", { name: "계정과목 추가", exact: true }).click();
+    const selector = page.getByLabel(/계정과목 1/);
+    await selector.locator("option").nth(1).waitFor({ timeout: 60_000 });
+    budgetAccountCode = await selector.locator("option").nth(1).getAttribute("value");
+    if (!budgetAccountCode) throw new Error("InitialBudgetAccountUnavailable");
+    await selector.selectOption(budgetAccountCode);
+    await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
+    await page.getByLabel(/라인 근거/).fill("Project 실행을 위한 초기 계정별 예산");
+  }
   for (const alias of project.member_aliases.filter(item => ![project.owner_alias, project.manager_alias].includes(item))) {
     await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
     await page.getByLabel("사용자").last().selectOption(actorByAlias(value, alias).employee_id);
@@ -326,7 +360,7 @@ async function createDraft(page, value) {
   const revised = await revisePromise;
   if (!revised.ok()) throw new Error(`ProjectAttachmentSaveFailed:${revised.status()}`);
   await page.getByText(attachmentName, { exact: true }).waitFor();
-  return { code, attachmentName };
+  return { code, attachmentName, budgetMode, budgetAccountCode, budgetAmount: initialBudgetAmount() };
 }
 
 async function submitForApproval(page, projectName) {
@@ -488,6 +522,13 @@ async function projectPhase(browser, value, password) {
     const row = finalSession.page.locator("tbody tr").filter({ hasText: project.name }).first();
     await row.getByText(approved.approved_project_code, { exact: true }).waitFor();
     await row.getByText("사용 가능", { exact: true }).waitFor();
+    if (draft.budgetMode === "ROUGH") {
+      await row.getByText("상세 필요", { exact: true }).waitFor();
+      await row.getByText("차단", { exact: true }).waitFor();
+    } else {
+      await row.getByText("승인", { exact: true }).waitFor();
+      await row.getByText("가능", { exact: true }).waitFor();
+    }
     screenshots.push(await capture(finalSession.page, "08-project-corrected-approved-ready.png"));
     return {
       status: "PASS",
@@ -502,10 +543,107 @@ async function projectPhase(browser, value, password) {
       committee_stage_count: committee.length,
       rejection_reason: rejectionReason,
       downstream_ready: true,
+      budget_mode: draft.budgetMode,
+      budget_account_code: draft.budgetAccountCode,
+      budget_amount: draft.budgetAmount,
       screenshots
     };
   } finally {
     await finalSession.context.close();
+  }
+}
+
+async function budgetDetailPhase(browser, value, password) {
+  if (initialBudgetMode() !== "ROUGH") throw new Error("BudgetDetailPhaseRequiresRoughMode");
+  const project = value.scenarios.project;
+  const finance = actorByAlias(value, "accounting_team_lead");
+  const { context, page } = await authenticatedPage(browser, finance.employee_id, password);
+  try {
+    await openProjectApplications(page);
+    const row = page.locator("tbody tr").filter({ hasText: project.name }).first();
+    await row.getByRole("button", { name: "상세 예산 입력", exact: true }).click();
+    await page.getByRole("heading", { name: "초기 상세 예산 입력", exact: true }).waitFor();
+    await page.getByLabel(/상세 예산 산정 근거/).fill("승인된 개략 한도의 계정과목별 확정");
+    const selector = page.getByLabel(/상세 계정과목 1/);
+    await selector.locator("option").nth(1).waitFor({ timeout: 60_000 });
+    const accountCode = await selector.locator("option").nth(1).getAttribute("value");
+    if (!accountCode) throw new Error("BudgetDetailAccountUnavailable");
+    await selector.selectOption(accountCode);
+    await page.getByLabel(new RegExp(`상세 금액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
+    await page.getByLabel(/상세 라인 근거/).fill("개략 한도 내 확정 계정 예산");
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === "POST" && response.url().endsWith(":admit-budget-detail")
+    );
+    await page.getByRole("button", { name: "상세 예산 확정", exact: true }).click();
+    const response = await responsePromise;
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok() || body.budget_readiness !== "BUDGET_APPROVED") {
+      throw new Error(`BudgetDetailAdmissionFailed:${response.status()}:${body.error_code ?? "unknown"}`);
+    }
+    await row.getByText("승인", { exact: true }).waitFor();
+    await row.getByText("가능", { exact: true }).waitFor();
+    return {
+      status: "PASS",
+      project_request_code: body.project_request_code,
+      project_code: body.project_code,
+      account_code: accountCode,
+      detail_admission_hash: body.detail_admission_hash,
+      spending_authority: body.spending_authority,
+      screenshots: [await capture(page, "10-project-rough-detail-admitted.png")]
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function budgetAmendmentPhase(browser, value, password) {
+  if (initialBudgetMode() !== "ACCOUNT_DETAILED") throw new Error("BudgetAmendmentPhaseRequiresDetailedMode");
+  const project = value.scenarios.project;
+  const owner = actorByAlias(value, project.owner_alias);
+  const { context, page } = await authenticatedPage(browser, owner.employee_id, password);
+  try {
+    const approvedResponse = await fetchJson(page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+    const approved = (approvedResponse.body?.items ?? []).find(item => item.name === project.name);
+    if (approvedResponse.status !== 200 || !approved?.approved_project_code) throw new Error("BudgetAmendmentProjectUnavailable");
+    await openProjectBudgets(page);
+    const projectLine = page.locator("tbody tr").filter({ hasText: approved.approved_project_code }).first();
+    await projectLine.waitFor({ timeout: 60_000 });
+    const cells = projectLine.locator("td");
+    const accountCode = String(await cells.nth(1).textContent() ?? "").trim();
+    if (!accountCode) throw new Error("BudgetAmendmentAccountUnavailable");
+    await page.getByRole("button", { name: "예산 변경 신청", exact: true }).click();
+    await page.getByLabel("변경 유형").selectOption("INCREASE");
+    await page.getByLabel("배정 대상").selectOption("CHILD_PROJECT");
+    await page.getByLabel("Project Code").fill(approved.approved_project_code);
+    await page.getByLabel("계정과목 Code").fill(accountCode);
+    await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\)`)).fill("100000");
+    await page.getByLabel("변경 사유").fill("승인된 Project 실행 범위의 추가 예산");
+    const createPromise = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/api/v1/project-budgets/requests")
+    );
+    await page.getByRole("button", { name: "DRAFT 저장", exact: true }).click();
+    const createdResponse = await createPromise;
+    const created = await createdResponse.json().catch(() => ({}));
+    if (!createdResponse.ok() || created.state !== "DRAFT") throw new Error(`BudgetAmendmentCreateFailed:${createdResponse.status()}`);
+    const request = page.locator("article").filter({ hasText: "승인된 Project 실행 범위의 추가 예산" }).first();
+    const submitPromise = page.waitForResponse(response =>
+      response.request().method() === "POST" && response.url().includes(":submit")
+    );
+    await request.getByRole("button", { name: "결재 상신", exact: true }).click();
+    const submittedResponse = await submitPromise;
+    const submitted = await submittedResponse.json().catch(() => ({}));
+    if (!submittedResponse.ok() || submitted.state !== "SUBMITTED") throw new Error(`BudgetAmendmentSubmitFailed:${submittedResponse.status()}`);
+    await request.getByText("SUBMITTED", { exact: true }).waitFor();
+    return {
+      status: "PASS",
+      project_code: approved.approved_project_code,
+      account_code: accountCode,
+      request_id: submitted.request_id,
+      request_state: submitted.state,
+      screenshots: [await capture(page, "10-project-budget-amendment-submitted.png")]
+    };
+  } finally {
+    await context.close();
   }
 }
 
@@ -552,7 +690,11 @@ async function main() {
       ? await policyPhase(browser, value, password)
       : phase === "project"
         ? await projectPhase(browser, value, password)
-        : await postRestartPhase(browser, value, password);
+        : phase === "budget-detail"
+          ? await budgetDetailPhase(browser, value, password)
+          : phase === "budget-amendment"
+            ? await budgetAmendmentPhase(browser, value, password)
+            : await postRestartPhase(browser, value, password);
     console.log(JSON.stringify({ ...result, phase, secret_included: false, contact_values_included: false }));
   } finally {
     await browser.close();

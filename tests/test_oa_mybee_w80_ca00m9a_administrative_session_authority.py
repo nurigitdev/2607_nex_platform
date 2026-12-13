@@ -108,6 +108,10 @@ def test_human_profiles_are_bounded_and_separate_business_from_accounting_sod() 
     assert "approval:decide" in business.scopes
     assert "finance:journal:approve" not in business.scopes
     assert "finance:journal:approve" in accounting.scopes
+    assert "finance:budget:approve" not in business.scopes
+    assert {"finance:budget:approve", "finance:budget:control"}.issubset(
+        accounting.scopes
+    )
     assert "tenant:identity:admin" in tenant_admin.scopes
     assert "platform:tenant:admin" not in tenant_admin.scopes
 

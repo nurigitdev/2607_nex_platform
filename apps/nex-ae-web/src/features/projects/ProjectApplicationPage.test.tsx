@@ -126,6 +126,52 @@ describe("Project application page", () => {
     }));
   });
 
+  it("admits exact Account detail for an approved ROUGH Project without revising the application", async () => {
+    const user = userEvent.setup();
+    const source = client();
+    source.list = async () => [{
+      ...APPLICATION,
+      state: "APPROVED",
+      approvedProjectCode: "VO00D260001",
+      handoffReadiness: {
+        projectCode: "VO00D260001",
+        projectStatus: "ACTIVE",
+        projectVersion: 1,
+        authorizationSyncState: "IN_SYNC",
+        agentSyncState: "IN_SYNC",
+        budgetReadiness: "BUDGET_DETAIL_REQUIRED",
+        budgetBlockReason: "Exact Account detail is required.",
+        spendingAuthority: "BLOCKED",
+        downstreamReady: true,
+      },
+    }];
+    const accounts: BusinessAccountCatalogClientPort = {
+      clientMode: "fetch",
+      get: vi.fn(async () => ({
+        company_id: COMPANY_ID,
+        effective_on: "2027-01-01",
+        transaction_currency: "KRW",
+        accounts: [{ account_code: "8110", account_name: "외부 인건비", category: "EXPENSE", account_type: "EXPENSE" }],
+      })),
+    };
+    renderPage(source, accounts);
+    await user.click(await screen.findByRole("button", { name: "상세 예산 입력" }));
+    expect(screen.getByLabelText("Project Code")).toHaveValue("VO00D260001");
+    fireEvent.change(screen.getByLabelText(/상세 예산 산정 근거/), { target: { value: "승인 개략 한도의 계정별 확정" } });
+    fireEvent.change(await screen.findByLabelText(/상세 계정과목 1/), { target: { value: "8110" } });
+    fireEvent.change(screen.getByLabelText(/상세 금액 \(KRW\)/), { target: { value: "1000000" } });
+    fireEvent.change(screen.getByLabelText(/상세 라인 근거/), { target: { value: "외부 개발 인력" } });
+    await user.click(screen.getByRole("button", { name: "상세 예산 확정" }));
+    expect(source.admitBudgetDetail).toHaveBeenCalledWith(
+      "VO00R260001",
+      expect.objectContaining({
+        mode: "ACCOUNT_DETAILED",
+        account_lines: [expect.objectContaining({ account_code: "8110", amount: "1000000.0000" })],
+      }),
+    );
+    expect(source.revise).not.toHaveBeenCalled();
+  });
+
   it("uses Korean dates, six currencies, overview, and requester rejection receipt", async () => {
     const source = { ...client(), list: async () => [{
       ...APPLICATION,
@@ -158,12 +204,13 @@ function renderPage(source: ProjectApplicationClientPort, accountCatalogClient: 
   return render(<SessionProvider initialSession={{ status: "authenticated", sessionId: "session-1", tenantRef: { type: "tenant", id: "VO00" }, subjectRef: { type: "user", id: "employee-1" }, scopes: ["user:access"], roles: ["user"] }}><QueryClientProvider client={queryClient}><ProjectApplicationPage client={source} accountCatalogClient={accountCatalogClient} /></QueryClientProvider></SessionProvider>);
 }
 
-function client(): ProjectApplicationClientPort & { readonly create: ReturnType<typeof vi.fn>; readonly revise: ReturnType<typeof vi.fn>; readonly uploadAttachments: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn> } {
+function client(): ProjectApplicationClientPort & { list: ProjectApplicationClientPort["list"]; readonly create: ReturnType<typeof vi.fn>; readonly revise: ReturnType<typeof vi.fn>; readonly uploadAttachments: ReturnType<typeof vi.fn>; readonly submit: ReturnType<typeof vi.fn>; readonly requestApproval: ReturnType<typeof vi.fn>; readonly admitBudgetDetail: ReturnType<typeof vi.fn> } {
   const create = vi.fn(async () => APPLICATION);
   const revise = vi.fn(async () => ({ ...APPLICATION, attachmentManifest: ATTACHMENT_MANIFEST, version: 4 }));
   const uploadAttachments = vi.fn(async () => ATTACHMENT_MANIFEST);
   const submit = vi.fn(async () => ({ ...APPLICATION, state: "SUBMITTED" as const, version: 4 }));
   const requestApproval = vi.fn(async () => ({ projectRequestCode: "VO00R260001", approvalCaseId: "00000000-0000-4000-8000-000000000001", applicationRevision: 1, applicationState: "SUBMITTED" as const, approvalState: "PENDING" as const, activeStageOrder: 1, stageCount: 2 }));
+  const admitBudgetDetail = vi.fn(async () => ({ projectRequestCode: "VO00R260001", projectCode: "VO00D260001", budgetReadiness: "BUDGET_APPROVED" as const, spendingAuthority: "AVAILABLE" as const, detailAdmissionHash: `sha256:${"2".repeat(64)}` }));
   return {
     clientMode: "fetch",
     list: async () => [APPLICATION],
@@ -179,7 +226,7 @@ function client(): ProjectApplicationClientPort & { readonly create: ReturnType<
     revise,
     submit,
     requestApproval,
-    admitBudgetDetail: vi.fn(async () => ({ projectRequestCode: "VO00R260001", projectCode: "VO00D260001", budgetReadiness: "BUDGET_APPROVED" as const, spendingAuthority: "AVAILABLE" as const, detailAdmissionHash: `sha256:${"2".repeat(64)}` })),
+    admitBudgetDetail,
   };
 }
 

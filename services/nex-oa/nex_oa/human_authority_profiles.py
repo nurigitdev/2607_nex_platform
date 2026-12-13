@@ -56,6 +56,8 @@ OA_HUMAN_AUTHORITY_PROFILES = {
             (
                 "approval:read",
                 "approval:decide",
+                "finance:budget:approve",
+                "finance:budget:control",
                 "finance:journal:approve",
                 "finance:cost-allocation-plan:approve",
                 "finance:allocation:execute",

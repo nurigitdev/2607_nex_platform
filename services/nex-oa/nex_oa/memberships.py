@@ -43,6 +43,9 @@ OA_MEMBERSHIP_AUTHORITY_WRITE_SCOPE = "identity:lifecycle:write"
 OA_MEMBERSHIP_STATUSES = ("ACTIVE", "DISABLED")
 DEFAULT_MEMBERSHIP_ROLES = ("employee",)
 DEFAULT_EMPLOYEE_PRODUCT_SCOPES = (
+    "finance:budget:read",
+    "finance:budget:request",
+    "finance:budget:submit",
     "finance:document:read",
     "finance:journal:request-approval",
     "finance:report:read",
