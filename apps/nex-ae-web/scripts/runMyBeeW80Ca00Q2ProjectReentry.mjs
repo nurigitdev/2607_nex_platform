@@ -614,7 +614,7 @@ async function budgetDetailPhase(browser, value, password) {
     while (Date.now() < deadline && detailRequired === null) {
       let response;
       try {
-        response = await fetchJson(page, "/ae-api/api/v1/project-applications?state=APPROVED&limit=100");
+        response = await fetchJson(page, "/ae-api/api/v1/project-applications?view=BUDGET_DETAIL_REVIEW&limit=100");
       } catch {
         await page.waitForTimeout(500);
         continue;
