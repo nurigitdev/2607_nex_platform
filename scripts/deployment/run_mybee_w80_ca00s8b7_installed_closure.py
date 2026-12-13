@@ -358,6 +358,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "budget-amendment",
         "NEX_MYBEE_W80_CA00Q2_BUDGET_MODE",
         "상세 예산 확정",
+        'authority_role: "finance_approver"',
+        'name: "담당하기"',
     )
     source = browser + "\n" + page
     absent = [marker for marker in required_markers if marker not in source]

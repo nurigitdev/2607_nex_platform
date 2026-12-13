@@ -84,6 +84,14 @@ function projectCommittee(value) {
   return stages;
 }
 
+function projectFinanceApprovers(value) {
+  const actors = value.actors
+    .filter(actor => actor.authority_profiles.includes("ACCOUNTING_APPROVER"))
+    .sort((left, right) => left.employee_id.localeCompare(right.employee_id));
+  if (actors.length < 1) throw new Error("ProjectFinanceApproverUnavailable");
+  return actors;
+}
+
 function stableUuid(domain, ...values) {
   const hex = createHash("sha256")
     .update([domain, ...values].join("\u001f"), "utf8")
@@ -255,6 +263,7 @@ async function policyPhase(browser, value, password) {
   const tenantId = value.tenant.tenant_id;
   const admin = actorByAlias(value, "tenant_admin");
   const committee = projectCommittee(value);
+  const financeApprovers = projectFinanceApprovers(value);
   const policyId = stableUuid("ca00q2-project-policy", value.profile_id, tenantId);
   const payload = {
     approval_policy_id: policyId,
@@ -265,11 +274,17 @@ async function policyPhase(browser, value, password) {
     transaction_type: "PROJECT_APPLICATION",
     status: "ACTIVE",
     effective_from: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-    stages: committee.map(actor => ({
+    stages: [{
+      position_type: "EMPLOYEE",
+      quorum_count: 1,
+      separation_policy: "REQUESTER_EXCLUDED",
+      routing_mode: "AUTHORITY_ROLE",
+      authority_role: "finance_approver"
+    }, ...committee.map(actor => ({
       position_type: actor.position_type,
       quorum_count: 1,
       separation_policy: "REQUESTER_EXCLUDED"
-    }))
+    }))]
   };
   const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
   try {
@@ -287,7 +302,10 @@ async function policyPhase(browser, value, password) {
       policy_hash: created.body.policy_hash,
       project_manager_capability_hash: `sha256:${projectManagerCapabilityHash}`,
       project_manager_capability_isolated: true,
-      stages: committee.map(actor => ({ alias: actor.alias, position_type: actor.position_type })),
+      stages: [
+        { authority_role: "finance_approver", routing_mode: "AUTHORITY_ROLE", eligible_actor_count: financeApprovers.length },
+        ...committee.map(actor => ({ alias: actor.alias, position_type: actor.position_type, routing_mode: "ORGANIZATION_LADDER" }))
+      ],
       replay: true,
       screenshots: [await capture(page, "01-project-policy-registered.png")]
     };
@@ -381,7 +399,10 @@ async function submitForApproval(page, projectName) {
     const errorCode = String(receipt.error_code ?? "unknown")
       .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
       .slice(0, 96);
-    throw new Error(`ProjectApprovalRequestFailed:${receiptResponse.status()}:${errorCode}`);
+    const detail = String(receipt.detail ?? "unknown")
+      .replaceAll(/[^A-Za-z0-9_.:-]/g, "_")
+      .slice(0, 160);
+    throw new Error(`ProjectApprovalRequestFailed:${receiptResponse.status()}:${errorCode}:${detail}`);
   }
   if (!receipt.approval_case_id || !Number.isInteger(receipt.application_revision)) {
     throw new Error("ProjectApprovalLineageMissing");
@@ -404,6 +425,11 @@ async function decide(browser, actor, password, projectName, action, reason, scr
     if (await item.count() === 0) throw new Error(`ProjectDecisionGateUnavailable:${actor.alias}`);
     await item.click();
     await page.getByRole("heading", { name: "Project 신청 내용", exact: true }).waitFor();
+    const claim = page.getByRole("button", { name: "담당하기", exact: true });
+    if (await claim.isVisible().catch(() => false)) {
+      await claim.click();
+      await page.getByText("이 요청은 현재 계정에 배정되었습니다. 승인 또는 반려를 결정해 주세요.", { exact: true }).waitFor();
+    }
     if (action === "REJECT") {
       await page.getByLabel(/반려 사유/).fill(reason);
       await page.getByRole("button", { name: "반려", exact: true }).click();
@@ -426,6 +452,7 @@ async function projectPhase(browser, value, password) {
   const project = value.scenarios.project;
   const owner = actorByAlias(value, project.owner_alias);
   const committee = projectCommittee(value);
+  const financeApprover = projectFinanceApprovers(value)[0];
   const screenshots = [];
   const ownerSession = await authenticatedPage(browser, owner.employee_id, password);
   let draft;
@@ -442,8 +469,12 @@ async function projectPhase(browser, value, password) {
 
   const rejectionReason = `${project.name} 범위와 증적을 보완해 주세요.`;
   screenshots.push(await decide(
+    browser, financeApprover, password, project.name, "APPROVE", "",
+    "04-project-initial-finance-approved.png"
+  ));
+  screenshots.push(await decide(
     browser, committee[0], password, project.name, "REJECT", rejectionReason,
-    "04-project-initial-rejected.png"
+    "05-project-initial-rejected.png"
   ));
 
   const correction = await authenticatedPage(browser, owner.employee_id, password);
@@ -476,7 +507,7 @@ async function projectPhase(browser, value, password) {
     ) {
       throw new Error("ProjectCorrectionRevisionInvalid");
     }
-    screenshots.push(await capture(correction.page, "05-project-corrected-draft.png"));
+    screenshots.push(await capture(correction.page, "06-project-corrected-draft.png"));
     secondReceipt = await submitForApproval(correction.page, project.name);
     if (
       secondReceipt.application_revision !== firstReceipt.application_revision + 1 ||
@@ -484,11 +515,15 @@ async function projectPhase(browser, value, password) {
     ) {
       throw new Error("ProjectApprovalCaseNotRevisionScoped");
     }
-    screenshots.push(await capture(correction.page, "06-project-corrected-submitted.png"));
+    screenshots.push(await capture(correction.page, "07-project-corrected-submitted.png"));
   } finally {
     await correction.context.close();
   }
 
+  screenshots.push(await decide(
+    browser, financeApprover, password, project.name, "APPROVE", "",
+    "08-project-corrected-finance-approved.png"
+  ));
   for (let index = 0; index < committee.length; index += 1) {
     screenshots.push(await decide(
       browser,
@@ -497,7 +532,7 @@ async function projectPhase(browser, value, password) {
       project.name,
       "APPROVE",
       "",
-      `07-project-corrected-stage-${index + 1}-approved.png`
+      `09-project-corrected-stage-${index + 1}-approved.png`
     ));
   }
 
@@ -534,7 +569,7 @@ async function projectPhase(browser, value, password) {
       await row.getByText("승인", { exact: true }).waitFor();
       await row.getByText("가능", { exact: true }).waitFor();
     }
-    screenshots.push(await capture(finalSession.page, "08-project-corrected-approved-ready.png"));
+    screenshots.push(await capture(finalSession.page, "10-project-corrected-approved-ready.png"));
     return {
       status: "PASS",
       project_request_code: draft.code,
@@ -545,7 +580,7 @@ async function projectPhase(browser, value, password) {
       second_case_id: secondReceipt.approval_case_id,
       first_revision: firstReceipt.application_revision,
       second_revision: secondReceipt.application_revision,
-      committee_stage_count: committee.length,
+      committee_stage_count: committee.length + 1,
       rejection_reason: rejectionReason,
       downstream_ready: true,
       budget_mode: draft.budgetMode,
