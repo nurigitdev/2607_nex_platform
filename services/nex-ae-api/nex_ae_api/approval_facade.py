@@ -1853,7 +1853,7 @@ _HUMAN_GATE_FIELDS = {
     "business_operation_id",
     "expires_at",
 }
-_HUMAN_GATE_OPTIONAL_FIELDS = {"created_at", "assignment"}
+_HUMAN_GATE_OPTIONAL_FIELDS = {"created_at", "assignment", "participation_type"}
 _APPROVAL_ASSIGNMENT_FIELDS = {
     "routing_mode",
     "required_role",
@@ -1902,6 +1902,14 @@ def _require_safe_approval_detail(body: Mapping[str, Any]) -> None:
         {"schema_version", "gate", "created_at", "version", "decision_options"},
     )
     _require_safe_human_gate(body.get("gate"))
+    gate = body.get("gate")
+    expected_options = (
+        []
+        if isinstance(gate, Mapping) and gate.get("participation_type") == "REFERENCE"
+        else ["APPROVE", "REJECT"]
+    )
+    if body.get("decision_options") != expected_options:
+        _raise_unsafe_wc_response()
 
 
 def _require_safe_approval_decision(body: Mapping[str, Any]) -> None:
@@ -1943,6 +1951,12 @@ def _require_safe_human_gate(value: object) -> None:
     assignment = value.get("assignment")
     if assignment is not None:
         _require_safe_approval_assignment(assignment)
+    participation_type = value.get("participation_type") or "DECISION"
+    routing_mode = assignment.get("routing_mode") if isinstance(assignment, Mapping) else "LEGACY_TARGETS"
+    if participation_type not in {"DECISION", "REFERENCE"} or (
+        (routing_mode == "REFERENCE") != (participation_type == "REFERENCE")
+    ):
+        _raise_unsafe_wc_response()
     if not is_business_formal:
         return
     formal = value.get("formal_approval")
@@ -1964,7 +1978,7 @@ def _require_safe_human_gate(value: object) -> None:
         or isinstance(stage_count, bool)
         or not isinstance(current_stage, int)
         or not isinstance(stage_count, int)
-        or not 1 <= current_stage <= stage_count <= 5
+        or not 1 <= current_stage <= stage_count <= 9
     ):
         _raise_unsafe_wc_response()
     expected_terminal = None if value.get("state") == "PENDING" else value.get("state")
@@ -1983,6 +1997,7 @@ def _require_safe_approval_assignment(value: object) -> None:
         "LEGACY_TARGETS",
         "DIRECT_PRINCIPAL",
         "AUTHORITY_ROLE_POOL",
+        "REFERENCE",
     }:
         _raise_unsafe_wc_response()
     if required_role is not None and (

@@ -975,7 +975,7 @@ def test_http_wc_client_admits_business_formal_projection_only_in_its_domain(
         ({}, {"stage_count": "2"}),
         ({}, {"current_stage": 0}),
         ({}, {"current_stage": 3, "stage_count": 2}),
-        ({}, {"stage_count": 6}),
+        ({}, {"stage_count": 10}),
         ({}, {"terminal_state": "APPROVED"}),
     ),
 )

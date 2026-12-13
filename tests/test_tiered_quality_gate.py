@@ -124,17 +124,41 @@ def test_ae_web_slice_profile_selects_browser_regression_without_python_service(
         root=root,
         python_bin="python-test",
         service="nex-ae-web",
-        coverage_targets=["scripts/smoke/extra.py"],
     )
 
     pytest_command = plan.commands[0]
     assert plan.test_count == 2
     assert "tests/test_nex_ae_web_static.py" in pytest_command
     assert "tests/test_ae_web_runtime_audit.py" in pytest_command
-    assert "--cov=extra" in pytest_command
     assert not any(
         item.startswith("--cov=services/nex-ae-api") for item in pytest_command
     )
+    assert not any(item.startswith("--cov") for item in pytest_command)
+    assert not any(
+        "check_coverage_thresholds.py" in command for command in plan.commands
+    )
+    assert plan.coverage_enabled is False
+    assert plan.commands[1] == (
+        "python-test",
+        "scripts/quality/validate_contracts.py",
+    )
+
+
+def test_ae_web_slice_profile_enables_coverage_for_explicit_python_scope(
+    tmp_path: Path,
+) -> None:
+    root = _minimal_root(tmp_path)
+
+    plan = gate.build_slice_plan(
+        root=root,
+        python_bin="python-test",
+        service="nex-ae-web",
+        coverage_targets=["scripts/smoke/extra.py"],
+    )
+
+    assert plan.coverage_enabled is True
+    assert "--cov=extra" in plan.commands[0]
+    assert "scripts/quality/check_coverage_thresholds.py" in plan.commands[1]
 
 
 def test_ae_api_slice_profile_includes_owned_transition_runtime_regression(

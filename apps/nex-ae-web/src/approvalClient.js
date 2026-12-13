@@ -218,7 +218,9 @@ export function createMockApprovalClient({
           gate: structuredClone(gate),
           created_at: "2026-10-22T08:00:00Z",
           version: 1,
-          decision_options: ["APPROVE", "REJECT"]
+          decision_options: gate.participation_type === "REFERENCE"
+            ? []
+            : ["APPROVE", "REJECT"]
         },
         { clientMode: "mock", route: approvalGateRoute(admittedId) }
       );
@@ -390,11 +392,13 @@ export function normalizeApprovalInbox(payload, { clientMode, route } = {}) {
 }
 
 export function normalizeApprovalGateDetail(payload, { clientMode, route } = {}) {
+  const reference = isObject(payload?.gate)
+    && payload.gate.participation_type === "REFERENCE";
   if (
     !isObject(payload) ||
     payload.schema_version !== WC_APPROVAL_GATE_DETAIL_SCHEMA_VERSION ||
     !Array.isArray(payload.decision_options) ||
-    payload.decision_options.join(",") !== "APPROVE,REJECT"
+    payload.decision_options.join(",") !== (reference ? "" : "APPROVE,REJECT")
   ) {
     throw new ApprovalClientError("Approval gate detail is invalid.", {
       status: "APPROVAL_GATE_DETAIL_INVALID"
@@ -407,7 +411,7 @@ export function normalizeApprovalGateDetail(payload, { clientMode, route } = {})
     gate,
     created_at: requiredText(payload.created_at, "created_at"),
     version: positiveInteger(payload.version, "version"),
-    decision_options: ["APPROVE", "REJECT"],
+    decision_options: reference ? [] : ["APPROVE", "REJECT"],
     client_mode: clientMode || "unknown",
     route: route || approvalGateRoute(gate.gate_id)
   };
@@ -979,6 +983,18 @@ function normalizeHumanGate(gate) {
     expires_at: optionalText(gate.expires_at)
   };
   normalized.assignment = normalizeApprovalAssignment(gate.assignment);
+  normalized.participation_type = requiredChoice(
+    gate.participation_type ?? "DECISION",
+    ["DECISION", "REFERENCE"]
+  );
+  if (
+    (normalized.assignment.routing_mode === "REFERENCE") !==
+    (normalized.participation_type === "REFERENCE")
+  ) {
+    throw new ApprovalClientError("Approval participation type is invalid.", {
+      status: "APPROVAL_PARTICIPATION_INVALID"
+    });
+  }
   const attachmentManifest =
     gate.attachment_manifest || attachmentIdentityFromSummary(normalized.summary);
   if (attachmentManifest != null) {
@@ -1026,7 +1042,7 @@ function normalizeApprovalAssignment(value) {
   const routingMode = requiredText(value.routing_mode, "routing_mode");
   const claimState = requiredText(value.claim_state, "claim_state");
   if (
-    !["LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL"].includes(routingMode) ||
+    !["LEGACY_TARGETS", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE_POOL", "REFERENCE"].includes(routingMode) ||
     !["UNCLAIMED", "CLAIMED"].includes(claimState)
   ) {
     throw new ApprovalClientError("Approval assignment is invalid.", {
@@ -1165,7 +1181,7 @@ function normalizeFormalApproval(value, gate) {
 
 function optionalStage(value, field) {
   if (value == null) return null;
-  if (!Number.isInteger(value) || value < 1 || value > 5) {
+  if (!Number.isInteger(value) || value < 1 || value > 9) {
     throw new ApprovalClientError(`Approval formal ${field} is invalid.`, {
       status: "BUSINESS_FORMAL_PROGRESS_INVALID"
     });

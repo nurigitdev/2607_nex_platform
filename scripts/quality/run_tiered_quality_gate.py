@@ -132,6 +132,7 @@ class GatePlan:
     report_path: str
     full_gate_fallback: str
     commands: tuple[tuple[str, ...], ...]
+    coverage_enabled: bool = True
 
 
 def build_slice_plan(
@@ -178,13 +179,15 @@ def build_slice_plan(
     pytest_command.extend(
         f"--cov={_coverage_source_argument(target)}" for target in targets
     )
-    pytest_command.extend(
-        (
-            "--cov-branch",
-            "--cov-report=term-missing",
-            f"--cov-report=json:{report}",
+    coverage_enabled = bool(targets)
+    if coverage_enabled:
+        pytest_command.extend(
+            (
+                "--cov-branch",
+                "--cov-report=term-missing",
+                f"--cov-report=json:{report}",
+            )
         )
-    )
     commands: list[tuple[str, ...]] = [tuple(pytest_command)]
     commands.extend(
         _common_post_pytest_commands(
@@ -193,9 +196,10 @@ def build_slice_plan(
             statement_min=statement_min,
             branch_min=branch_min,
             scopes=tuple(coverage_targets),
+            coverage_enabled=coverage_enabled,
         )
     )
-    for coverage_reporter in profile.coverage_reporters:
+    for coverage_reporter in profile.coverage_reporters if coverage_enabled else ():
         reporter = _validated_file(
             root, coverage_reporter, prefix="scripts/quality", suffix=".py"
         )
@@ -218,6 +222,7 @@ def build_slice_plan(
         report_path=report,
         full_gate_fallback=FULL_GATE_PATH,
         commands=tuple(commands),
+        coverage_enabled=coverage_enabled,
     )
 
 
@@ -290,6 +295,7 @@ def build_checkpoint_plan(
             statement_min=statement_min,
             branch_min=branch_min,
             scopes=tuple(coverage_targets),
+            coverage_enabled=True,
         )
     )
     commands.extend((python_bin, smoke, "--summary") for smoke in smokes)
@@ -300,6 +306,7 @@ def build_checkpoint_plan(
         report_path=report_path,
         full_gate_fallback=FULL_GATE_PATH,
         commands=tuple(commands),
+        coverage_enabled=True,
     )
 
 
@@ -349,7 +356,7 @@ def execute_plan(
         "exit_code": exit_code,
         "duration_seconds": round(duration, 3),
         "command_timings": command_timings,
-        "coverage_report": plan.report_path,
+        "coverage_report": plan.report_path if plan.coverage_enabled else None,
         "full_gate_fallback": plan.full_gate_fallback,
     }
     _write_evidence(root, plan.tier, evidence)
@@ -372,17 +379,20 @@ def _common_post_pytest_commands(
     statement_min: float,
     branch_min: float,
     scopes: Sequence[str],
+    coverage_enabled: bool,
 ) -> tuple[tuple[str, ...], ...]:
-    commands: list[tuple[str, ...]] = [
-        (
-            python_bin,
-            "scripts/quality/check_coverage_thresholds.py",
-            report,
-            _format_threshold(statement_min),
-            _format_threshold(branch_min),
-        ),
-    ]
-    if scopes:
+    commands: list[tuple[str, ...]] = []
+    if coverage_enabled:
+        commands.append(
+            (
+                python_bin,
+                "scripts/quality/check_coverage_thresholds.py",
+                report,
+                _format_threshold(statement_min),
+                _format_threshold(branch_min),
+            )
+        )
+    if coverage_enabled and scopes:
         commands.append(
             (
                 python_bin,

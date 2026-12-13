@@ -44,12 +44,13 @@ export interface ApprovalGate {
   readonly business_operation_id: string | null;
   readonly created_at: string | null;
   readonly assignment: {
-    readonly routing_mode: "LEGACY_TARGETS" | "DIRECT_PRINCIPAL" | "AUTHORITY_ROLE_POOL";
+    readonly routing_mode: "LEGACY_TARGETS" | "DIRECT_PRINCIPAL" | "AUTHORITY_ROLE_POOL" | "REFERENCE";
     readonly required_role: string | null;
     readonly claim_state: "UNCLAIMED" | "CLAIMED";
     readonly claimed_by: string | null;
     readonly claimed_at: string | null;
   };
+  readonly participation_type: "DECISION" | "REFERENCE";
   readonly attachment_manifest?: ApprovalAttachmentManifest;
   readonly formal_approval?: FormalApprovalProgress;
 }
@@ -64,7 +65,7 @@ export interface ApprovalGateDetail {
   readonly gate: ApprovalGate;
   readonly created_at: string;
   readonly version: number;
-  readonly decision_options: readonly ["APPROVE", "REJECT"];
+  readonly decision_options: readonly ["APPROVE", "REJECT"] | readonly [];
 }
 
 interface TextProjection {

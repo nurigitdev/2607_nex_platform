@@ -21,6 +21,17 @@ describe("business proposal client port", () => {
               authority_hash: "sha256:" + "b".repeat(64),
             }],
           }],
+          lines: {
+            schema_version: "eos_approval_line_preview.v1",
+            approval: [{
+              line_type: "APPROVAL", line_order: 1, execution_order: 1,
+              routing_mode: "ORGANIZATION_LADDER", mandatory: true,
+              position_type: "TEAM_LEAD", authority_role: null,
+              reason_code: "ORGANIZATION_HIERARCHY",
+              candidates: [{ subject_id: "lead-1", display_name: "김 팀장", authority_hash: "sha256:" + "b".repeat(64) }],
+            }],
+            consent: [], reference: [], limits: { approval: 4, consent: 5, reference: 5 },
+          },
           normalized_amount_evidence: { normalized_amount: "1000.0000", functional_currency: "KRW" },
         });
       }
@@ -28,6 +39,7 @@ describe("business proposal client port", () => {
     }) as unknown as typeof globalThis.fetch;
     const client = createBusinessProposalClient({ mode: "fetch", baseUrl: "/ae-api", fetchImpl });
     const preview = await client.previewApproval(PROPOSAL_ID, "2026-11-26T09:00:00Z");
+    expect(preview.lines.approval).toHaveLength(1);
     await client.selectApprovalLine(PROPOSAL_ID, {
       preview,
       selectedApprovers: [{ stage_order: 1, subject_id: "lead-1" }],

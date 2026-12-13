@@ -230,6 +230,27 @@ describe("Approval Inbox React surface", () => {
     expect(screen.getByRole("button", { name: /^승인$/ })).toBeInTheDocument();
   });
 
+  it("renders a reference delivery without claim or decision controls", async () => {
+    const inbox = buildDefaultMockApprovalInbox();
+    const reference = inbox.gates[1];
+    reference.assignment = {
+      routing_mode: "REFERENCE",
+      required_role: null,
+      claim_state: "UNCLAIMED",
+      claimed_by: null,
+      claimed_at: null,
+    };
+    reference.participation_type = "REFERENCE";
+    const source = createMockApprovalClient({ inbox, now: NOW }) as unknown as ApprovalClientPort;
+    renderPage({ ...source, listApprovalGates: async () => ({ ...(await source.listApprovalGates()), gates: [await source.getApprovalGate(reference.gate_id).then(item => item.gate)], returned_count: 1 }) });
+
+    expect(await screen.findByRole("heading", { name: "Agent 공식 작업 승인" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "참조 알림 상태" })).toHaveTextContent("진행 차단 권한이 없습니다");
+    expect(screen.queryByRole("button", { name: "담당하기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^승인$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^반려$/ })).toBeNull();
+  });
+
   it("requires a rejection reason and confirms a rejection accessibly", async () => {
     const user = userEvent.setup();
     const base = mockClient();

@@ -269,25 +269,44 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
       <div>
         <div>
           <h3 id="approval-line-title">결재선</h3>
-          <span>현재 revision에 적용할 필수 결재 단계를 확인합니다.</span>
+          <span>작성자 제외 {preview?.lines.approval.length ?? 0}/{preview?.lines.limits.approval ?? 4}명</span>
         </div>
-        {editable ? <Button variant="secondary" loading={pending === "preview"} onClick={() => void loadPreview()}>결재선 미리보기</Button> : null}
+        {editable ? <Button variant="secondary" loading={pending === "preview"} onClick={() => void loadPreview()}>세 줄 미리보기</Button> : null}
       </div>
       {preview ? <>
         <p className={styles.approvalAmount}>{formatMoney(preview.normalized_amount_evidence.normalized_amount, preview.normalized_amount_evidence.functional_currency)} 기준</p>
-        {preview.required_stages.map(stage => <Select
-          key={stage.stage_order}
-          label={`${stage.stage_order}단계 · ${stage.position_type}`}
-          value={approvers[stage.stage_order] ?? ""}
-          onChange={event => setApprovers({ ...approvers, [stage.stage_order]: event.target.value })}
-        >
-          <option value="">결재자 선택</option>
-          {stage.candidates.map(candidate => <option key={candidate.subject_id} value={candidate.subject_id}>{candidate.display_name}</option>)}
-        </Select>)}
+        <div className={styles.lineEntries}>
+          {preview.lines.approval.map(stage => <Select
+            key={stage.line_order}
+            label={`${stage.line_order}단계 · ${stage.position_type ?? "조직 결재"}`}
+            value={approvers[stage.line_order] ?? ""}
+            onChange={event => setApprovers({ ...approvers, [stage.line_order]: event.target.value })}
+          >
+            <option value="">결재자 선택</option>
+            {stage.candidates.map(candidate => <option key={candidate.subject_id} value={candidate.subject_id}>{candidate.display_name}</option>)}
+          </Select>)}
+        </div>
+      </> : <p className={styles.approvalHint}>미리보기를 실행하면 조직 계층과 금액 정책에 맞는 결재 단계가 표시됩니다.</p>}
+    </section>
+    <section className={styles.approvalLine} aria-labelledby="consent-line-title">
+      <div><div><h3 id="consent-line-title">합의선</h3><span>{preview?.lines.consent.length ?? 0}/{preview?.lines.limits.consent ?? 5}명</span></div></div>
+      {preview && preview.lines.consent.length > 0 ? <ul className={styles.participantList}>{preview.lines.consent.map(item => <li key={item.line_order}>
+        <strong>{item.line_order}단계 · {item.authority_role ?? "지정 합의자"}</strong>
+        <span>{item.routing_mode === "AUTHORITY_ROLE" ? "역할 담당자가 담당하기 후 합의" : item.candidates.map(candidate => candidate.display_name).join(", ")}</span>
+        <small>{item.mandatory ? "필수" : "선택"} · {lineReasonLabel(item.reason_code)}</small>
+      </li>)}</ul> : <p className={styles.approvalHint}>{preview ? "이 문서에 필요한 합의자가 없습니다." : "미리보기 후 문서 정책에 따른 합의자가 표시됩니다."}</p>}
+    </section>
+    <section className={styles.approvalLine} aria-labelledby="reference-line-title">
+      <div><div><h3 id="reference-line-title">참조선</h3><span>{preview?.lines.reference.length ?? 0}/{preview?.lines.limits.reference ?? 5}명</span></div></div>
+      {preview && preview.lines.reference.length > 0 ? <ul className={styles.participantList}>{preview.lines.reference.map(item => <li key={item.line_order}>
+        <strong>{item.line_order} · {item.candidates.map(candidate => candidate.display_name).join(", ") || "참조자"}</strong>
+        <span>비차단 알림 · 승인 또는 반려 권한 없음</span>
+      </li>)}</ul> : <p className={styles.approvalHint}>{preview ? "선택된 참조자가 없습니다." : "참조자는 진행을 차단하지 않으며 결정 버튼이 제공되지 않습니다."}</p>}
+      {preview ? <>
         {!confirming ? <Button leadingIcon={<FileCheck2 aria-hidden="true" size={16} />} disabled={!allSelected} onClick={() => setConfirming(true)}>상신</Button> : (
-          <div className={styles.confirm} role="alert"><p>현재 revision과 결재선을 잠그고 상신합니다.</p><div><Button variant="ghost" onClick={() => setConfirming(false)}>취소</Button><Button loading={pending === "submit"} onClick={() => void submit()}>상신 확인</Button></div></div>
+          <div className={styles.confirm} role="alert"><p>현재 revision과 결재·합의·참조선을 잠그고 상신합니다.</p><div><Button variant="ghost" onClick={() => setConfirming(false)}>취소</Button><Button loading={pending === "submit"} onClick={() => void submit()}>상신 확인</Button></div></div>
         )}
-      </> : <p className={styles.approvalHint}>결재선 미리보기를 실행하면 금액과 업무 범위에 맞는 결재 단계가 표시됩니다.</p>}
+      </> : null}
     </section>
     {proposal.state === "REJECTED" ? <section className={styles.rejection} aria-labelledby="proposal-rejection-title">
       <h3 id="proposal-rejection-title">반려 사유</h3>
@@ -427,6 +446,18 @@ function proposalAttachmentIdentity(value: Record<string, unknown>) {
     attachmentId,
     displayName: typeof value.display_name === "string" ? value.display_name : "첨부 파일",
   };
+}
+
+function lineReasonLabel(reasonCode: string) {
+  const labels: Record<string, string> = {
+    ORGANIZATION_HIERARCHY: "조직 결재 정책",
+    AMOUNT_THRESHOLD: "금액 기준",
+    DOCUMENT_POLICY: "문서 정책",
+    HR_CONSENT: "인사 합의",
+    FINANCE_CONSENT: "재무 합의",
+    MANUAL_REFERENCE: "수동 참조",
+  };
+  return labels[reasonCode] ?? "업무 정책";
 }
 
 function stateLabel(state: BusinessProposalState) { return ({ DRAFT: "초안", SUBMITTED: "결재 중", APPROVED: "승인", REJECTED: "반려", WITHDRAWN: "회수" } as const)[state]; }

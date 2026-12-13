@@ -455,10 +455,15 @@ As-Built evidence:
 
 ### W80-CA00T.5: AE API and Three-Line Review UI
 
+**Status:** COMPLETE
+
 - expose typed preview, candidate, submission, progress, and detail contracts;
 - implement separate approval, consent, and reference editors;
 - implement role-pool `담당하기`, rejection reason, and reference-only states;
 - preserve owner, Tenant, and attachment authorization.
+
+As-Built evidence:
+[`docs/slices/w80_ca00t_5_ae_api_and_three_line_review_ui.md`](../../slices/w80_ca00t_5_ae_api_and_three_line_review_ui.md).
 
 ### W80-CA00T.6: Project Budget and Catalog Document Reconciliation
 

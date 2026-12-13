@@ -623,6 +623,26 @@ def test_identity_currency_preview_and_exact_line_selection_are_deterministic():
     assert preview["required_stages"][0]["candidates"][0]["subject_id"] == (
         "approver-team_lead"
     )
+    assert preview["lines"] == {
+        "schema_version": "eos_approval_line_preview.v1",
+        "approval": [
+            {
+                "line_type": "APPROVAL",
+                "line_order": 1,
+                "execution_order": 1,
+                "routing_mode": "ORGANIZATION_LADDER",
+                "mandatory": True,
+                "position_type": "TEAM_LEAD",
+                "authority_role": None,
+                "reason_code": "ORGANIZATION_HIERARCHY",
+                "candidates": preview["required_stages"][0]["candidates"],
+            }
+        ],
+        "consent": [],
+        "reference": [],
+        "limits": {"approval": 4, "consent": 5, "reference": 5},
+    }
+    assert preview["line_preview_hash"].startswith("sha256:")
 
     selection = ApprovalLineSelectionInput(
         preview_hash=preview["preview_hash"],

@@ -45,10 +45,14 @@ describe("proposal review workspace", () => {
       { name: "외부 용역비 사용 품의" },
       ASYNC_RENDER_OPTIONS,
     );
-    await user.click(screen.getByRole("button", { name: "결재선 미리보기" }));
+    await user.click(screen.getByRole("button", { name: "세 줄 미리보기" }));
     expect(await screen.findByLabelText("1단계 · TEAM_LEAD")).toHaveValue("lead-1");
+    expect(screen.getByRole("heading", { name: "합의선" })).toBeInTheDocument();
+    expect(screen.getByText(/finance_approver/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "참조선" })).toBeInTheDocument();
+    expect(screen.getByText(/비차단 알림/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "상신" }));
-    expect(screen.getByText("현재 revision과 결재선을 잠그고 상신합니다.")).toBeInTheDocument();
+    expect(screen.getByText("현재 revision과 결재·합의·참조선을 잠그고 상신합니다.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "상신 확인" }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("품의서를 상신했습니다.")).toBeInTheDocument();
@@ -66,11 +70,11 @@ describe("proposal review workspace", () => {
     const title = screen.getByLabelText(/제목/);
     expect(approval.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "결재선 미리보기" }));
+    await user.click(screen.getByRole("button", { name: "세 줄 미리보기" }));
     expect(await screen.findByLabelText("1단계 · TEAM_LEAD")).toBeInTheDocument();
     await user.type(screen.getByLabelText(/내용/), " 추가 검토");
     expect(screen.queryByLabelText("1단계 · TEAM_LEAD")).not.toBeInTheDocument();
-    expect(screen.getByText(/결재선 미리보기를 실행하면/)).toBeInTheDocument();
+    expect(screen.getByText(/미리보기를 실행하면 조직 계층/)).toBeInTheDocument();
   });
 
   it("shows the admitted rejection reason to the requester", async () => {
@@ -297,4 +301,41 @@ const PREVIEW: BusinessProposalApprovalPreview = {
       authority_hash: "sha256:" + "c".repeat(64),
     }],
   }],
+  lines: {
+    schema_version: "eos_approval_line_preview.v1",
+    approval: [{
+      line_type: "APPROVAL",
+      line_order: 1,
+      execution_order: 1,
+      routing_mode: "ORGANIZATION_LADDER",
+      mandatory: true,
+      position_type: "TEAM_LEAD",
+      authority_role: null,
+      reason_code: "ORGANIZATION_HIERARCHY",
+      candidates: [{ subject_id: "lead-1", display_name: "김 팀장", authority_hash: "sha256:" + "c".repeat(64) }],
+    }],
+    consent: [{
+      line_type: "CONSENT",
+      line_order: 1,
+      execution_order: 2,
+      routing_mode: "AUTHORITY_ROLE",
+      mandatory: true,
+      position_type: null,
+      authority_role: "finance_approver",
+      reason_code: "FINANCE_CONSENT",
+      candidates: [],
+    }],
+    reference: [{
+      line_type: "REFERENCE",
+      line_order: 1,
+      execution_order: null,
+      routing_mode: "REFERENCE",
+      mandatory: false,
+      position_type: null,
+      authority_role: null,
+      reason_code: "MANUAL_REFERENCE",
+      candidates: [{ subject_id: "observer-1", display_name: "박 참조", authority_hash: "sha256:" + "d".repeat(64) }],
+    }],
+    limits: { approval: 4, consent: 5, reference: 5 },
+  },
 };

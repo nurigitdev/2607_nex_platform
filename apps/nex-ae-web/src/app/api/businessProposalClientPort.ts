@@ -52,6 +52,33 @@ export interface ApprovalStagePreview {
   readonly candidates: readonly ApprovalCandidate[];
 }
 
+export type ApprovalParticipationLineType = "APPROVAL" | "CONSENT" | "REFERENCE";
+export type ApprovalParticipationRoutingMode =
+  | "ORGANIZATION_LADDER"
+  | "DIRECT_PRINCIPAL"
+  | "AUTHORITY_ROLE"
+  | "REFERENCE";
+
+export interface ApprovalParticipationPreview {
+  readonly line_type: ApprovalParticipationLineType;
+  readonly line_order: number;
+  readonly execution_order: number | null;
+  readonly routing_mode: ApprovalParticipationRoutingMode;
+  readonly mandatory: boolean;
+  readonly position_type: string | null;
+  readonly authority_role: string | null;
+  readonly reason_code: string;
+  readonly candidates: readonly ApprovalCandidate[];
+}
+
+export interface ApprovalThreeLinePreview {
+  readonly schema_version: "eos_approval_line_preview.v1";
+  readonly approval: readonly ApprovalParticipationPreview[];
+  readonly consent: readonly ApprovalParticipationPreview[];
+  readonly reference: readonly ApprovalParticipationPreview[];
+  readonly limits: Readonly<{ approval: 4; consent: 5; reference: 5 }>;
+}
+
 export interface BusinessProposalApprovalPreview {
   readonly preview_hash: string;
   readonly proposal_id: string;
@@ -59,6 +86,7 @@ export interface BusinessProposalApprovalPreview {
   readonly proposal_version: number;
   readonly effective_at: string;
   readonly required_stages: readonly ApprovalStagePreview[];
+  readonly lines: ApprovalThreeLinePreview;
   readonly normalized_amount_evidence: {
     readonly normalized_amount: string;
     readonly functional_currency: string;
@@ -243,6 +271,7 @@ function createMockClient(): BusinessProposalClientPort {
         proposal_version: proposal.version,
         effective_at: effectiveAt,
         required_stages: [],
+        lines: emptyThreeLinePreview(),
         normalized_amount_evidence: {
           normalized_amount: proposal.current_revision.requested_amount,
           functional_currency: proposal.current_revision.original_currency,
@@ -294,32 +323,107 @@ function projectPreview(value: unknown): BusinessProposalApprovalPreview {
   if (!isObject(value) || !Array.isArray(value.required_stages) || !isObject(value.normalized_amount_evidence)) {
     throw invalidResponse();
   }
+  const requiredStages = value.required_stages.map(stage => {
+    if (!isObject(stage) || !Array.isArray(stage.candidates)) throw invalidResponse();
+    return {
+      stage_order: integer(stage.stage_order),
+      position_type: text(stage.position_type),
+      candidates: stage.candidates.map(projectCandidate),
+    };
+  });
   return {
     preview_hash: text(value.preview_hash),
     proposal_id: text(value.proposal_id),
     revision_no: integer(value.revision_no),
     proposal_version: integer(value.proposal_version),
     effective_at: text(value.effective_at),
-    required_stages: value.required_stages.map(stage => {
-      if (!isObject(stage) || !Array.isArray(stage.candidates)) throw invalidResponse();
-      return {
-        stage_order: integer(stage.stage_order),
-        position_type: text(stage.position_type),
-        candidates: stage.candidates.map(candidate => {
-          if (!isObject(candidate)) throw invalidResponse();
-          return {
-            subject_id: text(candidate.subject_id),
-            display_name: text(candidate.display_name),
-            authority_hash: text(candidate.authority_hash),
-          };
-        }),
-      };
-    }),
+    required_stages: requiredStages,
+    lines: isObject(value.lines)
+      ? projectThreeLinePreview(value.lines)
+      : legacyThreeLinePreview(requiredStages),
     normalized_amount_evidence: {
       normalized_amount: text(value.normalized_amount_evidence.normalized_amount),
       functional_currency: text(value.normalized_amount_evidence.functional_currency),
     },
   };
+}
+
+function projectThreeLinePreview(value: Record<string, unknown>): ApprovalThreeLinePreview {
+  if (
+    value.schema_version !== "eos_approval_line_preview.v1"
+    || !Array.isArray(value.approval)
+    || !Array.isArray(value.consent)
+    || !Array.isArray(value.reference)
+    || !isObject(value.limits)
+    || value.limits.approval !== 4
+    || value.limits.consent !== 5
+    || value.limits.reference !== 5
+  ) throw invalidResponse();
+  return Object.freeze({
+    schema_version: "eos_approval_line_preview.v1",
+    approval: value.approval.map(item => projectParticipation(item, "APPROVAL")),
+    consent: value.consent.map(item => projectParticipation(item, "CONSENT")),
+    reference: value.reference.map(item => projectParticipation(item, "REFERENCE")),
+    limits: Object.freeze({ approval: 4, consent: 5, reference: 5 }),
+  });
+}
+
+function projectParticipation(value: unknown, expected: ApprovalParticipationLineType): ApprovalParticipationPreview {
+  if (!isObject(value) || value.line_type !== expected || !Array.isArray(value.candidates)) throw invalidResponse();
+  const routing = text(value.routing_mode) as ApprovalParticipationRoutingMode;
+  if (!(["ORGANIZATION_LADDER", "DIRECT_PRINCIPAL", "AUTHORITY_ROLE", "REFERENCE"] as const).includes(routing)) {
+    throw invalidResponse();
+  }
+  const executionOrder = value.execution_order === null || value.execution_order === undefined
+    ? null
+    : integer(value.execution_order);
+  return Object.freeze({
+    line_type: expected,
+    line_order: integer(value.line_order),
+    execution_order: executionOrder,
+    routing_mode: routing,
+    mandatory: value.mandatory === true,
+    position_type: typeof value.position_type === "string" ? value.position_type : null,
+    authority_role: typeof value.authority_role === "string" ? value.authority_role : null,
+    reason_code: text(value.reason_code, expected === "REFERENCE" ? "MANUAL_REFERENCE" : "DOCUMENT_POLICY"),
+    candidates: value.candidates.map(projectCandidate),
+  });
+}
+
+function projectCandidate(value: unknown): ApprovalCandidate {
+  if (!isObject(value)) throw invalidResponse();
+  return Object.freeze({
+    subject_id: text(value.subject_id),
+    display_name: text(value.display_name),
+    authority_hash: text(value.authority_hash),
+  });
+}
+
+function legacyThreeLinePreview(stages: readonly ApprovalStagePreview[]): ApprovalThreeLinePreview {
+  return Object.freeze({
+    ...emptyThreeLinePreview(),
+    approval: stages.map(stage => Object.freeze({
+      line_type: "APPROVAL" as const,
+      line_order: stage.stage_order,
+      execution_order: stage.stage_order,
+      routing_mode: "ORGANIZATION_LADDER" as const,
+      mandatory: true,
+      position_type: stage.position_type,
+      authority_role: null,
+      reason_code: "ORGANIZATION_HIERARCHY",
+      candidates: stage.candidates,
+    })),
+  });
+}
+
+function emptyThreeLinePreview(): ApprovalThreeLinePreview {
+  return Object.freeze({
+    schema_version: "eos_approval_line_preview.v1",
+    approval: Object.freeze([]),
+    consent: Object.freeze([]),
+    reference: Object.freeze([]),
+    limits: Object.freeze({ approval: 4, consent: 5, reference: 5 }),
+  });
 }
 
 function proposalFromCommand(command: ProposalRevisionCommand, version: number, revisionNo: number): BusinessProposal {

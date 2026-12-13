@@ -320,8 +320,9 @@ function ApprovalDetailContent({
     || projection.title === "전표 회계 승인"
     || projection.accounting_document?.status === "AVAILABLE";
   const rolePool = gate.assignment.routing_mode === "AUTHORITY_ROLE_POOL";
+  const referenceOnly = gate.participation_type === "REFERENCE";
   const claimed = gate.assignment.claim_state === "CLAIMED";
-  const decisionActionable = state.outcome === "pending" && (!rolePool || claimed);
+  const decisionActionable = !referenceOnly && state.outcome === "pending" && (!rolePool || claimed);
   const claimMutation = useMutation({
     mutationFn: () => client.claimApprovalGate(gate.gate_id, crypto.randomUUID()),
     onSuccess: async () => {
@@ -374,7 +375,13 @@ function ApprovalDetailContent({
         manifest={gate.attachment_manifest}
         resolveResourceRoute={client.resolveResourceRoute}
       />
-      {rolePool ? (
+      {referenceOnly ? (
+        <section className={styles.referencePanel} aria-label="참조 알림 상태">
+          <div><h3>참조 알림</h3><p>이 요청은 검토 참고용입니다. 승인·반려 또는 진행 차단 권한이 없습니다.</p></div>
+          <StatusPill tone="neutral">전달됨</StatusPill>
+        </section>
+      ) : null}
+      {rolePool && !referenceOnly ? (
         <section className={styles.decisionPanel} aria-label="회계 승인 담당 배정">
           <div>
             <h3>회계 승인 담당</h3>
@@ -401,7 +408,7 @@ function ApprovalDetailContent({
           ) : null}
         </section>
       ) : null}
-      {accountingReview && projection.accounting_document ? (
+      {!referenceOnly && accountingReview && projection.accounting_document ? (
         <AccountingAccountCorrectionPanel
           client={client}
           gateId={gate.gate_id}
@@ -411,7 +418,7 @@ function ApprovalDetailContent({
           onNext={onDecisionComplete}
         />
       ) : null}
-      {!accountCorrectionCompleted ? (
+      {!referenceOnly && !accountCorrectionCompleted ? (
         <ApprovalDecisionPanel
           client={client}
           gateId={gate.gate_id}

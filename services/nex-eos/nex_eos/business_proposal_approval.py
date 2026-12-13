@@ -499,6 +499,26 @@ class EosBusinessProposalApprovalService:
                 )
             candidate_stages.append({**stage, "candidates": eligible})
         candidate_evidence_hash = semantic_sha256_hash_ref(candidate_stages)
+        line_preview = {
+            "schema_version": "eos_approval_line_preview.v1",
+            "approval": [
+                {
+                    "line_type": "APPROVAL",
+                    "line_order": stage["stage_order"],
+                    "execution_order": stage["stage_order"],
+                    "routing_mode": "ORGANIZATION_LADDER",
+                    "mandatory": True,
+                    "position_type": stage["position_type"],
+                    "authority_role": None,
+                    "reason_code": "ORGANIZATION_HIERARCHY",
+                    "candidates": stage["candidates"],
+                }
+                for stage in candidate_stages
+            ],
+            "consent": [],
+            "reference": [],
+            "limits": {"approval": 4, "consent": 5, "reference": 5},
+        }
         preview_semantics = {
             "schema_version": "eos_business_proposal_approval_preview.v1",
             "tenant_id": tenant,
@@ -518,6 +538,7 @@ class EosBusinessProposalApprovalService:
             ),
             "requester_authority": requester_authority,
             "candidate_evidence_hash": candidate_evidence_hash,
+            "line_preview_hash": semantic_sha256_hash_ref(line_preview),
             "effective_at": _wire_instant(at),
         }
         return {
@@ -525,6 +546,7 @@ class EosBusinessProposalApprovalService:
             "preview_hash": semantic_sha256_hash_ref(preview_semantics),
             "approval_policy": policy,
             "required_stages": candidate_stages,
+            "lines": line_preview,
         }
 
     def select_line(
