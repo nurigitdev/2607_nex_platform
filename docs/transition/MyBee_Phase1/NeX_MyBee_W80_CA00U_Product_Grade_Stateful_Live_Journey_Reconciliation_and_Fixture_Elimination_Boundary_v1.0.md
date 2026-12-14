@@ -403,6 +403,15 @@ product workflow defect.
   actual PostgreSQL role-pool concurrency gate remains authoritative for the
   multi-eligible accounting branch. See
   `docs/slices/mybee_phase1_w80_ca00u6_spend_voucher_posting_live_closure.md`.
+- `W80-CA00U.7` closed on 2026-12-15 after the exact-head installed journey
+  reconciled approved Budget, Budget Consumption, two immutable PostedJournal
+  sources, and the current verified Project P&L projection. The generic
+  read-only evidence contract proved `400,000 KRW` approved, `165,000 KRW`
+  posted/consumed and reflected as direct cost, and `235,000 KRW` available.
+  Actual PostgreSQL, RustFS, DGX, authenticated Playwright, exact replay,
+  restart, 71 ordered screenshots, and zero-residue acceptance passed without
+  adding a product endpoint, table, queue, migration, or scenario branch. See
+  `docs/slices/mybee_phase1_w80_ca00u7_budget_actual_project_pnl_reconciliation.md`.
 
 ## 14. Acceptance Matrix
 
