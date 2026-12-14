@@ -114,7 +114,7 @@
       "owner": "nex-eos",
       "path": "tests/mybee_phase1/test_voucher_candidate_consumer.py",
       "rationale": "single_service_source_authority",
-      "source_digest": "sha256:ff74a0d36ef6940665dc0a3849f32217aa7d718ba776b8d75656390c4b823d40"
+      "source_digest": "sha256:1ad2d6e213e8edb8e1b3c868a3d2328ab20165e7030071e6df3ef3dcc44f2267"
     },
     {
       "execution_class": "OWNER_SERVICE",
