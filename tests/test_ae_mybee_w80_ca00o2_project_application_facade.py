@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
@@ -46,6 +47,14 @@ def _approval_receipt() -> dict[str, Any]:
             "line_revision_id": "d0e1d8d6-83b8-4c5c-81ca-f723a90594bf",
             "counts": {"approval": 1, "consent": 1, "reference": 1},
             "entries": [
+                {
+                    "line_type": "APPROVAL",
+                    "principal_ref": "employee-8102",
+                },
+                {
+                    "line_type": "CONSENT",
+                    "principal_ref": "employee-8103",
+                },
                 {
                     "line_type": "REFERENCE",
                     "principal_ref": "employee-8104",
@@ -803,6 +812,84 @@ def test_facade_rejects_malformed_project_approval_receipts(changes) -> None:
     )
     assert response.status_code == 502
     assert response.json()["error_code"] == "ae.project_application_response_invalid"
+
+
+def test_approval_line_summary_rejects_malformed_authority_receipts() -> None:
+    valid = _approval_receipt()
+    assert project_application_facade._project_application_approval_line_summary(
+        {**valid, "approval_line_revision": None}, stage_count=2
+    ) is None
+
+    invalid_receipts: list[tuple[dict[str, Any], int]] = []
+
+    def append(changes: dict[str, Any], *, stage_count: int = 2) -> None:
+        receipt = deepcopy(valid)
+        receipt.update(changes)
+        invalid_receipts.append((receipt, stage_count))
+
+    append({"approval_line_revision": "not-an-object"})
+
+    for key, value in (
+        ("counts", "not-an-object"),
+        ("entries", "not-a-list"),
+    ):
+        line = deepcopy(valid["approval_line_revision"])
+        line[key] = value
+        append({"approval_line_revision": line})
+
+    for key, value in (
+        ("approval", True),
+        ("approval", "1"),
+        ("approval", -1),
+        ("approval", 5),
+        ("consent", 6),
+        ("reference", 6),
+    ):
+        line = deepcopy(valid["approval_line_revision"])
+        line["counts"][key] = value
+        append({"approval_line_revision": line})
+
+    append({}, stage_count=3)
+
+    line = deepcopy(valid["approval_line_revision"])
+    line["entries"].append("not-an-object")
+    append({"approval_line_revision": line})
+
+    line = deepcopy(valid["approval_line_revision"])
+    line["entries"][-1]["principal_ref"] = " "
+    append({"approval_line_revision": line})
+
+    line = deepcopy(valid["approval_line_revision"])
+    line["counts"]["reference"] = 2
+    line["entries"].append(deepcopy(line["entries"][-1]))
+    append({"approval_line_revision": line})
+
+    append({"reference_publication": "not-an-object"})
+    append({"reference_publication": {"references": "not-a-list"}})
+    append({"reference_publication": {"references": ["not-an-object"]}})
+
+    for changes in (
+        {"created": "true"},
+        {"work_item": "not-an-object"},
+        {"work_item": {"routing_mode": "APPROVAL"}},
+        {"work_item": {"routing_mode": "REFERENCE"}},
+        {
+            "work_item": {
+                "routing_mode": "REFERENCE",
+                "target_approver_ref": "employee-9999",
+            }
+        },
+    ):
+        publication = deepcopy(valid["reference_publication"])
+        publication["references"][0].update(changes)
+        append({"reference_publication": publication})
+
+    for receipt, stage_count in invalid_receipts:
+        with pytest.raises(ProjectApplicationFacadeError) as error:
+            project_application_facade._project_application_approval_line_summary(
+                receipt, stage_count=stage_count
+            )
+        assert error.value.error_code == "ae.project_application_response_invalid"
 
 
 @pytest.mark.parametrize(

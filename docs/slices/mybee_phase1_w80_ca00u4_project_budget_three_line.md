@@ -2,7 +2,7 @@
 
 ## Status
 
-- Status: IMPLEMENTED / INSTALLED GATE PENDING
+- Status: CLOSED
 - Parent: `W80-CA00U`
 - Journey: `TEST_MYBEE_002`
 - Compatibility source: `W80-CA00Q.2`, `W80-CA00S.8B.7`
@@ -72,16 +72,38 @@ JSON paths; token and payload values are never recorded.
 
 ## Verification
 
-- Focused OA/Q1/Q2/S8B.7/CA00U.4 regression: PASS (`62 passed`).
+- Focused Project facade regression: PASS (`63 passed`).
+- AE owner Slice Gate: PASS (`7,748 passed`, `58 skipped`), statement
+  `96.30%`, branch `94.13%`. The branch result is above the prior
+  `94.11%` baseline after malformed authority-receipt coverage was added.
+- AE Web owner Slice Gate: PASS (`297 passed`), commands `4/4`.
+- OA owner Slice Gate: PASS (`1,371 passed`, `15 skipped`), statement
+  `96.42%`, branch `94.64%`, commands `5/5`.
+- Contract, Golden Journey transition, demo/product dependency, and AE coverage
+  ownership audits: PASS.
 - Node syntax check: PASS.
 - Ruff import/error checks: PASS.
 - `git diff --check`: PASS.
-- Installed PostgreSQL, Compose, Playwright, restart, and zero-residue gate:
-  pending canonical image rebuild from this implementation commit.
+- Canonical nine-image release set at source revision `079b6367ab8a`: PASS
+  (`9` artifacts, `9` manifest digests, `9` non-root images, `12`
+  background checks, no registry push).
+- Installed AE product runtime admission: PASS, image ID
+  `sha256:c5cea08aeec07214580bffbb0ac0bd841e442e067b9a7e8f57f1766514c009e7`.
+- Installed actual PostgreSQL, Compose, Playwright, restart, replay, and
+  zero-residue gate: PASS. The receipt records actual test PostgreSQL,
+  actual Playwright, all four required services READY before and after restart,
+  immutable rejected/approved revision cases, atomic initial Budget activation,
+  non-blocking references, and zero pending queue residue.
+- Playwright evidence: `17` screenshots under
+  `reports/mybee/w80-ca00u4-project-budget-three-line/`.
+- Machine-readable evidence:
+  `reports/deployment/mybee-w80-ca00u4-project-budget-three-line.json`,
+  `reports/quality/w80-ca00u4-ae-slice-gate.json`, and
+  `reports/quality/w80-ca00u4-oa-slice-gate.json`.
 
 ## Closure
 
-The implementation is source-admitted but not yet closed. Closure requires a
-clean-tree canonical nine-image build and the installed CA00U.4 protected gate
-to pass with actual test PostgreSQL, Playwright evidence, restart stability, and
-zero residue.
+`W80-CA00U.4` is closed. Project rejection and immutable revision resubmission,
+three-line approval, non-blocking reference delivery, committee approval,
+initial Budget activation, restart/replay, and zero-residue behavior are proven
+through the installed product path. `W80-CA00U.5` may proceed from this baseline.
