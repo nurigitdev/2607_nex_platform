@@ -218,7 +218,8 @@
       "properties": {
         "account_code": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"},
         "amount": {"$ref": "#/$defs/amount"},
-        "rationale": {"type": "string", "minLength": 1, "maxLength": 1000}
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "partition_intent": {"enum": ["MOTHER_DIRECT", "UNALLOCATED_POOL", null]}
       }
     },
     "budgetIntent": {
@@ -227,6 +228,7 @@
       "required": ["mode", "total_amount", "rationale", "account_lines"],
       "properties": {
         "mode": {"enum": ["ROUGH", "ACCOUNT_DETAILED"]},
+        "posting_policy": {"enum": ["CHILD_ONLY", "MOTHER_AND_CHILD", null]},
         "total_amount": {"$ref": "#/$defs/amount"},
         "rationale": {"type": "string", "minLength": 1, "maxLength": 2000},
         "account_lines": {

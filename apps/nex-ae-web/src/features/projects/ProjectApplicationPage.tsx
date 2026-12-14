@@ -34,6 +34,7 @@ interface BudgetLineDraft {
   readonly accountCode: string;
   readonly amount: string;
   readonly rationale: string;
+  readonly partitionIntent: "MOTHER_DIRECT" | "UNALLOCATED_POOL" | null;
 }
 
 interface BudgetDetailDraft {
@@ -60,6 +61,7 @@ interface DraftState {
   readonly rejectionReceipt: ProjectApplication["rejectionReceipt"];
   readonly companyId: string;
   readonly budgetMode: "ROUGH" | "ACCOUNT_DETAILED";
+  readonly requestedPostingPolicy: "CHILD_ONLY" | "MOTHER_AND_CHILD" | null;
   readonly budgetRationale: string;
   readonly roughTotalAmount: string;
   readonly budgetLines: readonly BudgetLineDraft[];
@@ -187,7 +189,7 @@ export function ProjectApplicationPage({ client, accountCatalogClient = null }: 
         <thead><tr><th>신청코드</th><th>Project</th><th>목적</th><th>PM</th><th>Project 승인</th><th>상신일</th><th>등록코드</th><th>Project 준비</th><th>예산 준비</th><th>비용 집행</th><th>작업</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.projectRequestCode}>
           <td><strong>{item.projectRequestCode}</strong></td><td>{item.name}</td><td>{purposeLabel(item.purposeType)}</td><td>{subjectDisplay(item.projectManagerSubjectId, subjects.data ?? [])}</td><td><StatusPill tone={stateTone(item.state)}>{stateLabel(item.state)}</StatusPill>{item.rejectionReceipt ? <div className={styles.rejection}><time>{formatDateTime(item.rejectionReceipt.rejectedAt)}</time><span>{item.rejectionReceipt.rejectionReason}</span></div> : null}</td><td>{formatDateTime(item.submittedAt)}</td><td>{item.approvedProjectCode ?? "-"}</td><td>{projectReadinessProjection(item)}</td><td>{budgetReadinessProjection(item)}</td><td>{spendingAuthorityProjection(item)}</td>
-          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}{canAdmitBudgetDetail && item.state === "APPROVED" && item.handoffReadiness?.budgetReadiness === "BUDGET_DETAIL_REQUIRED" ? <Button size="sm" onClick={() => setBudgetDetail({ application: item, rationale: "", lines: [emptyBudgetLine()] })}>상세 예산 입력</Button> : null}</>}</div></td>
+          <td><div className={styles.rowActions}>{item.state === "DRAFT" ? <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>수정</Button><Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 상신</Button></> : item.state === "REJECTED" ? <Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보완</Button> : <><Button size="sm" variant="secondary" onClick={() => setDraft(toDraft(item))}>보기</Button>{item.state === "SUBMITTED" ? <Button size="sm" leadingIcon={<Send aria-hidden="true" size={15} />} disabled={submit.isPending} onClick={() => submit.mutate(item)}>결재 요청 재시도</Button> : null}{canAdmitBudgetDetail && item.state === "APPROVED" && item.handoffReadiness?.budgetReadiness === "BUDGET_DETAIL_REQUIRED" ? <Button size="sm" onClick={() => setBudgetDetail({ application: item, rationale: "", lines: [emptyBudgetLine(defaultPartitionIntent(item.budgetIntent?.requested_posting_policy ?? null))] })}>상세 예산 입력</Button> : null}</>}</div></td>
         </tr>)}</tbody>
       </table></div> : !applications.isPending ? <EmptyState title="Project 신청이 없습니다" description="신청서를 작성하면 진행 상태가 여기에 표시됩니다." /> : null}
     </section>
@@ -219,10 +221,14 @@ function BudgetDetailAdmissionEditor({ accountCatalogClient, value, pending, onC
     <div className={styles.budgetLines}>{value.lines.map((line, index) => <div className={styles.budgetLine} key={line.rowId}>
       <Select label={`상세 계정과목 ${index + 1}`} value={line.accountCode} required disabled={accountCatalog.isPending} onChange={event => updateLine(line.rowId, { accountCode: event.target.value })}><option value="" disabled>계정과목 선택</option>{(accountCatalog.data?.accounts ?? []).map(account => <option key={account.account_code} value={account.account_code}>{account.account_code} · {account.account_name}</option>)}</Select>
       <Input label={`상세 금액 (${application.currency})`} value={line.amount} inputMode="decimal" required onChange={event => updateLine(line.rowId, { amount: event.target.value })} />
+      {application.budgetIntent?.requested_posting_policy ? <Select label={`상세 예산 사용처 ${index + 1}`} value={line.partitionIntent ?? defaultPartitionIntent(application.budgetIntent.requested_posting_policy) ?? ""} required disabled={application.budgetIntent.requested_posting_policy === "CHILD_ONLY"} onChange={event => updateLine(line.rowId, { partitionIntent: event.target.value as BudgetLineDraft["partitionIntent"] })}>
+        {application.budgetIntent.requested_posting_policy === "MOTHER_AND_CHILD" ? <option value="MOTHER_DIRECT">Mother Project 직접 집행</option> : null}
+        <option value="UNALLOCATED_POOL">자 Project 배정 대기</option>
+      </Select> : null}
       <Input label="상세 라인 근거" value={line.rationale} required onChange={event => updateLine(line.rowId, { rationale: event.target.value })} />
       <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} disabled={value.lines.length === 1} onClick={() => onChange({ ...value, lines: value.lines.filter(item => item.rowId !== line.rowId) })}>삭제</Button>
     </div>)}</div>
-    <div className={styles.headerActions}><Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => onChange({ ...value, lines: [...value.lines, emptyBudgetLine()] })}>계정과목 추가</Button><strong>합계 {formatAmount(total, application.currency)}</strong></div>
+    <div className={styles.headerActions}><Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => onChange({ ...value, lines: [...value.lines, emptyBudgetLine(defaultPartitionIntent(application.budgetIntent?.requested_posting_policy ?? null))] })}>계정과목 추가</Button><strong>합계 {formatAmount(total, application.currency)}</strong></div>
   </form>;
 }
 
@@ -277,6 +283,18 @@ function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending
         {draft.budgetMode === "ROUGH" ? <Input label={`예산 총액 (${draft.currency})`} value={draft.roughTotalAmount} inputMode="decimal" required readOnly={readOnly} onChange={event => update("roughTotalAmount", event.target.value)} /> : null}
       </div>
       <Textarea label="예산 산정 근거" rows={3} value={draft.budgetRationale} required disabled={readOnly} maxLength={1000} onChange={event => update("budgetRationale", event.target.value)} />
+      <Select label="예산 집행 정책" value={draft.requestedPostingPolicy ?? "PROJECT_DEFAULT"} disabled={readOnly} onChange={event => {
+        const policy = event.target.value === "PROJECT_DEFAULT" ? null : event.target.value as DraftState["requestedPostingPolicy"];
+        onChange({
+          ...draft,
+          requestedPostingPolicy: policy,
+          budgetLines: draft.budgetLines.map(line => ({ ...line, partitionIntent: defaultPartitionIntent(policy) })),
+        });
+      }}>
+        <option value="PROJECT_DEFAULT">일반 Project · 현재 연간 정책 적용</option>
+        <option value="CHILD_ONLY">연간 Mother · 자 Project에서만 집행</option>
+        <option value="MOTHER_AND_CHILD">연간 Mother · Mother와 자 Project에서 집행</option>
+      </Select>
       {draft.budgetMode === "ACCOUNT_DETAILED" ? <>
         {accountCatalog.isError ? <div className={styles.notice} role="alert">회사·시작일·통화 기준의 계정과목을 불러오지 못했습니다.</div> : null}
         <div className={styles.budgetLines}>
@@ -286,11 +304,15 @@ function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending
               {(accountCatalog.data?.accounts ?? []).map(account => <option key={account.account_code} value={account.account_code}>{account.account_code} · {account.account_name}</option>)}
             </Select>
             <Input label={`금액 (${draft.currency})`} value={line.amount} inputMode="decimal" required readOnly={readOnly} onChange={event => updateBudgetLine(line.rowId, { amount: event.target.value })} />
+            {draft.requestedPostingPolicy ? <Select label={`예산 사용처 ${index + 1}`} value={line.partitionIntent ?? defaultPartitionIntent(draft.requestedPostingPolicy) ?? ""} required disabled={readOnly || draft.requestedPostingPolicy === "CHILD_ONLY"} onChange={event => updateBudgetLine(line.rowId, { partitionIntent: event.target.value as BudgetLineDraft["partitionIntent"] })}>
+              {draft.requestedPostingPolicy === "MOTHER_AND_CHILD" ? <option value="MOTHER_DIRECT">Mother Project 직접 집행</option> : null}
+              <option value="UNALLOCATED_POOL">자 Project 배정 대기</option>
+            </Select> : null}
             <Input label="라인 근거" value={line.rationale} required readOnly={readOnly} onChange={event => updateBudgetLine(line.rowId, { rationale: event.target.value })} />
             {!readOnly ? <Button type="button" variant="ghost" size="sm" leadingIcon={<Trash2 aria-hidden="true" size={15} />} onClick={() => update("budgetLines", draft.budgetLines.filter(item => item.rowId !== line.rowId))}>삭제</Button> : null}
           </div>)}
         </div>
-        {!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => update("budgetLines", [...draft.budgetLines, emptyBudgetLine()])}>계정과목 추가</Button> : null}
+        {!readOnly ? <Button type="button" size="sm" variant="secondary" leadingIcon={<Plus aria-hidden="true" size={15} />} onClick={() => update("budgetLines", [...draft.budgetLines, emptyBudgetLine(defaultPartitionIntent(draft.requestedPostingPolicy))])}>계정과목 추가</Button> : null}
       </> : null}
       <small className={styles.budgetHint}>{draft.budgetMode === "ROUGH" ? "Project 승인 후에도 계정과목별 상세 예산이 승인되기 전에는 비용을 집행할 수 없습니다." : "Project 심의위원회가 이 계정과목별 예산을 Project와 함께 승인합니다."}</small>
     </section>
@@ -306,12 +328,12 @@ function DraftEditor({ accountCatalogClient, applicant, draft, subjects, pending
 }
 
 function emptyDraft(applicant: string, companyId: string): DraftState {
-  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], references: [], sourceState: null, rejectionReceipt: null, companyId, budgetMode: "ROUGH", budgetRationale: "", roughTotalAmount: "0", budgetLines: [] };
+  return { projectRequestCode: null, expectedVersion: null, purposeType: "D", name: "", managerSubjectId: applicant, startDate: "", endDate: "", currency: "KRW", overview: "", attachmentManifest: null, pendingFiles: [], members: [], references: [], sourceState: null, rejectionReceipt: null, companyId, budgetMode: "ROUGH", requestedPostingPolicy: null, budgetRationale: "", roughTotalAmount: "0", budgetLines: [] };
 }
 
 function toDraft(value: ProjectApplication): DraftState {
   const intent = value.budgetIntent;
-  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), references: (value.referenceSubjectIds ?? []).map(subjectId => ({ rowId: crypto.randomUUID(), subjectId })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt, companyId: value.companyId, budgetMode: intent?.mode ?? "ROUGH", budgetRationale: intent?.rationale ?? "", roughTotalAmount: intent?.rough?.total_amount ?? "0", budgetLines: intent?.account_lines.map(line => ({ rowId: crypto.randomUUID(), accountCode: line.account_code, amount: line.amount, rationale: line.rationale })) ?? [] };
+  return { projectRequestCode: value.projectRequestCode, expectedVersion: ["DRAFT", "REJECTED"].includes(value.state) ? value.version : null, purposeType: value.purposeType, name: value.name, managerSubjectId: value.projectManagerSubjectId, startDate: displayDate(value.startDate), endDate: displayDate(value.endDate), currency: value.currency, overview: value.overview, attachmentManifest: value.attachmentManifest, pendingFiles: [], members: value.initialMembers.filter(item => !((item.subjectId === value.projectOwnerSubjectId && item.memberRole === "OWNER") || (item.subjectId === value.projectManagerSubjectId && item.memberRole === "MANAGER"))).map(item => ({ rowId: crypto.randomUUID(), subjectId: item.subjectId, memberRole: item.memberRole })), references: (value.referenceSubjectIds ?? []).map(subjectId => ({ rowId: crypto.randomUUID(), subjectId })), sourceState: value.state, rejectionReceipt: value.rejectionReceipt, companyId: value.companyId, budgetMode: intent?.mode ?? "ROUGH", requestedPostingPolicy: intent?.requested_posting_policy ?? null, budgetRationale: intent?.rationale ?? "", roughTotalAmount: intent?.rough?.total_amount ?? "0", budgetLines: intent?.account_lines.map(line => ({ rowId: crypto.randomUUID(), accountCode: line.account_code, amount: line.amount, rationale: line.rationale, partitionIntent: line.partition_intent })) ?? [] };
 }
 
 function draftInput(value: DraftState): ProjectApplicationDraftInput {
@@ -334,7 +356,7 @@ function projectBudgetIntentInput(value: DraftState, startDate: string, endDate:
   const effectiveUntil = fiscalPeriodEnd(startDate, endDate);
   const base = {
     schema_version: "eos_project_budget_intent.v1" as const,
-    requested_posting_policy: null,
+    requested_posting_policy: value.requestedPostingPolicy,
     fiscal_year: Number(startDate.slice(0, 4)),
     effective_from: startDate,
     effective_until: effectiveUntil,
@@ -351,7 +373,9 @@ function projectBudgetIntentInput(value: DraftState, startDate: string, endDate:
     if (!accountCode || !lineRationale) throw new Error("모든 예산 라인의 계정과목과 근거를 입력해 주세요.");
     if (seen.has(accountCode)) throw new Error("동일 계정과목은 한 번만 입력할 수 있습니다.");
     seen.add(accountCode);
-    return { line_no: index + 1, account_code: accountCode, currency: value.currency, amount: canonicalAmount(line.amount, false), partition_intent: null, effective_from: startDate, effective_until: effectiveUntil, rationale: lineRationale };
+    const partitionIntent = value.requestedPostingPolicy === null ? null : line.partitionIntent ?? defaultPartitionIntent(value.requestedPostingPolicy);
+    if (partitionIntent === "MOTHER_DIRECT" && value.requestedPostingPolicy !== "MOTHER_AND_CHILD") throw new Error("Mother Project 직접 집행은 해당 집행 정책에서만 선택할 수 있습니다.");
+    return { line_no: index + 1, account_code: accountCode, currency: value.currency, amount: canonicalAmount(line.amount, false), partition_intent: partitionIntent, effective_from: startDate, effective_until: effectiveUntil, rationale: lineRationale };
   });
   return { ...base, mode: "ACCOUNT_DETAILED", rough: null, account_lines: accountLines };
 }
@@ -376,7 +400,7 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
       account_code: accountCode,
       currency: application.currency,
       amount: canonicalAmount(line.amount, false),
-      partition_intent: null,
+      partition_intent: line.partitionIntent,
       effective_from: effectiveFrom,
       effective_until: effectiveUntil,
       rationale: lineRationale,
@@ -395,7 +419,8 @@ function detailedBudgetIntent(value: BudgetDetailDraft): ProjectBudgetIntentInpu
   };
 }
 
-function emptyBudgetLine(): BudgetLineDraft { return { rowId: crypto.randomUUID(), accountCode: "", amount: "", rationale: "" }; }
+function emptyBudgetLine(partitionIntent: BudgetLineDraft["partitionIntent"] = null): BudgetLineDraft { return { rowId: crypto.randomUUID(), accountCode: "", amount: "", rationale: "", partitionIntent }; }
+function defaultPartitionIntent(policy: DraftState["requestedPostingPolicy"]): BudgetLineDraft["partitionIntent"] { return policy === "MOTHER_AND_CHILD" ? "MOTHER_DIRECT" : policy === "CHILD_ONLY" ? "UNALLOCATED_POOL" : null; }
 function fiscalPeriodEnd(startDate: string, projectEndDate: string | null) { if (!projectEndDate) return null; const fiscalEnd = `${startDate.slice(0, 4)}-12-31`; return projectEndDate < fiscalEnd ? projectEndDate : fiscalEnd; }
 function canonicalAmount(value: string, allowZero: boolean) { const normalized = value.trim().replaceAll(",", ""); if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(normalized)) throw new Error("예산 금액은 소수점 4자리 이내의 숫자로 입력해 주세요."); const amount = Number(normalized); if (!Number.isFinite(amount) || (allowZero ? amount < 0 : amount <= 0)) throw new Error(allowZero ? "예산 총액은 0 이상이어야 합니다." : "상세 예산 금액은 0보다 커야 합니다."); return amount.toFixed(4); }
 function decimalValue(value: string) { const amount = Number(value.replaceAll(",", "")); return Number.isFinite(amount) ? amount : 0; }

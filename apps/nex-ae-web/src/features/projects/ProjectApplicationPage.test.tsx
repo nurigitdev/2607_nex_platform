@@ -116,17 +116,20 @@ describe("Project application page", () => {
     fireEvent.change(screen.getByLabelText("종료일"), { target: { value: "2028/12/31" } });
     fireEvent.change(screen.getByLabelText(/예산 산정 근거/), { target: { value: "승인 대상 상세 예산" } });
     fireEvent.change(screen.getByLabelText("예산 작성 방식"), { target: { value: "ACCOUNT_DETAILED" } });
+    fireEvent.change(screen.getByLabelText("예산 집행 정책"), { target: { value: "MOTHER_AND_CHILD" } });
     await user.click(screen.getByRole("button", { name: "계정과목 추가" }));
     expect(await screen.findByText("8110 · 외부 인건비")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/계정과목 1/), { target: { value: "8110" } });
     fireEvent.change(screen.getByLabelText(/금액 \(KRW\)/), { target: { value: "2500000" } });
+    fireEvent.change(screen.getByLabelText(/예산 사용처 1/), { target: { value: "MOTHER_DIRECT" } });
     fireEvent.change(screen.getByLabelText(/라인 근거/), { target: { value: "외부 개발 인력" } });
     await user.click(screen.getByRole("button", { name: "DRAFT 저장" }));
     expect(source.create).toHaveBeenCalledWith(expect.objectContaining({
       budget_intent: expect.objectContaining({
         mode: "ACCOUNT_DETAILED",
+        requested_posting_policy: "MOTHER_AND_CHILD",
         effective_until: "2027-12-31",
-        account_lines: [expect.objectContaining({ account_code: "8110", amount: "2500000.0000", effective_until: "2027-12-31" })],
+        account_lines: [expect.objectContaining({ account_code: "8110", amount: "2500000.0000", partition_intent: "MOTHER_DIRECT", effective_until: "2027-12-31" })],
       }),
     }));
   });

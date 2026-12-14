@@ -248,6 +248,18 @@ def _budget_total_mismatch(profile: dict) -> None:
     profile["scenarios"]["project"]["budget_intent"]["total_amount"] = "1"
 
 
+def _mother_direct_with_child_only_policy(profile: dict) -> None:
+    budget = profile["scenarios"]["project"]["budget_intent"]
+    budget["posting_policy"] = "CHILD_ONLY"
+
+
+def _partition_without_policy(profile: dict) -> None:
+    budget = profile["scenarios"]["project"]["budget_intent"]
+    budget["posting_policy"] = None
+    for line in budget["account_lines"]:
+        line["partition_intent"] = "UNALLOCATED_POOL"
+
+
 def _two_stage_mismatch(profile: dict) -> None:
     profile["scenarios"]["proposal_two_stage"]["approval_expectation"][
         "decision_stage_count"
@@ -285,6 +297,14 @@ def _pnl_outside_project(profile: dict) -> None:
         ),
         (_duplicate_account, "mybee_live_profile.budget_account_duplicate"),
         (_budget_total_mismatch, "mybee_live_profile.budget_total_mismatch"),
+        (
+            _mother_direct_with_child_only_policy,
+            "mybee_live_profile.mother_direct_policy_invalid",
+        ),
+        (
+            _partition_without_policy,
+            "mybee_live_profile.partition_without_policy",
+        ),
         (_two_stage_mismatch, "mybee_live_profile.proposal_stage_count_invalid"),
         (
             _rejection_stage_mismatch,

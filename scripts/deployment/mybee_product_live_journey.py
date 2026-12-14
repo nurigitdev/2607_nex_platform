@@ -240,6 +240,7 @@ def _require_v2_semantics(profile: Mapping[str, Any]) -> None:
         )
 
     budget = project["budget_intent"]
+    posting_policy = budget.get("posting_policy")
     total = Decimal(str(budget["total_amount"]))
     lines = tuple(budget["account_lines"])
     if budget["mode"] == "ROUGH" and lines:
@@ -263,6 +264,19 @@ def _require_v2_semantics(profile: Mapping[str, Any]) -> None:
             raise ProductLiveJourneyError(
                 "mybee_live_profile.budget_total_mismatch",
                 "Budget Account line sum must equal the total amount",
+            )
+        partitions = tuple(line.get("partition_intent") for line in lines)
+        if any(value == "MOTHER_DIRECT" for value in partitions) and posting_policy != (
+            "MOTHER_AND_CHILD"
+        ):
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.mother_direct_policy_invalid",
+                "MOTHER_DIRECT Budget lines require MOTHER_AND_CHILD posting policy",
+            )
+        if posting_policy is None and any(value is not None for value in partitions):
+            raise ProductLiveJourneyError(
+                "mybee_live_profile.partition_without_policy",
+                "Budget partition intent requires an explicit posting policy",
             )
 
     for scenario_name, expected_stages in (

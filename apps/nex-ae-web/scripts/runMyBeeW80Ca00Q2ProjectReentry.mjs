@@ -412,6 +412,10 @@ async function createDraft(page, value) {
   await page.getByLabel("Project 개요").fill(project.overview);
   const budgetMode = initialBudgetMode(project);
   await page.getByLabel("예산 작성 방식").selectOption(budgetMode);
+  const postingPolicy = project.budget_intent?.posting_policy ?? null;
+  if (postingPolicy !== null) {
+    await page.getByLabel("예산 집행 정책").selectOption(postingPolicy);
+  }
   await page.getByLabel(/예산 산정 근거/).fill(project.budget_intent?.rationale ?? "Project 심의 대상 초기 예산");
   const budgetAccountCodes = [];
   if (budgetMode === "ROUGH") {
@@ -430,6 +434,9 @@ async function createDraft(page, value) {
       await selector.selectOption(accountCode);
       budgetAccountCodes.push(accountCode);
       await page.getByLabel(new RegExp(`^금액 \\(${project.currency}\\)`)).nth(index).fill(String(lines[index].amount));
+      if (lines[index].partition_intent !== undefined && lines[index].partition_intent !== null) {
+        await page.getByLabel(`예산 사용처 ${index + 1}`).selectOption(lines[index].partition_intent);
+      }
       await page.getByLabel(/^라인 근거/).nth(index).fill(lines[index].rationale);
     }
   }
@@ -479,6 +486,7 @@ async function createDraft(page, value) {
     code,
     attachmentName,
     budgetMode,
+    postingPolicy,
     budgetAccountCode: budgetAccountCodes[0] ?? null,
     budgetAccountCodes,
     budgetAmount: initialBudgetAmount(project),

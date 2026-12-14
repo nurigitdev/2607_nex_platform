@@ -44,11 +44,12 @@
       "attachment_fixture_aliases": ["project_brief"],
       "budget_intent": {
         "mode": "ACCOUNT_DETAILED",
+        "posting_policy": "MOTHER_AND_CHILD",
         "total_amount": "100000000",
         "rationale": "Synthetic annual Project budget.",
         "account_lines": [
-          {"account_code": "81100000", "amount": "60000000", "rationale": "External labor"},
-          {"account_code": "83100000", "amount": "40000000", "rationale": "Project operating expense"}
+          {"account_code": "81100000", "amount": "60000000", "rationale": "External labor", "partition_intent": "MOTHER_DIRECT"},
+          {"account_code": "83100000", "amount": "40000000", "rationale": "Project operating expense", "partition_intent": "MOTHER_DIRECT"}
         ]
       },
       "participation_lines": {
