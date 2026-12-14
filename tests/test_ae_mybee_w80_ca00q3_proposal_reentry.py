@@ -41,6 +41,18 @@ def test_ca00q3_ui_allows_rejected_proposal_correction() -> None:
     assert "const [previewHttp] = await Promise.all([" in runner
 
 
+def test_ca00q3_role_pool_consent_is_claimed_before_decision_panel_wait() -> None:
+    source = (
+        ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q3ProposalReentry.mjs"
+    ).read_text(encoding="utf-8")
+    start = source.index("export async function decide")
+    decide = source[start : source.index("export async function run", start)]
+
+    assert decide.index('name: "담당하기"') < decide.index(
+        'name: "승인 결정"'
+    )
+
+
 def test_ca00q3_installed_composition_requires_v2_profile(monkeypatch) -> None:
     module = _module()
     captured = {}

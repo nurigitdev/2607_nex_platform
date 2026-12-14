@@ -361,7 +361,6 @@ export async function decide(browser, actor, password, title, action, reason, sc
     }
     if (await item.count() === 0) throw new Error(`ProposalDecisionGateUnavailable:${actor.alias}`);
     await item.click();
-    await page.getByRole("heading", { name: "승인 결정", exact: true }).waitFor();
     const claim = page.getByRole("button", { name: "담당하기", exact: true });
     if (await claim.isVisible().catch(() => false)) {
       await claim.click();
@@ -370,6 +369,7 @@ export async function decide(browser, actor, password, title, action, reason, sc
         { exact: true },
       ).waitFor();
     }
+    await page.getByRole("heading", { name: "승인 결정", exact: true }).waitFor();
     let observed = null;
     const observer = request => {
       const path = new URL(request.url()).pathname;
