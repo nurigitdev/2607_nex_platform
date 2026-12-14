@@ -29,25 +29,34 @@ const ENV_SUFFIXES = [
   "POLICY_EFFECTIVE_FROM"
 ];
 
-function correctedVoucher(item) {
+function correctedVoucherChecks(item) {
   const finalPair = (item.accounting_documents ?? []).slice(-2);
-  return item.outcome === "ACCOUNTING_CORRECTION" &&
-    item.correction_cycle === 1 &&
-    item.approved_envelope_present === true &&
-    item.spend_evidence_ready === true &&
-    item.voucher_created === true &&
-    item.terminal_status === "SUCCEEDED" &&
-    item.decision_replay_statuses?.every(status => status === 200) === true &&
-    finalPair.map(document => document.approval_domain).join(",") ===
-      "BUSINESS_FORMAL,NSL_WRITE" &&
-    item.screen_capture_count > 0;
+  return {
+    accounting_correction_completed: item.outcome === "ACCOUNTING_CORRECTION",
+    one_correction_cycle_completed: item.correction_cycle === 1,
+    approved_envelope_present: item.approved_envelope_present === true,
+    spend_evidence_ready: item.spend_evidence_ready === true,
+    voucher_created: item.voucher_created === true,
+    terminal_succeeded: item.terminal_status === "SUCCEEDED",
+    decision_replays_exact: item.decision_replay_statuses?.every(
+      status => status === 200
+    ) === true,
+    accounting_domains_sequential:
+      finalPair.map(document => document.approval_domain).join(",") ===
+      "BUSINESS_FORMAL,NSL_WRITE",
+    screen_evidence_present: item.screen_capture_count > 0
+  };
+}
+
+function correctedVoucher(item) {
+  return Object.values(correctedVoucherChecks(item)).every(Boolean);
 }
 
 export function q6Checks(results) {
   const item = results[0] ?? {};
   return {
     one_product_voucher_journey: results.length === 1,
-    correction_and_posting_completed: correctedVoucher(item),
+    ...correctedVoucherChecks(item),
     bounded_product_identities_returned: [
       "proposal_id",
       "approved_envelope_id",

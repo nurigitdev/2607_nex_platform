@@ -1781,6 +1781,33 @@ def test_unphased_browser_subprocess_contract_is_fail_closed(monkeypatch, module
         module._run_browser({})
 
 
+def test_q6_browser_failure_names_failed_acceptance_checks(monkeypatch):
+    monkeypatch.setattr(
+        q6.subprocess,
+        "run",
+        lambda *_a, **_k: SimpleNamespace(
+            stdout=json.dumps(
+                {
+                    "status": "FAIL",
+                    "checks": {
+                        "terminal_succeeded": True,
+                        "accounting_domains_sequential": False,
+                    },
+                }
+            )
+            + "\n",
+            stderr="",
+            returncode=1,
+        ),
+    )
+
+    with pytest.raises(
+        q6.TaxiVoucherJourneyError,
+        match="checks=accounting_domains_sequential",
+    ):
+        q6._run_browser({})
+
+
 def test_m9_platform_and_existing_subject_seed_use_product_registries(monkeypatch):
     engine = _SqlEngine(lambda _sql, _params: _SqlResult())
     calls = []

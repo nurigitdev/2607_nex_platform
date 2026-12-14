@@ -77,6 +77,7 @@ _SPEND_BUSINESS_RESULT_FIELDS = frozenset(
         "spend_execution_state",
     }
 )
+_BUDGET_BUSINESS_RESULT_FIELDS = frozenset({"budget_consumption_ids"})
 _OUTBOX_FIELDS = frozenset(
     {
         "outbox_id",
@@ -323,11 +324,16 @@ def map_eos_journal_execution_response(
                 f"{business['spend_execution_state']}"
             ),
         ) if "spend_execution_id" in business else ()
+        budget_evidence_refs = tuple(
+            f"eos.budget_consumption:{consumption_id}"
+            for consumption_id in business.get("budget_consumption_ids", ())
+        )
         evidence_refs = (
             f"eos.business_operation:{command['business_operation_id']}",
             f"eos.posted_journal:{business['journal_id']}:{business['journal_hash']}",
             f"eos.outbox_event:{response.payload['outbox']['event_id']}",
             *spend_evidence_refs,
+            *budget_evidence_refs,
         )
         value = _result_value_envelope(
             request,
@@ -392,10 +398,15 @@ def _validate_success_response(
     business = payload.get("result")
     outbox = payload.get("outbox")
     business_fields = set(business) if isinstance(business, Mapping) else set()
-    if business_fields not in {
+    compatible_fields = {
         _BUSINESS_RESULT_FIELDS,
         _BUSINESS_RESULT_FIELDS | _SPEND_BUSINESS_RESULT_FIELDS,
-    }:
+        _BUSINESS_RESULT_FIELDS | _BUDGET_BUSINESS_RESULT_FIELDS,
+        _BUSINESS_RESULT_FIELDS
+        | _SPEND_BUSINESS_RESULT_FIELDS
+        | _BUDGET_BUSINESS_RESULT_FIELDS,
+    }
+    if business_fields not in compatible_fields:
         raise _untrustworthy("EOS Journal business result is invalid", status_code)
     if not isinstance(outbox, Mapping) or set(outbox) != _OUTBOX_FIELDS:
         raise _untrustworthy("EOS Journal outbox result is invalid", status_code)
@@ -438,6 +449,20 @@ def _validate_success_response(
         }:
             raise _untrustworthy(
                 "EOS Journal SpendExecution state is invalid", status_code
+            )
+    if "budget_consumption_ids" in business:
+        consumption_ids = business["budget_consumption_ids"]
+        if not isinstance(consumption_ids, list) or len(consumption_ids) > 1000:
+            raise _untrustworthy(
+                "EOS Journal budget-consumption lineage is invalid", status_code
+            )
+        canonical_ids = [
+            _uuid_response("budget_consumption_id", value, status_code)
+            for value in consumption_ids
+        ]
+        if len(set(canonical_ids)) != len(canonical_ids):
+            raise _untrustworthy(
+                "EOS Journal budget-consumption lineage is duplicated", status_code
             )
     if (
         outbox.get("event_type") != "FINANCE.JOURNAL_POSTED.v1"

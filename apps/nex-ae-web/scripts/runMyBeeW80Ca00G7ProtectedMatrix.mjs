@@ -648,6 +648,11 @@ async function executeScenario({
     rejectedStage: null,
     proposalRevision: approved.current_revision_no,
     terminalStatus: result.result?.status || "UNKNOWN",
+    terminalExecutionState: result.execution_state || "UNKNOWN",
+    terminalExecutionPhase: result.execution_phase || "UNKNOWN",
+    terminalWarnings: Array.isArray(result.result?.warnings)
+      ? result.result.warnings
+      : [],
     correctionCycle,
     approvedEnvelopeId: approved.approved_envelope_id,
     spendExecutionId: spendReview.execution_id,
@@ -1392,6 +1397,9 @@ function publicScenario({
   rejectedStage,
   proposalRevision,
   terminalStatus,
+  terminalExecutionState = "UNKNOWN",
+  terminalExecutionPhase = "UNKNOWN",
+  terminalWarnings = [],
   correctionCycle,
   approvedEnvelopeId,
   spendExecutionId,
@@ -1424,6 +1432,9 @@ function publicScenario({
     rejected_stage: rejectedStage,
     proposal_revision: proposalRevision,
     terminal_status: terminalStatus,
+    terminal_execution_state: terminalExecutionState,
+    terminal_execution_phase: terminalExecutionPhase,
+    terminal_warnings: terminalWarnings,
     correction_cycle: correctionCycle,
     screen_capture_count: captures.evidence().count,
     screen_capture: captures.evidence()

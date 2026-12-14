@@ -54,6 +54,7 @@ CONSUMPTION_ID = "80000000-0000-4000-8000-000000000802"
 OUTBOX_ID = "90000000-0000-4000-8000-000000000802"
 EVENT_ID = "a0000000-0000-4000-8000-000000000802"
 SPEND_EXECUTION_ID = "b0000000-0000-4000-8000-000000000802"
+BUDGET_CONSUMPTION_ID = "c0000000-0000-4000-8000-000000000802"
 IDEMPOTENCY_KEY = "idem:w70-s8-02"
 TENANT_ID = "VO00"
 PROJECT_CODE = "VO00D260001"
@@ -491,6 +492,51 @@ def test_journal_execution_admits_spend_bound_receipt_and_evidence_lineage() -> 
         f"eos.spend_execution:{SPEND_EXECUTION_ID}:POSTED"
         in committed.result.evidence_refs
     )
+
+
+def test_journal_execution_admits_budget_consumption_lineage() -> None:
+    payload = _post_result(
+        result={"budget_consumption_ids": [BUDGET_CONSUMPTION_ID]}
+    )
+
+    committed = map_eos_journal_execution_response(
+        EosJournalExecutionResponse(201, payload),
+        _write_request(),
+        public_api=_public_api(),
+        result_type=RESULT_TYPE,
+        result_classification=Classification.CONFIDENTIAL,
+    )
+
+    assert isinstance(committed, WriteCommitted)
+    assert (
+        f"eos.budget_consumption:{BUDGET_CONSUMPTION_ID}"
+        in committed.result.evidence_refs
+    )
+
+
+@pytest.mark.parametrize(
+    "budget_consumption_ids",
+    (
+        "not-an-array",
+        ["not-a-uuid"],
+        [BUDGET_CONSUMPTION_ID, BUDGET_CONSUMPTION_ID],
+    ),
+)
+def test_journal_execution_rejects_invalid_budget_consumption_lineage(
+    budget_consumption_ids: object,
+) -> None:
+    payload = _post_result(
+        result={"budget_consumption_ids": budget_consumption_ids}
+    )
+
+    with pytest.raises(EosJournalExecutionError):
+        map_eos_journal_execution_response(
+            EosJournalExecutionResponse(201, payload),
+            _write_request(),
+            public_api=_public_api(),
+            result_type=RESULT_TYPE,
+            result_classification=Classification.CONFIDENTIAL,
+        )
 
 
 @pytest.mark.parametrize(

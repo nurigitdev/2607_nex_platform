@@ -17,6 +17,7 @@ for relative in ("services/_shared", "scripts/deployment"):
 
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w70_cp_m1_product_golden_journey as m1_acceptance
+import run_mybee_w80_ca00m10_tenant_to_journal as m10
 import run_mybee_w80_ca00q1_product_provisioning as q1
 import run_mybee_w80_ca00q4_three_stage_approval as q4
 import run_mybee_w80_ca00q5_dinner_voucher as q5
@@ -129,8 +130,13 @@ def run_taxi_voucher(
                 diagnostic = _capture_runtime_failure_logs(
                     values["runtime_env"], root=root
                 )
+                step_diagnostic = m10._runtime_step_result_failure_summary(
+                    values["urls"]["nex-ae-api"],
+                    tenant_id=str(profile["tenant"]["tenant_id"]),
+                )
                 raise TaxiVoucherJourneyError(
-                    f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
+                    f"{exc}; ae_step_diagnostic={step_diagnostic}; "
+                    f"runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
                 ) from exc
             if len(browser["scenarios"]) != 1:
                 raise TaxiVoucherJourneyError(
@@ -603,9 +609,35 @@ def _run_browser(env: Mapping[str, str]) -> dict[str, Any]:
             "CA00Q.6 Playwright output is invalid: " + completed.stderr[-2000:]
         ) from exc
     if completed.returncode != 0 or result.get("status") != "PASS":
+        failed_checks = sorted(
+            str(name)
+            for name, passed in (result.get("checks") or {}).items()
+            if passed is not True
+        )
+        detail = str(result.get("failure_code") or "").strip()
+        if not detail and failed_checks:
+            detail = "checks=" + ",".join(failed_checks)
+        scenarios = result.get("scenarios") or []
+        terminal_observations = [
+            "/".join(
+                (
+                    str(item.get("scenario_id") or "unknown"),
+                    str(item.get("terminal_status") or "UNKNOWN"),
+                    str(item.get("terminal_execution_state") or "UNKNOWN"),
+                    str(item.get("terminal_execution_phase") or "UNKNOWN"),
+                    ",".join(str(value) for value in item.get("terminal_warnings") or [])
+                    or "none",
+                )
+            )
+            for item in scenarios
+            if isinstance(item, Mapping)
+        ]
+        if terminal_observations:
+            detail = detail + ";terminal=" + "|".join(terminal_observations)
+        if not detail:
+            detail = completed.stderr[-2000:].strip() or "unknown"
         raise TaxiVoucherJourneyError(
-            "CA00Q.6 Playwright failed: "
-            + str(result.get("failure_code") or completed.stderr[-2000:])
+            "CA00Q.6 Playwright failed: " + detail
         )
     return result
 

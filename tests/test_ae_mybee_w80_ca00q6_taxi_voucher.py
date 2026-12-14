@@ -252,6 +252,37 @@ console.log(JSON.stringify(q6PairChecks({json.dumps(results)})));
     assert all(json.loads(completed.stdout).values())
 
 
+def test_ca00q6_browser_contract_reports_each_product_boundary() -> None:
+    script = ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs"
+    command = f"""
+import {{ q6Checks }} from {json.dumps(script.as_uri())};
+console.log(JSON.stringify(q6Checks([{{
+  outcome: "ACCOUNTING_CORRECTION", correction_cycle: 1,
+  approved_envelope_present: true, spend_evidence_ready: true,
+  voucher_created: true, terminal_status: "SUCCEEDED",
+  decision_replay_statuses: [200], screen_capture_count: 1,
+  accounting_documents: [
+    {{approval_domain: "BUSINESS_FORMAL"}}, {{approval_domain: "NSL_WRITE"}}
+  ],
+  proposal_id: "proposal", approved_envelope_id: "envelope",
+  spend_execution_id: "spend", candidate_id: "candidate",
+  interaction_id: "interaction"
+}}])));
+"""
+    completed = subprocess.run(
+        ("node", "--input-type=module", "--eval", command),
+        cwd=ROOT / "apps/nex-ae-web",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    checks = json.loads(completed.stdout)
+
+    assert all(checks.values())
+    assert checks["terminal_succeeded"] is True
+    assert checks["accounting_domains_sequential"] is True
+
+
 def test_ca00q6_browser_contract_rejects_candidate_collision() -> None:
     script = ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q6TaxiVoucher.mjs"
     command = f"""
