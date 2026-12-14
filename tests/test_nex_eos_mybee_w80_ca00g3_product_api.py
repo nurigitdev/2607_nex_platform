@@ -106,6 +106,8 @@ def test_submit_binds_exact_revision_and_is_replay_safe(repository) -> None:
     assert submitted["approval_policy_id"] == POLICY_ID
     assert submitted["approval_line_hash"] == "sha256:" + "d" * 64
     assert submitted["normalized_amount"] == "1000000.0000"
+    assert submitted["submitted_at"] == NOW.isoformat()
+    assert replay["submitted_at"] == NOW.isoformat()
     with pytest.raises(EosBusinessProposalError) as conflict:
         repository.submit(
             _submission(created, approval_line_hash="sha256:" + "f" * 64),

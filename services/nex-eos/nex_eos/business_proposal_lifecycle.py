@@ -166,9 +166,7 @@ class EosBusinessProposalLifecycleService:
         if self._reference_router is None:
             raise _conflict("Business proposal reference routing is unavailable")
         revision = proposal["current_revision"]
-        created_at = routed_at or proposal.get("updated_at") or datetime.now(UTC)
-        if not isinstance(created_at, datetime):
-            raise _conflict("Business proposal reference routing time is unavailable")
+        created_at = _reference_routing_time(proposal, routed_at=routed_at)
         project_codes = revision.get("project_codes")
         project_scope = (
             str(project_codes[0])
@@ -206,6 +204,22 @@ class EosBusinessProposalLifecycleService:
             )
         except EosApprovalLineWcError as exc:
             raise _conflict(exc.detail) from exc
+
+
+def _reference_routing_time(
+    proposal: Mapping[str, Any], *, routed_at: datetime | None
+) -> datetime:
+    value: object = routed_at if routed_at is not None else proposal.get("submitted_at")
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise _conflict(
+                "Business proposal reference routing time is unavailable"
+            ) from exc
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise _conflict("Business proposal reference routing time is unavailable")
+    return value.astimezone(UTC)
 
 
 def _scoped_request(

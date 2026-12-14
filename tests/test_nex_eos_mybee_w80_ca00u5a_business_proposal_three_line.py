@@ -13,11 +13,13 @@ from nex_eos import (
     EosApprovalLineAuthorityService,
     EosBusinessProposalApprovalError,
     EosBusinessProposalApprovalService,
+    EosBusinessProposalError,
     SqlAlchemyEosApprovalLineRevisionRepository,
     SqlAlchemyEosApprovalPolicyRepository,
 )
 from nex_eos.business_proposal_lifecycle import (
     EosBusinessProposalLifecycleService,
+    _reference_routing_time,
     _same_generic_selection,
     _stage_nominations,
 )
@@ -377,6 +379,8 @@ def test_lifecycle_routes_reference_once_and_preserves_generic_replay_semantics(
         "proposal_id": PROPOSAL,
         "proposal_no": "VO00-NVT0-BP-2026-000001",
         "submitted_revision_no": 1,
+        "submitted_at": NOW.isoformat(),
+        "updated_at": (NOW.replace(hour=2)).isoformat(),
         "current_revision": {
             "title": "Project 비용 품의",
             "project_codes": ["VO00D260001"],
@@ -422,3 +426,20 @@ def test_lifecycle_routes_reference_once_and_preserves_generic_replay_semantics(
         selected_consents=(),
         selected_references=({"subject_id": "another-reference"},),
     )
+
+    replay_receipt = lifecycle._route_references(
+        proposal, line_revision=frozen, routed_at=None
+    )
+    assert replay_receipt["references"] == [{"created": True}]
+    assert router.request.created_at == NOW
+
+
+@pytest.mark.parametrize(
+    "value",
+    (None, "not-an-instant", NOW.replace(tzinfo=None)),
+)
+def test_reference_routing_time_fails_closed_without_canonical_submission_time(value):
+    with pytest.raises(EosBusinessProposalError) as exc:
+        _reference_routing_time({"submitted_at": value}, routed_at=None)
+
+    assert exc.value.status_code == 409

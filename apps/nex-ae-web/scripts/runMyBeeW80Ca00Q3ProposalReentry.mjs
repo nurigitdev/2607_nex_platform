@@ -316,7 +316,13 @@ export async function previewAndSubmit(page, proposal, approvers, {
     method: "POST",
     body: JSON.stringify(request.postDataJSON())
   });
-  if (replay.status !== 200) throw new Error(`ProposalSubmissionReplayFailed:${replay.status}`);
+  if (replay.status !== 200) {
+    const errorCode = String(replay.body?.error_code ?? "unknown")
+      .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 96);
+    const detail = String(replay.body?.detail ?? "unknown")
+      .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 192);
+    throw new Error(`ProposalSubmissionReplayFailed:${replay.status}:${errorCode}:${detail}`);
+  }
   return {
     replay_status: replay.status,
     line_revision_id: responseBody.approval_line_revision?.line_revision_id ?? null,
