@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00U.5A BusinessProposal Three-Line Product Activation Closure v1.0
 
-**Status:** APPROVED / IMPLEMENTATION ENTRY FREEZE
+**Status:** CLOSED / PARENT W80-CA00U.5 RESUME ADMITTED
 
 **Parent:** W80-CA00U.5 Business Proposal Three-Line Installed Journey
 
@@ -176,4 +176,55 @@ The amendment is CLOSED only when all of the following pass:
 - no new queue/table and no scenario-specific product values are introduced;
 - actual PostgreSQL and authenticated Playwright evidence pass; and
 - the parent W80-CA00U.5 installed journey is ready to resume.
+
+## 9. As-Built Closure
+
+Closed on 2026-12-14 without adding a migration, queue, table, worker, or
+scenario-specific product branch. BusinessProposal now consumes the existing
+generic approval-line authority and revision repositories, scoped approval
+runtime, and WC decision/reference routing. Approval-only proposals retain the
+legacy projection and replay path, while new proposal revisions freeze the
+authoritative generic line revision.
+
+The protected installed journey proved both proposal variants through public
+product paths:
+
+- TEST_MYBEE_003: rejection, append-only corrected revision, two organization
+  approvals, atomic `finance_approver` consent claim, non-blocking reference,
+  final approved envelope, restart, and replay;
+- TEST_MYBEE_004: three ordered organization approvals, atomic consent claim,
+  reference delivery, final approved envelope, restart, and replay;
+- proposal submit replay uses the immutable persisted `submitted_at` instant
+  for reference routing rather than mutable update time or wall-clock time;
+- the Playwright consumer claims an authority-role-pool consent before waiting
+  for its decision panel; and
+- all eight isolated test PostgreSQL schemas were removed after the run.
+
+Verification evidence:
+
+- focused backend/API/runner regression: `33 passed`;
+- final Q3/Q4 runner regression: `7 passed`;
+- EOS Slice Gate: `3,258 passed`, `88 skipped`, commands `5/5`;
+- EOS statement coverage: `96.62692547705849%`;
+- EOS branch coverage: `94.38908659549229%`;
+- canonical OCI release set: 9 images, 9 manifests, 9 non-root images, 12
+  background process checks;
+- actual PostgreSQL + authenticated Playwright + restart acceptance: PASS;
+- retained screenshots: 39;
+- zero isolated-schema and Compose residue: PASS.
+
+Evidence paths:
+
+- `reports/deployment/mybee-w80-ca00q4-three-stage-approval.json`
+- `reports/deployment/mybee-w80-ca00q4-browser-evidence.json`
+- `reports/mybee/w80-ca00q4-three-stage-approval/`
+- `reports/quality/w80-ca00u5a-eos-slice-gate.json`
+- `reports/deployment/canonical-platform-oci-image-build.json`
+- `reports/deployment/canonical-platform-ae-runtime-image.json`
+
+The admitted product source revision is
+`e07ed07cd068f5f200ca1b1b94fea99286e9d126`; the installed release-set digest
+is `sha256:40147a9638de3be4f39a587aff5af8447a079ed4378ee8c59e7ae03a0cc403b4`.
+The parent W80-CA00U.5 acceptance may now resume; this amendment does not close
+the parent by implication.
 

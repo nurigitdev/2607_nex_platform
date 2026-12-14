@@ -375,6 +375,13 @@ product workflow defect.
 - `W80-CA00U.4` remains the parent closure boundary for Project rejection,
   corrected revision, resubmission, composite Budget approval, and atomic
   Project/Budget activation.
+- `W80-CA00U.5A` closes the BusinessProposal product-activation prerequisite
+  by reusing generic approval-line revision, scoped approval, WC role-pool
+  consent claim, and non-blocking reference delivery. Actual PostgreSQL,
+  Playwright, replay, and restart acceptance passed on 2026-12-14. See
+  `docs/slices/mybee_phase1_w80_ca00u5a_business_proposal_three_line_product_activation.md`.
+- `W80-CA00U.5` is admitted to resume and remains the parent closure boundary
+  for the TEST_MYBEE_003/004 acceptance matrix.
 
 ## 14. Acceptance Matrix
 
