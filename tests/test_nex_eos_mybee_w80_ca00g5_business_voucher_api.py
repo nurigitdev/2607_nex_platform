@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from nex_eos.business_voucher_api import register_business_voucher_routes
 from nex_eos.business_voucher_drafts import EosBusinessVoucherDraftError
+from nex_eos.scoped_approvals import EosScopedApprovalError
 from nex_runtime import DEFAULT_SERVICE_SCOPE, issue_mock_service_token
 
 
@@ -127,6 +128,23 @@ def test_product_routes_fail_closed_for_missing_dependency_and_typed_error() -> 
     )
     assert failed.status_code == 409
     assert failed.json()["error_code"] == "EOS_BUSINESS_VOUCHER_DRAFT_CONFLICT"
+
+    scoped_client, _service = _client(
+        FakeService(
+            error=EosScopedApprovalError(
+                "EOS_SCOPED_APPROVAL_INVALID",
+                "invalid accounting nomination",
+                status_code=422,
+            )
+        )
+    )
+    scoped_failed = scoped_client.post(
+        "/internal/v2/business-voucher-drafts/candidate-1:submit-for-accounting",
+        headers=_headers(),
+        json={"confirmed": True},
+    )
+    assert scoped_failed.status_code == 422
+    assert scoped_failed.json()["error_code"] == "EOS_SCOPED_APPROVAL_INVALID"
 
 
 def test_validate_rejects_naive_as_of() -> None:

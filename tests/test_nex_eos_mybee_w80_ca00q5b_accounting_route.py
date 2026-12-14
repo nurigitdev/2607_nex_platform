@@ -60,7 +60,12 @@ def _resolve(subject_ids):
 def test_single_finance_approver_resolves_to_direct_nomination() -> None:
     result = _resolve(["finance-a"])
     assert result[0]["subject_id"] == "finance-a"
-    assert result[0]["position_type"] == "TEAM_LEAD"
+    assert result[0]["stage_order"] == 1
+    assert result[0]["line_order"] == 1
+    assert result[0]["line_type"] == "CONSENT"
+    assert result[0]["routing_mode"] == "DIRECT_PRINCIPAL"
+    assert result[0]["authority_role"] == "finance_approver"
+    assert "position_type" not in result[0]
     assert result[0]["approval_line_hash"].startswith("sha256:")
 
 

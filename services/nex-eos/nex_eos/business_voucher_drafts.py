@@ -617,18 +617,25 @@ class EosBusinessVoucherDraftService:
             return []
         selected = candidates[0]
         line_semantics = {
-            "schema_version": "eos_accounting_authority_route.v1",
+            "schema_version": "eos_accounting_authority_route.v2",
             "tenant_id": tenant_id,
             "approval_policy_id": str(policy["approval_policy_id"]),
             "approval_policy_hash": str(policy["policy_hash"]),
+            "stage_order": int(stage["stage_order"]),
+            "line_order": int(stage.get("line_order") or stage["stage_order"]),
+            "line_type": "CONSENT",
+            "routing_mode": "DIRECT_PRINCIPAL",
             "authority_role": authority_role,
             "subject_id": selected["subject_id"],
             "authority_hash": selected["authority_hash"],
         }
         return [
             {
-                "stage_order": 1,
-                "position_type": str(stage["position_type"]),
+                "stage_order": line_semantics["stage_order"],
+                "line_order": line_semantics["line_order"],
+                "line_type": line_semantics["line_type"],
+                "routing_mode": line_semantics["routing_mode"],
+                "authority_role": authority_role,
                 "subject_id": selected["subject_id"],
                 "authority_hash": selected["authority_hash"],
                 "approval_line_hash": semantic_sha256_hash_ref(line_semantics),

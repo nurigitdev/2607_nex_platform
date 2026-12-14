@@ -16,6 +16,7 @@ from .business_voucher_drafts import (
     EosBusinessVoucherDraftError,
     EosBusinessVoucherDraftService,
 )
+from .scoped_approvals import EosScopedApprovalError
 from .voucher_commands import EosServiceCaller
 
 
@@ -199,7 +200,7 @@ def _call(
             service,
             EosServiceCaller(admitted.subject, admitted.audience, admitted.scopes),
         )
-    except EosBusinessVoucherDraftError as exc:
+    except (EosBusinessVoucherDraftError, EosScopedApprovalError) as exc:
         return problem_response(
             request,
             status_code=exc.status_code,
