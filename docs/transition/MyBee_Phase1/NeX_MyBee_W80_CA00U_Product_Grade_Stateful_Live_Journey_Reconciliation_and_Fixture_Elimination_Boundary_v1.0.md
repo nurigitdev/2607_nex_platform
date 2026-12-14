@@ -395,6 +395,14 @@ product workflow defect.
   receipt, and zero-residue acceptance closed on 2026-12-14. Parent `.6` may
   resume with this prerequisite satisfied. See
   `docs/slices/mybee_phase1_w80_ca00u6a_spend_budget_commitment_voucher_lineage.md`.
+- `W80-CA00U.6` closed on 2026-12-15 after the independent dinner and
+  night-taxi installed journeys passed SpendExecution, immutable evidence
+  correction, latest-revision Voucher submission, direct accounting approval,
+  Budget Commitment/Consumption, NSL WRITE, PostedJournal, IA result
+  publication, restart/replay, and zero-residue acceptance. The separate
+  actual PostgreSQL role-pool concurrency gate remains authoritative for the
+  multi-eligible accounting branch. See
+  `docs/slices/mybee_phase1_w80_ca00u6_spend_voucher_posting_live_closure.md`.
 
 ## 14. Acceptance Matrix
 
