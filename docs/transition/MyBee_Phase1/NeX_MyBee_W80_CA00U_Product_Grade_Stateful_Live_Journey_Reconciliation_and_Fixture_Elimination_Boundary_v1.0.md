@@ -412,6 +412,14 @@ product workflow defect.
   restart, 71 ordered screenshots, and zero-residue acceptance passed without
   adding a product endpoint, table, queue, migration, or scenario branch. See
   `docs/slices/mybee_phase1_w80_ca00u7_budget_actual_project_pnl_reconciliation.md`.
+- `W80-CA00U.8` closed on 2026-12-15 after the runner's historical v1 Live
+  Profile admission was aligned with the active v2 contract. One exact-head
+  installed run completed `TEST_MYBEE_001..008`, 511 nested checks, seven
+  PostgreSQL-backed ACK-loss/replay/atomic-claim/revocation checks, restart,
+  cross-Tenant denial, 71 ordered screenshots, and zero residue. The terminal
+  checkpoint binds the source revision, release set, AE product runtime,
+  operational evidence, resilience receipt, and screen manifest. See
+  `docs/slices/mybee_phase1_w80_ca00u8_installed_resilience_closure.md`.
 
 ## 14. Acceptance Matrix
 
