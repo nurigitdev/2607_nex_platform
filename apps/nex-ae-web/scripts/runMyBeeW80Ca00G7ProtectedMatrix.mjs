@@ -437,6 +437,7 @@ async function executeScenario({
 
   const decisionReplayStatuses = [proposalReview.replay_status];
   const businessDecisions = [];
+  const consentDecisions = [];
   const accountingDecisions = [];
   const rejectAt = scenario.outcome === "MIDDLE_REJECTION"
     ? 2
@@ -493,6 +494,19 @@ async function executeScenario({
     });
   }
 
+  const consentDecision = await decideNextGate({
+    page: accounting,
+    role: "CONSENT_APPROVER",
+    decision: "APPROVE",
+    captures,
+    actionTimeout,
+    interactionId,
+    label: "business-consent",
+    expectedDomain: "BUSINESS_FORMAL"
+  });
+  consentDecisions.push(consentDecision);
+  decisionReplayStatuses.push(consentDecision.replay_status);
+
   const approved = await waitForProposalState(
     requester,
     proposal.proposal_id,
@@ -529,6 +543,7 @@ async function executeScenario({
       interactionId,
       proposalId: proposal.proposal_id,
       businessDecisions,
+      consentDecisions,
       accountingDecisions,
       decisionReplayStatuses,
       captures,
@@ -623,6 +638,7 @@ async function executeScenario({
     interactionId,
     proposalId: proposal.proposal_id,
     businessDecisions,
+    consentDecisions,
     accountingDecisions,
     decisionReplayStatuses,
     captures,
@@ -1356,6 +1372,7 @@ function publicScenario({
   interactionId,
   proposalId,
   businessDecisions,
+  consentDecisions = [],
   accountingDecisions = [],
   decisionReplayStatuses,
   captures,
@@ -1380,6 +1397,10 @@ function publicScenario({
     candidate_id: candidateId,
     business_stage_count: businessDecisions.length,
     business_decisions: businessDecisions.map(item => ({
+      approval_domain: item.approval_domain,
+      decision: item.decision
+    })),
+    consent_decisions: consentDecisions.map(item => ({
       approval_domain: item.approval_domain,
       decision: item.decision
     })),
