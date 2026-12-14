@@ -794,10 +794,19 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
         {"case_id": "case-a", "subject_revision": 3, "state": "APPROVED"},
     ]
     journal = {"journal_id": "journal-a", "journal_no": "J-1", "candidate_id": "candidate-a", "state": "POSTED"}
+    commitment_id = "commitment-a"
+    consumption_id = "consumption-a"
     candidate_lines = [
-        {"line_no": 1, "account_id": "account-debit", "account_code": "60101005", "account_name": "Employee Benefits", "debit_original": "120000", "credit_original": "0", "semantic_keys": ["MB-COA-SGA-EMPLOYEE-BENEFIT"]},
-        {"line_no": 2, "account_id": "account-credit", "account_code": "20102001", "account_name": "Other Payables", "debit_original": "0", "credit_original": "120000", "semantic_keys": ["MB-COA-OTHER-PAYABLES"]},
+        {"line_no": 1, "account_id": "account-debit", "account_code": "60101005", "account_name": "Employee Benefits", "debit_original": "120000", "credit_original": "0", "original_currency": "KRW", "budget_commitment_id": commitment_id, "semantic_keys": ["MB-COA-SGA-EMPLOYEE-BENEFIT"]},
+        {"line_no": 2, "account_id": "account-credit", "account_code": "20102001", "account_name": "Other Payables", "debit_original": "0", "credit_original": "120000", "original_currency": "KRW", "budget_commitment_id": None, "semantic_keys": ["MB-COA-OTHER-PAYABLES"]},
     ]
+    budget_lineage = [
+        {"revision_no": revision_no, "line_no": item["line_no"], "account_id": item["account_id"], "project_code": "TST0D270001", "debit_original": item["debit_original"], "credit_original": item["credit_original"], "original_currency": item["original_currency"], "budget_commitment_id": item["budget_commitment_id"]}
+        for revision_no in (1, 2, 3)
+        for item in candidate_lines
+    ]
+    commitments = [{"commitment_id": commitment_id, "project_code": "TST0D270001", "account_id": "account-debit", "account_code": "60101005", "currency": "KRW", "authorized_amount": "120000", "consumed_amount": "120000", "state": "CONSUMED", "source_kind": "SPEND_VOUCHER_LINE", "source_ref": "spend-a:1", "semantic_hash": "sha256:" + "7" * 64}]
+    consumptions = [{"consumption_id": consumption_id, "commitment_id": commitment_id, "journal_id": "journal-a", "journal_line_no": 1, "candidate_id": "candidate-a", "candidate_revision": 3, "consumed_amount": "120000", "currency": "KRW", "consumption_hash": "sha256:" + "8" * 64}]
     journal_lines = [
         {"line_no": item["line_no"], "candidate_source_line_no": item["line_no"], "account_id": item["account_id"], "account_code_snapshot": item["account_code"], "account_name_snapshot": item["account_name"], "debit_original": item["debit_original"], "credit_original": item["credit_original"]}
         for item in candidate_lines
@@ -816,7 +825,13 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
             return _SqlResult(cases)
         if "FROM eos_journal_header" in sql:
             return _SqlResult([journal])
+        if "FROM eos_budget_commitment c" in sql:
+            return _SqlResult(commitments)
+        if "FROM eos_budget_journal_consumption" in sql:
+            return _SqlResult(consumptions)
         if "FROM eos_voucher_candidate_line l" in sql:
+            if "l.revision_no" in sql and "array_remove" not in sql:
+                return _SqlResult(budget_lineage)
             return _SqlResult(candidate_lines)
         if "FROM eos_journal_line" in sql:
             return _SqlResult(journal_lines)
@@ -838,6 +853,8 @@ def test_q5_database_evidence_admits_correction_history_and_posted_journal(monke
 
     assert all(result["checks"].values())
     assert result["counts"]["candidate_revision"] == 3
+    assert result["lineage"]["latest_budget_commitment_ids"] == [commitment_id]
+    assert result["lineage"]["budget_consumption_ids"] == [consumption_id]
     assert result["lineage"]["journal_id"] == "journal-a"
     assert eos.disposed is ae.disposed is True
 

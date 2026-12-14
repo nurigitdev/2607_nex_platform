@@ -524,7 +524,9 @@ def _database_evidence(
                     text(
                         "SELECT l.line_no, l.account_id::text, a.account_code, "
                         "a.name AS account_name, l.debit_original::text, "
-                        "l.credit_original::text, array_remove(array_agg(DISTINCT "
+                        "l.credit_original::text, l.original_currency, "
+                        "l.budget_commitment_id::text, "
+                        "array_remove(array_agg(DISTINCT "
                         "e.semantic_key), NULL) AS semantic_keys "
                         "FROM eos_voucher_candidate_line l "
                         "JOIN eos_account a ON a.tenant_id=l.tenant_id "
@@ -535,13 +537,61 @@ def _database_evidence(
                         "WHERE l.tenant_id=:tenant AND l.candidate_id=:candidate "
                         "AND l.revision_no=:revision "
                         "GROUP BY l.line_no, l.account_id, a.account_code, a.name, "
-                        "l.debit_original, l.credit_original ORDER BY l.line_no"
+                        "l.debit_original, l.credit_original, l.original_currency, "
+                        "l.budget_commitment_id ORDER BY l.line_no"
                     ),
                     {
                         "tenant": tenant_id,
                         "candidate": candidate_id,
                         "revision": candidate["current_revision_no"],
                     },
+                ).mappings()
+            ]
+            budget_lineage = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT l.revision_no, l.line_no, l.account_id::text, "
+                        "l.project_code, l.debit_original::text, "
+                        "l.credit_original::text, l.original_currency, "
+                        "l.budget_commitment_id::text "
+                        "FROM eos_voucher_candidate_line l "
+                        "WHERE l.tenant_id=:tenant AND l.candidate_id=:candidate "
+                        "ORDER BY l.revision_no, l.line_no"
+                    ),
+                    {"tenant": tenant_id, "candidate": candidate_id},
+                ).mappings()
+            ]
+            budget_commitments = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT c.commitment_id::text, c.project_code, "
+                        "c.account_id::text, c.account_code, c.currency, "
+                        "c.authorized_amount::text, c.consumed_amount::text, "
+                        "c.state, c.source_kind, c.source_ref, c.semantic_hash "
+                        "FROM eos_budget_commitment c WHERE c.tenant_id=:tenant "
+                        "AND c.commitment_id IN (SELECT DISTINCT "
+                        "l.budget_commitment_id FROM eos_voucher_candidate_line l "
+                        "WHERE l.tenant_id=:tenant AND l.candidate_id=:candidate "
+                        "AND l.budget_commitment_id IS NOT NULL) "
+                        "ORDER BY c.created_at, c.commitment_id"
+                    ),
+                    {"tenant": tenant_id, "candidate": candidate_id},
+                ).mappings()
+            ]
+            budget_consumptions = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT consumption_id::text, commitment_id::text, "
+                        "journal_id::text, journal_line_no, candidate_id::text, "
+                        "candidate_revision, consumed_amount::text, currency, "
+                        "consumption_hash FROM eos_budget_journal_consumption "
+                        "WHERE tenant_id=:tenant AND candidate_id=:candidate "
+                        "ORDER BY journal_line_no, consumption_id"
+                    ),
+                    {"tenant": tenant_id, "candidate": candidate_id},
                 ).mappings()
             ]
             journal_lines = [
@@ -602,6 +652,20 @@ def _database_evidence(
         for key in (item.get("semantic_keys") or [])
     }
     candidate_by_line = {item["line_no"]: item for item in candidate_lines}
+    commitment_by_id = {
+        str(item["commitment_id"]): item for item in budget_commitments
+    }
+    latest_commitment_ids = {
+        str(item["budget_commitment_id"])
+        for item in candidate_lines
+        if item.get("budget_commitment_id") is not None
+    }
+    historical_commitment_ids = {
+        str(item["budget_commitment_id"])
+        for item in budget_lineage
+        if item.get("budget_commitment_id") is not None
+    }
+    debit_total = sum(Decimal(item["debit_original"]) for item in debit_lines)
     checks = {
         "browser_bound_candidate_resolved": str(candidate["candidate_id"])
         == candidate_id,
@@ -648,6 +712,41 @@ def _database_evidence(
             == candidate_by_line[item["candidate_source_line_no"]]["account_name"]
             for item in journal_lines
         ),
+        "expense_lines_budget_bound": bool(debit_lines)
+        and all(item.get("budget_commitment_id") for item in debit_lines),
+        "nonexpense_lines_not_budget_bound": all(
+            item.get("budget_commitment_id") is None for item in credit_lines
+        ),
+        "budget_commitment_history_preserved": bool(historical_commitment_ids)
+        and historical_commitment_ids == set(commitment_by_id),
+        "latest_budget_commitment_consumed": bool(latest_commitment_ids)
+        and all(
+            commitment_by_id.get(identity, {}).get("state") == "CONSUMED"
+            for identity in latest_commitment_ids
+        ),
+        "budget_consumption_latest_revision_only": bool(budget_consumptions)
+        and all(
+            item["candidate_id"] == candidate_id
+            and item["candidate_revision"] == candidate["current_revision_no"]
+            for item in budget_consumptions
+        ),
+        "budget_consumption_journal_linked": bool(journal)
+        and all(
+            item["journal_id"] == journal.get("journal_id")
+            for item in budget_consumptions
+        ),
+        "budget_consumption_matches_latest_expense": len(budget_consumptions)
+        == len(debit_lines)
+        and {item["commitment_id"] for item in budget_consumptions}
+        == latest_commitment_ids
+        and sum(
+            Decimal(item["consumed_amount"]) for item in budget_consumptions
+        )
+        == debit_total
+        and {
+            item["currency"] for item in budget_consumptions
+        }
+        == {item["original_currency"] for item in debit_lines},
         "ia_result_published": result_count == 1,
     }
     evidence = {
@@ -659,6 +758,8 @@ def _database_evidence(
             "spend_evidence": len(spend_evidence),
             "accounting_case": len(cases),
             "journal": len(journal_rows),
+            "budget_commitment": len(budget_commitments),
+            "budget_consumption": len(budget_consumptions),
             "succeeded_result": result_count,
         },
         "lineage": {
@@ -668,6 +769,10 @@ def _database_evidence(
             "approved_case_id": str(approved[0]["case_id"]) if approved else "",
             "journal_id": str(journal.get("journal_id") or ""),
             "journal_no": str(journal.get("journal_no") or ""),
+            "latest_budget_commitment_ids": sorted(latest_commitment_ids),
+            "budget_consumption_ids": sorted(
+                str(item["consumption_id"]) for item in budget_consumptions
+            ),
         },
         "candidate": candidate,
         "spend_execution": spend,
@@ -676,6 +781,9 @@ def _database_evidence(
         "accounting_cases": cases,
         "journal": journal,
         "candidate_lines": candidate_lines,
+        "budget_lineage": budget_lineage,
+        "budget_commitments": budget_commitments,
+        "budget_consumptions": budget_consumptions,
         "journal_lines": journal_lines,
         "expected_account_selection": {
             "debit_semantic_key": expected_account_selection.debit_semantic_key,

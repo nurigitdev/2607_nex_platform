@@ -2,7 +2,7 @@
 
 ## Status
 
-- State: IMPLEMENTED; installed acceptance pending exact-head OCI rebuild
+- State: CLOSED
 - Date: 2026-12-14
 - Database migration: none
 - New table or queue: none
@@ -57,6 +57,7 @@ correction, accounting approval, and Posting lineage.
 ## Verification
 
 - focused W80-CA00U.6A regression: `17 passed`
+- focused Q5/Q6 acceptance projection regression: `79 passed`
 - VoucherCandidate/BusinessVoucher/facade regression: `161 passed`, `7 skipped`
 - MyBee VoucherCandidate consumer and lineage regression: `96 passed`
 - AE Web React contract: `5 passed`
@@ -66,6 +67,9 @@ correction, accounting approval, and Posting lineage.
 - EOS Slice Gate: `3274 passed`, `89 skipped`
 - EOS statement coverage: `96.63%` (threshold `95.00%`)
 - EOS branch coverage: `94.36%` before final version-history branch addition
+- AE Slice Gate after installed receipt alignment: `7759 passed`, `58 skipped`
+- AE statement coverage: `96.30%` (threshold `95.00%`)
+- AE branch coverage: `94.13%` (threshold `94.00%`)
 - contract, Golden Journey transition, product-dependency, and tiered gate
   audits: PASS
 
@@ -74,9 +78,34 @@ correction, accounting approval, and Posting lineage.
 The first installed re-run correctly reached Spend evidence review but used the
 previous canonical EOS image and reproduced the original fail-closed error:
 `Active Budget Book requires an exact commitment per EXPENSE line`. The runner
-returned `zero_residue=true`. Exact-head nine-image OCI rebuild and the parent
-`W80-CA00U.6` PostgreSQL/RustFS/Playwright replay are required before this
-Slice can be marked CLOSED.
+returned `zero_residue=true` and proved that stale-image admission remained
+fail closed.
+
+The exact-head closure then completed with:
+
+- canonical nine-image release set: PASS at source revision
+  `7e6a9de7a5dcf9e0ffb1c441cfd0ed200c06843e`;
+- AE product runtime:
+  `nex-platform-canonical/nex-ae-product-runtime:7e6a9de7-ca00u6a`, image ID
+  `sha256:692f02ec02c00c24278830b5ecbda2ccacbe4cb43ef0455bd4750b3ee7bd3f65`;
+- actual PostgreSQL, RustFS, and Playwright: PASS;
+- screenshots: `67`, including numbered `001` through `014` evidence for each
+  dinner and night-taxi Voucher journey;
+- both Vouchers: three immutable Candidate revisions, one current Budget
+  Commitment, one latest-revision Budget Consumption, and one immutable Posted
+  Journal each;
+- dinner: account `60101005`, commitment/consumption `120000 KRW`;
+- night taxi: account `60102001`, commitment/consumption `45000 KRW`;
+- restart/replay acceptance: PASS, with no duplicate consumption or Journal;
+- eight isolated PostgreSQL schemas removed, canonical containers stopped, and
+  `zero_residue=true`.
+
+The live evidence is recorded in
+`reports/deployment/mybee-w80-ca00q6-taxi-voucher.json`; browser evidence and
+screen manifests are under `reports/mybee/w80-ca00q6-taxi-voucher/`. The
+acceptance runner now records Candidate-revision Budget bindings, Commitment
+state, Consumption identity, amount, currency, and Journal lineage using
+read-only SQL before cleanup.
 
 ## Productization Guard
 

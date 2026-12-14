@@ -390,8 +390,10 @@ product workflow defect.
   authority generically, binds each EXPENSE line deterministically, preserves
   released revision history, and propagates `budget_commitment_id` through the
   protected MyBee and BusinessVoucher contracts without a migration. Focused,
-  regression, coverage, and actual PostgreSQL gates pass; exact-head OCI and
-  parent `.6` installed acceptance remain the final closure step. See
+  regression, coverage, and actual PostgreSQL gates pass. Exact-head OCI,
+  actual PostgreSQL/RustFS/Playwright, restart/replay, Budget Consumption
+  receipt, and zero-residue acceptance closed on 2026-12-14. Parent `.6` may
+  resume with this prerequisite satisfied. See
   `docs/slices/mybee_phase1_w80_ca00u6a_spend_budget_commitment_voucher_lineage.md`.
 
 ## 14. Acceptance Matrix
