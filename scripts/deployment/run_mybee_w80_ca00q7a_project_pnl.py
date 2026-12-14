@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 for relative in ("services/_shared", "scripts/deployment"):
     sys.path.insert(0, str(ROOT / relative))
 
+import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w80_ca00q5_dinner_voucher as q5
 import run_mybee_w80_ca00q6_taxi_voucher as q6
-import run_canonical_platform_installed_acceptance as installed
 from nex_runtime.canonical_generation_binding import CANONICAL_GENERATION_BINDING
 from nex_runtime.database import sqlalchemy_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -121,6 +121,8 @@ def run_project_pnl(
             resource_versions={
                 "projection_version": int(database["projection"]["projection_version"]),
                 "direct_source_pool_count": int(database["counts"]["direct_source_pool"]),
+                "budget_projection_count": int(database["counts"]["budget_projection"]),
+                "budget_consumption_count": int(database["counts"]["budget_consumption"]),
             },
             authority_receipt_refs={
                 "work_intent": str(database["work_intent"]["work_intent_id"]),
@@ -193,6 +195,10 @@ def run_project_pnl(
             == state["database"]["projection"]["projection_hash"],
             "source_pool_count_stable": database["counts"]["direct_source_pool"]
             == state["database"]["counts"]["direct_source_pool"],
+            "budget_projection_count_stable": database["counts"]["budget_projection"]
+            == state["database"]["counts"]["budget_projection"],
+            "budget_reconciliation_stable": database["budget_reconciliation"]
+            == state["database"]["budget_reconciliation"],
             "new_interaction_completed": browser["interaction_id"]
             != state["browser"]["interaction_id"],
         }
@@ -417,6 +423,43 @@ def _database_evidence(
                     },
                 ).mappings()
             ]
+            budget_projections = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT projection_id::text, budget_id::text, "
+                        "budget_version, binding_id::text, binding_version, "
+                        "project_id::text, project_code, account_id::text, "
+                        "account_code, currency, approved_amount::text, "
+                        "reserved_amount::text, committed_amount::text, "
+                        "posted_amount::text, available_amount::text, "
+                        "authority_hash, watermark_hash FROM "
+                        "eos_budget_execution_projection WHERE "
+                        "tenant_id=:tenant AND company_id=:company_id AND "
+                        "project_id=:project_id ORDER BY account_code, "
+                        "binding_id, binding_version"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "company_id": current_scope["company_id"],
+                        "project_id": current_scope["project_id"],
+                    },
+                ).mappings()
+            ]
+            budget_consumptions = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT consumption_id::text, commitment_id::text, "
+                        "journal_id::text, journal_line_no, candidate_id::text, "
+                        "candidate_revision, consumed_amount::text, currency, "
+                        "consumption_hash FROM eos_budget_journal_consumption "
+                        "WHERE tenant_id=:tenant AND journal_id::text=ANY(:journal_ids) "
+                        "ORDER BY journal_id, journal_line_no, consumption_id"
+                    ),
+                    {"tenant": tenant_id, "journal_ids": list(journal_ids)},
+                ).mappings()
+            ]
             cross_tenant = int(
                 connection.execute(
                     text(
@@ -457,6 +500,14 @@ def _database_evidence(
     direct_total = sum(
         Decimal(str(item["eligible_amount_functional"])) for item in pools
     )
+    budget = _budget_reconciliation(
+        projections=budget_projections,
+        consumptions=budget_consumptions,
+        direct_total=direct_total,
+        journal_ids=journal_ids,
+        project_code=project_code,
+        functional_currency=str(latest["functional_currency"]),
+    )
     binding = work_intent.get("typed_operation_binding") or {}
     arguments = binding.get("arguments") or {}
     checks = {
@@ -473,6 +524,7 @@ def _database_evidence(
         and latest["reconciliation_status"] == "VERIFIED",
         "projection_matches_direct_cost": Decimal(latest["posted_direct_cost"])
         == direct_total,
+        **budget["checks"],
         "project_pnl_intent_selected": work_intent.get("intent_label")
         == "FINANCE.PROJECT_PNL.RECONCILE",
         "typed_binding_matches_request": binding.get("capability_id")
@@ -490,12 +542,17 @@ def _database_evidence(
         "counts": {
             "direct_source_pool": len(pools),
             "projection": len(projections),
+            "budget_projection": len(budget_projections),
+            "budget_consumption": len(budget_consumptions),
             "work_intent": len(rows),
             "cross_tenant_projection": cross_tenant,
         },
         "scope": current_scope,
         "source_pools": pools,
         "projection": latest,
+        "budget_reconciliation": budget["summary"],
+        "budget_projections": budget_projections,
+        "budget_consumptions": budget_consumptions,
         "work_intent": {
             "work_intent_id": rows[0]["work_intent_id"],
             "intent_label": work_intent.get("intent_label"),
@@ -506,6 +563,62 @@ def _database_evidence(
         "raw_prompt_included": False,
     }
     return {**_plain(evidence), "evidence_hash": semantic_sha256_hash_ref(evidence)}
+
+
+def _budget_reconciliation(
+    *,
+    projections: Sequence[Mapping[str, Any]],
+    consumptions: Sequence[Mapping[str, Any]],
+    direct_total: Decimal,
+    journal_ids: Sequence[str],
+    project_code: str,
+    functional_currency: str,
+) -> dict[str, Any]:
+    fields = ("approved", "reserved", "committed", "posted", "available")
+    totals = {
+        field: sum(
+            (Decimal(str(item[f"{field}_amount"])) for item in projections),
+            start=Decimal(0),
+        )
+        for field in fields
+    }
+    consumed = sum(
+        (Decimal(str(item["consumed_amount"])) for item in consumptions),
+        start=Decimal(0),
+    )
+    expected_journals = set(journal_ids)
+    projection_journals = {str(item["journal_id"]) for item in consumptions}
+    summary = {
+        **{f"{field}_amount": format(value, ".4f") for field, value in totals.items()},
+        "consumed_amount": format(consumed, ".4f"),
+        "projection_count": len(projections),
+        "consumption_count": len(consumptions),
+        "authority_hashes": sorted(
+            {str(item["authority_hash"]) for item in projections}
+        ),
+        "watermark_hashes": sorted(
+            {str(item["watermark_hash"]) for item in projections}
+        ),
+    }
+    checks = {
+        "budget_projection_present": bool(projections),
+        "budget_projection_project_scoped": bool(projections)
+        and all(item["project_code"] == project_code for item in projections),
+        "budget_projection_currency_matches_pnl": bool(projections)
+        and {str(item["currency"]) for item in projections}
+        == {functional_currency},
+        "budget_authority_balances": totals["approved"]
+        == totals["reserved"]
+        + totals["committed"]
+        + totals["posted"]
+        + totals["available"],
+        "budget_consumption_journals_match": bool(consumptions)
+        and projection_journals == expected_journals,
+        "budget_consumption_matches_posted": consumed == totals["posted"],
+        "budget_posted_matches_pnl_direct_cost": totals["posted"] == direct_total,
+        "budget_residual_non_negative": totals["available"] >= 0,
+    }
+    return {"summary": summary, "checks": checks}
 
 
 def _plain(value: Any) -> Any:

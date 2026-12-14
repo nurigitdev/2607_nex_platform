@@ -194,7 +194,23 @@ def _pnl_database():
             "projection_version": 1,
             "projection_hash": "sha256:" + "9" * 64,
         },
-        "counts": {"direct_source_pool": 2},
+        "counts": {
+            "direct_source_pool": 2,
+            "budget_projection": 2,
+            "budget_consumption": 2,
+        },
+        "budget_reconciliation": {
+            "approved_amount": "500000.0000",
+            "reserved_amount": "0.0000",
+            "committed_amount": "0.0000",
+            "posted_amount": "165000.0000",
+            "available_amount": "335000.0000",
+            "consumed_amount": "165000.0000",
+            "projection_count": 2,
+            "consumption_count": 2,
+            "authority_hashes": ["sha256:" + "6" * 64],
+            "watermark_hashes": ["sha256:" + "7" * 64],
+        },
         "work_intent": {"work_intent_id": "work-intent-id"},
         "checks": {"projection_verified": True, "lineage_complete": True},
         "evidence_hash": "sha256:" + "8" * 64,
@@ -996,6 +1012,38 @@ def test_q7_database_evidence_admits_direct_sources_and_verified_projection(monk
         "posted_direct_cost": "165000", "posted_allocated_cost": "0",
         "posted_operating_result": "-165000", "projection_hash": "sha256:" + "3" * 64,
     }
+    budget_projections = [
+        {
+            "projection_id": "budget-projection-a", "budget_id": "budget-a",
+            "budget_version": 1, "binding_id": "binding-a", "binding_version": 1,
+            "project_id": "project-id", "project_code": "TST0D270001",
+            "account_id": "account-a", "account_code": "60101005", "currency": "KRW",
+            "approved_amount": "300000", "reserved_amount": "0",
+            "committed_amount": "0", "posted_amount": "120000",
+            "available_amount": "180000", "authority_hash": "sha256:" + "5" * 64,
+            "watermark_hash": "sha256:" + "6" * 64,
+        },
+        {
+            "projection_id": "budget-projection-b", "budget_id": "budget-b",
+            "budget_version": 1, "binding_id": "binding-b", "binding_version": 1,
+            "project_id": "project-id", "project_code": "TST0D270001",
+            "account_id": "account-b", "account_code": "60102001", "currency": "KRW",
+            "approved_amount": "200000", "reserved_amount": "0",
+            "committed_amount": "0", "posted_amount": "45000",
+            "available_amount": "155000", "authority_hash": "sha256:" + "7" * 64,
+            "watermark_hash": "sha256:" + "8" * 64,
+        },
+    ]
+    budget_consumptions = [
+        {"consumption_id": "consumption-a", "commitment_id": "commitment-a",
+         "journal_id": "journal-a", "journal_line_no": 1, "candidate_id": "candidate-a",
+         "candidate_revision": 3, "consumed_amount": "120000", "currency": "KRW",
+         "consumption_hash": "sha256:" + "9" * 64},
+        {"consumption_id": "consumption-b", "commitment_id": "commitment-b",
+         "journal_id": "journal-b", "journal_line_no": 1, "candidate_id": "candidate-b",
+         "candidate_revision": 3, "consumed_amount": "45000", "currency": "KRW",
+         "consumption_hash": "sha256:" + "a" * 64},
+    ]
     work_intent = {
         "intent_label": "FINANCE.PROJECT_PNL.RECONCILE",
         "typed_operation_binding": {
@@ -1014,6 +1062,10 @@ def test_q7_database_evidence_admits_direct_sources_and_verified_projection(monk
             return _SqlResult(scalar=0)
         if "FROM eos_project_pnl_projection WHERE" in sql:
             return _SqlResult([projection])
+        if "FROM eos_budget_execution_projection WHERE" in sql:
+            return _SqlResult(budget_projections)
+        if "FROM eos_budget_journal_consumption" in sql:
+            return _SqlResult(budget_consumptions)
         raise AssertionError(sql)
 
     ae_row = {"work_intent_id": "intent-id", "intent_json": work_intent, "status": "SUCCEEDED"}
