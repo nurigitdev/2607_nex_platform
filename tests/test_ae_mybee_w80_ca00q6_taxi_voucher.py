@@ -324,6 +324,15 @@ def test_ca00q6_reuses_generic_q5_browser_composition() -> None:
     assert "ProtectedMatrixAdmissionFailed-${admitted.status}-${errorCode}" in shared
 
 
+def test_ca00q6_shared_browser_uses_current_three_line_preview_contract() -> None:
+    shared = (
+        ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00G7ProtectedMatrix.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert 'name: "세 줄 미리보기", exact: true' in shared
+    assert 'name: "결재선 미리보기", exact: true' not in shared
+
+
 def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> None:
     source = RUNNER.read_text(encoding="utf-8")
     q5_source = (

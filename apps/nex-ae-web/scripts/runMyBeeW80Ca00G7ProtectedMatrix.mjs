@@ -797,7 +797,7 @@ async function reviewAndSubmitProposal({
     request => request.method() === "PATCH" && new URL(request.url()).pathname.includes("/business-proposals/")
   );
   await page.getByText("새 revision으로 저장했습니다.", { exact: true }).waitFor({ timeout: actionTimeout });
-  await page.getByRole("button", { name: "결재선 미리보기", exact: true }).click();
+  await page.getByRole("button", { name: "세 줄 미리보기", exact: true }).click();
   await page.getByRole("heading", { name: "결재선", exact: true }).waitFor({ timeout: actionTimeout });
   const selects = page.getByRole("combobox", { name: /단계/ });
   await selects.nth(scenario.expectedStages - 1).waitFor({ timeout: actionTimeout });
