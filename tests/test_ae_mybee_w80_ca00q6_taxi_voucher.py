@@ -362,3 +362,14 @@ def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> No
     assert "q5._database_evidence" in source
     assert "execution_date::text" in q5_source
     assert "executed_amount::text" in q5_source
+
+
+def test_ca00q6_failure_diagnostic_includes_authority_services() -> None:
+    source = RUNNER.read_text(encoding="utf-8")
+
+    assert '"nex-ae-api"' in source
+    assert '"nex-ae-agent-runtime-worker"' in source
+    assert '"nex-mo"' in source
+    assert '"nex-eos"' in source
+    assert '"nex-wc"' in source
+    assert '"secret_included": False' in source

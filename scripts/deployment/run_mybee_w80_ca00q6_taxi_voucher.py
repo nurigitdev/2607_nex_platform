@@ -624,6 +624,8 @@ def _capture_runtime_failure_logs(
             "nex-ae-api",
             "nex-ae-agent-runtime-worker",
             "nex-mo",
+            "nex-eos",
+            "nex-wc",
         ),
         check=False,
     )
@@ -637,6 +639,8 @@ def _capture_runtime_failure_logs(
             "nex-ae-api",
             "nex-ae-agent-runtime-worker",
             "nex-mo",
+            "nex-eos",
+            "nex-wc",
         ],
         "log_ref": str(PRIVATE_FAILURE_LOG.relative_to(root)),
         "log_bytes": len(completed.stdout.encode("utf-8")),
