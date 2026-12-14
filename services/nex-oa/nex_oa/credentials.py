@@ -18,30 +18,31 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from argon2.low_level import Type
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
+from nex_runtime import (
+    PERSISTENCE_MODE_POSTGRES,
+    ServicePersistenceRuntime,
+    problem_response,
+    request_id_from_headers,
+    trace_id_from_headers,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from nex_oa.identity_access import (
+    OA_IDENTITY_BOOTSTRAP_WRITE_SCOPE,
+    authorize_identity_request,
+)
 from nex_oa.subjects import (
-    InMemoryOaSubjectRegistry,
     OA_TENANT_REF_TYPE,
     OA_USER_REF_TYPE,
+    InMemoryOaSubjectRegistry,
     OaSubjectRegistry,
     SqlAlchemyOaSubjectRegistry,
     SubjectRegistryError,
     normalize_registry_id,
     payload_has_private_identity_data,
 )
-from nex_runtime import (
-    DEFAULT_SERVICE_SCOPE,
-    PERSISTENCE_MODE_POSTGRES,
-    ServicePersistenceRuntime,
-    problem_response,
-    request_id_from_headers,
-    trace_id_from_headers,
-    validate_authorization_header,
-)
-
 
 OA_LOCAL_CREDENTIAL_SCHEMA_VERSION = "oa_local_credential.v1"
 OA_LOCAL_CREDENTIAL_SNAPSHOT_SCHEMA_VERSION = "oa_local_credential_snapshot.v1"
@@ -611,7 +612,11 @@ def register_local_credential_routes(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any] | JSONResponse:
-        auth_problem = _authorize_oa_credential_request(request, authorization)
+        auth_problem = _authorize_oa_credential_request(
+            request,
+            authorization,
+            required_scope=OA_IDENTITY_BOOTSTRAP_WRITE_SCOPE,
+        )
         if auth_problem is not None:
             return auth_problem
         try:
@@ -1188,22 +1193,13 @@ def _attach_request_context(payload: dict[str, Any], request: Request) -> dict[s
 def _authorize_oa_credential_request(
     request: Request,
     authorization: str | None,
+    *,
+    required_scope: str | None = None,
 ) -> JSONResponse | None:
-    result = validate_authorization_header(
-        authorization,
-        expected_audience="nex-oa",
-        required_scopes=[DEFAULT_SERVICE_SCOPE],
-    )
-    if result.ok:
-        return None
-
-    return problem_response(
+    return authorize_identity_request(
         request,
-        status_code=401,
-        error_code=result.error_code or "SERVICE_CLAIM_INVALID",
-        title="Authentication failed",
-        detail=result.detail or "OA requires a valid service claim.",
-        type_uri="https://nex-platform.local/problems/authentication-failed",
+        authorization,
+        required_scope=required_scope,
     )
 
 

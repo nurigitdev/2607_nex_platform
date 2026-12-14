@@ -187,6 +187,36 @@ def test_platform_administrator_bootstrap_rejects_http_or_replay_drift(
             command_id="bootstrap-command",
         )
     assert "bootstrap drifted" in str(caught.value)
+    assert '"changed_paths": ["$.state"]' in str(caught.value)
+    assert '"payload_values_included": false' in str(caught.value)
+
+
+def test_oa_bootstrap_drift_diagnostic_only_exposes_status_code_and_paths() -> None:
+    diagnostic = runner._oa_bootstrap_drift_diagnostic(
+        first_status=401,
+        replay_status=200,
+        first={
+            "error_code": "TOKEN_SCOPE_MISSING",
+            "detail": "sensitive first detail",
+            "nested": {"secret": "first-secret"},
+        },
+        replay={
+            "error_code": "TOKEN_SCOPE_ACCEPTED",
+            "detail": "sensitive replay detail",
+            "nested": {"secret": "replay-secret"},
+        },
+    )
+
+    assert diagnostic == {
+        "first_status": 401,
+        "replay_status": 200,
+        "first_error_code": "TOKEN_SCOPE_MISSING",
+        "replay_error_code": "TOKEN_SCOPE_ACCEPTED",
+        "changed_paths": ["$.detail", "$.error_code", "$.nested.secret"],
+        "payload_values_included": False,
+    }
+    assert "sensitive" not in json.dumps(diagnostic)
+    assert "first-secret" not in json.dumps(diagnostic)
 
 
 def test_stable_oa_projection_removes_transport_identity_and_requires_object() -> None:

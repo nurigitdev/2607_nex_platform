@@ -6,18 +6,21 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-
 from nex_oa.credentials import (
     ARGON2ID_PASSWORD_HASH_ALGORITHM,
     DEFAULT_PBKDF2_ITERATIONS,
-    InMemoryOaCredentialRegistry,
     OA_LOCAL_CREDENTIAL_SCHEMA_VERSION,
     OA_LOCAL_CREDENTIAL_SNAPSHOT_SCHEMA_VERSION,
     PASSWORD_HASH_ALGORITHM,
+    InMemoryOaCredentialRegistry,
     OaCredentialError,
     SqlAlchemyOaCredentialRegistry,
+    _credential_from_row,
+    _json_loads,
+    _json_sql_expression,
+    _lockout_expired,
+    _timestamp_to_wire,
+    _wire_timestamp_to_utc,
     build_credential_record,
     build_credential_registry_for_runtime,
     employee_id_from_payload,
@@ -28,12 +31,6 @@ from nex_oa.credentials import (
     register_local_credential_routes,
     stable_credential_id,
     verify_password,
-    _credential_from_row,
-    _json_loads,
-    _json_sql_expression,
-    _lockout_expired,
-    _timestamp_to_wire,
-    _wire_timestamp_to_utc,
 )
 from nex_oa.subjects import SubjectRegistryError
 from nex_runtime import (
@@ -45,7 +42,8 @@ from nex_runtime import (
     build_session_factory,
     issue_mock_service_token,
 )
-
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 REQUEST_ID = "0189f0ff-8f22-4f72-9b47-b481dc21bb21"
@@ -62,8 +60,16 @@ def subject_snapshot(
     }
 
 
-def auth_headers(*, audience: str = "nex-oa") -> dict[str, str]:
-    issued = issue_mock_service_token(service_id="nex-ae-api", audience=audience)
+def auth_headers(
+    *,
+    audience: str = "nex-oa",
+    scopes: tuple[str, ...] = ("service:call",),
+) -> dict[str, str]:
+    issued = issue_mock_service_token(
+        service_id="nex-ae-api",
+        audience=audience,
+        scopes=scopes,
+    )
     return {
         "Authorization": f"Bearer {issued.access_token}",
         "traceparent": f"00-{TRACE_ID}-00f067aa0ba902b7-01",
@@ -442,12 +448,17 @@ def test_local_credential_routes_require_service_claim_and_hide_hash() -> None:
     missing = client.post("/internal/v1/auth/local-credentials/ensure", json={})
     wrong_audience = client.post(
         "/internal/v1/auth/local-credentials/ensure",
-        headers=auth_headers(audience="nex-cx"),
+        headers=auth_headers(
+            audience="nex-cx",
+            scopes=("service:call", "identity:bootstrap:write"),
+        ),
         json={},
     )
     seeded = client.post(
         "/internal/v1/auth/local-credentials/ensure",
-        headers=auth_headers(),
+        headers=auth_headers(
+            scopes=("service:call", "identity:bootstrap:write")
+        ),
         json={
             "tenant_id": "tenant-a",
             "employee_id": "EMP-001",
@@ -481,7 +492,9 @@ def test_local_credential_routes_return_problem_responses_for_validation_errors(
 
     invalid_seed = client.post(
         "/internal/v1/auth/local-credentials/ensure",
-        headers=auth_headers(),
+        headers=auth_headers(
+            scopes=("service:call", "identity:bootstrap:write")
+        ),
         json={"tenant_id": "tenant-a", "employee_id": "EMP-001", "password": "short"},
     )
     missing_get_auth = client.get(
@@ -498,6 +511,23 @@ def test_local_credential_routes_return_problem_responses_for_validation_errors(
     assert missing_get_auth.json()["error_code"] == "AUTHORIZATION_HEADER_MISSING"
     assert invalid_get.status_code == 400
     assert invalid_get.json()["error_code"] == "oa.employee_id_invalid"
+
+
+def test_local_credential_ensure_requires_identity_bootstrap_scope() -> None:
+    client = build_client()
+
+    denied = client.post(
+        "/internal/v1/auth/local-credentials/ensure",
+        headers=auth_headers(),
+        json={
+            "tenant_id": "tenant-a",
+            "employee_id": "EMP-001",
+            "password": "Nuri1004!",
+        },
+    )
+
+    assert denied.status_code == 403
+    assert denied.json()["error_code"] == "TOKEN_SCOPE_MISSING"
 
 
 def test_sqlalchemy_credential_registry_persists_hash_without_raw_password() -> None:

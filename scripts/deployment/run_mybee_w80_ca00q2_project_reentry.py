@@ -24,6 +24,7 @@ import run_mybee_w80_ca00m9_installed_administration as administration
 import run_mybee_w80_ca00q1_product_provisioning as q1
 from mybee_product_live_journey import (
     CHECKPOINT_ROOT_ENV,
+    PROFILE_SCHEMA_VERSION,
     ProductLiveJourneyCheckpointStore,
     admit_live_profile,
 )
@@ -149,12 +150,17 @@ def _execute(
     report_path: Path = DEFAULT_REPORT,
     browser_report_path: Path = DEFAULT_BROWSER_REPORT,
     additional_services: Sequence[str] = ("nex-ae-web",),
+    profile_schema_path: Path | None = None,
+    required_profile_schema_version: str = PROFILE_SCHEMA_VERSION,
 ) -> dict[str, Any]:
+    schema_path = profile_schema_path or (
+        root / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json"
+    )
     admitted = admit_live_profile(
         env,
-        schema_path=root
-        / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+        schema_path=schema_path,
         expected_tenant_id="VO00",
+        required_schema_version=required_profile_schema_version,
     )
     checkpoint_root = str(env.get(CHECKPOINT_ROOT_ENV) or "").strip()
     run_id = str(env.get(RUN_ID_ENV) or "").strip()
@@ -387,6 +393,10 @@ def _execute(
             expected_stage_count=int(project["committee_stage_count"]),
             first_revision=int(project["first_revision"]),
             second_revision=int(project["second_revision"]),
+            expected_reference_subject_ids=tuple(
+                str(item)
+                for item in project.get("reference_subject_ids", ())
+            ),
         )
         if not all(database["checks"].values()):
             failed = [key for key, passed in database["checks"].items() if not passed]
@@ -490,6 +500,10 @@ def _execute(
             expected_stage_count=int(state["project"]["committee_stage_count"]),
             first_revision=int(state["project"]["first_revision"]),
             second_revision=int(state["project"]["second_revision"]),
+            expected_reference_subject_ids=tuple(
+                str(item)
+                for item in state["project"].get("reference_subject_ids", ())
+            ),
         )
         replay = store.begin_stage(
             "TEST_MYBEE_002",
@@ -747,9 +761,11 @@ def _project_database_evidence(
     expected_stage_count: int,
     first_revision: int,
     second_revision: int,
+    expected_reference_subject_ids: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
     ae = create_engine(sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool)
+    wc = create_engine(sqlalchemy_database_url(urls["nex-wc"]), poolclass=NullPool)
     try:
         with eos.connect() as connection:
             application = connection.execute(
@@ -809,6 +825,41 @@ def _project_database_evidence(
                 )
                 or 0
             )
+            approval_line_revisions = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT line_revision_id::text, document_revision, "
+                        "semantic_hash FROM eos_approval_line_revision "
+                        "WHERE tenant_id=:tenant AND document_kind='PROJECT.APPLICATION' "
+                        "AND document_id=:application ORDER BY document_revision"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "application": application["application_id"],
+                    },
+                ).mappings()
+            ]
+            approval_line_entries = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT r.document_revision, e.line_type, "
+                        "e.principal_ref, e.mandatory FROM eos_approval_line_entry e "
+                        "JOIN eos_approval_line_revision r "
+                        "ON r.tenant_id=e.tenant_id "
+                        "AND r.line_revision_id=e.line_revision_id "
+                        "WHERE r.tenant_id=:tenant "
+                        "AND r.document_kind='PROJECT.APPLICATION' "
+                        "AND r.document_id=:application "
+                        "ORDER BY r.document_revision, e.execution_order, e.line_order"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "application": application["application_id"],
+                    },
+                ).mappings()
+            ]
             project = connection.execute(
                 text(
                     "SELECT p.project_id::text, b.company_id::text, p.project_code, "
@@ -850,9 +901,26 @@ def _project_database_evidence(
                 )
                 or 0
             )
+        with wc.connect() as connection:
+            reference_work_items = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT target_approver_ref, state, routing_mode "
+                        "FROM wc_approval_work_item WHERE tenant_id=:tenant "
+                        "AND target_project_scope_ref=:project_request_code "
+                        "AND routing_mode='REFERENCE' ORDER BY created_at"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "project_request_code": project_request_code,
+                    },
+                ).mappings()
+            ]
     finally:
         eos.dispose()
         ae.dispose()
+        wc.dispose()
     application_value = dict(application)
     project_value = None if project is None else dict(project)
     checks = {
@@ -910,6 +978,31 @@ def _project_database_evidence(
             and project_agent_count == 1
         ),
         "project_business_readiness_activated": work_code_set_count == 1,
+        "approval_line_revision_per_case": len(approval_line_revisions) == 2,
+        "approval_line_revisions_match_cases": [
+            item["document_revision"] for item in approval_line_revisions
+        ]
+        == [first_revision, second_revision],
+        "reference_line_bound_to_each_revision": all(
+            sorted(
+                str(item["principal_ref"])
+                for item in approval_line_entries
+                if item["document_revision"] == revision
+                and item["line_type"] == "REFERENCE"
+            )
+            == sorted(expected_reference_subject_ids)
+            for revision in (first_revision, second_revision)
+        ),
+        "reference_delivery_non_blocking": (
+            len(reference_work_items)
+            == len(expected_reference_subject_ids) * 2
+            and all(
+                item["routing_mode"] == "REFERENCE"
+                and item["target_approver_ref"] in expected_reference_subject_ids
+                and item["state"] in {"PENDING", "COMPLETED"}
+                for item in reference_work_items
+            )
+        ),
     }
     evidence = {
         "schema_version": "mybee_w80_ca00q2_database_evidence.v1",
@@ -918,6 +1011,9 @@ def _project_database_evidence(
         "approval_cases": approval_cases,
         "decision_summary": decision_summary,
         "revision_count": revision_count,
+        "approval_line_revisions": approval_line_revisions,
+        "approval_line_entries": approval_line_entries,
+        "reference_work_items": reference_work_items,
         "project": project_value,
         "project_agent_count": project_agent_count,
         "project_work_code_set_count": work_code_set_count,

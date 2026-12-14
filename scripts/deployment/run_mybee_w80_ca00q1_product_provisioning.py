@@ -560,8 +560,15 @@ def _bootstrap_platform_administrator(
             or replay_status != 200
             or first_projection != replay_projection
         ):
+            diagnostic = _oa_bootstrap_drift_diagnostic(
+                first_status=first_status,
+                replay_status=replay_status,
+                first=first_projection,
+                replay=replay_projection,
+            )
             raise ProductProvisioningJourneyError(
-                f"installed Platform Admin {receipt_name} bootstrap drifted"
+                f"installed Platform Admin {receipt_name} bootstrap drifted: "
+                f"{json.dumps(diagnostic, sort_keys=True)}"
             )
         receipt_hashes[receipt_name] = _json_hash(first_projection)
     return {
@@ -594,6 +601,49 @@ def _stable_oa_response_projection(value: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(projection, dict):
         raise ProductProvisioningJourneyError("OA bootstrap response must be an object")
     return projection
+
+
+def _oa_bootstrap_drift_diagnostic(
+    *,
+    first_status: int,
+    replay_status: int,
+    first: Mapping[str, Any],
+    replay: Mapping[str, Any],
+) -> dict[str, Any]:
+    def changed_paths(left: Any, right: Any, *, prefix: str = "$") -> list[str]:
+        if isinstance(left, Mapping) and isinstance(right, Mapping):
+            paths: list[str] = []
+            for key in sorted(set(left) | set(right), key=str):
+                child = f"{prefix}.{key}"
+                if key not in left or key not in right:
+                    paths.append(child)
+                    continue
+                paths.extend(changed_paths(left[key], right[key], prefix=child))
+            return paths
+        if (
+            isinstance(left, Sequence)
+            and isinstance(right, Sequence)
+            and not isinstance(left, (str, bytes, bytearray))
+            and not isinstance(right, (str, bytes, bytearray))
+        ):
+            paths = []
+            if len(left) != len(right):
+                paths.append(f"{prefix}.length")
+            for index, (left_item, right_item) in enumerate(zip(left, right)):
+                paths.extend(
+                    changed_paths(left_item, right_item, prefix=f"{prefix}[{index}]")
+                )
+            return paths
+        return [] if left == right else [prefix]
+
+    return {
+        "first_status": first_status,
+        "replay_status": replay_status,
+        "first_error_code": first.get("error_code"),
+        "replay_error_code": replay.get("error_code"),
+        "changed_paths": changed_paths(first, replay),
+        "payload_values_included": False,
+    }
 
 
 def _activate_credential(

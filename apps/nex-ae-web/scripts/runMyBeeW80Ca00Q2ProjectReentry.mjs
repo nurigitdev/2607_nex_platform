@@ -32,16 +32,55 @@ function decisionGateTimeoutMs() {
   return seconds * 1000;
 }
 
-function initialBudgetMode() {
-  const mode = String(process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_MODE ?? "ACCOUNT_DETAILED").trim().toUpperCase();
+function initialBudgetMode(project) {
+  const mode = String(
+    process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_MODE ??
+    project.budget_intent?.mode ??
+    "ACCOUNT_DETAILED"
+  ).trim().toUpperCase();
   if (!["ROUGH", "ACCOUNT_DETAILED"].includes(mode)) throw new Error("InvalidInitialBudgetMode");
   return mode;
 }
 
-function initialBudgetAmount() {
-  const value = String(process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_AMOUNT ?? "1000000").trim();
+function initialBudgetAmount(project) {
+  const value = String(
+    process.env.NEX_MYBEE_W80_CA00Q2_BUDGET_AMOUNT ??
+    project.budget_intent?.total_amount ??
+    "1000000"
+  ).trim();
   if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(value) || Number(value) <= 0) throw new Error("InvalidInitialBudgetAmount");
   return value;
+}
+
+function selectedActors(value, selector) {
+  let actors;
+  if (selector.selector_type === "ACTOR_ALIAS") {
+    actors = [actorByAlias(value, selector.selector_value)];
+  } else if (selector.selector_type === "POSITION_TYPE") {
+    actors = value.actors.filter(actor => actor.position_type === selector.selector_value);
+  } else if (selector.selector_type === "AUTHORITY_PROFILE") {
+    actors = value.actors.filter(actor => actor.authority_profiles.includes(selector.selector_value));
+  } else {
+    throw new Error(`ParticipantSelectorTypeUnsupported:${selector.selector_type}`);
+  }
+  if (actors.length === 0) throw new Error(`ParticipantSelectorUnresolved:${selector.selector_value}`);
+  return [...actors].sort((left, right) => left.employee_id.localeCompare(right.employee_id));
+}
+
+function projectReferenceActors(value) {
+  const project = value.scenarios.project;
+  const selectors = project.participation_lines?.reference ?? [];
+  const owner = actorByAlias(value, project.owner_alias);
+  const bySubject = new Map();
+  for (const selector of selectors) {
+    for (const actor of selectedActors(value, selector)) {
+      if (actor.employee_id === owner.employee_id) throw new Error("ProjectReferenceIncludesApplicant");
+      bySubject.set(actor.employee_id, actor);
+    }
+  }
+  const result = [...bySubject.values()];
+  if (result.length > 5) throw new Error("ProjectReferenceLimitExceeded");
+  return result;
 }
 
 async function protectedText(name) {
@@ -69,11 +108,24 @@ function projectCommittee(value) {
     ancestry.add(alias);
     alias = organizations.get(alias)?.parent_alias ?? null;
   }
-  const admitted = value.actors
-    .filter(actor => actor.authority_profiles.includes("PROJECT_COMMITTEE_APPROVER"))
-    .filter(actor => ancestry.has(actor.organization_alias))
-    .filter(actor => POSITION_ORDER.has(actor.position_type))
-    .sort((left, right) => POSITION_ORDER.get(left.position_type) - POSITION_ORDER.get(right.position_type));
+  const selectors = project.participation_lines?.approval;
+  const admitted = Array.isArray(selectors)
+    ? selectors.map(selector => {
+      if (selector.selector_type === "AUTHORITY_PROFILE") {
+        throw new Error("ProjectApprovalAuthorityProfileSelectorUnsupported");
+      }
+      const candidates = selectedActors(value, selector)
+        .filter(actor => actor.authority_profiles.includes("PROJECT_COMMITTEE_APPROVER"))
+        .filter(actor => ancestry.has(actor.organization_alias))
+        .filter(actor => POSITION_ORDER.has(actor.position_type));
+      if (candidates.length !== 1) throw new Error(`ProjectApprovalSelectorAmbiguous:${selector.selector_value}`);
+      return candidates[0];
+    })
+    : value.actors
+      .filter(actor => actor.authority_profiles.includes("PROJECT_COMMITTEE_APPROVER"))
+      .filter(actor => ancestry.has(actor.organization_alias))
+      .filter(actor => POSITION_ORDER.has(actor.position_type))
+      .sort((left, right) => POSITION_ORDER.get(left.position_type) - POSITION_ORDER.get(right.position_type));
   const positions = new Set();
   const stages = admitted.filter(actor => {
     if (positions.has(actor.position_type)) return false;
@@ -90,6 +142,30 @@ function projectFinanceApprovers(value) {
     .sort((left, right) => left.employee_id.localeCompare(right.employee_id));
   if (actors.length < 1) throw new Error("ProjectFinanceApproverUnavailable");
   return actors;
+}
+
+function projectConsentStages(value) {
+  const selectors = value.scenarios.project.participation_lines?.consent;
+  if (!Array.isArray(selectors)) {
+    return [{ authorityRole: "finance_approver", actor: projectFinanceApprovers(value)[0] }];
+  }
+  const roleByProfile = new Map([
+    ["FINANCE_CONSENTER", "finance_approver"],
+    ["ACCOUNTING_APPROVER", "finance_approver"]
+  ]);
+  const roles = new Set();
+  return selectors.map(selector => {
+    if (selector.selector_type !== "AUTHORITY_PROFILE") {
+      throw new Error("ProjectConsentSelectorMustUseAuthorityProfile");
+    }
+    const authorityRole = roleByProfile.get(selector.selector_value);
+    if (!authorityRole || roles.has(authorityRole)) {
+      throw new Error(`ProjectConsentAuthorityUnsupported:${selector.selector_value}`);
+    }
+    const candidates = selectedActors(value, selector);
+    roles.add(authorityRole);
+    return { authorityRole, actor: candidates[0], eligibleActorCount: candidates.length };
+  });
 }
 
 function stableUuid(domain, ...values) {
@@ -263,7 +339,7 @@ async function policyPhase(browser, value, password) {
   const tenantId = value.tenant.tenant_id;
   const admin = actorByAlias(value, "tenant_admin");
   const committee = projectCommittee(value);
-  const financeApprovers = projectFinanceApprovers(value);
+  const consentStages = projectConsentStages(value);
   const policyId = stableUuid("ca00q2-project-policy", value.profile_id, tenantId);
   const payload = {
     approval_policy_id: policyId,
@@ -274,16 +350,20 @@ async function policyPhase(browser, value, password) {
     transaction_type: "PROJECT_APPLICATION",
     status: "ACTIVE",
     effective_from: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-    stages: [{
-      position_type: "EMPLOYEE",
+    stages: [...consentStages.map((stage, index) => ({
+      line_type: "CONSENT",
+      line_order: index + 1,
       quorum_count: 1,
       separation_policy: "REQUESTER_EXCLUDED",
       routing_mode: "AUTHORITY_ROLE",
-      authority_role: "finance_approver"
-    }, ...committee.map(actor => ({
+      authority_role: stage.authorityRole
+    })), ...committee.map((actor, index) => ({
+      line_type: "APPROVAL",
+      line_order: index + 1,
       position_type: actor.position_type,
       quorum_count: 1,
-      separation_policy: "REQUESTER_EXCLUDED"
+      separation_policy: "REQUESTER_EXCLUDED",
+      routing_mode: "ORGANIZATION_LADDER"
     }))]
   };
   const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
@@ -303,7 +383,7 @@ async function policyPhase(browser, value, password) {
       project_manager_capability_hash: `sha256:${projectManagerCapabilityHash}`,
       project_manager_capability_isolated: true,
       stages: [
-        { authority_role: "finance_approver", routing_mode: "AUTHORITY_ROLE", eligible_actor_count: financeApprovers.length },
+        ...consentStages.map(stage => ({ authority_role: stage.authorityRole, routing_mode: "AUTHORITY_ROLE", eligible_actor_count: stage.eligibleActorCount ?? 1 })),
         ...committee.map(actor => ({ alias: actor.alias, position_type: actor.position_type, routing_mode: "ORGANIZATION_LADDER" }))
       ],
       replay: true,
@@ -330,25 +410,37 @@ async function createDraft(page, value) {
   await page.getByLabel("종료일").fill(project.end_date.replaceAll("-", "/"));
   await page.getByLabel("통화").selectOption(project.currency);
   await page.getByLabel("Project 개요").fill(project.overview);
-  const budgetMode = initialBudgetMode();
+  const budgetMode = initialBudgetMode(project);
   await page.getByLabel("예산 작성 방식").selectOption(budgetMode);
-  await page.getByLabel(/예산 산정 근거/).fill("Project 심의 대상 초기 예산");
-  let budgetAccountCode = null;
+  await page.getByLabel(/예산 산정 근거/).fill(project.budget_intent?.rationale ?? "Project 심의 대상 초기 예산");
+  const budgetAccountCodes = [];
   if (budgetMode === "ROUGH") {
-    await page.getByLabel(new RegExp(`예산 총액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
+    await page.getByLabel(new RegExp(`예산 총액 \\(${project.currency}\\)`)).fill(initialBudgetAmount(project));
   } else {
-    await page.getByRole("button", { name: "계정과목 추가", exact: true }).click();
-    const selector = page.getByLabel(/계정과목 1/);
-    await selector.locator("option").nth(1).waitFor({ state: "attached", timeout: 60_000 });
-    budgetAccountCode = await selector.locator("option").nth(1).getAttribute("value");
-    if (!budgetAccountCode) throw new Error("InitialBudgetAccountUnavailable");
-    await selector.selectOption(budgetAccountCode);
-    await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
-    await page.getByLabel(/라인 근거/).fill("Project 실행을 위한 초기 계정별 예산");
+    const profileLines = project.budget_intent?.account_lines ?? [];
+    const lines = profileLines.length > 0
+      ? profileLines
+      : [{ account_code: null, amount: initialBudgetAmount(project), rationale: "Project 실행을 위한 초기 계정별 예산" }];
+    for (let index = 0; index < lines.length; index += 1) {
+      await page.getByRole("button", { name: "계정과목 추가", exact: true }).click();
+      const selector = page.getByLabel(new RegExp(`계정과목 ${index + 1}`));
+      await selector.locator("option").nth(1).waitFor({ state: "attached", timeout: 60_000 });
+      const accountCode = lines[index].account_code ?? await selector.locator("option").nth(1).getAttribute("value");
+      if (!accountCode) throw new Error("InitialBudgetAccountUnavailable");
+      await selector.selectOption(accountCode);
+      budgetAccountCodes.push(accountCode);
+      await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\) ${index + 1}`)).fill(String(lines[index].amount));
+      await page.getByLabel(new RegExp(`라인 근거 ${index + 1}`)).fill(lines[index].rationale);
+    }
   }
   for (const alias of project.member_aliases.filter(item => ![project.owner_alias, project.manager_alias].includes(item))) {
     await page.getByRole("button", { name: "멤버 추가", exact: true }).click();
     await page.getByLabel("사용자").last().selectOption(actorByAlias(value, alias).employee_id);
+  }
+  const referenceActors = projectReferenceActors(value);
+  for (let index = 0; index < referenceActors.length; index += 1) {
+    await page.getByRole("button", { name: "참조자 추가", exact: true }).click();
+    await page.getByLabel(`참조자 ${index + 1}`, { exact: true }).selectOption(referenceActors[index].employee_id);
   }
   const responsePromise = page.waitForResponse(response =>
     response.request().method() === "POST" &&
@@ -383,7 +475,15 @@ async function createDraft(page, value) {
   const revised = await revisePromise;
   if (!revised.ok()) throw new Error(`ProjectAttachmentSaveFailed:${revised.status()}`);
   await page.getByText(attachmentName, { exact: true }).waitFor();
-  return { code, attachmentName, budgetMode, budgetAccountCode, budgetAmount: initialBudgetAmount() };
+  return {
+    code,
+    attachmentName,
+    budgetMode,
+    budgetAccountCode: budgetAccountCodes[0] ?? null,
+    budgetAccountCodes,
+    budgetAmount: initialBudgetAmount(project),
+    referenceSubjectIds: referenceActors.map(actor => actor.employee_id)
+  };
 }
 
 async function submitForApproval(page, projectName) {
@@ -409,6 +509,31 @@ async function submitForApproval(page, projectName) {
   }
   await row.getByText("결재 진행", { exact: true }).waitFor();
   return receipt;
+}
+
+function requireProjectApprovalLine(receipt, { approvalCount, consentCount, referenceSubjectIds }) {
+  const line = receipt.approval_line_revision;
+  if (
+    line?.counts?.approval !== approvalCount ||
+    line?.counts?.consent !== consentCount ||
+    line?.counts?.reference !== referenceSubjectIds.length
+  ) {
+    throw new Error("ProjectApprovalLineCountsMismatch");
+  }
+  const references = (line.entries ?? [])
+    .filter(entry => entry.line_type === "REFERENCE")
+    .map(entry => entry.principal_ref)
+    .sort();
+  if (JSON.stringify(references) !== JSON.stringify([...referenceSubjectIds].sort())) {
+    throw new Error("ProjectApprovalReferenceLineMismatch");
+  }
+  const publications = receipt.reference_publication?.references ?? [];
+  if (
+    publications.length !== referenceSubjectIds.length ||
+    publications.some(item => item.work_item?.routing_mode !== "REFERENCE")
+  ) {
+    throw new Error("ProjectReferencePublicationMismatch");
+  }
 }
 
 async function decide(browser, actor, password, projectName, action, reason, screenshotName) {
@@ -452,7 +577,7 @@ async function projectPhase(browser, value, password) {
   const project = value.scenarios.project;
   const owner = actorByAlias(value, project.owner_alias);
   const committee = projectCommittee(value);
-  const financeApprover = projectFinanceApprovers(value)[0];
+  const consentStages = projectConsentStages(value);
   const screenshots = [];
   const ownerSession = await authenticatedPage(browser, owner.employee_id, password);
   let draft;
@@ -461,6 +586,11 @@ async function projectPhase(browser, value, password) {
     draft = await createDraft(ownerSession.page, value);
     screenshots.push(await capture(ownerSession.page, "02-project-initial-draft.png"));
     firstReceipt = await submitForApproval(ownerSession.page, project.name);
+    requireProjectApprovalLine(firstReceipt, {
+      approvalCount: committee.length,
+      consentCount: consentStages.length,
+      referenceSubjectIds: draft.referenceSubjectIds
+    });
     if (firstReceipt.application_revision < 1) throw new Error("ProjectFirstRevisionMismatch");
     screenshots.push(await capture(ownerSession.page, "03-project-initial-submitted.png"));
   } finally {
@@ -468,10 +598,12 @@ async function projectPhase(browser, value, password) {
   }
 
   const rejectionReason = `${project.name} 범위와 증적을 보완해 주세요.`;
-  screenshots.push(await decide(
-    browser, financeApprover, password, project.name, "APPROVE", "",
-    "04-project-initial-finance-approved.png"
-  ));
+  for (let index = 0; index < consentStages.length; index += 1) {
+    screenshots.push(await decide(
+      browser, consentStages[index].actor, password, project.name, "APPROVE", "",
+      `04-project-initial-consent-${index + 1}-approved.png`
+    ));
+  }
   screenshots.push(await decide(
     browser, committee[0], password, project.name, "REJECT", rejectionReason,
     "05-project-initial-rejected.png"
@@ -509,6 +641,11 @@ async function projectPhase(browser, value, password) {
     }
     screenshots.push(await capture(correction.page, "06-project-corrected-draft.png"));
     secondReceipt = await submitForApproval(correction.page, project.name);
+    requireProjectApprovalLine(secondReceipt, {
+      approvalCount: committee.length,
+      consentCount: consentStages.length,
+      referenceSubjectIds: draft.referenceSubjectIds
+    });
     if (
       secondReceipt.application_revision !== firstReceipt.application_revision + 1 ||
       secondReceipt.approval_case_id === firstReceipt.approval_case_id
@@ -520,10 +657,12 @@ async function projectPhase(browser, value, password) {
     await correction.context.close();
   }
 
-  screenshots.push(await decide(
-    browser, financeApprover, password, project.name, "APPROVE", "",
-    "08-project-corrected-finance-approved.png"
-  ));
+  for (let index = 0; index < consentStages.length; index += 1) {
+    screenshots.push(await decide(
+      browser, consentStages[index].actor, password, project.name, "APPROVE", "",
+      `08-project-corrected-consent-${index + 1}-approved.png`
+    ));
+  }
   for (let index = 0; index < committee.length; index += 1) {
     screenshots.push(await decide(
       browser,
@@ -588,13 +727,15 @@ async function projectPhase(browser, value, password) {
       second_case_id: secondReceipt.approval_case_id,
       first_revision: firstReceipt.application_revision,
       second_revision: secondReceipt.application_revision,
-      committee_stage_count: committee.length + 1,
+      committee_stage_count: committee.length + consentStages.length,
       rejection_reason: rejectionReason,
       downstream_ready: true,
       budget_mode: draft.budgetMode,
       spending_authority: approved.handoff_readiness?.spending_authority,
       budget_account_code: draft.budgetAccountCode,
+      budget_account_codes: draft.budgetAccountCodes,
       budget_amount: draft.budgetAmount,
+      reference_subject_ids: draft.referenceSubjectIds,
       screenshots
     };
   } finally {
@@ -603,8 +744,8 @@ async function projectPhase(browser, value, password) {
 }
 
 async function budgetDetailPhase(browser, value, password) {
-  if (initialBudgetMode() !== "ROUGH") throw new Error("BudgetDetailPhaseRequiresRoughMode");
   const project = value.scenarios.project;
+  if (initialBudgetMode(project) !== "ROUGH") throw new Error("BudgetDetailPhaseRequiresRoughMode");
   const finance = actorByAlias(value, "accounting_team_lead");
   const { context, page } = await authenticatedPage(browser, finance.employee_id, password);
   try {
@@ -637,7 +778,7 @@ async function budgetDetailPhase(browser, value, password) {
     const accountCode = await selector.locator("option").nth(1).getAttribute("value");
     if (!accountCode) throw new Error("BudgetDetailAccountUnavailable");
     await selector.selectOption(accountCode);
-    await page.getByLabel(new RegExp(`상세 금액 \\(${project.currency}\\)`)).fill(initialBudgetAmount());
+    await page.getByLabel(new RegExp(`상세 금액 \\(${project.currency}\\)`)).fill(initialBudgetAmount(project));
     await page.getByLabel(/상세 라인 근거/).fill("개략 한도 내 확정 계정 예산");
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === "POST" && response.url().endsWith(":admit-budget-detail")
@@ -700,8 +841,8 @@ async function budgetDetailPhase(browser, value, password) {
 }
 
 async function budgetAmendmentPhase(browser, value, password) {
-  if (initialBudgetMode() !== "ACCOUNT_DETAILED") throw new Error("BudgetAmendmentPhaseRequiresDetailedMode");
   const project = value.scenarios.project;
+  if (initialBudgetMode(project) !== "ACCOUNT_DETAILED") throw new Error("BudgetAmendmentPhaseRequiresDetailedMode");
   const owner = actorByAlias(value, project.owner_alias);
   const { context, page } = await authenticatedPage(browser, owner.employee_id, password);
   try {
