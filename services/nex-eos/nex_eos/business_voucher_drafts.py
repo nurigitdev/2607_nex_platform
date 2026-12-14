@@ -546,9 +546,12 @@ class EosBusinessVoucherDraftService:
             "rule_release_hash": validation["posting_rule_release_hash"],
             "accounting_period_id": validation["accounting_period_id"],
             "candidate_preparer_subject_id": subject_id,
-            "business_approver_subject_ids": [
-                str(envelope["approved_by_principal_ref"]["id"])
-            ],
+            "business_approver_subject_ids": list(
+                self._business_approver_subject_ids(
+                    tenant_id=tenant_id,
+                    envelope=envelope,
+                )
+            ),
             "original_currency": validation["transaction_currency"],
             "original_amount": validation["totals"]["debit_original"],
             "market_base_rate": fx["normalized_rate"],
@@ -707,6 +710,26 @@ class EosBusinessVoucherDraftService:
         if envelope is None or not envelope["usable"]:
             raise _conflict("ApprovedDocumentEnvelope is not currently usable.")
         return envelope
+
+    def _business_approver_subject_ids(
+        self, *, tenant_id: str, envelope: Mapping[str, Any]
+    ) -> tuple[str, ...]:
+        fallback = (str(envelope["approved_by_principal_ref"]["id"]),)
+        resolver = getattr(
+            self._approved_documents,
+            "business_approver_subject_ids",
+            None,
+        )
+        if resolver is None:
+            return fallback
+        resolved = tuple(
+            str(item)
+            for item in resolver(
+                tenant_id=tenant_id,
+                envelope_id=str(envelope["envelope_id"]),
+            )
+        )
+        return resolved or fallback
 
     def _require_project(
         self,

@@ -128,6 +128,28 @@ def test_spend_evidence_recomputes_canonical_lineage_from_repository_rows() -> N
     assert projected == [evidence]
 
 
+def test_accounting_review_uses_complete_business_approver_lineage_with_fallback() -> None:
+    envelope = {
+        "envelope_id": "00000000-0000-4000-8000-000000000090",
+        "approved_by_principal_ref": {"type": "oa.user", "id": "final-approver"},
+    }
+    service = _service(envelope=envelope)
+    assert service._business_approver_subject_ids(
+        tenant_id="VO00", envelope=envelope
+    ) == ("final-approver",)
+
+    service._approved_documents = SimpleNamespace(
+        business_approver_subject_ids=lambda **_kwargs: (
+            "team-lead",
+            "group-lead",
+            "finance-consent",
+        )
+    )
+    assert service._business_approver_subject_ids(
+        tenant_id="VO00", envelope=envelope
+    ) == ("team-lead", "group-lead", "finance-consent")
+
+
 def test_owner_envelope_project_and_account_boundaries_fail_closed() -> None:
     candidate_id = "00000000-0000-4000-8000-000000000001"
     with pytest.raises(drafts.EosBusinessVoucherDraftError) as missing:

@@ -462,6 +462,65 @@ class SqlAlchemyEosApprovedDocumentRepository:
             ),
         )
 
+    def business_approver_subject_ids(
+        self, *, tenant_id: str, envelope_id: str
+    ) -> tuple[str, ...]:
+        tenant_id = _scoped_id("tenant_id", tenant_id, 128)
+        envelope_id = _uuid("envelope_id", envelope_id)
+        try:
+            with self._session_factory() as session:
+                envelope = (
+                    session.execute(
+                        select(EOS_APPROVED_DOCUMENT_TABLE).where(
+                            EOS_APPROVED_DOCUMENT_TABLE.c.tenant_id == tenant_id,
+                            EOS_APPROVED_DOCUMENT_TABLE.c.envelope_id == envelope_id,
+                        )
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if envelope is None:
+                    return ()
+                return self._business_approver_subject_ids(
+                    session,
+                    tenant_id=tenant_id,
+                    envelope=envelope,
+                )
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
+    @staticmethod
+    def _business_approver_subject_ids(
+        session: Session,
+        *,
+        tenant_id: str,
+        envelope: Mapping[str, Any],
+    ) -> tuple[str, ...]:
+        fallback = (str(envelope["approved_by_id"]),)
+        evidence_id = envelope.get("scoped_document_evidence_id")
+        evidence_table = EOS_METADATA.tables.get("eos_document_signoff_evidence")
+        decision_table = EOS_METADATA.tables.get("eos_scoped_approval_decision")
+        if evidence_id is None or evidence_table is None or decision_table is None:
+            return fallback
+        rows = session.execute(
+            select(decision_table.c.decided_by)
+            .select_from(
+                decision_table.join(
+                    evidence_table,
+                    (evidence_table.c.tenant_id == decision_table.c.tenant_id)
+                    & (evidence_table.c.case_id == decision_table.c.case_id),
+                )
+            )
+            .where(
+                evidence_table.c.tenant_id == tenant_id,
+                evidence_table.c.evidence_id == str(evidence_id),
+                decision_table.c.decision == "APPROVE",
+            )
+            .order_by(decision_table.c.stage_order)
+        ).scalars()
+        resolved = tuple(dict.fromkeys(str(item) for item in rows))
+        return resolved or fallback
+
     def _now(self) -> datetime:
         return _aware_datetime("clock", self._clock())
 

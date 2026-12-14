@@ -18,10 +18,12 @@ from nex_eos import (
     EOS_PROJECT_BUDGET_BINDING_TABLE,
     EOS_PROJECT_TABLE,
     EOS_SCOPED_APPROVAL_CASE_TABLE,
+    EOS_SCOPED_APPROVAL_DECISION_TABLE,
     EOS_SPEND_ALLOCATION_TABLE,
     EOS_SPEND_EXECUTION_TABLE,
     EosBudgetCommitmentError,
     EosBusinessOperationRequest,
+    SqlAlchemyEosApprovedDocumentRepository,
     VoucherCandidateLineInput,
 )
 from sqlalchemy import delete, select, update
@@ -282,6 +284,49 @@ def _bind(service, *, operation_id: str, revision: int, lines, previous=()):
         }
 
     return service._coordinator.execute(request, mutation)
+
+
+def test_approved_envelope_recovers_complete_business_approver_lineage() -> None:
+    runtime, _service, _activated = _service_runtime()
+    _seed_spend(runtime)
+    approvers = ("team-lead-2001", "group-lead-2001", "finance-consent-2001")
+    with runtime.sessions.begin() as session:
+        for stage_order, approver in enumerate(approvers, start=1):
+            identity = uuid.uuid5(uuid.UUID(CASE), f"decision-{stage_order}")
+            session.execute(
+                EOS_SCOPED_APPROVAL_DECISION_TABLE.insert().values(
+                    tenant_id=TENANT,
+                    case_id=CASE,
+                    stage_order=stage_order,
+                    wc_work_item_id=str(
+                        uuid.uuid5(identity, "work-item")
+                    ),
+                    wc_decision_id=str(uuid.uuid5(identity, "decision")),
+                    wc_event_id=str(uuid.uuid5(identity, "event")),
+                    wc_outbox_id=str(uuid.uuid5(identity, "outbox")),
+                    decision="APPROVE",
+                    decision_version=1,
+                    decided_by=approver,
+                    decision_comment=None,
+                    wc_oa_decision_ref=f"oa-wc:{stage_order}",
+                    wc_authorization_revision_hash=HASH,
+                    oa_decision_ref=f"oa-eos:{stage_order}",
+                    authorization_revision_hash=HASH,
+                    authorization_checked_at=NOW,
+                    decided_at=NOW,
+                    decision_hash=HASH,
+                    recorded_at=NOW,
+                )
+            )
+
+    approver_subject_ids = SqlAlchemyEosApprovedDocumentRepository(
+        runtime.sessions
+    ).business_approver_subject_ids(
+        tenant_id=TENANT,
+        envelope_id=ENVELOPE,
+    )
+
+    assert approver_subject_ids == approvers
 
 
 def _previous(lines, commitment_id: str):
