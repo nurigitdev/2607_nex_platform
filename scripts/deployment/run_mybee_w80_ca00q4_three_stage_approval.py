@@ -19,7 +19,10 @@ for relative in ("services/_shared", "services/nex-eos", "scripts/deployment"):
 
 import run_mybee_w80_ca00q2_project_reentry as q2
 import run_mybee_w80_ca00q3_proposal_reentry as q3
-from mybee_product_live_journey import ProductLiveJourneyCheckpointStore
+from mybee_product_live_journey import (
+    CA00U_PROFILE_SCHEMA_VERSION,
+    ProductLiveJourneyCheckpointStore,
+)
 from nex_runtime.database import sqlalchemy_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
@@ -33,6 +36,9 @@ DEFAULT_BROWSER_REPORT = (
     ROOT / "reports/deployment/mybee-w80-ca00q4-browser-evidence.json"
 )
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00q4-three-stage-approval"
+V2_PROFILE_SCHEMA = (
+    ROOT / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json"
+)
 
 
 class ThreeStageApprovalJourneyError(RuntimeError):
@@ -118,6 +124,15 @@ def run_three_stage_approval(
             first_submitted_revision=int(q3_proposal["first_submitted_revision"]),
             corrected_revision=int(q3_proposal["corrected_revision"]),
             expected_stage_count=3,
+            expected_approval_count=int(q3_proposal["approval_stage_count"]),
+            expected_consent_count=int(q3_proposal["consent_stage_count"]),
+            expected_line_revision_ids=(
+                str(q3_proposal["first_line_revision_id"]),
+                str(q3_proposal["corrected_line_revision_id"]),
+            ),
+            expected_reference_count=int(
+                q3_proposal["first_reference_delivery_count"]
+            ),
         )
         if not all(q3_database["checks"].values()):
             failed = [
@@ -286,6 +301,19 @@ def run_three_stage_approval(
             ),
             corrected_revision=int(state["q3_proposal"]["corrected_revision"]),
             expected_stage_count=3,
+            expected_approval_count=int(
+                state["q3_proposal"]["approval_stage_count"]
+            ),
+            expected_consent_count=int(
+                state["q3_proposal"]["consent_stage_count"]
+            ),
+            expected_line_revision_ids=(
+                str(state["q3_proposal"]["first_line_revision_id"]),
+                str(state["q3_proposal"]["corrected_line_revision_id"]),
+            ),
+            expected_reference_count=int(
+                state["q3_proposal"]["first_reference_delivery_count"]
+            ),
         )
         q3_replay = values["store"].begin_stage(
             "TEST_MYBEE_003",
@@ -391,6 +419,8 @@ def run_three_stage_approval(
         report_path=report_path,
         browser_report_path=browser_report_path,
         additional_services=additional_services,
+        profile_schema_path=V2_PROFILE_SCHEMA,
+        required_profile_schema_version=CA00U_PROFILE_SCHEMA_VERSION,
     )
     return {
         **source,
@@ -410,6 +440,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         root / "services/nex-eos/nex_eos/business_proposal_lifecycle.py",
         root / "services/nex-eos/nex_eos/document_signoff.py",
         root / "tests/test_nex_eos_mybee_document_signoff_finalization.py",
+        root / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
     if missing:
@@ -456,6 +487,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "remote_provider_required": False,
         "direct_business_database_writes_admissible": False,
         "stateful_parent": "W80-CA00Q.3",
+        "profile_schema_version": CA00U_PROFILE_SCHEMA_VERSION,
         "approval_stage_count": 3,
         "ordered_stage_activation_required": True,
         "negative_authority_matrix_required": True,

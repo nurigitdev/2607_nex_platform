@@ -18,7 +18,10 @@ for relative in ("services/_shared", "services/nex-eos", "scripts/deployment"):
     sys.path.insert(0, str(ROOT / relative))
 
 import run_mybee_w80_ca00q2_project_reentry as q2
-from mybee_product_live_journey import ProductLiveJourneyCheckpointStore
+from mybee_product_live_journey import (
+    CA00U_PROFILE_SCHEMA_VERSION,
+    ProductLiveJourneyCheckpointStore,
+)
 from nex_runtime.database import sqlalchemy_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
@@ -32,6 +35,9 @@ DEFAULT_BROWSER_REPORT = (
     ROOT / "reports/deployment/mybee-w80-ca00q3-browser-evidence.json"
 )
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00q3-proposal-reentry"
+V2_PROFILE_SCHEMA = (
+    ROOT / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json"
+)
 
 
 class ProposalReentryJourneyError(RuntimeError):
@@ -249,6 +255,8 @@ def run_proposal_reentry(
         screenshot_dir=SCREENSHOT_DIR,
         report_path=DEFAULT_REPORT,
         browser_report_path=DEFAULT_BROWSER_REPORT,
+        profile_schema_path=V2_PROFILE_SCHEMA,
+        required_profile_schema_version=CA00U_PROFILE_SCHEMA_VERSION,
     )
     return {
         **source,
@@ -265,6 +273,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         root / "scripts/deployment/run_mybee_w80_ca00q2_project_reentry.py",
         root / "apps/nex-ae-web/src/features/proposals/ProposalPage.tsx",
         root / "services/nex-eos/nex_eos/business_proposal_lifecycle.py",
+        root / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
     if missing:
@@ -307,6 +316,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
         "remote_provider_required": False,
         "direct_business_database_writes_admissible": False,
         "stateful_parent": "W80-CA00Q.2",
+        "profile_schema_version": CA00U_PROFILE_SCHEMA_VERSION,
         "revision_scoped_approval_required": True,
         "restart_replay_required": True,
         "secret_included": False,

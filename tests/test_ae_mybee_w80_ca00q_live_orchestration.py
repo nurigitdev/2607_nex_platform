@@ -534,6 +534,11 @@ def test_q3_executes_live_checkpoint_and_restart_replay(monkeypatch):
                 "approved_envelope_id": "approved-envelope",
                 "first_case_id": "case-rejected",
                 "corrected_case_id": "case-approved",
+                "approval_stage_count": 2,
+                "consent_stage_count": 1,
+                "first_line_revision_id": "line-revision-1",
+                "corrected_line_revision_id": "line-revision-2",
+                "first_reference_delivery_count": 1,
             }
         return {"status": "PASS", "phase": phase, "current_revision": 2}
 
@@ -560,6 +565,10 @@ def test_q4_executes_predecessor_three_stage_and_extension_hooks(monkeypatch):
                 "first_submitted_revision": 1, "corrected_revision": 2,
                 "approved_envelope_id": "envelope-two", "first_case_id": "case-r",
                 "corrected_case_id": "case-a",
+                "approval_stage_count": 2, "consent_stage_count": 1,
+                "first_line_revision_id": "line-two-1",
+                "corrected_line_revision_id": "line-two-2",
+                "first_reference_delivery_count": 1,
             }
         return {"status": "PASS", "phase": phase, "current_revision": 2}
 
@@ -571,6 +580,9 @@ def test_q4_executes_predecessor_three_stage_and_extension_hooks(monkeypatch):
                 "status": "PASS", "phase": phase, "proposal_id": "proposal-three",
                 "submitted_revision": 1, "approved_envelope_id": "envelope-three",
                 "approval_case_id": "case-three",
+                "approval_stage_count": 3, "consent_stage_count": 1,
+                "line_revision_id": "line-three-1",
+                "reference_delivery_count": 1,
             }
         return {
             "status": "PASS", "phase": phase, "current_revision": 1,
@@ -631,10 +643,18 @@ def test_q3_database_evidence_admits_revision_scoped_rejection_and_approval(monk
     engine = _SqlEngine(dispatch)
     monkeypatch.setattr(q3, "sqlalchemy_database_url", lambda value: value)
     monkeypatch.setattr(q3, "create_engine", lambda *_a, **_k: engine)
+    monkeypatch.setattr(
+        q3,
+        "_business_proposal_line_evidence",
+        lambda *_a, **_k: {"checks": {"complete": True}},
+    )
 
     result = q3._proposal_database_evidence(
         {"nex-eos": "unused"}, tenant_id="TST0", proposal_id="proposal-id",
         first_submitted_revision=1, corrected_revision=2, expected_stage_count=2,
+        expected_approval_count=2, expected_consent_count=0,
+        expected_line_revision_ids=("line-1", "line-2"),
+        expected_reference_count=0,
     )
 
     assert all(result["checks"].values())
@@ -688,10 +708,17 @@ def test_q4_database_evidence_admits_ordered_three_stage_authority(monkeypatch):
     engine = _SqlEngine(dispatch)
     monkeypatch.setattr(q4, "sqlalchemy_database_url", lambda value: value)
     monkeypatch.setattr(q4, "create_engine", lambda *_a, **_k: engine)
+    monkeypatch.setattr(
+        q4.q3,
+        "_business_proposal_line_evidence",
+        lambda *_a, **_k: {"checks": {"complete": True}},
+    )
 
     result = q4._three_stage_database_evidence(
         {"nex-eos": "unused"}, tenant_id="TST0", proposal_id="proposal-id",
         submitted_revision=1, expected_stage_count=3, browser=browser,
+        expected_approval_count=3, expected_consent_count=0,
+        expected_line_revision_id="line-1", expected_reference_count=0,
     )
 
     assert all(result["checks"].values())
