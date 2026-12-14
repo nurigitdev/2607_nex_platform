@@ -10,9 +10,22 @@ from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
+from uuid import NAMESPACE_URL, uuid5
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 
+from .approval_line_authority import (
+    ApprovalLineAuthorityRequest,
+    ApprovalLinePrincipalSelection,
+    ApprovalLineReferenceSelection,
+    EosApprovalLineAuthorityError,
+    EosApprovalLineAuthorityService,
+)
+from .approval_lines import (
+    ApprovalLineRevisionInput,
+    EosApprovalLineError,
+    SqlAlchemyEosApprovalLineRevisionRepository,
+)
 from .approval_policies import ApprovalPolicySelection
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
@@ -409,6 +422,8 @@ class ApprovalLineSelectionInput:
     proposal_id: str
     revision_no: int
     selected_approvers: Sequence[Mapping[str, Any]]
+    selected_consents: Sequence[Mapping[str, Any]] = ()
+    selected_references: Sequence[Mapping[str, Any]] = ()
 
 
 class EosBusinessProposalApprovalService:
@@ -420,6 +435,8 @@ class EosBusinessProposalApprovalService:
         policies: ApprovalPolicySource,
         candidates: ApprovalCandidateAuthoritySource,
         requester_authority: ApprovalRequesterAuthoritySource | None = None,
+        line_authority: EosApprovalLineAuthorityService | None = None,
+        line_revisions: SqlAlchemyEosApprovalLineRevisionRepository | None = None,
     ) -> None:
         self._proposals = proposals
         self._companies = companies
@@ -427,6 +444,8 @@ class EosBusinessProposalApprovalService:
         self._policies = policies
         self._candidates = candidates
         self._requester_authority = requester_authority
+        self._line_authority = line_authority
+        self._line_revisions = line_revisions
 
     def preview(
         self,
@@ -475,6 +494,17 @@ class EosBusinessProposalApprovalService:
             risk_level=_optional_scoped_id("risk_level", risk_level),
             effective_at=at,
         )
+        if self._line_authority is not None:
+            return self._generic_preview(
+                tenant_id=tenant,
+                proposal=proposal,
+                revision=revision,
+                requester_subject_id=requester,
+                policy=policy,
+                normalized=normalized,
+                effective_at=at,
+                risk_level=_optional_scoped_id("risk_level", risk_level),
+            )
         stages = _stages(policy)
         stages, requester_authority = self._requester_relative_stages(
             tenant_id=tenant,
@@ -549,6 +579,107 @@ class EosBusinessProposalApprovalService:
             "lines": line_preview,
         }
 
+    def _generic_preview(
+        self,
+        *,
+        tenant_id: str,
+        proposal: Mapping[str, Any],
+        revision: Mapping[str, Any],
+        requester_subject_id: str,
+        policy: Mapping[str, Any],
+        normalized: Mapping[str, Any],
+        effective_at: datetime,
+        risk_level: str | None,
+    ) -> dict[str, Any]:
+        try:
+            resolution = self._line_authority.resolve(
+                ApprovalLineAuthorityRequest(
+                    tenant_id=tenant_id,
+                    company_id=str(proposal["company_id"]),
+                    project_ids=tuple(str(item) for item in revision["project_ids"]),
+                    requester_subject_id=requester_subject_id,
+                    policy=policy,
+                    effective_at=effective_at,
+                )
+            )
+        except EosApprovalLineAuthorityError as exc:
+            raise _authority_error(exc) from exc
+        candidate_sets = [dict(item) for item in resolution.candidate_sets]
+        entries = tuple(resolution.entries)
+        approval_candidates = {
+            int(item["line_order"]): list(item["candidates"])
+            for item in candidate_sets
+            if item["line_type"] == "APPROVAL"
+        }
+        approval_entries = [entry for entry in entries if entry.line_type == "APPROVAL"]
+        required_stages = [
+            {
+                "stage_order": stage_order,
+                "line_order": entry.line_order,
+                "line_type": entry.line_type,
+                "position_type": entry.position_type,
+                "quorum_count": 1,
+                "separation_policy": "REQUESTER_EXCLUDED",
+                "candidates": approval_candidates[entry.line_order],
+            }
+            for stage_order, entry in enumerate(approval_entries, start=1)
+        ]
+        line_preview = {
+            "schema_version": "eos_approval_line_preview.v1",
+            "approval": [
+                _preview_entry(entry, candidate_sets)
+                for entry in entries
+                if entry.line_type == "APPROVAL"
+            ],
+            "consent": [
+                _preview_entry(entry, candidate_sets)
+                for entry in entries
+                if entry.line_type == "CONSENT"
+            ],
+            "reference": [],
+            "limits": {"approval": 4, "consent": 5, "reference": 5},
+        }
+        candidate_evidence_hash = semantic_sha256_hash_ref(candidate_sets)
+        preview_semantics = {
+            "schema_version": "eos_business_proposal_approval_preview.v2",
+            "tenant_id": tenant_id,
+            "company_id": str(proposal["company_id"]),
+            "requester_subject_id": requester_subject_id,
+            "project_ids": [str(item) for item in revision["project_ids"]],
+            "proposal_id": str(proposal["proposal_id"]),
+            "revision_no": int(revision["revision_no"]),
+            "proposal_version": int(proposal["version"]),
+            "content_hash": _hash_ref("content_hash", revision.get("content_hash")),
+            "policy_selection_input_hash": _hash_ref(
+                "policy_selection_input_hash",
+                revision.get("policy_selection_input_hash"),
+            ),
+            "normalized_amount_evidence": dict(normalized),
+            "risk_level": risk_level,
+            "approval_policy_id": str(policy["approval_policy_id"]),
+            "approval_policy_version": _positive_int(
+                "approval_policy.version", policy.get("version")
+            ),
+            "approval_policy_hash": _hash_ref(
+                "approval_policy_hash", policy.get("policy_hash")
+            ),
+            "requester_authority": {
+                "schema_version": "eos_requester_three_line_authority.v1",
+                "authority_hash": resolution.requester_authority_hash,
+            },
+            "candidate_evidence_hash": candidate_evidence_hash,
+            "authority_resolution_hash": resolution.resolution_hash,
+            "line_preview_hash": semantic_sha256_hash_ref(line_preview),
+            "effective_at": _wire_instant(effective_at),
+        }
+        return {
+            **preview_semantics,
+            "preview_hash": semantic_sha256_hash_ref(preview_semantics),
+            "approval_policy": dict(policy),
+            "required_stages": required_stages,
+            "lines": line_preview,
+        }
+
     def select_line(
         self,
         *,
@@ -568,6 +699,8 @@ class EosBusinessProposalApprovalService:
             "revision_no", selection.revision_no
         ):
             raise _conflict("Approval selection revision does not match its preview")
+        if self._line_authority is not None:
+            return self._select_generic_line(preview=preview, selection=selection)
         required = preview.get("required_stages")
         if not isinstance(required, list) or not required:
             raise _invalid("preview.required_stages must be a non-empty list")
@@ -625,6 +758,97 @@ class EosBusinessProposalApprovalService:
             "approvers": admitted,
         }
         return {**semantics, "approval_line_hash": semantic_sha256_hash_ref(semantics)}
+
+    def _select_generic_line(
+        self,
+        *,
+        preview: Mapping[str, Any],
+        selection: ApprovalLineSelectionInput,
+    ) -> dict[str, Any]:
+        if self._line_revisions is None:
+            raise _unavailable("Approval line revision persistence is unavailable")
+        policy = preview.get("approval_policy")
+        if not isinstance(policy, Mapping):
+            raise _invalid("preview.approval_policy is unavailable")
+        principal_selections = _generic_principal_selections(preview, selection)
+        references = _generic_reference_selections(selection.selected_references)
+        try:
+            resolution = self._line_authority.resolve(
+                ApprovalLineAuthorityRequest(
+                    tenant_id=str(preview["tenant_id"]),
+                    company_id=str(preview["company_id"]),
+                    project_ids=tuple(str(item) for item in preview["project_ids"]),
+                    requester_subject_id=str(preview["requester_subject_id"]),
+                    policy=policy,
+                    effective_at=_instant_from_wire(preview.get("effective_at")),
+                    principal_selections=principal_selections,
+                    references=references,
+                )
+            )
+            frozen = self._line_revisions.freeze(
+                ApprovalLineRevisionInput(
+                    tenant_id=str(preview["tenant_id"]),
+                    line_revision_id=business_proposal_approval_line_revision_id(
+                        str(preview["proposal_id"]), int(preview["revision_no"])
+                    ),
+                    idempotency_key=(
+                        "business-proposal:"
+                        f"{preview['proposal_id']}:revision:{preview['revision_no']}:line"
+                    ),
+                    document_kind="BUSINESS_PROPOSAL",
+                    document_id=str(preview["proposal_id"]),
+                    document_revision=int(preview["revision_no"]),
+                    document_hash=_hash_ref(
+                        "content_hash", preview.get("content_hash")
+                    ),
+                    approval_policy_id=str(preview["approval_policy_id"]),
+                    policy_version=int(preview["approval_policy_version"]),
+                    policy_hash=_hash_ref(
+                        "approval_policy_hash", preview.get("approval_policy_hash")
+                    ),
+                    requester_subject_id=str(preview["requester_subject_id"]),
+                    requester_org_authority_hash=resolution.requester_authority_hash,
+                    entries=resolution.entries,
+                    created_by=str(preview["requester_subject_id"]),
+                )
+            )
+        except EosApprovalLineAuthorityError as exc:
+            raise _authority_error(exc) from exc
+        except EosApprovalLineError as exc:
+            raise EosBusinessProposalApprovalError(
+                exc.error_code,
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=exc.status_code == 503,
+            ) from exc
+        candidate_sets = [dict(item) for item in resolution.candidate_sets]
+        approvers = [
+            _legacy_approver(stage_order, entry, candidate_sets)
+            for stage_order, entry in enumerate(
+                (
+                    item
+                    for item in resolution.entries
+                    if item.line_type == "APPROVAL"
+                ),
+                start=1,
+            )
+        ]
+        semantics = {
+            "schema_version": "eos_business_proposal_approval_line.v2",
+            "tenant_id": str(preview["tenant_id"]),
+            "proposal_id": str(preview["proposal_id"]),
+            "revision_no": int(preview["revision_no"]),
+            "preview_hash": str(preview["preview_hash"]),
+            "approval_policy_id": str(preview["approval_policy_id"]),
+            "approval_policy_hash": str(preview["approval_policy_hash"]),
+            "candidate_evidence_hash": str(preview["candidate_evidence_hash"]),
+            "line_revision_id": frozen["line_revision_id"],
+            "line_revision_hash": frozen["semantic_hash"],
+            "approvers": approvers,
+            "entries": frozen["entries"],
+            "replay": bool(frozen.get("replay")),
+        }
+        return {**semantics, "approval_line_hash": frozen["semantic_hash"]}
 
     def _requester_relative_stages(
         self,
@@ -852,6 +1076,236 @@ class EosBusinessProposalApprovalService:
         return sorted(
             eligible, key=lambda item: (item["display_name"], item["subject_id"])
         )
+
+
+def business_proposal_approval_line_revision_id(
+    proposal_id: str, revision_no: int
+) -> str:
+    proposal = _scoped_id("proposal_id", proposal_id)
+    revision = _positive_int("revision_no", revision_no)
+    return str(
+        uuid5(
+            NAMESPACE_URL,
+            "https://nex-platform.local/eos/business-proposal/approval-line/"
+            f"{proposal}/{revision}",
+        )
+    )
+
+
+def _preview_entry(entry, candidate_sets: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    candidates = next(
+        (
+            list(item["candidates"])
+            for item in candidate_sets
+            if item["line_type"] == entry.line_type
+            and int(item["line_order"]) == entry.line_order
+        ),
+        [],
+    )
+    return {
+        "line_type": entry.line_type,
+        "line_order": entry.line_order,
+        "execution_order": entry.execution_order,
+        "routing_mode": entry.routing_mode,
+        "mandatory": entry.mandatory,
+        "position_type": entry.position_type,
+        "authority_role": entry.authority_role,
+        "reason_code": (
+            "ORGANIZATION_HIERARCHY"
+            if entry.line_type == "APPROVAL"
+            else "FUNCTIONAL_AUTHORITY"
+        ),
+        "candidates": candidates,
+    }
+
+
+def _generic_principal_selections(
+    preview: Mapping[str, Any], selection: ApprovalLineSelectionInput
+) -> tuple[ApprovalLinePrincipalSelection, ...]:
+    lines = preview.get("lines")
+    if not isinstance(lines, Mapping):
+        raise _invalid("preview.lines is unavailable")
+    approval_lines = lines.get("approval")
+    consent_lines = lines.get("consent")
+    if not isinstance(approval_lines, list) or not isinstance(consent_lines, list):
+        raise _invalid("preview approval lines are malformed")
+    selected_approvers = _selected_approvers(selection.selected_approvers)
+    if len(selected_approvers) != len(approval_lines):
+        raise _invalid("Exactly one approver must be selected for every stage")
+    result: list[ApprovalLinePrincipalSelection] = []
+    for stage_order, (selected, line) in enumerate(
+        zip(selected_approvers, approval_lines, strict=True), start=1
+    ):
+        if selected["stage_order"] != stage_order or not isinstance(line, Mapping):
+            raise _invalid("Selected approvers must be contiguous and ordered")
+        candidates = line.get("candidates")
+        if not isinstance(candidates, list) or not candidates:
+            raise _invalid("Preview approval candidates are malformed")
+        chosen = next(
+            (
+                item
+                for item in candidates
+                if isinstance(item, Mapping)
+                and item.get("subject_id") == selected["subject_id"]
+            ),
+            None,
+        )
+        if chosen is None:
+            raise _denied("Selected approver is not in the fresh OA candidate set")
+        if selected["subject_id"] != candidates[0].get("subject_id"):
+            reason = _bounded(
+                "manual_change_reason",
+                next(
+                    (
+                        item.get("manual_change_reason")
+                        for item in selection.selected_approvers
+                        if isinstance(item, Mapping)
+                        and int(item.get("stage_order", 0)) == stage_order
+                    ),
+                    None,
+                ),
+                1000,
+            )
+            result.append(
+                ApprovalLinePrincipalSelection(
+                    line_type="APPROVAL",
+                    line_order=int(line["line_order"]),
+                    subject_id=selected["subject_id"],
+                    manual_change_reason=reason,
+                )
+            )
+    consent_selections = _selected_consents(selection.selected_consents)
+    consent_by_order = {item["line_order"]: item for item in consent_selections}
+    known_consent_orders = {
+        int(item["line_order"])
+        for item in consent_lines
+        if isinstance(item, Mapping)
+    }
+    if set(consent_by_order) - known_consent_orders:
+        raise _invalid("Selected consent does not match the approval policy")
+    for line in consent_lines:
+        if not isinstance(line, Mapping):
+            raise _invalid("Preview consent line is malformed")
+        selected = consent_by_order.get(int(line["line_order"]))
+        if selected is None:
+            continue
+        candidates = line.get("candidates")
+        if not isinstance(candidates, list) or not any(
+            isinstance(item, Mapping)
+            and item.get("subject_id") == selected["subject_id"]
+            for item in candidates
+        ):
+            raise _denied("Selected consenter is not in the fresh OA candidate set")
+        result.append(
+            ApprovalLinePrincipalSelection(
+                line_type="CONSENT",
+                line_order=int(line["line_order"]),
+                subject_id=selected["subject_id"],
+                manual_change_reason=selected["manual_change_reason"],
+            )
+        )
+    return tuple(result)
+
+
+def _selected_consents(values: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise _invalid("selected_consents must be a list")
+    result: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for value in values:
+        if not isinstance(value, Mapping):
+            raise _invalid("selected_consents entries must be objects")
+        line_order = _positive_int("line_order", value.get("line_order"))
+        if line_order in seen:
+            raise _invalid("selected_consents line_order must be unique")
+        seen.add(line_order)
+        result.append(
+            {
+                "line_order": line_order,
+                "subject_id": _scoped_id("subject_id", value.get("subject_id")),
+                "manual_change_reason": _bounded(
+                    "manual_change_reason", value.get("manual_change_reason"), 1000
+                ),
+            }
+        )
+    return result
+
+
+def _generic_reference_selections(
+    values: Sequence[Mapping[str, Any]],
+) -> tuple[ApprovalLineReferenceSelection, ...]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise _invalid("selected_references must be a list")
+    result: list[ApprovalLineReferenceSelection] = []
+    for value in values:
+        if not isinstance(value, Mapping):
+            raise _invalid("selected_references entries must be objects")
+        reason = value.get("manual_change_reason")
+        result.append(
+            ApprovalLineReferenceSelection(
+                subject_id=_scoped_id("reference.subject_id", value.get("subject_id")),
+                manual_change_reason=(
+                    _bounded("manual_change_reason", reason, 1000)
+                    if reason is not None
+                    else None
+                ),
+            )
+        )
+    return tuple(result)
+
+
+def _legacy_approver(
+    stage_order: int,
+    entry,
+    candidate_sets: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    candidates = next(
+        (
+            item["candidates"]
+            for item in candidate_sets
+            if item["line_type"] == "APPROVAL"
+            and int(item["line_order"]) == entry.line_order
+        ),
+        (),
+    )
+    chosen = next(
+        (
+            item
+            for item in candidates
+            if item.get("subject_id") == entry.principal_ref
+        ),
+        None,
+    )
+    if chosen is None:
+        raise _unavailable("Frozen approver candidate evidence is unavailable")
+    return {
+        "stage_order": stage_order,
+        "position_type": str(entry.position_type),
+        "subject_id": str(entry.principal_ref),
+        "display_name": str(chosen["display_name"]),
+        "authority_hash": str(entry.authority_hash),
+    }
+
+
+def _instant_from_wire(value: object) -> datetime:
+    if not isinstance(value, str):
+        raise _invalid("preview.effective_at is malformed")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _invalid("preview.effective_at is malformed") from exc
+    return _instant(parsed)
+
+
+def _authority_error(
+    exc: EosApprovalLineAuthorityError,
+) -> EosBusinessProposalApprovalError:
+    return EosBusinessProposalApprovalError(
+        exc.error_code,
+        exc.detail,
+        status_code=exc.status_code,
+        retryable=exc.status_code == 503,
+    )
 
 
 def _revision(proposal: Mapping[str, Any]) -> Mapping[str, Any]:

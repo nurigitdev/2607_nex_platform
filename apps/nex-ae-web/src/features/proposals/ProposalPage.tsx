@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   BusinessProposal,
   BusinessProposalApprovalPreview,
+  BusinessProposalApprovalSelection,
   BusinessProposalClientPort,
   BusinessProposalState,
   ProposalRevisionCommand,
@@ -132,6 +133,9 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
   }));
   const [preview, setPreview] = useState<BusinessProposalApprovalPreview | null>(null);
   const [approvers, setApprovers] = useState<Record<number, string>>({});
+  const [consenters, setConsenters] = useState<Record<number, string>>({});
+  const [consentReasons, setConsentReasons] = useState<Record<number, string>>({});
+  const [referenceSubjects, setReferenceSubjects] = useState("");
   const [pending, setPending] = useState<"save" | "preview" | "submit" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -155,7 +159,25 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
     stage_order: stage.stage_order,
     subject_id: approvers[stage.stage_order] ?? "",
   })) ?? [], [preview, approvers]);
-  const allSelected = selections.length > 0 && selections.every(item => item.subject_id);
+  const approvalSelection = useMemo<BusinessProposalApprovalSelection>(() => ({
+    selectedApprovers: selections,
+    selectedConsents: preview?.lines.consent.flatMap(line => {
+      const subjectId = consenters[line.line_order]?.trim();
+      if (!subjectId) return [];
+      return [{
+        line_order: line.line_order,
+        subject_id: subjectId,
+        manual_change_reason: consentReasons[line.line_order]?.trim() ?? "",
+      }];
+    }) ?? [],
+    selectedReferences: referenceSubjectIds(referenceSubjects).map(subjectId => ({
+      subject_id: subjectId,
+    })),
+  }), [consentReasons, consenters, preview, referenceSubjects, selections]);
+  const allSelected = selections.length > 0
+    && selections.every(item => item.subject_id)
+    && (approvalSelection.selectedConsents ?? []).every(item => item.manual_change_reason)
+    && (approvalSelection.selectedReferences?.length ?? 0) <= 5;
   const allocationValues = revision.project_ids.map(id => spendForm.allocations[id] ?? "");
   const allocationTotal = sumMoneyValues(allocationValues, revision.original_currency);
   const approvedAmount = canonicalizeStoredMoney(
@@ -176,11 +198,15 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
     setForm(next);
     setPreview(null);
     setApprovers({});
+    setConsenters({});
+    setConsentReasons({});
+    setReferenceSubjects("");
     setConfirming(false);
   }
 
   async function save() {
     setPending("save"); setMessage(null); setPreview(null); setApprovers({});
+    setConsenters({}); setConsentReasons({}); setReferenceSubjects("");
     try {
       const revisionId = crypto.randomUUID();
       const uploaded = proposalFiles.length > 0
@@ -211,6 +237,9 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
       const loaded = await client.previewApproval(proposal.proposal_id, new Date().toISOString());
       setPreview(loaded);
       setApprovers(Object.fromEntries(loaded.required_stages.map(stage => [stage.stage_order, stage.candidates[0]?.subject_id ?? ""])));
+      setConsenters({});
+      setConsentReasons({});
+      setReferenceSubjects("");
     } catch (error) { setMessage(errorMessage(error)); }
     finally { setPending(null); }
   }
@@ -219,8 +248,8 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
     if (!preview || !allSelected) return;
     setPending("submit"); setMessage(null);
     try {
-      await client.selectApprovalLine(proposal.proposal_id, { preview, selectedApprovers: selections });
-      await client.submit(proposal, preview, selections);
+      await client.selectApprovalLine(proposal.proposal_id, { preview, selection: approvalSelection });
+      await client.submit(proposal, preview, approvalSelection);
       setConfirming(false);
       setMessage("품의서를 상신했습니다.");
       await onChanged();
@@ -290,18 +319,34 @@ function ProposalEditor({ client, spendExecutionClient, attachmentClient, propos
     </section>
     <section className={styles.approvalLine} aria-labelledby="consent-line-title">
       <div><div><h3 id="consent-line-title">합의선</h3><span>{preview?.lines.consent.length ?? 0}/{preview?.lines.limits.consent ?? 5}명</span></div></div>
-      {preview && preview.lines.consent.length > 0 ? <ul className={styles.participantList}>{preview.lines.consent.map(item => <li key={item.line_order}>
-        <strong>{item.line_order}단계 · {item.authority_role ?? "지정 합의자"}</strong>
-        <span>{item.routing_mode === "AUTHORITY_ROLE" ? "역할 담당자가 담당하기 후 합의" : item.candidates.map(candidate => candidate.display_name).join(", ")}</span>
+      {preview && preview.lines.consent.length > 0 ? <div className={styles.lineEntries}>{preview.lines.consent.map(item => <div key={item.line_order}>
+        <Select
+          label={`${item.line_order}단계 · ${item.authority_role ?? "지정 합의자"}`}
+          value={consenters[item.line_order] ?? ""}
+          onChange={event => setConsenters({ ...consenters, [item.line_order]: event.target.value })}
+        >
+          <option value="">역할 담당자 Pool에서 담당</option>
+          {item.candidates.map(candidate => <option key={candidate.subject_id} value={candidate.subject_id}>{candidate.display_name} 직접 지정</option>)}
+        </Select>
+        {consenters[item.line_order] ? <Input
+          label="직접 지정 사유"
+          required
+          value={consentReasons[item.line_order] ?? ""}
+          onChange={event => setConsentReasons({ ...consentReasons, [item.line_order]: event.target.value })}
+        /> : null}
         <small>{item.mandatory ? "필수" : "선택"} · {lineReasonLabel(item.reason_code)}</small>
-      </li>)}</ul> : <p className={styles.approvalHint}>{preview ? "이 문서에 필요한 합의자가 없습니다." : "미리보기 후 문서 정책에 따른 합의자가 표시됩니다."}</p>}
+      </div>)}</div> : <p className={styles.approvalHint}>{preview ? "이 문서에 필요한 합의자가 없습니다." : "미리보기 후 문서 정책에 따른 합의자가 표시됩니다."}</p>}
     </section>
     <section className={styles.approvalLine} aria-labelledby="reference-line-title">
-      <div><div><h3 id="reference-line-title">참조선</h3><span>{preview?.lines.reference.length ?? 0}/{preview?.lines.limits.reference ?? 5}명</span></div></div>
-      {preview && preview.lines.reference.length > 0 ? <ul className={styles.participantList}>{preview.lines.reference.map(item => <li key={item.line_order}>
-        <strong>{item.line_order} · {item.candidates.map(candidate => candidate.display_name).join(", ") || "참조자"}</strong>
-        <span>비차단 알림 · 승인 또는 반려 권한 없음</span>
-      </li>)}</ul> : <p className={styles.approvalHint}>{preview ? "선택된 참조자가 없습니다." : "참조자는 진행을 차단하지 않으며 결정 버튼이 제공되지 않습니다."}</p>}
+      <div><div><h3 id="reference-line-title">참조선</h3><span>{referenceSubjectIds(referenceSubjects).length}/{preview?.lines.limits.reference ?? 5}명</span></div></div>
+      {preview ? <>
+        <Input
+          label="참조자 계정 (쉼표로 구분, 최대 5명)"
+          value={referenceSubjects}
+          onChange={event => setReferenceSubjects(event.target.value)}
+        />
+        <p className={styles.approvalHint}>참조자는 비차단 알림만 받으며 승인 또는 반려 권한이 없습니다.</p>
+      </> : <p className={styles.approvalHint}>참조자는 진행을 차단하지 않으며 결정 버튼이 제공되지 않습니다.</p>}
       {preview ? <>
         {!confirming ? <Button leadingIcon={<FileCheck2 aria-hidden="true" size={16} />} disabled={!allSelected} onClick={() => setConfirming(true)}>상신</Button> : (
           <div className={styles.confirm} role="alert"><p>현재 revision과 결재·합의·참조선을 잠그고 상신합니다.</p><div><Button variant="ghost" onClick={() => setConfirming(false)}>취소</Button><Button loading={pending === "submit"} onClick={() => void submit()}>상신 확인</Button></div></div>
@@ -403,6 +448,10 @@ function revisionCommand(proposal: BusinessProposal, form: {
     expected_version: proposal.version,
     expected_revision: proposal.current_revision_no,
   };
+}
+
+function referenceSubjectIds(value: string): readonly string[] {
+  return [...new Set(value.split(",").map(item => item.trim()).filter(Boolean))];
 }
 
 async function uploadProposalFiles(

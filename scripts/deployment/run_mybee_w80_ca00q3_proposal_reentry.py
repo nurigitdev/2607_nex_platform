@@ -108,7 +108,16 @@ def run_proposal_reentry(
             proposal_id=str(proposal["proposal_id"]),
             first_submitted_revision=int(proposal["first_submitted_revision"]),
             corrected_revision=int(proposal["corrected_revision"]),
-            expected_stage_count=2,
+            expected_stage_count=3,
+            expected_approval_count=int(proposal["approval_stage_count"]),
+            expected_consent_count=int(proposal["consent_stage_count"]),
+            expected_line_revision_ids=(
+                str(proposal["first_line_revision_id"]),
+                str(proposal["corrected_line_revision_id"]),
+            ),
+            expected_reference_count=int(
+                proposal["first_reference_delivery_count"]
+            ),
         )
         if not all(database["checks"].values()):
             failed = [key for key, passed in database["checks"].items() if not passed]
@@ -176,7 +185,16 @@ def run_proposal_reentry(
                 state["proposal"]["first_submitted_revision"]
             ),
             corrected_revision=int(state["proposal"]["corrected_revision"]),
-            expected_stage_count=2,
+            expected_stage_count=3,
+            expected_approval_count=int(state["proposal"]["approval_stage_count"]),
+            expected_consent_count=int(state["proposal"]["consent_stage_count"]),
+            expected_line_revision_ids=(
+                str(state["proposal"]["first_line_revision_id"]),
+                str(state["proposal"]["corrected_line_revision_id"]),
+            ),
+            expected_reference_count=int(
+                state["proposal"]["first_reference_delivery_count"]
+            ),
         )
         replay = values["store"].begin_stage(
             "TEST_MYBEE_003",
@@ -337,6 +355,10 @@ def _proposal_database_evidence(
     first_submitted_revision: int,
     corrected_revision: int,
     expected_stage_count: int,
+    expected_approval_count: int,
+    expected_consent_count: int,
+    expected_line_revision_ids: Sequence[str],
+    expected_reference_count: int,
 ) -> dict[str, Any]:
     engine = create_engine(
         sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool
@@ -415,6 +437,16 @@ def _proposal_database_evidence(
     finally:
         engine.dispose()
     proposal_value = dict(proposal)
+    line_evidence = _business_proposal_line_evidence(
+        urls,
+        tenant_id=tenant_id,
+        proposal_id=proposal_id,
+        expected_revisions=(first_submitted_revision, corrected_revision),
+        expected_approval_count=expected_approval_count,
+        expected_consent_count=expected_consent_count,
+        expected_reference_count=expected_reference_count,
+        expected_line_revision_ids=expected_line_revision_ids,
+    )
     first_case = next(
         (
             item
@@ -474,6 +506,10 @@ def _proposal_database_evidence(
         ),
         "aggregate_envelope_matches": len(envelopes) == 1
         and proposal_value["approved_envelope_id"] == envelopes[0]["envelope_id"],
+        **{
+            f"three_line_{key}": value
+            for key, value in line_evidence["checks"].items()
+        },
     }
     evidence = {
         "schema_version": "mybee_w80_ca00q3_database_evidence.v1",
@@ -483,6 +519,117 @@ def _proposal_database_evidence(
         "approval_cases": approval_cases,
         "decisions": decisions,
         "envelopes": envelopes,
+        "three_line": line_evidence,
+        "secret_included": False,
+        "contact_values_included": False,
+    }
+    return {**evidence, "evidence_hash": semantic_sha256_hash_ref(evidence)}
+
+
+def _business_proposal_line_evidence(
+    urls: Mapping[str, str],
+    *,
+    tenant_id: str,
+    proposal_id: str,
+    expected_revisions: Sequence[int],
+    expected_approval_count: int,
+    expected_consent_count: int,
+    expected_reference_count: int,
+    expected_line_revision_ids: Sequence[str],
+) -> dict[str, Any]:
+    eos = create_engine(sqlalchemy_database_url(urls["nex-eos"]), poolclass=NullPool)
+    wc = create_engine(sqlalchemy_database_url(urls["nex-wc"]), poolclass=NullPool)
+    try:
+        with eos.connect() as connection:
+            revisions = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT line_revision_id::text, document_revision, "
+                        "approval_count, consent_count, reference_count, entry_count, "
+                        "semantic_hash FROM eos_approval_line_revision "
+                        "WHERE tenant_id=:tenant AND document_kind='BUSINESS_PROPOSAL' "
+                        "AND document_id=:proposal ORDER BY document_revision"
+                    ),
+                    {"tenant": tenant_id, "proposal": proposal_id},
+                ).mappings()
+            ]
+            entries = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT e.line_revision_id::text, e.line_type, e.line_order, "
+                        "e.execution_order, e.routing_mode, e.principal_ref, "
+                        "e.authority_role, e.authority_hash "
+                        "FROM eos_approval_line_entry e JOIN eos_approval_line_revision r "
+                        "ON r.tenant_id=e.tenant_id "
+                        "AND r.line_revision_id=e.line_revision_id "
+                        "WHERE r.tenant_id=:tenant "
+                        "AND r.document_kind='BUSINESS_PROPOSAL' "
+                        "AND r.document_id=:proposal "
+                        "ORDER BY r.document_revision, e.line_type, e.line_order"
+                    ),
+                    {"tenant": tenant_id, "proposal": proposal_id},
+                ).mappings()
+            ]
+        with wc.connect() as connection:
+            references = [
+                dict(row)
+                for row in connection.execute(
+                    text(
+                        "SELECT approval_work_item_id::text, source_ref, routing_mode, "
+                        "target_approver_ref, state, semantic_hash, protected_request_ref "
+                        "FROM wc_approval_work_item WHERE tenant_id=:tenant "
+                        "AND routing_mode='REFERENCE' "
+                        "AND protected_request_ref LIKE :proposal_ref "
+                        "ORDER BY source_ref"
+                    ),
+                    {
+                        "tenant": tenant_id,
+                        "proposal_ref": (
+                            f"eos.business-proposal:{proposal_id}:revision:%"
+                        ),
+                    },
+                ).mappings()
+            ]
+    finally:
+        eos.dispose()
+        wc.dispose()
+    revision_ids = [item["line_revision_id"] for item in revisions]
+    expected_ids = list(expected_line_revision_ids)
+    expected_revision_numbers = list(expected_revisions)
+    expected_entry_count = (
+        expected_approval_count + expected_consent_count + expected_reference_count
+    )
+    checks = {
+        "revision_identity_matches_receipt": revision_ids == expected_ids,
+        "document_revisions_match": [item["document_revision"] for item in revisions]
+        == expected_revision_numbers,
+        "line_counts_match_policy": bool(revisions)
+        and all(
+            item["approval_count"] == expected_approval_count
+            and item["consent_count"] == expected_consent_count
+            and item["reference_count"] == expected_reference_count
+            and item["entry_count"] == expected_entry_count
+            for item in revisions
+        ),
+        "entry_inventory_complete": len(entries)
+        == len(revisions) * expected_entry_count,
+        "reference_delivery_once": len(references)
+        == len(revisions) * expected_reference_count
+        and len({item["source_ref"] for item in references}) == len(references),
+        "reference_delivery_non_blocking": all(
+            item["routing_mode"] == "REFERENCE"
+            and item["target_approver_ref"] is not None
+            for item in references
+        ),
+    }
+    evidence = {
+        "schema_version": "mybee_w80_ca00u5a_three_line_evidence.v1",
+        "checks": checks,
+        "line_revisions": revisions,
+        "line_entries": entries,
+        "reference_work_items": references,
         "secret_included": False,
         "contact_values_included": False,
     }

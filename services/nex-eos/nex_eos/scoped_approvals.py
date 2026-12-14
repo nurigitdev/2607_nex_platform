@@ -1475,7 +1475,7 @@ def _nomination_records(
             "stage_order": item["stage_order"],
             "line_type": item.get("line_type") or "APPROVAL",
             "line_order": item.get("line_order") or item["stage_order"],
-            "position_type": item["position_type"],
+            "position_type": item.get("position_type"),
             "subject_id": item["subject_id"],
             "authority_hash": item["authority_hash"],
             "approval_line_hash": item["approval_line_hash"],
@@ -1607,47 +1607,82 @@ def _stage_nominations(
         return []
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise _invalid("stage_nominations must be an array")
-    approval_stages = [
-        stage
-        for stage in stages
-        if str(stage.get("line_type") or "APPROVAL") == "APPROVAL"
-    ]
-    if len(value) != len(approval_stages):
-        raise _invalid("stage_nominations must cover every approval-line stage")
-    stages_by_order = {int(stage["stage_order"]): stage for stage in approval_stages}
+    stages_by_order = {int(stage["stage_order"]): stage for stage in stages}
     admitted: list[dict[str, Any]] = []
     line_hashes: set[str] = set()
+    nominated_orders: set[int] = set()
     for item in value:
         if not isinstance(item, Mapping):
             raise _invalid("stage_nominations entries must be objects")
-        if set(item) != {
-            "stage_order",
-            "position_type",
-            "subject_id",
-            "authority_hash",
-            "approval_line_hash",
-        }:
-            raise _invalid("stage_nominations fields do not match the contract")
         stage_order = _positive_int("stage_order", item.get("stage_order"))
         stage = stages_by_order.get(stage_order)
-        if stage is None:
+        if stage is None or stage_order in nominated_orders:
             raise _invalid("stage_nominations do not match the approval policy")
-        position_type = _scoped_id(
-            "position_type", item.get("position_type"), 32
-        )
+        nominated_orders.add(stage_order)
+        line_type = str(stage.get("line_type") or "APPROVAL")
         subject_id = _scoped_id("subject_id", item.get("subject_id"), 128)
-        if position_type != stage["position_type"]:
-            raise _invalid("stage_nominations do not match the approval policy")
         if subject_id == requester_id:
             raise _denied("Document requester cannot nominate self as approver")
         line_hash = _hash_ref(
             "approval_line_hash", item.get("approval_line_hash")
         )
         line_hashes.add(line_hash)
+        if line_type == "APPROVAL":
+            if set(item) != {
+                "stage_order",
+                "position_type",
+                "subject_id",
+                "authority_hash",
+                "approval_line_hash",
+            }:
+                raise _invalid("stage_nominations fields do not match the contract")
+            position_type = _scoped_id(
+                "position_type", item.get("position_type"), 32
+            )
+            if position_type != stage["position_type"]:
+                raise _invalid("stage_nominations do not match the approval policy")
+            admitted.append(
+                {
+                    "stage_order": stage_order,
+                    "position_type": position_type,
+                    "subject_id": subject_id,
+                    "authority_hash": _hash_ref(
+                        "authority_hash", item.get("authority_hash")
+                    ),
+                    "approval_line_hash": line_hash,
+                }
+            )
+            continue
+        if set(item) != {
+            "stage_order",
+            "line_order",
+            "line_type",
+            "routing_mode",
+            "authority_role",
+            "subject_id",
+            "authority_hash",
+            "approval_line_hash",
+        }:
+            raise _invalid("stage_nominations fields do not match the contract")
+        authority_role = _scoped_id(
+            "authority_role", item.get("authority_role"), 64
+        )
+        line_order = _positive_int("line_order", item.get("line_order"))
+        if (
+            item.get("line_type") != "CONSENT"
+            or item.get("routing_mode") != "DIRECT_PRINCIPAL"
+            or stage.get("routing_mode") != "AUTHORITY_ROLE"
+            or authority_role != stage.get("authority_role")
+            or line_order != int(stage.get("line_order") or stage_order)
+        ):
+            raise _invalid("stage_nominations do not match the approval policy")
         admitted.append(
             {
                 "stage_order": stage_order,
-                "position_type": position_type,
+                "line_order": line_order,
+                "line_type": "CONSENT",
+                "routing_mode": "DIRECT_PRINCIPAL",
+                "authority_role": authority_role,
                 "subject_id": subject_id,
                 "authority_hash": _hash_ref(
                     "authority_hash", item.get("authority_hash")
@@ -1655,6 +1690,13 @@ def _stage_nominations(
                 "approval_line_hash": line_hash,
             }
         )
+    required_approval_orders = {
+        int(stage["stage_order"])
+        for stage in stages
+        if str(stage.get("line_type") or "APPROVAL") == "APPROVAL"
+    }
+    if not required_approval_orders.issubset(nominated_orders):
+        raise _invalid("stage_nominations must cover every approval-line stage")
     if len(line_hashes) != 1:
         raise _invalid("stage_nominations must bind one approval line hash")
     return admitted

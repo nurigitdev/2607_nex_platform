@@ -42,7 +42,11 @@ describe("business proposal client port", () => {
     expect(preview.lines.approval).toHaveLength(1);
     await client.selectApprovalLine(PROPOSAL_ID, {
       preview,
-      selectedApprovers: [{ stage_order: 1, subject_id: "lead-1" }],
+      selection: {
+        selectedApprovers: [{ stage_order: 1, subject_id: "lead-1" }],
+        selectedConsents: [],
+        selectedReferences: [{ subject_id: "observer-1" }],
+      },
     });
 
     expect(fetchImpl).toHaveBeenNthCalledWith(
@@ -51,7 +55,11 @@ describe("business proposal client port", () => {
       expect.objectContaining({ credentials: "include" }),
     );
     expect(JSON.parse(String((fetchImpl as ReturnType<typeof vi.fn>).mock.calls[1][1]?.body))).toEqual(
-      expect.objectContaining({ effective_at: "2026-11-26T09:00:00+00:00" }),
+      expect.objectContaining({
+        effective_at: "2026-11-26T09:00:00+00:00",
+        selected_consents: [],
+        selected_references: [{ subject_id: "observer-1" }],
+      }),
     );
   });
 

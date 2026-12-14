@@ -10,6 +10,10 @@ import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 
 const PHASES = new Set(["policy", "proposal", "post-restart"]);
 const STAGES = ["TEAM_LEAD", "GROUP_LEAD"];
+const CONSENT_ROLE_BY_PROFILE = new Map([
+  ["FINANCE_CONSENTER", "finance_approver"],
+  ["ACCOUNTING_APPROVER", "finance_approver"],
+]);
 
 export function required(name) {
   const value = String(process.env[name] ?? "").trim();
@@ -29,6 +33,25 @@ export function actorByAlias(value, alias) {
   const actor = value.actors.find(item => item.alias === alias);
   if (!actor) throw new Error(`ProfileActorMissing:${alias}`);
   return actor;
+}
+
+export function proposalParticipation(value, scenario) {
+  const consentSelector = scenario.approval_expectation?.consent_selectors?.[0];
+  const referenceSelectors = scenario.approval_expectation?.reference_selectors ?? [];
+  if (!consentSelector || consentSelector.selector_type !== "AUTHORITY_PROFILE") {
+    throw new Error("ProposalConsentSelectorInvalid");
+  }
+  const authorityRole = CONSENT_ROLE_BY_PROFILE.get(consentSelector.selector_value);
+  if (!authorityRole) throw new Error(`ProposalConsentAuthorityUnsupported:${consentSelector.selector_value}`);
+  const consentActors = value.actors
+    .filter(actor => actor.authority_profiles.includes(consentSelector.selector_value))
+    .sort((left, right) => left.employee_id.localeCompare(right.employee_id));
+  if (consentActors.length < 1) throw new Error("ProposalConsentActorUnavailable");
+  const referenceActors = referenceSelectors.map(selector => {
+    if (selector.selector_type !== "ACTOR_ALIAS") throw new Error("ProposalReferenceSelectorInvalid");
+    return actorByAlias(value, selector.selector_value);
+  });
+  return { authorityRole, consentActor: consentActors[0], referenceActors };
 }
 
 function proposalActors(value) {
@@ -53,7 +76,7 @@ function proposalActors(value) {
     }
     return candidates[0];
   });
-  return { requester, approvers };
+  return { requester, approvers, ...proposalParticipation(value, scenario) };
 }
 
 export function stableUuid(domain, ...values) {
@@ -152,11 +175,20 @@ async function policyPhase(browser, value, password) {
     transaction_type: required("NEX_MYBEE_W80_CA00Q3_TRANSACTION_TYPE"),
     status: "ACTIVE",
     effective_from: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-    stages: STAGES.map(positionType => ({
-      position_type: positionType,
-      quorum_count: 1,
-      separation_policy: "REQUESTER_EXCLUDED"
-    }))
+    stages: [
+      ...STAGES.map(positionType => ({
+        position_type: positionType,
+        quorum_count: 1,
+        separation_policy: "REQUESTER_EXCLUDED"
+      })),
+      {
+        line_type: "CONSENT",
+        routing_mode: "AUTHORITY_ROLE",
+        authority_role: proposalParticipation(value, scenario).authorityRole,
+        quorum_count: 1,
+        separation_policy: "REQUESTER_EXCLUDED",
+      },
+    ]
   };
   const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
   try {
@@ -170,7 +202,9 @@ async function policyPhase(browser, value, password) {
       status: "PASS",
       policy_id: policyId,
       policy_hash: created.body.policy_hash,
-      stage_count: STAGES.length,
+      stage_count: STAGES.length + 1,
+      approval_stage_count: STAGES.length,
+      consent_stage_count: 1,
       replay: true,
       screenshots: [await capture(page, "10-proposal-policy-registered.png")]
     };
@@ -209,7 +243,11 @@ export async function saveReviewedRevision(page, title, content, attachmentName)
   return body;
 }
 
-export async function previewAndSubmit(page, proposal, approvers) {
+export async function previewAndSubmit(page, proposal, approvers, {
+  consentActor = null,
+  consentMode = "ROLE_POOL",
+  referenceActors = [],
+} = {}) {
   await openProposal(page, proposal.current_revision.title);
   const previewResponse = page.waitForResponse(response =>
     response.request().method() === "POST" &&
@@ -232,11 +270,26 @@ export async function previewAndSubmit(page, proposal, approvers) {
       + `${preview.approval_policy_id ?? "unknown"}`
     );
   }
-  const selects = page.getByRole("combobox", { name: /단계/ });
+  const approvalSection = page.locator('section[aria-labelledby="approval-line-title"]');
+  const selects = approvalSection.getByRole("combobox", { name: /단계/ });
   await selects.nth(approvers.length - 1).waitFor({ timeout: 60_000 });
   if (await selects.count() !== approvers.length) throw new Error("ProposalApprovalStageCountMismatch");
   for (let index = 0; index < approvers.length; index += 1) {
     await selects.nth(index).selectOption(approvers[index].employee_id);
+  }
+  const consentSection = page.locator('section[aria-labelledby="consent-line-title"]');
+  const consentSelects = consentSection.getByRole("combobox", { name: /단계/ });
+  if (await consentSelects.count() !== 1) throw new Error("ProposalConsentStageCountMismatch");
+  if (consentMode === "DIRECT") {
+    if (!consentActor) throw new Error("ProposalDirectConsentActorMissing");
+    await consentSelects.first().selectOption(consentActor.employee_id);
+    await consentSection.getByLabel(/직접 지정 사유/).fill("품의 책임 회계 검토자 직접 지정");
+  } else if (consentMode !== "ROLE_POOL") {
+    throw new Error(`ProposalConsentModeUnsupported:${consentMode}`);
+  }
+  if (referenceActors.length > 0) {
+    await page.getByLabel("참조자 계정 (쉼표로 구분, 최대 5명)")
+      .fill(referenceActors.map(actor => actor.employee_id).join(","));
   }
   await page.getByRole("button", { name: "상신", exact: true }).click();
   const responsePromise = page.waitForResponse(response =>
@@ -259,7 +312,12 @@ export async function previewAndSubmit(page, proposal, approvers) {
     body: JSON.stringify(request.postDataJSON())
   });
   if (replay.status !== 200) throw new Error(`ProposalSubmissionReplayFailed:${replay.status}`);
-  return { replay_status: replay.status };
+  return {
+    replay_status: replay.status,
+    line_revision_id: responseBody.approval_line_revision?.line_revision_id ?? null,
+    reference_delivery_count:
+      responseBody.reference_delivery_receipt?.references?.length ?? 0,
+  };
 }
 
 export async function waitProposal(page, proposalId, state) {
@@ -293,6 +351,14 @@ export async function decide(browser, actor, password, title, action, reason, sc
     if (await item.count() === 0) throw new Error(`ProposalDecisionGateUnavailable:${actor.alias}`);
     await item.click();
     await page.getByRole("heading", { name: "승인 결정", exact: true }).waitFor();
+    const claim = page.getByRole("button", { name: "담당하기", exact: true });
+    if (await claim.isVisible().catch(() => false)) {
+      await claim.click();
+      await page.getByText(
+        "이 요청은 현재 계정에 배정되었습니다. 승인 또는 반려를 결정해 주세요.",
+        { exact: true },
+      ).waitFor();
+    }
     let observed = null;
     const observer = request => {
       const path = new URL(request.url()).pathname;
@@ -348,7 +414,7 @@ export async function decide(browser, actor, password, title, action, reason, sc
 }
 
 async function proposalPhase(browser, value, password) {
-  const { requester, approvers } = proposalActors(value);
+  const { requester, approvers, consentActor, referenceActors } = proposalActors(value);
   const scenario = value.scenarios.proposal_two_stage;
   const proposalId = stableUuid(
     "ca00q3-proposal",
@@ -358,6 +424,7 @@ async function proposalPhase(browser, value, password) {
   const { context, page } = await authenticatedPage(browser, requester.employee_id, password);
   const screenshots = [];
   let firstSubmitted;
+  let firstSubmissionReceipt;
   try {
     const command = {
       proposal_id: proposalId,
@@ -396,7 +463,11 @@ async function proposalPhase(browser, value, password) {
       `${scenario.attachment_fixture_aliases[0]}.pdf`
     );
     screenshots.push(await capture(page, "11-proposal-initial-reviewed.png"));
-    await previewAndSubmit(page, reviewed, approvers);
+    firstSubmissionReceipt = await previewAndSubmit(page, reviewed, approvers, {
+      consentActor,
+      consentMode: "ROLE_POOL",
+      referenceActors,
+    });
     firstSubmitted = await waitProposal(page, proposalId, "SUBMITTED");
     screenshots.push(await capture(page, "12-proposal-initial-submitted.png"));
   } finally {
@@ -417,6 +488,7 @@ async function proposalPhase(browser, value, password) {
 
   const correction = await authenticatedPage(browser, requester.employee_id, password);
   let correctedSubmitted;
+  let correctedSubmissionReceipt;
   try {
     const rejected = await waitProposal(correction.page, proposalId, "REJECTED");
     await openProposal(correction.page, scenario.title);
@@ -431,7 +503,11 @@ async function proposalPhase(browser, value, password) {
       throw new Error("ProposalCorrectionRevisionNotAppendOnly");
     }
     screenshots.push(await capture(correction.page, "14-proposal-corrected-draft.png"));
-    await previewAndSubmit(correction.page, revised, approvers);
+    correctedSubmissionReceipt = await previewAndSubmit(correction.page, revised, approvers, {
+      consentActor,
+      consentMode: "ROLE_POOL",
+      referenceActors,
+    });
     correctedSubmitted = await waitProposal(correction.page, proposalId, "SUBMITTED");
     if (correctedSubmitted.current_revision_no !== firstSubmitted.current_revision_no + 1) {
       throw new Error("ProposalCorrectionSubmissionRevisionInvalid");
@@ -455,6 +531,17 @@ async function proposalPhase(browser, value, password) {
     decisions.push(decision);
     screenshots.push(decision.screenshot);
   }
+  const consentDecision = await decide(
+    browser,
+    consentActor,
+    password,
+    scenario.title,
+    "APPROVE",
+    "",
+    "16-proposal-corrected-consent-approved.png",
+  );
+  decisions.push(consentDecision);
+  screenshots.push(consentDecision.screenshot);
 
   const finalSession = await authenticatedPage(browser, requester.employee_id, password);
   try {
@@ -471,6 +558,12 @@ async function proposalPhase(browser, value, password) {
       first_case_id: firstSubmitted.approval_case_id,
       corrected_case_id: correctedSubmitted.approval_case_id,
       approved_envelope_id: approved.approved_envelope_id,
+      approval_stage_count: approvers.length,
+      consent_stage_count: 1,
+      first_line_revision_id: firstSubmissionReceipt.line_revision_id,
+      corrected_line_revision_id: correctedSubmissionReceipt.line_revision_id,
+      first_reference_delivery_count: firstSubmissionReceipt.reference_delivery_count,
+      corrected_reference_delivery_count: correctedSubmissionReceipt.reference_delivery_count,
       rejection_reason: rejectionReason,
       rejection_replay_status: rejection.replay_status,
       approval_decisions: decisions.map(item => ({

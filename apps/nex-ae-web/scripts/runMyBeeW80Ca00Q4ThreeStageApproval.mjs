@@ -12,6 +12,7 @@ import {
   fetchJson,
   gotoRoute,
   openProposal,
+  proposalParticipation,
   previewAndSubmit,
   profile,
   protectedText,
@@ -62,7 +63,12 @@ function proposalActors(value) {
     !approvers.some(approver => approver.alias === actor.alias)
   );
   if (outsiders.length < 1) throw new Error("NonNominatedApproverMissing");
-  return { requester, approvers, outsider: outsiders[0] };
+  return {
+    requester,
+    approvers,
+    outsider: outsiders[0],
+    ...proposalParticipation(value, scenario),
+  };
 }
 
 async function policyPhase(browser, value, password) {
@@ -82,11 +88,20 @@ async function policyPhase(browser, value, password) {
     transaction_type: required("NEX_MYBEE_W80_CA00Q4_TRANSACTION_TYPE"),
     status: "ACTIVE",
     effective_from: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-    stages: STAGES.map(positionType => ({
-      position_type: positionType,
-      quorum_count: 1,
-      separation_policy: "REQUESTER_EXCLUDED",
-    })),
+    stages: [
+      ...STAGES.map(positionType => ({
+        position_type: positionType,
+        quorum_count: 1,
+        separation_policy: "REQUESTER_EXCLUDED",
+      })),
+      {
+        line_type: "CONSENT",
+        routing_mode: "AUTHORITY_ROLE",
+        authority_role: proposalParticipation(value, scenario).authorityRole,
+        quorum_count: 1,
+        separation_policy: "REQUESTER_EXCLUDED",
+      },
+    ],
   };
   const { context, page } = await authenticatedPage(browser, admin.employee_id, password);
   try {
@@ -109,7 +124,9 @@ async function policyPhase(browser, value, password) {
       status: "PASS",
       policy_id: policyId,
       policy_hash: created.body.policy_hash,
-      stage_count: STAGES.length,
+      stage_count: STAGES.length + 1,
+      approval_stage_count: STAGES.length,
+      consent_stage_count: 1,
       stage_types: STAGES,
       replay: true,
       screenshots: [await capture(page, "20-three-stage-policy-registered.png")],
@@ -235,7 +252,7 @@ async function negativeAuthorityMatrix(browser, value, password, title) {
 }
 
 async function approvalPhase(browser, value, password) {
-  const { requester, approvers } = proposalActors(value);
+  const { requester, approvers, consentActor, referenceActors } = proposalActors(value);
   const scenario = value.scenarios.proposal_three_stage;
   const proposalId = stableUuid(
     "ca00q4-proposal",
@@ -245,6 +262,7 @@ async function approvalPhase(browser, value, password) {
   const screenshots = [];
   const requesterSession = await authenticatedPage(browser, requester.employee_id, password);
   let submitted;
+  let submissionReceipt;
   try {
     const command = {
       proposal_id: proposalId,
@@ -279,7 +297,11 @@ async function approvalPhase(browser, value, password) {
       `${scenario.attachment_fixture_aliases[0]}.pdf`
     );
     screenshots.push(await capture(requesterSession.page, "21-three-stage-proposal-reviewed.png"));
-    await previewAndSubmit(requesterSession.page, reviewed, approvers);
+    submissionReceipt = await previewAndSubmit(requesterSession.page, reviewed, approvers, {
+      consentActor,
+      consentMode: "DIRECT",
+      referenceActors,
+    });
     submitted = await waitProposal(requesterSession.page, proposalId, "SUBMITTED");
     screenshots.push(await capture(requesterSession.page, "22-three-stage-proposal-submitted.png"));
   } finally {
@@ -307,6 +329,17 @@ async function approvalPhase(browser, value, password) {
     decisions.push(decision);
     screenshots.push(decision.screenshot);
   }
+  const consentDecision = await decide(
+    browser,
+    consentActor,
+    password,
+    scenario.title,
+    "APPROVE",
+    "",
+    "23-three-stage-consent-approved.png",
+  );
+  decisions.push(consentDecision);
+  screenshots.push(consentDecision.screenshot);
 
   const finalSession = await authenticatedPage(browser, requester.employee_id, password);
   try {
@@ -321,7 +354,11 @@ async function approvalPhase(browser, value, password) {
       submitted_revision: submitted.current_revision_no,
       approval_case_id: submitted.approval_case_id,
       approved_envelope_id: approved.approved_envelope_id,
-      stage_count: approvers.length,
+      stage_count: approvers.length + 1,
+      approval_stage_count: approvers.length,
+      consent_stage_count: 1,
+      line_revision_id: submissionReceipt.line_revision_id,
+      reference_delivery_count: submissionReceipt.reference_delivery_count,
       stage_types: STAGES,
       decisions: decisions.map(item => ({
         actor_alias: item.actor_alias,

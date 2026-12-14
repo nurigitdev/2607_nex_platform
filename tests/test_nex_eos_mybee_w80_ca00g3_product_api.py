@@ -156,6 +156,8 @@ class FakeRepository:
 
 
 class FakeApprovalService:
+    selection = None
+
     def preview(self, **kwargs):
         return {
             "tenant_id": TENANT,
@@ -176,6 +178,7 @@ class FakeApprovalService:
         }
 
     def select_line(self, **kwargs):
+        self.selection = kwargs["selection"]
         return {"approval_line_hash": "sha256:" + "d" * 64, "approvers": []}
 
 
@@ -302,6 +305,14 @@ def test_product_api_covers_create_revise_get_preview_and_select_commands() -> N
             "preview_hash": "sha256:" + "b" * 64,
             "revision_no": 1,
             "selected_approvers": [],
+            "selected_consents": [
+                {
+                    "line_order": 1,
+                    "subject_id": "finance-1",
+                    "manual_change_reason": "Named finance reviewer",
+                }
+            ],
+            "selected_references": [{"subject_id": "observer-1"}],
         },
     )
 
@@ -310,6 +321,9 @@ def test_product_api_covers_create_revise_get_preview_and_select_commands() -> N
     assert fetched.status_code == 200
     assert preview.status_code == 200
     assert selected.status_code == 200
+    selection = client.app.state.eos_business_proposal_approval.selection
+    assert selection.selected_consents[0]["subject_id"] == "finance-1"
+    assert selection.selected_references == [{"subject_id": "observer-1"}]
 
 
 def test_product_api_maps_not_found_dependency_and_typed_failures() -> None:

@@ -93,6 +93,23 @@ export interface BusinessProposalApprovalPreview {
   };
 }
 
+export interface BusinessProposalApprovalSelection {
+  readonly selectedApprovers: readonly {
+    readonly stage_order: number;
+    readonly subject_id: string;
+    readonly manual_change_reason?: string;
+  }[];
+  readonly selectedConsents?: readonly {
+    readonly line_order: number;
+    readonly subject_id: string;
+    readonly manual_change_reason: string;
+  }[];
+  readonly selectedReferences?: readonly {
+    readonly subject_id: string;
+    readonly manual_change_reason?: string;
+  }[];
+}
+
 export interface ProposalRevisionCommand {
   readonly proposal_id: string;
   readonly revision_id: string;
@@ -129,13 +146,13 @@ export interface BusinessProposalClientPort {
     proposalId: string,
     input: {
       readonly preview: BusinessProposalApprovalPreview;
-      readonly selectedApprovers: readonly { readonly stage_order: number; readonly subject_id: string }[];
+      readonly selection: BusinessProposalApprovalSelection;
     },
   ) => Promise<Record<string, unknown>>;
   readonly submit: (
     proposal: BusinessProposal,
     preview: BusinessProposalApprovalPreview,
-    selectedApprovers: readonly { readonly stage_order: number; readonly subject_id: string }[],
+    selection: BusinessProposalApprovalSelection,
   ) => Promise<BusinessProposal>;
 }
 
@@ -212,7 +229,7 @@ export function createBusinessProposalClient({
     },
     async selectApprovalLine(proposalId: string, input: {
       readonly preview: BusinessProposalApprovalPreview;
-      readonly selectedApprovers: readonly { readonly stage_order: number; readonly subject_id: string }[];
+      readonly selection: BusinessProposalApprovalSelection;
     }) {
       return request(`/api/v1/business-proposals/${encodeURIComponent(proposalId)}:select-approval-line`, {
         method: "POST",
@@ -220,14 +237,16 @@ export function createBusinessProposalClient({
           effective_at: input.preview.effective_at,
           preview_hash: input.preview.preview_hash,
           revision_no: input.preview.revision_no,
-          selected_approvers: input.selectedApprovers,
+          selected_approvers: input.selection.selectedApprovers,
+          selected_consents: input.selection.selectedConsents ?? [],
+          selected_references: input.selection.selectedReferences ?? [],
         }),
       });
     },
     async submit(
       proposal: BusinessProposal,
       preview: BusinessProposalApprovalPreview,
-      selectedApprovers: readonly { readonly stage_order: number; readonly subject_id: string }[],
+      selection: BusinessProposalApprovalSelection,
     ) {
       const payload = await request(`/api/v1/business-proposals/${encodeURIComponent(proposal.proposal_id)}:submit`, {
         method: "POST",
@@ -236,7 +255,9 @@ export function createBusinessProposalClient({
           expected_version: proposal.version,
           expected_revision: proposal.current_revision_no,
           preview_hash: preview.preview_hash,
-          selected_approvers: selectedApprovers,
+          selected_approvers: selection.selectedApprovers,
+          selected_consents: selection.selectedConsents ?? [],
+          selected_references: selection.selectedReferences ?? [],
         }),
       });
       return projectProposal(payload);

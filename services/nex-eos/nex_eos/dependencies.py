@@ -30,6 +30,9 @@ from .allocation_plans import (
 )
 from .allocation_reconciliation import EosAllocationReconciliationService
 from .approval_instances import SqlAlchemyEosApprovalInstanceRepository
+from .approval_line_authority import EosApprovalLineAuthorityService
+from .approval_line_wc import EosApprovalLineWcRouter
+from .approval_lines import SqlAlchemyEosApprovalLineRevisionRepository
 from .approval_policies import SqlAlchemyEosApprovalPolicyRepository
 from .approval_transitions import (
     EosBusinessApprovalTransitionService,
@@ -142,10 +145,6 @@ from .pnl_privacy import (
     SqlAlchemyEosPnlPrivacyRepository,
 )
 from .project_application_approvals import EosProjectApplicationApprovalService
-from .project_initial_budget_detail_admission import (
-    EosProjectInitialBudgetDetailAdmissionService,
-)
-from .project_initial_budget_finalizer import EosProjectInitialBudgetFinalizer
 from .project_applications import (
     EosProjectApplicationService,
     SqlAlchemyEosProjectApplicationRepository,
@@ -167,6 +166,10 @@ from .project_expense_query import (
     EosProjectExpenseQueryService,
     SqlAlchemyEosProjectExpenseQueryRepository,
 )
+from .project_initial_budget_detail_admission import (
+    EosProjectInitialBudgetDetailAdmissionService,
+)
+from .project_initial_budget_finalizer import EosProjectInitialBudgetFinalizer
 from .project_memberships import SqlAlchemyEosProjectMembershipRepository
 from .project_operations import EosGovernedProjectService
 from .project_pnl import SqlAlchemyEosProjectPnlRepository
@@ -541,6 +544,22 @@ def build_eos_dependencies(
         and authorization_source is not None
         else None
     )
+    business_proposal_line_revisions = (
+        SqlAlchemyEosApprovalLineRevisionRepository(database_runtime.session_factory)
+        if database_runtime is not None
+        else None
+    )
+    business_proposal_line_authority = (
+        EosApprovalLineAuthorityService(
+            organization_candidates=approval_candidate_authority,
+            role_candidates=oa_membership_authority,
+            effective_authorization=authorization_source,
+        )
+        if approval_candidate_authority is not None
+        and oa_membership_authority is not None
+        and authorization_source is not None
+        else None
+    )
     business_proposal_approval = (
         EosBusinessProposalApprovalService(
             business_proposals,
@@ -549,6 +568,8 @@ def build_eos_dependencies(
             approval_policies,
             approval_candidate_authority,
             requester_authority=approval_candidate_authority,
+            line_authority=business_proposal_line_authority,
+            line_revisions=business_proposal_line_revisions,
         )
         if database_runtime is not None
         and business_proposals is not None
@@ -708,6 +729,21 @@ def build_eos_dependencies(
         EosBusinessProposalLifecycleService(
             proposals=business_proposals,
             scoped_approvals=scoped_approval_service,
+            line_revisions=business_proposal_line_revisions,
+            reference_router=(
+                EosApprovalLineWcRouter(
+                    line_revisions=business_proposal_line_revisions,
+                    progress=None,
+                    wc_client=HttpWcApprovalWorkItemClient(
+                        base_url=environ.get(
+                            "NEX_WC_BASE_URL", DEFAULT_WC_BASE_URL
+                        ),
+                        service_token=wc_token,
+                    ),
+                )
+                if business_proposal_line_revisions is not None and wc_token
+                else None
+            ),
         )
         if business_proposals is not None and scoped_approval_service is not None
         else None

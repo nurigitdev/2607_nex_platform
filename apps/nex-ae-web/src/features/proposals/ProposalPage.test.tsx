@@ -58,6 +58,47 @@ describe("proposal review workspace", () => {
     expect(await screen.findByText("품의서를 상신했습니다.")).toBeInTheDocument();
   });
 
+  it("submits direct consent and non-blocking references through the typed selection", async () => {
+    const user = userEvent.setup();
+    const selectApprovalLine = vi.fn(async () => ({}));
+    const submit = vi.fn(async () => ({ ...PROPOSAL, state: "SUBMITTED" as const }));
+    renderPage(client({ selectApprovalLine, submit }));
+    await screen.findByRole(
+      "heading",
+      { name: "외부 용역비 사용 품의" },
+      ASYNC_RENDER_OPTIONS,
+    );
+    await user.click(screen.getByRole("button", { name: "세 줄 미리보기" }));
+    await user.selectOptions(
+      await screen.findByLabelText("1단계 · finance_approver"),
+      "finance-1",
+    );
+    await user.type(await screen.findByLabelText(/직접 지정 사유/), "전담 회계 검토자");
+    await user.type(
+      screen.getByLabelText("참조자 계정 (쉼표로 구분, 최대 5명)"),
+      "observer-1, observer-2",
+    );
+    await user.click(screen.getByRole("button", { name: "상신" }));
+    await user.click(screen.getByRole("button", { name: "상신 확인" }));
+
+    await waitFor(() => expect(selectApprovalLine).toHaveBeenCalledTimes(1));
+    expect(selectApprovalLine.mock.calls[0][1].selection).toEqual({
+      selectedApprovers: [{ stage_order: 1, subject_id: "lead-1" }],
+      selectedConsents: [{
+        line_order: 1,
+        subject_id: "finance-1",
+        manual_change_reason: "전담 회계 검토자",
+      }],
+      selectedReferences: [
+        { subject_id: "observer-1" },
+        { subject_id: "observer-2" },
+      ],
+    });
+    expect(submit.mock.calls[0][2]).toEqual(
+      selectApprovalLine.mock.calls[0][1].selection,
+    );
+  });
+
   it("places the approval line before the editable body and invalidates stale previews", async () => {
     const user = userEvent.setup();
     const view = renderPage(client());
@@ -323,7 +364,7 @@ const PREVIEW: BusinessProposalApprovalPreview = {
       position_type: null,
       authority_role: "finance_approver",
       reason_code: "FINANCE_CONSENT",
-      candidates: [],
+      candidates: [{ subject_id: "finance-1", display_name: "최 회계", authority_hash: "sha256:" + "e".repeat(64) }],
     }],
     reference: [{
       line_type: "REFERENCE",

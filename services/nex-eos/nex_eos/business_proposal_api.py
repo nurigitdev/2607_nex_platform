@@ -217,6 +217,12 @@ def register_business_proposal_routes(app: FastAPI) -> None:
                     selected_approvers=_object_list(
                         "selected_approvers", payload.get("selected_approvers")
                     ),
+                    selected_consents=_object_list(
+                        "selected_consents", payload.get("selected_consents", [])
+                    ),
+                    selected_references=_object_list(
+                        "selected_references", payload.get("selected_references", [])
+                    ),
                 ),
             )
 
@@ -251,6 +257,12 @@ def register_business_proposal_routes(app: FastAPI) -> None:
             selected_approvers = _object_list(
                 "selected_approvers", payload.get("selected_approvers")
             )
+            selected_consents = _object_list(
+                "selected_consents", payload.get("selected_consents", [])
+            )
+            selected_references = _object_list(
+                "selected_references", payload.get("selected_references", [])
+            )
             existing = repository.get(
                 tenant_id=tenant_id,
                 proposal_id=proposal_id,
@@ -268,6 +280,8 @@ def register_business_proposal_routes(app: FastAPI) -> None:
                     expected_revision=expected_revision,
                     expected_preview_hash=str(payload.get("preview_hash", "")),
                     selected_approvers=selected_approvers,
+                    selected_consents=selected_consents,
+                    selected_references=selected_references,
                 )
                 return JSONResponse(
                     {
@@ -296,6 +310,8 @@ def register_business_proposal_routes(app: FastAPI) -> None:
                     proposal_id=proposal_id,
                     revision_no=expected_revision,
                     selected_approvers=selected_approvers,
+                    selected_consents=selected_consents,
+                    selected_references=selected_references,
                 ),
             )
             normalization = preview["normalized_amount_evidence"]

@@ -117,7 +117,7 @@ def run_three_stage_approval(
             proposal_id=str(q3_proposal["proposal_id"]),
             first_submitted_revision=int(q3_proposal["first_submitted_revision"]),
             corrected_revision=int(q3_proposal["corrected_revision"]),
-            expected_stage_count=2,
+            expected_stage_count=3,
         )
         if not all(q3_database["checks"].values()):
             failed = [
@@ -196,7 +196,11 @@ def run_three_stage_approval(
             tenant_id=str(admitted.profile["tenant"]["tenant_id"]),
             proposal_id=str(approval["proposal_id"]),
             submitted_revision=int(approval["submitted_revision"]),
-            expected_stage_count=3,
+            expected_stage_count=4,
+            expected_approval_count=int(approval["approval_stage_count"]),
+            expected_consent_count=int(approval["consent_stage_count"]),
+            expected_line_revision_id=str(approval["line_revision_id"]),
+            expected_reference_count=int(approval["reference_delivery_count"]),
             browser=approval,
         )
         if not all(database["checks"].values()):
@@ -281,7 +285,7 @@ def run_three_stage_approval(
                 state["q3_proposal"]["first_submitted_revision"]
             ),
             corrected_revision=int(state["q3_proposal"]["corrected_revision"]),
-            expected_stage_count=2,
+            expected_stage_count=3,
         )
         q3_replay = values["store"].begin_stage(
             "TEST_MYBEE_003",
@@ -318,7 +322,13 @@ def run_three_stage_approval(
             tenant_id=str(admitted.profile["tenant"]["tenant_id"]),
             proposal_id=str(state["approval"]["proposal_id"]),
             submitted_revision=int(state["approval"]["submitted_revision"]),
-            expected_stage_count=3,
+            expected_stage_count=4,
+            expected_approval_count=int(state["approval"]["approval_stage_count"]),
+            expected_consent_count=int(state["approval"]["consent_stage_count"]),
+            expected_line_revision_id=str(state["approval"]["line_revision_id"]),
+            expected_reference_count=int(
+                state["approval"]["reference_delivery_count"]
+            ),
             browser=state["approval"],
         )
         replay = values["store"].begin_stage(
@@ -496,6 +506,10 @@ def _three_stage_database_evidence(
     proposal_id: str,
     submitted_revision: int,
     expected_stage_count: int,
+    expected_approval_count: int,
+    expected_consent_count: int,
+    expected_line_revision_id: str,
+    expected_reference_count: int,
     browser: Mapping[str, Any],
 ) -> dict[str, Any]:
     engine = create_engine(
@@ -583,6 +597,16 @@ def _three_stage_database_evidence(
     finally:
         engine.dispose()
     proposal_value = dict(proposal)
+    line_evidence = q3._business_proposal_line_evidence(
+        urls,
+        tenant_id=tenant_id,
+        proposal_id=proposal_id,
+        expected_revisions=(submitted_revision,),
+        expected_approval_count=expected_approval_count,
+        expected_consent_count=expected_consent_count,
+        expected_reference_count=expected_reference_count,
+        expected_line_revision_ids=(expected_line_revision_id,),
+    )
     negative = browser.get("negative_authority_matrix", {})
     inactive = negative.get("inactive_later_stages", [])
     self_denial = negative.get("self_approval_denied", {})
@@ -635,6 +659,10 @@ def _three_stage_database_evidence(
         and envelopes[0]["state"] == "ACTIVE",
         "aggregate_envelope_matches": len(envelopes) == 1
         and proposal_value["approved_envelope_id"] == envelopes[0]["envelope_id"],
+        **{
+            f"three_line_{key}": value
+            for key, value in line_evidence["checks"].items()
+        },
     }
     evidence = {
         "schema_version": "mybee_w80_ca00q4_database_evidence.v1",
@@ -644,6 +672,7 @@ def _three_stage_database_evidence(
         "approval_cases": approval_cases,
         "decisions": decisions,
         "envelopes": envelopes,
+        "three_line": line_evidence,
         "secret_included": False,
         "contact_values_included": False,
     }

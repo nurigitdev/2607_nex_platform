@@ -59,6 +59,7 @@ MyBee office-work AX Service Phase-1 program.
 52. `NeX_MyBee_W80_CA00S_8B_Project_Application_Budget_Intent_and_Product_Workflow_Closure_v1.1.md`
 53. `NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`
 54. `NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`
+55. `NeX_MyBee_W80_CA00U_5A_BusinessProposal_Three_Line_Product_Activation_Closure_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
