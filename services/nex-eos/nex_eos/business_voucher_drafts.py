@@ -17,6 +17,10 @@ from .approval_policies import (
     SqlAlchemyEosApprovalPolicyRepository,
 )
 from .approved_documents import SqlAlchemyEosApprovedDocumentRepository
+from .budget_commitments import (
+    EosBudgetCommitmentError,
+    EosBudgetCommitmentService,
+)
 from .business_journeys import project_voucher_journey
 from .business_proposal_approval import ApprovalCandidateAuthoritySource
 from .business_transactions import (
@@ -96,6 +100,7 @@ class EosBusinessVoucherDraftService:
         accounts: SqlAlchemyEosAccountRepository,
         approval_candidate_authority: ApprovalCandidateAuthoritySource | None = None,
         spend_executions=None,
+        budget_commitments: EosBudgetCommitmentService | None = None,
         clock=None,
     ) -> None:
         self._coordinator = coordinator
@@ -110,6 +115,7 @@ class EosBusinessVoucherDraftService:
         self._accounts = accounts
         self._approval_candidate_authority = approval_candidate_authority
         self._spend_executions = spend_executions
+        self._budget_commitments = budget_commitments
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def list_owner(
@@ -321,6 +327,41 @@ class EosBusinessVoucherDraftService:
                     evidence_set_hash = spend_evidence_set_hash(
                         str(candidate["spend_execution_id"]), execution["evidence"]
                     )
+                bound_lines = lines
+                if (
+                    self._budget_commitments is not None
+                    and candidate.get("spend_execution_id") is not None
+                ):
+                    bound_lines = self._budget_commitments.bind_spend_expense_lines_in_session(
+                        session,
+                        tenant_id=tenant_id,
+                        company_id=str(candidate["company_id"]),
+                        project_id=str(candidate["project_id"]),
+                        project_code=str(candidate["project_code"]),
+                        recognition_date=recognition_date,
+                        currency=str(candidate["transaction_currency"]),
+                        spend_execution_id=str(candidate["spend_execution_id"]),
+                        candidate_id=candidate_id,
+                        revision_no=expected_revision + 1,
+                        lines=lines,
+                        business_operation_id=command_id,
+                        authorization_revision_hash=semantic_sha256_hash_ref(
+                            {
+                                "schema_version": (
+                                    "eos_voucher_budget_revision_authority.v1"
+                                ),
+                                "tenant_id": tenant_id,
+                                "candidate_id": candidate_id,
+                                "candidate_revision": expected_revision + 1,
+                                "actor_subject_id": subject_id,
+                                "spend_execution_id": str(
+                                    candidate["spend_execution_id"]
+                                ),
+                            }
+                        ),
+                        previous_lines=candidate["lines"],
+                        previous_recognition_date=candidate["recognition_date"],
+                    )
                 revision_input = VoucherCandidateRevisionInput(
                     tenant_id=tenant_id,
                     candidate_id=candidate_id,
@@ -332,7 +373,7 @@ class EosBusinessVoucherDraftService:
                     expected_candidate_hash=expected_hash,
                     actor_subject_id=subject_id,
                     recognition_date=recognition_date,
-                    lines=lines,
+                    lines=bound_lines,
                     evidence_set_hash=evidence_set_hash,
                 )
                 if correction_reentry:
@@ -345,6 +386,7 @@ class EosBusinessVoucherDraftService:
                     )
             except (
                 EosCandidateReviewError,
+                EosBudgetCommitmentError,
                 EosSpendExecutionError,
                 EosVoucherCandidateError,
             ) as exc:
@@ -848,6 +890,11 @@ class EosBusinessVoucherDraftService:
             "source_record_line_ref": str(line["source_record_line_ref"]),
             "description": line["description"],
             "evidence_hash": str(line["evidence_hash"]),
+            "budget_commitment_id": (
+                str(line["budget_commitment_id"])
+                if line.get("budget_commitment_id") is not None
+                else None
+            ),
         }
 
 
@@ -874,6 +921,11 @@ def _draft_lines(value: object) -> tuple[DraftLineInput, ...]:
                 description=(
                     _text("description", item.get("description"), 1000)
                     if item.get("description") is not None
+                    else None
+                ),
+                budget_commitment_id=(
+                    _uuid("budget_commitment_id", item.get("budget_commitment_id"))
+                    if item.get("budget_commitment_id") is not None
                     else None
                 ),
             )

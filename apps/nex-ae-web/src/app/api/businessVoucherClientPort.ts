@@ -17,6 +17,7 @@ export interface BusinessVoucherLine {
   readonly source_record_line_ref: string;
   readonly description: string | null;
   readonly evidence_hash: string;
+  readonly budget_commitment_id?: string | null;
 }
 
 export interface BusinessVoucherEvidenceAttachment {
@@ -396,6 +397,9 @@ function projectLine(value: unknown): BusinessVoucherLine {
     source_record_line_ref: text(value.source_record_line_ref),
     description: typeof value.description === "string" ? value.description : null,
     evidence_hash: text(value.evidence_hash),
+    budget_commitment_id: typeof value.budget_commitment_id === "string"
+      ? value.budget_commitment_id
+      : null,
   };
 }
 

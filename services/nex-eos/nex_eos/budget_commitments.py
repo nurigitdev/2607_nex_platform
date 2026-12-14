@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -39,6 +39,11 @@ from .business_transactions import (
 )
 from .project_budget_bindings import EOS_PROJECT_BUDGET_BINDING_TABLE
 from .projects import EOS_PROJECT_TABLE
+from .spend_executions import (
+    EOS_SPEND_ALLOCATION_TABLE,
+    EOS_SPEND_EXECUTION_TABLE,
+)
+from .voucher_candidates import VoucherCandidateLineInput
 
 BUDGET_COMMITMENT_RESERVE_OPERATION = "FINANCE.BUDGET_COMMITMENT.RESERVE"
 BUDGET_COMMITMENT_COMMIT_OPERATION = "FINANCE.BUDGET_COMMITMENT.COMMIT"
@@ -49,6 +54,7 @@ BUDGET_COMMITMENT_GET_OPERATION = "FINANCE.BUDGET_COMMITMENT.GET"
 BUDGET_CONTROL_SCOPE = "finance:budget:control"
 BUDGET_READ_SCOPE = "finance:budget:read"
 BUDGET_COMMITMENT_SCHEMA = "eos_budget_commitment.v1"
+SPEND_VOUCHER_LINE_SOURCE_KIND = "SPEND_VOUCHER_LINE"
 
 BUDGET_COMMITMENT_STATES = frozenset(
     {"RESERVED", "COMMITTED", "CONSUMED", "RELEASED", "EXPIRED"}
@@ -333,6 +339,564 @@ class EosBudgetCommitmentService:
         if row is None:
             raise _not_found("Budget commitment was not found")
         return _projection(row)
+
+    def bind_spend_expense_lines_in_session(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        company_id: str,
+        project_id: str,
+        project_code: str,
+        recognition_date: date,
+        currency: str,
+        spend_execution_id: str,
+        candidate_id: str,
+        revision_no: int,
+        lines: Sequence[VoucherCandidateLineInput],
+        business_operation_id: str,
+        authorization_revision_hash: str,
+        previous_lines: Sequence[Mapping[str, Any]] = (),
+        previous_recognition_date: date | None = None,
+    ) -> tuple[VoucherCandidateLineInput, ...]:
+        """Bind current EXPENSE lines to authoritative, revision-scoped commitments.
+
+        The browser and Agent runtime never select Budget identities. EOS derives the
+        latest Book, Account Budget, and Project binding from authoritative state.
+        Existing commitments are retained only when the accounting semantics are
+        unchanged; replaced commitments remain as RELEASED history.
+        """
+
+        tenant = _scoped("tenant_id", tenant_id)
+        company = _uuid("company_id", company_id)
+        project = _uuid("project_id", project_id)
+        code = _pattern("project_code", project_code, _PROJECT_CODE)
+        observed_on = _date_value("recognition_date", recognition_date)
+        normalized_currency = _pattern("currency", currency, _CURRENCY)
+        execution_id = _uuid("spend_execution_id", spend_execution_id)
+        candidate = _uuid("candidate_id", candidate_id)
+        revision = _positive_int("revision_no", revision_no)
+        operation_id = _uuid("business_operation_id", business_operation_id)
+        authorization_hash = _authorization_hash(authorization_revision_hash)
+
+        execution = self._require_spend_authority(
+            session,
+            tenant_id=tenant,
+            company_id=company,
+            project_id=project,
+            currency=normalized_currency,
+            spend_execution_id=execution_id,
+            expense_amount=sum(
+                (Decimal(line.debit_original) for line in lines), Decimal(0)
+            ),
+        )
+        book = self._resolve_active_book(
+            session,
+            tenant_id=tenant,
+            company_id=company,
+            recognition_date=observed_on,
+        )
+        if book is None:
+            if any(line.budget_commitment_id is not None for line in lines):
+                raise _conflict(
+                    "Budget commitment is not admitted without an ACTIVE Book"
+                )
+            return tuple(lines)
+
+        accounts = self._line_accounts(
+            session,
+            tenant_id=tenant,
+            recognition_date=observed_on,
+            lines=lines,
+        )
+        if not any(
+            accounts[str(line.account_id)]["category"] == "EXPENSE"
+            for line in lines
+        ):
+            if any(line.budget_commitment_id is not None for line in lines):
+                raise _conflict(
+                    "Only EXPENSE lines can bind a Budget commitment"
+                )
+            return tuple(lines)
+        previous_by_line = {
+            int(item["line_no"]): item for item in previous_lines
+        }
+        reused: set[str] = set()
+        resolved: list[VoucherCandidateLineInput | None] = []
+        pending: list[tuple[int, VoucherCandidateLineInput, Mapping[str, Any]]] = []
+
+        for line_no, line in enumerate(lines, start=1):
+            account = accounts[str(line.account_id)]
+            if account["category"] != "EXPENSE":
+                if line.budget_commitment_id is not None:
+                    raise _conflict(
+                        "Only EXPENSE lines can bind a Budget commitment"
+                    )
+                resolved.append(line)
+                continue
+            amount = Decimal(line.debit_original)
+            if amount <= 0 or Decimal(line.credit_original) != 0:
+                raise _conflict("Budget-controlled EXPENSE must be a debit line")
+            previous = previous_by_line.get(line_no)
+            previous_commitment_id = (
+                str(previous["budget_commitment_id"])
+                if previous is not None
+                and previous.get("budget_commitment_id") is not None
+                else None
+            )
+            unchanged = (
+                previous is not None
+                and previous_recognition_date == observed_on
+                and str(previous["account_id"]) == str(line.account_id)
+                and Decimal(str(previous["debit_original"])) == amount
+                and Decimal(str(previous["credit_original"]))
+                == Decimal(line.credit_original)
+                and previous_commitment_id is not None
+            )
+            if unchanged:
+                self._require_exact_committed_line(
+                    session,
+                    tenant_id=tenant,
+                    commitment_id=previous_commitment_id,
+                    company_id=company,
+                    project_id=project,
+                    account_id=str(line.account_id),
+                    currency=normalized_currency,
+                    amount=amount,
+                    book=book,
+                )
+                reused.add(previous_commitment_id)
+                resolved.append(
+                    replace(line, budget_commitment_id=previous_commitment_id)
+                )
+                continue
+            if line.budget_commitment_id is not None:
+                supplied = _uuid(
+                    "budget_commitment_id", line.budget_commitment_id
+                )
+                self._require_exact_committed_line(
+                    session,
+                    tenant_id=tenant,
+                    commitment_id=supplied,
+                    company_id=company,
+                    project_id=project,
+                    account_id=str(line.account_id),
+                    currency=normalized_currency,
+                    amount=amount,
+                    book=book,
+                )
+                reused.add(supplied)
+                resolved.append(replace(line, budget_commitment_id=supplied))
+                continue
+            resolved.append(None)
+            pending.append((line_no, line, account))
+
+        self._release_replaced_commitments(
+            session,
+            tenant_id=tenant,
+            previous_lines=previous_lines,
+            reused_commitment_ids=reused,
+            authorization_revision_hash=authorization_hash,
+        )
+        for line_no, line, account in pending:
+            authority = self._resolve_latest_authority(
+                session,
+                tenant_id=tenant,
+                company_id=company,
+                project_id=project,
+                project_code=code,
+                account_id=str(line.account_id),
+                account_code=str(account["account_code"]),
+                currency=normalized_currency,
+                recognition_date=observed_on,
+                book=book,
+            )
+            source_ref = (
+                f"voucher-candidate:{candidate}:revision:{revision}:line:{line_no}"
+            )
+            source_hash = semantic_sha256_hash_ref(
+                {
+                    "schema_version": "eos_spend_budget_commitment_source.v1",
+                    "tenant_id": tenant,
+                    "company_id": company,
+                    "spend_execution_id": execution_id,
+                    "spend_execution_hash": str(execution["semantic_hash"]),
+                    "project_id": project,
+                    "project_code": code,
+                    "account_id": str(line.account_id),
+                    "account_code": str(account["account_code"]),
+                    "currency": normalized_currency,
+                    "recognition_date": observed_on.isoformat(),
+                    "amount": format(Decimal(line.debit_original), ".4f"),
+                    "candidate_id": candidate,
+                    "candidate_revision": revision,
+                    "line_no": line_no,
+                }
+            )
+            commitment_id = str(
+                uuid.uuid5(
+                    uuid.NAMESPACE_URL,
+                    f"{tenant}:{source_ref}:budget-commitment",
+                )
+            )
+            command = {
+                "tenant_id": tenant,
+                "commitment_id": commitment_id,
+                "company_id": company,
+                "budget_book_id": str(book["budget_book_id"]),
+                "expected_book_version": int(book["book_version"]),
+                "budget_id": str(authority["budget_id"]),
+                "expected_budget_version": int(authority["budget_version"]),
+                "binding_id": str(authority["binding_id"]),
+                "expected_binding_version": int(authority["binding_version"]),
+                "project_code": code,
+                "account_code": str(account["account_code"]),
+                "currency": normalized_currency,
+                "amount": format(Decimal(line.debit_original), ".4f"),
+                "source_kind": SPEND_VOUCHER_LINE_SOURCE_KIND,
+                "source_ref": source_ref,
+                "source_hash": source_hash,
+                "requester_subject_id": str(execution["recorder_subject_id"]),
+                "business_operation_id": operation_id,
+                "idempotency_key": source_ref,
+                "expires_at": None,
+            }
+            semantic_hash = semantic_sha256_hash_ref(
+                {**command, "authorization_revision_hash": authorization_hash}
+            )
+            reserved = self._reserve_in_session(
+                session,
+                command=command,
+                semantic_hash=semantic_hash,
+                authorization_revision=authorization_hash,
+            )
+            committed = self._transition_in_session(
+                session,
+                command={
+                    "tenant_id": tenant,
+                    "commitment_id": commitment_id,
+                    "expected_version": int(reserved["version"]),
+                    "actor_subject_id": str(execution["recorder_subject_id"]),
+                    "business_operation_id": operation_id,
+                    "idempotency_key": f"{source_ref}:commit",
+                    "action": "COMMIT",
+                    "amount": None,
+                },
+                authorization_revision=authorization_hash,
+            )
+            if committed["state"] != "COMMITTED":
+                raise _conflict("Budget commitment did not reach COMMITTED")
+            resolved[line_no - 1] = replace(
+                line, budget_commitment_id=commitment_id
+            )
+
+        if any(line is None for line in resolved):
+            raise _conflict("Budget commitment binding is incomplete")
+        return tuple(line for line in resolved if line is not None)
+
+    @staticmethod
+    def _resolve_active_book(
+        session: Session,
+        *,
+        tenant_id: str,
+        company_id: str,
+        recognition_date: date,
+    ) -> Mapping[str, Any] | None:
+        return session.execute(
+            select(EOS_BUDGET_BOOK_TABLE)
+            .where(
+                EOS_BUDGET_BOOK_TABLE.c.tenant_id == tenant_id,
+                EOS_BUDGET_BOOK_TABLE.c.company_id == company_id,
+                EOS_BUDGET_BOOK_TABLE.c.fiscal_year == recognition_date.year,
+                EOS_BUDGET_BOOK_TABLE.c.state == "ACTIVE",
+                EOS_BUDGET_BOOK_TABLE.c.effective_from <= recognition_date,
+                (
+                    EOS_BUDGET_BOOK_TABLE.c.effective_until.is_(None)
+                    | (
+                        EOS_BUDGET_BOOK_TABLE.c.effective_until
+                        >= recognition_date
+                    )
+                ),
+            )
+            .order_by(EOS_BUDGET_BOOK_TABLE.c.book_version.desc())
+            .limit(1)
+            .with_for_update()
+        ).mappings().one_or_none()
+
+    @staticmethod
+    def _require_spend_authority(
+        session: Session,
+        *,
+        tenant_id: str,
+        company_id: str,
+        project_id: str,
+        currency: str,
+        spend_execution_id: str,
+        expense_amount: Decimal,
+    ) -> Mapping[str, Any]:
+        execution = session.execute(
+            select(EOS_SPEND_EXECUTION_TABLE)
+            .where(
+                EOS_SPEND_EXECUTION_TABLE.c.tenant_id == tenant_id,
+                EOS_SPEND_EXECUTION_TABLE.c.execution_id == spend_execution_id,
+            )
+            .with_for_update()
+        ).mappings().one_or_none()
+        if execution is None:
+            raise _not_found("SpendExecution authority was not found")
+        if (
+            str(execution["company_id"]) != company_id
+            or str(execution["original_currency"]) != currency
+            or execution["state"] not in {"EVIDENCE_READY", "VOUCHER_LINKED"}
+            or execution["authorization_hash"] is None
+        ):
+            raise _conflict("SpendExecution authority is stale or incompatible")
+        allocation = session.execute(
+            select(EOS_SPEND_ALLOCATION_TABLE).where(
+                EOS_SPEND_ALLOCATION_TABLE.c.tenant_id == tenant_id,
+                EOS_SPEND_ALLOCATION_TABLE.c.execution_id == spend_execution_id,
+                EOS_SPEND_ALLOCATION_TABLE.c.project_id == project_id,
+            )
+        ).mappings().one_or_none()
+        if (
+            allocation is None
+            or expense_amount <= 0
+            or Decimal(allocation["allocated_amount"]) < expense_amount
+            or Decimal(execution["executed_amount"]) < expense_amount
+        ):
+            raise _conflict(
+                "SpendExecution does not authorize the Project expense amount"
+            )
+        return execution
+
+    @staticmethod
+    def _line_accounts(
+        session: Session,
+        *,
+        tenant_id: str,
+        recognition_date: date,
+        lines: Sequence[VoucherCandidateLineInput],
+    ) -> dict[str, Mapping[str, Any]]:
+        account_ids = {str(line.account_id) for line in lines}
+        rows = session.execute(
+            select(EOS_ACCOUNT_TABLE).where(
+                EOS_ACCOUNT_TABLE.c.tenant_id == tenant_id,
+                EOS_ACCOUNT_TABLE.c.account_id.in_(account_ids),
+                EOS_ACCOUNT_TABLE.c.status == "ACTIVE",
+                EOS_ACCOUNT_TABLE.c.effective_from <= recognition_date,
+                (
+                    EOS_ACCOUNT_TABLE.c.effective_until.is_(None)
+                    | (EOS_ACCOUNT_TABLE.c.effective_until >= recognition_date)
+                ),
+            )
+        ).mappings()
+        accounts = {str(row["account_id"]): row for row in rows}
+        if accounts.keys() != account_ids:
+            raise _conflict("Candidate contains an inactive or unknown Account")
+        return accounts
+
+    def _release_replaced_commitments(
+        self,
+        session: Session,
+        *,
+        tenant_id: str,
+        previous_lines: Sequence[Mapping[str, Any]],
+        reused_commitment_ids: set[str],
+        authorization_revision_hash: str,
+    ) -> None:
+        released: set[str] = set()
+        for line in previous_lines:
+            raw_identity = line.get("budget_commitment_id")
+            if raw_identity is None:
+                continue
+            identity = str(raw_identity)
+            if identity in reused_commitment_ids or identity in released:
+                continue
+            row = session.execute(
+                select(EOS_BUDGET_COMMITMENT_TABLE)
+                .where(
+                    EOS_BUDGET_COMMITMENT_TABLE.c.tenant_id == tenant_id,
+                    EOS_BUDGET_COMMITMENT_TABLE.c.commitment_id == identity,
+                )
+                .with_for_update()
+            ).mappings().one_or_none()
+            if row is None:
+                raise _conflict("Previous Budget commitment was not found")
+            if row["state"] not in {"RESERVED", "COMMITTED"}:
+                raise _conflict(
+                    "Previous Budget commitment is not replaceable"
+                )
+            self._transition_in_session(
+                session,
+                command={
+                    "tenant_id": tenant_id,
+                    "commitment_id": identity,
+                    "expected_version": int(row["version"]),
+                    "actor_subject_id": "eos.product-runtime",
+                    "business_operation_id": str(row["business_operation_id"]),
+                    "idempotency_key": f"release:{identity}",
+                    "action": "RELEASE",
+                    "amount": None,
+                },
+                authorization_revision=authorization_revision_hash,
+            )
+            released.add(identity)
+
+    @staticmethod
+    def _require_exact_committed_line(
+        session: Session,
+        *,
+        tenant_id: str,
+        commitment_id: str,
+        company_id: str,
+        project_id: str,
+        account_id: str,
+        currency: str,
+        amount: Decimal,
+        book: Mapping[str, Any],
+    ) -> Mapping[str, Any]:
+        row = session.execute(
+            select(EOS_BUDGET_COMMITMENT_TABLE)
+            .where(
+                EOS_BUDGET_COMMITMENT_TABLE.c.tenant_id == tenant_id,
+                EOS_BUDGET_COMMITMENT_TABLE.c.commitment_id == commitment_id,
+            )
+            .with_for_update()
+        ).mappings().one_or_none()
+        if row is None:
+            raise _not_found("Budget commitment was not found")
+        if (
+            row["state"] != "COMMITTED"
+            or str(row["company_id"]) != company_id
+            or str(row["budget_book_id"]) != str(book["budget_book_id"])
+            or int(row["book_version"]) != int(book["book_version"])
+            or str(row["project_id"]) != project_id
+            or str(row["account_id"]) != account_id
+            or str(row["currency"]) != currency
+            or Decimal(row["authorized_amount"]) != amount
+            or Decimal(row["consumed_amount"]) != 0
+        ):
+            raise _conflict("Budget commitment does not exactly match the line")
+        return row
+
+    @staticmethod
+    def _resolve_latest_authority(
+        session: Session,
+        *,
+        tenant_id: str,
+        company_id: str,
+        project_id: str,
+        project_code: str,
+        account_id: str,
+        account_code: str,
+        currency: str,
+        recognition_date: date,
+        book: Mapping[str, Any],
+    ) -> Mapping[str, Any]:
+        project = session.execute(
+            select(EOS_PROJECT_TABLE).where(
+                EOS_PROJECT_TABLE.c.tenant_id == tenant_id,
+                EOS_PROJECT_TABLE.c.project_id == project_id,
+                EOS_PROJECT_TABLE.c.project_code == project_code,
+                EOS_PROJECT_TABLE.c.status == "ACTIVE",
+            )
+        ).mappings().one_or_none()
+        if project is None:
+            raise _not_found("Active Budget Project was not found")
+        mother_id = str(book["mother_project_id"])
+        if project_id == mother_id:
+            if book["posting_policy"] != "MOTHER_AND_CHILD":
+                raise _conflict(
+                    "CHILD_ONLY does not admit Mother direct commitment"
+                )
+        elif str(project["parent_project_id"] or "") != mother_id:
+            raise _conflict("Budget commitment Project is outside the annual book")
+
+        matching_budgets = list(
+            session.execute(
+                select(EOS_BUDGET_TABLE).where(
+                    EOS_BUDGET_TABLE.c.tenant_id == tenant_id,
+                    EOS_BUDGET_TABLE.c.company_id == company_id,
+                    EOS_BUDGET_TABLE.c.fiscal_year == recognition_date.year,
+                    EOS_BUDGET_TABLE.c.account_id == account_id,
+                    EOS_BUDGET_TABLE.c.approved_currency == currency,
+                    EOS_BUDGET_TABLE.c.state == "APPROVED",
+                )
+            ).mappings()
+        )
+        latest_budgets: list[Mapping[str, Any]] = []
+        for budget in matching_budgets:
+            latest_version = session.execute(
+                select(EOS_BUDGET_TABLE.c.budget_version)
+                .where(
+                    EOS_BUDGET_TABLE.c.tenant_id == tenant_id,
+                    EOS_BUDGET_TABLE.c.company_id == company_id,
+                    EOS_BUDGET_TABLE.c.budget_id == budget["budget_id"],
+                )
+                .order_by(EOS_BUDGET_TABLE.c.budget_version.desc())
+                .limit(1)
+            ).scalar_one()
+            if int(budget["budget_version"]) == int(latest_version):
+                latest_budgets.append(budget)
+        if len(latest_budgets) != 1:
+            raise _conflict(
+                "Exactly one latest Account Budget authority is required"
+            )
+        budget = latest_budgets[0]
+        bindings = list(
+            session.execute(
+                select(EOS_PROJECT_BUDGET_BINDING_TABLE).where(
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.tenant_id == tenant_id,
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.company_id == company_id,
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.project_id == project_id,
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.project_code
+                    == project_code,
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.budget_id
+                    == budget["budget_id"],
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.budget_version
+                    == budget["budget_version"],
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.allocation_mode
+                    == "LIMIT_AMOUNT",
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.state == "APPROVED",
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.valid_from
+                    <= recognition_date,
+                    (
+                        EOS_PROJECT_BUDGET_BINDING_TABLE.c.valid_until.is_(None)
+                        | (
+                            EOS_PROJECT_BUDGET_BINDING_TABLE.c.valid_until
+                            >= recognition_date
+                        )
+                    ),
+                )
+            ).mappings()
+        )
+        latest_bindings: list[Mapping[str, Any]] = []
+        for binding in bindings:
+            latest_version = session.execute(
+                select(EOS_PROJECT_BUDGET_BINDING_TABLE.c.binding_version)
+                .where(
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.tenant_id == tenant_id,
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.binding_id
+                    == binding["binding_id"],
+                )
+                .order_by(
+                    EOS_PROJECT_BUDGET_BINDING_TABLE.c.binding_version.desc()
+                )
+                .limit(1)
+            ).scalar_one()
+            if int(binding["binding_version"]) == int(latest_version):
+                latest_bindings.append(binding)
+        if len(latest_bindings) != 1:
+            raise _conflict(
+                "Exactly one latest Project Budget binding is required"
+            )
+        return {
+            "budget_id": str(budget["budget_id"]),
+            "budget_version": int(budget["budget_version"]),
+            "binding_id": str(latest_bindings[0]["binding_id"]),
+            "binding_version": int(latest_bindings[0]["binding_version"]),
+            "account_code": account_code,
+        }
 
     def _transition(
         self, value: BudgetCommitmentTransitionInput, *, action: str
@@ -786,6 +1350,21 @@ def _positive_int(field_name: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise _invalid(field_name, "must be a positive integer")
     return value
+
+
+def _date_value(field_name: str, value: object) -> date:
+    if not isinstance(value, date) or isinstance(value, datetime):
+        raise _invalid(field_name, "must be a date")
+    return value
+
+
+def _authorization_hash(value: object) -> str:
+    normalized = str(value).strip() if value is not None else ""
+    if not normalized or len(normalized) > 128:
+        raise _invalid(
+            "authorization_revision_hash", "must contain 1..128 characters"
+        )
+    return normalized
 
 
 def _scoped(field_name: str, value: object) -> str:

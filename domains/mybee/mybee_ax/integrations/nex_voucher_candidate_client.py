@@ -121,6 +121,7 @@ class VoucherCandidateLine:
     source_record_line_ref: str
     description: str | None
     evidence_hash: str
+    budget_commitment_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -923,6 +924,11 @@ def _candidate_business_payload(draft: VoucherCandidateDraft) -> dict[str, Any]:
                     "source_record_line_ref": line.source_record_line_ref,
                     "description": line.description,
                     "evidence_hash": line.evidence_hash,
+                    **(
+                        {"budget_commitment_id": line.budget_commitment_id}
+                        if line.budget_commitment_id is not None
+                        else {}
+                    ),
                 }
                 for line_no, line in enumerate(draft.lines, start=1)
             ],
@@ -1059,6 +1065,11 @@ def _lines(value: Sequence[VoucherCandidateLine]) -> tuple[VoucherCandidateLine,
                     else None
                 ),
                 evidence_hash=_hash_ref("evidence_hash", raw.evidence_hash),
+                budget_commitment_id=(
+                    _uuid("budget_commitment_id", raw.budget_commitment_id)
+                    if raw.budget_commitment_id is not None
+                    else None
+                ),
             )
         )
     return tuple(admitted)

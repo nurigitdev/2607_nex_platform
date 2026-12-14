@@ -385,6 +385,14 @@ product workflow defect.
   reference delivery, rejection/re-entry, restart, replay, and zero-residue
   checks. See
   `docs/slices/mybee_phase1_w80_ca00u5_business_proposal_live_closure.md`.
+- `W80-CA00U.6A` closes the SpendExecution-to-Budget Commitment prerequisite
+  for Voucher creation and correction. EOS now resolves current Budget
+  authority generically, binds each EXPENSE line deterministically, preserves
+  released revision history, and propagates `budget_commitment_id` through the
+  protected MyBee and BusinessVoucher contracts without a migration. Focused,
+  regression, coverage, and actual PostgreSQL gates pass; exact-head OCI and
+  parent `.6` installed acceptance remain the final closure step. See
+  `docs/slices/mybee_phase1_w80_ca00u6a_spend_budget_commitment_voucher_lineage.md`.
 
 ## 14. Acceptance Matrix
 

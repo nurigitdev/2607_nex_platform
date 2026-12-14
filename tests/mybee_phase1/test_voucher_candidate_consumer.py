@@ -418,6 +418,29 @@ def test_create_request_is_eos_parser_and_hash_compatible() -> None:
     assert request.payload["candidate"]["lines"][1]["description"] is None
 
 
+def test_create_request_propagates_optional_budget_commitment_lineage() -> None:
+    commitment_id = "30100000-0000-4000-8000-000000000099"
+    lines = list(_lines())
+    lines[0] = VoucherCandidateLine(
+        account_id=lines[0].account_id,
+        debit_original=lines[0].debit_original,
+        credit_original=lines[0].credit_original,
+        source_record_line_ref=lines[0].source_record_line_ref,
+        description=lines[0].description,
+        evidence_hash=lines[0].evidence_hash,
+        budget_commitment_id=commitment_id,
+    )
+
+    request = _create_request(_draft(lines=tuple(lines)))
+    parsed = parse_create_voucher_candidate_command(request.payload)
+
+    assert parsed.lines[0].budget_commitment_id == commitment_id
+    assert request.payload["candidate"]["lines"][0][
+        "budget_commitment_id"
+    ] == commitment_id
+    assert "budget_commitment_id" not in request.payload["candidate"]["lines"][1]
+
+
 def test_provider_create_validate_review_contracts_are_bound() -> None:
     draft = _draft()
     create_request = _create_request(draft)

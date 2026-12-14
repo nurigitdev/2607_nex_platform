@@ -1262,6 +1262,7 @@ def build_eos_dependencies(
                 required_scope=EOS_VOUCHER_CANDIDATE_CREATE_SCOPE,
                 project_authorizer=project_authorizer,
             ),
+            budget_commitments=budget_commitment_service,
         )
         if business_transactions is not None
         and voucher_candidates is not None
@@ -1318,6 +1319,7 @@ def build_eos_dependencies(
             accounts=accounts,
             approval_candidate_authority=oa_membership_authority,
             spend_executions=spend_executions,
+            budget_commitments=budget_commitment_service,
         )
         if business_transactions is not None
         and voucher_candidates is not None
@@ -1331,6 +1333,7 @@ def build_eos_dependencies(
         and accounts is not None
         and oa_membership_authority is not None
         and spend_executions is not None
+        and budget_commitment_service is not None
         else None
     )
     business_operation_query = (

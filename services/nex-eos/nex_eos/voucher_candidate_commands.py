@@ -16,6 +16,10 @@ from .authorization import (
     EosAuthorizationTarget,
     EosVoucherAuthorizationClient,
 )
+from .budget_commitments import (
+    EosBudgetCommitmentError,
+    EosBudgetCommitmentService,
+)
 from .business_transactions import (
     EosBusinessOperationError,
     EosBusinessOperationRequest,
@@ -155,12 +159,14 @@ class EosCreateVoucherCandidateService:
         coordinator: EosBusinessTransactionCoordinator,
         candidates: SqlAlchemyEosVoucherCandidateRepository,
         authorizer: EosVoucherAuthorizationClient,
+        budget_commitments: EosBudgetCommitmentService | None = None,
         id_factory: Callable[[], str] | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._coordinator = coordinator
         self._candidates = candidates
         self._authorizer = authorizer
+        self._budget_commitments = budget_commitments
         self._id_factory = id_factory or (lambda: str(uuid.uuid4()))
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -220,6 +226,28 @@ class EosCreateVoucherCandidateService:
                     retryable=exc.retryable,
                 ) from exc
             try:
+                lines = command.lines
+                if (
+                    self._budget_commitments is not None
+                    and command.spend_execution_id is not None
+                ):
+                    lines = self._budget_commitments.bind_spend_expense_lines_in_session(
+                        session,
+                        tenant_id=command.tenant_id,
+                        company_id=command.company_id,
+                        project_id=command.project_id,
+                        project_code=command.project_code,
+                        recognition_date=command.recognition_date,
+                        currency=command.transaction_currency,
+                        spend_execution_id=command.spend_execution_id,
+                        candidate_id=candidate_id,
+                        revision_no=1,
+                        lines=command.lines,
+                        business_operation_id=command.business_operation_id,
+                        authorization_revision_hash=(
+                            authorization.authorization_revision_hash
+                        ),
+                    )
                 candidate = self._candidates.create_in_session(
                     session,
                     VoucherCandidateInput(
@@ -240,7 +268,7 @@ class EosCreateVoucherCandidateService:
                         business_work_code=command.business_work_code,
                         transaction_currency=command.transaction_currency,
                         recognition_date=command.recognition_date,
-                        lines=command.lines,
+                        lines=lines,
                         created_business_operation_id=command.business_operation_id,
                         spend_execution_id=command.spend_execution_id,
                         spend_execution_hash=command.spend_execution_hash,
@@ -248,7 +276,7 @@ class EosCreateVoucherCandidateService:
                         evidence_set_hash=command.evidence_set_hash,
                     ),
                 )
-            except EosVoucherCandidateError as exc:
+            except (EosBudgetCommitmentError, EosVoucherCandidateError) as exc:
                 raise EosBusinessOperationError(
                     exc.error_code,
                     exc.detail,
