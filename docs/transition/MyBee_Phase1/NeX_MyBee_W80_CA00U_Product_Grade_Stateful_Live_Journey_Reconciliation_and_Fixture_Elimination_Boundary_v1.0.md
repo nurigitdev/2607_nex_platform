@@ -380,8 +380,11 @@ product workflow defect.
   consent claim, and non-blocking reference delivery. Actual PostgreSQL,
   Playwright, replay, and restart acceptance passed on 2026-12-14. See
   `docs/slices/mybee_phase1_w80_ca00u5a_business_proposal_three_line_product_activation.md`.
-- `W80-CA00U.5` is admitted to resume and remains the parent closure boundary
-  for the TEST_MYBEE_003/004 acceptance matrix.
+- `W80-CA00U.5` closed on 2026-12-14 after the TEST_MYBEE_003/004 v2-profile
+  installed journey passed actual PostgreSQL, Playwright, role-pool consent,
+  reference delivery, rejection/re-entry, restart, replay, and zero-residue
+  checks. See
+  `docs/slices/mybee_phase1_w80_ca00u5_business_proposal_live_closure.md`.
 
 ## 14. Acceptance Matrix
 
