@@ -122,7 +122,7 @@ def run_operational_closure(
         admitted = admit_live_profile(
             env,
             schema_path=root
-            / "contracts/schemas/common/mybee_product_live_profile.v1.schema.json",
+            / "contracts/schemas/common/mybee_product_live_profile.v2.schema.json",
             expected_tenant_id="VO00",
         )
         checkpoint_root = str(env.get(CHECKPOINT_ROOT_ENV) or "").strip()

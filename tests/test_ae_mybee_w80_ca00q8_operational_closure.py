@@ -100,6 +100,13 @@ def test_q8_source_admission_freezes_operational_and_full_gate_boundary():
     assert admitted["new_queue_or_table_added"] is False
 
 
+def test_q8_installed_runner_admits_the_parent_v2_profile_contract():
+    source = Path(journey.__file__).read_text(encoding="utf-8")
+
+    assert "mybee_product_live_profile.v2.schema.json" in source
+    assert "mybee_product_live_profile.v1.schema.json" not in source
+
+
 def test_q8_hashes_every_protected_screenshot(tmp_path):
     manifest = _screen_manifest(tmp_path)
 
