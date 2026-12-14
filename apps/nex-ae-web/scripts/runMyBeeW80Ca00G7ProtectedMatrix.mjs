@@ -799,7 +799,8 @@ async function reviewAndSubmitProposal({
   await page.getByText("새 revision으로 저장했습니다.", { exact: true }).waitFor({ timeout: actionTimeout });
   await page.getByRole("button", { name: "세 줄 미리보기", exact: true }).click();
   await page.getByRole("heading", { name: "결재선", exact: true }).waitFor({ timeout: actionTimeout });
-  const selects = page.getByRole("combobox", { name: /단계/ });
+  const approvalLine = page.locator('section[aria-labelledby="approval-line-title"]');
+  const selects = approvalLine.getByRole("combobox", { name: /단계/ });
   await selects.nth(scenario.expectedStages - 1).waitFor({ timeout: actionTimeout });
   if (await selects.count() !== scenario.expectedStages) throw new Error("ApprovalStageCountMismatch");
   for (let index = 0; index < scenario.expectedStages; index += 1) {

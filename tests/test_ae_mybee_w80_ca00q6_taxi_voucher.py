@@ -331,6 +331,8 @@ def test_ca00q6_shared_browser_uses_current_three_line_preview_contract() -> Non
 
     assert 'name: "세 줄 미리보기", exact: true' in shared
     assert 'name: "결재선 미리보기", exact: true' not in shared
+    assert 'section[aria-labelledby="approval-line-title"]' in shared
+    assert 'approvalLine.getByRole("combobox", { name: /단계/ })' in shared
 
 
 def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> None:
