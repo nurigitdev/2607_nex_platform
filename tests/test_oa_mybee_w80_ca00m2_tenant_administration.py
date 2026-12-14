@@ -131,7 +131,7 @@ def test_first_platform_admin_requires_bounded_bootstrap_and_exact_replay() -> N
         )
 
     first = service.bootstrap_platform_admin(payload, context=_bootstrap_context())
-    replay = service.bootstrap_platform_admin(payload, context=_admin_context())
+    replay = service.bootstrap_platform_admin(payload, context=_bootstrap_context())
     assert first == replay
     assert len(first["grants"]) == len(OA_PLATFORM_SCOPES)
     assert repository.count_active_platform_admins() == 1
@@ -140,6 +140,12 @@ def test_first_platform_admin_requires_bounded_bootstrap_and_exact_replay() -> N
     mismatch = {**payload, "subject_id": "another-subject"}
     with pytest.raises(OaTenantAdministrationError, match="different semantics"):
         service.bootstrap_platform_admin(mismatch, context=_admin_context())
+
+    with pytest.raises(OaTenantAdministrationError):
+        service.bootstrap_platform_admin(
+            mismatch,
+            context=_bootstrap_context(),
+        )
 
     second_command = {**payload, "command_id": "bootstrap-2"}
     assert (

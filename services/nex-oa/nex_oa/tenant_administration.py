@@ -415,9 +415,23 @@ class OaTenantAdministrationService:
         if self.repository.count_active_platform_admins() == 0:
             if context.get("bootstrap_authorized") is not True:
                 raise _forbidden("installation bootstrap authority is required")
-        else:
+        elif not self._is_bounded_bootstrap_retry(command, context=context):
             self._require_platform_actor(context)
         return self.repository.grant_platform_admin(command, context=context)
+
+    def _is_bounded_bootstrap_retry(
+        self,
+        command: Mapping[str, Any],
+        *,
+        context: Mapping[str, Any],
+    ) -> bool:
+        if context.get("bootstrap_authorized") is not True:
+            return False
+        return self.repository.has_active_platform_scope(
+            subject_tenant_id=str(command["subject_tenant_id"]),
+            subject_id=str(command["subject_id"]),
+            scope=OA_PLATFORM_TENANT_ADMIN_SCOPE,
+        )
 
     def provision_tenant(
         self, payload: Mapping[str, Any], *, context: Mapping[str, Any]
