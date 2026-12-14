@@ -376,7 +376,10 @@ def test_q2_executes_product_project_reentry_restart_and_extension(monkeypatch):
         lambda **_k: {"operation_id": "operation-id", "readiness_source_hash": "sha256:" + "d" * 64},
     )
 
+    browser_profile_files = []
+
     def q1_browser(_env, *, phase):
+        browser_profile_files.append(_env[q2.PROFILE_FILE_ENV])
         base = {"status": "PASS", "phase": phase}
         if phase == "provision":
             base.update(
@@ -387,6 +390,7 @@ def test_q2_executes_product_project_reentry_restart_and_extension(monkeypatch):
         return base
 
     def q2_browser(_env, *, phase):
+        browser_profile_files.append(_env[q2.PROFILE_FILE_ENV])
         if phase == "policy":
             return {
                 "status": "PASS", "phase": phase,
@@ -408,7 +412,14 @@ def test_q2_executes_product_project_reentry_restart_and_extension(monkeypatch):
     monkeypatch.setattr(q2, "_run_browser", q2_browser)
     seen = []
     report_dir = ROOT / "reports/mybee/unit-orchestration/q2"
-    env = {q2.CHECKPOINT_ROOT_ENV: str(report_dir / "checkpoints"), q2.RUN_ID_ENV: "unit-q2"}
+    relative_profile = Path(
+        "contracts/examples/common/mybee_product_live_profile.synthetic.json"
+    )
+    env = {
+        q2.CHECKPOINT_ROOT_ENV: str(report_dir / "checkpoints"),
+        q2.PROFILE_FILE_ENV: str(relative_profile),
+        q2.RUN_ID_ENV: "unit-q2",
+    }
 
     result = q2._execute(
         env,
@@ -424,6 +435,8 @@ def test_q2_executes_product_project_reentry_restart_and_extension(monkeypatch):
     assert all(result["post_restart"]["checks"].values())
     assert result["live"]["extension"]["status"] == "PASS"
     assert seen == ["live", "restart"]
+    assert browser_profile_files
+    assert set(browser_profile_files) == {str(relative_profile.resolve())}
 
 
 def test_q2_database_evidence_admits_revision_scoped_project_activation(monkeypatch):
@@ -438,6 +451,18 @@ def test_q2_database_evidence_admits_revision_scoped_project_activation(monkeypa
     decisions = [
         {"application_revision": 1, "decision": "REJECT", "count": 1},
         {"application_revision": 2, "decision": "APPROVE", "count": 2},
+    ]
+    approval_line_revisions = [
+        {
+            "line_revision_id": "line-r1",
+            "document_revision": 1,
+            "semantic_hash": "sha256:" + "1" * 64,
+        },
+        {
+            "line_revision_id": "line-r2",
+            "document_revision": 2,
+            "semantic_hash": "sha256:" + "2" * 64,
+        },
     ]
     project = {
         "project_id": "project-id", "company_id": "company-id",
@@ -455,6 +480,10 @@ def test_q2_database_evidence_admits_revision_scoped_project_activation(monkeypa
             return _SqlResult(decisions)
         if "FROM eos_project_app_revision" in sql:
             return _SqlResult(scalar=2)
+        if "FROM eos_approval_line_revision" in sql:
+            return _SqlResult(approval_line_revisions)
+        if "FROM eos_approval_line_entry" in sql:
+            return _SqlResult([])
         if "FROM eos_project p JOIN" in sql:
             return _SqlResult([project])
         if "FROM eos_project_work_code_set" in sql:
@@ -463,11 +492,20 @@ def test_q2_database_evidence_admits_revision_scoped_project_activation(monkeypa
 
     eos = _SqlEngine(eos_dispatch)
     ae = _SqlEngine(lambda sql, _params: _SqlResult(scalar=1) if "FROM ae_project_agent_sync" in sql else (_ for _ in ()).throw(AssertionError(sql)))
+    wc = _SqlEngine(
+        lambda sql, _params: _SqlResult([])
+        if "FROM wc_approval_work_item" in sql
+        else (_ for _ in ()).throw(AssertionError(sql))
+    )
     monkeypatch.setattr(q2, "sqlalchemy_database_url", lambda value: value)
-    monkeypatch.setattr(q2, "create_engine", lambda url, **_k: eos if url == "eos" else ae)
+    monkeypatch.setattr(
+        q2,
+        "create_engine",
+        lambda url, **_k: {"eos": eos, "ae": ae, "wc": wc}[url],
+    )
 
     result = q2._project_database_evidence(
-        {"nex-eos": "eos", "nex-ae-api": "ae"}, tenant_id="TST0",
+        {"nex-eos": "eos", "nex-ae-api": "ae", "nex-wc": "wc"}, tenant_id="TST0",
         project_request_code="TST0R270001", expected_stage_count=2,
         first_revision=1, second_revision=2,
     )
@@ -475,7 +513,8 @@ def test_q2_database_evidence_admits_revision_scoped_project_activation(monkeypa
     assert all(result["checks"].values())
     assert result["project_agent_count"] == 1
     assert result["project_work_code_set_count"] == 1
-    assert eos.disposed is ae.disposed is True
+    assert result["reference_work_items"] == []
+    assert eos.disposed is ae.disposed is wc.disposed is True
 
 
 def test_q3_executes_live_checkpoint_and_restart_replay(monkeypatch):

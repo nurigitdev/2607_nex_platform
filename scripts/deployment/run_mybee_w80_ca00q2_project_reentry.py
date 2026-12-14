@@ -24,6 +24,7 @@ import run_mybee_w80_ca00m9_installed_administration as administration
 import run_mybee_w80_ca00q1_product_provisioning as q1
 from mybee_product_live_journey import (
     CHECKPOINT_ROOT_ENV,
+    PROFILE_FILE_ENV,
     PROFILE_SCHEMA_VERSION,
     ProductLiveJourneyCheckpointStore,
     admit_live_profile,
@@ -207,6 +208,9 @@ def _execute(
             "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome"
         ),
     }
+    profile_file = str(env.get(PROFILE_FILE_ENV) or "").strip()
+    if profile_file:
+        common_browser_env[PROFILE_FILE_ENV] = str(Path(profile_file).resolve())
     q1_browser_env = {
         **common_browser_env,
         "NEX_MYBEE_W80_CA00Q1_WEB_URL": "https://ae.nex-staging.test:8443",

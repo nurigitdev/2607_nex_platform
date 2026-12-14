@@ -41,6 +41,29 @@ def _approval_receipt() -> dict[str, Any]:
         "wc_outbox_id": None,
         "wc_event_id": None,
         "wc_publication": {"internal": "not exposed"},
+        "approval_line_revision": {
+            "schema_version": "eos_approval_line_revision.v1",
+            "line_revision_id": "d0e1d8d6-83b8-4c5c-81ca-f723a90594bf",
+            "counts": {"approval": 1, "consent": 1, "reference": 1},
+            "entries": [
+                {
+                    "line_type": "REFERENCE",
+                    "principal_ref": "employee-8104",
+                }
+            ],
+            "semantic_hash": f"sha256:{'b' * 64}",
+        },
+        "reference_publication": {
+            "references": [
+                {
+                    "created": True,
+                    "work_item": {
+                        "routing_mode": "REFERENCE",
+                        "target_approver_ref": "employee-8104",
+                    },
+                }
+            ]
+        },
     }
 
 
@@ -706,8 +729,17 @@ def test_facade_get_revise_submit_and_request_approval() -> None:
         "active_stage_order": 1,
         "stage_count": 2,
         "approved_project_code": None,
+        "approval_line_summary": {
+            "schema_version": "ae_project_application_approval_line_summary.v1",
+            "line_revision_id": "d0e1d8d6-83b8-4c5c-81ca-f723a90594bf",
+            "semantic_hash": f"sha256:{'b' * 64}",
+            "counts": {"approval": 1, "consent": 1, "reference": 1},
+            "reference_subject_ids": ["employee-8104"],
+            "reference_delivery_count": 1,
+        },
     }
     assert "wc_publication" not in requested.text
+    assert "authority_hash" not in requested.text
     assert source.calls[-1]["payload"] == {
         "expected_version": 2,
         "approval_policy_id": POLICY_ID,

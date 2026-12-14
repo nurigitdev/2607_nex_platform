@@ -429,8 +429,8 @@ async function createDraft(page, value) {
       if (!accountCode) throw new Error("InitialBudgetAccountUnavailable");
       await selector.selectOption(accountCode);
       budgetAccountCodes.push(accountCode);
-      await page.getByLabel(new RegExp(`금액 \\(${project.currency}\\) ${index + 1}`)).fill(String(lines[index].amount));
-      await page.getByLabel(new RegExp(`라인 근거 ${index + 1}`)).fill(lines[index].rationale);
+      await page.getByLabel(new RegExp(`^금액 \\(${project.currency}\\)`)).nth(index).fill(String(lines[index].amount));
+      await page.getByLabel(/^라인 근거/).nth(index).fill(lines[index].rationale);
     }
   }
   for (const alias of project.member_aliases.filter(item => ![project.owner_alias, project.manager_alias].includes(item))) {
@@ -440,7 +440,7 @@ async function createDraft(page, value) {
   const referenceActors = projectReferenceActors(value);
   for (let index = 0; index < referenceActors.length; index += 1) {
     await page.getByRole("button", { name: "참조자 추가", exact: true }).click();
-    await page.getByLabel(`참조자 ${index + 1}`, { exact: true }).selectOption(referenceActors[index].employee_id);
+    await page.getByLabel(new RegExp(`^참조자 ${index + 1}`)).selectOption(referenceActors[index].employee_id);
   }
   const responsePromise = page.waitForResponse(response =>
     response.request().method() === "POST" &&
@@ -512,26 +512,19 @@ async function submitForApproval(page, projectName) {
 }
 
 function requireProjectApprovalLine(receipt, { approvalCount, consentCount, referenceSubjectIds }) {
-  const line = receipt.approval_line_revision;
+  const line = receipt.approval_line_summary;
   if (
     line?.counts?.approval !== approvalCount ||
     line?.counts?.consent !== consentCount ||
     line?.counts?.reference !== referenceSubjectIds.length
   ) {
-    throw new Error("ProjectApprovalLineCountsMismatch");
+    throw new Error(`ProjectApprovalLineCountsMismatch:actual=${JSON.stringify(line?.counts ?? null)}:expected=${JSON.stringify({ approval: approvalCount, consent: consentCount, reference: referenceSubjectIds.length })}`);
   }
-  const references = (line.entries ?? [])
-    .filter(entry => entry.line_type === "REFERENCE")
-    .map(entry => entry.principal_ref)
-    .sort();
+  const references = [...(line?.reference_subject_ids ?? [])].sort();
   if (JSON.stringify(references) !== JSON.stringify([...referenceSubjectIds].sort())) {
     throw new Error("ProjectApprovalReferenceLineMismatch");
   }
-  const publications = receipt.reference_publication?.references ?? [];
-  if (
-    publications.length !== referenceSubjectIds.length ||
-    publications.some(item => item.work_item?.routing_mode !== "REFERENCE")
-  ) {
+  if (line?.reference_delivery_count !== referenceSubjectIds.length) {
     throw new Error("ProjectReferencePublicationMismatch");
   }
 }

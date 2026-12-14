@@ -123,5 +123,8 @@ def test_browser_uses_profile_budget_and_reference_contract() -> None:
     assert "project.budget_intent?.account_lines" in source
     assert "projectReferenceActors" in source
     assert 'getByRole("button", { name: "참조자 추가"' in source
+    assert 'getByLabel(new RegExp(`^참조자 ${index + 1}`))' in source
+    assert r'getByLabel(new RegExp(`^금액 \\(${project.currency}\\)`)).nth(index)' in source
+    assert "getByLabel(/^라인 근거/).nth(index)" in source
     assert "requireProjectApprovalLine" in source
     assert "ProjectReferencePublicationMismatch" in source

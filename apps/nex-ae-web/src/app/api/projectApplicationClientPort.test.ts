@@ -41,6 +41,11 @@ describe("project application client port", () => {
     await expect(client.requestApproval("VO00R260001", 2)).resolves.toMatchObject({
       approvalCaseId: "00000000-0000-4000-8000-000000000001",
       applicationRevision: 1,
+      approvalLineSummary: {
+        counts: { approval: 1, consent: 1, reference: 1 },
+        referenceSubjectIds: ["employee-4"],
+        referenceDeliveryCount: 1,
+      },
     });
     await expect(client.admitBudgetDetail("VO00R260001", BUDGET_INPUT)).resolves.toMatchObject({
       projectCode: "VO00D260001",
@@ -221,6 +226,14 @@ const APPROVAL_RECEIPT = {
   approval_state: "PENDING",
   active_stage_order: 1,
   stage_count: 2,
+  approval_line_summary: {
+    schema_version: "ae_project_application_approval_line_summary.v1",
+    line_revision_id: "00000000-0000-4000-8000-000000000002",
+    semantic_hash: `sha256:${"2".repeat(64)}`,
+    counts: { approval: 1, consent: 1, reference: 1 },
+    reference_subject_ids: ["employee-4"],
+    reference_delivery_count: 1,
+  },
 };
 const ATTACHMENT_MANIFEST = {
   schema_version: "ae_project_application_attachment_manifest.v1",

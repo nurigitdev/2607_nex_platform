@@ -164,6 +164,15 @@ export interface ProjectApplicationApprovalReceipt {
   readonly approvalState: "PENDING" | "APPROVED" | "REJECTED";
   readonly activeStageOrder: number | null;
   readonly stageCount: number;
+  readonly approvalLineSummary?: ProjectApplicationApprovalLineSummary;
+}
+
+export interface ProjectApplicationApprovalLineSummary {
+  readonly lineRevisionId: string;
+  readonly semanticHash: string;
+  readonly counts: Readonly<{ approval: number; consent: number; reference: number }>;
+  readonly referenceSubjectIds: readonly string[];
+  readonly referenceDeliveryCount: number;
 }
 
 export interface ProjectApplicationClientPort {
@@ -451,6 +460,27 @@ export function projectApplicationApprovalReceipt(value: unknown): ProjectApplic
     approvalState: requiredEnum(value.approval_state, ["PENDING", "APPROVED", "REJECTED"] as const),
     activeStageOrder,
     stageCount: positiveInteger(value.stage_count),
+    approvalLineSummary: projectApplicationApprovalLineSummary(value.approval_line_summary),
+  });
+}
+
+function projectApplicationApprovalLineSummary(value: unknown): ProjectApplicationApprovalLineSummary | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (!isObject(value) || value.schema_version !== "ae_project_application_approval_line_summary.v1" || !isObject(value.counts)) throw invalidResponse();
+  const counts = Object.freeze({
+    approval: nonNegativeInteger(value.counts.approval),
+    consent: nonNegativeInteger(value.counts.consent),
+    reference: nonNegativeInteger(value.counts.reference),
+  });
+  const references = Object.freeze(array(value.reference_subject_ids).map(requiredText));
+  const deliveryCount = nonNegativeInteger(value.reference_delivery_count);
+  if (references.length !== counts.reference || deliveryCount !== references.length || new Set(references).size !== references.length) throw invalidResponse();
+  return Object.freeze({
+    lineRevisionId: requiredUuid(value.line_revision_id),
+    semanticHash: requiredHashRef(value.semantic_hash),
+    counts,
+    referenceSubjectIds: references,
+    referenceDeliveryCount: deliveryCount,
   });
 }
 

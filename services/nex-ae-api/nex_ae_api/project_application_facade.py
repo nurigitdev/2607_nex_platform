@@ -975,6 +975,9 @@ def _project_application_approval_receipt(
         raise _invalid_response()
     if approval_state == "REJECTED" and application_state != "REJECTED":
         raise _invalid_response()
+    approval_line_summary = _project_application_approval_line_summary(
+        body, stage_count=stage_count
+    )
     return {
         "schema_version": PROJECT_APPLICATION_APPROVAL_RECEIPT_SCHEMA_VERSION,
         "created": created,
@@ -987,7 +990,77 @@ def _project_application_approval_receipt(
         "active_stage_order": active_stage_order,
         "stage_count": stage_count,
         "approved_project_code": approved_project_code,
+        **(
+            {"approval_line_summary": approval_line_summary}
+            if approval_line_summary is not None
+            else {}
+        ),
     }
+
+
+def _project_application_approval_line_summary(
+    body: Mapping[str, Any], *, stage_count: int
+) -> dict[str, Any] | None:
+    raw_line = body.get("approval_line_revision")
+    if raw_line is None:
+        return None
+    if not isinstance(raw_line, Mapping):
+        raise _invalid_response()
+    counts = raw_line.get("counts")
+    entries = raw_line.get("entries")
+    if not isinstance(counts, Mapping) or not isinstance(entries, Sequence) or isinstance(
+        entries, (str, bytes)
+    ):
+        raise _invalid_response()
+    projected_counts = {
+        name: _bounded_projection_count(counts, name, maximum)
+        for name, maximum in (("approval", 4), ("consent", 5), ("reference", 5))
+    }
+    if projected_counts["approval"] + projected_counts["consent"] != stage_count:
+        raise _invalid_response()
+    references: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            raise _invalid_response()
+        if entry.get("line_type") == "REFERENCE":
+            references.append(_required_text(entry, "principal_ref"))
+    if len(references) != projected_counts["reference"] or len(set(references)) != len(
+        references
+    ):
+        raise _invalid_response()
+    publication = body.get("reference_publication")
+    if not isinstance(publication, Mapping):
+        raise _invalid_response()
+    delivered = publication.get("references")
+    if not isinstance(delivered, Sequence) or isinstance(delivered, (str, bytes)):
+        raise _invalid_response()
+    delivered_subjects: list[str] = []
+    for item in delivered:
+        if not isinstance(item, Mapping) or not isinstance(item.get("created"), bool):
+            raise _invalid_response()
+        work_item = item.get("work_item")
+        if not isinstance(work_item, Mapping) or work_item.get("routing_mode") != "REFERENCE":
+            raise _invalid_response()
+        delivered_subjects.append(_required_text(work_item, "target_approver_ref"))
+    if sorted(delivered_subjects) != sorted(references):
+        raise _invalid_response()
+    return {
+        "schema_version": "ae_project_application_approval_line_summary.v1",
+        "line_revision_id": _required_uuid_text(raw_line, "line_revision_id"),
+        "semantic_hash": _required_hash_ref(raw_line, "semantic_hash"),
+        "counts": projected_counts,
+        "reference_subject_ids": sorted(references),
+        "reference_delivery_count": len(delivered_subjects),
+    }
+
+
+def _bounded_projection_count(
+    value: Mapping[str, Any], field: str, maximum: int
+) -> int:
+    item = value.get(field)
+    if isinstance(item, bool) or not isinstance(item, int) or not 0 <= item <= maximum:
+        raise _invalid_response()
+    return item
 
 
 def _project_nvt_reference_list(body: Mapping[str, Any]) -> dict[str, Any]:
