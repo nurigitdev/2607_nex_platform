@@ -983,6 +983,16 @@ async function decideNextGate({
       expectedDomain,
       actionTimeout
     });
+    const claim = page.getByRole("button", { name: "담당하기", exact: true });
+    if (await claim.isVisible().catch(() => false)) {
+      await claim.click();
+      await page.getByText(
+        "이 요청은 현재 계정에 배정되었습니다. 승인 또는 반려를 결정해 주세요.",
+        { exact: true }
+      ).waitFor({ timeout: actionTimeout });
+    }
+    await page.getByRole("heading", { name: "승인 결정", exact: true })
+      .waitFor({ timeout: actionTimeout });
     const accountingDocument = role === "ACCOUNTING_APPROVER"
       ? await inspectAccountingDocument({
         page,

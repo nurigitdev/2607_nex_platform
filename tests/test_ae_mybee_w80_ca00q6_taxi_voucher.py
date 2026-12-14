@@ -336,6 +336,14 @@ def test_ca00q6_shared_browser_uses_current_three_line_preview_contract() -> Non
     assert 'role: "CONSENT_APPROVER"' in shared
     assert 'label: "business-consent"' in shared
     assert "consent_decisions: consentDecisions.map" in shared
+    assert 'name: "담당하기", exact: true' in shared
+    assert (
+        "이 요청은 현재 계정에 배정되었습니다. "
+        "승인 또는 반려를 결정해 주세요."
+    ) in shared
+    assert shared.index('name: "담당하기", exact: true') < shared.index(
+        'name: "승인", exact: true'
+    )
 
 
 def test_ca00q6_runner_has_no_direct_business_mutation_or_fixed_identity() -> None:
