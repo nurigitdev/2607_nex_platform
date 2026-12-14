@@ -420,6 +420,12 @@ product workflow defect.
   checkpoint binds the source revision, release set, AE product runtime,
   operational evidence, resilience receipt, and screen manifest. See
   `docs/slices/mybee_phase1_w80_ca00u8_installed_resilience_closure.md`.
+- `W80-CA00U.9` closed on 2026-12-15 by promoting the Q1-Q8 evidence through a
+  dedicated mock-free admission runner. Nine Class A installed journeys have
+  no route interception, direct SQL business mutation, product repository
+  shortcut, or indirect seed helper. All 71 PNG files form a contiguous
+  `001_..071_` sequence and match the retained size/hash manifest. See
+  `docs/slices/mybee_phase1_w80_ca00u9_mock_free_live_acceptance.md`.
 
 ## 14. Acceptance Matrix
 
