@@ -10,6 +10,7 @@ import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 
 const PHASES = new Set(["policy", "proposal", "post-restart"]);
 const STAGES = ["TEAM_LEAD", "GROUP_LEAD"];
+const APPROVAL_RESPONSE_TIMEOUT_MS = 90_000;
 const CONSENT_ROLE_BY_PROFILE = new Map([
   ["FINANCE_CONSENTER", "finance_approver"],
   ["ACCOUNTING_APPROVER", "finance_approver"],
@@ -249,9 +250,10 @@ export async function previewAndSubmit(page, proposal, approvers, {
   referenceActors = [],
 } = {}) {
   await openProposal(page, proposal.current_revision.title);
-  const previewResponse = page.waitForResponse(response =>
-    response.request().method() === "POST" &&
-    new URL(response.url()).pathname.endsWith(":preview-approval")
+  const previewResponse = page.waitForResponse(
+    response => response.request().method() === "POST" &&
+      new URL(response.url()).pathname.endsWith(":preview-approval"),
+    { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
   );
   await page.getByRole("button", { name: "결재선 미리보기", exact: true }).click();
   const previewHttp = await previewResponse;
@@ -292,9 +294,10 @@ export async function previewAndSubmit(page, proposal, approvers, {
       .fill(referenceActors.map(actor => actor.employee_id).join(","));
   }
   await page.getByRole("button", { name: "상신", exact: true }).click();
-  const responsePromise = page.waitForResponse(response =>
-    response.request().method() === "POST" &&
-    new URL(response.url()).pathname.endsWith(":submit")
+  const responsePromise = page.waitForResponse(
+    response => response.request().method() === "POST" &&
+      new URL(response.url()).pathname.endsWith(":submit"),
+    { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
   );
   await page.getByRole("button", { name: "상신 확인", exact: true }).click();
   const response = await responsePromise;

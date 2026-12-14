@@ -33,6 +33,10 @@ def test_ca00q3_ui_allows_rejected_proposal_correction() -> None:
 
     assert 'proposal.state === "DRAFT" || proposal.state === "REJECTED"' in source
     assert "revision 저장" in source
+    runner = (
+        ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q3ProposalReentry.mjs"
+    ).read_text(encoding="utf-8")
+    assert "APPROVAL_RESPONSE_TIMEOUT_MS = 90_000" in runner
 
 
 def test_ca00q3_installed_composition_requires_v2_profile(monkeypatch) -> None:
