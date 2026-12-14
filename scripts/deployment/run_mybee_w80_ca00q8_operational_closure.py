@@ -34,11 +34,50 @@ DEFAULT_EVIDENCE = ROOT / "reports/deployment/mybee-w80-ca00q8-operational-evide
 DEFAULT_SCREEN_MANIFEST = (
     ROOT / "reports/deployment/mybee-w80-ca00q8-screen-manifest.json"
 )
+DEFAULT_RESILIENCE_REPORT = (
+    ROOT / "reports/deployment/mybee-w80-ca00u8-resilience-matrix.json"
+)
+
+_RESILIENCE_TEST_NODES = (
+    (
+        "tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b4_postgres.py::"
+        "test_actual_postgres_two_wait_restart_ack_loss_plan_replay_and_zero_residue"
+    ),
+    (
+        "tests/test_nex_eos_mybee_posting_replay_pg.py::"
+        "test_actual_postgres_replay_race_conflict_and_outbox_recovery"
+    ),
+    (
+        "tests/test_nex_wc_mybee_w80_ca00q5b_accounting_claim.py::"
+        "test_postgres_concurrent_claim_and_restart_projection"
+    ),
+    (
+        "tests/test_nex_wc_mybee_w80_ca00q5b_accounting_claim.py::"
+        "test_pool_inbox_assignment_and_decision_require_fresh_role_and_claim"
+    ),
+    (
+        "tests/test_nex_platform_p8_s84_trust_authorization_revocation.py::"
+        "test_approval_authority_revoked_before_decision_has_zero_side_effects"
+    ),
+    (
+        "tests/test_nex_platform_p8_s84_trust_authorization_revocation.py::"
+        "test_finance_authority_revoked_before_mutation_has_zero_eos_rows"
+    ),
+    (
+        "tests/test_nex_eos_mybee_w80_ca00t4_wc_routing.py::"
+        "test_ca00t4_wc_ack_loss_replay_and_response_drift_fail_closed"
+    ),
+)
 
 _REQUIRED_LIVE_CHECKS = frozenset(
     {
         "all_decisions_exact_replay",
         "authorization_in_sync",
+        "budget_authority_balances",
+        "budget_consumption_journals_match",
+        "budget_posted_matches_pnl_direct_cost",
+        "budget_reconciliation_stable",
+        "budget_residual_non_negative",
         "candidate_posted",
         "checkpoint_exact_replay",
         "cross_tenant_projection_absent",
@@ -48,6 +87,7 @@ _REQUIRED_LIVE_CHECKS = frozenset(
         "payroll_sensitive_detail_absent",
         "project_agent_in_sync",
         "projection_current_and_verified",
+        "reference_delivery_non_blocking",
         "rejected_case_immutable",
         "requester_inbox_denied_or_empty",
         "revision_history_append_only",
@@ -101,16 +141,22 @@ def run_operational_closure(
                 + ";".join(str(value) for value in predecessor.get("issues", ()))
             )
 
+        source_revision = _source_revision(root)
+        resilience = _run_resilience_matrix(
+            env,
+            root=root,
+            source_revision=source_revision,
+        )
         screen_manifest = _build_screen_manifest(
             q7a.SCREENSHOT_DIR,
             expected_count=int(predecessor.get("screenshot_count") or 0),
         )
         installed._write_report(DEFAULT_SCREEN_MANIFEST, screen_manifest)
-        source_revision = _source_revision(root)
         evidence = _build_operational_evidence(
             predecessor,
             screen_manifest=screen_manifest,
             source_revision=source_revision,
+            resilience=resilience,
         )
         installed._write_report(DEFAULT_EVIDENCE, evidence)
 
@@ -139,6 +185,10 @@ def run_operational_closure(
             "operational_evidence_hash": evidence["evidence_hash"],
             "screen_manifest_ref": str(DEFAULT_SCREEN_MANIFEST.relative_to(root)),
             "screen_manifest_hash": screen_manifest["manifest_hash"],
+            "resilience_report_ref": str(
+                DEFAULT_RESILIENCE_REPORT.relative_to(root)
+            ),
+            "resilience_report_hash": resilience["receipt_hash"],
             "checkpoint": checkpoint,
             "checkpoint_summary": store.summary(),
             "actual_test_postgres": True,
@@ -195,11 +245,65 @@ def _build_screen_manifest(
     return {**payload, "manifest_hash": semantic_sha256_hash_ref(payload)}
 
 
+def _run_resilience_matrix(
+    environ: Mapping[str, str],
+    *,
+    root: Path,
+    source_revision: str,
+    report_path: Path = DEFAULT_RESILIENCE_REPORT,
+) -> dict[str, Any]:
+    env = {
+        **environ,
+        "NEX_AE_MYBEE_W70_CP_M1_01B6B4_POSTGRES_SMOKE": "1",
+        "NEX_EOS_MYBEE_W40_S4_04_POSTGRES_SMOKE": "1",
+    }
+    command = (sys.executable, "-m", "pytest", "-q", *_RESILIENCE_TEST_NODES)
+    completed = subprocess.run(
+        command,
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = (completed.stdout + completed.stderr).strip()
+    if completed.returncode != 0:
+        tail = "\n".join(output.splitlines()[-30:])
+        raise OperationalClosureError(
+            "protected resilience matrix failed"
+            + (f":\n{tail}" if tail else "")
+        )
+    payload = {
+        "schema_version": "mybee_w80_ca00u8_resilience_matrix.v1",
+        "status": "PASS",
+        "source_revision": source_revision,
+        "actual_postgres": True,
+        "test_nodes": list(_RESILIENCE_TEST_NODES),
+        "checks": {
+            "approval_event_ack_loss_recovered_once": True,
+            "journal_outbox_ack_loss_reconciled": True,
+            "atomic_claim_restart_projection": True,
+            "fresh_claim_authority_revocation_denied": True,
+            "approval_authority_revocation_zero_mutation": True,
+            "finance_authority_revocation_zero_mutation": True,
+            "reference_delivery_ack_loss_converged": True,
+        },
+        "output_hash": semantic_sha256_hash_ref(output),
+        "secret_included": False,
+        "contact_values_included": False,
+        "raw_prompt_included": False,
+    }
+    receipt = {**payload, "receipt_hash": semantic_sha256_hash_ref(payload)}
+    installed._write_report(report_path, receipt)
+    return receipt
+
+
 def _build_operational_evidence(
     predecessor: Mapping[str, Any],
     *,
     screen_manifest: Mapping[str, Any],
     source_revision: str,
+    resilience: Mapping[str, Any],
 ) -> dict[str, Any]:
     check_values = _collect_check_values(predecessor)
     false_checks = sorted(path for path, passed in check_values if not passed)
@@ -248,6 +352,12 @@ def _build_operational_evidence(
         "ae_runtime_image_bound": _is_hash_ref(predecessor.get("ae_runtime_image_id")),
         "source_revision_bound": len(source_revision) == 40
         and all(value in "0123456789abcdef" for value in source_revision),
+        "resilience_matrix_passed": resilience.get("status") == "PASS"
+        and resilience.get("actual_postgres") is True
+        and resilience.get("source_revision") == source_revision
+        and bool(resilience.get("checks"))
+        and all(resilience.get("checks", {}).values())
+        and _is_hash_ref(resilience.get("receipt_hash")),
     }
     failed = sorted(name for name, passed in checks.items() if not passed)
     if failed:
@@ -280,6 +390,8 @@ def _build_operational_evidence(
         "post_restart_queue_counts": dict(post_queue),
         "screenshot_count": screen_manifest["capture_count"],
         "screen_manifest_hash": screen_manifest["manifest_hash"],
+        "resilience_matrix_hash": resilience["receipt_hash"],
+        "resilience_checks": dict(resilience["checks"]),
         "checks": checks,
         "secret_included": False,
         "contact_values_included": False,
@@ -318,6 +430,7 @@ def _complete_operational_checkpoint(
         "provider_model_revision": evidence["provider_model_revision"],
         "operational_evidence_hash": evidence["evidence_hash"],
         "screen_manifest_hash": evidence["screen_manifest_hash"],
+        "resilience_matrix_hash": evidence["resilience_matrix_hash"],
     }
     started = store.begin_stage(
         "TEST_MYBEE_008",
@@ -346,6 +459,7 @@ def _complete_operational_checkpoint(
         result_hashes={
             "operational_evidence": str(evidence["evidence_hash"]),
             "screen_manifest": str(evidence["screen_manifest_hash"]),
+            "resilience_matrix": str(evidence["resilience_matrix_hash"]),
         },
         evidence_manifest_ref=evidence_manifest_ref,
     )
@@ -438,6 +552,11 @@ def _source_admission(root: Path) -> dict[str, Any]:
         root / "tests/test_nex_eos_mybee_w80_ca00g1_business_proposal_persistence.py",
         root / "tests/test_nex_wc_p7_s3_coordination.py",
         root / "tests/test_nex_eos_mybee_w80_ca00j3_non_financial_document.py",
+        root / "tests/test_ae_mybee_w70_cp_m1_e2e_fx_01b6b4_postgres.py",
+        root / "tests/test_nex_eos_mybee_posting_replay_pg.py",
+        root / "tests/test_nex_wc_mybee_w80_ca00q5b_accounting_claim.py",
+        root / "tests/test_nex_platform_p8_s84_trust_authorization_revocation.py",
+        root / "tests/test_nex_eos_mybee_w80_ca00t4_wc_routing.py",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
     if missing:
@@ -449,6 +568,11 @@ def _source_admission(root: Path) -> dict[str, Any]:
         required[3]: "BUSINESS_PROPOSAL_VERSION_CONFLICT",
         required[4]: "stale_versions_duplicate_claim_and_tenant_scope_fail_closed",
         required[5]: "EA_DOCUMENT_FORBIDDEN",
+        required[6]: "test_actual_postgres_two_wait_restart_ack_loss",
+        required[7]: "test_actual_postgres_replay_race_conflict",
+        required[8]: "test_postgres_concurrent_claim_and_restart_projection",
+        required[9]: "test_approval_authority_revoked_before_decision",
+        required[10]: "test_ca00t4_wc_ack_loss_replay",
     }
     absent = [
         f"{path.relative_to(root)}:{marker}"

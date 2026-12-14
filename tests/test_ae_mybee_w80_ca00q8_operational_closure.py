@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 import run_mybee_w80_ca00q8_operational_closure as journey
@@ -63,6 +64,31 @@ def _screen_manifest(tmp_path: Path) -> dict:
     return journey._build_screen_manifest(directory, expected_count=2)
 
 
+def _resilience() -> dict:
+    checks = {
+        "approval_event_ack_loss_recovered_once": True,
+        "journal_outbox_ack_loss_reconciled": True,
+        "atomic_claim_restart_projection": True,
+        "fresh_claim_authority_revocation_denied": True,
+        "approval_authority_revocation_zero_mutation": True,
+        "finance_authority_revocation_zero_mutation": True,
+        "reference_delivery_ack_loss_converged": True,
+    }
+    payload = {
+        "schema_version": "mybee_w80_ca00u8_resilience_matrix.v1",
+        "status": "PASS",
+        "source_revision": "c" * 40,
+        "actual_postgres": True,
+        "test_nodes": list(journey._RESILIENCE_TEST_NODES),
+        "checks": checks,
+        "output_hash": semantic_sha256_hash_ref("passed"),
+        "secret_included": False,
+        "contact_values_included": False,
+        "raw_prompt_included": False,
+    }
+    return {**payload, "receipt_hash": semantic_sha256_hash_ref(payload)}
+
+
 def test_q8_source_admission_freezes_operational_and_full_gate_boundary():
     admitted = journey.run_operational_closure({}, execute=False)
 
@@ -90,6 +116,7 @@ def test_q8_operational_evidence_admits_quiescent_restart_and_denial_matrix(tmp_
         _predecessor(),
         screen_manifest=_screen_manifest(tmp_path),
         source_revision="c" * 40,
+        resilience=_resilience(),
     )
 
     assert evidence["status"] == "PASS"
@@ -137,6 +164,61 @@ def test_q8_operational_evidence_fails_closed(tmp_path, mutator, failed_check):
             predecessor,
             screen_manifest=_screen_manifest(tmp_path),
             source_revision="c" * 40,
+            resilience=_resilience(),
+        )
+
+
+def test_q8_resilience_matrix_binds_exact_nodes_and_source(
+    monkeypatch, tmp_path
+) -> None:
+    captured = {}
+
+    def completed(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return CompletedProcess(command, 0, stdout="7 passed\n", stderr="")
+
+    monkeypatch.setattr(journey.subprocess, "run", completed)
+    receipt = journey._run_resilience_matrix(
+        {"NEX_WC_TEST_DATABASE_URL": "redacted"},
+        root=tmp_path,
+        source_revision="c" * 40,
+        report_path=tmp_path / "resilience.json",
+    )
+
+    assert receipt["status"] == "PASS"
+    assert receipt["actual_postgres"] is True
+    assert set(receipt["test_nodes"]) == set(journey._RESILIENCE_TEST_NODES)
+    assert receipt["receipt_hash"].startswith("sha256:")
+    assert captured["command"][:4] == (
+        journey.sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+    )
+    assert (
+        captured["kwargs"]["env"][
+            "NEX_AE_MYBEE_W70_CP_M1_01B6B4_POSTGRES_SMOKE"
+        ]
+        == "1"
+    )
+
+
+def test_q8_resilience_matrix_fails_closed(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        journey.subprocess,
+        "run",
+        lambda command, **kwargs: CompletedProcess(
+            command, 1, stdout="failed\n", stderr="contract drift\n"
+        ),
+    )
+
+    with pytest.raises(journey.OperationalClosureError, match="resilience matrix"):
+        journey._run_resilience_matrix(
+            {},
+            root=tmp_path,
+            source_revision="c" * 40,
+            report_path=tmp_path / "resilience.json",
         )
 
 
@@ -163,6 +245,7 @@ def test_q8_checkpoint_requires_all_predecessors_and_is_exactly_replayable(tmp_p
         _predecessor(),
         screen_manifest=_screen_manifest(tmp_path),
         source_revision="c" * 40,
+        resilience=_resilience(),
     )
 
     completed = journey._complete_operational_checkpoint(

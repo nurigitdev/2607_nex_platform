@@ -1524,6 +1524,17 @@ def test_q8_executes_operational_evidence_checkpoint_and_report(monkeypatch, tmp
     monkeypatch.setattr(q8.q7a, "run_project_pnl", lambda *_a, **_k: deepcopy(predecessor))
     monkeypatch.setattr(q8.q7a, "SCREENSHOT_DIR", screen_dir)
     monkeypatch.setattr(q8, "_source_revision", lambda _root: "d" * 40)
+    monkeypatch.setattr(
+        q8,
+        "_run_resilience_matrix",
+        lambda *_a, **_k: {
+            "status": "PASS",
+            "actual_postgres": True,
+            "source_revision": "d" * 40,
+            "checks": {"bounded_resilience": True},
+            "receipt_hash": "sha256:" + "e" * 64,
+        },
+    )
     reports = []
     monkeypatch.setattr(q8.installed, "_write_report", lambda path, value: reports.append((path, value)))
 
