@@ -37,6 +37,8 @@ def test_ca00q3_ui_allows_rejected_proposal_correction() -> None:
         ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Q3ProposalReentry.mjs"
     ).read_text(encoding="utf-8")
     assert "APPROVAL_RESPONSE_TIMEOUT_MS = 90_000" in runner
+    assert 'name: "세 줄 미리보기", exact: true' in runner
+    assert "const [previewHttp] = await Promise.all([" in runner
 
 
 def test_ca00q3_installed_composition_requires_v2_profile(monkeypatch) -> None:

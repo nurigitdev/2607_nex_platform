@@ -250,13 +250,14 @@ export async function previewAndSubmit(page, proposal, approvers, {
   referenceActors = [],
 } = {}) {
   await openProposal(page, proposal.current_revision.title);
-  const previewResponse = page.waitForResponse(
-    response => response.request().method() === "POST" &&
-      new URL(response.url()).pathname.endsWith(":preview-approval"),
-    { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
-  );
-  await page.getByRole("button", { name: "결재선 미리보기", exact: true }).click();
-  const previewHttp = await previewResponse;
+  const [previewHttp] = await Promise.all([
+    page.waitForResponse(
+      response => response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith(":preview-approval"),
+      { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
+    ),
+    page.getByRole("button", { name: "세 줄 미리보기", exact: true }).click(),
+  ]);
   const preview = await previewHttp.json().catch(() => ({}));
   if (!previewHttp.ok()) {
     const detail = String(preview?.detail ?? "unknown")
@@ -294,13 +295,14 @@ export async function previewAndSubmit(page, proposal, approvers, {
       .fill(referenceActors.map(actor => actor.employee_id).join(","));
   }
   await page.getByRole("button", { name: "상신", exact: true }).click();
-  const responsePromise = page.waitForResponse(
-    response => response.request().method() === "POST" &&
-      new URL(response.url()).pathname.endsWith(":submit"),
-    { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
-  );
-  await page.getByRole("button", { name: "상신 확인", exact: true }).click();
-  const response = await responsePromise;
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      response => response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith(":submit"),
+      { timeout: APPROVAL_RESPONSE_TIMEOUT_MS },
+    ),
+    page.getByRole("button", { name: "상신 확인", exact: true }).click(),
+  ]);
   const responseBody = await response.json().catch(() => ({}));
   if (!response.ok() || responseBody?.state !== "SUBMITTED") {
     const errorCode = String(responseBody?.error_code ?? "unknown")
