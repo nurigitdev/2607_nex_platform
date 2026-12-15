@@ -430,10 +430,10 @@ as the delegation/approval/claim/resume SoR; and requires menu and Agent entry
 paths to converge on one Canonical Owner-Service Operation Contract and Handler
 inside the existing authoritative service. The term does not introduce a new
 process, worker, queue, daemon, image, or deployment unit; existing AE Runtime,
-WC, EOS API, and outbox lifecycles are reused. The current four-capability
-runtime remains unchanged until the source-generated inventory, typed contracts,
-OA authority, idempotency/evidence/replay, signed admission, and protected
-activation gates pass:
+WC, EOS API, and outbox lifecycles are reused. The implementation expanded the
+source-frozen four-capability baseline only after typed contracts, OA authority,
+idempotency/evidence/replay, signed admission, and protected activation gates
+passed, and closed with eleven active capabilities:
 
 [`NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md).
 
@@ -468,6 +468,24 @@ runtime admission add fresh authority checks, owner result hashes, and
 cross-Tenant/company fail-closed validation while reusing the existing AE
 Runtime worker and EOS handlers:
 [`docs/slices/mybee_phase1_w80_ca00v5_remaining_read_activation.md`](../../slices/mybee_phase1_w80_ca00v5_remaining_read_activation.md).
+
+`W80-CA00V.6` activated `FINANCE.VOUCHER_CANDIDATE.CREATE_V2` as the first new
+governed WRITE. The immutable v8 signed Skill release and v9 runtime admission
+bind payload hash, idempotency, evidence, owner verification, UNKNOWN outcome
+handling, restart-safe replay, and an explicit rollback receipt:
+[`docs/slices/mybee_phase1_w80_ca00v6_first_governed_write_activation.md`](../../slices/mybee_phase1_w80_ca00v6_first_governed_write_activation.md).
+
+`W80-CA00V.7` proved that menu/API and Agent/NSL entry paths preserve separate
+interaction concerns while converging on the same EOS operation, owner handler,
+candidate revision, outbox lineage, payload hash, and replay result:
+[`docs/slices/mybee_phase1_w80_ca00v7_menu_agent_semantic_equivalence.md`](../../slices/mybee_phase1_w80_ca00v7_menu_agent_semantic_equivalence.md).
+
+`W80-CA00V.8` closed the installed boundary with eleven active capabilities,
+a complete nine-image OCI release set, the canonical 18-service/21-process
+Compose topology, actual EOS PostgreSQL restart/replay evidence, zero Slice
+residue, and an exact-head Repository Full Gate at statement `96.00%` and
+branch `94.47%` coverage:
+[`docs/slices/mybee_phase1_w80_ca00v8_installed_protected_closure.md`](../../slices/mybee_phase1_w80_ca00v8_installed_protected_closure.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the

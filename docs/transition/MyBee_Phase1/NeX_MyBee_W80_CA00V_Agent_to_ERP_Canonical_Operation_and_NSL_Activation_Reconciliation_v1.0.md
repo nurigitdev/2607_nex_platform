@@ -1,8 +1,8 @@
 # NeX MyBee W80-CA00V Agent-to-ERP Canonical Operation and NSL Activation Reconciliation v1.0
 
-**Status:** DESIGN FROZEN / IMPLEMENTATION NOT STARTED
+**Status:** CLOSED / INSTALLED AS-BUILT
 
-**Date:** 2026-12-15
+**Date:** 2026-12-16
 
 **Predecessors:** W70-CA01, W70-CA02, W80-CA00F, W80-CA00U
 
@@ -44,9 +44,11 @@ that may be selected from natural language has no canonical operation identity,
 no shared product handler, or no admitted NSL binding, causing the Agent and
 menu paths to implement or validate the same business semantics differently.
 
-This amendment freezes the inventory method, current baseline, four execution
-classes, convergence rules, and implementation order. It does not activate a
-new Skill and does not change the current installed runtime lock.
+This amendment froze the inventory method, current baseline, four execution
+classes, convergence rules, and implementation order. Its implementation then
+activated two controlled READ waves and one governed WRITE through immutable
+signed releases. The final installed runtime contains eleven capabilities and
+preserves the existing process topology.
 
 ## 2. Authority and Precedence
 
@@ -480,11 +482,24 @@ CA00V is closed only when all of the following are true:
 
 ## 14. Current Decision
 
-W80-CA00V is admitted as the next architecture-reconciliation boundary. The
-source-frozen inventory remains the authority for activation decisions.
-W80-CA00V.4 and W80-CA00V.5 have promoted both planned READ waves through the
-existing AE Runtime and EOS owner handlers, producing a ten-capability active
-release. No additional Skill is active merely because it appears in this
-document. W80-CA00V.6 WRITE activation remains fail-closed until the exact
-idempotency, evidence, verification, UNKNOWN reconciliation, and rollback
-evidence is available.
+W80-CA00V is closed as an installed As-Built baseline. The source-generated
+inventory remains the authority for activation decisions, and a Tool remains
+inactive unless its exact signed release, registry, admission, and activation
+locks agree.
+
+W80-CA00V.4 and W80-CA00V.5 promoted both planned READ waves through the
+existing AE Runtime and EOS owner handlers. W80-CA00V.6 separately admitted
+`FINANCE.VOUCHER_CANDIDATE.CREATE_V2` as the first new governed WRITE only
+after its idempotency, payload-hash, evidence, verification, UNKNOWN outcome,
+replay, restart, and rollback contracts passed. W80-CA00V.7 proved that its
+menu/API and Agent/NSL entry paths converge on the same EOS operation and
+authoritative result.
+
+The final v9 registry exposes exactly eleven runtime-selectable capabilities.
+W80-CA00V.8 proved the signed release in a non-root AE product image, the
+canonical 18-service/21-process Compose topology, actual EOS PostgreSQL
+restart/replay behavior, zero Slice residue, and exact-head Repository Full
+Gate coverage. No new service, process, worker, queue, daemon, image type,
+database table, or migration was introduced by CA00V. Detailed closure evidence
+is recorded in
+`docs/slices/mybee_phase1_w80_ca00v8_installed_protected_closure.md`.
