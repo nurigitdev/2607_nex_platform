@@ -7,7 +7,10 @@ from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
     M1_D12_CAPABILITY_ID,
+    M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
     M1_PROJECT_PNL_CAPABILITY_ID,
+    M1_PROJECT_PNL_GET_CAPABILITY_ID,
+    M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
     load_m1_signed_skill_release,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -23,13 +26,18 @@ from nex_ae_api.nsl_eos_journal_reconciliation import (
 from nex_ae_api.nsl_eos_journal_verification import (
     build_default_eos_journal_verification_adapter,
 )
+from nex_ae_api.nsl_eos_project_pnl_reconcile import (
+    EOS_PROJECT_PNL_RECONCILE_OPERATION,
+    HttpEosProjectPnlReconcileAdapter,
+)
 from nex_ae_api.nsl_eos_project_work_code_read import (
     EOS_PROJECT_WORK_CODE_GET_OPERATION,
     HttpEosProjectWorkCodeReadAdapter,
 )
-from nex_ae_api.nsl_eos_project_pnl_reconcile import (
-    EOS_PROJECT_PNL_RECONCILE_OPERATION,
-    HttpEosProjectPnlReconcileAdapter,
+from nex_ae_api.nsl_eos_read_wave import (
+    HttpEosProjectBusinessReadinessAdapter,
+    HttpEosProjectPnlGetAdapter,
+    HttpEosProjectWorkAssignmentListAdapter,
 )
 from nex_ae_api.product_capabilities import load_product_capability_registry
 from nex_ae_api.product_skill_catalog import (
@@ -49,7 +57,10 @@ DEFAULT_M1_RELEASE_LOCK = (
 
 
 def build_mybee_m1_operation_adapter_registry(
-    *, include_allocation: bool = False, include_project_pnl: bool = False
+    *,
+    include_allocation: bool = False,
+    include_project_pnl: bool = False,
+    include_read_wave: bool = False,
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -94,6 +105,35 @@ def build_mybee_m1_operation_adapter_registry(
                 factory=_build_project_pnl_adapters,
             )
         )
+    if include_read_wave:
+        registrations.extend(
+            (
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_PNL_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-project-pnl-get-read:v1",
+                    operation_ids=(M1_PROJECT_PNL_GET_CAPABILITY_ID,),
+                    factory=_build_project_pnl_get_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-project-business-readiness-read:v1",
+                    operation_ids=(M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,),
+                    factory=_build_project_business_readiness_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-project-work-assignment-list-read:v1",
+                    operation_ids=(M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,),
+                    factory=_build_project_work_assignment_list_adapters,
+                ),
+            )
+        )
     return ProductOperationAdapterRegistry(registrations)
 
 
@@ -129,6 +169,64 @@ def _build_project_pnl_adapters(
     )
 
 
+def _read_wave_configuration(
+    context: ProductOperationAdapterContext,
+) -> tuple[str, str | None]:
+    base_url = str(context.environ.get("NEX_EOS_BASE_URL") or "").strip()
+    if not base_url:
+        raise ProductSkillCatalogError(
+            "PRODUCT_OPERATION_CONFIGURATION_REQUIRED",
+            "NEX_EOS_BASE_URL is required for canonical EOS READ operations.",
+        )
+    token = (
+        str(context.environ.get("NEX_AE_TO_EOS_SERVICE_TOKEN") or "").strip() or None
+    )
+    return base_url, token
+
+
+def _build_project_pnl_get_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_PNL_GET_CAPABILITY_ID: HttpEosProjectPnlGetAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_project_business_readiness_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID: (
+                HttpEosProjectBusinessReadinessAdapter(
+                    base_url=base_url, service_token=token
+                )
+            )
+        }
+    )
+
+
+def _build_project_work_assignment_list_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID: (
+                HttpEosProjectWorkAssignmentListAdapter(
+                    base_url=base_url, service_token=token
+                )
+            )
+        }
+    )
+
+
 def build_mybee_m1_verified_skill_catalog(
     environ: Mapping[str, str],
 ) -> VerifiedProductSkillCatalog:
@@ -140,6 +238,7 @@ def build_mybee_m1_verified_skill_catalog(
         operation_registry=build_mybee_m1_operation_adapter_registry(
             include_allocation=_release_has_allocation(release),
             include_project_pnl=_release_has_project_pnl(release),
+            include_read_wave=_release_has_read_wave(release),
         ),
     )
 
@@ -152,6 +251,7 @@ def build_mybee_m1_runtime_admission(
     operations = build_mybee_m1_operation_adapter_registry(
         include_allocation=_release_has_allocation(release),
         include_project_pnl=_release_has_project_pnl(release),
+        include_read_wave=_release_has_read_wave(release),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -203,6 +303,15 @@ def _release_has_project_pnl(release: object) -> bool:
         skill.capability_id == M1_PROJECT_PNL_CAPABILITY_ID
         for skill in getattr(release, "skills", ())
     )
+
+
+def _release_has_read_wave(release: object) -> bool:
+    capabilities = {skill.capability_id for skill in getattr(release, "skills", ())}
+    return {
+        M1_PROJECT_PNL_GET_CAPABILITY_ID,
+        M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
+        M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+    } <= capabilities
 
 
 def _build_d12_adapters(

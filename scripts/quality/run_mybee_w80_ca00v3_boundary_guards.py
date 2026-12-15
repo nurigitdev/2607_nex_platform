@@ -24,7 +24,7 @@ W80_EXTENSION_PATH = Path(
     "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json"
 )
 SIGNED_RELEASE_PATH = Path(
-    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json"
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
 )
 COMPOSE_PATH = Path("deployment/compose/canonical-platform.override.yaml")
 WEB_ROOTS = (
@@ -70,12 +70,8 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     signed_release = _json(root / SIGNED_RELEASE_PATH)
     compose = _yaml(root / COMPOSE_PATH)
 
-    w70_operations = {
-        item["canonical_operation_id"] for item in w70.get("tools", [])
-    }
-    extension_operation = extension.get("operation", {}).get(
-        "canonical_operation_id"
-    )
+    w70_operations = {item["canonical_operation_id"] for item in w70.get("tools", [])}
+    extension_operation = extension.get("operation", {}).get("canonical_operation_id")
     allowed_nsl_operations = set(w70_operations)
     if extension_operation:
         allowed_nsl_operations.add(str(extension_operation))
@@ -93,9 +89,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     wc_issues, wc_rows = _audit_wc_boundary(surface)
     topology_issues, topology = _audit_process_topology(root, compose)
 
-    issues = sorted(
-        set(browser_issues + nsl_issues + wc_issues + topology_issues)
-    )
+    issues = sorted(set(browser_issues + nsl_issues + wc_issues + topology_issues))
     checks = {
         "browser_uses_ae_facade_only": not browser_issues,
         "nsl_sources_use_declared_canonical_inventory_only": not nsl_issues,
@@ -174,7 +168,9 @@ def _audit_nsl_sources(
         relative = path.relative_to(root).as_posix()
         operations = sorted(set(NSL_TOOL.findall(path.read_text(encoding="utf-8"))))
         if len(operations) != 1:
-            issues.append(f"nsl_tool_binding_count_invalid:{relative}:{len(operations)}")
+            issues.append(
+                f"nsl_tool_binding_count_invalid:{relative}:{len(operations)}"
+            )
         for operation_id in operations:
             if operation_id not in allowed_operations:
                 issues.append(f"nsl_undeclared_operation:{relative}:{operation_id}")
@@ -248,7 +244,11 @@ def _audit_process_topology(
         if any(token in lowered for token in FORBIDDEN_TOPOLOGY_NAME_TOKENS):
             issues.append(f"forbidden_ca00v_process:{service}")
     forbidden_runtime_sources: list[str] = []
-    for owner_root in (root / "services/nex-ae-api", root / "services/nex-wc", root / "services/nex-eos"):
+    for owner_root in (
+        root / "services/nex-ae-api",
+        root / "services/nex-wc",
+        root / "services/nex-eos",
+    ):
         if not owner_root.is_dir():
             continue
         forbidden_runtime_sources.extend(

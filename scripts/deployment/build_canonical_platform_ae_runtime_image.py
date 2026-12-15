@@ -36,8 +36,8 @@ DEFAULT_WHEEL = (
 )
 DEFAULT_NSL_SOURCE = Path("/home/tprover/2608_nsl")
 DEFAULT_REPORT = ROOT / "reports/deployment/canonical-platform-ae-runtime-image.json"
-M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v6.json"
-M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v6.json"
+M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v7.json"
+M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v7.json"
 
 
 class CanonicalPlatformAeImageBuildError(RuntimeError):
@@ -204,6 +204,9 @@ def _stage_context(
     for relative in (
         "deployment/locks/ae-mybee-m1-runtime-admission.v6.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v6.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v7.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v7.json",
+        "deployment/locks/ae-mybee-w80-ca00v4-read-wave-rollback.v1.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v4.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v3.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v2.json",
@@ -231,6 +234,7 @@ def _stage_context(
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v1.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v4.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v3.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v5.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v5.json",
@@ -244,6 +248,7 @@ def _stage_context(
         "deployment/locks/python-production.lock",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v5.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v6.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v4.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v1.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v2.json",
@@ -259,24 +264,31 @@ def _stage_context(
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v1.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v2.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v3.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v1.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation.v4.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation-pnl.v5.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v6.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v4.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v5.json",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v6.json",
         "domains/mybee/skills/d04_accounting/allocation_execution.v1.ns",
         "domains/mybee/skills/d04_accounting/project_pnl_reconcile.v1.ns",
+        "domains/mybee/skills/d04_accounting/project_pnl_get.v1.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1_0_2.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1_0_1.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1.ns",
         "domains/mybee/skills/d04_accounting/manifest.v1.json",
         "domains/mybee/skills/d04_accounting/tool_bindings.v1.json",
         "domains/mybee/skills/d12_project/work_code_context.v1.ns",
+        "domains/mybee/skills/d12_project/business_readiness.v1.ns",
+        "domains/mybee/skills/d12_project/work_assignment_list.v1.ns",
         "domains/mybee/skills/d12_project/manifest.v1.json",
         "domains/mybee/skills/d12_project/tool_bindings.v1.json",
         "domains/mybee/skills/tool_inventory.v1.json",
         "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json",
         "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json",
+        "contracts/admissions/nex_eos/w80_ca00v_read_wave_operation_admission.v1.json",
         "contracts/openapi/nex-eos.openapi.yaml",
         "domains/mybee/catalog/work_codes/catalog.v1.json",
         "domains/mybee/catalog/work_codes/schema.json",

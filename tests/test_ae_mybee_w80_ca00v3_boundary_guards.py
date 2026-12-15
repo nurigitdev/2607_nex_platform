@@ -17,7 +17,7 @@ def test_repository_boundaries_reuse_existing_topology() -> None:
     assert result["status"] == "PASS", result
     assert result["issues"] == []
     assert all(result["checks"].values())
-    assert result["nsl_boundary"]["source_count"] == 10
+    assert result["nsl_boundary"]["source_count"] == 13
     assert result["wc_boundary"]["coordination_feature_count"] == 1
     assert result["process_topology"]["required_existing_processes"] == sorted(
         guards.REQUIRED_PROCESSES
@@ -124,7 +124,7 @@ def test_summary_and_report_are_stable(tmp_path: Path) -> None:
     assert guards.summary_line(result).startswith(
         "mybee_w80_ca00v3_boundary_guards=pass browser_files="
     )
-    assert "nsl_sources=10 processes=7 issues=0" in guards.summary_line(result)
+    assert "nsl_sources=13 processes=7 issues=0" in guards.summary_line(result)
 
     report = tmp_path / "boundary-guards.json"
     assert guards.main(["--summary", "--output", str(report)]) == 0

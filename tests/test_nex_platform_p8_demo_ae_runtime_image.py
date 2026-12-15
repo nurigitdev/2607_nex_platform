@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,16 +19,13 @@ def test_demo_ae_runtime_containerfile_admits_every_embedded_asset_path() -> Non
         "NEX_AE_NSL_PLATFORM_LOCK=/app/deployment/product/repository/"
         "deployment/locks/python-production.lock"
     ) in source
-    assert "ae-mybee-m1-runtime-activation.v6.json" in source
-    assert "mybee-m1-d04-d12-allocation-pnl.v5.nsp" in source
+    assert "ae-mybee-m1-runtime-activation.v7.json" in source
+    assert "mybee-m1-d04-d12-read-wave.v6.nsp" in source
     assert (
         "install -d -o 65532 -g 65532 -m 0700 /var/lib/nex-platform/ae-runtime/nsl"
     ) in source
     assert source.index("install -d -o 65532") < source.index("USER 65532:65532")
-    assert (
-        "COPY --chown=65532:65532 config /app/deployment/product/config"
-        in source
-    )
+    assert "COPY --chown=65532:65532 config /app/deployment/product/config" in source
     assert (
         "NEX_AE_PROJECT_AGENT_PROFILE_POLICY_PATH=/app/deployment/product/"
         "config/project-agent-profile-policy.v1.json"
@@ -59,28 +57,21 @@ def test_demo_ae_runtime_image_dry_run_requires_locked_bundle() -> None:
     assert result["bundle"]["status"] == "PASS"
     assert result["bundle_role"] == "GENERALIZED_M1_RELEASE"
     assert result["active_runtime_profile"] == "VERIFIED_PRODUCT_RELEASE"
-    assert result["verified_product_release"] == {
-        "activation_state": "ACTIVE_GENERALIZED",
-        "activation_hash": "sha256:1e91dd137ea1272a3472d989a7cce8cd79b3fa57fc51474475cea396930d03c5",
-        "admission_hash": "sha256:8f0d7f22cd95cbcaad35816929a5898876d0dc50e1561c577175b1c2bd1ef881",
-        "release_id": "nex-mybee-m1-d04-d12-allocation-pnl-checkpoint-v5",
-        "release_hash": "sha256:f1969b43343734a113a1584480609da26a6c5e7015dadddca0903b4223d27a05",
-        "package_hash": "sha256:0cd1720882021fe782350dea2ec5b59c7a9a73234691c5fb8629ee51555ce2e8",
-        "skill_catalog_hash": "sha256:588e412612700943649e9602c192ac0af7ecc91d5a1e74340fc5a9b219a51bc9",
-        "runtime_selectable_capabilities": [
-            "FINANCE.COST_ALLOCATION.RUN",
-            "FINANCE.PROJECT_PNL.RECONCILE",
-            "FINANCE.VOUCHER.APPROVE_AND_POST",
-            "PROJECT.WORK_CODE_SET.GET",
-        ],
-        "rollback_target": {
-            "profile": "VERIFIED_PRODUCT_RELEASE",
-            "receipt_ref": "deployment/locks/ae-mybee-m1-generalized-rollback.v3.json",
-            "receipt_sha256": "sha256:8be845b058be0b33673b528d64f569c5bd35e42cc819c7ac5d2410a2067397f2",
-            "runtime_admission_hash": "sha256:812f68e387069654f7598bb891d14626107631008d8520f75bf3aa26612a905a",
-            "golden_a_dependency": False,
-        },
-    }
+    admission = json.loads(build.M1_ADMISSION_LOCK.read_text(encoding="utf-8"))
+    activation = json.loads(build.M1_ACTIVATION_LOCK.read_text(encoding="utf-8"))
+    verified = result["verified_product_release"]
+    assert verified["activation_state"] == "ACTIVE_GENERALIZED"
+    assert verified["activation_hash"] == activation["content_hash"]
+    assert verified["admission_hash"] == admission["content_hash"]
+    assert verified["release_id"] == admission["release_id"]
+    assert verified["release_hash"] == admission["release_hash"]
+    assert verified["package_hash"] == admission["package_hash"]
+    assert verified["skill_catalog_hash"] == admission["skill_catalog_hash"]
+    assert (
+        verified["runtime_selectable_capabilities"]
+        == admission["runtime_selectable_capabilities"]
+    )
+    assert verified["rollback_target"] == activation["rollback_target"]
     assert result["source_base"] is None
     assert result["image"] is None
     assert result["secret_included"] is False

@@ -1,0 +1,55 @@
+{
+  "schema_version": "nex.eos.operation-admission.v1",
+  "admission_id": "w80-ca00v4-first-canonical-read-wave",
+  "admission_version": 1,
+  "operations": [
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "provider_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "project:pnl:read",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1projects~1{project_id}~1pnl~1{period_id}/get#parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_projection.v1.schema.json",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/6",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d04_accounting/project_pnl_get.v1.ns",
+        "sha256": "sha256:2c5a431f96308f2a88ca574eb3c4844a1006a25bc43e337dc9e92af52d19f0a8"
+      }
+    },
+    {
+      "canonical_operation_id": "PROJECT.BUSINESS_READINESS.GET",
+      "provider_operation_id": "PROJECT.BUSINESS_READINESS.GET",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "project:work-code:read",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1business-readiness/get#parameters",
+      "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectBusinessReadiness",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/13",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d12_project/business_readiness.v1.ns",
+        "sha256": "sha256:d0a4651127ac205b8152ac0f2ad927f2d4ba44d94f0dfd22e9ff0bd162a3aa22"
+      }
+    },
+    {
+      "canonical_operation_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+      "provider_operation_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "project:work-assignment:read",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1work-assignments/get#parameters",
+      "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectWorkAssignmentCollection",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/15",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d12_project/work_assignment_list.v1.ns",
+        "sha256": "sha256:e37b21306bc5bf0c1ae743409adefb7e763bc0e0f4df53ebca4e762d4ef0b795"
+      }
+    }
+  ],
+  "openapi": {
+    "path": "contracts/openapi/nex-eos.openapi.yaml",
+    "sha256": "sha256:09acd9815318286a45c04764be8d17db290e73b072fb776a6be032880b5a76ca"
+  },
+  "status": "ADMITTED",
+  "content_hash": "sha256:d3ce568f55d3a38906d06c5ab9173135e8847030b6faf6c2486ae1b771f3e678"
+}

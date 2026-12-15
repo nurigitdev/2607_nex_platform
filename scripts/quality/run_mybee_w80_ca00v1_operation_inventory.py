@@ -23,20 +23,19 @@ SURFACE_PATH = Path("domains/mybee/skills/agent_erp_operation_surface.v1.json")
 W70_INVENTORY_PATH = Path("domains/mybee/skills/tool_inventory.v1.json")
 OPENAPI_PATH = Path("contracts/openapi/nex-eos.openapi.yaml")
 REGISTRY_PATH = Path(
-    "deployment/environments/ae-product-capability-registry.mybee-m1.v6.json"
+    "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json"
 )
-ADMISSION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-admission.v6.json")
-ACTIVATION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-activation.v6.json")
+ADMISSION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-admission.v7.json")
+ACTIVATION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-activation.v7.json")
 SIGNED_RELEASE_PATH = Path(
-    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json"
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
 )
-TOOL_CATALOG_PATH = Path("domains/mybee/skills/m1_checkpoint/tool_catalog.v3.json")
+TOOL_CATALOG_PATH = Path("domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json")
 ROUTER_PATH = Path("apps/nex-ae-web/src/app/router/AppRouter.tsx")
 EXPECTED_W80_EXTENSIONS = {
     "FINANCE.PROJECT_PNL.RECONCILE": {
         "admission_ref": (
-            "contracts/admissions/nex_eos/"
-            "w80_project_pnl_operation_admission.v1.json"
+            "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json"
         ),
         "reason": "ADMITTED_AFTER_FROZEN_W70_TOOL_INVENTORY",
     }
@@ -60,9 +59,7 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
     openapi = _yaml(root / OPENAPI_PATH)
 
     openapi_operations = _openapi_operations(openapi)
-    w70_tools = {
-        item["canonical_operation_id"]: item for item in w70.get("tools", [])
-    }
+    w70_tools = {item["canonical_operation_id"]: item for item in w70.get("tools", [])}
     provider_to_canonical = {
         item["provider_operation_id"]: item["canonical_operation_id"]
         for item in w70_tools.values()
@@ -88,9 +85,7 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
     signed_by_capability = {
         item["capability_id"]: item for item in signed_release.get("skills", [])
     }
-    catalog_by_tool = {
-        item["tool_id"]: item for item in tool_catalog.get("tools", [])
-    }
+    catalog_by_tool = {item["tool_id"]: item for item in tool_catalog.get("tools", [])}
 
     current_canonical = set(w70_tools) | expected_extensions
     canonical_matrix = [
@@ -127,7 +122,10 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
         source_ref = signed.get("source_ref") if signed else None
         if not source_ref or not (root / source_ref).is_file():
             active_source_issues.append(f"{operation_id}:signed_source_missing")
-        elif operation_id not in nsl_sources or source_ref not in nsl_sources[operation_id]:
+        elif (
+            operation_id not in nsl_sources
+            or source_ref not in nsl_sources[operation_id]
+        ):
             active_source_issues.append(f"{operation_id}:nsl_tool_binding_missing")
         if operation_id not in openapi_operations:
             active_source_issues.append(f"{operation_id}:openapi_operation_missing")
@@ -145,15 +143,20 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
         ),
         "activation_authorities_are_identical": len(
             {tuple(sorted(values)) for values in active_sets.values()}
-        ) == 1,
+        )
+        == 1,
         "active_capabilities_have_exact_sources": not active_source_issues,
         "w80_extensions_are_explicit": active_without_w70 == expected_extensions,
         "w70_inventory_is_unchanged": len(w70_tools) == 18,
         "current_canonical_inventory_is_complete": len(canonical_matrix) == 19,
-        "active_capability_count_is_exact": active == {
+        "active_capability_count_is_exact": active
+        == {
             "FINANCE.COST_ALLOCATION.RUN",
+            "FINANCE.PROJECT_PNL.GET",
             "FINANCE.PROJECT_PNL.RECONCILE",
             "FINANCE.VOUCHER.APPROVE_AND_POST",
+            "PROJECT.BUSINESS_READINESS.GET",
+            "PROJECT.WORK_ASSIGNMENT.LIST",
             "PROJECT.WORK_CODE_SET.GET",
         },
     }
@@ -193,9 +196,7 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
         },
         "feature_class_counts": dict(sorted(class_counts.items())),
         "operation_class_counts": dict(sorted(operation_class_counts.items())),
-        "active_sets": {
-            name: sorted(values) for name, values in active_sets.items()
-        },
+        "active_sets": {name: sorted(values) for name, values in active_sets.items()},
         "active_without_w70_inventory": [
             {
                 "canonical_operation_id": operation_id,
@@ -297,15 +298,15 @@ def _canonical_row(
 ) -> dict[str, Any]:
     descriptor = w70_tools.get(operation_id)
     extension = EXPECTED_W80_EXTENSIONS.get(operation_id)
-    provider_id = (
-        descriptor["provider_operation_id"] if descriptor else operation_id
-    )
+    provider_id = descriptor["provider_operation_id"] if descriptor else operation_id
     openapi_entry = openapi_operations.get(provider_id, {})
     operation = openapi_entry.get("operation", {})
     semantics = (
         descriptor["invocation_semantics"]
         if descriptor
-        else "READ" if operation.get("x-nex-side-effect-free") is True else "GOVERNED_WRITE"
+        else "READ"
+        if operation.get("x-nex-side-effect-free") is True
+        else "GOVERNED_WRITE"
     )
     catalog = catalog_by_tool.get(operation_id, {})
     write_semantics = catalog.get("write_semantics") or {}
@@ -332,10 +333,18 @@ def _canonical_row(
         "nsl_sources": nsl_sources.get(operation_id, []),
         "signed_source_ref": signed.get("source_ref") if signed else None,
         "idempotency_contract": (
-            idempotency if idempotency else "SIDE_EFFECT_FREE" if semantics == "READ" else "NOT_ACTIVE_OR_UNASSESSED"
+            idempotency
+            if idempotency
+            else "SIDE_EFFECT_FREE"
+            if semantics == "READ"
+            else "NOT_ACTIVE_OR_UNASSESSED"
         ),
         "verification_contract": (
-            verification if verification else "QUERY_RESULT_HASH_REQUIRED" if semantics == "READ" else "NOT_ACTIVE_OR_UNASSESSED"
+            verification
+            if verification
+            else "QUERY_RESULT_HASH_REQUIRED"
+            if semantics == "READ"
+            else "NOT_ACTIVE_OR_UNASSESSED"
         ),
         "replay_contract": (
             "RETURN_ORIGINAL_RESULT"

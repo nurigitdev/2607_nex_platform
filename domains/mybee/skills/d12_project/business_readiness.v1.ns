@@ -1,0 +1,41 @@
+language NSL "0.2";
+
+skill MYBEE.D12.PROJECT_BUSINESS_READINESS {
+    version "1.0.0";
+    risk READ_ONLY;
+
+    requires {
+        tool PROJECT.BUSINESS_READINESS.GET version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 512;
+    }
+
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification CONFIDENTIAL;
+        project_id: String classification INTERNAL;
+        effective_on: String classification INTERNAL;
+    }
+
+    output {
+        business_readiness_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    let result = read PROJECT.BUSINESS_READINESS.GET(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        project_id: project_id,
+        effective_on: effective_on
+    );
+
+    emit {
+        business_readiness_result_json: result.business_readiness_result_json;
+        result_hash: result.result_hash;
+    }
+}

@@ -47,9 +47,7 @@ def test_current_installation_admits_current_manifest_and_compose_layers() -> No
     assert all(result["checks"].values())
     assert result["p8_demo_process_manifest_used"] is False
     assert result["manual_component_composition"] is False
-    assert {
-        item[1] for item in installation.CURRENT_JOURNEY_WORKERS.values()
-    } == {
+    assert {item[1] for item in installation.CURRENT_JOURNEY_WORKERS.values()} == {
         "ae-product-agent-runtime-1",
         "wc-assignment-dispatch-worker-1",
         "wc-event-delivery-worker-1",
@@ -92,9 +90,7 @@ def test_compose_command_matching_is_fail_closed_and_profile_aware() -> None:
         ("python", "-m", "worker", "--profile", "local_mock"),
         ["python", "-m", "worker", "--profile", "staging_live"],
     )
-    assert not installation._compose_command_matches(
-        ("python", "-m", "worker"), None
-    )
+    assert not installation._compose_command_matches(("python", "-m", "worker"), None)
     assert not installation._compose_command_matches(
         ("python", "-m", "worker"), ["python", 1]
     )
@@ -110,7 +106,7 @@ def test_product_ae_image_contract_cannot_be_overridden_by_compose() -> None:
             "environment": {
                 "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": (
                     "/app/deployment/product/repository/deployment/environments/"
-                    "ae-product-capability-registry.mybee-m1.v6.json"
+                    "ae-product-capability-registry.mybee-m1.v7.json"
                 ),
             }
         }
@@ -189,8 +185,7 @@ def test_s18_cli_writes_bounded_source_report(tmp_path: Path) -> None:
         [
             sys.executable,
             str(
-                ROOT
-                / "scripts/deployment/"
+                ROOT / "scripts/deployment/"
                 "run_gb2_ca00_s18_installed_current_platform_golden_journey.py"
             ),
             "--summary",

@@ -1,0 +1,37 @@
+{
+  "schema_version": "ae.verified_product_runtime_activation.v2",
+  "decision_id": "W80-CA00V.4-FIRST-CANONICAL-READ-WAVE-ACTIVATION",
+  "decided_at": "2026-12-15T00:00:00Z",
+  "activation_state": "ACTIVE_GENERALIZED",
+  "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
+  "runtime_admission_ref": "deployment/locks/ae-mybee-m1-runtime-admission.v7.json",
+  "runtime_admission_hash": "sha256:57e99ac0eae67283cb6f61f97ba43c3c37ae0c6a3a2907765c7b4d4b7505ed2d",
+  "signed_release_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json",
+  "signed_release_hash": "sha256:c8ee005a147a9b64c5554496f5c3ee4fbe2afec0c407edbadf2235e5f917b879",
+  "product_registry_ref": "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json",
+  "product_registry_hash": "sha256:1fcfce2f3f5b2b48170d70973fc7d2afebc7f40228e3b171adfb4bc26eb7c107",
+  "runtime_selectable_capabilities": [
+    "FINANCE.COST_ALLOCATION.RUN",
+    "FINANCE.PROJECT_PNL.GET",
+    "FINANCE.PROJECT_PNL.RECONCILE",
+    "FINANCE.VOUCHER.APPROVE_AND_POST",
+    "PROJECT.BUSINESS_READINESS.GET",
+    "PROJECT.WORK_ASSIGNMENT.LIST",
+    "PROJECT.WORK_CODE_SET.GET"
+  ],
+  "rollback_target": {
+    "profile": "VERIFIED_PRODUCT_RELEASE",
+    "receipt_ref": "deployment/locks/ae-mybee-w80-ca00v4-read-wave-rollback.v1.json",
+    "receipt_sha256": "sha256:535a32eb460353f3b06c1e3d8d9dafbc0313f18ee079888b22b648faf807cf3b",
+    "runtime_admission_hash": "sha256:8f0d7f22cd95cbcaad35816929a5898876d0dc50e1561c577175b1c2bd1ef881",
+    "golden_a_dependency": false
+  },
+  "readiness": {
+    "exact_signed_release_required": true,
+    "exact_registry_required": true,
+    "exact_operation_registry_required": true,
+    "actual_postgresql_gate_required": true,
+    "remote_provider_required": false
+  },
+  "content_hash": "sha256:476d01d12c8efb7a95ca097f58263620ca0bdf322455c9631842c290258d6d90"
+}

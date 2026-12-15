@@ -455,6 +455,13 @@ NSL Tool promotion, WC-only coordination identity, and reuse of the existing
 AE Runtime, WC assignment/event, EOS API, and outbox process topology:
 [`docs/slices/mybee_phase1_w80_ca00v3_boundary_guards.md`](../../slices/mybee_phase1_w80_ca00v3_boundary_guards.md).
 
+`W80-CA00V.4` activated the first canonical READ wave for Project P&L,
+BusinessReady, and WorkAssignment queries. The immutable v6 signed Skill
+release and v7 runtime admission reuse the existing AE Runtime worker and EOS
+handlers, require no remote provider or migration, and retain the prior release
+as the explicit rollback target:
+[`docs/slices/mybee_phase1_w80_ca00v4_first_read_activation.md`](../../slices/mybee_phase1_w80_ca00v4_first_read_activation.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

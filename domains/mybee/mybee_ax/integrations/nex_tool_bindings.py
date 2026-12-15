@@ -32,8 +32,11 @@ M1_D04_WORK_CODE_ID = "FL0004009"
 M1_D12_WORK_CODE_ID = "FL0012005"
 M1_ALLOCATION_CAPABILITY_ID = "FINANCE.COST_ALLOCATION.RUN"
 M1_PROJECT_PNL_CAPABILITY_ID = "FINANCE.PROJECT_PNL.RECONCILE"
+M1_PROJECT_PNL_GET_CAPABILITY_ID = "FINANCE.PROJECT_PNL.GET"
 M1_D04_CAPABILITY_ID = "FINANCE.VOUCHER.APPROVE_AND_POST"
 M1_D12_CAPABILITY_ID = "PROJECT.WORK_CODE_SET.GET"
+M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID = "PROJECT.BUSINESS_READINESS.GET"
+M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID = "PROJECT.WORK_ASSIGNMENT.LIST"
 
 _ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_M1_SIGNED_SKILL_LOCK = (
@@ -196,6 +199,15 @@ def load_m1_signed_skill_release(
         *(
             (M1_PROJECT_PNL_CAPABILITY_ID,)
             if int(lock.get("release_version") or 0) >= 5
+            else ()
+        ),
+        *(
+            (
+                M1_PROJECT_PNL_GET_CAPABILITY_ID,
+                M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
+                M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+            )
+            if int(lock.get("release_version") or 0) >= 6
             else ()
         ),
     }
@@ -514,7 +526,10 @@ def _verify_project_pnl_operation_admission(
     supplied_hash = admission.get("content_hash")
     unsigned = {key: value for key, value in admission.items() if key != "content_hash"}
     observed_hash = semantic_sha256_hash_ref(unsigned)
-    if supplied_hash != observed_hash or record.get("contract_admission_hash") != observed_hash:
+    if (
+        supplied_hash != observed_hash
+        or record.get("contract_admission_hash") != observed_hash
+    ):
         _fail("M1_PROJECT_PNL_ADMISSION_HASH_MISMATCH", str(supplied_hash))
     operation = _mapping(admission.get("operation"), "operation")
     expected = {

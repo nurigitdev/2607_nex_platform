@@ -23,7 +23,7 @@ def test_repository_inventory_freezes_exact_installed_and_activation_truth() -> 
         "finance_project_openapi_operations": 94,
         "frozen_w70_tools": 18,
         "current_canonical_tools": 19,
-        "active_capabilities": 4,
+        "active_capabilities": 7,
     }
     assert result["active_without_w70_inventory"] == [
         {
@@ -81,7 +81,7 @@ def test_current_canonical_matrix_distinguishes_descriptor_and_runtime_state() -
 
     assert matrix["FINANCE.COST_ALLOCATION.RUN"]["descriptor_state"] == "CANDIDATE"
     assert matrix["FINANCE.COST_ALLOCATION.RUN"]["runtime_state"] == "ACTIVE"
-    assert matrix["FINANCE.PROJECT_PNL.GET"]["runtime_state"] == "INACTIVE"
+    assert matrix["FINANCE.PROJECT_PNL.GET"]["runtime_state"] == "ACTIVE"
     assert matrix["FINANCE.PROJECT_PNL.RECONCILE"] == {
         **matrix["FINANCE.PROJECT_PNL.RECONCILE"],
         "inventory_origin": "W80_EXTENSION",
@@ -137,7 +137,7 @@ def test_summary_and_main_write_stable_evidence(tmp_path: Path, capsys) -> None:
     result = inventory.run_inventory()
     assert inventory.summary_line(result) == (
         "mybee_w80_ca00v1_operation_inventory=pass features=15 owner_ops=136 "
-        "canonical_tools=19 active=4 issues=0"
+        "canonical_tools=19 active=7 issues=0"
     )
 
     report = tmp_path / "operation-inventory.json"

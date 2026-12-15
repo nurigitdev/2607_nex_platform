@@ -1,0 +1,201 @@
+{
+  "schema_version": "nex.mybee.m1-signed-skill-checkpoint.v1",
+  "release_id": "nex-mybee-m1-d04-d12-read-wave-checkpoint-v6",
+  "release_version": 6,
+  "checkpoint_id": "CP-M1-MB8-01",
+  "release_state": "SIGNED_ACTIVE_CHECKPOINT",
+  "runtime_selectable": true,
+  "admitted_at": "2026-12-15T00:00:00Z",
+  "nsl_runtime": {
+    "language_version": "0.2",
+    "package_version": "0.2.1",
+    "backend_profile": "NSL_V02_IN_PROCESS",
+    "wheel_lock_ref": "deployment/locks/nsl-v0.2.1-wheel.json",
+    "wheel_lock_sha256": "sha256:7efa6376602f1c89951657ba170a51ae7157189a0f46e607cebbb9ef949964ea"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v6.nsp",
+    "file_sha256": "sha256:0cce18c3cbd0e4ef79914149d06a90b83f6ea9b94298e4d8b71f9b2de5347e5c",
+    "package_hash": "sha256:6c64d974ca2fd03549ee80a1be5f6caa02154e6e9af4122e6a9c52efb3b7aa37",
+    "signature_algorithm": "Ed25519",
+    "signing_key_id": "release:nex-mybee-w80-ca00v4-read-wave-2026-12-v6",
+    "public_key_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v6.json",
+    "public_key_sha256": "sha256:41fecc2a17e559c48f08cfea68d6efb247e271864709ec73bdde16f1de10ddf3",
+    "signature_status": "VERIFIED"
+  },
+  "tool_catalog": {
+    "path": "domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json",
+    "sha256": "sha256:ed6367ffb9275731d0241998011ee0a99f75cf6e3a953d33d477a0b341adba91"
+  },
+  "skills": [
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd",
+      "artifact_hash": "sha256:bef9e8ceebd45cfc2463cd32d28f51e346f16b40c3b5ad8410b001e58ab33287",
+      "source_ref": "domains/mybee/skills/d04_accounting/allocation_execution.v1.ns",
+      "source_sha256": "sha256:0d92fff004b3b3e14b37d09b5de90075a79a5ef557327ef6a7ed65778b0200e6",
+      "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+      "operation_semantics": "GOVERNED_WRITE",
+      "approval_requirement": "NONE",
+      "oa_action": "finance:allocation:execute",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_run.v1.schema.json",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_batch.v1.schema.json",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/0",
+      "trust_policy_id": "policy://nex/ae/mybee/d04-accounting-allocation/w80/v1"
+    },
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "skill_id": "MYBEE.D04.PROJECT_PNL_GET",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:57738a42960c2d3393f0fdbe5eb7b9224b508ca6859ebdced83ca25fc613d5ae",
+      "artifact_hash": "sha256:79472005c9ee51bd5d6cd2ee6d990bc7b0f264090928522b86a197978f95b7be",
+      "source_ref": "domains/mybee/skills/d04_accounting/project_pnl_get.v1.ns",
+      "source_sha256": "sha256:2c5a431f96308f2a88ca574eb3c4844a1006a25bc43e337dc9e92af52d19f0a8",
+      "capability_id": "FINANCE.PROJECT_PNL.GET",
+      "operation_semantics": "READ",
+      "approval_requirement": "NONE",
+      "oa_action": "project:pnl:read",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1projects~1{project_id}~1pnl~1{period_id}/get#parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_projection.v1.schema.json",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w80_ca00v_read_wave_operation_admission.v1.json#/operations/0",
+      "contract_admission_hash": "sha256:d3ce568f55d3a38906d06c5ab9173135e8847030b6faf6c2486ae1b771f3e678",
+      "trust_policy_id": "policy://nex/ae/mybee/d04-project-pnl-get/w80/v1"
+    },
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "skill_id": "MYBEE.D04.PROJECT_PNL_RECONCILE",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:2e7089e9d78a74a8e7fae5be5937064d100c050640c1c3f81d86d78b297a3f9d",
+      "artifact_hash": "sha256:8845bfb767fa1106c5890aa45455b04cbd5eceae07fafd084b679610e247f622",
+      "source_ref": "domains/mybee/skills/d04_accounting/project_pnl_reconcile.v1.ns",
+      "source_sha256": "sha256:16ab1d708a46dd4a3c09f44a56137ff0c8fb7a225b5ac0f26a28c48a49c69f6c",
+      "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
+      "operation_semantics": "READ",
+      "approval_requirement": "NONE",
+      "oa_action": "finance:report:read",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json#/operation/required_parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json#/operation",
+      "contract_admission_hash": "sha256:b1a593a5e4f097c0fd9edc53f934f538fc0559238160d767b2379bffbdd8ed8c",
+      "trust_policy_id": "policy://nex/ae/mybee/d04-project-pnl-reconcile/w80/v1"
+    },
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "skill_id": "MYBEE.D04.JOURNAL_POSTING",
+      "skill_version": "1.0.2",
+      "semantic_hash": "sha256:54ed4365a9abb2646a8bc5ced81550fe6a27a9dbac363d925449a27198ee718c",
+      "artifact_hash": "sha256:2520caa1b1cb131ea21481ec252c396fe9de2bc00ff4a5e251daac7fbc1cc43d",
+      "source_ref": "domains/mybee/skills/d04_accounting/journal_posting.v1_0_2.ns",
+      "source_sha256": "sha256:cc6d1dd3658f107c807350c1ce1347ee94dd50b6204a6d83a7adb51a95c856af",
+      "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+      "operation_semantics": "GOVERNED_WRITE",
+      "approval_requirement": "ACCOUNTING_POSTING",
+      "oa_action": "finance:journal:approve",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/schemas/service/nex_eos/journal_post_command.v1.schema.json",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/journal_post_result.v1.schema.json",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/7",
+      "trust_policy_id": "policy://nex/ae/mybee/d04-accounting/m1/v1"
+    },
+    {
+      "domain_code": "D12_PROJECT",
+      "skill_id": "MYBEE.D12.PROJECT_BUSINESS_READINESS",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:7fd471274b722047e04bb256bc4ca8799334a41d581e8f6a844484c82ef19cb2",
+      "artifact_hash": "sha256:450c77b0c7d496f201ac5e93770766031ff6f4d26f5a44ae4852684081b87b92",
+      "source_ref": "domains/mybee/skills/d12_project/business_readiness.v1.ns",
+      "source_sha256": "sha256:d0a4651127ac205b8152ac0f2ad927f2d4ba44d94f0dfd22e9ff0bd162a3aa22",
+      "capability_id": "PROJECT.BUSINESS_READINESS.GET",
+      "operation_semantics": "READ",
+      "approval_requirement": "NONE",
+      "oa_action": "project:work-code:read",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1business-readiness/get#parameters",
+      "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectBusinessReadiness",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w80_ca00v_read_wave_operation_admission.v1.json#/operations/1",
+      "contract_admission_hash": "sha256:d3ce568f55d3a38906d06c5ab9173135e8847030b6faf6c2486ae1b771f3e678",
+      "trust_policy_id": "policy://nex/ae/mybee/d12-project-business-readiness/w80/v1"
+    },
+    {
+      "domain_code": "D12_PROJECT",
+      "skill_id": "MYBEE.D12.PROJECT_WORK_ASSIGNMENT_LIST",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:efe85b4a39dfd158a91adb989437a37b79cb770cbce3d50635e0d55d33bb5469",
+      "artifact_hash": "sha256:ec4389e59fe238a135c14bc34e2c8058415cb8f1540099e25f0e97cbad9a8105",
+      "source_ref": "domains/mybee/skills/d12_project/work_assignment_list.v1.ns",
+      "source_sha256": "sha256:e37b21306bc5bf0c1ae743409adefb7e763bc0e0f4df53ebca4e762d4ef0b795",
+      "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+      "operation_semantics": "READ",
+      "approval_requirement": "NONE",
+      "oa_action": "project:work-assignment:read",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1work-assignments/get#parameters",
+      "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectWorkAssignmentCollection",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w80_ca00v_read_wave_operation_admission.v1.json#/operations/2",
+      "contract_admission_hash": "sha256:d3ce568f55d3a38906d06c5ab9173135e8847030b6faf6c2486ae1b771f3e678",
+      "trust_policy_id": "policy://nex/ae/mybee/d12-project-work-assignment-list/w80/v1"
+    },
+    {
+      "domain_code": "D12_PROJECT",
+      "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e",
+      "artifact_hash": "sha256:6efd51bcb415f9ddf6cb1f1caaf3a5d248d456cb85931b8b7335ac24e7b0a8c5",
+      "source_ref": "domains/mybee/skills/d12_project/work_code_context.v1.ns",
+      "source_sha256": "sha256:8a14466fd6d66fe4dba7508d55615c46ea4fbc5759708bcc351ad73ca44aba09",
+      "capability_id": "PROJECT.WORK_CODE_SET.GET",
+      "operation_semantics": "READ",
+      "approval_requirement": "NONE",
+      "oa_action": "project:work-code:read",
+      "service_scope": "service:call",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1work-code-set/get#parameters",
+      "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectWorkCodeSet",
+      "contract_admission_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/17",
+      "trust_policy_id": "policy://nex/ae/mybee/d12-project/m1/v1"
+    }
+  ],
+  "fl_bindings": [
+    {
+      "work_code_id": "FL0004009",
+      "binding_role": "PRIMARY_ACTION",
+      "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+      "skill_id": "MYBEE.D04.JOURNAL_POSTING"
+    },
+    {
+      "work_code_id": "FL0012005",
+      "binding_role": "PROJECT_CONTEXT",
+      "capability_id": "PROJECT.WORK_CODE_SET.GET",
+      "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT"
+    }
+  ],
+  "product_capability_registry": {
+    "path": "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json",
+    "file_sha256": "sha256:466e75acc7d1cce3e73bc38ece617c57319680a11f92ce1de9daec5e833f902b",
+    "registry_id": "ae-product-capabilities-mybee-m1",
+    "registry_version": 9,
+    "registry_hash": "sha256:1fcfce2f3f5b2b48170d70973fc7d2afebc7f40228e3b171adfb4bc26eb7c107"
+  },
+  "activation_boundary": {
+    "allowed_agent_types": [
+      "PA"
+    ],
+    "allowed_project_states": [
+      "ACTIVE"
+    ],
+    "allowed_agent_statuses": [
+      "ACTIVE"
+    ],
+    "allowed_capability_modes": [
+      "ORDINARY"
+    ],
+    "full_pack_activation": "DEFERRED_TO_M2_MB8_01",
+    "canonical_compose_registry_unchanged": false,
+    "remote_provider_required": false
+  },
+  "content_hash": "sha256:c8ee005a147a9b64c5554496f5c3ee4fbe2afec0c407edbadf2235e5f917b879"
+}
