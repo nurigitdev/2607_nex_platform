@@ -450,6 +450,11 @@ binding audit prohibits AE business-rule ownership, owner-API bypass, and any
 new process or queue:
 [`docs/slices/mybee_phase1_w80_ca00v2_handler_convergence.md`](../../slices/mybee_phase1_w80_ca00v2_handler_convergence.md).
 
+`W80-CA00V.3` added fail-closed guards for API-only browser access, declared
+NSL Tool promotion, WC-only coordination identity, and reuse of the existing
+AE Runtime, WC assignment/event, EOS API, and outbox process topology:
+[`docs/slices/mybee_phase1_w80_ca00v3_boundary_guards.md`](../../slices/mybee_phase1_w80_ca00v3_boundary_guards.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It
