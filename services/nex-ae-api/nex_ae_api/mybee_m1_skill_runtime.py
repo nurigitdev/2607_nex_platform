@@ -5,8 +5,11 @@ from pathlib import Path
 
 from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
+    M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
     M1_D12_CAPABILITY_ID,
+    M1_FX_RATE_HISTORY_CAPABILITY_ID,
+    M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
     M1_PROJECT_PNL_CAPABILITY_ID,
     M1_PROJECT_PNL_GET_CAPABILITY_ID,
@@ -35,6 +38,9 @@ from nex_ae_api.nsl_eos_project_work_code_read import (
     HttpEosProjectWorkCodeReadAdapter,
 )
 from nex_ae_api.nsl_eos_read_wave import (
+    HttpEosCostAllocationVerifyAdapter,
+    HttpEosFxRateHistoryAdapter,
+    HttpEosFxRateResolveAdapter,
     HttpEosProjectBusinessReadinessAdapter,
     HttpEosProjectPnlGetAdapter,
     HttpEosProjectWorkAssignmentListAdapter,
@@ -61,6 +67,7 @@ def build_mybee_m1_operation_adapter_registry(
     include_allocation: bool = False,
     include_project_pnl: bool = False,
     include_read_wave: bool = False,
+    include_remaining_read_wave: bool = False,
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -131,6 +138,35 @@ def build_mybee_m1_operation_adapter_registry(
                     adapter_id="nex-ae:eos-project-work-assignment-list-read:v1",
                     operation_ids=(M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,),
                     factory=_build_project_work_assignment_list_adapters,
+                ),
+            )
+        )
+    if include_remaining_read_wave:
+        registrations.extend(
+            (
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-cost-allocation-verify-read:v1",
+                    operation_ids=(M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID,),
+                    factory=_build_cost_allocation_verify_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_FX_RATE_HISTORY_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-fx-rate-history-read:v1",
+                    operation_ids=(M1_FX_RATE_HISTORY_CAPABILITY_ID,),
+                    factory=_build_fx_rate_history_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_FX_RATE_RESOLVE_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-fx-rate-resolve-read:v1",
+                    operation_ids=(M1_FX_RATE_RESOLVE_CAPABILITY_ID,),
+                    factory=_build_fx_rate_resolve_adapters,
                 ),
             )
         )
@@ -227,6 +263,47 @@ def _build_project_work_assignment_list_adapters(
     )
 
 
+def _build_cost_allocation_verify_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID: (
+                HttpEosCostAllocationVerifyAdapter(
+                    base_url=base_url, service_token=token
+                )
+            )
+        }
+    )
+
+
+def _build_fx_rate_history_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_FX_RATE_HISTORY_CAPABILITY_ID: HttpEosFxRateHistoryAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_fx_rate_resolve_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_FX_RATE_RESOLVE_CAPABILITY_ID: HttpEosFxRateResolveAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
 def build_mybee_m1_verified_skill_catalog(
     environ: Mapping[str, str],
 ) -> VerifiedProductSkillCatalog:
@@ -239,6 +316,7 @@ def build_mybee_m1_verified_skill_catalog(
             include_allocation=_release_has_allocation(release),
             include_project_pnl=_release_has_project_pnl(release),
             include_read_wave=_release_has_read_wave(release),
+            include_remaining_read_wave=_release_has_remaining_read_wave(release),
         ),
     )
 
@@ -252,6 +330,7 @@ def build_mybee_m1_runtime_admission(
         include_allocation=_release_has_allocation(release),
         include_project_pnl=_release_has_project_pnl(release),
         include_read_wave=_release_has_read_wave(release),
+        include_remaining_read_wave=_release_has_remaining_read_wave(release),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -311,6 +390,15 @@ def _release_has_read_wave(release: object) -> bool:
         M1_PROJECT_PNL_GET_CAPABILITY_ID,
         M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
         M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+    } <= capabilities
+
+
+def _release_has_remaining_read_wave(release: object) -> bool:
+    capabilities = {skill.capability_id for skill in getattr(release, "skills", ())}
+    return {
+        M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID,
+        M1_FX_RATE_HISTORY_CAPABILITY_ID,
+        M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     } <= capabilities
 
 

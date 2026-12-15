@@ -106,16 +106,15 @@ def test_read_wave_fails_closed_without_owner_service_configuration() -> None:
     assert exc_info.value.error_code == "PRODUCT_OPERATION_CONFIGURATION_REQUIRED"
 
 
-def test_canonical_compose_promotes_the_exact_v6_release_set() -> None:
+def test_canonical_compose_retains_v6_as_history_after_next_promotion() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v6.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v7.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v7.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v7.json") == 2
-    assert compose.count("tool_catalog.v4.json") == 2
-    assert "ae-mybee-m1-signed-skill-checkpoint.v5.json" not in compose
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v7.json") == 2
+    assert "ae-mybee-m1-signed-skill-checkpoint.v6.json" not in compose
+    assert SIGNED_RELEASE.is_file()
+    assert ADMISSION.is_file()
+    assert ACTIVATION.is_file()
 
 
 def test_runtime_release_is_reproducible_without_signing_material() -> None:

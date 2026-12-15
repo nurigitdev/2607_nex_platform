@@ -1,0 +1,51 @@
+language NSL "0.2";
+
+skill MYBEE.D04.FX_RATE_HISTORY {
+    version "1.0.0";
+    risk READ_ONLY;
+
+    requires {
+        tool FINANCE.FX_RATE.HISTORY version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 500;
+    }
+
+    input {
+        tenant_id: String classification INTERNAL;
+        company_id: String classification INTERNAL;
+        requester_subject_id: String classification CONFIDENTIAL;
+        purpose: String classification INTERNAL;
+        base_currency: String classification INTERNAL;
+        quote_currency: String classification INTERNAL;
+        date_from: String classification INTERNAL;
+        date_to: String classification INTERNAL;
+        limit: String classification INTERNAL;
+    }
+
+    output {
+        fx_rate_history_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    let result = read FINANCE.FX_RATE.HISTORY(
+        tenant_id: tenant_id,
+        company_id: company_id,
+        requester_subject_id: requester_subject_id,
+        purpose: purpose,
+        base_currency: base_currency,
+        quote_currency: quote_currency,
+        date_from: date_from,
+        date_to: date_to,
+        limit: limit
+    );
+
+    emit {
+        fx_rate_history_json: result.fx_rate_history_json;
+        result_hash: result.result_hash;
+    }
+}

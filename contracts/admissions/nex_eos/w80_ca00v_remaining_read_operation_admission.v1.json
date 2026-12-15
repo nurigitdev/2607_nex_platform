@@ -1,0 +1,55 @@
+{
+  "schema_version": "nex.eos.operation-admission.v1",
+  "admission_id": "w80-ca00v5-remaining-canonical-read-wave",
+  "admission_version": 1,
+  "operations": [
+    {
+      "canonical_operation_id": "FINANCE.COST_ALLOCATION.VERIFY",
+      "provider_operation_id": "FINANCE.COST_ALLOCATION.VERIFY",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "finance:allocation:verify",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1cost-allocation-batches~1{batch_id}~1verification/get#parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_reconciliation.v1.schema.json",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/1",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d04_accounting/cost_allocation_verify.v1.ns",
+        "sha256": "sha256:ab7ac9f9ec98d0044a5ed6321193f6c67bb8604e8617ed0ca1b429d1bfc92487"
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.FX_RATE.HISTORY",
+      "provider_operation_id": "FINANCE.FX_RATE.HISTORY",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "finance:fx:read",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1fx-rate-snapshots/get#parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/fx_rate_history.v1.schema.json",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/3",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d04_accounting/fx_rate_history.v1.ns",
+        "sha256": "sha256:b8a59feefdec75f5447edaca6f8e592d9e80ccb11018a3d662e1ed615f3cda4f"
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.FX_RATE.RESOLVE",
+      "provider_operation_id": "FINANCE.FX_RATE.RESOLVE",
+      "invocation_semantics": "READ",
+      "service_scope": "service:call",
+      "oa_action": "finance:fx:read",
+      "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1fx-rates:resolve/get#parameters",
+      "output_contract_ref": "contracts/schemas/service/nex_eos/fx_rate_resolution.v1.schema.json",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/5",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d04_accounting/fx_rate_resolve.v1.ns",
+        "sha256": "sha256:d1a76617318312f1841af6ec36b0e4078021fc45a02561d6c727ccea96d154e8"
+      }
+    }
+  ],
+  "openapi": {
+    "path": "contracts/openapi/nex-eos.openapi.yaml",
+    "sha256": "sha256:09acd9815318286a45c04764be8d17db290e73b072fb776a6be032880b5a76ca"
+  },
+  "status": "ADMITTED",
+  "content_hash": "sha256:c92b9d07f0e554e640ee57511ea2d0a73138383f69bf2af23dfa300a57a8db20"
+}

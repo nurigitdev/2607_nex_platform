@@ -66,6 +66,28 @@ HASH_C = "sha256:" + "c" * 64
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class AllocationAuthorizationSource:
+    def __init__(self) -> None:
+        self.value = {
+            "active": True,
+            "tenant_id": TENANT,
+            "subject_id": "acct-user",
+            "scopes": ["finance:allocation:verify"],
+            "revision_hash": "a" * 64,
+        }
+        self.denied = False
+        self.unavailable = False
+
+    def effective_authorization(self, *, tenant_id: str, subject_id: str):
+        if self.denied:
+            from nex_eos.authorization import AuthorizationSubjectDenied
+
+            raise AuthorizationSubjectDenied("inactive")
+        if self.unavailable:
+            raise RuntimeError("OA unavailable")
+        return self.value
+
+
 def _runtime(*, eligible_amount: str = "100.0000"):
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
@@ -193,7 +215,9 @@ def _runtime(*, eligible_amount: str = "100.0000"):
             coordinator=coordinator,
             clock=lambda: NOW,
         ),
-        EosAllocationReconciliationService(sessions),
+        EosAllocationReconciliationService(
+            sessions, authorization_source=AllocationAuthorizationSource()
+        ),
     )
 
 
@@ -927,6 +951,7 @@ def test_cost_allocation_api_created_replay_verify_and_failure_paths(monkeypatch
         "Authorization": "Bearer signed-service-token",
         "X-NeX-Tenant-Id": TENANT,
         "X-NeX-Company-Id": COMPANY_ID,
+        "X-NeX-Subject-Id": "acct-user",
     }
     with TestClient(app) as client:
         created = client.post(
@@ -971,7 +996,11 @@ def test_api_propagates_token_denial_and_missing_dependencies(monkeypatch):
             {"error_code": "SERVICE_TOKEN_DENIED"}, status_code=403
         ),
     )
-    headers = {"X-NeX-Tenant-Id": TENANT, "X-NeX-Company-Id": COMPANY_ID}
+    headers = {
+        "X-NeX-Tenant-Id": TENANT,
+        "X-NeX-Company-Id": COMPANY_ID,
+        "X-NeX-Subject-Id": "acct-user",
+    }
     with TestClient(app) as client:
         denied = client.post(
             "/internal/v2/finance/cost-allocation-batches",
@@ -1002,6 +1031,64 @@ def test_api_propagates_token_denial_and_missing_dependencies(monkeypatch):
         )
     assert unavailable.status_code == 503
     assert verify_unavailable.status_code == 503
+
+
+def test_verification_requires_fresh_subject_authority_before_batch_lookup() -> None:
+    engine, sessions, _service, _reconciliation = _runtime()
+    authorization = AllocationAuthorizationSource()
+    reconciliation = EosAllocationReconciliationService(
+        sessions, authorization_source=authorization
+    )
+
+    with pytest.raises(EosAllocationReconciliationError) as not_found:
+        reconciliation.verify_batch_for_subject(
+            tenant_id=TENANT,
+            company_id=COMPANY_ID,
+            batch_id=BATCH_ID,
+            requester_subject_id="acct-user",
+        )
+    assert not_found.value.status_code == 404
+
+    for value in (
+        {**authorization.value, "tenant_id": "OTHER"},
+        {**authorization.value, "subject_id": "other-user"},
+        {**authorization.value, "scopes": []},
+        {**authorization.value, "active": False},
+    ):
+        authorization.value = value
+        with pytest.raises(EosAllocationReconciliationError) as denied:
+            reconciliation.verify_batch_for_subject(
+                tenant_id=TENANT,
+                company_id=COMPANY_ID,
+                batch_id=BATCH_ID,
+                requester_subject_id="acct-user",
+            )
+        assert denied.value.status_code == 403
+
+    authorization.value = {
+        **AllocationAuthorizationSource().value,
+        "revision_hash": "invalid",
+    }
+    with pytest.raises(EosAllocationReconciliationError) as malformed:
+        reconciliation.verify_batch_for_subject(
+            tenant_id=TENANT,
+            company_id=COMPANY_ID,
+            batch_id=BATCH_ID,
+            requester_subject_id="acct-user",
+        )
+    assert malformed.value.status_code == 503
+    assert malformed.value.retryable is True
+
+    authorization.unavailable = True
+    with pytest.raises(EosAllocationReconciliationError) as unavailable:
+        reconciliation.verify_batch_for_subject(
+            tenant_id=TENANT,
+            company_id=COMPANY_ID,
+            batch_id=BATCH_ID,
+            requester_subject_id="acct-user",
+        )
+    assert unavailable.value.status_code == 503
+    engine.dispose()
 
 
 def test_contract_migration_and_openapi_inventory_are_canonical():

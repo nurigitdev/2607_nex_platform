@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -17,6 +17,7 @@ from .allocation_outbox_events import (
     EosAllocationOutboxEventError,
     admit_allocation_committed_event,
 )
+from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .allocation_plans import (
     EOS_COST_ALLOCATION_PLAN_LINE_TABLE,
     EOS_COST_ALLOCATION_PLAN_TABLE,
@@ -41,6 +42,8 @@ from .cost_source_pools import EOS_COST_SOURCE_POOL_TABLE
 
 COST_ALLOCATION_RECONCILIATION_SCHEMA = "eos_cost_allocation_reconciliation.v1"
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+_REVISION_HASH = re.compile(r"^[0-9a-f]{64}$")
+FINANCE_ALLOCATION_VERIFY_SCOPE = "finance:allocation:verify"
 
 
 class EosAllocationReconciliationError(RuntimeError):
@@ -60,8 +63,82 @@ class EosAllocationReconciliationError(RuntimeError):
 
 
 class EosAllocationReconciliationService:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        authorization_source: AuthorizationSource | None = None,
+    ) -> None:
         self._session_factory = session_factory
+        self._authorization_source = authorization_source
+
+    def verify_batch_for_subject(
+        self,
+        *,
+        tenant_id: str,
+        company_id: str,
+        batch_id: str,
+        requester_subject_id: str,
+    ) -> dict[str, Any]:
+        tenant_id = _tenant(tenant_id)
+        requester_subject_id = _tenant(requester_subject_id)
+        self._authorize(tenant_id, requester_subject_id)
+        return self.verify_batch(
+            tenant_id=tenant_id,
+            company_id=company_id,
+            batch_id=batch_id,
+        )
+
+    def _authorize(self, tenant_id: str, subject_id: str) -> None:
+        if self._authorization_source is None:
+            raise EosAllocationReconciliationError(
+                "EOS_COST_ALLOCATION_AUTHORIZATION_UNAVAILABLE",
+                "Cost Allocation verification authority is unavailable",
+                status_code=503,
+                retryable=True,
+            )
+        try:
+            value = self._authorization_source.effective_authorization(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+            )
+        except AuthorizationSubjectDenied as exc:
+            raise _allocation_verify_denied() from exc
+        except Exception as exc:
+            raise EosAllocationReconciliationError(
+                "EOS_COST_ALLOCATION_AUTHORIZATION_UNAVAILABLE",
+                "Cost Allocation verification authority is unavailable",
+                status_code=503,
+                retryable=True,
+            ) from exc
+        scopes = value.get("scopes") if isinstance(value, Mapping) else None
+        revision = value.get("revision_hash") if isinstance(value, Mapping) else None
+        if (
+            not isinstance(value, Mapping)
+            or value.get("active") is not True
+            or value.get("tenant_id") != tenant_id
+            or value.get("subject_id") != subject_id
+        ):
+            raise _allocation_verify_denied()
+        if isinstance(scopes, (str, bytes)) or not isinstance(scopes, Sequence):
+            raise EosAllocationReconciliationError(
+                "EOS_COST_ALLOCATION_AUTHORIZATION_UNAVAILABLE",
+                "Cost Allocation verification authority is malformed",
+                status_code=503,
+                retryable=True,
+            )
+        if (
+            any(not isinstance(item, str) or not item for item in scopes)
+            or not isinstance(revision, str)
+            or _REVISION_HASH.fullmatch(revision) is None
+        ):
+            raise EosAllocationReconciliationError(
+                "EOS_COST_ALLOCATION_AUTHORIZATION_UNAVAILABLE",
+                "Cost Allocation verification authority is malformed",
+                status_code=503,
+                retryable=True,
+            )
+        if FINANCE_ALLOCATION_VERIFY_SCOPE not in scopes:
+            raise _allocation_verify_denied()
 
     def verify_batch(
         self, *, tenant_id: str, company_id: str, batch_id: str
@@ -128,9 +205,9 @@ class EosAllocationReconciliationService:
                         status_code=409,
                     )
                 if operation["commit_state"] == "PENDING":
-                    return _pending_projection(operation)
+                    return _finalize_projection(_pending_projection(operation))
                 if operation["commit_state"] == "NOT_COMMITTED":
-                    return _not_committed_projection(operation)
+                    return _finalize_projection(_not_committed_projection(operation))
                 if operation["commit_state"] != "COMMITTED":
                     raise EosAllocationReconciliationError(
                         "EOS_COST_ALLOCATION_COMMIT_STATE_INVALID",
@@ -138,7 +215,7 @@ class EosAllocationReconciliationService:
                         status_code=503,
                         retryable=True,
                     )
-                return self._verify_committed(session, operation)
+                return _finalize_projection(self._verify_committed(session, operation))
         except EosAllocationReconciliationError:
             raise
         except SQLAlchemyError as exc:
@@ -458,6 +535,11 @@ def _base_projection(
     }
 
 
+def _finalize_projection(value: dict[str, Any]) -> dict[str, Any]:
+    value["result_hash"] = semantic_sha256_hash_ref(value)
+    return value
+
+
 def _pending_projection(operation: Mapping[str, Any]) -> dict[str, Any]:
     return {
         **_base_projection(
@@ -566,3 +648,11 @@ def _uuid(field_name: str, value: object) -> str:
             f"{field_name} must be a UUID",
             status_code=422,
         ) from exc
+
+
+def _allocation_verify_denied() -> EosAllocationReconciliationError:
+    return EosAllocationReconciliationError(
+        "EOS_COST_ALLOCATION_AUTHORIZATION_DENIED",
+        "Fresh finance:allocation:verify authority is required",
+        status_code=403,
+    )

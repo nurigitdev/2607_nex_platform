@@ -31,6 +31,7 @@ from nex_eos import (
 )
 from nex_eos.authorization import AuthorizationSubjectDenied
 from nex_runtime import issue_mock_service_token, psycopg_database_url
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
 from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine, make_url, select
@@ -518,6 +519,10 @@ def test_service_batch_authorization_validation_and_resolution(runtime) -> None:
         desired_rate_date=date(2026, 11, 9),
     )
     assert resolved["normalized_rate"] == "9.605"
+    assert resolved["schema_version"] == "eos_fx_rate_resolution.v1"
+    assert resolved["result_hash"] == semantic_sha256_hash_ref(
+        {key: value for key, value in resolved.items() if key != "result_hash"}
+    )
     history = service.list_rate_history(
         tenant_id=TENANT_ID,
         requester_subject_id=SUBJECT_ID,
@@ -529,6 +534,10 @@ def test_service_batch_authorization_validation_and_resolution(runtime) -> None:
         date_to=date(2026, 11, 30),
     )
     assert history["operation"] == "FINANCE.FX_RATE.HISTORY"
+    assert history["count"] == 1
+    assert history["result_hash"] == semantic_sha256_hash_ref(
+        {key: value for key, value in history.items() if key != "result_hash"}
+    )
     assert history["snapshots"][0]["rate_date"] == "2026-11-09"
     assert history["snapshots"][0]["purpose"] == "TRANSACTION_SPOT"
     with pytest.raises(EosFxRateError, match="non-empty array"):

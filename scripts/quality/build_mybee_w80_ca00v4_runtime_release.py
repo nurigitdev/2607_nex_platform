@@ -28,6 +28,15 @@ PREVIOUS_ACTIVATION = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v6
 ROLLBACK = ROOT / "deployment/locks/ae-mybee-w80-ca00v4-read-wave-rollback.v1.json"
 ADMISSION = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v7.json"
 ACTIVATION = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v7.json"
+ROLLBACK_ID = "W80-CA00V.4-FIRST-READ-WAVE-ROLLBACK"
+DECISION_ID = "W80-CA00V.4-FIRST-CANONICAL-READ-WAVE-ACTIVATION"
+DECIDED_AT = "2026-12-15T00:00:00Z"
+REMOVED_CAPABILITIES = [
+    "FINANCE.PROJECT_PNL.GET",
+    "PROJECT.BUSINESS_READINESS.GET",
+    "PROJECT.WORK_ASSIGNMENT.LIST",
+]
+STATUS_LABEL = "mybee_w80_ca00v4_runtime_release"
 
 
 def main() -> int:
@@ -55,10 +64,10 @@ def main() -> int:
         elif not path.is_file() or path.read_bytes() != expected:
             drift.append(path.relative_to(ROOT).as_posix())
     if drift:
-        print("mybee_w80_ca00v4_runtime_release=drift files=" + ",".join(drift))
+        print(STATUS_LABEL + "=drift files=" + ",".join(drift))
         return 1
     print(
-        "mybee_w80_ca00v4_runtime_release=pass "
+        STATUS_LABEL + "=pass "
         f"mode={'write' if args.write else 'check'} "
         f"admission_hash={admission['content_hash']} "
         f"activation_hash={activation['content_hash']}"
@@ -71,8 +80,8 @@ def _rollback() -> dict[str, object]:
     previous_activation = _json(PREVIOUS_ACTIVATION)
     result: dict[str, object] = {
         "schema_version": "ae.verified_product_runtime_rollback.v1",
-        "rollback_id": "W80-CA00V.4-FIRST-READ-WAVE-ROLLBACK",
-        "prepared_at": "2026-12-15T00:00:00Z",
+        "rollback_id": ROLLBACK_ID,
+        "prepared_at": DECIDED_AT,
         "target_runtime_admission_ref": PREVIOUS_ADMISSION.relative_to(ROOT).as_posix(),
         "target_runtime_admission_hash": previous_admission["content_hash"],
         "target_runtime_activation_ref": PREVIOUS_ACTIVATION.relative_to(
@@ -80,11 +89,7 @@ def _rollback() -> dict[str, object]:
         ).as_posix(),
         "target_runtime_activation_hash": previous_activation["content_hash"],
         "retained_capabilities": previous_admission["runtime_selectable_capabilities"],
-        "removed_capabilities": [
-            "FINANCE.PROJECT_PNL.GET",
-            "PROJECT.BUSINESS_READINESS.GET",
-            "PROJECT.WORK_ASSIGNMENT.LIST",
-        ],
+        "removed_capabilities": sorted(REMOVED_CAPABILITIES),
         "database_rollback_required": False,
         "process_topology_change_required": False,
     }
@@ -99,8 +104,8 @@ def _activation(
     registry = _json(REGISTRY)
     result: dict[str, object] = {
         "schema_version": "ae.verified_product_runtime_activation.v2",
-        "decision_id": "W80-CA00V.4-FIRST-CANONICAL-READ-WAVE-ACTIVATION",
-        "decided_at": "2026-12-15T00:00:00Z",
+        "decision_id": DECISION_ID,
+        "decided_at": DECIDED_AT,
         "activation_state": "ACTIVE_GENERALIZED",
         "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
         "runtime_admission_ref": ADMISSION.relative_to(ROOT).as_posix(),

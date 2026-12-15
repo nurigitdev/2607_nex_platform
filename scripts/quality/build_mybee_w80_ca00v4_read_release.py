@@ -49,6 +49,10 @@ LOCK = ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
 RELEASE_ID = "nex-mybee-m1-d04-d12-read-wave-checkpoint-v6"
 BUNDLE_REF = "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v6"
 KEY_ID = "release:nex-mybee-w80-ca00v4-read-wave-2026-12-v6"
+ADMISSION_ID = "w80-ca00v4-first-canonical-read-wave"
+RELEASE_VERSION = 6
+ADMITTED_AT = "2026-12-15T00:00:00Z"
+STATUS_LABEL = "mybee_w80_ca00v4_read_release"
 
 READ_SKILLS = (
     {
@@ -67,6 +71,19 @@ READ_SKILLS = (
         ),
         "trust_policy_id": "policy://nex/ae/mybee/d04-project-pnl-get/w80/v1",
         "admission_index": 0,
+        "inputs": (
+            "tenant_id",
+            "company_id",
+            "requester_subject_id",
+            "correlation_id",
+            "project_id",
+            "project_code",
+            "period_id",
+            "projection_version",
+        ),
+        "output_name": "ProjectPnlGetResult",
+        "output_field": "project_pnl_result_json",
+        "risk_level": "R2",
     },
     {
         "domain_code": "D12_PROJECT",
@@ -87,6 +104,15 @@ READ_SKILLS = (
             "policy://nex/ae/mybee/d12-project-business-readiness/w80/v1"
         ),
         "admission_index": 1,
+        "inputs": (
+            "tenant_id",
+            "requester_subject_id",
+            "project_id",
+            "effective_on",
+        ),
+        "output_name": "ProjectBusinessReadinessResult",
+        "output_field": "business_readiness_result_json",
+        "risk_level": "R1",
     },
     {
         "domain_code": "D12_PROJECT",
@@ -107,6 +133,16 @@ READ_SKILLS = (
             "policy://nex/ae/mybee/d12-project-work-assignment-list/w80/v1"
         ),
         "admission_index": 2,
+        "inputs": (
+            "tenant_id",
+            "requester_subject_id",
+            "project_id",
+            "effective_on",
+            "work_code_id",
+        ),
+        "output_name": "ProjectWorkAssignmentListResult",
+        "output_field": "work_assignment_result_json",
+        "risk_level": "R2",
     },
 )
 
@@ -172,10 +208,10 @@ def main() -> int:
         elif not path.is_file() or path.read_bytes() != payload:
             drift.append(path.relative_to(ROOT).as_posix())
     if drift:
-        print("mybee_w80_ca00v4_read_release=drift files=" + ",".join(drift))
+        print(STATUS_LABEL + "=drift files=" + ",".join(drift))
         return 1
     print(
-        "mybee_w80_ca00v4_read_release=pass "
+        STATUS_LABEL + "=pass "
         f"mode={'write' if args.write else 'check'} "
         f"package_hash={package.package_hash} "
         f"release_hash={lock['content_hash']}"
@@ -186,72 +222,33 @@ def main() -> int:
 def _tool_catalog() -> dict:
     catalog = deepcopy(_json(BASE_CATALOG))
     string = {"kind": "primitive", "name": "String"}
-    tools = (
-        {
-            "tool_id": "FINANCE.PROJECT_PNL.GET",
-            "inputs": (
-                "tenant_id",
-                "company_id",
-                "requester_subject_id",
-                "correlation_id",
-                "project_id",
-                "project_code",
-                "period_id",
-                "projection_version",
-            ),
-            "output_name": "ProjectPnlGetResult",
-            "output_field": "project_pnl_result_json",
-            "required_scope": "project:pnl:read",
-            "risk_level": "R2",
-        },
-        {
-            "tool_id": "PROJECT.BUSINESS_READINESS.GET",
-            "inputs": (
-                "tenant_id",
-                "requester_subject_id",
-                "project_id",
-                "effective_on",
-            ),
-            "output_name": "ProjectBusinessReadinessResult",
-            "output_field": "business_readiness_result_json",
-            "required_scope": "project:work-code:read",
-            "risk_level": "R1",
-        },
-        {
-            "tool_id": "PROJECT.WORK_ASSIGNMENT.LIST",
-            "inputs": (
-                "tenant_id",
-                "requester_subject_id",
-                "project_id",
-                "effective_on",
-                "work_code_id",
-            ),
-            "output_name": "ProjectWorkAssignmentListResult",
-            "output_field": "work_assignment_result_json",
-            "required_scope": "project:work-assignment:read",
-            "risk_level": "R2",
-        },
-    )
-    for item in tools:
-        catalog["tools"].append(
-            {
-                "tool_id": item["tool_id"],
-                "version": "1.0.0",
-                "capability": "READ",
-                "inputs": [{"name": name, "type": string} for name in item["inputs"]],
-                "output": {
-                    "kind": "record",
-                    "name": item["output_name"],
-                    "fields": [
-                        {"name": item["output_field"], "type": string},
-                        {"name": "result_hash", "type": string},
-                    ],
-                },
-                "required_scope": item["required_scope"],
-                "risk_level": item["risk_level"],
-                "output_classification": "CONFIDENTIAL",
-            }
-        )
+    for item in READ_SKILLS:
+        contract = {
+            "tool_id": item["capability_id"],
+            "version": "1.0.0",
+            "capability": "READ",
+            "inputs": [{"name": name, "type": string} for name in item["inputs"]],
+            "output": {
+                "kind": "record",
+                "name": item["output_name"],
+                "fields": [
+                    {"name": item["output_field"], "type": string},
+                    {"name": "result_hash", "type": string},
+                ],
+            },
+            "required_scope": item["oa_action"],
+            "risk_level": item["risk_level"],
+            "output_classification": "CONFIDENTIAL",
+        }
+        for index, existing in enumerate(catalog["tools"]):
+            if (
+                existing.get("tool_id") == contract["tool_id"]
+                and existing.get("version") == contract["version"]
+            ):
+                catalog["tools"][index] = contract
+                break
+        else:
+            catalog["tools"].append(contract)
     catalog["tools"].sort(key=lambda item: item["tool_id"])
     return catalog
 
@@ -291,7 +288,7 @@ def _operation_admission() -> dict:
         )
     result = {
         "schema_version": "nex.eos.operation-admission.v1",
-        "admission_id": "w80-ca00v4-first-canonical-read-wave",
+        "admission_id": ADMISSION_ID,
         "admission_version": 1,
         "operations": operations,
         "openapi": {
@@ -400,8 +397,8 @@ def _lock(
     result.update(
         {
             "release_id": RELEASE_ID,
-            "release_version": 6,
-            "admitted_at": "2026-12-15T00:00:00Z",
+            "release_version": RELEASE_VERSION,
+            "admitted_at": ADMITTED_AT,
             "package": {
                 "path": PACKAGE.relative_to(ROOT).as_posix(),
                 "file_sha256": "sha256:" + hashlib.sha256(package_data).hexdigest(),

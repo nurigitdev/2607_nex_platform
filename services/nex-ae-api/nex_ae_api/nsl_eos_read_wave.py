@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import httpx
@@ -23,6 +23,9 @@ from nex_ae_api.service_auth import (
 PROJECT_PNL_GET_OPERATION = "FINANCE.PROJECT_PNL.GET"
 PROJECT_BUSINESS_READINESS_GET_OPERATION = "PROJECT.BUSINESS_READINESS.GET"
 PROJECT_WORK_ASSIGNMENT_LIST_OPERATION = "PROJECT.WORK_ASSIGNMENT.LIST"
+FINANCE_COST_ALLOCATION_VERIFY_OPERATION = "FINANCE.COST_ALLOCATION.VERIFY"
+FINANCE_FX_RATE_RESOLVE_OPERATION = "FINANCE.FX_RATE.RESOLVE"
+FINANCE_FX_RATE_HISTORY_OPERATION = "FINANCE.FX_RATE.HISTORY"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _UUID = re.compile(
@@ -32,6 +35,15 @@ _UUID = re.compile(
 _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
 _HASH_REF = re.compile(r"^sha256:[0-9a-f]{64}$")
 _WORK_CODE = re.compile(r"^FL[0-9]{7}$")
+_CURRENCY = re.compile(r"^[A-Z]{3}$")
+_FX_PURPOSES = frozenset(
+    {
+        "TRANSACTION_SPOT",
+        "MONETARY_CLOSE",
+        "SETTLEMENT_REFERENCE",
+        "TAX_VALUATION",
+    }
+)
 
 
 @dataclass
@@ -197,10 +209,155 @@ class HttpEosProjectWorkAssignmentListAdapter:
         return _json_result("work_assignment_result_json", payload)
 
 
+@dataclass(frozen=True)
+class HttpEosCostAllocationVerifyAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "company_id",
+            "requester_subject_id",
+            "batch_id",
+        }
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid("Cost Allocation verification arguments are invalid.")
+        values = {
+            "tenant_id": _scoped("tenant_id", arguments["tenant_id"]),
+            "company_id": _uuid("company_id", arguments["company_id"]),
+            "requester_subject_id": _scoped(
+                "requester_subject_id", arguments["requester_subject_id"]
+            ),
+            "batch_id": _uuid("batch_id", arguments["batch_id"]),
+        }
+        payload = _http_get(
+            self,
+            f"/internal/v2/finance/cost-allocation-batches/{values['batch_id']}"
+            "/verification",
+            values,
+            params={},
+        )
+        batch = payload.get("batch")
+        if (
+            payload.get("schema_version") != "eos_cost_allocation_reconciliation.v1"
+            or payload.get("operation") != FINANCE_COST_ALLOCATION_VERIFY_OPERATION
+            or payload.get("tenant_id") != values["tenant_id"]
+            or (
+                batch is not None
+                and (
+                    not isinstance(batch, Mapping)
+                    or batch.get("company_id") != values["company_id"]
+                    or batch.get("batch_id") != values["batch_id"]
+                )
+            )
+            or not _owner_result_hash_valid(payload)
+        ):
+            raise _response_invalid("Cost Allocation verification lineage is invalid.")
+        return _json_result("cost_allocation_verification_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosFxRateResolveAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        values = _fx_arguments(arguments, history=False)
+        params = {
+            key: value
+            for key, value in values.items()
+            if key not in {"tenant_id", "requester_subject_id"} and value is not None
+        }
+        payload = _http_get(
+            self,
+            "/internal/v2/finance/fx-rates:resolve",
+            values,
+            params=params,
+        )
+        if (
+            payload.get("schema_version") != "eos_fx_rate_resolution.v1"
+            or payload.get("operation") != FINANCE_FX_RATE_RESOLVE_OPERATION
+            or payload.get("tenant_id") != values["tenant_id"]
+            or payload.get("company_id") != values["company_id"]
+            or payload.get("purpose") != values["purpose"]
+            or payload.get("base_currency") != values["base_currency"]
+            or payload.get("quote_currency") != values["quote_currency"]
+            or payload.get("desired_rate_date") != values["desired_rate_date"]
+            or not _owner_result_hash_valid(payload)
+        ):
+            raise _response_invalid("FX Rate resolution lineage is invalid.")
+        return _json_result("fx_rate_resolution_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosFxRateHistoryAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        values = _fx_arguments(arguments, history=True)
+        params = {
+            key: value
+            for key, value in values.items()
+            if key not in {"tenant_id", "requester_subject_id"}
+        }
+        payload = _http_get(
+            self,
+            "/internal/v2/finance/fx-rate-snapshots",
+            values,
+            params=params,
+        )
+        snapshots = payload.get("snapshots")
+        if (
+            payload.get("schema_version") != "eos_fx_rate_history.v1"
+            or payload.get("operation") != FINANCE_FX_RATE_HISTORY_OPERATION
+            or payload.get("tenant_id") != values["tenant_id"]
+            or payload.get("company_id") != values["company_id"]
+            or payload.get("purpose") != values["purpose"]
+            or payload.get("base_currency") != values["base_currency"]
+            or payload.get("quote_currency") != values["quote_currency"]
+            or payload.get("date_from") != values["date_from"]
+            or payload.get("date_to") != values["date_to"]
+            or not isinstance(snapshots, list)
+            or payload.get("count") != len(snapshots)
+            or any(
+                not isinstance(item, Mapping)
+                or item.get("tenant_id") != values["tenant_id"]
+                or item.get("company_id") != values["company_id"]
+                for item in snapshots
+            )
+            or not _owner_result_hash_valid(payload)
+        ):
+            raise _response_invalid("FX Rate history lineage is invalid.")
+        return _json_result("fx_rate_history_json", payload)
+
+
 def _http_get(
     adapter: Any,
     path: str,
-    values: Mapping[str, str | None],
+    values: Mapping[str, Any],
     *,
     params: Mapping[str, str],
 ) -> Mapping[str, Any]:
@@ -219,17 +376,20 @@ def _http_get(
             timeout=adapter.timeout_seconds,
             follow_redirects=False,
         ) as client:
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "Cache-Control": "no-store, max-age=0",
+                "X-NeX-Tenant-Id": str(values["tenant_id"]),
+                "X-NeX-Subject-Id": str(values["requester_subject_id"]),
+                "X-Service-ID": "nex-ae-api",
+            }
+            if values.get("company_id") is not None:
+                headers["X-NeX-Company-Id"] = str(values["company_id"])
             response = client.get(
                 adapter.base_url.rstrip("/") + path,
                 params=params,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Accept": "application/json",
-                    "Cache-Control": "no-store, max-age=0",
-                    "X-NeX-Tenant-Id": str(values["tenant_id"]),
-                    "X-NeX-Subject-Id": str(values["requester_subject_id"]),
-                    "X-Service-ID": "nex-ae-api",
-                },
+                headers=headers,
             )
     except httpx.TimeoutException as exc:
         raise EosCanonicalReadError(
@@ -299,6 +459,68 @@ def _json_result(name: str, value: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _owner_result_hash_valid(value: Mapping[str, Any]) -> bool:
+    result_hash = value.get("result_hash")
+    return isinstance(result_hash, str) and result_hash == semantic_sha256_hash_ref(
+        {key: item for key, item in value.items() if key != "result_hash"}
+    )
+
+
+def _fx_arguments(value: Mapping[str, Any], *, history: bool) -> dict[str, Any]:
+    shared = {
+        "tenant_id",
+        "company_id",
+        "requester_subject_id",
+        "purpose",
+        "base_currency",
+        "quote_currency",
+    }
+    expected = shared | (
+        {"date_from", "date_to", "limit"}
+        if history
+        else {"desired_rate_date", "as_of"}
+    )
+    if not isinstance(value, Mapping) or set(value) != expected:
+        raise _invalid("FX Rate READ arguments do not match the admitted contract.")
+    purpose = str(value["purpose"] or "")
+    base_currency = str(value["base_currency"] or "")
+    quote_currency = str(value["quote_currency"] or "")
+    if purpose not in _FX_PURPOSES:
+        raise _invalid("FX Rate purpose is invalid.")
+    if (
+        _CURRENCY.fullmatch(base_currency) is None
+        or _CURRENCY.fullmatch(quote_currency) is None
+        or base_currency == quote_currency
+    ):
+        raise _invalid("FX Rate currency pair is invalid.")
+    result: dict[str, Any] = {
+        "tenant_id": _scoped("tenant_id", value["tenant_id"]),
+        "company_id": _uuid("company_id", value["company_id"]),
+        "requester_subject_id": _scoped(
+            "requester_subject_id", value["requester_subject_id"]
+        ),
+        "purpose": purpose,
+        "base_currency": base_currency,
+        "quote_currency": quote_currency,
+    }
+    if history:
+        result["date_from"] = _optional_date("date_from", value["date_from"])
+        result["date_to"] = _optional_date("date_to", value["date_to"])
+        if result["date_from"] is None or result["date_to"] is None:
+            raise _invalid("FX Rate history dates are required.")
+        if result["date_to"] < result["date_from"]:
+            raise _invalid("FX Rate date_to must not precede date_from.")
+        result["limit"] = _bounded_int("limit", value["limit"], 1, 500)
+    else:
+        result["desired_rate_date"] = _optional_date(
+            "desired_rate_date", value["desired_rate_date"]
+        )
+        if result["desired_rate_date"] is None:
+            raise _invalid("FX Rate desired_rate_date is required.")
+        result["as_of"] = _optional_datetime("as_of", value["as_of"])
+    return result
+
+
 def _json_value(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {str(key): _json_value(item) for key, item in value.items()}
@@ -360,6 +582,29 @@ def _optional_positive_int(value: object) -> int | None:
         raise _invalid("Project P&L projection_version is invalid.") from exc
     if parsed < 1:
         raise _invalid("Project P&L projection_version is invalid.")
+    return parsed
+
+
+def _optional_datetime(name: str, value: object) -> str | None:
+    text = str(value or "") or None
+    if text is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _invalid(f"FX Rate {name} is invalid.") from exc
+    if parsed.tzinfo is None:
+        raise _invalid(f"FX Rate {name} must include a timezone.")
+    return parsed.isoformat()
+
+
+def _bounded_int(name: str, value: object, minimum: int, maximum: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(f"FX Rate {name} is invalid.") from exc
+    if isinstance(value, bool) or parsed < minimum or parsed > maximum:
+        raise _invalid(f"FX Rate {name} is invalid.")
     return parsed
 
 

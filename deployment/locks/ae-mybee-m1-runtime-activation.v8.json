@@ -1,0 +1,40 @@
+{
+  "schema_version": "ae.verified_product_runtime_activation.v2",
+  "decision_id": "W80-CA00V.5-REMAINING-CANONICAL-READ-WAVE-ACTIVATION",
+  "decided_at": "2026-12-15T12:00:00Z",
+  "activation_state": "ACTIVE_GENERALIZED",
+  "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
+  "runtime_admission_ref": "deployment/locks/ae-mybee-m1-runtime-admission.v8.json",
+  "runtime_admission_hash": "sha256:8a8071e497be28d79a1d0f4ae11eea23c4ef095db638e9a7478081b3972740fd",
+  "signed_release_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json",
+  "signed_release_hash": "sha256:d8351c41445c86ff4438efa6c06364b472e6a6fc9e177ed977f51e04dde71da5",
+  "product_registry_ref": "deployment/environments/ae-product-capability-registry.mybee-m1.v8.json",
+  "product_registry_hash": "sha256:0a11d2ddbd9de4a3df2df3b86e07204c1f79e333c294459773fa4ee5e607aec2",
+  "runtime_selectable_capabilities": [
+    "FINANCE.COST_ALLOCATION.RUN",
+    "FINANCE.COST_ALLOCATION.VERIFY",
+    "FINANCE.FX_RATE.HISTORY",
+    "FINANCE.FX_RATE.RESOLVE",
+    "FINANCE.PROJECT_PNL.GET",
+    "FINANCE.PROJECT_PNL.RECONCILE",
+    "FINANCE.VOUCHER.APPROVE_AND_POST",
+    "PROJECT.BUSINESS_READINESS.GET",
+    "PROJECT.WORK_ASSIGNMENT.LIST",
+    "PROJECT.WORK_CODE_SET.GET"
+  ],
+  "rollback_target": {
+    "profile": "VERIFIED_PRODUCT_RELEASE",
+    "receipt_ref": "deployment/locks/ae-mybee-w80-ca00v5-read-wave-rollback.v1.json",
+    "receipt_sha256": "sha256:733e896d51888de35d87b00cfa09f052f7d70f9240c14bcbc1a5d17cee641b77",
+    "runtime_admission_hash": "sha256:57e99ac0eae67283cb6f61f97ba43c3c37ae0c6a3a2907765c7b4d4b7505ed2d",
+    "golden_a_dependency": false
+  },
+  "readiness": {
+    "exact_signed_release_required": true,
+    "exact_registry_required": true,
+    "exact_operation_registry_required": true,
+    "actual_postgresql_gate_required": true,
+    "remote_provider_required": false
+  },
+  "content_hash": "sha256:b745888b974b138f6733c13be50ff5a402576be6ad7c0d2e2cf0a3eb13675c4d"
+}

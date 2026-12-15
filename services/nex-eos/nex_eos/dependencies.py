@@ -864,8 +864,11 @@ def build_eos_dependencies(
         else None
     )
     allocation_reconciliation_service = (
-        EosAllocationReconciliationService(database_runtime.session_factory)
-        if database_runtime is not None
+        EosAllocationReconciliationService(
+            database_runtime.session_factory,
+            authorization_source=authorization_source,
+        )
+        if database_runtime is not None and authorization_source is not None
         else None
     )
     project_pnl_refresh_source_resolver = (

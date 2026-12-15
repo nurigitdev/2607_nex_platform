@@ -1,0 +1,41 @@
+language NSL "0.2";
+
+skill MYBEE.D04.COST_ALLOCATION_VERIFY {
+    version "1.0.0";
+    risk READ_ONLY;
+
+    requires {
+        tool FINANCE.COST_ALLOCATION.VERIFY version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 512;
+    }
+
+    input {
+        tenant_id: String classification INTERNAL;
+        company_id: String classification INTERNAL;
+        requester_subject_id: String classification CONFIDENTIAL;
+        batch_id: String classification INTERNAL;
+    }
+
+    output {
+        cost_allocation_verification_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    let result = read FINANCE.COST_ALLOCATION.VERIFY(
+        tenant_id: tenant_id,
+        company_id: company_id,
+        requester_subject_id: requester_subject_id,
+        batch_id: batch_id
+    );
+
+    emit {
+        cost_allocation_verification_json: result.cost_allocation_verification_json;
+        result_hash: result.result_hash;
+    }
+}

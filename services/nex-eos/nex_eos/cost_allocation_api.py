@@ -65,6 +65,7 @@ def register_cost_allocation_routes(app: FastAPI) -> None:
         request: Request,
         tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
         company_id: str = Header(alias="X-NeX-Company-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
         admitted = admit_service_token_from_request(
@@ -79,10 +80,11 @@ def register_cost_allocation_routes(app: FastAPI) -> None:
         if isinstance(service, JSONResponse):
             return service
         try:
-            return service.verify_batch(
+            return service.verify_batch_for_subject(
                 tenant_id=tenant_id,
                 company_id=company_id,
                 batch_id=batch_id,
+                requester_subject_id=requester_subject_id,
             )
         except EosAllocationReconciliationError as exc:
             return _problem(request, exc)

@@ -796,7 +796,7 @@ class EosFxRateService:
         as_of: datetime | None = None,
     ) -> dict[str, Any]:
         self._authorize(tenant_id, requester_subject_id, FINANCE_FX_READ_SCOPE)
-        return self._repository.resolve_rate(
+        resolved = self._repository.resolve_rate(
             tenant_id=tenant_id,
             company_id=company_id,
             purpose=purpose,
@@ -805,6 +805,13 @@ class EosFxRateService:
             desired_rate_date=desired_rate_date,
             as_of=as_of,
         )
+        result = {
+            "schema_version": "eos_fx_rate_resolution.v1",
+            "operation": "FINANCE.FX_RATE.RESOLVE",
+            **resolved,
+        }
+        result["result_hash"] = semantic_sha256_hash_ref(result)
+        return result
 
     def list_rate_history(
         self,
@@ -820,19 +827,31 @@ class EosFxRateService:
         limit: int = 200,
     ) -> dict[str, Any]:
         self._authorize(tenant_id, requester_subject_id, FINANCE_FX_READ_SCOPE)
-        return {
+        snapshots = self._repository.list_rate_history(
+            tenant_id=tenant_id,
+            company_id=company_id,
+            purpose=purpose,
+            base_currency=base_currency,
+            quote_currency=quote_currency,
+            date_from=date_from,
+            date_to=date_to,
+            limit=limit,
+        )
+        result = {
+            "schema_version": "eos_fx_rate_history.v1",
             "operation": "FINANCE.FX_RATE.HISTORY",
-            "snapshots": self._repository.list_rate_history(
-                tenant_id=tenant_id,
-                company_id=company_id,
-                purpose=purpose,
-                base_currency=base_currency,
-                quote_currency=quote_currency,
-                date_from=date_from,
-                date_to=date_to,
-                limit=limit,
-            ),
+            "tenant_id": tenant_id,
+            "company_id": company_id,
+            "purpose": purpose,
+            "base_currency": base_currency,
+            "quote_currency": quote_currency,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+            "count": len(snapshots),
+            "snapshots": snapshots,
         }
+        result["result_hash"] = semantic_sha256_hash_ref(result)
+        return result
 
     def _authorize(self, tenant_id: str, subject_id: str, scope: str) -> None:
         tenant_id = _scoped_id("tenant_id", tenant_id)

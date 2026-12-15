@@ -462,6 +462,13 @@ handlers, require no remote provider or migration, and retain the prior release
 as the explicit rollback target:
 [`docs/slices/mybee_phase1_w80_ca00v4_first_read_activation.md`](../../slices/mybee_phase1_w80_ca00v4_first_read_activation.md).
 
+`W80-CA00V.5` activated allocation verification and FX resolve/history as the
+remaining canonical READ wave. The immutable v7 signed Skill release and v8
+runtime admission add fresh authority checks, owner result hashes, and
+cross-Tenant/company fail-closed validation while reusing the existing AE
+Runtime worker and EOS handlers:
+[`docs/slices/mybee_phase1_w80_ca00v5_remaining_read_activation.md`](../../slices/mybee_phase1_w80_ca00v5_remaining_read_activation.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/fx_rate_history.v1.schema.json",
+  "title": "EOS FX Rate History v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "operation", "tenant_id", "company_id", "purpose",
+    "base_currency", "quote_currency", "date_from", "date_to", "count",
+    "snapshots", "result_hash"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_fx_rate_history.v1"},
+    "operation": {"const": "FINANCE.FX_RATE.HISTORY"},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "company_id": {"type": "string", "format": "uuid"},
+    "purpose": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/purpose"},
+    "base_currency": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/currency"},
+    "quote_currency": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/currency"},
+    "date_from": {"type": "string", "format": "date"},
+    "date_to": {"type": "string", "format": "date"},
+    "count": {"type": "integer", "minimum": 0, "maximum": 500},
+    "snapshots": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "tenant_id", "company_id", "rate_snapshot_id", "snapshot_hash",
+          "purpose", "policy_hash", "base_currency", "quote_currency",
+          "rate_date", "normalized_rate", "approved_state"
+        ],
+        "properties": {
+          "tenant_id": {"type": "string"},
+          "company_id": {"type": "string", "format": "uuid"},
+          "rate_snapshot_id": {"type": "string", "format": "uuid"},
+          "snapshot_hash": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/hash_ref"},
+          "purpose": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/purpose"},
+          "policy_hash": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/hash_ref"},
+          "base_currency": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/currency"},
+          "quote_currency": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/currency"},
+          "rate_date": {"type": "string", "format": "date"},
+          "normalized_rate": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/decimal"},
+          "approved_state": {"const": "APPROVED"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "result_hash": {"$ref": "fx_rate_resolution.v1.schema.json#/$defs/hash_ref"}
+  }
+}

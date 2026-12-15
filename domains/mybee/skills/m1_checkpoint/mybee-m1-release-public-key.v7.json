@@ -1,0 +1,8 @@
+{
+  "schema_version": "nex.mybee.nsp-trust-key.v1",
+  "algorithm": "Ed25519",
+  "key_id": "release:nex-mybee-w80-ca00v5-read-wave-2026-12-v7",
+  "public_key_base64": "WxAhwqwa-78ICKkoqOoWiKlaXjoqVW4k2dTv7jTi718",
+  "usage": "VERIFY_ONLY",
+  "private_key_persisted": false
+}

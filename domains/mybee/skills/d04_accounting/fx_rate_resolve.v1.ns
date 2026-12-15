@@ -1,0 +1,49 @@
+language NSL "0.2";
+
+skill MYBEE.D04.FX_RATE_RESOLVE {
+    version "1.0.0";
+    risk READ_ONLY;
+
+    requires {
+        tool FINANCE.FX_RATE.RESOLVE version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 512;
+    }
+
+    input {
+        tenant_id: String classification INTERNAL;
+        company_id: String classification INTERNAL;
+        requester_subject_id: String classification CONFIDENTIAL;
+        purpose: String classification INTERNAL;
+        base_currency: String classification INTERNAL;
+        quote_currency: String classification INTERNAL;
+        desired_rate_date: String classification INTERNAL;
+        as_of: String classification INTERNAL;
+    }
+
+    output {
+        fx_rate_resolution_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    let result = read FINANCE.FX_RATE.RESOLVE(
+        tenant_id: tenant_id,
+        company_id: company_id,
+        requester_subject_id: requester_subject_id,
+        purpose: purpose,
+        base_currency: base_currency,
+        quote_currency: quote_currency,
+        desired_rate_date: desired_rate_date,
+        as_of: as_of
+    );
+
+    emit {
+        fx_rate_resolution_json: result.fx_rate_resolution_json;
+        result_hash: result.result_hash;
+    }
+}

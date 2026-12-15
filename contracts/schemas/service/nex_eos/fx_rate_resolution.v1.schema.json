@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/fx_rate_resolution.v1.schema.json",
+  "title": "EOS FX Rate Resolution v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "operation", "tenant_id", "company_id",
+    "rate_snapshot_id", "market_rate_id", "rate_policy_id",
+    "rate_policy_version", "normalized_rate", "desired_rate_date",
+    "effective_business_date", "calendar_ref", "snapshot_hash",
+    "imported_at", "approved_state", "source_provider_id",
+    "source_record_id", "publication_issue", "base_currency",
+    "quote_currency", "quote_unit", "published_rate", "rate_date",
+    "rate_as_of", "published_at", "is_final", "source_uri",
+    "source_sha256", "source_timezone", "provenance_json",
+    "market_rate_hash", "market_admitted_at", "purpose", "policy_hash",
+    "selected_rate_date", "staleness_business_days", "result_hash"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_fx_rate_resolution.v1"},
+    "operation": {"const": "FINANCE.FX_RATE.RESOLVE"},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "company_id": {"type": "string", "format": "uuid"},
+    "rate_snapshot_id": {"type": "string", "format": "uuid"},
+    "market_rate_id": {"type": "string", "format": "uuid"},
+    "rate_policy_id": {"type": "string", "format": "uuid"},
+    "rate_policy_version": {"type": "integer", "minimum": 1},
+    "normalized_rate": {"$ref": "#/$defs/decimal"},
+    "desired_rate_date": {"type": "string", "format": "date"},
+    "effective_business_date": {"type": "string", "format": "date"},
+    "calendar_ref": {"type": "string", "minLength": 1, "maxLength": 128},
+    "snapshot_hash": {"$ref": "#/$defs/hash_ref"},
+    "imported_at": {"type": "string", "format": "date-time"},
+    "approved_state": {"const": "APPROVED"},
+    "source_provider_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "source_record_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "publication_issue": {"type": "string", "minLength": 1, "maxLength": 64},
+    "base_currency": {"$ref": "#/$defs/currency"},
+    "quote_currency": {"$ref": "#/$defs/currency"},
+    "quote_unit": {"$ref": "#/$defs/decimal"},
+    "published_rate": {"$ref": "#/$defs/decimal"},
+    "rate_date": {"type": "string", "format": "date"},
+    "rate_as_of": {"type": "string", "format": "date-time"},
+    "published_at": {"type": "string", "format": "date-time"},
+    "is_final": {"type": "boolean"},
+    "source_uri": {"type": "string", "minLength": 1, "maxLength": 2048},
+    "source_sha256": {"$ref": "#/$defs/hash_ref"},
+    "source_timezone": {"type": "string", "minLength": 1, "maxLength": 64},
+    "provenance_json": {"type": "object"},
+    "market_rate_hash": {"$ref": "#/$defs/hash_ref"},
+    "market_admitted_at": {"type": "string", "format": "date-time"},
+    "purpose": {"$ref": "#/$defs/purpose"},
+    "policy_hash": {"$ref": "#/$defs/hash_ref"},
+    "selected_rate_date": {"type": "string", "format": "date"},
+    "staleness_business_days": {"type": "integer", "minimum": 0},
+    "result_hash": {"$ref": "#/$defs/hash_ref"}
+  },
+  "$defs": {
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "decimal": {"type": "string", "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$"},
+    "hash_ref": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "purpose": {
+      "enum": [
+        "TRANSACTION_SPOT", "MONETARY_CLOSE", "SETTLEMENT_REFERENCE",
+        "TAX_VALUATION"
+      ]
+    }
+  }
+}

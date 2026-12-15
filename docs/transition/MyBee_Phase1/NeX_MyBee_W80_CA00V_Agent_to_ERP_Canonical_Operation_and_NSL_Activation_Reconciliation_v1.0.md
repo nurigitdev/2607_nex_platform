@@ -481,7 +481,10 @@ CA00V is closed only when all of the following are true:
 ## 14. Current Decision
 
 W80-CA00V is admitted as the next architecture-reconciliation boundary. The
-current four-capability release remains unchanged and valid. No new Skill is
-active merely because it appears in this document. Implementation begins with
-`W80-CA00V.1`, and all later activation decisions remain fail-closed until the
-generated inventory and exact contract evidence are available.
+source-frozen inventory remains the authority for activation decisions.
+W80-CA00V.4 and W80-CA00V.5 have promoted both planned READ waves through the
+existing AE Runtime and EOS owner handlers, producing a ten-capability active
+release. No additional Skill is active merely because it appears in this
+document. W80-CA00V.6 WRITE activation remains fail-closed until the exact
+idempotency, evidence, verification, UNKNOWN reconciliation, and rollback
+evidence is available.
