@@ -1783,8 +1783,26 @@ def test_actual_postgres_migration_immutability_and_zero_residue() -> None:
             clock=lambda: NOW,
         )
         created = service.execute(_payload(), caller=CALLER)
-        replayed = service.execute(_payload(), caller=CALLER)
+        restarted_service = EosCreateVoucherCandidateService(
+            coordinator=SqlAlchemyEosBusinessTransactionCoordinator(
+                sessions, clock=lambda: NOW
+            ),
+            candidates=SqlAlchemyEosVoucherCandidateRepository(
+                sessions, clock=lambda: NOW
+            ),
+            authorizer=EosVoucherAuthorizationClient(
+                authorization,
+                required_scope="finance:voucher-candidate:create",
+                clock=lambda: NOW,
+            ),
+            id_factory=lambda: pytest.fail(
+                "restart replay must not allocate another candidate identity"
+            ),
+            clock=lambda: NOW,
+        )
+        replayed = restarted_service.execute(_payload(), caller=CALLER)
         assert created["candidate_ref"] == replayed["candidate_ref"]
+        assert replayed["idempotency_disposition"] == "REPLAYED"
         session = sessions()
         try:
             with pytest.raises(DBAPIError):
