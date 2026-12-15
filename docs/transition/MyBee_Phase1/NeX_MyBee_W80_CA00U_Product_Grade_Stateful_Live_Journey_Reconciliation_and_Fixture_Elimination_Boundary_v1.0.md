@@ -1,6 +1,6 @@
 # NeX MyBee W80-CA00U Product-Grade Stateful Live Journey Reconciliation and Fixture Elimination Boundary v1.0
 
-**Status:** APPROVED / PRE-IMPLEMENTATION DESIGN FREEZE
+**Status:** CLOSED / AS-BUILT (2026-12-15)
 
 **Predecessors:** W80-CA00Q, W80-CA00R, W80-CA00S.8B v1.1, W80-CA00T
 
@@ -426,6 +426,13 @@ product workflow defect.
   shortcut, or indirect seed helper. All 71 PNG files form a contiguous
   `001_..071_` sequence and match the retained size/hash manifest. See
   `docs/slices/mybee_phase1_w80_ca00u9_mock_free_live_acceptance.md`.
+- `W80-CA00U.10` closed on 2026-12-15 against implementation revision
+  `a1d4e11c3716276ca5448dfd0afdaa254f8dd835`. The canonical nine-image OCI
+  release set, non-root and packaged-entrypoint checks, product dependency
+  audit, two-lane Repository Full Gate, contract suite, frontend suite, and
+  release-tail audits passed. Aggregate coverage is `96.01%` statement and
+  `94.50%` branch; product coverage is `98.00%` and `96.23%`. See
+  `docs/slices/mybee_phase1_w80_ca00u10_repository_full_gate_asbuilt.md`.
 
 ## 14. Acceptance Matrix
 
@@ -467,5 +474,8 @@ Implementation stops for an explicit decision if it discovers a need to:
 - make deterministic administration or accounting depend on DGX; or
 - introduce a product migration outside this frozen boundary.
 
-Until W80-CA00U.10 closes, the existing Q1-Q8 receipts remain valid historical
-evidence but do not by themselves prove the post-CA00T installed product.
+W80-CA00U.10 is closed. The hash-bound Q1-Q8 installed receipts, mock-free
+admission, exact-head release set, and Repository Full Gate jointly prove the
+post-CA00T installed product baseline. Later work must preserve the frozen
+productization, authority, immutability, Tenant-isolation, and zero-residue
+boundaries recorded here.
