@@ -266,14 +266,11 @@ def _verify_activation_lock(
     if not receipt.is_file() or rollback.get("receipt_sha256") != _file_sha256(receipt):
         raise ValueError("generalized rollback receipt has drifted")
     receipt_payload = _json_object(receipt)
-    if (
-        receipt_payload.get("schema_version")
-        != "ae.generalized_runtime_rollback_receipt.v1"
-        or receipt_payload.get("golden_a_dependency") is not False
-        or receipt_payload.get("runtime_admission_hash")
-        != rollback.get("runtime_admission_hash")
-    ):
-        raise ValueError("generalized rollback receipt is not admitted")
+    _verify_rollback_receipt(
+        receipt_payload,
+        rollback=rollback,
+        repository_root=repository_root,
+    )
     receipt_hash = receipt_payload.get("content_hash")
     receipt_body = {
         key: value for key, value in receipt_payload.items() if key != "content_hash"
@@ -287,6 +284,70 @@ def _verify_activation_lock(
 
     if expected_hash != semantic_sha256_hash_ref(body):
         raise ValueError("verified product runtime activation hash has drifted")
+
+
+def _verify_rollback_receipt(
+    receipt: Mapping[str, object],
+    *,
+    rollback: Mapping[str, object],
+    repository_root: Path,
+) -> None:
+    schema_version = receipt.get("schema_version")
+    if schema_version == "ae.generalized_runtime_rollback_receipt.v1":
+        if (
+            receipt.get("golden_a_dependency") is not False
+            or receipt.get("runtime_admission_hash")
+            != rollback.get("runtime_admission_hash")
+        ):
+            raise ValueError("generalized rollback receipt is not admitted")
+        return
+    if schema_version != "ae.verified_product_runtime_rollback.v1":
+        raise ValueError("generalized rollback receipt is not admitted")
+    if (
+        receipt.get("target_runtime_admission_hash")
+        != rollback.get("runtime_admission_hash")
+        or receipt.get("database_rollback_required") is not False
+        or receipt.get("process_topology_change_required") is not False
+    ):
+        raise ValueError("versioned rollback receipt is not admitted")
+    target_admission = _verified_rollback_target(
+        receipt,
+        ref_name="target_runtime_admission_ref",
+        hash_name="target_runtime_admission_hash",
+        repository_root=repository_root,
+    )
+    target_activation = _verified_rollback_target(
+        receipt,
+        ref_name="target_runtime_activation_ref",
+        hash_name="target_runtime_activation_hash",
+        repository_root=repository_root,
+    )
+    if target_activation.get("runtime_admission_hash") != target_admission.get(
+        "content_hash"
+    ):
+        raise ValueError("versioned rollback target lineage has drifted")
+
+
+def _verified_rollback_target(
+    receipt: Mapping[str, object],
+    *,
+    ref_name: str,
+    hash_name: str,
+    repository_root: Path,
+) -> dict[str, object]:
+    reference = receipt.get(ref_name)
+    expected_hash = receipt.get(hash_name)
+    if not isinstance(reference, str) or not reference or not isinstance(
+        expected_hash, str
+    ):
+        raise ValueError("versioned rollback target reference is invalid")
+    path = repository_root / reference
+    if not path.is_file():
+        raise ValueError("versioned rollback target is unavailable")
+    target = _json_object(path)
+    if target.get("content_hash") != expected_hash:
+        raise ValueError("versioned rollback target hash has drifted")
+    return target
 
 
 def _file_sha256(path: Path) -> str:

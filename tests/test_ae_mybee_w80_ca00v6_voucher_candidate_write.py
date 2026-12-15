@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,6 +9,9 @@ import httpx
 import pytest
 from jsonschema import Draft202012Validator
 from mybee_ax.integrations import load_m1_signed_skill_release
+from nex_ae_api import m1_installed_skill_runtime as installed_runtime
+from nex_ae_api import nsl_eos_voucher_candidate_create as candidate_write
+from nex_ae_api import product_runtime_profile
 from nex_ae_api.mybee_m1_skill_runtime import (
     build_mybee_m1_runtime_admission,
     build_mybee_m1_verified_skill_catalog,
@@ -17,9 +21,10 @@ from nex_ae_api.nsl_eos_voucher_candidate_create import (
     HttpEosVoucherCandidateCreateAdapter,
 )
 from nex_ae_api.product_skill_catalog import ProductOperationAdapterContext
-from nex_runtime.semantic_hashes import nsl_write_payload_hash_ref
-from nex_ae_api import nsl_eos_voucher_candidate_create as candidate_write
-from nex_ae_api import m1_installed_skill_runtime as installed_runtime
+from nex_runtime.semantic_hashes import (
+    nsl_write_payload_hash_ref,
+    semantic_sha256_hash_ref,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNED_RELEASE = ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
@@ -698,3 +703,121 @@ def test_canonical_deployment_promotes_v8_release_and_v9_runtime() -> None:
     assert compose.count("ae-mybee-m1-runtime-activation.v9.json") == 2
     assert compose.count("ae-product-capability-registry.mybee-m1.v9.json") == 2
     assert compose.count("tool_catalog.v6.json") == 2
+
+
+def test_v9_runtime_activation_admits_versioned_v8_rollback() -> None:
+    admission = json.loads(ADMISSION.read_text(encoding="utf-8"))
+    activation = json.loads(ACTIVATION.read_text(encoding="utf-8"))
+
+    product_runtime_profile._verify_activation_lock(
+        activation,
+        admission=admission,
+        repository_root=ROOT,
+    )
+
+    activation["rollback_target"]["runtime_admission_hash"] = "sha256:" + "0" * 64
+    with pytest.raises(ValueError, match="versioned rollback receipt is not admitted"):
+        product_runtime_profile._verify_activation_lock(
+            activation,
+            admission=admission,
+            repository_root=ROOT,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (
+        ("database_rollback_required", True),
+        ("process_topology_change_required", True),
+        ("schema_version", "unsupported"),
+    ),
+)
+def test_v9_runtime_rollback_rejects_unsafe_or_unknown_receipt(
+    field: str, value: object
+) -> None:
+    activation = json.loads(ACTIVATION.read_text(encoding="utf-8"))
+    receipt = json.loads(ROLLBACK.read_text(encoding="utf-8"))
+    receipt[field] = value
+
+    with pytest.raises(ValueError, match="rollback receipt is not admitted"):
+        product_runtime_profile._verify_rollback_receipt(
+            receipt,
+            rollback=activation["rollback_target"],
+            repository_root=ROOT,
+        )
+
+
+@pytest.mark.parametrize(
+    ("reference", "message"),
+    (
+        ("", "reference is invalid"),
+        ("deployment/locks/missing.json", "target is unavailable"),
+    ),
+)
+def test_v9_runtime_rollback_rejects_invalid_target_reference(
+    reference: str, message: str
+) -> None:
+    activation = json.loads(ACTIVATION.read_text(encoding="utf-8"))
+    receipt = json.loads(ROLLBACK.read_text(encoding="utf-8"))
+    receipt["target_runtime_admission_ref"] = reference
+
+    with pytest.raises(ValueError, match=message):
+        product_runtime_profile._verify_rollback_receipt(
+            receipt,
+            rollback=activation["rollback_target"],
+            repository_root=ROOT,
+        )
+
+
+def test_v9_runtime_rollback_rejects_target_hash_and_lineage_drift(
+    tmp_path: Path,
+) -> None:
+    activation = json.loads(ACTIVATION.read_text(encoding="utf-8"))
+    receipt = json.loads(ROLLBACK.read_text(encoding="utf-8"))
+    rollback_target = deepcopy(activation["rollback_target"])
+    drifted_hash = "sha256:" + "0" * 64
+    receipt["target_runtime_admission_hash"] = drifted_hash
+    rollback_target["runtime_admission_hash"] = drifted_hash
+    with pytest.raises(ValueError, match="target hash has drifted"):
+        product_runtime_profile._verify_rollback_receipt(
+            receipt,
+            rollback=rollback_target,
+            repository_root=ROOT,
+        )
+
+    target_admission = json.loads(
+        (ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v8.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    target_activation = json.loads(
+        (ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v8.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    target_activation["runtime_admission_hash"] = drifted_hash
+    target_activation["content_hash"] = semantic_sha256_hash_ref(
+        {
+            key: value
+            for key, value in target_activation.items()
+            if key != "content_hash"
+        }
+    )
+    (tmp_path / "admission.json").write_text(
+        json.dumps(target_admission), encoding="utf-8"
+    )
+    (tmp_path / "activation.json").write_text(
+        json.dumps(target_activation), encoding="utf-8"
+    )
+    receipt = json.loads(ROLLBACK.read_text(encoding="utf-8"))
+    receipt.update(
+        target_runtime_admission_ref="admission.json",
+        target_runtime_activation_ref="activation.json",
+        target_runtime_activation_hash=target_activation["content_hash"],
+    )
+    with pytest.raises(ValueError, match="target lineage has drifted"):
+        product_runtime_profile._verify_rollback_receipt(
+            receipt,
+            rollback=activation["rollback_target"],
+            repository_root=tmp_path,
+        )
