@@ -60,6 +60,7 @@ MyBee office-work AX Service Phase-1 program.
 53. `NeX_MyBee_W80_CA00T_Organizational_Approval_Consent_and_Reference_Line_Product_Boundary_v1.0.md`
 54. `NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`
 55. `NeX_MyBee_W80_CA00U_5A_BusinessProposal_Three_Line_Product_Activation_Closure_v1.0.md`
+56. `NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -421,6 +422,20 @@ may create input data only; product mutation must use the Web or public AE
 facade, while harness SQL remains read-only evidence:
 
 [`NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`](NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md).
+
+W80-CA00V reconciles the broad installed Web/API product with the narrower
+signed NSL runtime release. It classifies every user-facing feature family as
+API-only, NSL READ, NSL governed WRITE, or WC coordination-only; preserves WC
+as the delegation/approval/claim/resume SoR; and requires menu and Agent entry
+paths to converge on one Canonical Owner-Service Operation Contract and Handler
+inside the existing authoritative service. The term does not introduce a new
+process, worker, queue, daemon, image, or deployment unit; existing AE Runtime,
+WC, EOS API, and outbox lifecycles are reused. The current four-capability
+runtime remains unchanged until the source-generated inventory, typed contracts,
+OA authority, idempotency/evidence/replay, signed admission, and protected
+activation gates pass:
+
+[`NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
