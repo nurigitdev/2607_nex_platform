@@ -309,6 +309,7 @@ def _stage_context(
         "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json",
         "contracts/admissions/nex_eos/w80_ca00v_read_wave_operation_admission.v1.json",
         "contracts/admissions/nex_eos/w80_ca00v_remaining_read_operation_admission.v1.json",
+        "contracts/admissions/nex_eos/w80_ca00v_voucher_candidate_write_operation_admission.v1.json",
         "contracts/openapi/nex-eos.openapi.yaml",
         "domains/mybee/catalog/work_codes/catalog.v1.json",
         "domains/mybee/catalog/work_codes/schema.json",
