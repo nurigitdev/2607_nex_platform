@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from copy import deepcopy
 from pathlib import Path
 
 import check_canonical_platform_compose as check
@@ -550,6 +551,123 @@ def test_protected_render_runner_with_fake_compose(
     assert result["status"] == "PASS"
     assert result["render"]["service_count"] == 18
     assert result["secret_included"] is False
+
+
+@pytest.mark.parametrize(
+    ("case", "message"),
+    (
+        ("services", "services are unavailable"),
+        ("image", "image references drift"),
+        ("service", "service is invalid"),
+        ("logging", "logging policy drift"),
+        ("rotation", "log rotation policy drift"),
+        ("diagnostic_environment", "diagnostic environment drift"),
+        ("diagnostic_volume", "diagnostic volume drift"),
+        ("process_missing", "canonical process is missing"),
+        ("process_policy", "process policy drift"),
+        ("ae_environment", "AE Agent Runtime worker environment is missing"),
+        ("ae_lease", "AE Agent Runtime worker lease policy drift"),
+        ("wc_environment", "WC worker environment is missing"),
+        ("wc_lease", "WC handoff lease policy drift"),
+        ("start_order", "assignment dispatcher start-order drift"),
+        ("scenario", "scenario residue"),
+        ("database", "forbidden database input"),
+        ("legacy", "active P8 Demo contract"),
+        ("boundary", "environment contract drift"),
+    ),
+)
+def test_canonical_render_admission_rejects_runtime_drift(
+    case: str, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rendered = deepcopy(_canonical_rendered())
+    services = rendered["services"]
+    if case == "services":
+        rendered["services"] = []
+    elif case == "image":
+        services["nex-oa"]["image"] = "drifted/image"
+    elif case == "service":
+        services["extra-invalid"] = None
+    elif case == "logging":
+        services["openbao"]["logging"] = {}
+    elif case == "rotation":
+        services["openbao"]["logging"]["options"] = {}
+    elif case == "diagnostic_environment":
+        services["nex-oa"]["environment"].pop("NEX_DIAGNOSTIC_EVIDENCE_ROOT")
+    elif case == "diagnostic_volume":
+        services["nex-oa"]["volumes"] = []
+    elif case == "process_missing":
+        monkeypatch.setattr(
+            check,
+            "CANONICAL_DIAGNOSTIC_SERVICES",
+            tuple(
+                item
+                for item in check.CANONICAL_DIAGNOSTIC_SERVICES
+                if item != "nex-wa-evidence-consumer"
+            ),
+        )
+        services.pop("nex-wa-evidence-consumer")
+    elif case == "process_policy":
+        services["nex-wa-evidence-consumer"]["ports"] = ["9999:9999"]
+    elif case == "ae_environment":
+        monkeypatch.setattr(
+            check,
+            "CANONICAL_DIAGNOSTIC_SERVICES",
+            tuple(
+                item
+                for item in check.CANONICAL_DIAGNOSTIC_SERVICES
+                if item != "nex-ae-agent-runtime-worker"
+            ),
+        )
+        services["nex-ae-agent-runtime-worker"]["environment"] = None
+    elif case == "ae_lease":
+        services["nex-ae-agent-runtime-worker"]["environment"][
+            "NEX_AE_AGENT_WORKER_LEASE_SECONDS"
+        ] = "1"
+    elif case == "wc_environment":
+        monkeypatch.setattr(
+            check,
+            "CANONICAL_DIAGNOSTIC_SERVICES",
+            tuple(
+                item
+                for item in check.CANONICAL_DIAGNOSTIC_SERVICES
+                if item
+                not in {
+                    "nex-wc-assignment-dispatch-worker",
+                    "nex-wc-event-delivery-worker",
+                }
+            ),
+        )
+        services["nex-wc-assignment-dispatch-worker"]["environment"] = None
+    elif case == "wc_lease":
+        services["nex-wc-event-delivery-worker"]["environment"][
+            "NEX_WC_CLAIM_LEASE_SECONDS"
+        ] = "500"
+    elif case == "start_order":
+        services["nex-wc-assignment-dispatch-worker"]["depends_on"] = {}
+    elif case == "scenario":
+        services["nex-wc-assignment-dispatch-worker"]["environment"]["FORBIDDEN"] = (
+            "fixture"
+        )
+    elif case == "database":
+        services["nex-oa"]["environment"]["PASSWORD"] = "nuri1004"
+    elif case == "legacy":
+        services["nex-oa"]["environment"]["NEX_P8_DEMO_ACTIVE"] = "1"
+    elif case == "boundary":
+        services["nex-oa"]["environment"]["NEX_DEPLOYMENT_BOUNDARY"] = "DRIFT"
+
+    references = {
+        item["artifact_id"]: item["image_reference"]
+        for item in _canonical_release_report()["image_build"]["artifacts"]
+    }
+    with pytest.raises((TypeError, ValueError), match=message):
+        check._admit_rendered_canonical_compose(rendered, image_references=references)
+
+
+def test_canonical_release_report_requires_complete_image_set() -> None:
+    report = _canonical_release_report()
+    report["image_build"]["artifacts"].pop()
+    with pytest.raises(ValueError, match="release set is incomplete"):
+        check._image_environment_from_release_report(report)
 
 
 def test_render_runner_contains_failures_and_cli(

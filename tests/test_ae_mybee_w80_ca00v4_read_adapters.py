@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from mybee_ax.integrations import ProjectPnlConsumerError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [
@@ -14,6 +15,7 @@ sys.path[:0] = [
     str(ROOT / "domains/mybee"),
 ]
 
+import nex_ae_api.nsl_eos_read_wave as read_wave
 from nex_ae_api.nsl_eos_read_wave import (
     EosCanonicalReadError,
     HttpEosProjectBusinessReadinessAdapter,
@@ -192,6 +194,204 @@ def test_rejection_and_malformed_arguments_are_typed() -> None:
     with pytest.raises(EosCanonicalReadError) as malformed:
         adapter({**arguments, "project_id": "not-a-uuid"})
     assert malformed.value.error_code == "ae.nsl_eos_read.arguments_invalid"
+
+
+@pytest.mark.parametrize(
+    ("operation", "message"),
+    (
+        (lambda: HttpEosProjectBusinessReadinessAdapter("ftp://eos.test"), "base URL"),
+        (
+            lambda: HttpEosProjectBusinessReadinessAdapter(
+                "https://eos.test", timeout_seconds=0
+            ),
+            "timeout",
+        ),
+        (lambda: read_wave._scoped("tenant_id", "bad value"), "tenant_id"),
+        (
+            lambda: read_wave._optional_date("effective_on", "2026-99-99"),
+            "effective_on",
+        ),
+        (lambda: read_wave._optional_positive_int("bad"), "projection_version"),
+        (lambda: read_wave._optional_positive_int("0"), "projection_version"),
+        (lambda: read_wave._optional_datetime("as_of", "not-a-date"), "as_of"),
+        (
+            lambda: read_wave._optional_datetime("as_of", "2026-12-16T10:00:00"),
+            "timezone",
+        ),
+        (lambda: read_wave._bounded_int("limit", "bad", 1, 500), "limit"),
+        (lambda: read_wave._bounded_int("limit", True, 1, 500), "limit"),
+    ),
+)
+def test_read_contract_scalar_boundaries_fail_closed(operation, message: str) -> None:
+    with pytest.raises((EosCanonicalReadError, ValueError), match=message):
+        operation()
+
+
+@pytest.mark.parametrize(
+    ("transport", "error_code"),
+    (
+        (
+            httpx.MockTransport(
+                lambda request: (_ for _ in ()).throw(
+                    httpx.ReadTimeout("slow", request=request)
+                )
+            ),
+            "ae.nsl_eos_read.timeout",
+        ),
+        (
+            httpx.MockTransport(
+                lambda request: (_ for _ in ()).throw(
+                    httpx.ConnectError("offline", request=request)
+                )
+            ),
+            "ae.nsl_eos_read.connection_lost",
+        ),
+        (
+            httpx.MockTransport(lambda _request: httpx.Response(200, text="not-json")),
+            "ae.nsl_eos_read.response_invalid",
+        ),
+        (
+            httpx.MockTransport(lambda _request: httpx.Response(200, json=[])),
+            "ae.nsl_eos_read.response_invalid",
+        ),
+    ),
+)
+def test_read_transport_failures_are_typed(transport, error_code: str) -> None:
+    adapter = HttpEosProjectBusinessReadinessAdapter(
+        base_url="https://eos.test",
+        service_token="token",
+        transport=transport,
+    )
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(
+            {
+                "tenant_id": TENANT_ID,
+                "requester_subject_id": SUBJECT_ID,
+                "project_id": PROJECT_ID,
+                "effective_on": "",
+            }
+        )
+    assert caught.value.error_code == error_code
+    assert str(caught.value) == caught.value.detail
+
+
+def test_read_service_token_failure_is_typed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        read_wave,
+        "resolve_ae_outbound_service_token",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            read_wave.AeOutboundServiceTokenError(
+                "ae.outbound_service_token_unavailable", "unavailable"
+            )
+        ),
+    )
+    adapter = HttpEosProjectBusinessReadinessAdapter("https://eos.test")
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(
+            {
+                "tenant_id": TENANT_ID,
+                "requester_subject_id": SUBJECT_ID,
+                "project_id": PROJECT_ID,
+                "effective_on": "",
+            }
+        )
+    assert caught.value.error_code == "ae.nsl_eos_read.service_token_unavailable"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    (
+        {"tenant_id": TENANT_ID},
+        {
+            "tenant_id": TENANT_ID,
+            "requester_subject_id": SUBJECT_ID,
+            "project_id": PROJECT_ID,
+            "effective_on": "",
+            "work_code_id": "invalid",
+        },
+    ),
+)
+def test_project_read_argument_shape_and_work_code_are_strict(arguments: dict) -> None:
+    adapter = HttpEosProjectWorkAssignmentListAdapter(
+        "https://eos.test", service_token="token"
+    )
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(arguments)
+    assert caught.value.error_code == "ae.nsl_eos_read.arguments_invalid"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    (
+        {"tenant_id": TENANT_ID},
+        {
+            "tenant_id": TENANT_ID,
+            "company_id": COMPANY_ID,
+            "requester_subject_id": SUBJECT_ID,
+            "correlation_id": "correlation-1",
+            "project_id": PROJECT_ID,
+            "project_code": "invalid",
+            "period_id": PERIOD_ID,
+            "projection_version": "",
+        },
+    ),
+)
+def test_project_pnl_argument_contract_fails_closed(arguments: dict) -> None:
+    adapter = HttpEosProjectPnlGetAdapter(
+        "https://eos.test", service_token="service-token", transport=object()
+    )
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(arguments)
+    assert caught.value.error_code == "ae.nsl_eos_read.arguments_invalid"
+
+
+def test_project_pnl_token_and_owner_rejection_are_typed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    arguments = {
+        "tenant_id": TENANT_ID,
+        "company_id": COMPANY_ID,
+        "requester_subject_id": SUBJECT_ID,
+        "correlation_id": "correlation-1",
+        "project_id": PROJECT_ID,
+        "project_code": PROJECT_CODE,
+        "period_id": PERIOD_ID,
+        "projection_version": "2",
+    }
+    monkeypatch.setattr(
+        read_wave,
+        "resolve_ae_outbound_service_token",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            read_wave.AeOutboundServiceTokenError(
+                "ae.outbound_service_token_unavailable", "unavailable"
+            )
+        ),
+    )
+    with pytest.raises(EosCanonicalReadError) as unavailable:
+        HttpEosProjectPnlGetAdapter("https://eos.test", transport=object())(arguments)
+    assert unavailable.value.error_code == "ae.nsl_eos_read.service_token_unavailable"
+
+    monkeypatch.setattr(
+        read_wave,
+        "resolve_ae_outbound_service_token",
+        lambda *_args, **_kwargs: "service-token",
+    )
+
+    class RejectedTransport:
+        @staticmethod
+        def send(_request):
+            raise ProjectPnlConsumerError(
+                "EOS_DENIED", "denied", status_code=403, retryable=False
+            )
+
+    with pytest.raises(EosCanonicalReadError) as rejected:
+        HttpEosProjectPnlGetAdapter("https://eos.test", transport=RejectedTransport())(
+            arguments
+        )
+    assert rejected.value.error_code == "ae.nsl_eos_read.rejected"
+    assert rejected.value.status_code == 403
 
 
 def _project_pnl_projection() -> dict:

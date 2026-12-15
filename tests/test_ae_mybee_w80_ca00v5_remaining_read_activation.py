@@ -64,7 +64,9 @@ def test_signed_release_and_runtime_admit_exact_remaining_read_wave() -> None:
     assert admission["remote_provider_required"] is False
 
 
-@pytest.mark.parametrize(("capability_id", "adapter_type"), sorted(REMAINING_READ.items()))
+@pytest.mark.parametrize(
+    ("capability_id", "adapter_type"), sorted(REMAINING_READ.items())
+)
 def test_verified_catalog_builds_exact_owner_adapter(
     capability_id: str, adapter_type: type
 ) -> None:
@@ -124,7 +126,9 @@ def test_cost_allocation_adapter_binds_subject_company_and_owner_hash() -> None:
     assert json.loads(result["cost_allocation_verification_json"]) == payload
 
 
-@pytest.mark.parametrize("operation", ["FINANCE.FX_RATE.RESOLVE", "FINANCE.FX_RATE.HISTORY"])
+@pytest.mark.parametrize(
+    "operation", ["FINANCE.FX_RATE.RESOLVE", "FINANCE.FX_RATE.HISTORY"]
+)
 def test_fx_adapters_reject_cross_tenant_or_hash_drift(operation: str) -> None:
     payload = _with_hash(
         {
@@ -158,7 +162,9 @@ def test_fx_adapters_reject_cross_tenant_or_hash_drift(operation: str) -> None:
     )(
         base_url="https://eos.test",
         service_token="service-token",
-        transport=httpx.MockTransport(lambda _request: httpx.Response(200, json=payload)),
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json=payload)
+        ),
     )
     arguments = {
         "tenant_id": "VO00",
@@ -176,6 +182,188 @@ def test_fx_adapters_reject_cross_tenant_or_hash_drift(operation: str) -> None:
     with pytest.raises(EosCanonicalReadError) as exc_info:
         adapter(arguments)
     assert exc_info.value.error_code == "ae.nsl_eos_read.response_invalid"
+
+
+@pytest.mark.parametrize(
+    ("adapter_type", "arguments"),
+    (
+        (HttpEosCostAllocationVerifyAdapter, {"tenant_id": "VO00"}),
+        (HttpEosFxRateResolveAdapter, {"tenant_id": "VO00"}),
+        (
+            HttpEosFxRateResolveAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "INVALID",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "desired_rate_date": "2026-12-15",
+                "as_of": "",
+            },
+        ),
+        (
+            HttpEosFxRateResolveAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "USD",
+                "desired_rate_date": "2026-12-15",
+                "as_of": "",
+            },
+        ),
+        (
+            HttpEosFxRateResolveAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "desired_rate_date": "",
+                "as_of": "",
+            },
+        ),
+        (
+            HttpEosFxRateHistoryAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "date_from": "",
+                "date_to": "2026-12-15",
+                "limit": "200",
+            },
+        ),
+        (
+            HttpEosFxRateHistoryAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "date_from": "2026-12-16",
+                "date_to": "2026-12-15",
+                "limit": "200",
+            },
+        ),
+    ),
+)
+def test_remaining_read_argument_contracts_fail_closed(
+    adapter_type: type, arguments: dict
+) -> None:
+    adapter = adapter_type("https://eos.test", service_token="service-token")
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(arguments)
+    assert caught.value.error_code == "ae.nsl_eos_read.arguments_invalid"
+
+
+@pytest.mark.parametrize(
+    ("adapter_type", "arguments", "payload", "result_key"),
+    (
+        (
+            HttpEosFxRateResolveAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "desired_rate_date": "2026-12-15",
+                "as_of": "2026-12-15T12:00:00Z",
+            },
+            {
+                "schema_version": "eos_fx_rate_resolution.v1",
+                "operation": "FINANCE.FX_RATE.RESOLVE",
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "desired_rate_date": "2026-12-15",
+            },
+            "fx_rate_resolution_json",
+        ),
+        (
+            HttpEosFxRateHistoryAdapter,
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "date_from": "2026-12-01",
+                "date_to": "2026-12-15",
+                "limit": "200",
+            },
+            {
+                "schema_version": "eos_fx_rate_history.v1",
+                "operation": "FINANCE.FX_RATE.HISTORY",
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "purpose": "TRANSACTION_SPOT",
+                "base_currency": "USD",
+                "quote_currency": "KRW",
+                "date_from": "2026-12-01",
+                "date_to": "2026-12-15",
+                "count": 0,
+                "snapshots": [],
+            },
+            "fx_rate_history_json",
+        ),
+    ),
+)
+def test_remaining_fx_reads_accept_owner_hash(
+    adapter_type: type, arguments: dict, payload: dict, result_key: str
+) -> None:
+    admitted = _with_hash(payload)
+    adapter = adapter_type(
+        "https://eos.test",
+        service_token="service-token",
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json=admitted)
+        ),
+    )
+    assert json.loads(adapter(arguments)[result_key]) == admitted
+
+
+def test_allocation_verification_rejects_owner_lineage_drift() -> None:
+    payload = _with_hash(
+        {
+            "schema_version": "eos_cost_allocation_reconciliation.v1",
+            "operation": "FINANCE.COST_ALLOCATION.VERIFY",
+            "tenant_id": "OTHER",
+            "batch": None,
+        }
+    )
+    adapter = HttpEosCostAllocationVerifyAdapter(
+        "https://eos.test",
+        service_token="service-token",
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json=payload)
+        ),
+    )
+    with pytest.raises(EosCanonicalReadError) as caught:
+        adapter(
+            {
+                "tenant_id": "VO00",
+                "company_id": "73000000-0000-4000-8000-000000000001",
+                "requester_subject_id": "acct-user",
+                "batch_id": "73000000-0000-4000-8000-000000000005",
+            }
+        )
+    assert caught.value.error_code == "ae.nsl_eos_read.response_invalid"
 
 
 def test_new_owner_schemas_are_draft_2020_12_valid() -> None:
@@ -199,5 +387,7 @@ def test_canonical_deployment_retains_v7_after_governed_write_promotion() -> Non
     assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v8.json") == 2
     assert compose.count("ae-mybee-m1-runtime-admission.v9.json") == 2
     assert compose.count("ae-mybee-m1-runtime-activation.v9.json") == 2
-    assert (ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json").is_file()
+    assert (
+        ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json"
+    ).is_file()
     assert (ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v8.json").is_file()
