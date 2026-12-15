@@ -286,7 +286,7 @@
       "owner": null,
       "path": "tests/test_gb2_ca00_s20_canonical_orchestration.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:e5d35e823a6540896a6b655040ca5f65b8714638f149a4c13a11539ec300f930"
+      "source_digest": "sha256:806e7f66e1973741c357408644650e6e6a3b17e397ed07dd7ecebadc2f89aaca"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
@@ -1125,7 +1125,7 @@
       "owner": null,
       "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:a3ce47b14389557e123421be8e92adf620ed526bc158a0431bb2798696ca1bf9"
+      "source_digest": "sha256:b683e3e0d314490f90928d5b80de12a73c735b8f33c082fa180e458b4e5c07e4"
     },
     {
       "execution_class": "OWNER_SERVICE",
@@ -1136,7 +1136,7 @@
       "owner": "nex-ae-api",
       "path": "tests/test_nex_platform_p8_demo_ae_runtime_image.py",
       "rationale": "single_service_source_authority",
-      "source_digest": "sha256:84776bf05672990b2afdeb356a8fb55ecd74d795b68e2468a6dcee43e3632524"
+      "source_digest": "sha256:6132875d93926265fe1b465c3ab2e63ee74a833579edd87d8026d4ef5b9017e3"
     },
     {
       "execution_class": "REPOSITORY_PROTECTED",
