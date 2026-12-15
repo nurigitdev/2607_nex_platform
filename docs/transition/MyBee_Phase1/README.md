@@ -437,6 +437,13 @@ activation gates pass:
 
 [`NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md).
 
+`W80-CA00V.1` closed the executable inventory with 15 installed feature
+families, 136 EOS OpenAPI operations, 19 current canonical Tools, and four
+exactly matched active capabilities. The frozen W70 18-Tool inventory remains
+unchanged; `FINANCE.PROJECT_PNL.RECONCILE` is recorded as the sole admitted
+post-W70 extension. Implementation evidence is recorded in
+[`docs/slices/mybee_phase1_w80_ca00v1_operation_inventory.md`](../../slices/mybee_phase1_w80_ca00v1_operation_inventory.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

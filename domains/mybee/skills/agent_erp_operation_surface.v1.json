@@ -1,0 +1,204 @@
+{
+  "schema_version": "nex.mybee.agent-erp-operation-surface.v1",
+  "surface_id": "mybee.w80.ca00v.installed-user-features",
+  "surface_version": "1.0.0",
+  "feature_families": [
+    {
+      "feature_id": "WORKSPACE.CHAT_AND_PROGRESS",
+      "web_routes": ["/workspace"],
+      "source_refs": ["apps/nex-ae-web/src/features/workspace/WorkspaceRuntimeRoute.tsx"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-ae-api",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "WORKSPACE.AGENT_READ",
+      "web_routes": ["/workspace"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/mybee_m1_skill_runtime.py"],
+      "execution_class": "NSL_READ",
+      "owner_service": "nex-eos",
+      "wc_purpose": "DELEGATION_AND_RESULT_DELIVERY",
+      "canonical_operation_ids": [
+        "FINANCE.PROJECT_PNL.RECONCILE",
+        "PROJECT.WORK_CODE_SET.GET"
+      ],
+      "runtime_state": "NSL_ACTIVE"
+    },
+    {
+      "feature_id": "WORKSPACE.AGENT_GOVERNED_WRITE",
+      "web_routes": ["/workspace"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/mybee_m1_skill_runtime.py"],
+      "execution_class": "NSL_GOVERNED_WRITE",
+      "owner_service": "nex-eos",
+      "wc_purpose": "DELEGATION_APPROVAL_RESUME_AND_RESULT_DELIVERY",
+      "canonical_operation_ids": [
+        "FINANCE.COST_ALLOCATION.RUN",
+        "FINANCE.VOUCHER.APPROVE_AND_POST"
+      ],
+      "runtime_state": "NSL_ACTIVE"
+    },
+    {
+      "feature_id": "PROJECT.OWNER_VIEW",
+      "web_routes": ["/projects"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/project_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [
+        "FINANCE.PROJECT_EXPENSE_LINEAGE.GET",
+        "FINANCE.PROJECT_PNL.GET"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "PROJECT.APPLICATION",
+      "web_routes": ["/project-applications"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/project_application_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "COMMITTEE_APPROVAL_COORDINATION",
+      "canonical_operation_ids": [
+        "PROJECT.APPLICATION.CREATE",
+        "PROJECT.APPLICATION.GET",
+        "PROJECT.APPLICATION.LIST",
+        "PROJECT.APPLICATION.REQUEST_APPROVAL",
+        "PROJECT.APPLICATION.REVISE",
+        "PROJECT.APPLICATION.SUBMIT"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "PROJECT.BUDGET",
+      "web_routes": ["/project-budgets"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/project_budget_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "BUDGET_APPROVAL_COORDINATION",
+      "canonical_operation_ids": [
+        "FINANCE.BUDGET_BOOK.GET",
+        "FINANCE.BUDGET_REQUEST.APPROVAL.START",
+        "FINANCE.BUDGET_REQUEST.CREATE",
+        "FINANCE.BUDGET_REQUEST.GET",
+        "FINANCE.BUDGET_REQUEST.LIST",
+        "FINANCE.BUDGET_REQUEST.REVISE",
+        "FINANCE.BUDGET_REQUEST.SUBMIT"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "APPROVAL.INBOX_AND_CLAIM",
+      "web_routes": ["/approvals"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/approval_facade.py"],
+      "execution_class": "WC_COORDINATION_ONLY",
+      "owner_service": "nex-wc",
+      "wc_purpose": "APPROVAL_CLAIM_DECISION_AND_REFERENCE_DELIVERY",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "BUSINESS.PROPOSAL",
+      "web_routes": ["/proposals"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/business_proposal_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "BUSINESS_APPROVAL_COORDINATION",
+      "canonical_operation_ids": [
+        "BUSINESS.PROPOSAL.CREATE",
+        "BUSINESS.PROPOSAL.GET",
+        "BUSINESS.PROPOSAL.LIST",
+        "BUSINESS.PROPOSAL.PREVIEW_APPROVAL",
+        "BUSINESS.PROPOSAL.REVISE",
+        "BUSINESS.PROPOSAL.SELECT_APPROVAL_LINE",
+        "BUSINESS.PROPOSAL.SUBMIT"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "GENERAL.ELECTRONIC_APPROVAL",
+      "web_routes": ["/electronic-approval"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/electronic_approval_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "APPROVAL_CONSENT_AND_REFERENCE_COORDINATION",
+      "canonical_operation_ids": [
+        "GENERAL.ELECTRONIC_APPROVAL_CATALOG.LIST",
+        "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE",
+        "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.GET",
+        "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.LIST",
+        "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.REVISE",
+        "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.SUBMIT"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "FINANCE.VOUCHER_REVIEW",
+      "web_routes": ["/vouchers"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/business_voucher_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-eos",
+      "wc_purpose": "ACCOUNTING_APPROVAL_COORDINATION",
+      "canonical_operation_ids": [
+        "FINANCE.ACCOUNT.CATALOG_GET",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.CREATE",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.GET",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.LIST",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.REVISE",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.SUBMIT_FOR_ACCOUNTING",
+        "FINANCE.VOUCHER_PRE_SUBMISSION.VALIDATE"
+      ],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "CONTENT.DOCUMENTS",
+      "web_routes": ["/documents", "/upload", "/retrieval"],
+      "source_refs": ["apps/nex-ae-web/src/features/documents/DocumentRuntimeRoute.tsx"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-cx",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "CONTENT.ARTIFACTS",
+      "web_routes": ["/artifacts"],
+      "source_refs": ["apps/nex-ae-web/src/features/artifacts/ArtifactRuntimeRoute.tsx"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-ae-api",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "OPERATIONS.DIAGNOSTICS",
+      "web_routes": ["/operations"],
+      "source_refs": ["apps/nex-ae-web/src/features/operations/OperationsRuntimeRoute.tsx"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-ag",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "ADMINISTRATION.PLATFORM",
+      "web_routes": ["/platform-administration"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/administration_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-oa",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "ADMINISTRATION.TENANT",
+      "web_routes": ["/tenant-administration"],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/administration_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-oa",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    }
+  ]
+}
