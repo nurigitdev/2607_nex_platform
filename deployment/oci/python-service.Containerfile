@@ -64,6 +64,7 @@ RUN python -m pip install --no-index --no-deps /app/deployment/product/wheel/nex
 COPY --chown=65532:65532 deployment/locks /app/deployment/product/repository/deployment/locks
 COPY --chown=65532:65532 deployment/environments /app/deployment/product/repository/deployment/environments
 COPY --chown=65532:65532 deployment/product/config /app/deployment/product/config
+COPY --chown=65532:65532 domains/mybee/config /app/domains/mybee/config
 COPY --chown=65532:65532 domains/mybee/skills /app/deployment/product/repository/domains/mybee/skills
 COPY --chown=65532:65532 domains/mybee/catalog /app/deployment/product/repository/domains/mybee/catalog
 COPY --chown=65532:65532 contracts/admissions /app/deployment/product/repository/contracts/admissions

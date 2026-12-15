@@ -26,6 +26,7 @@ from nex_ae_api.product_coordinator_activation import (
     build_product_coordinator_activation_documents,
     load_product_coordinator_activation,
 )
+from nex_runtime.deployment_oci import build_current_oci_definitions
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -293,6 +294,33 @@ def test_lock_builder_targets_the_canonical_installed_registry() -> None:
     assert "ae-product-capability-registry.mybee-m1.v6.json" not in source
     assert '"--registry"' in source
     assert '"--release-version"' in source
+
+
+def test_owner_scoped_ae_image_context_contains_current_coordinator_release() -> None:
+    definition = next(
+        item
+        for item in build_current_oci_definitions()
+        if item.artifact_id == "nex-ae-runtime"
+    )
+    paths = set(definition.context_paths)
+
+    assert (
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v9.json" in paths
+    )
+    assert "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v9.json" in paths
+    assert (
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v3.json"
+        in paths
+    )
+    assert (
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v3.json"
+        in paths
+    )
+    assert (
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+        in paths
+    )
+    assert "domains/mybee/config/m1_transaction_preparation_registry.v1.json" in paths
 
 
 def test_committed_activation_copy_is_immutable_under_test_mutation() -> None:
