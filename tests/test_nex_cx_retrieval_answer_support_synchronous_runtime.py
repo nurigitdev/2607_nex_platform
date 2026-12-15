@@ -47,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bounded_runtime_emits_progress_and_observes_answer_support() -> None:
     progress = RecordingSink()
+    clock_ticks = iter((100.0, 100.0005, 100.001, 100.003))
     runtime = build_bounded_synchronous_answer_support_runtime(
         policy=_selected_policy(),
         readiness_manifest=_manifest(),
@@ -55,6 +56,7 @@ def test_bounded_runtime_emits_progress_and_observes_answer_support() -> None:
         generation_client=FakeGenerationClient(),
         progress_sink=progress,
         outcome_sink=RecordingSink(),
+        clock=lambda: next(clock_ticks),
     )
     outcome = runtime.observe(
         query_text="정산 기준을 알려줘",
@@ -72,7 +74,7 @@ def test_bounded_runtime_emits_progress_and_observes_answer_support() -> None:
     assert snapshot["completed_count"] == 1
     assert snapshot["in_flight"] == 0
     assert snapshot["pending_request_count"] == 0
-    assert snapshot["feedback_latencies_ms"] == [pytest.approx(0.0, abs=1.0)]
+    assert snapshot["feedback_latencies_ms"] == [pytest.approx(0.5, abs=0.001)]
 
 
 def test_bounded_client_rejects_overload_retryably_and_recovers_capacity() -> None:
