@@ -1,0 +1,357 @@
+{
+  "schema_version": "ae.mybee_m1_runtime_admission.v1",
+  "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+  "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+  "package_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp",
+  "package_hash": "sha256:191fb557c7aec9f5d5e7288ba34e41582d3c53150a58f5207e72f975a39ec0a0",
+  "signing_key_id": "release:nex-mybee-w80-ca00v6-governed-write-2026-12-v8",
+  "capability_registry_id": "ae-product-capabilities-mybee-m1",
+  "capability_registry_version": 11,
+  "capability_registry_hash": "sha256:63f7ecf43a81f03242c72f490afb65c4d8c39e606eb22fb34820284d47ac2a38",
+  "operation_registry": {
+    "schema_version": "ae.product_operation_adapter_registry.v1",
+    "registrations": [
+      {
+        "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+        "operation_semantics": "WRITE",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-accounting-allocation:v1",
+        "operation_ids": [
+          "FINANCE.COST_ALLOCATION.RUN"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-cost-allocation-verify-read:v1",
+        "operation_ids": [
+          "FINANCE.COST_ALLOCATION.VERIFY"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.FX_RATE.HISTORY",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-fx-rate-history-read:v1",
+        "operation_ids": [
+          "FINANCE.FX_RATE.HISTORY"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.FX_RATE.RESOLVE",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-fx-rate-resolve-read:v1",
+        "operation_ids": [
+          "FINANCE.FX_RATE.RESOLVE"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.PROJECT_PNL.GET",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-project-pnl-get-read:v1",
+        "operation_ids": [
+          "FINANCE.PROJECT_PNL.GET"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-project-pnl-reconcile-read:v1",
+        "operation_ids": [
+          "FINANCE.PROJECT_PNL.RECONCILE"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+        "operation_semantics": "WRITE",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-journal-controlled-write:v1",
+        "operation_ids": [
+          "FINANCE.VOUCHER.APPROVE_AND_POST",
+          "FINANCE.JOURNAL.RECONCILE"
+        ]
+      },
+      {
+        "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+        "operation_semantics": "WRITE",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-voucher-candidate-create-write:v1",
+        "operation_ids": [
+          "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"
+        ]
+      },
+      {
+        "capability_id": "PROJECT.BUSINESS_READINESS.GET",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-project-business-readiness-read:v1",
+        "operation_ids": [
+          "PROJECT.BUSINESS_READINESS.GET"
+        ]
+      },
+      {
+        "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-project-work-assignment-list-read:v1",
+        "operation_ids": [
+          "PROJECT.WORK_ASSIGNMENT.LIST"
+        ]
+      },
+      {
+        "capability_id": "PROJECT.WORK_CODE_SET.GET",
+        "operation_semantics": "READ",
+        "backend_profile": "NSL_V02_IN_PROCESS",
+        "adapter_id": "nex-ae:eos-project-work-code-read:v1",
+        "operation_ids": [
+          "PROJECT.WORK_CODE_SET.GET"
+        ]
+      }
+    ]
+  },
+  "operation_registry_hash": "sha256:43c15c7b36acc6a100c03e1cf19fcc61978a66babf0e5413154f5d2ddb1cc9ac",
+  "skill_catalog": {
+    "schema_version": "ae.verified_product_skill_catalog.v1",
+    "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+    "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+    "package_hash": "sha256:191fb557c7aec9f5d5e7288ba34e41582d3c53150a58f5207e72f975a39ec0a0",
+    "signing_key_id": "release:nex-mybee-w80-ca00v6-governed-write-2026-12-v8",
+    "admitted_at": "2026-12-15T18:00:00Z",
+    "selections": [
+      {
+        "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd",
+        "skill_artifact_hash": "sha256:bef9e8ceebd45cfc2463cd32d28f51e346f16b40c3b5ad8410b001e58ab33287",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+          "operation_semantics": "WRITE",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-accounting-allocation:v1",
+          "operation_ids": [
+            "FINANCE.COST_ALLOCATION.RUN"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.COST_ALLOCATION_VERIFY",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:bded0dd9db693d56da7adc7af665530523764e0a806f8267d52e8531a526a3b1",
+        "skill_artifact_hash": "sha256:c0f68376e303312dc6fab01b0d294d2cfed22c1c2abc109f9b36bc1260d52dff",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-cost-allocation-verify-read:v1",
+          "operation_ids": [
+            "FINANCE.COST_ALLOCATION.VERIFY"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.FX_RATE.HISTORY",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.FX_RATE_HISTORY",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:41cc5aa770755bf01c5eb9704307d23d9b441a3682e4f34921fbdb874bfe2317",
+        "skill_artifact_hash": "sha256:fa8843375c889f6aa87d2ba369fffbdf6ef7e5e5564f90a29638aad9aa448853",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.FX_RATE.HISTORY",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-fx-rate-history-read:v1",
+          "operation_ids": [
+            "FINANCE.FX_RATE.HISTORY"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.FX_RATE.RESOLVE",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.FX_RATE_RESOLVE",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:66cce6ae815b88079915e2c13149d051697330d2523a8bf227319902047f43f0",
+        "skill_artifact_hash": "sha256:6b983de88ec8ea04195ce90b89c9d2b7405812a030b3455c8cac08f5885fd4f3",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.FX_RATE.RESOLVE",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-fx-rate-resolve-read:v1",
+          "operation_ids": [
+            "FINANCE.FX_RATE.RESOLVE"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.PROJECT_PNL.GET",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.PROJECT_PNL_GET",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:57738a42960c2d3393f0fdbe5eb7b9224b508ca6859ebdced83ca25fc613d5ae",
+        "skill_artifact_hash": "sha256:79472005c9ee51bd5d6cd2ee6d990bc7b0f264090928522b86a197978f95b7be",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.PROJECT_PNL.GET",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-project-pnl-get-read:v1",
+          "operation_ids": [
+            "FINANCE.PROJECT_PNL.GET"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.PROJECT_PNL_RECONCILE",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:2e7089e9d78a74a8e7fae5be5937064d100c050640c1c3f81d86d78b297a3f9d",
+        "skill_artifact_hash": "sha256:8845bfb767fa1106c5890aa45455b04cbd5eceae07fafd084b679610e247f622",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-project-pnl-reconcile-read:v1",
+          "operation_ids": [
+            "FINANCE.PROJECT_PNL.RECONCILE"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+        "capability_version": "1.0.2",
+        "skill_id": "MYBEE.D04.JOURNAL_POSTING",
+        "skill_version": "1.0.2",
+        "skill_semantic_hash": "sha256:54ed4365a9abb2646a8bc5ced81550fe6a27a9dbac363d925449a27198ee718c",
+        "skill_artifact_hash": "sha256:2520caa1b1cb131ea21481ec252c396fe9de2bc00ff4a5e251daac7fbc1cc43d",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+          "operation_semantics": "WRITE",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-journal-controlled-write:v1",
+          "operation_ids": [
+            "FINANCE.VOUCHER.APPROVE_AND_POST",
+            "FINANCE.JOURNAL.RECONCILE"
+          ]
+        }
+      },
+      {
+        "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D04.VOUCHER_CANDIDATE_CREATE",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:f19cc9a53aa49c73f1c2bbeb81dbe5cc0c1f1e74899cba7439dfcbdf23584312",
+        "skill_artifact_hash": "sha256:b14d649f9f12a43a15b6379225d5b70782e8234d74af546f2ac9f614da5365e8",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+          "operation_semantics": "WRITE",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-voucher-candidate-create-write:v1",
+          "operation_ids": [
+            "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"
+          ]
+        }
+      },
+      {
+        "capability_id": "PROJECT.BUSINESS_READINESS.GET",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D12.PROJECT_BUSINESS_READINESS",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:7fd471274b722047e04bb256bc4ca8799334a41d581e8f6a844484c82ef19cb2",
+        "skill_artifact_hash": "sha256:450c77b0c7d496f201ac5e93770766031ff6f4d26f5a44ae4852684081b87b92",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "PROJECT.BUSINESS_READINESS.GET",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-project-business-readiness-read:v1",
+          "operation_ids": [
+            "PROJECT.BUSINESS_READINESS.GET"
+          ]
+        }
+      },
+      {
+        "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D12.PROJECT_WORK_ASSIGNMENT_LIST",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:efe85b4a39dfd158a91adb989437a37b79cb770cbce3d50635e0d55d33bb5469",
+        "skill_artifact_hash": "sha256:ec4389e59fe238a135c14bc34e2c8058415cb8f1540099e25f0e97cbad9a8105",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-project-work-assignment-list-read:v1",
+          "operation_ids": [
+            "PROJECT.WORK_ASSIGNMENT.LIST"
+          ]
+        }
+      },
+      {
+        "capability_id": "PROJECT.WORK_CODE_SET.GET",
+        "capability_version": "1.0.0",
+        "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT",
+        "skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e",
+        "skill_artifact_hash": "sha256:6efd51bcb415f9ddf6cb1f1caaf3a5d248d456cb85931b8b7335ac24e7b0a8c5",
+        "release_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+        "release_hash": "sha256:985513e24c45f187390f71644d56d66b83c22e894317a4150edf1d40e7f34231",
+        "operation_adapter": {
+          "capability_id": "PROJECT.WORK_CODE_SET.GET",
+          "operation_semantics": "READ",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "adapter_id": "nex-ae:eos-project-work-code-read:v1",
+          "operation_ids": [
+            "PROJECT.WORK_CODE_SET.GET"
+          ]
+        }
+      }
+    ]
+  },
+  "skill_catalog_hash": "sha256:3de2987c27e1954a6184d0aa90e1c0155957df12744091bb55db539600cfbef2",
+  "backend_profiles": [
+    "NSL_V02_IN_PROCESS"
+  ],
+  "runtime_selectable_capabilities": [
+    "FINANCE.COST_ALLOCATION.RUN",
+    "FINANCE.COST_ALLOCATION.VERIFY",
+    "FINANCE.FX_RATE.HISTORY",
+    "FINANCE.FX_RATE.RESOLVE",
+    "FINANCE.PROJECT_PNL.GET",
+    "FINANCE.PROJECT_PNL.RECONCILE",
+    "FINANCE.VOUCHER.APPROVE_AND_POST",
+    "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+    "PROJECT.BUSINESS_READINESS.GET",
+    "PROJECT.WORK_ASSIGNMENT.LIST",
+    "PROJECT.WORK_CODE_SET.GET"
+  ],
+  "remote_provider_required": false,
+  "database_migration_required": false,
+  "content_hash": "sha256:c9e69ea76d8e9489074cf78fdb83c9c9c9a5ef5eaf6bb06e7a3987fdac7eacf6"
+}

@@ -36,8 +36,8 @@ DEFAULT_WHEEL = (
 )
 DEFAULT_NSL_SOURCE = Path("/home/tprover/2608_nsl")
 DEFAULT_REPORT = ROOT / "reports/deployment/canonical-platform-ae-runtime-image.json"
-M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v8.json"
-M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v8.json"
+M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v9.json"
+M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v9.json"
 
 
 class CanonicalPlatformAeImageBuildError(RuntimeError):
@@ -210,6 +210,9 @@ def _stage_context(
         "deployment/locks/ae-mybee-m1-runtime-admission.v8.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v8.json",
         "deployment/locks/ae-mybee-w80-ca00v5-read-wave-rollback.v1.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v9.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v9.json",
+        "deployment/locks/ae-mybee-w80-ca00v6-write-wave-rollback.v1.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v4.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v3.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v2.json",
@@ -239,6 +242,7 @@ def _stage_context(
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v3.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v5.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v5.json",
@@ -254,6 +258,7 @@ def _stage_context(
         "deployment/environments/ae-product-capability-registry.mybee-m1.v6.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v8.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v4.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v1.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v2.json",
@@ -271,13 +276,16 @@ def _stage_context(
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v3.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v5.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v1.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation.v4.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-allocation-pnl.v5.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v6.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v7.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v4.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v5.json",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v8.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v7.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v6.json",
         "domains/mybee/skills/d04_accounting/allocation_execution.v1.ns",

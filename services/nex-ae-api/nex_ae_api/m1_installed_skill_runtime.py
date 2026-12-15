@@ -15,6 +15,7 @@ from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
     M1_PROJECT_PNL_CAPABILITY_ID,
+    M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
     HttpCostAllocationProviderTransport,
     HttpProjectPnlProviderTransport,
     HttpProjectPnlRefreshProviderTransport,
@@ -72,6 +73,9 @@ from nex_ae_api.nsl_controlled_write_integration import (
     NslControlledWriteRequest,
 )
 from nex_ae_api.nsl_idempotency import SqlAlchemyNslIdempotencyEvidencePort
+from nex_ae_api.nsl_eos_voucher_candidate_create import (
+    EosVoucherCandidateCreateError,
+)
 from nex_ae_api.nsl_runtime_policy import PlatformRuntimePolicyAdapter
 from nex_ae_api.nsl_step_executions import (
     SqlAlchemyNSLStepExecutionRepository,
@@ -377,6 +381,13 @@ class M1InstalledSkillRuntime:
             return self._execute_read(context, dependencies, selection)
         if selection.capability.capability_id == M1_ALLOCATION_CAPABILITY_ID:
             return self._execute_accounting_allocation(context)
+        if (
+            selection.capability.capability_id
+            == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
+        ):
+            return self._execute_voucher_candidate_create(
+                context, dependencies, selection
+            )
         writer = self._writers.get(selection.capability.capability_id)
         if writer is None:
             raise _worker_error("Product WRITE handler is unavailable.")
@@ -461,6 +472,146 @@ class M1InstalledSkillRuntime:
                 f"allocation-authority:{result['allocation_execution_authority_hash']}",
             ),
             business_operation_id=str(financial["allocation_business_operation_id"]),
+        )
+
+    def _execute_voucher_candidate_create(
+        self,
+        context: Any,
+        dependencies: LocalSkillExecutorDependencies,
+        selection: ProductSkillSelection,
+    ) -> P5ExecutorOutcome:
+        persisted = _read_stage(
+            "ae.product_voucher_candidate_context_resolution_failed",
+            "VoucherCandidate execution context resolution failed.",
+            lambda: _execution_context(
+                self._sessions,
+                tenant_id=context.job["tenant_id"],
+                execution_id=context.step["agent_execution_id"],
+            ),
+        )
+        authorization = _read_stage(
+            "ae.product_voucher_candidate_authorization_failed",
+            "VoucherCandidate authorization resolution failed.",
+            lambda: self._oa.effective_authorization(
+                tenant_id=context.job["tenant_id"],
+                subject_id=persisted["principal_id"],
+            ),
+        )
+        required_scope = str(
+            selection.verified_skill.skill.required_tools[0].required_scope
+        )
+        if required_scope not in authorization.get("scopes", ()):
+            raise _worker_error("OA denied VoucherCandidate create authority.")
+        inputs = _compiled_inputs(context)
+        encoded = inputs.get("voucher_candidate_command_json")
+        if set(inputs) != {"voucher_candidate_command_json"} or not isinstance(
+            encoded, str
+        ):
+            raise _worker_error("VoucherCandidate Skill input contract differs.")
+        try:
+            command = json.loads(encoded)
+        except (TypeError, ValueError) as exc:
+            raise _worker_error("VoucherCandidate command JSON is invalid.") from exc
+        project = command.get("project_ref") if isinstance(command, Mapping) else None
+        if (
+            not isinstance(command, Mapping)
+            or command.get("tenant_id") != context.job["tenant_id"]
+            or command.get("preparer_subject_id") != persisted["principal_id"]
+            or not isinstance(project, Mapping)
+            or project.get("id") != persisted["project_id"]
+        ):
+            raise _worker_error("VoucherCandidate authority lineage differs.")
+        principal = principal_document(
+            tenant_id=context.job["tenant_id"],
+            principal_id=persisted["principal_id"],
+            authorization=authorization,
+        )
+        context_projection = _context_projection(
+            persisted=persisted,
+            principal_document={**principal, "on_behalf_of": None},
+            authorization=authorization,
+        )
+        artifact = dependencies.artifact_gateway.resolve_verified(
+            tenant_id=context.job["tenant_id"],
+            skill_id=selection.release_skill.skill_id,
+            exact_version=selection.release_skill.skill_version,
+            expected_semantic_hash=selection.release_skill.semantic_hash,
+            runtime_contract_ref=selection.capability.capability[
+                "local_skill_binding"
+            ]["runtime_contract_ref"],
+            trust_policy_id=selection.release_skill.trust_policy_id,
+            environment="staging",
+            observed_at=_now(),
+        )
+        bound = dependencies.binding_repository.bind_request(
+            tenant_id=context.job["tenant_id"],
+            executable_step_id=context.step["executable_step_id"],
+            verified_artifact_ref=artifact["artifact_ref"],
+            context_projection=context_projection,
+            compiled_inputs=inputs,
+            input_provenance={"voucher_candidate_command_json": "EXECUTABLE_PLAN"},
+            now=_now(),
+        )
+        binding = bound["binding"]
+        dependencies.binding_repository.mark_invocation_started(
+            tenant_id=context.job["tenant_id"],
+            executable_step_id=context.step["executable_step_id"],
+            now=_now(),
+        )
+        adapters = selection.build_adapters(
+            ProductOperationAdapterContext(
+                environ={
+                    "NEX_EOS_BASE_URL": self._config.eos_base_url,
+                    "NEX_AE_TO_EOS_SERVICE_TOKEN": (
+                        self._config.ae_to_eos_service_token
+                    ),
+                }
+            )
+        )
+        handler = adapters.tool_handlers.get(
+            M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
+        )
+        if handler is None:
+            raise _worker_error("VoucherCandidate owner-service adapter is unavailable.")
+        try:
+            payload = dict(handler(inputs))
+        except EosVoucherCandidateCreateError as exc:
+            raise _bounded_worker_error(
+                exc,
+                fallback_code="ae.product_voucher_candidate_execution_failed",
+                detail="VoucherCandidate owner-service execution failed.",
+            ) from exc
+        result = json.loads(str(payload["voucher_candidate_result_json"]))
+        receipt = result.get("receipt")
+        verification = result.get("verification")
+        if not isinstance(receipt, Mapping) or not isinstance(verification, Mapping):
+            raise _worker_error("VoucherCandidate execution result is invalid.")
+        if payload.get("result_hash") != semantic_sha256_hash_ref(result):
+            raise _worker_error("VoucherCandidate execution result hash differs.")
+        dependencies.binding_repository.mark_result_terminal(
+            tenant_id=context.job["tenant_id"],
+            executable_step_id=context.step["executable_step_id"],
+            state="SUCCEEDED",
+            result_summary_ref=f"AE:NSL_RESULT:{binding['nsl_execution_id']}",
+            result_summary_hash=str(payload["result_hash"]),
+            completed_at=_now(),
+        )
+        return P5ExecutorOutcome(
+            state="SUCCEEDED",
+            result_contract_ref=str(context.step["output_contract_ref"]),
+            result_payload=payload,
+            external_refs=(
+                f"eos.voucher-candidate:{verification['candidate_id']}",
+                f"eos.voucher-candidate-revision:{verification['revision_id']}",
+                f"eos.outbox-event:{receipt['outbox_event_ref']['id']}",
+            ),
+            evidence_refs=(
+                artifact["artifact_ref"],
+                f"release:{self._catalog.release_hash}",
+                f"business-approval:{receipt['document_envelope_id']}",
+                f"owner-result:{payload['result_hash']}",
+            ),
+            business_operation_id=str(command["business_operation_id"]),
         )
 
     def resume(

@@ -1,0 +1,27 @@
+{
+  "schema_version": "nex.eos.operation-admission.v1",
+  "admission_id": "w80-ca00v6-voucher-candidate-governed-write",
+  "admission_version": 1,
+  "operations": [
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+      "provider_operation_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+      "invocation_semantics": "GOVERNED_WRITE",
+      "service_scope": "service:call",
+      "oa_action": "finance:voucher-candidate:create",
+      "input_contract_ref": "contracts/schemas/service/nex_eos/voucher_candidate_create_command.v1.schema.json",
+      "output_contract_ref": "contracts/schemas/service/nex_ae/voucher_candidate_create_execution.v1.schema.json",
+      "candidate_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/contracts/8",
+      "nsl_source": {
+        "path": "domains/mybee/skills/d04_accounting/voucher_candidate_create.v1.ns",
+        "sha256": "sha256:f833c85de6330e8bd11af1090e2b67a7da4d6665aa6315a8a3aeaa8963983b0a"
+      }
+    }
+  ],
+  "openapi": {
+    "path": "contracts/openapi/nex-eos.openapi.yaml",
+    "sha256": "sha256:09acd9815318286a45c04764be8d17db290e73b072fb776a6be032880b5a76ca"
+  },
+  "status": "ADMITTED",
+  "content_hash": "sha256:a66763a11066479dfb40f9dcb9bd5d3f976cd092ea84f375fe035de2e5fb6b96"
+}

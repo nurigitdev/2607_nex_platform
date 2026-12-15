@@ -40,6 +40,7 @@ M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID = "PROJECT.WORK_ASSIGNMENT.LIST"
 M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID = "FINANCE.COST_ALLOCATION.VERIFY"
 M1_FX_RATE_HISTORY_CAPABILITY_ID = "FINANCE.FX_RATE.HISTORY"
 M1_FX_RATE_RESOLVE_CAPABILITY_ID = "FINANCE.FX_RATE.RESOLVE"
+M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID = "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"
 
 _ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_M1_SIGNED_SKILL_LOCK = (
@@ -220,6 +221,11 @@ def load_m1_signed_skill_release(
                 M1_FX_RATE_RESOLVE_CAPABILITY_ID,
             )
             if int(lock.get("release_version") or 0) >= 7
+            else ()
+        ),
+        *(
+            (M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,)
+            if int(lock.get("release_version") or 0) >= 8
             else ()
         ),
     }
@@ -445,6 +451,13 @@ def _admit_skill(
         M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     }:
         _verify_remaining_read_operation_admission(record, repository_root)
+    if (
+        record.get("capability_id")
+        == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
+    ):
+        _verify_voucher_candidate_write_operation_admission(
+            record, repository_root
+        )
     source_path = _verify_ref(repository_root, record, "source_ref", "source_sha256")
     try:
         compiled = NslCompiler(catalog).compile(source_path.read_text(encoding="utf-8"))
@@ -526,6 +539,8 @@ def _verify_candidate_bindings(
             M1_FX_RATE_HISTORY_CAPABILITY_ID,
             M1_FX_RATE_RESOLVE_CAPABILITY_ID,
         }:
+            continue
+        if skill.capability_id == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID:
             continue
         candidate = candidates.get(skill.capability_id)
         if candidate is None:
@@ -619,6 +634,49 @@ def _verify_remaining_read_operation_admission(
             "M1_REMAINING_READ_ADMISSION_OPERATION_INVALID",
             str(record.get("capability_id")),
         )
+
+
+def _verify_voucher_candidate_write_operation_admission(
+    record: Mapping[str, Any], repository_root: Path
+) -> None:
+    expected_path = (
+        "contracts/admissions/nex_eos/"
+        "w80_ca00v_voucher_candidate_write_operation_admission.v1.json"
+    )
+    prefix = expected_path + "#/operations/"
+    admission_ref = _text(record.get("contract_admission_ref"), "contract_admission_ref")
+    if not admission_ref.startswith(prefix):
+        _fail("M1_VOUCHER_WRITE_ADMISSION_REF_INVALID", admission_ref)
+    admission = _json(
+        repository_root / expected_path,
+        "M1_VOUCHER_WRITE_ADMISSION_UNAVAILABLE",
+    )
+    supplied_hash = admission.get("content_hash")
+    unsigned = {key: value for key, value in admission.items() if key != "content_hash"}
+    observed_hash = semantic_sha256_hash_ref(unsigned)
+    if (
+        supplied_hash != observed_hash
+        or record.get("contract_admission_hash") != observed_hash
+    ):
+        _fail("M1_VOUCHER_WRITE_ADMISSION_HASH_MISMATCH", str(supplied_hash))
+    try:
+        index = int(admission_ref.removeprefix(prefix))
+        operation = admission["operations"][index]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        _fail("M1_VOUCHER_WRITE_ADMISSION_REF_INVALID", str(exc))
+    expected = {
+        "canonical_operation_id": M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
+        "provider_operation_id": M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
+        "invocation_semantics": "GOVERNED_WRITE",
+        "service_scope": "service:call",
+        "oa_action": record.get("oa_action"),
+        "input_contract_ref": record.get("input_contract_ref"),
+        "output_contract_ref": record.get("output_contract_ref"),
+    }
+    if not isinstance(operation, Mapping) or any(
+        operation.get(field) != value for field, value in expected.items()
+    ):
+        _fail("M1_VOUCHER_WRITE_ADMISSION_OPERATION_INVALID", str(operation))
 
 
 def _verify_candidate_binding(

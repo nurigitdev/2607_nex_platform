@@ -1,0 +1,39 @@
+language NSL "0.2";
+
+skill MYBEE.D04.VOUCHER_CANDIDATE_CREATE {
+    version "1.0.0";
+    risk WRITE;
+
+    requires {
+        tool FINANCE.VOUCHER_CANDIDATE.CREATE_V2 version "1.0.0";
+    }
+
+    limits {
+        tool_calls 1;
+        loop_iterations 1;
+        emitted_rows 1;
+        collection_size 1000;
+    }
+
+    input {
+        voucher_candidate_command_json: String classification CONFIDENTIAL;
+    }
+
+    output {
+        voucher_candidate_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+
+    approve CREATE_VOUCHER_CANDIDATE {
+        message "Create the reviewed VoucherCandidate from approved business evidence?";
+    }
+
+    let result = write FINANCE.VOUCHER_CANDIDATE.CREATE_V2(
+        voucher_candidate_command_json = voucher_candidate_command_json
+    ) approved_by CREATE_VOUCHER_CANDIDATE;
+
+    emit {
+        voucher_candidate_result_json: result.voucher_candidate_result_json;
+        result_hash: result.result_hash;
+    }
+}

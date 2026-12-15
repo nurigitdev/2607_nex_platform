@@ -31,6 +31,7 @@ ACTIVE_IMPORT_PROMOTIONS = frozenset(
         "services/nex-ae-api/nex_ae_api/m1_preparation_authority_source.py",
         "services/nex-ae-api/nex_ae_api/nsl_eos_project_pnl_reconcile.py",
         "services/nex-ae-api/nex_ae_api/nsl_eos_read_wave.py",
+        "services/nex-ae-api/nex_ae_api/nsl_eos_voucher_candidate_create.py",
         "services/nex-ae-api/nex_ae_api/product_coordinator_activation.py",
         "services/nex-ae-api/nex_ae_api/product_domain_intent_activators.py",
         "services/nex-ae-api/nex_ae_api/product_planning_proposals.py",

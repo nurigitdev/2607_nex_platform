@@ -1187,24 +1187,24 @@ def test_canonical_oci_and_compose_select_same_verified_release() -> None:
     ).read_text(encoding="utf-8")
     for expected in (
         "VERIFIED_PRODUCT_RELEASE",
-        "ae-mybee-m1-runtime-admission.v8.json",
-        "ae-mybee-m1-runtime-activation.v8.json",
-        "ae-product-capability-registry.mybee-m1.v8.json",
-        "tool_catalog.v5.json",
+        "ae-mybee-m1-runtime-admission.v9.json",
+        "ae-mybee-m1-runtime-activation.v9.json",
+        "ae-product-capability-registry.mybee-m1.v9.json",
+        "tool_catalog.v6.json",
     ):
         assert expected in containerfile
     for expected in (
         "VERIFIED_PRODUCT_RELEASE",
-        "ae-mybee-m1-runtime-admission.v8.json",
-        "ae-mybee-m1-runtime-activation.v8.json",
-        "ae-product-capability-registry.mybee-m1.v8.json",
-        "tool_catalog.v5.json",
+        "ae-mybee-m1-runtime-admission.v9.json",
+        "ae-mybee-m1-runtime-activation.v9.json",
+        "ae-product-capability-registry.mybee-m1.v9.json",
+        "tool_catalog.v6.json",
     ):
         assert expected in compose
     assert (
         compose.count(
             "/app/deployment/product/repository/deployment/environments/"
-            "ae-product-capability-registry.mybee-m1.v8.json"
+            "ae-product-capability-registry.mybee-m1.v9.json"
         )
         == 2
     )

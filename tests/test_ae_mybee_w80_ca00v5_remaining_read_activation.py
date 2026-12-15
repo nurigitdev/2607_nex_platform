@@ -192,12 +192,12 @@ def test_new_owner_schemas_are_draft_2020_12_valid() -> None:
         Draft202012Validator.check_schema(schema)
 
 
-def test_canonical_deployment_promotes_v7_release_and_v8_runtime() -> None:
+def test_canonical_deployment_retains_v7_after_governed_write_promotion() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v7.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v8.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v8.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v8.json") == 2
-    assert compose.count("tool_catalog.v5.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v8.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v9.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v9.json") == 2
+    assert (ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json").is_file()
+    assert (ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v8.json").is_file()

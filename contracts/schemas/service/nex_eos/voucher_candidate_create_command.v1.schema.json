@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/voucher_candidate_create_command.v1.schema.json",
+  "title": "EOS VoucherCandidate Create Command v1",
+  "description": "Canonical admission envelope for legacy approved-document and spend-bound VoucherCandidate creation.",
+  "oneOf": [
+    {"$ref": "voucher_candidate_create.v2.schema.json"},
+    {"$ref": "voucher_candidate_create.v3.schema.json"}
+  ]
+}

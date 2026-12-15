@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_eos/voucher_candidate_create_result.v3.schema.json",
+  "title": "EOS Spend-Bound VoucherCandidate Create Result v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "tenant_id", "business_operation_id", "idempotency_key",
+    "payload_hash", "commit_state", "idempotency_disposition", "candidate_ref",
+    "revision_ref", "project_ref", "document_envelope_id", "spend_execution_ref",
+    "committed_at", "outbox_event_ref"
+  ],
+  "properties": {
+    "schema_version": {"const": "eos_voucher_candidate_create_result.v3"},
+    "tenant_id": {"$ref": "#/$defs/scoped_id"},
+    "business_operation_id": {"$ref": "#/$defs/uuid"},
+    "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 256},
+    "payload_hash": {"$ref": "#/$defs/hash_ref"},
+    "commit_state": {"const": "COMMITTED"},
+    "idempotency_disposition": {"enum": ["CREATED", "REPLAYED"]},
+    "candidate_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id", "number"],
+      "properties": {
+        "type": {"const": "eos.voucher_candidate"},
+        "id": {"$ref": "#/$defs/uuid"},
+        "number": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "revision_ref": {"$ref": "#/$defs/revision_ref"},
+    "project_ref": {"$ref": "#/$defs/project_ref"},
+    "document_envelope_id": {"$ref": "#/$defs/uuid"},
+    "spend_execution_ref": {"$ref": "#/$defs/spend_execution"},
+    "committed_at": {"type": "string", "format": "date-time"},
+    "outbox_event_ref": {"$ref": "#/$defs/outbox_ref"}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "hash_ref": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "scoped_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$"},
+    "money": {"type": "string", "pattern": "^(?:0|[1-9][0-9]{0,15})\\.[0-9]{4}$"},
+    "revision_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id", "revision_no", "hash"],
+      "properties": {
+        "type": {"const": "eos.voucher_candidate_revision"},
+        "id": {"$ref": "#/$defs/uuid"},
+        "revision_no": {"type": "integer", "minimum": 1},
+        "hash": {"$ref": "#/$defs/hash_ref"}
+      }
+    },
+    "project_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id", "code"],
+      "properties": {
+        "type": {"const": "eos.project"},
+        "id": {"$ref": "#/$defs/uuid"},
+        "code": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+      }
+    },
+    "spend_execution": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id", "hash", "bound_amount", "evidence_set_hash"],
+      "properties": {
+        "type": {"const": "eos.spend_execution"},
+        "id": {"$ref": "#/$defs/uuid"},
+        "hash": {"$ref": "#/$defs/hash_ref"},
+        "bound_amount": {"$ref": "#/$defs/money"},
+        "evidence_set_hash": {"$ref": "#/$defs/hash_ref"}
+      }
+    },
+    "outbox_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {"const": "eos.outbox_event"},
+        "id": {"$ref": "#/$defs/uuid"}
+      }
+    }
+  }
+}

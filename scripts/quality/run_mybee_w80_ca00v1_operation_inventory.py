@@ -23,14 +23,14 @@ SURFACE_PATH = Path("domains/mybee/skills/agent_erp_operation_surface.v1.json")
 W70_INVENTORY_PATH = Path("domains/mybee/skills/tool_inventory.v1.json")
 OPENAPI_PATH = Path("contracts/openapi/nex-eos.openapi.yaml")
 REGISTRY_PATH = Path(
-    "deployment/environments/ae-product-capability-registry.mybee-m1.v7.json"
+    "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
 )
-ADMISSION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-admission.v7.json")
-ACTIVATION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-activation.v7.json")
+ADMISSION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-admission.v9.json")
+ACTIVATION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-activation.v9.json")
 SIGNED_RELEASE_PATH = Path(
-    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
 )
-TOOL_CATALOG_PATH = Path("domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json")
+TOOL_CATALOG_PATH = Path("domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json")
 ROUTER_PATH = Path("apps/nex-ae-web/src/app/router/AppRouter.tsx")
 EXPECTED_W80_EXTENSIONS = {
     "FINANCE.PROJECT_PNL.RECONCILE": {
@@ -152,9 +152,13 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
         "active_capability_count_is_exact": active
         == {
             "FINANCE.COST_ALLOCATION.RUN",
+            "FINANCE.COST_ALLOCATION.VERIFY",
+            "FINANCE.FX_RATE.HISTORY",
+            "FINANCE.FX_RATE.RESOLVE",
             "FINANCE.PROJECT_PNL.GET",
             "FINANCE.PROJECT_PNL.RECONCILE",
             "FINANCE.VOUCHER.APPROVE_AND_POST",
+            "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
             "PROJECT.BUSINESS_READINESS.GET",
             "PROJECT.WORK_ASSIGNMENT.LIST",
             "PROJECT.WORK_CODE_SET.GET",

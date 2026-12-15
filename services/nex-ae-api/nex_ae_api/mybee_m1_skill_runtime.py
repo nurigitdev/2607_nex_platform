@@ -14,6 +14,7 @@ from mybee_ax.integrations import (
     M1_PROJECT_PNL_CAPABILITY_ID,
     M1_PROJECT_PNL_GET_CAPABILITY_ID,
     M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+    M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
     load_m1_signed_skill_release,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -45,6 +46,10 @@ from nex_ae_api.nsl_eos_read_wave import (
     HttpEosProjectPnlGetAdapter,
     HttpEosProjectWorkAssignmentListAdapter,
 )
+from nex_ae_api.nsl_eos_voucher_candidate_create import (
+    EOS_VOUCHER_CANDIDATE_CREATE_OPERATION,
+    HttpEosVoucherCandidateCreateAdapter,
+)
 from nex_ae_api.product_capabilities import load_product_capability_registry
 from nex_ae_api.product_skill_catalog import (
     ProductOperationAdapterContext,
@@ -68,6 +73,7 @@ def build_mybee_m1_operation_adapter_registry(
     include_project_pnl: bool = False,
     include_read_wave: bool = False,
     include_remaining_read_wave: bool = False,
+    include_voucher_candidate_create: bool = False,
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -168,6 +174,17 @@ def build_mybee_m1_operation_adapter_registry(
                     operation_ids=(M1_FX_RATE_RESOLVE_CAPABILITY_ID,),
                     factory=_build_fx_rate_resolve_adapters,
                 ),
+            )
+        )
+    if include_voucher_candidate_create:
+        registrations.append(
+            ProductOperationAdapterRegistration(
+                capability_id=M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
+                operation_semantics="WRITE",
+                backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                adapter_id="nex-ae:eos-voucher-candidate-create-write:v1",
+                operation_ids=(EOS_VOUCHER_CANDIDATE_CREATE_OPERATION,),
+                factory=_build_voucher_candidate_create_adapters,
             )
         )
     return ProductOperationAdapterRegistry(registrations)
@@ -304,6 +321,21 @@ def _build_fx_rate_resolve_adapters(
     )
 
 
+def _build_voucher_candidate_create_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID: (
+                HttpEosVoucherCandidateCreateAdapter(
+                    base_url=base_url, service_token=token
+                )
+            )
+        }
+    )
+
+
 def build_mybee_m1_verified_skill_catalog(
     environ: Mapping[str, str],
 ) -> VerifiedProductSkillCatalog:
@@ -317,6 +349,9 @@ def build_mybee_m1_verified_skill_catalog(
             include_project_pnl=_release_has_project_pnl(release),
             include_read_wave=_release_has_read_wave(release),
             include_remaining_read_wave=_release_has_remaining_read_wave(release),
+            include_voucher_candidate_create=(
+                _release_has_voucher_candidate_create(release)
+            ),
         ),
     )
 
@@ -331,6 +366,9 @@ def build_mybee_m1_runtime_admission(
         include_project_pnl=_release_has_project_pnl(release),
         include_read_wave=_release_has_read_wave(release),
         include_remaining_read_wave=_release_has_remaining_read_wave(release),
+        include_voucher_candidate_create=_release_has_voucher_candidate_create(
+            release
+        ),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -400,6 +438,13 @@ def _release_has_remaining_read_wave(release: object) -> bool:
         M1_FX_RATE_HISTORY_CAPABILITY_ID,
         M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     } <= capabilities
+
+
+def _release_has_voucher_candidate_create(release: object) -> bool:
+    return any(
+        skill.capability_id == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
+        for skill in getattr(release, "skills", ())
+    )
 
 
 def _build_d12_adapters(

@@ -226,7 +226,7 @@ def _tool_catalog() -> dict:
         contract = {
             "tool_id": item["capability_id"],
             "version": "1.0.0",
-            "capability": "READ",
+            "capability": item.get("tool_capability", "READ"),
             "inputs": [{"name": name, "type": string} for name in item["inputs"]],
             "output": {
                 "kind": "record",
@@ -240,6 +240,25 @@ def _tool_catalog() -> dict:
             "risk_level": item["risk_level"],
             "output_classification": "CONFIDENTIAL",
         }
+        if contract["capability"] == "WRITE":
+            contract["operation_kind"] = item.get("operation_kind", "CREATE")
+            contract["write_semantics"] = item.get(
+                "write_semantics",
+                {
+                    "side_effect": True,
+                    "atomicity": "ATOMIC",
+                    "idempotency": {
+                        "required": True,
+                        "scope": "TOOL_AND_TENANT",
+                        "retention": "PROVIDER_DEFINED",
+                        "duplicate_behavior": "RETURN_ORIGINAL_RESULT",
+                        "payload_conflict_behavior": "IDEMPOTENCY_CONFLICT",
+                    },
+                    "commit": {"confirmation": "EXPLICIT"},
+                    "approval": {"required": True},
+                    "preconditions": {"supported": True},
+                },
+            )
         for index, existing in enumerate(catalog["tools"]):
             if (
                 existing.get("tool_id") == contract["tool_id"]
@@ -271,7 +290,9 @@ def _operation_admission() -> dict:
             {
                 "canonical_operation_id": canonical,
                 "provider_operation_id": candidate["provider_operation_id"],
-                "invocation_semantics": "READ",
+                "invocation_semantics": definition.get(
+                    "invocation_semantics", "READ"
+                ),
                 "service_scope": "service:call",
                 "oa_action": definition["oa_action"],
                 "input_contract_ref": definition["input_contract_ref"],
@@ -321,12 +342,16 @@ def _registry(compiled: list[tuple[dict, object]]) -> dict:
             "executor_kind": "LOCAL_SKILL",
             "input_contract_ref": definition["input_contract_ref"],
             "output_contract_ref": definition["output_contract_ref"],
-            "operation_semantics": "READ",
+            "operation_semantics": definition.get(
+                "operation_semantics", "READ"
+            ),
             "local_skill_binding": {
                 "skill_id": definition["skill_id"],
                 "exact_skill_version": compilation.skill.skill_version,
                 "skill_semantic_hash": compilation.semantic_hash,
-                "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+                "runtime_contract_ref": definition.get(
+                    "runtime_contract_ref", "contract://nex/nsl/read-runtime/v0.2"
+                ),
                 "trust_policy_id": definition["trust_policy_id"],
                 "backend_profile": "NSL_V02_IN_PROCESS",
                 "package_requirement": "SIGNED_TRUSTED_ACTIVE",
@@ -378,8 +403,12 @@ def _lock(
                 "source_ref": definition["source"],
                 "source_sha256": _sha256(ROOT / definition["source"]),
                 "capability_id": definition["capability_id"],
-                "operation_semantics": "READ",
-                "approval_requirement": "NONE",
+                "operation_semantics": definition.get(
+                    "operation_semantics", "READ"
+                ),
+                "approval_requirement": definition.get(
+                    "approval_requirement", "NONE"
+                ),
                 "oa_action": definition["oa_action"],
                 "service_scope": "service:call",
                 "input_contract_ref": definition["input_contract_ref"],

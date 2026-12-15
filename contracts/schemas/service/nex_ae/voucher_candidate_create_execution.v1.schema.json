@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/service/nex_ae/voucher_candidate_create_execution.v1.schema.json",
+  "title": "AE Governed VoucherCandidate Create Execution v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "operation", "tenant_id", "business_operation_id",
+    "payload_hash", "commit_state", "reconciliation", "receipt", "verification"
+  ],
+  "properties": {
+    "schema_version": {"const": "ae_eos_voucher_candidate_create_execution.v1"},
+    "operation": {"const": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"},
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "business_operation_id": {"type": "string", "format": "uuid"},
+    "payload_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "commit_state": {"const": "COMMITTED"},
+    "reconciliation": {"enum": ["INITIAL_RESPONSE", "EXACT_REPLAY_AFTER_UNKNOWN"]},
+    "receipt": {
+      "oneOf": [
+        {"$ref": "../nex_eos/voucher_candidate_create_result.v2.schema.json"},
+        {"$ref": "../nex_eos/voucher_candidate_create_result.v3.schema.json"}
+      ]
+    },
+    "verification": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "candidate_id", "candidate_version", "revision_id", "revision_no",
+        "candidate_hash", "state"
+      ],
+      "properties": {
+        "candidate_id": {"type": "string", "format": "uuid"},
+        "candidate_version": {"type": "integer", "minimum": 1},
+        "revision_id": {"type": "string", "format": "uuid"},
+        "revision_no": {"type": "integer", "minimum": 1},
+        "candidate_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "state": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    }
+  }
+}
