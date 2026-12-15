@@ -1154,6 +1154,34 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "domains/mybee/catalog/work_codes/catalog.v1.json": "{}\n",
         "domains/mybee/catalog/work_codes/schema.json": "{}\n",
     }
+    promoted_release_files = (
+        "contracts/admissions/nex_eos/w80_ca00v_remaining_read_operation_admission.v1.json",
+        "contracts/admissions/nex_eos/w80_ca00v_voucher_candidate_write_operation_admission.v1.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v8.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v8.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v9.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v8.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v9.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json",
+        "deployment/locks/ae-mybee-w80-ca00v5-read-wave-rollback.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00v6-write-wave-rollback.v1.json",
+        "domains/mybee/skills/d04_accounting/cost_allocation_verify.v1.ns",
+        "domains/mybee/skills/d04_accounting/fx_rate_history.v1.ns",
+        "domains/mybee/skills/d04_accounting/fx_rate_resolve.v1.ns",
+        "domains/mybee/skills/d04_accounting/voucher_candidate_create.v1.ns",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v7.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v7.json",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v8.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v5.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json",
+    )
+    for relative in promoted_release_files:
+        files[relative] = (
+            "skill\n" if Path(relative).suffix in {".ns", ".nsp"} else "{}\n"
+        )
     for relative, content in files.items():
         path = source_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)

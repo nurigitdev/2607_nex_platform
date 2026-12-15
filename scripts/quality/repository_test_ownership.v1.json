@@ -286,7 +286,7 @@
       "owner": null,
       "path": "tests/test_gb2_ca00_s20_canonical_orchestration.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:806e7f66e1973741c357408644650e6e6a3b17e397ed07dd7ecebadc2f89aaca"
+      "source_digest": "sha256:24216bbc89c5fe4f02f6a6b105bee55a469650d0f326b20f1f702190dbd00a37"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
