@@ -198,16 +198,19 @@ def test_w70_candidate_packs_preserve_deployed_capabilities_and_limit_nsl_source
     assert [
         item["capability"]["capability_id"] for item in registry["registrations"]
     ] == ["FINANCE.CREATE_VOUCHER_DRAFT"]
+    deployed_source_refs = {
+        record["source_ref"]
+        for checkpoint_path in (
+            ROOT / "deployment/locks"
+        ).glob("ae-mybee-m1-signed-skill-checkpoint.v*.json")
+        for record in _json(checkpoint_path)["skills"]
+    }
     assert {
         path.relative_to(DEFAULT_SKILL_PACK_ROOT).as_posix()
         for path in DEFAULT_SKILL_PACK_ROOT.glob("d*/*.ns")
     } == {
-        "d04_accounting/allocation_execution.v1.ns",
-        "d04_accounting/journal_posting.v1.ns",
-        "d04_accounting/journal_posting.v1_0_1.ns",
-        "d04_accounting/journal_posting.v1_0_2.ns",
-        "d04_accounting/project_pnl_reconcile.v1.ns",
-        "d12_project/work_code_context.v1.ns",
+        Path(source_ref).relative_to("domains/mybee/skills").as_posix()
+        for source_ref in deployed_source_refs
     }
 
 

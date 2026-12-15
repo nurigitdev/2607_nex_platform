@@ -210,7 +210,7 @@
       "owner": null,
       "path": "tests/mybee_phase1/test_w70_s8_01c_skill_pack_manifest.py",
       "rationale": "repository_local_no_protected_mutation_signal",
-      "source_digest": "sha256:01f4524746b3b8fdc1b65cf08cf32a0e63ca7af0bb2f064689cc67b75fea6370"
+      "source_digest": "sha256:0ace836d20b9b32bf988f6f2167a44f7643c2c12acab2fc2ef9d883fb7a239b2"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
