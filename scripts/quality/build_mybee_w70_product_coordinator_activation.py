@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -25,19 +26,31 @@ from nex_ae_api.product_coordinator_activation import (
     build_product_coordinator_activation_documents,
 )
 
+CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+)
 
-def main() -> int:
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=CANONICAL_PRODUCT_CAPABILITY_REGISTRY,
+    )
+    parser.add_argument("--release-version", type=int, default=9)
+    parser.add_argument(
+        "--activation-output", type=Path, default=DEFAULT_ACTIVATION_PATH
+    )
+    parser.add_argument("--rollback-output", type=Path, default=DEFAULT_ROLLBACK_PATH)
+    args = parser.parse_args(argv)
     capabilities = load_product_capability_registry(
-        {
-            "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
-                ROOT / "deployment/environments/"
-                "ae-product-capability-registry.mybee-m1.v6.json"
-            )
-        }
+        {"NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(args.registry)}
     )
     activation, rollback = build_product_coordinator_activation_documents(
         product_capabilities=capabilities,
         repository_root=ROOT,
+        release_version=args.release_version,
     )
     allocation_activation, allocation_rollback = (
         build_accounting_allocation_activation_documents(
@@ -45,8 +58,8 @@ def main() -> int:
         )
     )
     for path, value in (
-        (DEFAULT_ACTIVATION_PATH, activation),
-        (DEFAULT_ROLLBACK_PATH, rollback),
+        (args.activation_output, activation),
+        (args.rollback_output, rollback),
         (
             CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
             allocation_activation,

@@ -20,6 +20,8 @@ def test_demo_ae_runtime_containerfile_admits_every_embedded_asset_path() -> Non
         "deployment/locks/python-production.lock"
     ) in source
     assert "ae-mybee-m1-runtime-activation.v9.json" in source
+    assert "ae-mybee-m1-product-coordinator-activation.v9.json" in source
+    assert "ae-accounting-allocation-product-coordinator-activation.v3.json" in source
     assert "mybee-m1-d04-d12-governed-write.v8.nsp" in source
     assert (
         "install -d -o 65532 -g 65532 -m 0700 /var/lib/nex-platform/ae-runtime/nsl"

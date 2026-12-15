@@ -79,10 +79,10 @@ ENV NEX_AE_PRODUCT_RUNTIME_PROFILE=VERIFIED_PRODUCT_RELEASE \
     NEX_AE_M1_SIGNED_PACKAGE_PATH=/app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp \
     NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-admission.v9.json \
     NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-activation.v9.json \
-    NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v8.json \
-    NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v8.json \
-    NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH=/app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v2.json \
-    NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH=/app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v2.json \
+    NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v9.json \
+    NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH=/app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v9.json \
+    NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH=/app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v3.json \
+    NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH=/app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v3.json \
     NEX_AE_PRODUCT_TOOL_CATALOG_PATH=/app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json \
     NEX_AE_PRODUCT_RUNTIME_CONTEXT_PATH=/app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/context.json \
     NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH=/app/deployment/product/repository/deployment/environments/ae-product-capability-registry.mybee-m1.v9.json \
@@ -91,6 +91,7 @@ ENV NEX_AE_PRODUCT_RUNTIME_PROFILE=VERIFIED_PRODUCT_RELEASE \
     NEX_AE_NSL_PLATFORM_LOCK=/app/deployment/product/repository/deployment/locks/python-production.lock
 USER 65532:65532
 RUN python -c "import mybee_ax, nsl; from nex_ae_api.agent_runtime_process import build_source_check; from nex_ae_api.mybee_product_admission import require_mybee_product_package; assert nsl.__version__ == '0.2.1'; assert mybee_ax.PACKAGE_VERSION == '0.1.0'; assert require_mybee_product_package()['status'] == 'PASS'; assert build_source_check()['status'] == 'PASS'"
+RUN python -c "import os; from nex_ae_api.accounting_allocation_product_coordinator import load_accounting_allocation_coordinator_activation; from nex_ae_api.product_capabilities import load_product_capability_registry; from nex_ae_api.product_coordinator_activation import load_product_coordinator_activation; registry=load_product_capability_registry(os.environ); load_product_coordinator_activation(product_capabilities=registry,environ=os.environ); load_accounting_allocation_coordinator_activation(product_capabilities=registry,environ=os.environ)"
 
 FROM python-source AS cx-runtime
 ENV PYTHONPATH=/app/services/_shared:/app/services/nex-cx

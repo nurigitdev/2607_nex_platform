@@ -10,6 +10,9 @@ from mybee_ax.orchestration import load_m1_transaction_preparation_registration
 from nex_ae_api.accounting_allocation_product_coordinator import (
     ACCOUNTING_ALLOCATION_COORDINATOR_ID,
     ACCOUNTING_ALLOCATION_COORDINATOR_VERSION,
+    CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
+    CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
+    build_accounting_allocation_activation_documents,
 )
 from nex_ae_api.m1_product_planning_coordinator import (
     M1_PRODUCT_COORDINATOR_ID,
@@ -27,6 +30,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
+CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+)
 
 
 def _capabilities():
@@ -34,7 +40,7 @@ def _capabilities():
         {
             "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
                 ROOT / "deployment/environments/"
-                "ae-product-capability-registry.mybee-m1.v6.json"
+                "ae-product-capability-registry.mybee-m1.v9.json"
             )
         }
     )
@@ -47,11 +53,11 @@ def _environment(**values: str) -> dict[str, str]:
         "NEX_AE_MYBEE_EOS_TIMEOUT_SECONDS": "15",
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH": str(
             ROOT / "deployment/locks/"
-            "ae-accounting-allocation-product-coordinator-activation.v2.json"
+            "ae-accounting-allocation-product-coordinator-activation.v3.json"
         ),
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH": str(
             ROOT / "deployment/locks/"
-            "ae-accounting-allocation-product-coordinator-rollback.v2.json"
+            "ae-accounting-allocation-product-coordinator-rollback.v3.json"
         ),
         **values,
     }
@@ -70,6 +76,12 @@ def test_activation_and_rollback_locks_match_current_source_inventory() -> None:
     assert committed == expected
     activation, rollback = committed
     assert activation["activation_state"] == "ACTIVE"
+    assert activation["activation_id"] == "mybee-m1-product-coordinator-active-v9"
+    assert activation["product_capability_registry"] == {
+        "registry_id": "ae-product-capabilities-mybee-m1",
+        "registry_version": 11,
+        "registry_hash": _capabilities().registry_hash,
+    }
     assert activation["migration_inventory"]["head"] == (
         "2520_ae_spend_evidence_review_resume"
     )
@@ -98,6 +110,24 @@ def test_activation_admission_is_hash_bound_and_secret_free() -> None:
     assert "amount" not in serialized.lower()
     assert admitted.readiness["content_included"] is False
     assert admitted.readiness["secret_included"] is False
+
+
+def test_allocation_coordinator_locks_match_canonical_registry() -> None:
+    expected = build_accounting_allocation_activation_documents(
+        product_capabilities=_capabilities()
+    )
+    committed = tuple(
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in (
+            CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
+            CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
+        )
+    )
+
+    assert committed == expected
+    assert committed[0]["product_capability_registry_hash"] == (
+        _capabilities().registry_hash
+    )
 
 
 @pytest.mark.parametrize(
@@ -238,10 +268,31 @@ def test_canonical_compose_and_oci_admit_both_product_processes() -> None:
     assert compose.count("NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH:") == 2
     assert compose.count("NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH:") == 2
     assert "nex_ae_api.agent_runtime_process" in compose
-    assert "product-coordinator-activation.v2.json" in image_builder
-    assert "product-coordinator-rollback.v2.json" in image_builder
+    assert "product-coordinator-activation.v9.json" in image_builder
+    assert "product-coordinator-rollback.v9.json" in image_builder
+    assert (
+        "accounting-allocation-product-coordinator-activation.v3.json" in image_builder
+    )
+    assert "accounting-allocation-product-coordinator-rollback.v3.json" in image_builder
+    assert "product-coordinator-activation.v9.json" in compose
+    assert "product-coordinator-rollback.v9.json" in compose
+    assert "product-coordinator-activation.v8.json" not in compose
+    assert "product-coordinator-rollback.v8.json" not in compose
     assert "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=" in containerfile
     assert "NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH=" in containerfile
+    assert "load_product_coordinator_activation" in containerfile
+    assert "load_accounting_allocation_coordinator_activation" in containerfile
+
+
+def test_lock_builder_targets_the_canonical_installed_registry() -> None:
+    source = (
+        ROOT / "scripts/quality/build_mybee_w70_product_coordinator_activation.py"
+    ).read_text(encoding="utf-8")
+
+    assert "ae-product-capability-registry.mybee-m1.v9.json" in source
+    assert "ae-product-capability-registry.mybee-m1.v6.json" not in source
+    assert '"--registry"' in source
+    assert '"--release-version"' in source
 
 
 def test_committed_activation_copy_is_immutable_under_test_mutation() -> None:

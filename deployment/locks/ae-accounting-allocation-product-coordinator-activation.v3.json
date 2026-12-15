@@ -1,0 +1,32 @@
+{
+  "activation_state": "ACTIVE",
+  "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
+  "content_hash": "sha256:c143201deb15c1ad86e270b1550091732ef3859976963ef21b4c5acf7891da40",
+  "content_included": false,
+  "coordinator": {
+    "coordinator_id": "MYBEE.ACCOUNTING.ALLOCATION",
+    "coordinator_version": "1.0.0",
+    "registration_hash": "sha256:3ab121fc37b3887a76b02f4874acca97c0e09c90c2cd838634f45b056b2b0bb3"
+  },
+  "materializer_source_identity": "nex-ae:accounting-allocation-plan-materializer:ae.accounting_allocation_plan.v1",
+  "preparation_adapter_source_identity": "nex-ae:accounting-allocation-immediate-preparation:v1",
+  "product_capability_registry_hash": "sha256:63f7ecf43a81f03242c72f490afb65c4d8c39e606eb22fb34820284d47ac2a38",
+  "rollback_receipt_hash": "sha256:819f98f307c70a9c144b8401420ce493bee164609900245208867db642735cf2",
+  "runtime_assignment_handlers": [
+    "EXECUTABLE_STEP"
+  ],
+  "schema_version": "ae.accounting_allocation_coordinator_activation.v1",
+  "secret_included": false,
+  "skill_bundle_locks": [
+    {
+      "bundle_id": "nex-mybee-m1-d04-d12-governed-write-checkpoint-v8",
+      "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v8",
+      "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+      "capability_registration_hash": "sha256:7adbd384a17e1ca9bc817c1ac4e4c9e85c31077c94e4f0fd8f499c9afd811051",
+      "capability_version": "1.0.0",
+      "exact_skill_version": "1.0.0",
+      "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+      "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd"
+    }
+  ]
+}

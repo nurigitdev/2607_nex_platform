@@ -1,0 +1,12 @@
+{
+  "content_hash": "sha256:819f98f307c70a9c144b8401420ce493bee164609900245208867db642735cf2",
+  "content_included": false,
+  "coordinator_id": "MYBEE.ACCOUNTING.ALLOCATION",
+  "coordinator_registration_hash": "sha256:4de68f3e565ab81a897266bbd50094445bd37e96d6d630ed62da5b27dd23d193",
+  "coordinator_version": "1.0.0",
+  "history_preservation": "PRESERVE_INTENT_CHECKPOINT_PLAN_JOB_RESULT",
+  "product_capability_registry_hash": "sha256:63f7ecf43a81f03242c72f490afb65c4d8c39e606eb22fb34820284d47ac2a38",
+  "rollback_state": "CONTRACT_ONLY",
+  "schema_version": "ae.accounting_allocation_coordinator_rollback.v1",
+  "secret_included": false
+}

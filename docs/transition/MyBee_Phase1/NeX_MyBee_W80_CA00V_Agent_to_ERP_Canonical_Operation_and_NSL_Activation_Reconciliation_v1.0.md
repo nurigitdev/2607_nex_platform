@@ -1,5 +1,10 @@
 # NeX MyBee W80-CA00V Agent-to-ERP Canonical Operation and NSL Activation Reconciliation v1.0
 
+> Corrective installed-runtime follow-up: `W80-CA00V.8A` reconciles the
+> Product and Accounting Allocation Coordinator activation locks with the
+> canonical Capability Registry `v9`. See
+> `docs/slices/mybee_phase1_w80_ca00v8a_installed_coordinator_lock_closure.md`.
+
 **Status:** CLOSED / INSTALLED AS-BUILT
 
 **Date:** 2026-12-16
