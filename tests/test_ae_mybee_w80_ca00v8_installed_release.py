@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER_PATH = (
     ROOT / "scripts/deployment/build_canonical_platform_ae_runtime_image.py"
 )
-WRITE_ADMISSION = Path(
-    "contracts/admissions/nex_eos/"
-    "w80_ca00v_voucher_candidate_write_operation_admission.v1.json"
+CURRENT_CHECKPOINT = Path(
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
 )
 
 
@@ -21,7 +21,9 @@ def _load_builder():
     return module
 
 
-def test_installed_ae_runtime_stages_current_write_admission(tmp_path: Path) -> None:
+def test_installed_ae_runtime_stages_current_signed_release_refs(
+    tmp_path: Path,
+) -> None:
     builder = _load_builder()
 
     builder._stage_context(
@@ -30,5 +32,14 @@ def test_installed_ae_runtime_stages_current_write_admission(tmp_path: Path) -> 
         wheel_filename=builder.DEFAULT_WHEEL.name,
     )
 
-    staged = tmp_path / "repository" / WRITE_ADMISSION
-    assert staged.read_bytes() == (ROOT / WRITE_ADMISSION).read_bytes()
+    checkpoint = json.loads((ROOT / CURRENT_CHECKPOINT).read_text(encoding="utf-8"))
+    refs = {
+        Path(record["source_ref"])
+        for record in checkpoint["skills"]
+    } | {
+        Path(record["contract_admission_ref"].split("#", 1)[0])
+        for record in checkpoint["skills"]
+    }
+    for relative in refs:
+        staged = tmp_path / "repository" / relative
+        assert staged.read_bytes() == (ROOT / relative).read_bytes()

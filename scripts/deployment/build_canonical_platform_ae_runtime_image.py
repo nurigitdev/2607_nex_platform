@@ -294,6 +294,7 @@ def _stage_context(
         "domains/mybee/skills/d04_accounting/cost_allocation_verify.v1.ns",
         "domains/mybee/skills/d04_accounting/fx_rate_history.v1.ns",
         "domains/mybee/skills/d04_accounting/fx_rate_resolve.v1.ns",
+        "domains/mybee/skills/d04_accounting/voucher_candidate_create.v1.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1_0_2.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1_0_1.ns",
         "domains/mybee/skills/d04_accounting/journal_posting.v1.ns",
