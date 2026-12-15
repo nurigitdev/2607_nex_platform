@@ -444,6 +444,12 @@ unchanged; `FINANCE.PROJECT_PNL.RECONCILE` is recorded as the sole admitted
 post-W70 extension. Implementation evidence is recorded in
 [`docs/slices/mybee_phase1_w80_ca00v1_operation_inventory.md`](../../slices/mybee_phase1_w80_ca00v1_operation_inventory.md).
 
+`W80-CA00V.2` proved that the four active capabilities enter the existing EOS
+API and converge on one EOS application-service handler each. The executable
+binding audit prohibits AE business-rule ownership, owner-API bypass, and any
+new process or queue:
+[`docs/slices/mybee_phase1_w80_ca00v2_handler_convergence.md`](../../slices/mybee_phase1_w80_ca00v2_handler_convergence.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

@@ -1,0 +1,77 @@
+{
+  "schema_version": "nex.eos.owner-handler-bindings.v1",
+  "binding_id": "mybee.w80.ca00v.active-owner-handlers",
+  "binding_version": 1,
+  "bindings": [
+    {
+      "canonical_operation_id": "FINANCE.COST_ALLOCATION.RUN",
+      "http_method": "POST",
+      "route_path": "/internal/v2/finance/cost-allocation-batches",
+      "ae_entry_sources": [
+        "services/nex-ae-api/nex_ae_api/m1_accounting_allocation_runtime.py",
+        "domains/mybee/mybee_ax/integrations/nex_cost_allocation_client.py"
+      ],
+      "owner_api_source": "services/nex-eos/nex_eos/cost_allocation_api.py",
+      "owner_route_function": "run_cost_allocation",
+      "owner_state_attribute": "eos_cost_allocation_service",
+      "owner_handler_source": "services/nex-eos/nex_eos/cost_allocations.py",
+      "owner_handler_class": "EosCostAllocationService",
+      "owner_handler_method": "run",
+      "app_wiring_source": "services/nex-eos/nex_eos/app.py",
+      "menu_facade_state": "NOT_DIRECTLY_EXPOSED",
+      "new_process_worker_or_queue": false
+    },
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.RECONCILE",
+      "http_method": "POST",
+      "route_path": "/internal/v2/finance/projects/by-code/{project_code}/pnl/{fiscal_year}/{period_no}:reconcile",
+      "ae_entry_sources": [
+        "services/nex-ae-api/nex_ae_api/nsl_eos_project_pnl_reconcile.py",
+        "domains/mybee/mybee_ax/integrations/nex_project_pnl_reconcile_client.py"
+      ],
+      "owner_api_source": "services/nex-eos/nex_eos/project_pnl_reconcile_api.py",
+      "owner_route_function": "reconcile_project_pnl",
+      "owner_state_attribute": "eos_project_pnl_reconcile_service",
+      "owner_handler_source": "services/nex-eos/nex_eos/project_pnl_reconcile.py",
+      "owner_handler_class": "EosProjectPnlReconcileService",
+      "owner_handler_method": "reconcile",
+      "app_wiring_source": "services/nex-eos/nex_eos/app.py",
+      "menu_facade_state": "READ_PROJECTION_USES_DISTINCT_GET_OPERATION",
+      "new_process_worker_or_queue": false
+    },
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+      "http_method": "POST",
+      "route_path": "/internal/v2/finance/voucher-candidates/{candidate_id}/posting",
+      "ae_entry_sources": [
+        "services/nex-ae-api/nex_ae_api/nsl_eos_journal_execution.py"
+      ],
+      "owner_api_source": "services/nex-eos/nex_eos/finance_v2_api.py",
+      "owner_route_function": "post_voucher_candidate",
+      "owner_state_attribute": "eos_journal_posting_service",
+      "owner_handler_source": "services/nex-eos/nex_eos/journal_posting.py",
+      "owner_handler_class": "EosJournalPostingService",
+      "owner_handler_method": "execute",
+      "app_wiring_source": "services/nex-eos/nex_eos/app.py",
+      "menu_facade_state": "ACCOUNTING_APPROVAL_RESUMES_TO_SAME_RUNTIME_OPERATION",
+      "new_process_worker_or_queue": false
+    },
+    {
+      "canonical_operation_id": "PROJECT.WORK_CODE_SET.GET",
+      "http_method": "GET",
+      "route_path": "/internal/v2/projects/{project_id}/work-code-set",
+      "ae_entry_sources": [
+        "services/nex-ae-api/nex_ae_api/nsl_eos_project_work_code_read.py"
+      ],
+      "owner_api_source": "services/nex-eos/nex_eos/project_business_api.py",
+      "owner_route_function": "get_work_code_set",
+      "owner_state_attribute": "eos_project_business_service",
+      "owner_handler_source": "services/nex-eos/nex_eos/project_work_codes.py",
+      "owner_handler_class": "EosProjectBusinessService",
+      "owner_handler_method": "get_work_code_set",
+      "app_wiring_source": "services/nex-eos/nex_eos/app.py",
+      "menu_facade_state": "NOT_DIRECTLY_EXPOSED",
+      "new_process_worker_or_queue": false
+    }
+  ]
+}
