@@ -48,9 +48,11 @@ from nex_eos import (
     EosAccountingPostingAdmissionService,
     EosBusinessOperationError,
     EosCandidateReviewError,
+    EosCandidateValidationError,
     EosCandidateValidationService,
     EosCreateVoucherCandidateService,
     EosJournalError,
+    EosJournalOperationError,
     EosJournalPostingError,
     EosJournalPostingService,
     EosReviseVoucherCandidateService,
@@ -917,6 +919,246 @@ def test_finance_v2_api_propagates_service_token_denial(monkeypatch) -> None:
     assert denied_read.status_code == 403
 
 
+def test_finance_v2_api_propagates_service_token_denial_across_all_operations(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        finance_v2_api,
+        "admit_service_token_from_request",
+        lambda *_args, **_kwargs: JSONResponse(
+            {"error_code": "SERVICE_TOKEN_DENIED"}, status_code=403
+        ),
+    )
+    app = FastAPI()
+    register_finance_v2_routes(app)
+    journal_headers = {
+        "X-NeX-Tenant-Id": TENANT,
+        "X-NeX-Company-Id": COMPANY_ID,
+        "X-NeX-Subject-Id": "accounting-controller",
+        "X-Correlation-Id": "correlation-denied",
+    }
+    with TestClient(app) as client:
+        responses = (
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/posting",
+                json={},
+            ),
+            client.get(
+                f"/internal/v2/finance/business-operations/{BUSINESS_OPERATION_ID}/journal-status",
+                headers={"X-NeX-Tenant-Id": TENANT},
+            ),
+            client.get(
+                f"/internal/v2/finance/journals/{uuid.uuid4()}",
+                headers=journal_headers,
+            ),
+            client.get(
+                f"/internal/v2/finance/journals/{uuid.uuid4()}/verification",
+                headers=journal_headers,
+            ),
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/revisions",
+                json={},
+            ),
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/account-corrections",
+                json={},
+            ),
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/validation",
+                json={},
+            ),
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/posting-admission",
+                json={},
+            ),
+            client.get(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review",
+                headers={"X-NeX-Tenant-Id": TENANT},
+            ),
+            client.post(
+                f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review-invalidation",
+                json={},
+            ),
+        )
+    assert {response.status_code for response in responses} == {403}
+
+
+def test_finance_v2_api_fail_closed_service_and_repository_errors(monkeypatch) -> None:
+    _admit_service_token(monkeypatch)
+    app = FastAPI()
+    register_finance_v2_routes(app)
+
+    class BrokenReconciliation:
+        def reconcile(self, **_kwargs):
+            raise EosJournalOperationError(
+                "EOS_JOURNAL_RECONCILIATION_FAILED",
+                "Reconciliation failed.",
+                status_code=503,
+                retryable=True,
+            )
+
+    class BrokenJournalQuery:
+        def get(self, **_kwargs):
+            raise EosJournalError(
+                "EOS_JOURNAL_QUERY_FAILED",
+                "Journal query failed.",
+                status_code=503,
+                retryable=True,
+            )
+
+        def verify(self, **_kwargs):
+            raise EosJournalError(
+                "EOS_JOURNAL_VERIFY_FAILED",
+                "Journal verification failed.",
+                status_code=409,
+            )
+
+    class BrokenAccountCorrection:
+        def execute(self, *_args, **_kwargs):
+            raise EosVoucherCandidateCommandError(
+                "EOS_ACCOUNTING_ACCOUNT_CORRECTION_REJECTED",
+                "Account correction was rejected.",
+                status_code=409,
+            )
+
+    class CreatedAccountCorrection:
+        def execute(self, *_args, **_kwargs):
+            return {"idempotency_disposition": "CREATED", "result": {}}
+
+    class BrokenValidation:
+        def validate(self, *_args, **_kwargs):
+            raise EosCandidateValidationError(
+                "EOS_CANDIDATE_VALIDATION_REJECTED",
+                "Candidate validation was rejected.",
+                status_code=409,
+            )
+
+    class BrokenPostingAdmission:
+        def admit(self, *_args, **_kwargs):
+            raise EosAccountingPostingAdmissionError(
+                "EOS_ACCOUNTING_POSTING_ADMISSION_REJECTED",
+                "Posting admission was rejected.",
+                status_code=409,
+            )
+
+    class BrokenReviewRepository:
+        def get(self, **_kwargs):
+            raise EosCandidateReviewError(
+                "EOS_CANDIDATE_REVIEW_FAILED",
+                "Candidate review failed.",
+                status_code=503,
+                retryable=True,
+            )
+
+        def invalidate(self, _payload):
+            raise EosCandidateReviewError(
+                "EOS_CANDIDATE_REVIEW_INVALIDATION_FAILED",
+                "Candidate review invalidation failed.",
+                status_code=409,
+            )
+
+    class MissingReviewRepository:
+        @staticmethod
+        def get(**_kwargs):
+            return None
+
+    journal_headers = {
+        "Authorization": "Bearer service-token",
+        "X-NeX-Tenant-Id": TENANT,
+        "X-NeX-Company-Id": COMPANY_ID,
+        "X-NeX-Subject-Id": "accounting-controller",
+        "X-Correlation-Id": "correlation-fail-closed",
+    }
+    auth_headers = {"Authorization": "Bearer service-token"}
+    with TestClient(app) as client:
+        reconciliation_unavailable = client.get(
+            f"/internal/v2/finance/business-operations/{BUSINESS_OPERATION_ID}/journal-status",
+            headers={**auth_headers, "X-NeX-Tenant-Id": TENANT},
+        )
+        verification_unavailable = client.get(
+            f"/internal/v2/finance/journals/{uuid.uuid4()}/verification",
+            headers=journal_headers,
+        )
+        correction_unavailable = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/account-corrections",
+            json={},
+            headers=auth_headers,
+        )
+        app.state.eos_journal_operation_service = BrokenReconciliation()
+        app.state.eos_journal_query_service = BrokenJournalQuery()
+        app.state.eos_accounting_account_correction_service = BrokenAccountCorrection()
+        app.state.eos_candidate_validation_service = BrokenValidation()
+        app.state.eos_accounting_posting_admission_service = BrokenPostingAdmission()
+        app.state.eos_candidate_review_repository = BrokenReviewRepository()
+        reconciliation_failed = client.get(
+            f"/internal/v2/finance/business-operations/{BUSINESS_OPERATION_ID}/journal-status",
+            headers={**auth_headers, "X-NeX-Tenant-Id": TENANT},
+        )
+        journal_failed = client.get(
+            f"/internal/v2/finance/journals/{uuid.uuid4()}", headers=journal_headers
+        )
+        verification_failed = client.get(
+            f"/internal/v2/finance/journals/{uuid.uuid4()}/verification",
+            headers=journal_headers,
+        )
+        correction_failed = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/account-corrections",
+            json={},
+            headers=auth_headers,
+        )
+        validation_failed = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/validation",
+            json={},
+            headers=auth_headers,
+        )
+        posting_admission_failed = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/posting-admission",
+            json={},
+            headers=auth_headers,
+        )
+        review_failed = client.get(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review",
+            headers={**auth_headers, "X-NeX-Tenant-Id": TENANT},
+        )
+        invalidation_failed = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review-invalidation",
+            json={"candidate_id": CANDIDATE_ID},
+            headers=auth_headers,
+        )
+        app.state.eos_accounting_account_correction_service = CreatedAccountCorrection()
+        correction_created = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/account-corrections",
+            json={},
+            headers=auth_headers,
+        )
+        app.state.eos_candidate_review_repository = MissingReviewRepository()
+        review_missing = client.get(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review",
+            headers={**auth_headers, "X-NeX-Tenant-Id": TENANT},
+        )
+        del app.state.eos_candidate_review_repository
+        invalidation_unavailable = client.post(
+            f"/internal/v2/finance/voucher-candidates/{CANDIDATE_ID}/review-invalidation",
+            json={"candidate_id": CANDIDATE_ID},
+            headers=auth_headers,
+        )
+
+    assert reconciliation_unavailable.status_code == 503
+    assert verification_unavailable.status_code == 503
+    assert correction_unavailable.status_code == 503
+    assert reconciliation_failed.status_code == 503
+    assert journal_failed.status_code == 503
+    assert verification_failed.status_code == 409
+    assert correction_failed.status_code == 409
+    assert validation_failed.status_code == 409
+    assert posting_admission_failed.status_code == 409
+    assert review_failed.status_code == 503
+    assert invalidation_failed.status_code == 409
+    assert correction_created.status_code == 201
+    assert review_missing.status_code == 404
+    assert invalidation_unavailable.status_code == 503
+
+
 @pytest.mark.parametrize(
     ("seed_options", "mutator", "expected"),
     (
@@ -1133,11 +1375,14 @@ def test_pre_submission_draft_revision_preserves_history_and_recognition_date() 
         Decimal("10000.0000"),
         Decimal("12000.0000"),
     ]
-    assert [item["candidate_id"] for item in candidates.list_preparer(
-        tenant_id=TENANT,
-        preparer_subject_id="employee-1001",
-        states=("DRAFT",),
-    )] == [CANDIDATE_ID]
+    assert [
+        item["candidate_id"]
+        for item in candidates.list_preparer(
+            tenant_id=TENANT,
+            preparer_subject_id="employee-1001",
+            states=("DRAFT",),
+        )
+    ] == [CANDIDATE_ID]
     engine.dispose()
 
 

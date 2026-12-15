@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 import run_mybee_w80_ca00u9_live_acceptance as acceptance
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
@@ -113,9 +114,7 @@ def test_ca00u9_admits_mock_free_installed_evidence(tmp_path: Path) -> None:
 def test_ca00u9_rejects_non_contiguous_screen_sequence(tmp_path: Path) -> None:
     paths = _evidence(tmp_path)
     manifest = json.loads(paths["manifest"].read_text())
-    (paths["screens"] / "002_stage-2.png").rename(
-        paths["screens"] / "003_stage-2.png"
-    )
+    (paths["screens"] / "002_stage-2.png").rename(paths["screens"] / "003_stage-2.png")
     manifest["captures"][1]["file"] = "003_stage-2.png"
     manifest_payload = {
         key: value for key, value in manifest.items() if key != "manifest_hash"
@@ -139,3 +138,84 @@ def test_ca00u9_rejects_class_a_route_mock(tmp_path: Path) -> None:
 
     assert result["status"] == "FAIL"
     assert result["checks"]["class_a_mock_free"] is False
+
+
+def test_ca00u9_screen_inventory_rejects_empty_drift_and_malformed_records(
+    tmp_path: Path,
+) -> None:
+    paths = _evidence(tmp_path)
+    manifest = json.loads(paths["manifest"].read_text())
+
+    with pytest.raises(ValueError, match="non-empty"):
+        acceptance._validate_screen_inventory(
+            {"captures": []}, screen_directory=paths["screens"]
+        )
+
+    drifted_hash = {**manifest, "manifest_hash": "sha256:" + "0" * 64}
+    with pytest.raises(ValueError, match="hash drifted"):
+        acceptance._validate_screen_inventory(
+            drifted_hash, screen_directory=paths["screens"]
+        )
+
+    malformed = {**manifest, "captures": ["not-an-object"]}
+    malformed_payload = {
+        key: value for key, value in malformed.items() if key != "manifest_hash"
+    }
+    malformed["manifest_hash"] = semantic_sha256_hash_ref(malformed_payload)
+    with pytest.raises(TypeError, match="must be an object"):
+        acceptance._validate_screen_inventory(
+            malformed, screen_directory=paths["screens"]
+        )
+
+    bad_name = json.loads(paths["manifest"].read_text())
+    bad_name["captures"][0]["file"] = "stage.png"
+    bad_name_payload = {
+        key: value for key, value in bad_name.items() if key != "manifest_hash"
+    }
+    bad_name["manifest_hash"] = semantic_sha256_hash_ref(bad_name_payload)
+    with pytest.raises(ValueError, match="not canonical"):
+        acceptance._validate_screen_inventory(
+            bad_name, screen_directory=paths["screens"]
+        )
+
+    (paths["screens"] / "001_stage-1.png").write_bytes(b"drifted")
+    with pytest.raises(ValueError, match="evidence drifted"):
+        acceptance._validate_screen_inventory(
+            manifest, screen_directory=paths["screens"]
+        )
+
+
+def test_ca00u9_rejects_non_object_evidence_and_detects_nested_disclosures(
+    tmp_path: Path,
+) -> None:
+    evidence = tmp_path / "not-object.json"
+    evidence.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(TypeError, match="must be a JSON object"):
+        acceptance._load_object(evidence)
+
+    assert acceptance._true_disclosure_paths(
+        {"nested": [{"raw_prompt_included": True}], "secret_included": False}
+    ) == ["nested[0].raw_prompt_included"]
+
+
+def test_ca00u9_cli_reports_summary_and_failure(monkeypatch, tmp_path, capsys) -> None:
+    monkeypatch.setattr(
+        acceptance,
+        "run_live_acceptance",
+        lambda **_kwargs: {
+            "status": "PASS",
+            "class_a_journey_count": 9,
+            "screen_evidence": {"capture_count": 71},
+        },
+    )
+    assert acceptance.main(["--report", str(tmp_path / "pass.json"), "--summary"]) == 0
+    assert "class_a=9" in capsys.readouterr().out
+
+    monkeypatch.setattr(
+        acceptance,
+        "run_live_acceptance",
+        lambda **_kwargs: {"status": "FAIL", "issues": ["drift"]},
+    )
+    assert acceptance.main(["--report", str(tmp_path / "fail.json")]) == 1
+    assert '"status": "FAIL"' in capsys.readouterr().out

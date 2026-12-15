@@ -6,11 +6,15 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from nex_ae_api import approval_projection as projection_module
 from nex_ae_api.approval_facade import (
     ApprovalFacadeError,
     register_approval_facade_routes,
 )
-from nex_ae_api.approval_projection import build_user_approval_projection
+from nex_ae_api.approval_projection import (
+    ApprovalProjectionError,
+    build_user_approval_projection,
+)
 from nex_ae_api.controlled_skill_runtime import (
     ControlledSkillRuntimeError,
     _accounting_document_ref_from_payload,
@@ -20,7 +24,6 @@ from nex_ae_api.nsl_approval_publication import (
     _accounting_document_ref,
 )
 from nex_runtime import issue_mock_user_token
-
 
 GATE_ID = "84000000-0000-4000-8000-000000000051"
 CASE_ID = "84000000-0000-4000-8000-000000000052"
@@ -42,12 +45,17 @@ def _detail(*, nsl: bool = False) -> dict[str, Any]:
         "state": "PENDING",
         "title": "전표 승인",
         "summary": json.dumps(
-            {"tool_id": "FINANCE.VOUCHER.APPROVE_AND_POST", "accounting_document_ref": accounting_ref},
+            {
+                "tool_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+                "accounting_document_ref": accounting_ref,
+            },
             separators=(",", ":"),
         ),
         "action_ref": f"/api/v1/approval-gates/{GATE_ID}",
         "approval_provider_type": "NSL" if nsl else "EOS",
-        "approval_target_ref": "approval-nsl" if nsl else f"eos.scoped-approval-case:{CASE_ID}",
+        "approval_target_ref": "approval-nsl"
+        if nsl
+        else f"eos.scoped-approval-case:{CASE_ID}",
         "business_operation_id": "operation-ca00h4",
         "expires_at": None,
     }
@@ -161,7 +169,9 @@ def _client(*, nsl=False, eos=None):
 
 def test_business_formal_projection_joins_exact_eos_case() -> None:
     client, headers, eos = _client()
-    response = client.get(f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers)
+    response = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers
+    )
 
     assert response.status_code == 200
     document = response.json()["accounting_document"]
@@ -174,7 +184,9 @@ def test_business_formal_projection_joins_exact_eos_case() -> None:
 
 def test_nsl_projection_uses_hash_bound_candidate_selector() -> None:
     client, headers, eos = _client(nsl=True)
-    response = client.get(f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers)
+    response = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers
+    )
 
     assert response.status_code == 200
     assert response.json()["accounting_document"]["status"] == "AVAILABLE"
@@ -185,9 +197,13 @@ def test_nsl_projection_uses_hash_bound_candidate_selector() -> None:
 
 def test_projection_returns_bounded_unavailable_state_without_inference() -> None:
     client, headers, _ = _client(
-        eos=Eos(ApprovalFacadeError(409, "ae.accounting_lineage_conflict", "private detail"))
+        eos=Eos(
+            ApprovalFacadeError(409, "ae.accounting_lineage_conflict", "private detail")
+        )
     )
-    response = client.get(f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers)
+    response = client.get(
+        f"/api/v1/approval-gates/{GATE_ID}/user-projection", headers=headers
+    )
 
     assert response.status_code == 200
     document = response.json()["accounting_document"]
@@ -206,7 +222,9 @@ def test_projection_returns_bounded_unavailable_state_without_inference() -> Non
 def test_base_v1_projection_remains_unchanged_without_accounting_reference() -> None:
     detail = _detail(nsl=True)
     detail["gate"]["summary"] = "일반 보호 작업"
-    projection = build_user_approval_projection(tenant_id="tenant-ca00h4", detail=detail)
+    projection = build_user_approval_projection(
+        tenant_id="tenant-ca00h4", detail=detail
+    )
     assert "accounting_document" not in projection
 
 
@@ -276,4 +294,185 @@ def test_controlled_skill_extracts_generic_candidate_selector_or_fails_closed() 
                 "candidate_id": CANDIDATE_ID,
                 "expected_candidate_revision": 3,
             }
+        )
+
+
+def _project_budget_intent() -> dict[str, Any]:
+    return {
+        "schema_version": "eos_project_budget_intent.v1",
+        "mode": "ACCOUNT_DETAILED",
+        "context_kind": "CHILD_PROJECT",
+        "requested_posting_policy": "CHILD_ONLY",
+        "fiscal_year": 2026,
+        "effective_from": "2026-01-01",
+        "effective_until": "2026-12-31",
+        "rationale": "승인된 Project 예산",
+        "rough": None,
+        "account_lines": [
+            {
+                "line_no": 1,
+                "account_code": "520100",
+                "currency": "KRW",
+                "amount": "1000000",
+                "effective_from": "2026-01-01",
+                "effective_until": "2026-12-31",
+                "rationale": "외주 인건비",
+                "partition_intent": None,
+            }
+        ],
+    }
+
+
+def _project_application_display() -> dict[str, Any]:
+    return {
+        "schema_version": "eos_project_application_review_display.v2",
+        "tenant_id": "tenant-ca00h4",
+        "project_request_code": "T001R260001",
+        "application_revision": 1,
+        "application_state": "SUBMITTED",
+        "approval_state": "PENDING",
+        "name": "차세대 개발",
+        "overview": "Project 개요",
+        "purpose_type": "D",
+        "requester_subject_id": "employee-1001",
+        "project_owner_subject_id": "employee-1001",
+        "project_manager_subject_id": "employee-1002",
+        "company_id": "company-ca00h4",
+        "nvt_project_id": None,
+        "start_date": "2026-01-01",
+        "end_date": "2026-12-31",
+        "currency": "KRW",
+        "initial_members": [{"subject_id": "employee-1001", "member_role": "OWNER"}],
+        "reference_subject_ids": [],
+        "attachments": [],
+        "budget_intent": _project_budget_intent(),
+    }
+
+
+def test_projection_helper_edges_remain_fail_closed_and_user_facing() -> None:
+    assert projection_module._summary_projection_fields("[]") == {}
+    authority = projection_module._authority_projection_fields(
+        summary_fields={
+            "accounting_review": {
+                "functional_amount": "125000",
+                "functional_currency": "krw",
+                "rate_reference_date": "2026-11-27",
+            }
+        },
+        accounting_document={"lines": ["invalid-line"]},
+    )
+    assert authority["amount"] == "125000"
+    assert authority["currency"] == "KRW"
+    assert authority["business_date"] == "2026-11-27"
+    assert authority["accounts"] == []
+    assert (
+        projection_module._user_facing_title(
+            "internal title",
+            approval_domain="BUSINESS_FORMAL",
+            summary_fields={"purpose": "ACCOUNTING_POSTING"},
+            accounting_document_available=False,
+            document_signoff_display=None,
+        )
+        == "전표 회계 승인"
+    )
+
+    assert projection_module._optional_amount(True) is None
+    assert projection_module._optional_amount(None) is None
+    assert projection_module._optional_amount("not-a-number") is None
+    assert projection_module._optional_amount("-1") is None
+    assert projection_module._is_zero_amount("not-a-number") is False
+    assert projection_module._optional_currency(None) is None
+    assert projection_module._optional_date(None) is None
+    assert projection_module._optional_date("not-a-date") is None
+
+
+def test_project_application_projection_rejects_unsafe_revision_shapes() -> None:
+    display = _project_application_display()
+    invalid_member = {**display, "initial_members": ["employee-1001"]}
+    with pytest.raises(ApprovalProjectionError, match="member is invalid"):
+        projection_module._project_application_projection(
+            invalid_member, tenant_id="tenant-ca00h4"
+        )
+
+    legacy_budget = {
+        **display,
+        "schema_version": "eos_project_application_review_display.v1",
+    }
+    with pytest.raises(ApprovalProjectionError, match="Legacy"):
+        projection_module._project_application_projection(
+            legacy_budget, tenant_id="tenant-ca00h4"
+        )
+
+    duplicate_references = {
+        **display,
+        "reference_subject_ids": ["employee-1002", "employee-1002"],
+    }
+    with pytest.raises(ApprovalProjectionError, match="references are invalid"):
+        projection_module._project_application_projection(
+            duplicate_references, tenant_id="tenant-ca00h4"
+        )
+
+
+@pytest.mark.parametrize(
+    ("mutator", "message"),
+    (
+        (lambda value: "invalid", "intent is invalid"),
+        (
+            lambda value: {**value, "context_kind": "UNKNOWN"},
+            "intent is invalid",
+        ),
+        (
+            lambda value: {**value, "account_lines": ["invalid"]},
+            "line is invalid",
+        ),
+        (
+            lambda value: {
+                **value,
+                "account_lines": [{**value["account_lines"][0], "currency": "?"}],
+            },
+            "line is invalid",
+        ),
+        (
+            lambda value: {**value, "rough": "invalid"},
+            "ROUGH Budget is invalid",
+        ),
+        (
+            lambda value: {**value, "rough": {"currency": "?", "total_amount": "1"}},
+            "ROUGH Budget is invalid",
+        ),
+        (
+            lambda value: {**value, "mode": "ROUGH", "rough": None},
+            "mode is inconsistent",
+        ),
+        (
+            lambda value: {**value, "effective_from": "not-a-date"},
+            "effective period is invalid",
+        ),
+    ),
+)
+def test_project_budget_projection_rejects_invalid_authority_data(
+    mutator, message
+) -> None:
+    with pytest.raises(ApprovalProjectionError, match=message):
+        projection_module._project_budget_intent_projection(
+            mutator(_project_budget_intent())
+        )
+
+
+def test_projection_rejects_oversized_or_protected_user_facing_summary() -> None:
+    with pytest.raises(ApprovalProjectionError, match="not display-safe"):
+        projection_module._user_facing_summary(
+            "ignored",
+            approval_domain="BUSINESS_FORMAL",
+            summary_fields={"purpose": "DOCUMENT_SIGNOFF"},
+            accounting_document_available=False,
+            document_signoff_display={"content": "x" * 16003},
+        )
+    with pytest.raises(ApprovalProjectionError, match="not display-safe"):
+        projection_module._user_facing_summary(
+            '{"raw_prompt":"protected"}',
+            approval_domain="AGENT_FORMAL",
+            summary_fields={},
+            accounting_document_available=False,
+            document_signoff_display=None,
         )
