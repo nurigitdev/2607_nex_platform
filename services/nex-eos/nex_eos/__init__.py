@@ -710,6 +710,14 @@ from .project_lifecycle_events import (
     append_project_lifecycle_event,
     project_lifecycle_event_payload,
 )
+from .project_membership_history import (
+    EOS_PROJECT_MEMBERSHIP_HISTORY_COMPLETENESS,
+    EOS_PROJECT_MEMBERSHIP_HISTORY_EVENTS,
+    EOS_PROJECT_MEMBERSHIP_HISTORY_ORIGINS,
+    EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE,
+    SqlAlchemyEosProjectMembershipHistoryRepository,
+    append_project_membership_history,
+)
 from .project_memberships import (
     EOS_PROJECT_MEMBER_ROLES,
     EOS_PROJECT_MEMBER_STATUSES,
@@ -1189,6 +1197,10 @@ __all__ = (
     "EOS_PROJECT_COMPANY_BINDING_TABLE",
     "EOS_PROJECT_MAX_DEPTH",
     "EOS_PROJECT_MEMBERSHIP_BATCH_OUTCOMES",
+    "EOS_PROJECT_MEMBERSHIP_HISTORY_COMPLETENESS",
+    "EOS_PROJECT_MEMBERSHIP_HISTORY_EVENTS",
+    "EOS_PROJECT_MEMBERSHIP_HISTORY_ORIGINS",
+    "EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE",
     "EOS_PROJECT_MEMBER_ROLES",
     "EOS_PROJECT_MEMBER_STATUSES",
     "EOS_PROJECT_MEMBER_TABLE",
@@ -1650,6 +1662,7 @@ __all__ = (
     "SqlAlchemyEosProjectApplicationRepository",
     "SqlAlchemyEosProjectBudgetBindingRepository",
     "SqlAlchemyEosProjectMembershipRepository",
+    "SqlAlchemyEosProjectMembershipHistoryRepository",
     "SqlAlchemyEosProjectPnlProjectionSource",
     "SqlAlchemyEosProjectPnlRepository",
     "SqlAlchemyEosProjectRepository",
@@ -1678,6 +1691,7 @@ __all__ = (
     "admit_journal_posted_event",
     "admit_posted_journal",
     "append_project_lifecycle_event",
+    "append_project_membership_history",
     "approved_document_consumption_hash",
     "approved_document_payload_hash",
     "approved_document_source_identity_hash",

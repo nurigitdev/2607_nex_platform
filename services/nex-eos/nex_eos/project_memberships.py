@@ -26,6 +26,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .business_transactions import EOS_METADATA
+from .project_membership_history import append_project_membership_history
 from .projects import EOS_PROJECT_TABLE
 
 EOS_PROJECT_MEMBER_ROLES = frozenset({"OWNER", "MANAGER", "MEMBER", "VIEWER"})
@@ -146,6 +147,21 @@ class SqlAlchemyEosProjectMembershipRepository:
                 transaction.db.execute(
                     EOS_PROJECT_MEMBER_TABLE.insert().values(**record)
                 )
+                append_project_membership_history(
+                    transaction.db,
+                    membership=record,
+                    event_kind=("ADDED" if record["status"] == "ACTIVE" else "REMOVED"),
+                    actor_subject_id=(
+                        record["created_by_subject_id"]
+                        if record["status"] == "ACTIVE"
+                        else record["removed_by_subject_id"]
+                    ),
+                    effective_at=(
+                        record["valid_from"]
+                        if record["status"] == "ACTIVE"
+                        else record["valid_to"]
+                    ),
+                )
         except EosProjectMembershipError:
             raise
         except IntegrityError as exc:
@@ -165,8 +181,7 @@ class SqlAlchemyEosProjectMembershipRepository:
         project_membership_id: str,
     ) -> dict[str, Any] | None:
         statement = select(EOS_PROJECT_MEMBER_TABLE).where(
-            EOS_PROJECT_MEMBER_TABLE.c.tenant_id
-            == _scoped_id("tenant_id", tenant_id),
+            EOS_PROJECT_MEMBER_TABLE.c.tenant_id == _scoped_id("tenant_id", tenant_id),
             EOS_PROJECT_MEMBER_TABLE.c.project_membership_id
             == _uuid("project_membership_id", project_membership_id),
         )
@@ -185,10 +200,8 @@ class SqlAlchemyEosProjectMembershipRepository:
         subject_id: str,
     ) -> dict[str, Any] | None:
         statement = select(EOS_PROJECT_MEMBER_TABLE).where(
-            EOS_PROJECT_MEMBER_TABLE.c.tenant_id
-            == _scoped_id("tenant_id", tenant_id),
-            EOS_PROJECT_MEMBER_TABLE.c.project_id
-            == _uuid("project_id", project_id),
+            EOS_PROJECT_MEMBER_TABLE.c.tenant_id == _scoped_id("tenant_id", tenant_id),
+            EOS_PROJECT_MEMBER_TABLE.c.project_id == _uuid("project_id", project_id),
             EOS_PROJECT_MEMBER_TABLE.c.subject_id
             == _scoped_id("subject_id", subject_id),
         )
@@ -250,6 +263,13 @@ class SqlAlchemyEosProjectMembershipRepository:
         )
         if existing is None:
             session.execute(EOS_PROJECT_MEMBER_TABLE.insert().values(**record))
+            append_project_membership_history(
+                session,
+                membership=record,
+                event_kind="ADDED",
+                actor_subject_id=record["created_by_subject_id"],
+                effective_at=record["valid_from"],
+            )
             return dict(record)
         if existing["member_role"] != record["member_role"]:
             raise EosProjectMembershipError(
@@ -282,7 +302,15 @@ class SqlAlchemyEosProjectMembershipRepository:
         )
         if int(result.rowcount or 0) != 1:
             raise _concurrent_change()
-        return {**dict(existing), **changes}
+        reactivated = {**dict(existing), **changes}
+        append_project_membership_history(
+            session,
+            membership=reactivated,
+            event_kind="REACTIVATED",
+            actor_subject_id=record["created_by_subject_id"],
+            effective_at=changes["valid_from"],
+        )
+        return reactivated
 
     def add_memberships_in_session(
         self,
@@ -297,16 +325,14 @@ class SqlAlchemyEosProjectMembershipRepository:
     ) -> list[dict[str, Any]]:
         tenant_id = _scoped_id("tenant_id", tenant_id)
         project_id = _uuid("project_id", project_id)
-        member_role = _choice(
-            "member_role", member_role, EOS_PROJECT_MEMBER_ROLES
-        )
+        member_role = _choice("member_role", member_role, EOS_PROJECT_MEMBER_ROLES)
         created_by_subject_id = _scoped_id(
             "created_by_subject_id", created_by_subject_id
         )
-        manager_subject_id = _scoped_id(
-            "manager_subject_id", manager_subject_id
+        manager_subject_id = _scoped_id("manager_subject_id", manager_subject_id)
+        subjects = tuple(
+            _scoped_id("target_subject_id", item) for item in target_subject_ids
         )
-        subjects = tuple(_scoped_id("target_subject_id", item) for item in target_subject_ids)
         if len(subjects) > 50 or len(set(subjects)) != len(subjects):
             raise _invalid("target_subject_ids must contain at most 50 unique subjects")
         if subjects != tuple(sorted(subjects, key=lambda item: item.encode("utf-8"))):
@@ -350,6 +376,13 @@ class SqlAlchemyEosProjectMembershipRepository:
                     )
                 )
                 session.execute(EOS_PROJECT_MEMBER_TABLE.insert().values(**record))
+                append_project_membership_history(
+                    session,
+                    membership=record,
+                    event_kind="ADDED",
+                    actor_subject_id=created_by_subject_id,
+                    effective_at=record["valid_from"],
+                )
                 results.append(_batch_item("ADDED", record))
                 continue
             if existing["member_role"] != member_role:
@@ -381,7 +414,15 @@ class SqlAlchemyEosProjectMembershipRepository:
             )
             if int(updated.rowcount or 0) != 1:
                 raise _concurrent_change()
-            results.append(_batch_item("REACTIVATED", {**dict(existing), **changes}))
+            reactivated = {**dict(existing), **changes}
+            append_project_membership_history(
+                session,
+                membership=reactivated,
+                event_kind="REACTIVATED",
+                actor_subject_id=created_by_subject_id,
+                effective_at=changes["valid_from"],
+            )
+            results.append(_batch_item("REACTIVATED", reactivated))
         return results
 
     def remove_membership(
@@ -495,7 +536,15 @@ class SqlAlchemyEosProjectMembershipRepository:
         )
         if int(result.rowcount or 0) != 1:
             raise _concurrent_change()
-        return {**dict(existing), **changes}
+        removed = {**dict(existing), **changes}
+        append_project_membership_history(
+            session,
+            membership=removed,
+            event_kind="REMOVED",
+            actor_subject_id=removed_by_subject_id,
+            effective_at=removed_at,
+        )
+        return removed
 
     def change_membership_role_in_session(
         self,
@@ -568,7 +617,15 @@ class SqlAlchemyEosProjectMembershipRepository:
         )
         if int(updated.rowcount or 0) != 1:
             raise _concurrent_change()
-        return {**dict(existing), **changes}
+        changed = {**dict(existing), **changes}
+        append_project_membership_history(
+            session,
+            membership=changed,
+            event_kind="ROLE_CHANGED",
+            actor_subject_id=changed_by_subject_id,
+            effective_at=changed_at,
+        )
+        return changed
 
     @staticmethod
     def _require_manager(
@@ -657,9 +714,7 @@ def _membership_record(value: ProjectMembershipInput) -> dict[str, Any]:
         valid_to is not None or removed_by_subject_id is not None
     ):
         raise _invalid("ACTIVE membership cannot contain removal fields")
-    if status == "REMOVED" and (
-        valid_to is None or removed_by_subject_id is None
-    ):
+    if status == "REMOVED" and (valid_to is None or removed_by_subject_id is None):
         raise _invalid("REMOVED membership requires removal fields")
     if valid_to is not None and valid_to < valid_from:
         raise _invalid("valid_to must not precede valid_from")

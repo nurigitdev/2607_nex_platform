@@ -10,23 +10,18 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = Path(
-    "domains/mybee/config/project_history/"
-    "w80_ca00wa_temporal_foundation.v1.json"
+    "domains/mybee/config/project_history/w80_ca00wa_temporal_foundation.v1.json"
 )
 EOS_MIGRATIONS = Path("database/nex-eos/migrations")
 OA_MIGRATIONS = Path("database/nex-oa/migrations")
-EOS_MEMBER_MIGRATION = Path(
-    "database/nex-eos/migrations/2514_eos_project_member.sql"
-)
+EOS_MEMBER_MIGRATION = Path("database/nex-eos/migrations/2514_eos_project_member.sql")
 OA_GRANT_MIGRATION = Path("database/nex-oa/migrations/2518_oa_project_grant.sql")
 OA_INBOX_MIGRATION = Path(
     "database/nex-oa/migrations/2519_oa_project_entitlement_inbox.sql"
 )
 EOS_MEMBER_SOURCE = Path("services/nex-eos/nex_eos/project_memberships.py")
 EOS_LIFECYCLE_SOURCE = Path("services/nex-eos/nex_eos/project_lifecycle_events.py")
-EOS_ENTITLEMENT_SOURCE = Path(
-    "services/nex-eos/nex_eos/project_entitlement_events.py"
-)
+EOS_ENTITLEMENT_SOURCE = Path("services/nex-eos/nex_eos/project_entitlement_events.py")
 OA_ENTITLEMENT_SOURCE = Path("services/nex-oa/nex_oa/project_entitlement_sync.py")
 
 SCHEMA_VERSION = "nex.mybee.w80.ca00wa1.temporal-contract-audit.v1"
@@ -63,12 +58,22 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
         "contract_schema_exact": contract.get("schema_version")
         == "nex.mybee.w80.ca00wa.temporal-foundation.v1",
         "contract_slice_exact": contract.get("slice") == SLICE_ID,
-        "eos_migration_head_exact": eos_head
-        == baseline.get("eos_migration_head")
-        == "2576_eos_direct_consent_authority_role",
-        "oa_migration_head_exact": oa_head
-        == baseline.get("oa_migration_head")
-        == "2560_oa_administrative_session_authority",
+        "eos_migration_baseline_present_and_not_regressed": (
+            baseline.get("eos_migration_head")
+            == "2576_eos_direct_consent_authority_role"
+            and (
+                root / EOS_MIGRATIONS / "2576_eos_direct_consent_authority_role.sql"
+            ).is_file()
+            and _migration_number(eos_head) >= 2576
+        ),
+        "oa_migration_baseline_present_and_not_regressed": (
+            baseline.get("oa_migration_head")
+            == "2560_oa_administrative_session_authority"
+            and (
+                root / OA_MIGRATIONS / "2560_oa_administrative_session_authority.sql"
+            ).is_file()
+            and _migration_number(oa_head) >= 2560
+        ),
         "current_membership_projection_has_temporal_fields": all(
             token in member_migration
             for token in (
@@ -129,13 +134,10 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             )
         ),
         "no_product_retention_delete_path": not deletion_hits,
-        "half_open_interval_frozen": temporal.get("interval_semantics")
-        == "HALF_OPEN",
+        "half_open_interval_frozen": temporal.get("interval_semantics") == "HALF_OPEN",
         "history_is_append_only": event_contract.get("mutability")
         == "APPEND_ONLY_DB_PROTECTED",
-        "authority_subject_is_server_bound": request_contract.get(
-            "server_bound_fields"
-        )
+        "authority_subject_is_server_bound": request_contract.get("server_bound_fields")
         == ["tenant_id", "subject_id"],
         "receipt_forbids_credentials_and_private_payload": {
             "access_token",
@@ -152,13 +154,9 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
         )
         is True
         and decisions.get("migration_number_reserved") is False,
-        "oa_migration_not_expected": decisions.get(
-            "oa_history_migration_expected"
-        )
+        "oa_migration_not_expected": decisions.get("oa_history_migration_expected")
         is False,
-        "no_new_runtime_or_remote_provider": decisions.get(
-            "new_process_worker_queue"
-        )
+        "no_new_runtime_or_remote_provider": decisions.get("new_process_worker_queue")
         is False
         and decisions.get("remote_provider_required") is False,
         "next_slice_exact": contract.get("next_slice") == "W80-CA00W-A.2",
@@ -207,6 +205,10 @@ def _migration_head(path: Path) -> str:
     return max(versions, key=lambda value: (int(value.split("_", 1)[0]), value))
 
 
+def _migration_number(version: str) -> int:
+    return int(version.split("_", 1)[0])
+
+
 def _retention_delete_hits(root: Path) -> list[str]:
     hits = []
     for relative in (Path("services"), Path("scripts"), Path("database")):
@@ -222,7 +224,7 @@ def _retention_delete_hits(root: Path) -> list[str]:
 def _json(path: Path) -> Mapping[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
-        raise ValueError(f"JSON document must be an object: {path}")
+        raise TypeError(f"JSON document must be an object: {path}")
     return value
 
 
