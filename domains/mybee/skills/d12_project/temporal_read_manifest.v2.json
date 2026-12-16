@@ -1,0 +1,38 @@
+{
+  "schema_version": "nex.mybee.temporal-read-pack-manifest.v1",
+  "pack_id": "MYBEE.D12.PROJECT",
+  "pack_version": "2.0.0",
+  "domain_code": "D12_PROJECT",
+  "release_state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
+  "runtime_selectable": false,
+  "artifact_admission": {
+    "path": "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
+    "content_hash": "sha256:4c46dbe3ebee37529bdaa15466df4e8b8f20573abc1dd90e5104d1d8bb580e63"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp",
+    "file_sha256": "sha256:16c120e636b2d2e037801d74a4c36c1dbe14fef4a643bfac1d746003ed8af966",
+    "package_hash": "sha256:504bfb86acc113c069966d78161100005e12f2d6e24401e8f22c2389a25eecbe",
+    "signature_status": "VERIFIED"
+  },
+  "operations": [
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.LIST",
+      "skill_id": "PROJECT.PROJECT.LIST",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:df4fc7db1beff977e3bc05b932897cf772694a65bfb3dbafe67c5705d62ac633",
+      "artifact_hash": "sha256:77f959188c9898826e269224884263f26874bc281142c924dbf1fba9d7b84f22",
+      "source_sha256": "sha256:f2520912661ff5646f809c699e0afc7fff66396d4e867dccfd5fb916e923d9de"
+    },
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.GET",
+      "skill_id": "PROJECT.PROJECT.GET",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:6b0db8933a6f6ded1381e3903f107c5937f3abeec0c15264db077f69004f8609",
+      "artifact_hash": "sha256:d33abe493b679707ae4fdffebf7e8eed4bead0a0525d50db357d79a6f42de52d",
+      "source_sha256": "sha256:03870d84ec00573f117ebe8a1ceb6ab0d067fc90a1c2e3c18beab107b64912f7"
+    }
+  ],
+  "activation_owner": "W80-CA00W-B.7",
+  "content_hash": "sha256:4154ff14af8e307b52267b4efd7bf5c3473f81613a046a16613d75afd413b54d"
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/project-temporal-get-request.v2.json",
+  "title": "Temporal Project Get Request v2",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "selector": {"$ref": "project_temporal_list_request.v2.schema.json#/$defs/selector"},
+    "project_code": {"type": "string", "pattern": "^[A-Z0-9]{11}$"},
+    "name_query": {"type": "string", "minLength": 1, "maxLength": 200}
+  },
+  "oneOf": [
+    {"required": ["project_code"], "not": {"required": ["name_query"]}},
+    {"required": ["name_query"], "not": {"required": ["project_code"]}}
+  ]
+}

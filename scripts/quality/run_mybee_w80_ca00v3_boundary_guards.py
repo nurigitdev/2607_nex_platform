@@ -23,6 +23,10 @@ W70_INVENTORY_PATH = Path("domains/mybee/skills/tool_inventory.v1.json")
 W80_EXTENSION_PATH = Path(
     "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json"
 )
+TEMPORAL_ARTIFACT_ADMISSION_PATH = Path(
+    "deployment/locks/"
+    "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+)
 SIGNED_RELEASE_PATH = Path(
     "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
 )
@@ -67,6 +71,11 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     surface = _json(root / SURFACE_PATH)
     w70 = _json(root / W70_INVENTORY_PATH)
     extension = _json(root / W80_EXTENSION_PATH)
+    temporal_artifact_admission = (
+        _json(root / TEMPORAL_ARTIFACT_ADMISSION_PATH)
+        if (root / TEMPORAL_ARTIFACT_ADMISSION_PATH).is_file()
+        else {}
+    )
     signed_release = _json(root / SIGNED_RELEASE_PATH)
     compose = _yaml(root / COMPOSE_PATH)
 
@@ -75,6 +84,8 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     allowed_nsl_operations = set(w70_operations)
     if extension_operation:
         allowed_nsl_operations.add(str(extension_operation))
+    admitted_sources = _inactive_admitted_sources(temporal_artifact_admission)
+    allowed_nsl_operations.update(admitted_sources.values())
     signed_sources = {
         str(item["source_ref"]): str(item["capability_id"])
         for item in signed_release.get("skills", [])
@@ -85,6 +96,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
         root,
         allowed_operations=allowed_nsl_operations,
         signed_sources=signed_sources,
+        admitted_sources=admitted_sources,
     )
     wc_issues, wc_rows = _audit_wc_boundary(surface)
     topology_issues, topology = _audit_process_topology(root, compose)
@@ -157,6 +169,7 @@ def _audit_nsl_sources(
     *,
     allowed_operations: set[str],
     signed_sources: Mapping[str, str],
+    admitted_sources: Mapping[str, str] | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     issues: list[str] = []
     skill_root = root / "domains/mybee/skills"
@@ -175,13 +188,18 @@ def _audit_nsl_sources(
             if operation_id not in allowed_operations:
                 issues.append(f"nsl_undeclared_operation:{relative}:{operation_id}")
         discovered.add(relative)
+        admitted_sources = admitted_sources or {}
         state = (
             "RUNTIME_ACTIVE"
             if signed_sources.get(relative) in operations
             else (
-                "COMPILE_ONLY_FOUNDATION"
-                if "/foundation_gate/" in f"/{relative}"
-                else "HISTORICAL_NOT_RUNTIME_ACTIVE"
+                "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE"
+                if admitted_sources.get(relative) in operations
+                else (
+                    "COMPILE_ONLY_FOUNDATION"
+                    if "/foundation_gate/" in f"/{relative}"
+                    else "HISTORICAL_NOT_RUNTIME_ACTIVE"
+                )
             )
         )
         rows.append(
@@ -199,6 +217,26 @@ def _audit_nsl_sources(
         if row["operation_ids"] != [operation_id]:
             issues.append(f"signed_nsl_operation_mismatch:{source_ref}:{operation_id}")
     return issues, rows
+
+
+def _inactive_admitted_sources(admission: Mapping[str, Any]) -> dict[str, str]:
+    if not admission:
+        return {}
+    if (
+        admission.get("state") != "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE"
+        or admission.get("runtime_selectable") is not False
+    ):
+        return {}
+    result: dict[str, str] = {}
+    for item in admission.get("operations", []):
+        if not isinstance(item, Mapping):
+            continue
+        source = item.get("source")
+        source_ref = source.get("path") if isinstance(source, Mapping) else None
+        operation_id = item.get("canonical_operation_id")
+        if isinstance(source_ref, str) and isinstance(operation_id, str):
+            result[source_ref] = operation_id
+    return result
 
 
 def _audit_wc_boundary(

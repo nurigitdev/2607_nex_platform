@@ -38,6 +38,10 @@ ACTIVATION_PATH = Path("deployment/locks/ae-mybee-m1-runtime-activation.v9.json"
 SIGNED_RELEASE_PATH = Path(
     "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
 )
+TEMPORAL_ARTIFACT_ADMISSION_PATH = Path(
+    "deployment/locks/"
+    "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+)
 OPENAPI_PATH = Path("contracts/openapi/nex-eos.openapi.yaml")
 EOS_MIGRATIONS = Path("database/nex-eos/migrations")
 OA_MIGRATIONS = Path("database/nex-oa/migrations")
@@ -54,6 +58,11 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     registry = _json(root / REGISTRY_PATH)
     activation = _json(root / ACTIVATION_PATH)
     signed_release = _json(root / SIGNED_RELEASE_PATH)
+    temporal_artifact_admission = (
+        _json(root / TEMPORAL_ARTIFACT_ADMISSION_PATH)
+        if (root / TEMPORAL_ARTIFACT_ADMISSION_PATH).is_file()
+        else None
+    )
     project_api = _text(root / PROJECT_API_PATH)
     project_service = _text(root / PROJECT_SERVICE_PATH)
     membership_history = _text(root / MEMBERSHIP_HISTORY_PATH)
@@ -165,12 +174,15 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
                 'period_id = _uuid("period_id", period_id)',
             )
         ),
-        "pnl_list_is_absent": (
-            "FINANCE.PROJECT_PNL.LIST" not in openapi
-            and "FINANCE.PROJECT_PNL.LIST" not in pnl_api
-            and operations["FINANCE.PROJECT_PNL.LIST"].get("route_state")
-            == "ABSENT"
-        ),
+        "pnl_list_entry_baseline_or_inactive_successor_is_exact": (
+            (
+                "FINANCE.PROJECT_PNL.LIST" not in openapi
+                and "FINANCE.PROJECT_PNL.LIST" not in pnl_api
+            )
+            or _inactive_temporal_successor_is_exact(temporal_artifact_admission)
+        )
+        and operations["FINANCE.PROJECT_PNL.LIST"].get("route_state")
+        == "ABSENT",
         "project_source_provenance_matches_admission": _project_sources_match(
             frozen_project_skills, admitted_project_skills
         ),
@@ -264,6 +276,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             "pnl_source": str(PNL_SOURCE_PATH),
             "registry": str(REGISTRY_PATH),
             "activation": str(ACTIVATION_PATH),
+            "temporal_artifact_admission": str(TEMPORAL_ARTIFACT_ADMISSION_PATH),
         },
         "decisions": {
             "project_source_recovery": "ADMITTED_2608_NSL_REVISION_AND_HASH",
@@ -302,6 +315,36 @@ def _pnl_source_matches(source: str, signed: Mapping[str, Any]) -> bool:
         and signed.get("source_sha256") == digest
         and signed.get("capability_id") == "FINANCE.PROJECT_PNL.GET"
         and 'tool FINANCE.PROJECT_PNL.GET version "1.0.0"' in source
+    )
+
+
+def _inactive_temporal_successor_is_exact(
+    admission: Mapping[str, Any] | None,
+) -> bool:
+    if admission is None:
+        return False
+    operations = {
+        item.get("canonical_operation_id")
+        for item in admission.get("operations", [])
+        if isinstance(item, Mapping)
+    }
+    return (
+        admission.get("state") == "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE"
+        and admission.get("runtime_selectable") is False
+        and operations
+        == {
+            "PROJECT.PROJECT.LIST",
+            "PROJECT.PROJECT.GET",
+            "FINANCE.PROJECT_PNL.LIST",
+            "FINANCE.PROJECT_PNL.GET",
+        }
+        and admission.get("activation_boundary")
+        == {
+            "owner": "W80-CA00W-B.7",
+            "registry_changed": False,
+            "activation_lock_changed": False,
+            "compose_changed": False,
+        }
     )
 
 

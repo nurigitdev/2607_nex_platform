@@ -1,0 +1,38 @@
+{
+  "schema_version": "nex.mybee.temporal-read-pack-manifest.v1",
+  "pack_id": "MYBEE.D04.ACCOUNTING",
+  "pack_version": "2.0.0",
+  "domain_code": "D04_ACCOUNTING",
+  "release_state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
+  "runtime_selectable": false,
+  "artifact_admission": {
+    "path": "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
+    "content_hash": "sha256:4c46dbe3ebee37529bdaa15466df4e8b8f20573abc1dd90e5104d1d8bb580e63"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp",
+    "file_sha256": "sha256:16c120e636b2d2e037801d74a4c36c1dbe14fef4a643bfac1d746003ed8af966",
+    "package_hash": "sha256:504bfb86acc113c069966d78161100005e12f2d6e24401e8f22c2389a25eecbe",
+    "signature_status": "VERIFIED"
+  },
+  "operations": [
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "skill_id": "FINANCE.PROJECT_PNL.LIST",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:55adff7d52305f140c35cd3d38510fbac3fce44b1c7c90427a95f375c3c29e95",
+      "artifact_hash": "sha256:47574e13c575c16be6fddf802719961eeb199ac29aa261c32bc8cee7ae5fee01",
+      "source_sha256": "sha256:570aa02dc504ffa9cbee0c09a245187b089dc83c26b1ae3bea7f0c8cdec7ddda"
+    },
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "skill_id": "FINANCE.PROJECT_PNL.GET",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:2c12cd1d89176606949729c8cfcee8b9a84ecacb0cef2fc539dd89928de1c995",
+      "artifact_hash": "sha256:20f8670c281f8fd49604c2c9cb012fbac767e65847415bae6c95b4954cd68f2f",
+      "source_sha256": "sha256:0ff9a8dcfda1079b078e1f5f4c8f66fc5517686fe2d0ef90c5833b51f1fdbb2c"
+    }
+  ],
+  "activation_owner": "W80-CA00W-B.7",
+  "content_hash": "sha256:ece0b73924707cc2a6be30c96d51bb046d0f1cfb3b76e5ada006be2c43b3c464"
+}

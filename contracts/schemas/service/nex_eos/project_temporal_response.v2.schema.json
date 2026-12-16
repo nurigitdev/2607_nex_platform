@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/project-temporal-response.v2.json",
+  "title": "Temporal Project Response v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation_id", "selector", "authority", "query_hash", "result_hash"],
+  "properties": {
+    "schema_version": {"enum": ["eos.temporal-project-list.v1", "eos.temporal-project-get.v1"]},
+    "operation_id": {"enum": ["PROJECT.PROJECT.LIST", "PROJECT.PROJECT.GET"]},
+    "selector": {"type": "object"},
+    "items": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/project"}},
+    "item": {"oneOf": [{"$ref": "#/$defs/project"}, {"type": "null"}]},
+    "next_cursor": {"type": ["string", "null"]},
+    "omission_reason_codes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["current_authorization_revision", "decided_at", "fresh"],
+      "properties": {
+        "current_authorization_revision": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+        "decided_at": {"type": ["string", "null"], "format": "date-time"},
+        "fresh": {"type": "boolean"}
+      }
+    },
+    "query_hash": {"$ref": "#/$defs/hash"},
+    "result_hash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_code", "name", "status", "currency", "membership_role", "authorized_as_of", "decision_ref"],
+      "properties": {
+        "project_code": {"type": "string", "pattern": "^[A-Z0-9]{11}$"},
+        "name": {"type": "string"},
+        "status": {"enum": ["ACTIVE", "INACTIVE", "CLOSING", "CLOSED"]},
+        "start_date": {"type": ["string", "null"], "format": "date"},
+        "end_date": {"type": ["string", "null"], "format": "date"},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "membership_role": {"type": "string"},
+        "authorized_as_of": {"type": "string", "format": "date-time"},
+        "decision_ref": {"$ref": "#/$defs/hash"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"operation_id": {"const": "PROJECT.PROJECT.LIST"}}},
+      "then": {"required": ["items", "next_cursor", "omission_reason_codes"]},
+      "else": {"required": ["item"]}
+    }
+  ]
+}

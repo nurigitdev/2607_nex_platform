@@ -1,0 +1,163 @@
+{
+  "schema_version": "nex.mybee.temporal-read-artifact-admission.v1",
+  "artifact_set_id": "nex-mybee-w80-ca00wb-temporal-read-artifacts-v1",
+  "artifact_set_version": 1,
+  "state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
+  "runtime_selectable": false,
+  "admitted_at": "2026-12-16T00:00:00Z",
+  "nsl_runtime": {
+    "package_version": "0.2.1",
+    "wheel_lock_ref": "deployment/locks/nsl-v0.2.1-wheel.json",
+    "wheel_lock_sha256": "sha256:7efa6376602f1c89951657ba170a51ae7157189a0f46e607cebbb9ef949964ea"
+  },
+  "openapi": {
+    "path": "contracts/openapi/nex-eos.openapi.yaml",
+    "sha256": "sha256:11f588d76212d1e955f0c77c24ff6c0a630551ae6837ebd85a5e68cc56113b0e"
+  },
+  "tool_catalog": {
+    "path": "domains/mybee/skills/m1_checkpoint/tool_catalog.v7.json",
+    "sha256": "sha256:fe43372f4735147b2f876f8ab2c8700a1f9c3fe25d736ed9914b10bb05e39de6"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp",
+    "file_sha256": "sha256:16c120e636b2d2e037801d74a4c36c1dbe14fef4a643bfac1d746003ed8af966",
+    "package_hash": "sha256:504bfb86acc113c069966d78161100005e12f2d6e24401e8f22c2389a25eecbe",
+    "signature_algorithm": "Ed25519",
+    "signing_key_id": "release:nex-mybee-w80-ca00wb-temporal-reads-2026-12-v9",
+    "public_key_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v9.json",
+    "public_key_sha256": "sha256:3dcff4c62ee8963678d4c70570b1ec45ffbd828977e0c1a00ff1ec1b56c59f1f",
+    "signature_status": "VERIFIED"
+  },
+  "operations": [
+    {
+      "domain_code": "D12_PROJECT",
+      "canonical_operation_id": "PROJECT.PROJECT.LIST",
+      "provider_operation_id": "PROJECT.PROJECT.LIST.TEMPORAL",
+      "skill_id": "PROJECT.PROJECT.LIST",
+      "skill_version": "2.0.0",
+      "tool_version": "2.0.0",
+      "semantic_hash": "sha256:df4fc7db1beff977e3bc05b932897cf772694a65bfb3dbafe67c5705d62ac633",
+      "artifact_hash": "sha256:77f959188c9898826e269224884263f26874bc281142c924dbf1fba9d7b84f22",
+      "source": {
+        "path": "domains/mybee/skills/d12_project/project_project_list.v2.ns",
+        "sha256": "sha256:f2520912661ff5646f809c699e0afc7fff66396d4e867dccfd5fb916e923d9de",
+        "derived_from": {
+          "repository": "nurigitdev/2608_nsl",
+          "revision": "f5d899bb611ee2cd65ce9f6544ed6e51b450b7d4",
+          "path": "examples/project_operations/project_project_list.ns",
+          "source_sha256": "sha256:49b1318f3bdc83d0ff632858dcc529ba891654159e2954795801c61ef2908121"
+        }
+      },
+      "oa_action": "project:project:read",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1projects:temporal-list/post",
+      "request_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_temporal_list_request.v2.schema.json",
+        "sha256": "sha256:ec16c95240887e30a9ee412357fcfc1e480e5968b100d755ae73b5bc5352fdaa"
+      },
+      "response_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
+        "sha256": "sha256:093546ed26b5f99817133a9c7efd317a18e480b23cb1ceec9680e053288f05b0"
+      },
+      "operation_semantics": "READ",
+      "side_effect_free": true
+    },
+    {
+      "domain_code": "D12_PROJECT",
+      "canonical_operation_id": "PROJECT.PROJECT.GET",
+      "provider_operation_id": "PROJECT.PROJECT.GET.TEMPORAL",
+      "skill_id": "PROJECT.PROJECT.GET",
+      "skill_version": "2.0.0",
+      "tool_version": "2.0.0",
+      "semantic_hash": "sha256:6b0db8933a6f6ded1381e3903f107c5937f3abeec0c15264db077f69004f8609",
+      "artifact_hash": "sha256:d33abe493b679707ae4fdffebf7e8eed4bead0a0525d50db357d79a6f42de52d",
+      "source": {
+        "path": "domains/mybee/skills/d12_project/project_project_get.v2.ns",
+        "sha256": "sha256:03870d84ec00573f117ebe8a1ceb6ab0d067fc90a1c2e3c18beab107b64912f7",
+        "derived_from": {
+          "repository": "nurigitdev/2608_nsl",
+          "revision": "f5d899bb611ee2cd65ce9f6544ed6e51b450b7d4",
+          "path": "examples/project_operations/project_project_get.ns",
+          "source_sha256": "sha256:698d67806bfc275f5090bb124c26a687f0f5748e700e15673c135fb981c16ba4"
+        }
+      },
+      "oa_action": "project:project:read",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1projects:temporal-get/post",
+      "request_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_temporal_get_request.v2.schema.json",
+        "sha256": "sha256:88e68ed4871ceb2b5d9beec5b36da48bd38196e69aa8a8cf260fe413a5eb11c9"
+      },
+      "response_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
+        "sha256": "sha256:093546ed26b5f99817133a9c7efd317a18e480b23cb1ceec9680e053288f05b0"
+      },
+      "operation_semantics": "READ",
+      "side_effect_free": true
+    },
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "provider_operation_id": "FINANCE.PROJECT_PNL.LIST.TEMPORAL",
+      "skill_id": "FINANCE.PROJECT_PNL.LIST",
+      "skill_version": "1.0.0",
+      "tool_version": "1.0.0",
+      "semantic_hash": "sha256:55adff7d52305f140c35cd3d38510fbac3fce44b1c7c90427a95f375c3c29e95",
+      "artifact_hash": "sha256:47574e13c575c16be6fddf802719961eeb199ac29aa261c32bc8cee7ae5fee01",
+      "source": {
+        "path": "domains/mybee/skills/d04_accounting/project_pnl_list.v1.ns",
+        "sha256": "sha256:570aa02dc504ffa9cbee0c09a245187b089dc83c26b1ae3bea7f0c8cdec7ddda",
+        "derived_from": null
+      },
+      "oa_action": "project:pnl:read",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1finance~1project-pnl:temporal-list/post",
+      "request_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_pnl_temporal_list_request.v1.schema.json",
+        "sha256": "sha256:02bcf0fcac879aba100226bac84347077117e267295cf5fc244700dc9267840c"
+      },
+      "response_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
+        "sha256": "sha256:bb6422ab790f6b8e81ba2989d18ebf40e7d57b627f0553c9d833aaec73113203"
+      },
+      "operation_semantics": "READ",
+      "side_effect_free": true
+    },
+    {
+      "domain_code": "D04_ACCOUNTING",
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "provider_operation_id": "FINANCE.PROJECT_PNL.GET.TEMPORAL",
+      "skill_id": "FINANCE.PROJECT_PNL.GET",
+      "skill_version": "2.0.0",
+      "tool_version": "2.0.0",
+      "semantic_hash": "sha256:2c12cd1d89176606949729c8cfcee8b9a84ecacb0cef2fc539dd89928de1c995",
+      "artifact_hash": "sha256:20f8670c281f8fd49604c2c9cb012fbac767e65847415bae6c95b4954cd68f2f",
+      "source": {
+        "path": "domains/mybee/skills/d04_accounting/project_pnl_get.v2.ns",
+        "sha256": "sha256:0ff9a8dcfda1079b078e1f5f4c8f66fc5517686fe2d0ef90c5833b51f1fdbb2c",
+        "derived_from": {
+          "repository": "nurigitdev/2607_nex_platform",
+          "revision": "5b37a087",
+          "path": "domains/mybee/skills/d04_accounting/project_pnl_get.v1.ns",
+          "source_sha256": "sha256:2c5a431f96308f2a88ca574eb3c4844a1006a25bc43e337dc9e92af52d19f0a8"
+        }
+      },
+      "oa_action": "project:pnl:read",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1finance~1project-pnl:temporal-get/post",
+      "request_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_pnl_temporal_get_request.v2.schema.json",
+        "sha256": "sha256:38eb4cb4d0893c4e6a767e62c06b5181499f72c32123a7303dff2b536886d4bc"
+      },
+      "response_schema": {
+        "path": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
+        "sha256": "sha256:bb6422ab790f6b8e81ba2989d18ebf40e7d57b627f0553c9d833aaec73113203"
+      },
+      "operation_semantics": "READ",
+      "side_effect_free": true
+    }
+  ],
+  "activation_boundary": {
+    "owner": "W80-CA00W-B.7",
+    "registry_changed": false,
+    "activation_lock_changed": false,
+    "compose_changed": false
+  },
+  "content_hash": "sha256:4c46dbe3ebee37529bdaa15466df4e8b8f20573abc1dd90e5104d1d8bb580e63"
+}
