@@ -501,6 +501,13 @@ W80-CA00W-B query and NSL activation stage begins:
 
 [`NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md`](NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md).
 
+W80-CA00W-A is now closed. Its actual EOS/OA PostgreSQL Gate passed with
+disposable-schema zero residue, fresh authority revocation, immutable temporal
+membership evidence, OA snapshot replay/stale-version handling, restart, and
+cross-Tenant denial. Stage B entry is approved without activating any NSL or
+public query surface:
+[`docs/slices/mybee_phase1_w80_ca00wa5_protected_postgres_gate_and_stage_b_entry.md`](../../slices/mybee_phase1_w80_ca00wa5_protected_postgres_gate_and_stage_b_entry.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

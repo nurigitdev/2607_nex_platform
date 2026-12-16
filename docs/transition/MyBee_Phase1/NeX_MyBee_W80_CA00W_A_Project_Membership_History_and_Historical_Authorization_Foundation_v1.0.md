@@ -3,14 +3,16 @@
 ## 1. Status And Authority
 
 - Decision date: `2026-12-16`
-- Status: `DESIGN_CLOSED_IMPLEMENTATION_REQUIRED`
+- Status: `CLOSED_STAGE_B_ENTRY_APPROVED`
 - Repository: `nurigitdev/2607_nex_platform`
 - Reviewed branch: `codex/mybee-w80-diagnostic-logging`
 - Reviewed source commit: `212e629c05391f30c352a1b850a40391aad39991`
-- Runtime code changes by this document: none
-- EOS database migration: expected
-- OA database migration: not expected unless the source audit finds that the
-  durable entitlement inbox cannot satisfy the retention contract
+- Runtime code changes by this document: completed by `W80-CA00W-A.2` through
+  `W80-CA00W-A.4`
+- EOS database migration: `2577_eos_project_membership_history` applied and
+  protected
+- OA database migration: not required; the durable entitlement inbox satisfies
+  the admitted retention and completeness contract
 - Remote model provider: not required
 
 This controlled amendment is the first of two deliberately separated stages:
@@ -613,3 +615,27 @@ durable membership history
 This order keeps model and Skill behavior downstream of deterministic business
 history and fresh authorization. It also gives current Project operations an
 immediate rollback path if historical-read admission must be disabled.
+
+## 17. Implementation Closure And Stage-B Entry Decision
+
+Stage A closed on `2026-12-16` with the following evidence:
+
+- EOS current membership and immutable temporal history commit in one
+  transaction, including add, role change, removal, and reactivation.
+- OA keeps `oa_project_grant` as the current projection and resolves historical
+  evidence from admitted immutable entitlement snapshots.
+- The protected `HISTORICAL_SELF` decision revalidates current subject,
+  membership, and read scope; historical WRITE, future time, out-of-interval,
+  stale, divergent, and cross-Tenant requests fail closed.
+- Actual `nex_eos_test` and `nex_oa_test` migrations and the protected temporal
+  matrix passed in disposable schemas with zero residue.
+- Stage A focused matrix: `79 passed`.
+- OA Slice Gate: `1433 passed, 15 skipped`; statement `96.52%`, branch
+  `94.83%`.
+- EOS Slice Gate retained the W80-CA00W-A.2 result: `3283 passed, 89 skipped`;
+  statement `96.72%`, branch `94.47%`.
+
+Known pre-foundation partial intervals remain typed insufficiency rather than
+fabricated authority. `W80-CA00W-B` entry is approved. This approval does not
+activate an NSL Skill, Product Capability, IA profile, public Web route, new
+worker, process, queue, or database table.
