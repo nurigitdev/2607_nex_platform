@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectPnlBusinessSummary } from "./BusinessResultCard";
+import type {
+  ProjectPnlBusinessSummary,
+  TemporalReadBusinessSummary,
+} from "./BusinessResultCard";
 import { presentBusinessResult } from "./businessResultPresentation";
 
 const SUMMARY: ProjectPnlBusinessSummary = {
@@ -40,5 +43,56 @@ describe("Project P&L business result presentation", () => {
       allocatedCost: "0",
       operatingResult: "-165,000",
     });
+  });
+});
+
+describe("Temporal Project READ presentation", () => {
+  it("renders Korean-default filters and owner-safe Project identity", () => {
+    const summary: TemporalReadBusinessSummary = {
+      resultType: "MYBEE.TEMPORAL_READ",
+      schemaVersion: "ae_business_result_summary.v1",
+      operationId: "PROJECT.PROJECT.LIST",
+      outcome: "QUERY_COMPLETED",
+      filter: {
+        mode: "CURRENT",
+        rangeStart: "2026-12-17T00:00:00Z",
+        rangeEnd: "2026-12-17T00:00:00Z",
+        statusFilter: ["ACTIVE"],
+      },
+      items: [{
+        projectCode: "VO00D260001",
+        projectName: "Orion",
+        status: "ACTIVE",
+        startDate: "2026-01-01",
+        endDate: null,
+        currency: "KRW",
+        membershipRole: "MEMBER",
+        authorizedAsOf: "2026-12-17T00:00:00Z",
+        periodLabel: null,
+        freshness: null,
+        reconciliationStatus: null,
+        postedRevenue: null,
+        postedDirectCost: null,
+        postedAllocatedCost: null,
+        postedOperatingResult: null,
+      }],
+      nextPageAvailable: false,
+      omissionReasonCodes: [],
+      fresh: true,
+      decidedAt: "2026-12-17T00:00:00Z",
+      sourceResultHash: `sha256:${"a".repeat(64)}`,
+    };
+
+    expect(presentBusinessResult({ status: "SUCCEEDED", businessSummary: summary }))
+      .toMatchObject({
+        kind: "temporal-read",
+        title: "Project 조회 결과",
+        filterLabel: "2026-12-17 ~ 2026-12-17 · ACTIVE",
+        items: [{
+          projectCode: "VO00D260001",
+          projectName: "Orion",
+          detailLabel: "ACTIVE · MEMBER",
+        }],
+      });
   });
 });

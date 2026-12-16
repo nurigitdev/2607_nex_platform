@@ -135,6 +135,9 @@ export function projectBusinessResultSummary(value) {
   if (value.result_type === "FINANCE.PROJECT_PNL") {
     return projectProjectPnlSummary(value);
   }
+  if (value.result_type === "MYBEE.TEMPORAL_READ") {
+    return projectTemporalReadSummary(value);
+  }
   if (value.result_type !== "FINANCE.VOUCHER_DRAFT") return null;
   if (
     value.summary_schema_version !== "ae_business_result_summary.v1" ||
@@ -187,6 +190,132 @@ export function projectBusinessResultSummary(value) {
     accountCodes: Object.freeze(accountCodes),
     projectCode,
     businessObjectLink: null
+  });
+}
+
+function projectTemporalReadSummary(value) {
+  if (
+    !hasExactKeys(value, ["result_type", "summary_schema_version", "summary"]) ||
+    value.summary_schema_version !== "ae_business_result_summary.v1" ||
+    !value.summary ||
+    typeof value.summary !== "object"
+  ) {
+    throw invalidBusinessSummary();
+  }
+  const summary = value.summary;
+  if (!hasExactKeys(summary, [
+    "operation_id",
+    "outcome",
+    "filter",
+    "items",
+    "next_page_available",
+    "omission_reason_codes",
+    "fresh",
+    "decided_at",
+    "source_result_hash"
+  ]) || summary.outcome !== "QUERY_COMPLETED") {
+    throw invalidBusinessSummary();
+  }
+  const operations = [
+    "PROJECT.PROJECT.LIST",
+    "PROJECT.PROJECT.GET",
+    "FINANCE.PROJECT_PNL.LIST",
+    "FINANCE.PROJECT_PNL.GET"
+  ];
+  const operationId = enumText(summary.operation_id, operations);
+  const sourceResultHash = hashRef(summary.source_result_hash);
+  const filter = projectTemporalFilter(summary.filter);
+  const items = Array.isArray(summary.items)
+    ? summary.items.map(projectTemporalReadItem)
+    : null;
+  const omissions = boundedStringListAllowEmpty(
+    summary.omission_reason_codes, 32, 96
+  );
+  if (
+    !operationId ||
+    !sourceResultHash ||
+    !filter ||
+    !items ||
+    !omissions ||
+    items.length > 100 ||
+    typeof summary.next_page_available !== "boolean" ||
+    typeof summary.fresh !== "boolean"
+  ) {
+    throw invalidBusinessSummary();
+  }
+  return Object.freeze({
+    resultType: "MYBEE.TEMPORAL_READ",
+    schemaVersion: "ae_business_result_summary.v1",
+    operationId,
+    outcome: "QUERY_COMPLETED",
+    filter,
+    items: Object.freeze(items),
+    nextPageAvailable: summary.next_page_available,
+    omissionReasonCodes: Object.freeze(omissions),
+    fresh: summary.fresh,
+    decidedAt: optionalText(summary.decided_at),
+    sourceResultHash
+  });
+}
+
+function projectTemporalFilter(value) {
+  if (!value || typeof value !== "object" || !hasExactKeys(value, [
+    "mode", "range_start", "range_end", "status_filter"
+  ])) return null;
+  const mode = requiredBoundedText(value.mode, 32);
+  const statusFilter = boundedStringListAllowEmpty(value.status_filter, 8, 32);
+  if (!mode || !statusFilter) return null;
+  return Object.freeze({
+    mode,
+    rangeStart: optionalText(value.range_start),
+    rangeEnd: optionalText(value.range_end),
+    statusFilter: Object.freeze(statusFilter)
+  });
+}
+
+function projectTemporalReadItem(value) {
+  const keys = [
+    "project_code", "project_name", "status", "start_date", "end_date",
+    "currency", "membership_role", "authorized_as_of", "period_label",
+    "freshness", "reconciliation_status", "posted_revenue",
+    "posted_direct_cost", "posted_allocated_cost", "posted_operating_result"
+  ];
+  if (!value || typeof value !== "object" || !hasExactKeys(value, keys)) {
+    throw invalidBusinessSummary();
+  }
+  const projectCode = requiredBoundedText(value.project_code, 128);
+  const projectName = requiredBoundedText(value.project_name, 256);
+  const currency = requiredBoundedText(value.currency, 16);
+  if (!projectCode || !projectName || !currency) throw invalidBusinessSummary();
+  const amount = item => item === null ? null : signedDecimalText(item);
+  const amounts = [
+    value.posted_revenue,
+    value.posted_direct_cost,
+    value.posted_allocated_cost,
+    value.posted_operating_result
+  ].map(amount);
+  if (amounts.some((item, index) => item === null && [
+    value.posted_revenue,
+    value.posted_direct_cost,
+    value.posted_allocated_cost,
+    value.posted_operating_result
+  ][index] !== null)) throw invalidBusinessSummary();
+  return Object.freeze({
+    projectCode,
+    projectName,
+    status: optionalText(value.status),
+    startDate: optionalText(value.start_date),
+    endDate: optionalText(value.end_date),
+    currency: currency.toUpperCase(),
+    membershipRole: optionalText(value.membership_role),
+    authorizedAsOf: optionalText(value.authorized_as_of),
+    periodLabel: optionalText(value.period_label),
+    freshness: optionalText(value.freshness),
+    reconciliationStatus: optionalText(value.reconciliation_status),
+    postedRevenue: amounts[0],
+    postedDirectCost: amounts[1],
+    postedAllocatedCost: amounts[2],
+    postedOperatingResult: amounts[3]
   });
 }
 
@@ -424,6 +553,15 @@ function boundedStringList(value, maximumItems, maximumLength) {
   const items = value.map(item => requiredBoundedText(item, maximumLength));
   if (items.some(item => item === null) || new Set(items).size !== items.length) {
     return [];
+  }
+  return items;
+}
+
+function boundedStringListAllowEmpty(value, maximumItems, maximumLength) {
+  if (!Array.isArray(value) || value.length > maximumItems) return null;
+  const items = value.map(item => requiredBoundedText(item, maximumLength));
+  if (items.some(item => item === null) || new Set(items).size !== items.length) {
+    return null;
   }
   return items;
 }

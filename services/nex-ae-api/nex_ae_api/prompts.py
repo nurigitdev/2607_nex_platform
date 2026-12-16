@@ -322,6 +322,27 @@ _MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT = (
     "field."
 )
 
+_MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT = (
+    _MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT
+    + " For owner-scoped Project discovery, use PROJECT.PROJECT.LIST for a "
+    "collection and PROJECT.PROJECT.GET for one Project detail. For owner-scoped "
+    "Project profit-and-loss reads, use FINANCE.PROJECT_PNL.LIST for a collection "
+    "and FINANCE.PROJECT_PNL.GET for one Project period. Do not use "
+    "FINANCE.PROJECT_PNL.RECONCILE for view, list, show, or read requests; reserve "
+    "RECONCILE for an explicit calculate, refresh, rebuild, or reconcile command. "
+    "Temporal READ parameters may use project_code or project_name, temporal_mode, "
+    "as_of, range_start, range_end, fiscal_year, fiscal_month, status_filter, limit, "
+    "cursor, and projection_version only. Dates use YYYY-MM-DD. temporal_mode is "
+    "CURRENT, AS_OF, DATE_RANGE, FISCAL_YEAR, or FISCAL_MONTH. status_filter uses "
+    "ACTIVE, HOLD or INACTIVE, CLOSING, or CLOSED. A one-Project GET requires an "
+    "explicit Project Code or one unambiguous Project name. The word close or "
+    "Korean 종료 without distinguishing CLOSING from CLOSED is ambiguous. Never "
+    "emit tenant, subject, Company ID, Project UUID, membership evidence, OA "
+    "decision, authority receipt, period UUID, payroll detail, or hidden reasoning. "
+    "If Project identity, status, period, or read-versus-reconcile meaning is "
+    "ambiguous, require clarification instead of selecting the first candidate."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -457,6 +478,25 @@ _MYBEE_PROJECT_DELEGATION_PLAN_V3_CONTENT = (
 )
 
 AE_HISTORICAL_PROMPT_SEEDS = [
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v19",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "PROJECT_APPLICATION_BUDGET_INTENT_V19",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "status": "REPLAY_ONLY",
+        },
+    ),
     PromptSeed(
         service_id="nex-ae-api",
         purpose="intent_resolution",
@@ -957,10 +997,10 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v19",
+        version="v20",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_PROJECT_APPLICATION_BUDGET_INTENT_V19_CONTENT,
+        content=_MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
@@ -983,6 +1023,14 @@ AE_PROMPT_SEEDS = [
             "project_application_draft": "PROJECT.APPLICATION.CREATE",
             "project_budget_intent": "ROUGH_OR_ACCOUNT_DETAILED_CANDIDATE",
             "project_application_authority": "runtime_oa_eos_only",
+            "temporal_project_reads": [
+                "PROJECT.PROJECT.LIST",
+                "PROJECT.PROJECT.GET",
+                "FINANCE.PROJECT_PNL.LIST",
+                "FINANCE.PROJECT_PNL.GET",
+            ],
+            "temporal_authority": "runtime_eos_oa_stage_a_only",
+            "read_reconcile_separation": "strict",
             "clarification_question_limit": 4,
         },
     ),
@@ -1179,8 +1227,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 Project application Budget intent activation",
-        correlation_id="project-application-budget-intent-prompt-v19",
+        reason="W80 temporal Project and P&L READ intent activation",
+        correlation_id="temporal-project-read-intent-prompt-v20",
     )
 
 

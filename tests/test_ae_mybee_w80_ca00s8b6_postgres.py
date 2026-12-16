@@ -69,7 +69,7 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
         restarted = SqlAlchemyAePromptRegistryStore(sessions)
         binding = restarted.get_binding(AE_INTENT_RESOLUTION_BINDING)
         version = restarted.get_template_version(binding["prompt_template_version_id"])
-        assert version["version"] == "v19"
+        assert version["version"] == "v20"
         assert version["metadata"]["project_application_draft"] == (
             "PROJECT.APPLICATION.CREATE"
         )
@@ -84,7 +84,7 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
                     "new_prompt_template_version_id "
                     "FROM ae_prompt_binding_history "
                     "WHERE correlation_id = "
-                    "'project-application-budget-intent-prompt-v19'"
+                    "'temporal-project-read-intent-prompt-v20'"
                 )
             ).mappings().one()
             assert str(history["old_prompt_template_version_id"]) == before[

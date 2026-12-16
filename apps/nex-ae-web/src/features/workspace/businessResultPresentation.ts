@@ -2,6 +2,7 @@ import type {
   BusinessSummary,
   ProjectAllocationBusinessSummary,
   ProjectPnlBusinessSummary,
+  TemporalReadBusinessSummary,
   VoucherBusinessSummary,
   WorkspaceResultProjection,
 } from "./BusinessResultCard";
@@ -57,10 +58,24 @@ export interface ProjectPnlResultPresentation extends CommonBusinessResultPresen
   readonly operatingResult: string;
 }
 
+export interface TemporalReadResultPresentation extends CommonBusinessResultPresentation {
+  readonly kind: "temporal-read";
+  readonly filterLabel: string;
+  readonly items: readonly {
+    readonly projectCode: string;
+    readonly projectName: string;
+    readonly periodLabel: string | null;
+    readonly detailLabel: string;
+    readonly amountLabel: string | null;
+  }[];
+  readonly notice: string | null;
+}
+
 export type BusinessResultPresentation =
   | VoucherResultPresentation
   | ProjectAllocationResultPresentation
   | ProjectPnlResultPresentation
+  | TemporalReadResultPresentation
   | GenericResultPresentation;
 
 export function presentBusinessResult(
@@ -77,6 +92,9 @@ export function presentBusinessResult(
   if (summary?.resultType === "FINANCE.PROJECT_PNL") {
     return presentProjectPnl(summary, common);
   }
+  if (summary?.resultType === "MYBEE.TEMPORAL_READ") {
+    return presentTemporalRead(summary, common);
+  }
   return {
     ...common,
     kind: "generic",
@@ -85,6 +103,53 @@ export function presentBusinessResult(
       ? "요청 처리가 끝났습니다. 표시 가능한 업무 요약을 확인해 주세요."
       : "요청을 완료하지 못했습니다. 아래 안내를 확인해 주세요.",
   };
+}
+
+function presentTemporalRead(
+  summary: TemporalReadBusinessSummary,
+  common: CommonBusinessResultPresentation,
+): TemporalReadResultPresentation {
+  const pnl = summary.operationId.startsWith("FINANCE.");
+  const detail = summary.operationId.endsWith(".GET");
+  return {
+    ...common,
+    kind: "temporal-read",
+    title: pnl ? "Project 손익 조회 결과" : "Project 조회 결과",
+    description: detail
+      ? "요청한 Project의 권한 범위 내 상세 결과입니다."
+      : "현재 권한과 지정한 기간을 기준으로 조회한 결과입니다.",
+    filterLabel: temporalFilterLabel(summary),
+    items: summary.items.map(item => ({
+      projectCode: item.projectCode,
+      projectName: item.projectName,
+      periodLabel: item.periodLabel,
+      detailLabel: item.periodLabel
+        ? `${item.periodLabel} · ${freshnessLabel(item.freshness)}`
+        : [item.status, item.membershipRole].filter(Boolean).join(" · ") || "조회 가능",
+      amountLabel: item.postedOperatingResult === null
+        ? null
+        : `영업손익 ${formatMoneyNumber(item.postedOperatingResult, item.currency)}`,
+    })),
+    notice: summary.nextPageAvailable
+      ? "추가 결과가 있습니다. 다음 페이지를 조회할 수 있습니다."
+      : summary.omissionReasonCodes.length > 0
+        ? "권한 또는 증적 조건에 따라 일부 항목이 제외되었습니다."
+        : null,
+  };
+}
+
+function temporalFilterLabel(summary: TemporalReadBusinessSummary): string {
+  const range = summary.filter.rangeStart && summary.filter.rangeEnd
+    ? `${summary.filter.rangeStart.slice(0, 10)} ~ ${summary.filter.rangeEnd.slice(0, 10)}`
+    : summary.filter.mode === "CURRENT" ? "현재" : summary.filter.mode;
+  const statuses = summary.filter.statusFilter.length > 0
+    ? ` · ${summary.filter.statusFilter.join(", ")}`
+    : "";
+  return `${range}${statuses}`;
+}
+
+function freshnessLabel(value: string | null): string {
+  return value === "CURRENT" ? "최신" : "갱신 확인 필요";
 }
 
 function presentProjectPnl(
@@ -203,6 +268,11 @@ function businessResultTitle(summary: BusinessSummary | null): string {
   if (summary?.resultType === "FINANCE.VOUCHER_DRAFT") return "전표 등록 결과";
   if (summary?.resultType === "FINANCE.PROJECT_ALLOCATION") return "프로젝트 배부 결과";
   if (summary?.resultType === "FINANCE.PROJECT_PNL") return "Project 손익 결과";
+  if (summary?.resultType === "MYBEE.TEMPORAL_READ") {
+    return summary.operationId.startsWith("FINANCE.")
+      ? "Project 손익 조회 결과"
+      : "Project 조회 결과";
+  }
   return "요청 처리 결과";
 }
 

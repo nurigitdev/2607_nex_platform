@@ -8,6 +8,15 @@ BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION = "ae_business_result_summary.v1"
 VOUCHER_DRAFT_RESULT_TYPE = "FINANCE.VOUCHER_DRAFT"
 PROJECT_ALLOCATION_RESULT_TYPE = "FINANCE.PROJECT_ALLOCATION"
 PROJECT_PNL_RESULT_TYPE = "FINANCE.PROJECT_PNL"
+TEMPORAL_READ_RESULT_TYPE = "MYBEE.TEMPORAL_READ"
+_TEMPORAL_READ_OPERATIONS = frozenset(
+    {
+        "PROJECT.PROJECT.LIST",
+        "PROJECT.PROJECT.GET",
+        "FINANCE.PROJECT_PNL.LIST",
+        "FINANCE.PROJECT_PNL.GET",
+    }
+)
 _VOUCHER_OUTCOMES = frozenset(
     {"COMMITTED", "NOT_COMMITTED", "UNKNOWN_COMMIT_STATE"}
 )
@@ -74,6 +83,8 @@ def admit_business_result_summary(
         return _admit_project_allocation_summary(value)
     if result_type == PROJECT_PNL_RESULT_TYPE:
         return _admit_project_pnl_summary(value)
+    if result_type == TEMPORAL_READ_RESULT_TYPE:
+        return _admit_temporal_read_summary(value)
     if result_type != VOUCHER_DRAFT_RESULT_TYPE:
         return None
     if set(value) != {"result_type", "summary_schema_version", "summary"}:
@@ -212,6 +223,69 @@ def build_project_pnl_summary(
             "projection_version": projection.get("projection_version"),
             "projection_hash": projection.get("projection_hash"),
             "direct_source_pool_count": len(pools),
+        },
+    }
+    admitted = admit_business_result_summary(summary, strict=True)
+    assert admitted is not None
+    return admitted
+
+
+def build_temporal_read_summary(
+    *, operation_id: str, owner_result: Mapping[str, Any]
+) -> dict[str, Any]:
+    if operation_id not in _TEMPORAL_READ_OPERATIONS:
+        raise BusinessResultSummaryError("Temporal READ operation is unsupported.")
+    if owner_result.get("operation_id") != operation_id:
+        raise BusinessResultSummaryError("Temporal READ owner result is mismatched.")
+    selector = owner_result.get(
+        "selector" if operation_id.startswith("PROJECT.") else "applied_selector"
+    )
+    if not isinstance(selector, Mapping):
+        raise BusinessResultSummaryError("Temporal READ selector is invalid.")
+    if operation_id.endswith(".LIST"):
+        raw_items = owner_result.get("items")
+    else:
+        item = owner_result.get("item")
+        raw_items = [] if item is None else [item]
+    if (
+        not isinstance(raw_items, Sequence)
+        or isinstance(raw_items, (str, bytes))
+        or len(raw_items) > 100
+    ):
+        raise BusinessResultSummaryError("Temporal READ items are invalid.")
+    items = [_temporal_read_item(operation_id, item) for item in raw_items]
+    authority = owner_result.get("authority")
+    if not isinstance(authority, Mapping):
+        raise BusinessResultSummaryError("Temporal READ authority is invalid.")
+    omissions = owner_result.get("omission_reason_codes", [])
+    if (
+        not isinstance(omissions, Sequence)
+        or isinstance(omissions, (str, bytes))
+        or len(omissions) > 32
+    ):
+        raise BusinessResultSummaryError("Temporal READ omission reasons are invalid.")
+    summary = {
+        "result_type": TEMPORAL_READ_RESULT_TYPE,
+        "summary_schema_version": BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION,
+        "summary": {
+            "operation_id": operation_id,
+            "outcome": "QUERY_COMPLETED",
+            "filter": _temporal_filter(selector),
+            "items": items,
+            "next_page_available": bool(owner_result.get("next_cursor")),
+            "omission_reason_codes": sorted(
+                {
+                    _required_text("omission_reason_code", value, 96)
+                    for value in omissions
+                }
+            ),
+            "fresh": authority.get("fresh") is True,
+            "decided_at": _optional_text(
+                "decided_at", authority.get("decided_at"), 64
+            ),
+            "source_result_hash": _hash_ref(
+                "source_result_hash", owner_result.get("result_hash")
+            ),
         },
     }
     admitted = admit_business_result_summary(summary, strict=True)
@@ -360,6 +434,190 @@ def _admit_project_pnl_summary(value: Mapping[str, Any]) -> dict[str, Any]:
                 "direct_source_pool_count", summary.get("direct_source_pool_count")
             ),
         },
+    }
+
+
+def _admit_temporal_read_summary(value: Mapping[str, Any]) -> dict[str, Any]:
+    if set(value) != {"result_type", "summary_schema_version", "summary"}:
+        raise BusinessResultSummaryError("Temporal READ summary fields are invalid.")
+    if value.get("summary_schema_version") != BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION:
+        raise BusinessResultSummaryError("Temporal READ schema version is invalid.")
+    summary = value.get("summary")
+    expected = {
+        "operation_id",
+        "outcome",
+        "filter",
+        "items",
+        "next_page_available",
+        "omission_reason_codes",
+        "fresh",
+        "decided_at",
+        "source_result_hash",
+    }
+    if not isinstance(summary, Mapping) or set(summary) != expected:
+        raise BusinessResultSummaryError("Temporal READ payload is invalid.")
+    operation_id = _required_text("operation_id", summary.get("operation_id"), 160)
+    if operation_id not in _TEMPORAL_READ_OPERATIONS:
+        raise BusinessResultSummaryError("Temporal READ operation is invalid.")
+    if summary.get("outcome") != "QUERY_COMPLETED":
+        raise BusinessResultSummaryError("Temporal READ outcome is invalid.")
+    items = summary.get("items")
+    if (
+        not isinstance(items, Sequence)
+        or isinstance(items, (str, bytes))
+        or len(items) > 100
+    ):
+        raise BusinessResultSummaryError("Temporal READ items are invalid.")
+    codes = []
+    admitted_items = []
+    for item in items:
+        admitted_item = _admit_temporal_read_item(item)
+        admitted_items.append(admitted_item)
+        codes.append((admitted_item["project_code"], admitted_item["period_label"] or ""))
+    if operation_id.endswith(".LIST") and codes != sorted(codes):
+        raise BusinessResultSummaryError("Temporal READ items must be ordered.")
+    omissions = summary.get("omission_reason_codes")
+    if (
+        not isinstance(omissions, Sequence)
+        or isinstance(omissions, (str, bytes))
+        or len(omissions) > 32
+    ):
+        raise BusinessResultSummaryError("Temporal READ omission reasons are invalid.")
+    admitted_omissions = [
+        _required_text("omission_reason_code", item, 96) for item in omissions
+    ]
+    if admitted_omissions != sorted(set(admitted_omissions)):
+        raise BusinessResultSummaryError("Temporal READ omission reasons are not canonical.")
+    if not isinstance(summary.get("next_page_available"), bool) or not isinstance(
+        summary.get("fresh"), bool
+    ):
+        raise BusinessResultSummaryError("Temporal READ flags are invalid.")
+    return {
+        "result_type": TEMPORAL_READ_RESULT_TYPE,
+        "summary_schema_version": BUSINESS_RESULT_SUMMARY_SCHEMA_VERSION,
+        "summary": {
+            "operation_id": operation_id,
+            "outcome": "QUERY_COMPLETED",
+            "filter": _admit_temporal_filter(summary.get("filter")),
+            "items": admitted_items,
+            "next_page_available": summary["next_page_available"],
+            "omission_reason_codes": admitted_omissions,
+            "fresh": summary["fresh"],
+            "decided_at": _optional_text("decided_at", summary.get("decided_at"), 64),
+            "source_result_hash": _hash_ref(
+                "source_result_hash", summary.get("source_result_hash")
+            ),
+        },
+    }
+
+
+def _temporal_filter(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "mode": _required_text("mode", value.get("mode"), 32),
+        "range_start": _optional_text("range_start", value.get("range_start"), 64),
+        "range_end": _optional_text("range_end", value.get("range_end"), 64),
+        "status_filter": [
+            _required_text("status_filter", item, 32)
+            for item in value.get("status_filter", [])
+        ],
+    }
+
+
+def _admit_temporal_filter(value: object) -> dict[str, Any]:
+    expected = {"mode", "range_start", "range_end", "status_filter"}
+    if not isinstance(value, Mapping) or set(value) != expected:
+        raise BusinessResultSummaryError("Temporal READ filter is invalid.")
+    statuses = value.get("status_filter")
+    if not isinstance(statuses, Sequence) or isinstance(statuses, (str, bytes)):
+        raise BusinessResultSummaryError("Temporal READ statuses are invalid.")
+    return {
+        "mode": _required_text("mode", value.get("mode"), 32),
+        "range_start": _optional_text("range_start", value.get("range_start"), 64),
+        "range_end": _optional_text("range_end", value.get("range_end"), 64),
+        "status_filter": [_required_text("status_filter", item, 32) for item in statuses],
+    }
+
+
+def _temporal_read_item(operation_id: str, value: object) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise BusinessResultSummaryError("Temporal READ item is invalid.")
+    pnl = operation_id.startswith("FINANCE.")
+    period_label = None
+    if pnl:
+        period_label = (
+            f"{_required_text('period_start', value.get('period_start'), 32)}"
+            f" ~ {_required_text('period_end', value.get('period_end'), 32)}"
+        )
+    return {
+        "project_code": _required_text("project_code", value.get("project_code"), 128),
+        "project_name": _required_text(
+            "project_name", value.get("project_name" if pnl else "name"), 256
+        ),
+        "status": _optional_text("status", value.get("status"), 32),
+        "start_date": _optional_text("start_date", value.get("start_date"), 32),
+        "end_date": _optional_text("end_date", value.get("end_date"), 32),
+        "currency": _required_text("currency", value.get("currency"), 16).upper(),
+        "membership_role": _optional_text(
+            "membership_role", value.get("membership_role"), 64
+        ),
+        "authorized_as_of": _optional_text(
+            "authorized_as_of", value.get("authorized_as_of"), 64
+        ),
+        "period_label": period_label,
+        "freshness": _optional_text("freshness", value.get("freshness"), 32),
+        "reconciliation_status": _optional_text(
+            "reconciliation_status", value.get("reconciliation_status"), 32
+        ),
+        "posted_revenue": _signed_amount("posted_revenue", value.get("posted_revenue")) if pnl else None,
+        "posted_direct_cost": _signed_amount("posted_direct_cost", value.get("posted_direct_cost")) if pnl else None,
+        "posted_allocated_cost": _signed_amount("posted_allocated_cost", value.get("posted_allocated_cost")) if pnl else None,
+        "posted_operating_result": _signed_amount("posted_operating_result", value.get("posted_operating_result")) if pnl else None,
+    }
+
+
+def _admit_temporal_read_item(value: object) -> dict[str, Any]:
+    expected = {
+        "project_code",
+        "project_name",
+        "status",
+        "start_date",
+        "end_date",
+        "currency",
+        "membership_role",
+        "authorized_as_of",
+        "period_label",
+        "freshness",
+        "reconciliation_status",
+        "posted_revenue",
+        "posted_direct_cost",
+        "posted_allocated_cost",
+        "posted_operating_result",
+    }
+    if not isinstance(value, Mapping) or set(value) != expected:
+        raise BusinessResultSummaryError("Temporal READ item fields are invalid.")
+    amounts = {}
+    for name in (
+        "posted_revenue",
+        "posted_direct_cost",
+        "posted_allocated_cost",
+        "posted_operating_result",
+    ):
+        amounts[name] = None if value.get(name) is None else _signed_amount(name, value.get(name))
+    return {
+        "project_code": _required_text("project_code", value.get("project_code"), 128),
+        "project_name": _required_text("project_name", value.get("project_name"), 256),
+        "status": _optional_text("status", value.get("status"), 32),
+        "start_date": _optional_text("start_date", value.get("start_date"), 32),
+        "end_date": _optional_text("end_date", value.get("end_date"), 32),
+        "currency": _required_text("currency", value.get("currency"), 16).upper(),
+        "membership_role": _optional_text("membership_role", value.get("membership_role"), 64),
+        "authorized_as_of": _optional_text("authorized_as_of", value.get("authorized_as_of"), 64),
+        "period_label": _optional_text("period_label", value.get("period_label"), 80),
+        "freshness": _optional_text("freshness", value.get("freshness"), 32),
+        "reconciliation_status": _optional_text(
+            "reconciliation_status", value.get("reconciliation_status"), 32
+        ),
+        **amounts,
     }
 
 

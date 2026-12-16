@@ -5,6 +5,7 @@ import {
   presentBusinessResult,
   type ProjectAllocationResultPresentation,
   type ProjectPnlResultPresentation,
+  type TemporalReadResultPresentation,
   type VoucherResultPresentation,
 } from "./businessResultPresentation";
 import styles from "./BusinessResultCard.module.css";
@@ -66,10 +67,50 @@ export interface ProjectPnlBusinessSummary {
   readonly directSourcePoolCount: number;
 }
 
+export interface TemporalReadBusinessSummary {
+  readonly resultType: "MYBEE.TEMPORAL_READ";
+  readonly schemaVersion: "ae_business_result_summary.v1";
+  readonly operationId:
+    | "PROJECT.PROJECT.LIST"
+    | "PROJECT.PROJECT.GET"
+    | "FINANCE.PROJECT_PNL.LIST"
+    | "FINANCE.PROJECT_PNL.GET";
+  readonly outcome: "QUERY_COMPLETED";
+  readonly filter: {
+    readonly mode: string;
+    readonly rangeStart: string | null;
+    readonly rangeEnd: string | null;
+    readonly statusFilter: readonly string[];
+  };
+  readonly items: readonly {
+    readonly projectCode: string;
+    readonly projectName: string;
+    readonly status: string | null;
+    readonly startDate: string | null;
+    readonly endDate: string | null;
+    readonly currency: string;
+    readonly membershipRole: string | null;
+    readonly authorizedAsOf: string | null;
+    readonly periodLabel: string | null;
+    readonly freshness: string | null;
+    readonly reconciliationStatus: string | null;
+    readonly postedRevenue: string | null;
+    readonly postedDirectCost: string | null;
+    readonly postedAllocatedCost: string | null;
+    readonly postedOperatingResult: string | null;
+  }[];
+  readonly nextPageAvailable: boolean;
+  readonly omissionReasonCodes: readonly string[];
+  readonly fresh: boolean;
+  readonly decidedAt: string | null;
+  readonly sourceResultHash: string;
+}
+
 export type BusinessSummary =
   | VoucherBusinessSummary
   | ProjectAllocationBusinessSummary
-  | ProjectPnlBusinessSummary;
+  | ProjectPnlBusinessSummary
+  | TemporalReadBusinessSummary;
 
 export interface WorkspaceResultProjection {
   readonly status: string;
@@ -105,6 +146,8 @@ export function BusinessResultCard({ result }: { readonly result: WorkspaceResul
         <ProjectAllocationSummary presentation={presentation} />
       ) : presentation.kind === "project-pnl" ? (
         <ProjectPnlSummary presentation={presentation} />
+      ) : presentation.kind === "temporal-read" ? (
+        <TemporalReadSummary presentation={presentation} />
       ) : (
         <p className={styles.genericMessage}>업무 결과 요약이 준비되지 않았습니다.</p>
       )}
@@ -118,6 +161,36 @@ export function BusinessResultCard({ result }: { readonly result: WorkspaceResul
         </ul>
       ) : null}
     </Card>
+  );
+}
+
+function TemporalReadSummary({
+  presentation,
+}: {
+  readonly presentation: TemporalReadResultPresentation;
+}) {
+  return (
+    <div className={styles.summary}>
+      <div className={styles.allocationIdentity}>
+        <ChartNoAxesCombined aria-hidden="true" size={20} />
+        <span>조회 조건</span>
+        <strong>{presentation.filterLabel}</strong>
+      </div>
+      {presentation.items.length > 0 ? (
+        <ul className={styles.projectList} aria-label="Project 조회 결과">
+          {presentation.items.map(item => (
+            <li className={styles.projectItem} key={`${item.projectCode}:${item.periodLabel ?? "project"}`}>
+              <strong>{item.projectCode} · {item.projectName}</strong>
+              <span>{item.detailLabel}</span>
+              {item.amountLabel ? <span>{item.amountLabel}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.genericMessage}>조건에 맞는 Project가 없습니다.</p>
+      )}
+      {presentation.notice ? <p className={styles.supporting}>{presentation.notice}</p> : null}
+    </div>
   );
 }
 

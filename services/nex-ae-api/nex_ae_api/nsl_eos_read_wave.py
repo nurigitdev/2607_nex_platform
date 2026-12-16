@@ -29,6 +29,7 @@ FINANCE_FX_RATE_HISTORY_OPERATION = "FINANCE.FX_RATE.HISTORY"
 PROJECT_PROJECT_LIST_OPERATION = "PROJECT.PROJECT.LIST"
 PROJECT_PROJECT_GET_OPERATION = "PROJECT.PROJECT.GET"
 PROJECT_PNL_LIST_OPERATION = "FINANCE.PROJECT_PNL.LIST"
+TEMPORAL_OPTIONAL_NONE = "__NONE__"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _UUID = re.compile(
@@ -167,7 +168,7 @@ class HttpEosTemporalProjectListAdapter:
             payload={
                 "selector": _selector(arguments["temporal_selector_json"]),
                 "limit": _bounded_int("limit", arguments["limit"], 1, 100),
-                "cursor": str(arguments["cursor"] or "") or None,
+                "cursor": _optional_temporal_text(arguments["cursor"]),
             },
         )
         _validate_temporal_response(
@@ -265,7 +266,7 @@ class HttpEosTemporalProjectPnlListAdapter:
             payload={
                 "selector": _selector(arguments["temporal_selector_json"]),
                 "limit": _bounded_int("limit", arguments["limit"], 1, 100),
-                "cursor": str(arguments["cursor"] or "") or None,
+                "cursor": _optional_temporal_text(arguments["cursor"]),
             },
         )
         _validate_temporal_response(
@@ -885,7 +886,7 @@ def _optional_date(name: str, value: object) -> str | None:
 
 def _optional_positive_int(value: object) -> int | None:
     text = str(value or "")
-    if not text:
+    if not text or text == TEMPORAL_OPTIONAL_NONE:
         return None
     try:
         parsed = int(text)
@@ -894,6 +895,11 @@ def _optional_positive_int(value: object) -> int | None:
     if parsed < 1:
         raise _invalid("Project P&L projection_version is invalid.")
     return parsed
+
+
+def _optional_temporal_text(value: object) -> str | None:
+    text = str(value or "")
+    return None if not text or text == TEMPORAL_OPTIONAL_NONE else text
 
 
 def _optional_datetime(name: str, value: object) -> str | None:

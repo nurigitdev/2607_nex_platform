@@ -41,6 +41,7 @@ ACTIVE_IMPORT_PROMOTIONS = frozenset(
         "services/nex-ae-api/nex_ae_api/project_pnl_intent_activation.py",
         "services/nex-ae-api/nex_ae_api/runtime_continuation_sources.py",
         "services/nex-ae-api/nex_ae_api/semantic_handoff_reuse.py",
+        "services/nex-ae-api/nex_ae_api/temporal_project_intent_activation.py",
         "services/nex-ae-api/nex_ae_api/typed_operation_binding.py",
         "services/nex-ae-api/nex_ae_api/voucher_attachments.py",
         "services/nex-ae-api/nex_ae_api/work_result_resume.py",

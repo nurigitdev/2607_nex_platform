@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from nex_runtime import build_unit_of_work
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import (
     Column,
     DateTime,
@@ -25,6 +26,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .business_transactions import EOS_METADATA
+from .legal_entities import EOS_LEGAL_ENTITY_TABLE
 
 EOS_ORG_UNIT_TYPES = frozenset({"PART", "TEAM", "GROUP", "COMPANY"})
 EOS_POSITION_TYPES = frozenset(
@@ -370,6 +372,132 @@ class SqlAlchemyEosOrganizationRepository:
             "memberships": [_wire(row) for row in memberships],
             "position_assignments": [_wire(row) for row in assignments],
         }
+
+    def resolve_subject_company_context(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        effective_at: datetime,
+    ) -> dict[str, Any]:
+        """Resolve one authoritative Company from an active primary membership."""
+
+        tenant = _scoped_id("tenant_id", tenant_id)
+        subject = _scoped_id("subject_id", subject_id)
+        at = _aware_datetime("effective_at", effective_at)
+        try:
+            with self._session_factory() as session:
+                memberships = (
+                    session.execute(
+                        select(EOS_ORG_MEMBERSHIP_TABLE).where(
+                            EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant,
+                            EOS_ORG_MEMBERSHIP_TABLE.c.principal_ref_type == "oa.user",
+                            EOS_ORG_MEMBERSHIP_TABLE.c.principal_id == subject,
+                            EOS_ORG_MEMBERSHIP_TABLE.c.membership_kind == "PRIMARY",
+                            EOS_ORG_MEMBERSHIP_TABLE.c.status == "ACTIVE",
+                            EOS_ORG_MEMBERSHIP_TABLE.c.effective_from <= at,
+                            or_(
+                                EOS_ORG_MEMBERSHIP_TABLE.c.effective_until.is_(None),
+                                EOS_ORG_MEMBERSHIP_TABLE.c.effective_until > at,
+                            ),
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                if len(memberships) != 1:
+                    raise EosOrganizationError(
+                        "EOS_SUBJECT_COMPANY_AUTHORITY_AMBIGUOUS",
+                        "Subject must have exactly one effective primary organization membership",
+                        status_code=409,
+                    )
+                membership = memberships[0]
+                unit_id = str(membership["org_unit_id"])
+                visited: set[str] = set()
+                company_unit = None
+                lineage: list[dict[str, Any]] = []
+                while unit_id not in visited:
+                    visited.add(unit_id)
+                    unit = (
+                        session.execute(
+                            select(EOS_ORG_UNIT_TABLE).where(
+                                EOS_ORG_UNIT_TABLE.c.tenant_id == tenant,
+                                EOS_ORG_UNIT_TABLE.c.org_unit_id == unit_id,
+                                EOS_ORG_UNIT_TABLE.c.status == "ACTIVE",
+                                EOS_ORG_UNIT_TABLE.c.effective_from <= at,
+                                or_(
+                                    EOS_ORG_UNIT_TABLE.c.effective_until.is_(None),
+                                    EOS_ORG_UNIT_TABLE.c.effective_until > at,
+                                ),
+                            )
+                        )
+                        .mappings()
+                        .one_or_none()
+                    )
+                    if unit is None:
+                        break
+                    lineage.append(
+                        {
+                            "org_unit_id": str(unit["org_unit_id"]),
+                            "org_unit_code": str(unit["org_unit_code"]),
+                            "org_unit_type": str(unit["org_unit_type"]),
+                            "version": int(unit["version"]),
+                        }
+                    )
+                    if unit["org_unit_type"] == "COMPANY":
+                        company_unit = unit
+                        break
+                    parent = unit["parent_org_unit_id"]
+                    if parent is None:
+                        break
+                    unit_id = str(parent)
+                if company_unit is None:
+                    raise EosOrganizationError(
+                        "EOS_SUBJECT_COMPANY_AUTHORITY_MISSING",
+                        "Subject organization has no effective Company ancestor",
+                        status_code=409,
+                    )
+                companies = (
+                    session.execute(
+                        select(EOS_LEGAL_ENTITY_TABLE).where(
+                            EOS_LEGAL_ENTITY_TABLE.c.tenant_id == tenant,
+                            EOS_LEGAL_ENTITY_TABLE.c.company_code
+                            == company_unit["org_unit_code"],
+                            EOS_LEGAL_ENTITY_TABLE.c.status == "ACTIVE",
+                            EOS_LEGAL_ENTITY_TABLE.c.effective_from <= at.date(),
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+        except EosOrganizationError:
+            raise
+        except SQLAlchemyError as exc:
+            raise EosOrganizationError(
+                "EOS_SUBJECT_COMPANY_QUERY_FAILED",
+                "Subject Company authority is unavailable",
+                status_code=503,
+            ) from exc
+        if len(companies) != 1:
+            raise EosOrganizationError(
+                "EOS_SUBJECT_COMPANY_AUTHORITY_AMBIGUOUS",
+                "Organization Company must map to exactly one active LegalEntity",
+                status_code=409,
+            )
+        company = companies[0]
+        authority = {
+            "schema_version": "eos.subject-company-authority.v1",
+            "tenant_id": tenant,
+            "subject_id": subject,
+            "company_id": str(company["company_id"]),
+            "company_code": str(company["company_code"]),
+            "company_version": int(company["version"]),
+            "membership_id": str(membership["org_membership_id"]),
+            "membership_version": int(membership["version"]),
+            "organization_lineage": lineage,
+            "effective_at": at.isoformat(timespec="microseconds"),
+        }
+        return {**authority, "authority_hash": semantic_sha256_hash_ref(authority)}
 
     def revise_org_unit(
         self,

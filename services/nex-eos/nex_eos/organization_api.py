@@ -32,6 +32,40 @@ _FEDERATED_CONTEXT_HEADER = "X-NEX-Federated-Operator-Context"
 
 
 def register_organization_routes(app: FastAPI) -> None:
+    @app.get(
+        "/internal/v1/organization/subject-company-context",
+        response_model=None,
+    )
+    def resolve_subject_company_context(
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        admitted = admit_service_token_from_request(
+            request,
+            authorization,
+            expected_audience="nex-eos",
+            required_scopes=(DEFAULT_SERVICE_SCOPE,),
+        )
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        repository = _repository(request)
+        if isinstance(repository, JSONResponse):
+            return repository
+        try:
+            context = repository.resolve_subject_company_context(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                effective_at=datetime.now(UTC),
+            )
+            return {
+                "response_schema_version": "eos.subject-company-context.v1",
+                "context": context,
+            }
+        except EosOrganizationError as exc:
+            return _organization_problem(request, exc)
+
     @app.post(
         "/internal/v1/organization/approver-resolutions",
         response_model=None,

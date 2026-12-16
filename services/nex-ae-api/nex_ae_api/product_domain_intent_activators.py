@@ -49,6 +49,11 @@ from nex_ae_api.project_pnl_intent_activation import (
     PROJECT_PNL_RECONCILE_OPERATION,
     build_http_project_pnl_intent_activator,
 )
+from nex_ae_api.temporal_project_intent_activation import (
+    TEMPORAL_INTENT_PROFILE_VERSION,
+    TEMPORAL_OPERATIONS,
+    build_http_temporal_project_intent_activators,
+)
 
 
 def build_active_product_domain_intent_activator_registry(
@@ -177,6 +182,32 @@ def build_active_product_domain_intent_activator_registry(
                     + project_pnl_capability.source_identity
                 ),
                 activator=project_pnl_activator,
+            )
+        )
+    temporal_activators = build_http_temporal_project_intent_activators(environ)
+    for capability_id in sorted(TEMPORAL_OPERATIONS):
+        if retirement_projection.is_new_selection_denied(capability_id):
+            continue
+        capability = product_capability_registry.resolve(
+            capability_id, required=False
+        )
+        if capability is None:
+            continue
+        activator = temporal_activators.get(capability_id)
+        if activator is None:
+            raise ValueError(
+                "Active temporal Project capability requires EOS activation configuration."
+            )
+        registrations.append(
+            DomainIntentActivatorRegistration(
+                capability_id=capability_id,
+                version=TEMPORAL_INTENT_PROFILE_VERSION,
+                source_identity=(
+                    activator.profile.source_identity
+                    + ":"
+                    + capability.source_identity
+                ),
+                activator=activator,
             )
         )
     return DomainIntentActivatorRegistry.from_registrations(registrations)

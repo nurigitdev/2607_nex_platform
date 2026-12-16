@@ -201,6 +201,66 @@ test("Project P&L projection rejects malformed values and extended payloads", ()
   );
 });
 
+test("projects an owner-safe temporal Project result without authority receipts", () => {
+  const summary = projectBusinessResultSummary(temporalReadSummary());
+
+  assert.equal(summary.resultType, "MYBEE.TEMPORAL_READ");
+  assert.equal(summary.operationId, "PROJECT.PROJECT.LIST");
+  assert.equal(summary.items[0].projectCode, "VO00D260001");
+  assert.equal(summary.items[0].projectName, "Orion");
+  assert.equal(summary.filter.mode, "CURRENT");
+  assert.equal(JSON.stringify(summary).includes("decision_ref"), false);
+  assert.equal(JSON.stringify(summary).includes("project_id"), false);
+});
+
+test("temporal Project projection rejects private or extended fields", () => {
+  const extended = temporalReadSummary();
+  extended.summary.items[0].decision_ref = `sha256:${"d".repeat(64)}`;
+  assert.throws(
+    () => projectBusinessResultSummary(extended),
+    error => error.status === "BUSINESS_RESULT_SUMMARY_INVALID"
+  );
+});
+
+function temporalReadSummary() {
+  return {
+    result_type: "MYBEE.TEMPORAL_READ",
+    summary_schema_version: "ae_business_result_summary.v1",
+    summary: {
+      operation_id: "PROJECT.PROJECT.LIST",
+      outcome: "QUERY_COMPLETED",
+      filter: {
+        mode: "CURRENT",
+        range_start: "2026-12-17T00:00:00Z",
+        range_end: "2026-12-17T00:00:00Z",
+        status_filter: ["ACTIVE"]
+      },
+      items: [{
+        project_code: "VO00D260001",
+        project_name: "Orion",
+        status: "ACTIVE",
+        start_date: "2026-01-01",
+        end_date: null,
+        currency: "KRW",
+        membership_role: "MEMBER",
+        authorized_as_of: "2026-12-17T00:00:00Z",
+        period_label: null,
+        freshness: null,
+        reconciliation_status: null,
+        posted_revenue: null,
+        posted_direct_cost: null,
+        posted_allocated_cost: null,
+        posted_operating_result: null
+      }],
+      next_page_available: false,
+      omission_reason_codes: [],
+      fresh: true,
+      decided_at: "2026-12-17T00:00:00Z",
+      source_result_hash: `sha256:${"a".repeat(64)}`
+    }
+  };
+}
+
 function projectPnlSummary() {
   return {
     result_type: "FINANCE.PROJECT_PNL",

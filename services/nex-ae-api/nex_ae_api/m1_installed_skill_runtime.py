@@ -14,7 +14,11 @@ from typing import Any
 from mybee_ax.integrations import (
     M1_ALLOCATION_CAPABILITY_ID,
     M1_D04_CAPABILITY_ID,
+    M1_PROJECT_GET_CAPABILITY_ID,
+    M1_PROJECT_LIST_CAPABILITY_ID,
     M1_PROJECT_PNL_CAPABILITY_ID,
+    M1_PROJECT_PNL_GET_CAPABILITY_ID,
+    M1_PROJECT_PNL_LIST_CAPABILITY_ID,
     M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
     HttpCostAllocationProviderTransport,
     HttpProjectPnlProviderTransport,
@@ -48,6 +52,7 @@ from nex_ae_api.allocation_plan_resolution_runtime import (
 )
 from nex_ae_api.business_result_summary import (
     build_project_pnl_summary,
+    build_temporal_read_summary,
     build_voucher_draft_summary,
 )
 from nex_ae_api.controlled_skill_runtime import (
@@ -72,10 +77,10 @@ from nex_ae_api.nsl_controlled_write_integration import (
     NslControlledWriteIntegration,
     NslControlledWriteRequest,
 )
-from nex_ae_api.nsl_idempotency import SqlAlchemyNslIdempotencyEvidencePort
 from nex_ae_api.nsl_eos_voucher_candidate_create import (
     EosVoucherCandidateCreateError,
 )
+from nex_ae_api.nsl_idempotency import SqlAlchemyNslIdempotencyEvidencePort
 from nex_ae_api.nsl_runtime_policy import PlatformRuntimePolicyAdapter
 from nex_ae_api.nsl_step_executions import (
     SqlAlchemyNSLStepExecutionRepository,
@@ -777,6 +782,24 @@ class M1InstalledSkillRuntime:
                 "Project P&L result summary projection failed.",
                 lambda: build_project_pnl_summary(
                     json.loads(str(payload["project_pnl_result_json"]))
+                ),
+            )
+        temporal_result_fields = {
+            M1_PROJECT_LIST_CAPABILITY_ID: "project_list_result_json",
+            M1_PROJECT_GET_CAPABILITY_ID: "project_get_result_json",
+            M1_PROJECT_PNL_LIST_CAPABILITY_ID: "project_pnl_list_result_json",
+            M1_PROJECT_PNL_GET_CAPABILITY_ID: "project_pnl_get_result_json",
+        }
+        temporal_field = temporal_result_fields.get(
+            selection.capability.capability_id
+        )
+        if temporal_field is not None:
+            payload["business_summary"] = _read_stage(
+                "ae.product_temporal_read_summary_invalid",
+                "Temporal Project result summary projection failed.",
+                lambda: build_temporal_read_summary(
+                    operation_id=selection.capability.capability_id,
+                    owner_result=json.loads(str(payload[temporal_field])),
                 ),
             )
         result_hash = semantic_sha256_hash_ref(payload)
