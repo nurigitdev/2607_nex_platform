@@ -787,6 +787,14 @@ def test_execution_context_accepts_serialized_single_project_and_rejects_ambigui
     assert observed["project_id"] == PROJECT_ID
     assert observed["context_ref"] == "AE:AGENT_CONTEXT:context-1:2"
 
+    project_neutral = installed._execution_context(
+        _context_sessions({"resolved_entities": []}),
+        tenant_id=TENANT,
+        execution_id=EXECUTION_ID,
+        require_project=False,
+    )
+    assert project_neutral["project_id"] is None
+
     with pytest.raises(ControlledSkillRuntimeError, match="One trusted Project"):
         installed._execution_context(
             _context_sessions({"resolved_entities": []}),
@@ -815,6 +823,54 @@ def test_execution_context_accepts_serialized_single_project_and_rejects_ambigui
         )["project_id"]
         == PROJECT_ID
     )
+
+    with pytest.raises(ControlledSkillRuntimeError, match="One trusted Project"):
+        installed._execution_context(
+            _context_sessions(
+                {
+                    "resolved_entities": [
+                        document["resolved_entities"][0],
+                        {
+                            "resource_ref": {
+                                "resource_type": "PROJECT",
+                                "resource_id": "22222222-2222-4222-8222-222222222222",
+                            }
+                        },
+                    ]
+                }
+            ),
+            tenant_id=TENANT,
+            execution_id=EXECUTION_ID,
+            require_project=False,
+        )
+
+
+def test_context_projection_supports_project_neutral_discovery() -> None:
+    authorization = {
+        "roles": ["employee"],
+        "scopes": ["project:read"],
+        "org_scope_refs": ["ORG:RESEARCH"],
+        "revision_hash": HASH,
+    }
+    projected = installed._context_projection(
+        persisted={
+            "context_ref": "AE:AGENT_CONTEXT:context-1:1",
+            "context_hash": HASH,
+            "project_id": None,
+        },
+        principal_document={
+            **installed.principal_document(
+                tenant_id=TENANT,
+                principal_id="employee-101",
+                authorization=authorization,
+            ),
+            "on_behalf_of": None,
+        },
+        authorization=authorization,
+    )
+
+    assert projected["explicit_resource_refs"] == []
+    assert projected["authority"]["project_scope"] == []
 
 
 def test_release_resolver_and_json_object_fail_closed(tmp_path: Path) -> None:

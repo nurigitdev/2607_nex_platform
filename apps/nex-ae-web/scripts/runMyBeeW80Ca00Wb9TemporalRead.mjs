@@ -136,7 +136,7 @@ export async function runTemporalReadJourney({
         summary?.result_type !== "MYBEE.TEMPORAL_READ" ||
         summary?.summary?.operation_id !== item.operationId
       ) {
-        throw new Error(`TemporalResultInvalid:${item.id}`);
+        throw new Error(temporalResultFailureMessage(item.id, terminal));
       }
       const equivalent = equivalentOwnerProjection(
         item.operationId,
@@ -201,6 +201,29 @@ export function temporalMenuFailureMessage(itemId, response) {
   const code = diagnosticText(response?.payload?.error_code, 96) || "UNKNOWN";
   const detail = diagnosticText(response?.payload?.detail, 240) || "no-detail";
   return `TemporalMenuStatus:${itemId}:${response?.status}:${code}:${detail}`;
+}
+
+export function temporalResultFailureMessage(itemId, terminal) {
+  const executionState = diagnosticText(terminal?.execution_state, 32) || "UNKNOWN";
+  const executionPhase = diagnosticText(terminal?.execution_phase, 48) || "UNKNOWN";
+  const resultStatus = diagnosticText(terminal?.result?.status, 32) || "MISSING";
+  const resultType = diagnosticText(
+    terminal?.result?.business_summary?.result_type,
+    64
+  ) || "MISSING";
+  const operationId = diagnosticText(
+    terminal?.result?.business_summary?.summary?.operation_id,
+    96
+  ) || "MISSING";
+  return [
+    "TemporalResultInvalid",
+    itemId,
+    executionState,
+    executionPhase,
+    resultStatus,
+    resultType,
+    operationId
+  ].join(":");
 }
 
 export function equivalentOwnerProjection(operationId, owner, summary) {

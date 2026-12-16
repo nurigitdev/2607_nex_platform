@@ -181,3 +181,93 @@ def test_outer_failure_preserves_live_runtime_diagnostic(
 
     assert evidence["status"] == "PRESERVED"
     assert evidence["log_bytes"] == len("live compose evidence\n")
+
+
+def test_failure_state_diagnostic_is_protected_and_payload_free(
+    monkeypatch, tmp_path: Path
+) -> None:
+    class Rows:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def mappings(self):
+            return self
+
+        def first(self):
+            return self.rows[0] if self.rows else None
+
+        def __iter__(self):
+            return iter(self.rows)
+
+    class Connection:
+        def __init__(self):
+            self.calls = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, _statement, _params):
+            self.calls += 1
+            if self.calls == 1:
+                return Rows(
+                    [
+                        {
+                            "agent_execution_id": "execution-1",
+                            "legacy_interaction_id": "interaction-1",
+                            "state": "FAILED",
+                            "phase": "RESULT_PUBLISH",
+                            "result_id": "result-1",
+                        }
+                    ]
+                )
+            if self.calls == 2:
+                return Rows(
+                    [
+                        {
+                            "compiled_step_key": "E1",
+                            "required_capability": "PROJECT.PROJECT.LIST",
+                            "state": "FAILED",
+                            "error_ref": "ae.product_temporal_read_summary_invalid",
+                            "result_status": "FAILED",
+                            "result_error_ref": "ae.product_temporal_read_summary_invalid",
+                        }
+                    ]
+                )
+            return Rows([{"status": "FAILED"}])
+
+    class Engine:
+        def __init__(self):
+            self.connection = Connection()
+            self.disposed = False
+
+        def connect(self):
+            return self.connection
+
+        def dispose(self):
+            self.disposed = True
+
+    engine = Engine()
+    state_path = tmp_path / "reports/private/failure-state.json"
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_STATE", state_path)
+    monkeypatch.setattr(journey, "create_engine", lambda *_args, **_kwargs: engine)
+    monkeypatch.setattr(journey, "sqlalchemy_database_url", lambda value: value)
+
+    evidence = journey._capture_runtime_failure_state(
+        {"nex-ae-api": "postgresql://unused"}, tenant_id="VO00", root=tmp_path
+    )
+
+    payload = journey._json_object(state_path.read_text(encoding="utf-8"))
+    assert evidence == {
+        "status": "CAPTURED",
+        "state_ref": "reports/private/failure-state.json",
+        "protected_evidence": True,
+    }
+    assert payload["steps"][0]["error_ref"] == (
+        "ae.product_temporal_read_summary_invalid"
+    )
+    assert payload["raw_prompt_included"] is False
+    assert payload["result_payload_included"] is False
+    assert engine.disposed is True

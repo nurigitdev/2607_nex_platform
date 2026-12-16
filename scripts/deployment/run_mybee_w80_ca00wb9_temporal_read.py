@@ -34,6 +34,9 @@ BROWSER_REPORT = ROOT / (
 )
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00wb9-temporal-read"
 PRIVATE_FAILURE_LOG = ROOT / ("reports/private/mybee-w80-ca00wb9-runtime-failure.log")
+PRIVATE_FAILURE_STATE = ROOT / (
+    "reports/private/mybee-w80-ca00wb9-runtime-failure-state.json"
+)
 EXPECTED_OPERATIONS = frozenset(
     {
         "PROJECT.PROJECT.LIST",
@@ -69,6 +72,11 @@ def run_temporal_read_acceptance(
         except TemporalReadAcceptanceError as exc:
             diagnostic = _capture_runtime_failure_logs(
                 values["runtime_env"], root=root
+            )
+            diagnostic["state"] = _capture_runtime_failure_state(
+                values["urls"],
+                tenant_id=str(q7a_state["tenant_id"]),
+                root=root,
             )
             raise TemporalReadAcceptanceError(
                 f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
@@ -108,6 +116,11 @@ def run_temporal_read_acceptance(
         except TemporalReadAcceptanceError as exc:
             diagnostic = _capture_runtime_failure_logs(
                 values["runtime_env"], root=root
+            )
+            diagnostic["state"] = _capture_runtime_failure_state(
+                values["urls"],
+                tenant_id=str(q7a_state["tenant_id"]),
+                root=root,
             )
             raise TemporalReadAcceptanceError(
                 f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
@@ -408,6 +421,85 @@ def _capture_runtime_failure_logs(
         "status": "CAPTURED" if completed.stdout.strip() else "EMPTY",
         "log_ref": str(PRIVATE_FAILURE_LOG.relative_to(root)),
         "log_bytes": len(completed.stdout.encode("utf-8")),
+        "protected_evidence": True,
+    }
+
+
+def _capture_runtime_failure_state(
+    urls: Mapping[str, str], *, tenant_id: str, root: Path
+) -> dict[str, Any]:
+    engine = create_engine(
+        sqlalchemy_database_url(urls["nex-ae-api"]), poolclass=NullPool
+    )
+    try:
+        with engine.connect() as connection:
+            execution = connection.execute(
+                text(
+                    "SELECT agent_execution_id::text, legacy_interaction_id::text, "
+                    "state, phase, result_id::text FROM ae_agent_execution "
+                    "WHERE tenant_id=:tenant AND agent_type='IA' "
+                    "AND source_type='PROMPT' ORDER BY updated_at DESC LIMIT 1"
+                ),
+                {"tenant": tenant_id},
+            ).mappings().first()
+            if execution is None:
+                payload = {"status": "NO_EXECUTION", "tenant_id": tenant_id}
+            else:
+                execution_id = str(execution["agent_execution_id"])
+                steps = [
+                    dict(row)
+                    for row in connection.execute(
+                        text(
+                            "SELECT step.compiled_step_key, step.required_capability, "
+                            "step.state, step.error_ref, "
+                            "result.status AS result_status, result.error_ref AS result_error_ref "
+                            "FROM ae_executable_step step LEFT JOIN ae_step_result result "
+                            "ON result.tenant_id=step.tenant_id AND "
+                            "result.executable_step_id=step.executable_step_id "
+                            "WHERE step.tenant_id=:tenant AND "
+                            "step.agent_execution_id=:execution_id "
+                            "ORDER BY step.compiled_step_key"
+                        ),
+                        {"tenant": tenant_id, "execution_id": execution_id},
+                    ).mappings()
+                ]
+                result = connection.execute(
+                    text(
+                        "SELECT status FROM ae_agent_result WHERE tenant_id=:tenant "
+                        "AND agent_execution_id=:execution_id"
+                    ),
+                    {"tenant": tenant_id, "execution_id": execution_id},
+                ).mappings().first()
+                payload = {
+                    "status": "CAPTURED",
+                    "tenant_id": tenant_id,
+                    "execution": dict(execution),
+                    "steps": steps,
+                    "agent_result_status": None if result is None else result["status"],
+                    "raw_prompt_included": False,
+                    "result_payload_included": False,
+                    "secret_included": False,
+                }
+    except Exception as exc:  # noqa: BLE001 - diagnostics must not mask live failure.
+        payload = {
+            "status": "UNAVAILABLE",
+            "tenant_id": tenant_id,
+            "failure_type": type(exc).__name__[:96],
+            "raw_prompt_included": False,
+            "result_payload_included": False,
+            "secret_included": False,
+        }
+    finally:
+        engine.dispose()
+    PRIVATE_FAILURE_STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    PRIVATE_FAILURE_STATE.write_text(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    PRIVATE_FAILURE_STATE.chmod(0o600)
+    return {
+        "status": str(payload["status"]),
+        "state_ref": str(PRIVATE_FAILURE_STATE.relative_to(root)),
         "protected_evidence": True,
     }
 

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   equivalentOwnerProjection,
   temporalMenuFailureMessage,
+  temporalResultFailureMessage,
   temporalReadCases
 } from "../scripts/runMyBeeW80Ca00Wb9TemporalRead.mjs";
 
@@ -94,5 +95,29 @@ test("menu failure keeps bounded owner error diagnostics", () => {
   assert.equal(
     temporalMenuFailureMessage("project-current-list", { status: 503, payload: null }),
     "TemporalMenuStatus:project-current-list:503:UNKNOWN:no-detail"
+  );
+});
+
+test("terminal failure keeps bounded status diagnostics without result payload", () => {
+  const message = temporalResultFailureMessage("project-current-list", {
+    execution_state: "FAILED",
+    execution_phase: "RESULT_PUBLISH",
+    result: {
+      status: "FAILED",
+      business_summary: {
+        result_type: "MYBEE.TEMPORAL_READ",
+        summary: { operation_id: "PROJECT.PROJECT.LIST", items: [{ private: "x" }] }
+      }
+    }
+  });
+
+  assert.equal(
+    message,
+    "TemporalResultInvalid:project-current-list:FAILED:RESULT_PUBLISH:FAILED:MYBEE.TEMPORAL_READ:PROJECT.PROJECT.LIST"
+  );
+  assert.ok(!message.includes("private"));
+  assert.equal(
+    temporalResultFailureMessage("project-current-list", null),
+    "TemporalResultInvalid:project-current-list:UNKNOWN:UNKNOWN:MISSING:MISSING:MISSING"
   );
 });

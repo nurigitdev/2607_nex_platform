@@ -662,6 +662,13 @@ class M1InstalledSkillRuntime:
                 self._sessions,
                 tenant_id=context.job["tenant_id"],
                 execution_id=context.step["agent_execution_id"],
+                require_project=(
+                    selection.capability.capability_id
+                    not in {
+                        M1_PROJECT_LIST_CAPABILITY_ID,
+                        M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+                    }
+                ),
             ),
         )
         authorization = _read_stage(
@@ -1336,7 +1343,11 @@ class _ReleaseAdmissionSource:
 
 
 def _execution_context(
-    sessions: sessionmaker[Session], *, tenant_id: str, execution_id: str
+    sessions: sessionmaker[Session],
+    *,
+    tenant_id: str,
+    execution_id: str,
+    require_project: bool = True,
 ) -> dict[str, Any]:
     with sessions() as session:
         row = (
@@ -1380,14 +1391,14 @@ def _execution_context(
         and isinstance(item.get("resource_ref"), Mapping)
         and item["resource_ref"].get("resource_type") == "PROJECT"
     ]
-    if len(projects) != 1:
+    if len(projects) > 1 or (require_project and len(projects) != 1):
         raise ControlledSkillRuntimeError("One trusted Project context is required.")
     return {
         "context_ref": f"AE:AGENT_CONTEXT:{row['context_id']}:{row['context_generation']}",
         "context_hash": str(row["context_hash"]),
         "principal_id": str(row["principal_id"]),
         "agent_id": str(row["agent_id"]),
-        "project_id": str(projects[0]),
+        "project_id": str(projects[0]) if projects else None,
         "correlation_id": str(row["correlation_id"]),
         "work_intent": dict(work_intent),
     }
@@ -1513,11 +1524,15 @@ def _context_projection(
     principal_document: Mapping[str, Any],
     authorization: Mapping[str, Any],
 ) -> dict[str, Any]:
+    project_id = persisted.get("project_id")
+    project_scope = [str(project_id)] if project_id is not None else []
     return build_context_projection(
         agent_context_ref=str(persisted["context_ref"]),
         agent_context_hash=str(persisted["context_hash"]),
         runtime_context_entries=(),
-        explicit_resource_refs=(f"EOS:PROJECT:{persisted['project_id']}",),
+        explicit_resource_refs=tuple(
+            f"EOS:PROJECT:{item}" for item in project_scope
+        ),
         verified_principal={
             **principal_document,
             "roles": list(principal_document.get("roles", ())),
@@ -1526,7 +1541,7 @@ def _context_projection(
         authority={
             "effective_role_bindings": list(principal_document.get("roles", ())),
             "org_scope": list(authorization.get("org_scope_refs", ())),
-            "project_scope": [persisted["project_id"]],
+            "project_scope": project_scope,
         },
         data_policy={
             "policy_ref": "OA:DATA_POLICY:M1_PRODUCT_RUNTIME",
