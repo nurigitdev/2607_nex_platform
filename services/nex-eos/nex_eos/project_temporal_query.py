@@ -173,6 +173,35 @@ class EosTemporalProjectCursorCodec:
             )
         return _aware(payload.get("snapshot_at"))
 
+    def inspect(
+        self,
+        value: str,
+        *,
+        tenant_id: str,
+        subject_id: str,
+    ) -> dict[str, Any]:
+        """Verify an opaque cursor before the fresh authority revision is known."""
+
+        payload = self._decode_payload(value)
+        if (
+            payload.get("schema_version") != TEMPORAL_PROJECT_CURSOR_SCHEMA
+            or payload.get("tenant_id") != tenant_id
+            or payload.get("subject_id") != subject_id
+        ):
+            raise _invalid(
+                "TEMPORAL_PROJECT_CURSOR_BINDING_DRIFT",
+                "cursor authority or query binding changed",
+            )
+        return {
+            "authority_revision": _hash(
+                "authority_revision", payload.get("authority_revision")
+            ),
+            "selector_hash": _hash("selector_hash", payload.get("selector_hash")),
+            "last_project_code": _project_code(payload.get("last_project_code")),
+            "selector_mode": str(payload.get("selector_mode") or ""),
+            "snapshot_at": _aware(payload.get("snapshot_at")),
+        }
+
     def _decode_payload(self, value: str) -> dict[str, Any]:
         try:
             padded = value + "=" * (-len(value) % 4)
@@ -330,6 +359,21 @@ class SqlAlchemyEosTemporalProjectQueryRepository:
             point_query=selector.point_query,
         )
 
+    def resolve_membership_point_evidence(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        subject_id: str,
+        as_of: datetime,
+    ) -> dict[str, Any]:
+        return self._membership_history.resolve_point_evidence(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            subject_id=subject_id,
+            as_of=as_of,
+        )
+
     def resolve_lifecycle_evidence(
         self,
         *,
@@ -392,6 +436,69 @@ class EosTemporalProjectQueryService:
 
     def resolve_project_reference(self, **request: Any) -> dict[str, Any]:
         return self._repository.resolve_project_reference(**request)
+
+    def resolve_membership_point_evidence(self, **request: Any) -> dict[str, Any]:
+        return self._repository.resolve_membership_point_evidence(**request)
+
+    def get_candidate(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        selector_payload: Mapping[str, Any] | None,
+        business_timezone: str,
+        server_now: datetime,
+        project_code: str | None = None,
+        name_query: str | None = None,
+        fiscal_year_start_month: int = 1,
+    ) -> dict[str, Any]:
+        tenant_id = _scoped("tenant_id", tenant_id, maximum=128)
+        subject_id = _scoped("subject_id", subject_id, maximum=128)
+        selector = normalize_project_temporal_selector(
+            selector_payload or {},
+            business_timezone=business_timezone,
+            server_now=server_now,
+            fiscal_year_start_month=fiscal_year_start_month,
+        )
+        project = self._repository.resolve_project_reference(
+            tenant_id=tenant_id,
+            project_code=project_code,
+            name_query=name_query,
+        )
+        project_id = str(project["project_id"])
+        membership = self._repository.resolve_membership_evidence(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            project_ids=(project_id,),
+            selector=selector,
+        )[project_id]
+        lifecycle = self._repository.resolve_lifecycle_evidence(
+            tenant_id=tenant_id,
+            projects=(project,),
+            selector=selector,
+        )[project_id]
+        candidate = None
+        if (
+            membership["outcome"] == "FOUND"
+            and lifecycle["outcome"] == "FOUND"
+            and set(lifecycle["states"]) & set(selector.statuses)
+        ):
+            candidate = {
+                "project": _project_projection(project),
+                "membership_evidence": membership,
+                "lifecycle_evidence": lifecycle,
+            }
+        return {
+            "schema_version": TEMPORAL_PROJECT_CANDIDATE_SCHEMA,
+            "selector": selector.to_projection(),
+            "selector_hash": semantic_sha256_hash_ref(selector.to_projection()),
+            "item": candidate,
+            "diagnostics": (
+                []
+                if candidate is not None
+                else [{"reason_code": str(lifecycle["outcome"])}]
+            ),
+        }
 
     def list_candidates(
         self,
@@ -640,6 +747,13 @@ def _lifecycle_evidence(
             "states": [str(project["status"])],
             "source": "CURRENT_PROJECT_PROJECTION",
             "project_version": int(project["version"]),
+            "intervals": [
+                {
+                    "valid_from": _iso(selector.range_start),
+                    "valid_to": _iso(selector.range_start),
+                    "state": str(project["status"]),
+                }
+            ],
         }
         return {**semantics, "evidence_hash": semantic_sha256_hash_ref(semantics)}
     verified: list[dict[str, Any]] = []
@@ -677,9 +791,10 @@ def _lifecycle_evidence(
             "states": [],
             "source": "PROJECT_LIFECYCLE_OUTBOX",
             "maximum_project_version": 0,
+            "intervals": [],
         }
         return {**semantics, "evidence_hash": semantic_sha256_hash_ref(semantics)}
-    intervals = []
+    intervals: list[tuple[datetime, datetime | None, str]] = []
     for index, payload in enumerate(verified):
         if index and payload["previous_state"] != verified[index - 1]["current_state"]:
             raise EosTemporalProjectQueryError(
@@ -718,6 +833,21 @@ def _lifecycle_evidence(
         "maximum_project_version": max(
             int(item["project_version"]) for item in verified
         ),
+        "intervals": [
+            {
+                "valid_from": _iso(start),
+                "valid_to": _iso(end) if end is not None else None,
+                "state": state,
+            }
+            for start, end, state in intervals
+            if (
+                start <= selector.range_start
+                and (end is None or selector.range_start < end)
+                if selector.point_query
+                else start < selector.range_end
+                and (end is None or selector.range_start < end)
+            )
+        ],
     }
     return {**semantics, "evidence_hash": semantic_sha256_hash_ref(semantics)}
 

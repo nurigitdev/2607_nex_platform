@@ -10,7 +10,7 @@
   "openapi": {
     "nex-oa": {
       "path": "contracts/openapi/nex-oa.openapi.yaml",
-      "sha256": "sha256:476b87a66d5b068ba75388c7780d26fcd77d0ebaf2832d514b897328bc67fef4"
+      "sha256": "sha256:0955b21a8ac388435693868bdfc89173422815c575b79d544df4b4b6367917b1"
     },
     "nex-ae-api": {
       "path": "contracts/openapi/nex-ae-api.openapi.yaml",

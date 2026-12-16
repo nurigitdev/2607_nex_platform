@@ -88,10 +88,14 @@ from nex_ae_api.project_agent_lifecycle import (
 from nex_ae_api.project_agent_lifecycle_api import (
     register_project_agent_lifecycle_routes,
 )
-from nex_ae_api.project_facade import register_project_facade_routes
-from nex_ae_api.project_budget_facade import register_project_budget_facade_routes
 from nex_ae_api.project_application_facade import (
     register_project_application_facade_routes,
+)
+from nex_ae_api.project_budget_facade import register_project_budget_facade_routes
+from nex_ae_api.project_facade import register_project_facade_routes
+from nex_ae_api.project_temporal_read import (
+    HttpEosTemporalProjectReadClient,
+    register_project_temporal_read_routes,
 )
 from nex_ae_api.prompts import build_default_ae_prompt_store
 from nex_ae_api.recovery_requests import register_generation_recovery_request_routes
@@ -163,6 +167,16 @@ register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)
 register_spend_execution_facade_routes(app)
 register_project_facade_routes(app)
+register_project_temporal_read_routes(
+    app,
+    eos_client=HttpEosTemporalProjectReadClient(
+        base_url=os.environ.get(
+            "NEX_EOS_BASE_URL",
+            f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}",
+        ),
+        service_token=os.environ.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
+    ),
+)
 register_project_application_facade_routes(app)
 register_project_budget_facade_routes(app)
 register_workspace_routes(app)

@@ -46,6 +46,7 @@ from .project_expense_api import register_project_expense_routes
 from .project_pnl_api import register_project_pnl_routes
 from .project_pnl_reconcile_api import register_project_pnl_reconcile_routes
 from .project_pnl_refresh_api import register_project_pnl_refresh_routes
+from .project_temporal_api import register_project_temporal_routes
 from .project_work_assignment_api import register_project_work_assignment_routes
 from .reporting_map_api import register_reporting_map_routes
 from .scoped_approval_api import register_scoped_approval_routes
@@ -114,6 +115,9 @@ def create_eos_app(
     )
     app.state.eos_project_memberships = dependencies.project_memberships
     app.state.eos_project_operations = dependencies.project_operations
+    app.state.eos_project_temporal_owner = (
+        dependencies.project_temporal_owner_service
+    )
     app.state.eos_project_entitlement_reconciliation = (
         dependencies.project_entitlement_reconciliation
     )
@@ -272,6 +276,7 @@ def create_eos_app(
     register_tenant_business_foundation_routes(app)
     register_project_application_routes(app)
     register_project_routes(app)
+    register_project_temporal_routes(app)
     register_project_entitlement_reconciliation_routes(app)
     register_project_business_routes(app)
     register_project_work_assignment_routes(app)

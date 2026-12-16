@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -186,6 +187,15 @@ from .project_pnl_refresh import (
     EosAllocationPnlRefreshSourceResolver,
     EosProjectPnlRefreshService,
 )
+from .project_temporal_owner import (
+    EosTemporalProjectOwnerService,
+    HttpOaHistoricalProjectDecisionBatchSource,
+)
+from .project_temporal_query import (
+    EosTemporalProjectCursorCodec,
+    EosTemporalProjectQueryService,
+    SqlAlchemyEosTemporalProjectQueryRepository,
+)
 from .project_work_assignments import EosProjectWorkAssignmentService
 from .project_work_codes import EosProjectBusinessService
 from .projects import SqlAlchemyEosProjectRepository
@@ -238,6 +248,8 @@ class EosDependencies:
     )
     project_memberships: SqlAlchemyEosProjectMembershipRepository | None
     project_operations: EosGovernedProjectService | None
+    project_temporal_query_service: EosTemporalProjectQueryService | None
+    project_temporal_owner_service: EosTemporalProjectOwnerService | None
     project_entitlement_reconciliation: (
         EosProjectEntitlementReconciliationService | None
     )
@@ -592,6 +604,50 @@ def build_eos_dependencies(
             ),
         )
         if database_runtime is not None and oa_token
+        else None
+    )
+    temporal_cursor_codec = (
+        EosTemporalProjectCursorCodec(
+            hashlib.sha256(
+                (
+                    environ.get("NEX_EOS_PROJECT_TEMPORAL_CURSOR_SECRET")
+                    or oa_token
+                ).encode("utf-8")
+            ).digest()
+        )
+        if database_runtime is not None and oa_token
+        else None
+    )
+    project_temporal_query_service = (
+        EosTemporalProjectQueryService(
+            repository=SqlAlchemyEosTemporalProjectQueryRepository(
+                database_runtime.session_factory
+            ),
+            cursor_codec=temporal_cursor_codec,
+        )
+        if database_runtime is not None and temporal_cursor_codec is not None
+        else None
+    )
+    project_temporal_owner_service = (
+        EosTemporalProjectOwnerService(
+            query_service=project_temporal_query_service,
+            cursor_codec=temporal_cursor_codec,
+            decision_source=HttpOaHistoricalProjectDecisionBatchSource(
+                base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
+                service_token=oa_token,
+                timeout_seconds=float(
+                    environ.get("NEX_EOS_OA_PROJECT_TIMEOUT_SECONDS", "10")
+                ),
+            ),
+            business_timezone=environ.get(
+                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
+            ),
+            fiscal_year_start_month=int(
+                environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
+            ),
+        )
+        if project_temporal_query_service is not None
+        and temporal_cursor_codec is not None
         else None
     )
     spend_executions = (
@@ -1369,6 +1425,8 @@ def build_eos_dependencies(
         ),
         project_memberships=project_memberships,
         project_operations=project_operations,
+        project_temporal_query_service=project_temporal_query_service,
+        project_temporal_owner_service=project_temporal_owner_service,
         project_entitlement_reconciliation=project_entitlement_reconciliation,
         project_business_service=project_business_service,
         project_work_assignment_service=project_work_assignment_service,
