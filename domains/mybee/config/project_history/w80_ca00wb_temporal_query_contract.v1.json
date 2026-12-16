@@ -1,0 +1,225 @@
+{
+  "schema_version": "nex.mybee.w80.ca00wb.temporal-query-contract.v1",
+  "slice": "W80-CA00W-B.1",
+  "status": "CONTRACT_FROZEN_RUNTIME_UNCHANGED",
+  "source_baseline": {
+    "eos_migration_head": "2577_eos_project_membership_history",
+    "oa_migration_head": "2560_oa_administrative_session_authority",
+    "stage_a_contract": "domains/mybee/config/project_history/w80_ca00wa_temporal_foundation.v1.json",
+    "installed_registry": "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json",
+    "installed_registry_version": 11,
+    "installed_activation_lock": "deployment/locks/ae-mybee-m1-runtime-activation.v9.json"
+  },
+  "project_read_source_provenance": {
+    "repository": "nurigitdev/2608_nsl",
+    "admission_evidence": "contracts/examples/common/nsl_project_read_artifact_admission.pass.json",
+    "artifact_source_revision": "6ab16da5e8840a1387c4c2c3d6eeb933e54849d4",
+    "artifact_manifest_path": "examples/project_operations/artifact_manifest.json",
+    "skills": [
+      {
+        "operation_id": "PROJECT.PROJECT.GET",
+        "source_path": "examples/project_operations/project_project_get.ns",
+        "source_sha256": "sha256:698d67806bfc275f5090bb124c26a687f0f5748e700e15673c135fb981c16ba4",
+        "semantic_hash": "sha256:31b08c9032fb4c244e5a47a7371dad4df4b80270dfa6d69fd431a9dfeb6b29e8",
+        "current_platform_source_present": false
+      },
+      {
+        "operation_id": "PROJECT.PROJECT.LIST",
+        "source_path": "examples/project_operations/project_project_list.ns",
+        "source_sha256": "sha256:49b1318f3bdc83d0ff632858dcc529ba891654159e2954795801c61ef2908121",
+        "semantic_hash": "sha256:36ef806f56afb96bd3cdf97ce30667824030c98489accc39c3f87635911a7649",
+        "current_platform_source_present": false
+      }
+    ]
+  },
+  "operation_family": [
+    {
+      "operation_id": "PROJECT.PROJECT.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "route_state": "CURRENT_ONLY_EXISTS",
+      "nsl_state": "SOURCE_PROVENANCE_ADMITTED_NOT_INSTALLED",
+      "target_contract_version": "2.0.0",
+      "oa_action": "project:project:read",
+      "side_effect_free": true
+    },
+    {
+      "operation_id": "PROJECT.PROJECT.GET",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "route_state": "UUID_CURRENT_ONLY_EXISTS",
+      "nsl_state": "SOURCE_PROVENANCE_ADMITTED_NOT_INSTALLED",
+      "target_contract_version": "2.0.0",
+      "oa_action": "project:project:read",
+      "side_effect_free": true
+    },
+    {
+      "operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "route_state": "ABSENT",
+      "nsl_state": "ABSENT",
+      "target_contract_version": "1.0.0",
+      "oa_action": "project:pnl:read",
+      "side_effect_free": true
+    },
+    {
+      "operation_id": "FINANCE.PROJECT_PNL.GET",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "route_state": "UUID_EXACT_PERIOD_V1_EXISTS",
+      "nsl_state": "V1_INSTALLED_ACTIVE",
+      "target_contract_version": "2.0.0",
+      "oa_action": "project:pnl:read",
+      "side_effect_free": true
+    }
+  ],
+  "temporal_selector_contract": {
+    "schema_version": "project-temporal-selector.v1",
+    "modes": ["CURRENT", "AS_OF", "DATE_RANGE", "FISCAL_YEAR", "FISCAL_MONTH"],
+    "interval_semantics": "HALF_OPEN",
+    "maximum_page_size": 100,
+    "server_bound_fields": [
+      "tenant_id",
+      "company_id",
+      "requester_subject_id",
+      "business_timezone",
+      "server_now",
+      "internal_project_id",
+      "membership_evidence",
+      "authorization_receipt"
+    ],
+    "business_filter_fields": [
+      "mode",
+      "as_of",
+      "range_start",
+      "range_end",
+      "fiscal_year",
+      "fiscal_month",
+      "status_filter",
+      "project_code",
+      "name_query",
+      "limit",
+      "cursor"
+    ],
+    "project_default": {
+      "mode": "CURRENT",
+      "statuses": ["ACTIVE", "INACTIVE", "CLOSING"]
+    },
+    "pnl_default": {
+      "mode": "FISCAL_YEAR",
+      "year_source": "SERVER_DATE_IN_COMPANY_TIMEZONE"
+    },
+    "status_aliases": {
+      "ACTIVE": "ACTIVE",
+      "HOLD": "INACTIVE",
+      "INACTIVE": "INACTIVE",
+      "CLOSING": "CLOSING",
+      "CLOSED": "CLOSED"
+    },
+    "ambiguous_terms": ["close"]
+  },
+  "query_contract": {
+    "project_list_required": ["temporal_selector"],
+    "project_get_required_one_of": ["project_code", "name_query"],
+    "pnl_list_required": ["temporal_selector"],
+    "pnl_get_required": ["project_code", "temporal_selector"],
+    "trusted_context_required": ["tenant_id", "company_id", "requester_subject_id", "correlation_id"],
+    "forbidden_public_authority_fields": [
+      "internal_project_id",
+      "membership_evidence",
+      "authorization_receipt",
+      "authorization_revision"
+    ]
+  },
+  "response_contract": {
+    "common_fields": [
+      "schema_version",
+      "operation_id",
+      "applied_selector",
+      "items",
+      "next_cursor",
+      "result_hash"
+    ],
+    "project_public_identity": "project_code",
+    "internal_project_id_public": false,
+    "pnl_required_fields": [
+      "project_code",
+      "period_id",
+      "period_start",
+      "period_end",
+      "currency",
+      "projection_version",
+      "watermark",
+      "freshness"
+    ],
+    "denied_candidate_count_public": false,
+    "hidden_total_count_public": false
+  },
+  "authorization_contract": {
+    "candidate_discovery_is_authorization": false,
+    "current_authority_revalidation_required": true,
+    "stage_a_receipt_required": true,
+    "project_discovery_membership_rule": "ANY_REQUESTED_INTERVAL_OVERLAP",
+    "pnl_membership_rule": "FULL_ACCOUNTING_PERIOD_CONTAINMENT",
+    "pnl_privacy_policy": "project-pnl-privacy.v1",
+    "wc_read_queue_allowed": false
+  },
+  "query_result_identity": {
+    "query_hash_fields": [
+      "operation_id",
+      "skill_version",
+      "tenant_id",
+      "company_id",
+      "requester_subject_id",
+      "normalized_selector",
+      "accounting_period_ids",
+      "authorization_receipt_hashes",
+      "privacy_policy_version",
+      "sort_order",
+      "limit",
+      "incoming_cursor_hash"
+    ],
+    "result_hash_scope": "POST_AUTHORIZATION_POST_PRIVACY_PROJECTION",
+    "cursor_binding_fields": [
+      "tenant_id",
+      "requester_subject_id",
+      "selector_hash",
+      "authority_revision",
+      "last_authorized_key"
+    ],
+    "sort_order": ["project_code", "period_start"],
+    "offset_pagination_allowed": false
+  },
+  "denial_contract": {
+    "clarification_codes": [
+      "PROJECT_NAME_AMBIGUOUS",
+      "PROJECT_STATUS_AMBIGUOUS",
+      "TEMPORAL_SELECTOR_CONFLICT"
+    ],
+    "authorization_codes": [
+      "CURRENT_READ_SCOPE_MISSING",
+      "HISTORICAL_MEMBERSHIP_NOT_FOUND",
+      "HISTORICAL_MEMBERSHIP_INCOMPLETE",
+      "OA_HISTORY_MISSING",
+      "OA_HISTORY_DIVERGED",
+      "PNL_PERIOD_NOT_FULLY_AUTHORIZED"
+    ],
+    "freshness_codes": [
+      "PROJECT_PNL_QUERY_NOT_FOUND",
+      "PROJECT_PNL_PROJECTION_STALE",
+      "AUTHORITY_CHANGED"
+    ],
+    "implicit_pnl_reconcile_allowed": false,
+    "historical_fallback_to_current_allowed": false
+  },
+  "implementation_decisions": {
+    "database_migration_expected": false,
+    "migration_stop_condition": "EXISTING_LIFECYCLE_EVIDENCE_CANNOT_SUPPORT_DETERMINISTIC_QUERY",
+    "runtime_changed": false,
+    "nsl_changed": false,
+    "new_process_worker_queue_or_image": false,
+    "remote_provider_required": false,
+    "next_slice": "W80-CA00W-B.2"
+  }
+}
