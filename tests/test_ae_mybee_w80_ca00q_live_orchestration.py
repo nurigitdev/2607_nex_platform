@@ -962,11 +962,25 @@ def test_q7_executes_natural_language_pnl_reconcile_and_restart(monkeypatch):
 
     monkeypatch.setattr(q7.q6, "run_taxi_voucher", parent)
 
-    result = q7.run_project_pnl({q7.EXECUTION_ENV: "1"}, execute=True, root=ROOT)
+    result = q7.run_project_pnl(
+        {q7.EXECUTION_ENV: "1"},
+        execute=True,
+        root=ROOT,
+        extension_live_hook=lambda **values: {
+            "status": "PASS",
+            "project_code": values["q7a_state"]["project_code"],
+        },
+        extension_post_restart_hook=lambda **values: {
+            "status": "PASS",
+            "project_code": values["q7a_state"]["project_code"],
+        },
+    )
 
     assert result["live"]["checkpoint"]["status"] == "PASSED"
     assert result["post_restart"]["checks"]["new_interaction_completed"] is True
     assert all(result["post_restart"]["checks"].values())
+    assert result["live"]["extension"]["project_code"] == "TST0D270001"
+    assert result["post_restart"]["extension"]["status"] == "PASS"
 
 
 def test_q7_attaches_protected_runtime_diagnostic_to_browser_failure(monkeypatch):

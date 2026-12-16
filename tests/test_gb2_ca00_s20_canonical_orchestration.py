@@ -623,6 +623,23 @@ def test_s20_installed_runtime_helpers_cover_network_queue_and_image_contracts(
         installed,
         "_compose",
         lambda *_a, **_k: subprocess.CompletedProcess(
+            [], 0, stdout=blocked_log
+        ),
+    )
+    startup = installed._capture_startup_failure(
+        {}, root=tmp_path, services=("nex-ae-api",)
+    )
+    assert startup["status"] == "CAPTURED"
+    assert startup["structured_failure"].startswith(
+        "ae.agent_runtime_process.unavailable:"
+    )
+    assert startup["secret_included"] is False
+    assert (tmp_path / startup["log_ref"]).stat().st_mode & 0o777 == 0o600
+
+    monkeypatch.setattr(
+        installed,
+        "_compose",
+        lambda *_a, **_k: subprocess.CompletedProcess(
             [], 0, stdout="production_container_bootstrap=pass\n"
         ),
     )

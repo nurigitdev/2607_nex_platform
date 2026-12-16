@@ -93,6 +93,10 @@ from nex_ae_api.project_application_facade import (
 )
 from nex_ae_api.project_budget_facade import register_project_budget_facade_routes
 from nex_ae_api.project_facade import register_project_facade_routes
+from nex_ae_api.project_pnl_temporal_read import (
+    HttpEosTemporalProjectPnlReadClient,
+    register_project_pnl_temporal_read_routes,
+)
 from nex_ae_api.project_temporal_read import (
     HttpEosTemporalProjectReadClient,
     register_project_temporal_read_routes,
@@ -170,6 +174,16 @@ register_project_facade_routes(app)
 register_project_temporal_read_routes(
     app,
     eos_client=HttpEosTemporalProjectReadClient(
+        base_url=os.environ.get(
+            "NEX_EOS_BASE_URL",
+            f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}",
+        ),
+        service_token=os.environ.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
+    ),
+)
+register_project_pnl_temporal_read_routes(
+    app,
+    eos_client=HttpEosTemporalProjectPnlReadClient(
         base_url=os.environ.get(
             "NEX_EOS_BASE_URL",
             f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}",

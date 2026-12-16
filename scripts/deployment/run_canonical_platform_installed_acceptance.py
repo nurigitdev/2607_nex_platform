@@ -389,18 +389,29 @@ def execute_canonical_platform_acceptance(
             installed_services = tuple(
                 dict.fromkeys((*DOMAIN_SERVICES, *additional_services))
             )
-            _compose(
-                runtime_env,
-                root=root,
-                arguments=(
-                    "up",
-                    "-d",
-                    "--wait",
-                    "--wait-timeout",
-                    "180",
-                    *installed_services,
-                ),
-            )
+            try:
+                _compose(
+                    runtime_env,
+                    root=root,
+                    arguments=(
+                        "up",
+                        "-d",
+                        "--wait",
+                        "--wait-timeout",
+                        "180",
+                        *installed_services,
+                    ),
+                )
+            except CanonicalPlatformInstalledAcceptanceError as exc:
+                diagnostic = _capture_startup_failure(
+                    runtime_env,
+                    root=root,
+                    services=installed_services,
+                )
+                raise CanonicalPlatformInstalledAcceptanceError(
+                    f"{exc}; startup_diagnostic="
+                    f"{json.dumps(diagnostic, sort_keys=True)}"
+                ) from exc
             _wait_for_tls(
                 "127.0.0.1",
                 8443,
@@ -886,6 +897,32 @@ def _structured_process_failure(output: str) -> str:
         detail = str(payload.get("detail") or "unavailable")
         return f"{failure_code}:{detail}"
     return "structured_failure_unavailable"
+
+
+def _capture_startup_failure(
+    env: Mapping[str, str],
+    *,
+    root: Path,
+    services: Sequence[str],
+) -> dict[str, Any]:
+    completed = _compose(
+        env,
+        root=root,
+        arguments=("logs", "--no-color", "--tail", "240", *services),
+        check=False,
+    )
+    target = root / "reports/private/canonical-platform-startup-failure.log"
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target.write_text(completed.stdout, encoding="utf-8")
+    target.chmod(0o600)
+    return {
+        "status": "CAPTURED" if completed.stdout.strip() else "EMPTY",
+        "log_ref": str(target.relative_to(root)),
+        "log_bytes": len(completed.stdout.encode("utf-8")),
+        "structured_failure": _structured_process_failure(completed.stdout),
+        "protected_evidence": True,
+        "secret_included": False,
+    }
 
 
 def _heartbeats(

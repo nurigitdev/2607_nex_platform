@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -49,6 +49,8 @@ def run_project_pnl(
     *,
     execute: bool = False,
     root: Path = ROOT,
+    extension_live_hook: Callable[..., Mapping[str, Any]] | None = None,
+    extension_post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     env = dict(os.environ if environ is None else environ)
     source = _source_admission(root)
@@ -144,11 +146,17 @@ def run_project_pnl(
             browser=browser,
             database=database,
         )
+        extension = (
+            dict(extension_live_hook(**values, q7a_state=state))
+            if extension_live_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "browser": browser,
             "database": database,
             "checkpoint": completed,
+            "extension": extension,
             "actual_postgres": True,
             "actual_playwright": True,
             "actual_remote_generation": True,
@@ -203,12 +211,18 @@ def run_project_pnl(
             != state["browser"]["interaction_id"],
         }
         _require_checks(checks, "post-restart")
+        extension = (
+            dict(extension_post_restart_hook(**values, q7a_state=state))
+            if extension_post_restart_hook is not None
+            else None
+        )
         return {
             "status": "PASS",
             "checks": checks,
             "browser": browser,
             "database": database,
             "checkpoint_replay": replay,
+            "extension": extension,
             "secret_included": False,
             "raw_prompt_included": False,
         }
@@ -699,8 +713,8 @@ def _source_admission(root: Path) -> dict[str, Any]:
         PLAYWRIGHT_RUNNER,
         root / "scripts/deployment/run_mybee_w80_ca00q6_taxi_voucher.py",
         root / "domains/mybee/skills/d04_accounting/project_pnl_reconcile.v1.ns",
-        root / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v5.json",
-        root / "deployment/environments/ae-product-capability-registry.mybee-m1.v6.json",
+        root / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v9.json",
+        root / "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json",
         root / "services/nex-eos/nex_eos/project_pnl_reconcile.py",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]

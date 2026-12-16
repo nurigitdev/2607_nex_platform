@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from types import SimpleNamespace
+
+import pytest
+import run_mybee_w80_ca00wb9_temporal_read as journey
+
+
+def _q7a_state():
+    return {
+        "tenant_id": "VO00",
+        "requester": {"employee_id": "41063541"},
+        "project_code": "VO00D260001",
+        "fiscal_year": 2026,
+        "period_no": 11,
+        "database": {
+            "projection": {
+                "projection_hash": "sha256:" + "a" * 64,
+                "projection_version": 1,
+            }
+        },
+    }
+
+
+def _browser(phase: str):
+    operations = (
+        ["PROJECT.PROJECT.LIST"]
+        if phase == "post-restart"
+        else [
+            "PROJECT.PROJECT.LIST",
+            "PROJECT.PROJECT.LIST",
+            "PROJECT.PROJECT.GET",
+            "FINANCE.PROJECT_PNL.LIST",
+            "FINANCE.PROJECT_PNL.GET",
+        ]
+    )
+    return {
+        "status": "PASS",
+        "phase": phase,
+        "outcomes": [
+            {
+                "interaction_id": f"{phase}-{index}",
+                "operation_id": operation,
+                "owner_projection_equivalent": True,
+            }
+            for index, operation in enumerate(operations, start=1)
+        ],
+        "screen_evidence": [],
+    }
+
+
+def _database():
+    return {
+        "checks": {
+            "expected_operations_executed": True,
+            "pnl_projection_not_mutated": True,
+        },
+        "projection": {
+            "projection_hash": "sha256:" + "a" * 64,
+            "projection_version": 1,
+        },
+    }
+
+
+def test_source_admission_binds_v10_release_and_product_only_runtime() -> None:
+    admitted = journey.run_temporal_read_acceptance({}, execute=False)
+
+    assert admitted["status"] == "SOURCE_ADMITTED"
+    assert admitted["canonical_registry_version"] == 10
+    assert admitted["rollback_lock_present"] is True
+    assert admitted["new_process_or_queue_admissible"] is False
+    assert admitted["direct_business_database_writes_admissible"] is False
+
+
+def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
+    monkeypatch,
+) -> None:
+    seen_phases: list[str] = []
+
+    def browser(environment):
+        phase = environment["NEX_MYBEE_W80_CA00WB9_PHASE"]
+        seen_phases.append(phase)
+        return _browser(phase)
+
+    monkeypatch.setattr(journey, "_run_browser", browser)
+    monkeypatch.setattr(
+        journey,
+        "_database_evidence",
+        lambda *_args, **_kwargs: deepcopy(_database()),
+    )
+    monkeypatch.setattr(journey.q7a, "_number_screenshot_evidence", lambda _path: {})
+    monkeypatch.setattr(
+        journey.q7a, "_rewrite_screenshot_references", lambda value, _refs: value
+    )
+    monkeypatch.setattr(journey.installed, "_write_report", lambda *_args: None)
+
+    def parent(
+        _environment, *, extension_live_hook, extension_post_restart_hook, **_kwargs
+    ):
+        values = {
+            "admitted": SimpleNamespace(
+                initial_password="secret",
+                profile={"tenant": {"tenant_id": "VO00"}},
+            ),
+            "browser_env": {},
+            "urls": {"nex-ae-api": "unused", "nex-eos": "unused"},
+        }
+        state = _q7a_state()
+        return {
+            "status": "PASS",
+            "live": {"extension": extension_live_hook(**values, q7a_state=state)},
+            "post_restart": {
+                "extension": extension_post_restart_hook(**values, q7a_state=state)
+            },
+            "zero_residue": True,
+        }
+
+    monkeypatch.setattr(journey.q7a, "run_project_pnl", parent)
+
+    result = journey.run_temporal_read_acceptance(
+        {journey.EXECUTION_ENV: "1"}, execute=True
+    )
+
+    assert result["status"] == "PASS"
+    assert result["zero_residue"] is True
+    assert result["actual_remote_generation"] is True
+    assert result["live"]["extension"]["menu_ia_equivalence"] is True
+    assert result["post_restart"]["extension"]["actual_restart"] is True
+    assert seen_phases == ["live", "post-restart"]
+
+
+def test_browser_environment_contains_authoritative_scope_not_business_fixture() -> (
+    None
+):
+    environment = journey._browser_environment(
+        {
+            "admitted": SimpleNamespace(initial_password="secret"),
+            "browser_env": {"NEX_BROWSER_HEADLESS": "1"},
+        },
+        q7a_state=_q7a_state(),
+        phase="live",
+    )
+
+    assert environment["NEX_MYBEE_W80_CA00WB9_PROJECT_CODE"] == "VO00D260001"
+    assert environment["NEX_MYBEE_W80_CA00WB9_FISCAL_YEAR"] == "2026"
+    assert environment["NEX_MYBEE_W80_CA00WB9_PERIOD_NO"] == "11"
+    assert not any("FIXTURE" in key or "M1" in key for key in environment)
+
+
+def test_acceptance_guards_report_failed_invariants() -> None:
+    journey._require_checks({"first": True}, "live")
+    with pytest.raises(journey.TemporalReadAcceptanceError, match="first"):
+        journey._require_checks({"first": False, "second": True}, "restart")
+
+
+def test_json_evidence_requires_object() -> None:
+    assert journey._json_object('{"status":"PASS"}') == {"status": "PASS"}
+    with pytest.raises(journey.TemporalReadAcceptanceError):
+        journey._json_object([])
