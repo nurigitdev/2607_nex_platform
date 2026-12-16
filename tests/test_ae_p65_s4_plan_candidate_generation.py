@@ -284,6 +284,55 @@ def _run(service: LivePlanCandidateService, **overrides):
     return service.generate_and_bind(**values)
 
 
+def test_product_proposal_scopes_provider_capability_catalog() -> None:
+    client = FakeClient()
+    service = _service(client)
+    work_intent = _work_intent()
+
+    result = service.generate_proposal(
+        work_intent=work_intent,
+        agent_context=_agent_context(work_intent),
+        capability_snapshot=_snapshot(),
+        capability_catalog_ids=(CHAT_CAPABILITY_ID,),
+        request_id=REQUEST_ID,
+        trace_id=TRACE_ID,
+        planning_mode="required",
+    )
+
+    generation_input = json.loads(
+        client.generation_calls[0]["messages"][1]["content"]
+    )
+    assert result.directive == "CONTINUE"
+    assert generation_input["capability_catalog"] == [
+        {
+            "capability_id": CHAT_CAPABILITY_ID,
+            "allowed_logical_step_types": ["LOCAL_CAPABILITY"],
+            "operation_semantics": ["GENERATE"],
+        }
+    ]
+
+
+def test_product_proposal_rejects_unavailable_scoped_capability() -> None:
+    service = _service()
+    work_intent = _work_intent()
+
+    with pytest.raises(
+        PlanCandidateStageError,
+        match="scoped capability catalog is unavailable",
+    ) as raised:
+        service.generate_proposal(
+            work_intent=work_intent,
+            agent_context=_agent_context(work_intent),
+            capability_snapshot=_snapshot(),
+            capability_catalog_ids=("FINANCE.UNREGISTERED.READ",),
+            request_id=REQUEST_ID,
+            trace_id=TRACE_ID,
+            planning_mode="required",
+        )
+
+    assert raised.value.error_code == "PLAN_STAGE_REQUEST_INVALID"
+
+
 def _bind(candidate=None, **overrides):
     selected_candidate = candidate or _candidate()
     store = _store()

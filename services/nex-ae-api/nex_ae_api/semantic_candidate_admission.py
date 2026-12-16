@@ -753,6 +753,9 @@ class DeterministicCandidateAdmissionService:
                                 work_intent=work_intent,
                                 agent_context=agent_context,
                                 capability_snapshot=capability_snapshot,
+                                capability_catalog_ids=(
+                                    product_registration.capability_id,
+                                ),
                                 request_id=request.request_id,
                                 trace_id=request.trace_id,
                                 planning_mode=self.mode,
@@ -782,11 +785,8 @@ class DeterministicCandidateAdmissionService:
                                 work_intent=work_intent,
                                 agent_context=agent_context,
                                 registration=product_registration,
-                                admitted_capability_ids=tuple(
-                                    binding.capability_id
-                                    for binding in (
-                                        product_registration.required_capabilities
-                                    )
+                                admitted_capability_ids=(
+                                    product_registration.capability_id,
                                 ),
                             )
                         else:

@@ -287,6 +287,16 @@ class _FailingPlanStage:
         raise self.error
 
 
+class _CapturingPlanStage:
+    def __init__(self, delegate) -> None:
+        self.delegate = delegate
+        self.calls = []
+
+    def generate_proposal(self, **values):
+        self.calls.append(values)
+        return self.delegate.generate_proposal(**values)
+
+
 class _ClaimedResolver:
     def resolve(self, request):
         return TrustedContextResolution(
@@ -366,6 +376,7 @@ def _provider_registration(mode: str):
     )
     return replace(
         registration,
+        trigger_capability=chat_binding,
         planning_policy=ProductPlanningPolicy(
             mode=mode,
             proposal_schema_version="ae.product_planning_proposal.v1",
@@ -797,6 +808,7 @@ def test_claimed_product_route_generates_advisory_plan_before_coordinator() -> N
     )
     registration = replace(
         registration,
+        trigger_capability=chat_binding,
         planning_policy=ProductPlanningPolicy(
             mode="PROVIDER_ASSISTED_REQUIRED",
             proposal_schema_version="ae.product_planning_proposal.v1",
@@ -808,7 +820,12 @@ def test_claimed_product_route_generates_advisory_plan_before_coordinator() -> N
         required_capabilities=(chat_binding,),
     )
     router = _ProductRouterSpy(registration)
-    service = replace(service, product_planning_router=router)
+    plan_stage = _CapturingPlanStage(service.plan_stage)
+    service = replace(
+        service,
+        plan_stage=plan_stage,
+        product_planning_router=router,
+    )
     service.executions.record.update(
         {
             "tenant_id": "tenant-a",
@@ -861,6 +878,9 @@ def test_claimed_product_route_generates_advisory_plan_before_coordinator() -> N
     proposal = router.calls[0]["planning_proposal"]
     assert proposal["provider_plan_authoritative"] is False
     assert proposal["suggested_capability_ids"] == ["AE.CHAT.COMPATIBILITY"]
+    assert plan_stage.calls[0]["capability_catalog_ids"] == (
+        "AE.CHAT.COMPATIBILITY",
+    )
     assert service.plans.records == {}
 
 

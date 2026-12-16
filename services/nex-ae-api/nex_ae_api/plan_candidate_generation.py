@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -227,6 +227,7 @@ class LivePlanCandidateService:
         work_intent: Mapping[str, Any],
         agent_context: Mapping[str, Any],
         capability_snapshot: Mapping[str, Any],
+        capability_catalog_ids: Sequence[str] | None = None,
         request_id: str,
         trace_id: str,
         planning_mode: str,
@@ -235,6 +236,7 @@ class LivePlanCandidateService:
             work_intent=work_intent,
             agent_context=agent_context,
             capability_snapshot=capability_snapshot,
+            capability_catalog_ids=capability_catalog_ids,
             request_id=request_id,
             trace_id=trace_id,
             planning_mode=planning_mode,
@@ -248,6 +250,7 @@ class LivePlanCandidateService:
         work_intent: Mapping[str, Any],
         agent_context: Mapping[str, Any],
         capability_snapshot: Mapping[str, Any],
+        capability_catalog_ids: Sequence[str] | None = None,
         request_id: str,
         trace_id: str,
         planning_mode: str,
@@ -271,7 +274,10 @@ class LivePlanCandidateService:
             "schema_version": PLAN_GENERATION_INPUT_SCHEMA_VERSION,
             "work_intent": work_projection,
             "agent_context_summary": context_projection["summary"],
-            "capability_catalog": _capability_catalog(normalized_snapshot),
+            "capability_catalog": _capability_catalog(
+                normalized_snapshot,
+                capability_catalog_ids=capability_catalog_ids,
+            ),
         }
         input_context_hash = semantic_sha256_hash_ref(generation_input)
         prompt_snapshot = _resolve_prompt_snapshot(
@@ -1017,10 +1023,32 @@ def _capability_snapshot(value: Mapping[str, Any]) -> dict[str, Any]:
         raise _request_error("capability_snapshot is invalid.") from exc
 
 
-def _capability_catalog(snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _capability_catalog(
+    snapshot: Mapping[str, Any],
+    *,
+    capability_catalog_ids: Sequence[str] | None = None,
+) -> list[dict[str, Any]]:
+    selected_ids: set[str] | None = None
+    if capability_catalog_ids is not None:
+        if isinstance(capability_catalog_ids, (str, bytes)):
+            raise _request_error("capability_catalog_ids is invalid.")
+        normalized_ids = tuple(capability_catalog_ids)
+        if (
+            not normalized_ids
+            or any(
+                not isinstance(item, str) or _CAPABILITY_ID.fullmatch(item) is None
+                for item in normalized_ids
+            )
+            or len(set(normalized_ids)) != len(normalized_ids)
+        ):
+            raise _request_error("capability_catalog_ids is invalid.")
+        selected_ids = set(normalized_ids)
+
     records: dict[str, dict[str, Any]] = {}
     for capability in snapshot["capabilities"]:
         capability_id = capability["capability_id"]
+        if selected_ids is not None and capability_id not in selected_ids:
+            continue
         existing = records.setdefault(
             capability_id,
             {
@@ -1035,6 +1063,10 @@ def _capability_catalog(snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
         )
         existing["operation_semantics"] = sorted(
             set(existing["operation_semantics"]) | {capability["operation_semantics"]}
+        )
+    if selected_ids is not None and set(records) != selected_ids:
+        raise _request_error(
+            "The scoped capability catalog is unavailable in the snapshot."
         )
     return [records[key] for key in sorted(records)]
 
