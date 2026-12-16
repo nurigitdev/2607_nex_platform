@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import nex_eos.project_membership_history as history_module
 import pytest
 from nex_eos import (
     EOS_METADATA,
@@ -148,6 +149,14 @@ def test_backfill_marks_unrecoverable_pre_foundation_versions_partial() -> None:
     assert row["history_origin"] == "BACKFILL"
     assert row["history_completeness"] == "PARTIAL_PRE_FOUNDATION"
     assert row["source_version"] == 4
+    point = repository.resolve_point_evidence(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="legacy-member",
+        as_of=now - timedelta(days=2),
+    )
+    assert point["outcome"] == "FOUND"
+    assert point["intervals"][0]["project_role"] == "MEMBER"
 
 
 def test_migration_adds_backfill_identity_and_database_immutability() -> None:
@@ -227,3 +236,103 @@ def test_history_replay_is_idempotent_and_semantic_conflict_fails_closed() -> No
             actor_subject_id="owner-history",
             effective_at=effective_at,
         )
+
+
+def test_point_and_range_resolvers_reconstruct_role_and_membership_intervals() -> None:
+    _engine, factory = _runtime()
+    memberships = SqlAlchemyEosProjectMembershipRepository(factory)
+    history = SqlAlchemyEosProjectMembershipHistoryRepository(factory)
+    memberships.add_membership(_membership(OWNER_ID, "owner-history", "OWNER"))
+    memberships.add_membership(_membership(MEMBER_ID, "member-history", "MEMBER"))
+    with factory.begin() as session:
+        memberships.change_membership_role_in_session(
+            session,
+            tenant_id="tenant-history",
+            project_id=PROJECT_ID,
+            subject_id="member-history",
+            member_role="VIEWER",
+            changed_by_subject_id="owner-history",
+        )
+    memberships.remove_membership(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="member-history",
+        removed_by_subject_id="owner-history",
+    )
+    memberships.add_membership(_membership(MEMBER_ID, "member-history", "VIEWER"))
+
+    events = history.list_history(
+        tenant_id="tenant-history", subject_id="member-history"
+    )
+    timestamps = [
+        row["effective_at"]
+        if row["effective_at"].tzinfo is not None
+        else row["effective_at"].replace(tzinfo=UTC)
+        for row in events
+    ]
+    point = timestamps[1] + (timestamps[2] - timestamps[1]) / 2
+    point_evidence = history.resolve_point_evidence(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="member-history",
+        as_of=point,
+    )
+    assert point_evidence["outcome"] == "FOUND"
+    assert point_evidence["intervals"][0]["project_role"] == "VIEWER"
+    assert point_evidence["evidence_hash"].startswith("sha256:")
+
+    range_evidence = history.resolve_range_evidence(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="member-history",
+        range_start=timestamps[0] - timedelta(seconds=1),
+        range_end=timestamps[-1] + timedelta(seconds=1),
+    )
+    assert range_evidence["outcome"] == "FOUND"
+    assert [item["project_role"] for item in range_evidence["intervals"]] == [
+        "MEMBER",
+        "VIEWER",
+        "VIEWER",
+    ]
+
+    before = history.resolve_point_evidence(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="member-history",
+        as_of=timestamps[0] - timedelta(seconds=1),
+    )
+    assert before["outcome"] == "OUTSIDE_MEMBERSHIP"
+    missing = history.resolve_point_evidence(
+        tenant_id="tenant-history",
+        project_id=PROJECT_ID,
+        subject_id="missing-member",
+        as_of=datetime.now(UTC),
+    )
+    assert missing["outcome"] == "MISSING_EVIDENCE"
+
+    with pytest.raises(ValueError, match="range_end"):
+        history.resolve_range_evidence(
+            tenant_id="tenant-history",
+            project_id=PROJECT_ID,
+            subject_id="member-history",
+            range_start=datetime.now(UTC),
+            range_end=datetime.now(UTC) - timedelta(days=1),
+        )
+
+
+@pytest.mark.parametrize("event_kind", ("ROLE_CHANGED", "REMOVED", "UNKNOWN"))
+def test_malformed_history_sequence_fails_closed(event_kind: str) -> None:
+    now = datetime.now(UTC)
+    row = {
+        "event_kind": event_kind,
+        "effective_at": now,
+        "membership_valid_from": now,
+        "membership_valid_to": None,
+        "member_role": "MEMBER",
+        "source_version": 1,
+        "history_completeness": "COMPLETE",
+        "source_event_id": "event-1",
+        "source_event_hash": "sha256:" + "0" * 64,
+    }
+    with pytest.raises(ValueError, match="history"):
+        history_module._reconstruct_intervals([row])

@@ -6,7 +6,10 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from nex_runtime.semantic_hashes import hash_ref_from_sha256
+from nex_runtime.semantic_hashes import (
+    hash_ref_from_sha256,
+    semantic_sha256_hash_ref,
+)
 from sqlalchemy import (
     CheckConstraint,
     Column,
@@ -282,6 +285,89 @@ class SqlAlchemyEosProjectMembershipHistoryRepository:
                 inserted += 1
         return inserted
 
+    def resolve_point_evidence(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        subject_id: str,
+        as_of: datetime,
+    ) -> dict[str, Any]:
+        as_of = _ensure_aware(as_of)
+        evidence = self.resolve_range_evidence(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            subject_id=subject_id,
+            range_start=as_of,
+            range_end=as_of,
+            point_query=True,
+        )
+        return {
+            **evidence,
+            "schema_version": "eos.project_membership_point_evidence.v1",
+            "as_of": _iso(as_of),
+        }
+
+    def resolve_range_evidence(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        subject_id: str,
+        range_start: datetime,
+        range_end: datetime,
+        point_query: bool = False,
+    ) -> dict[str, Any]:
+        range_start = _ensure_aware(range_start)
+        range_end = _ensure_aware(range_end)
+        if range_end < range_start or (range_end == range_start and not point_query):
+            raise ValueError("range_end must be later than range_start")
+        rows = self.list_history(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            subject_id=subject_id,
+        )
+        intervals = _reconstruct_intervals(rows)
+        matched = [
+            interval
+            for interval in intervals
+            if (
+                _contains(interval, range_start)
+                if point_query
+                else _overlaps(interval, range_start=range_start, range_end=range_end)
+            )
+        ]
+        if not rows:
+            outcome = "MISSING_EVIDENCE"
+        elif matched:
+            outcome = "FOUND"
+        else:
+            outcome = "OUTSIDE_MEMBERSHIP"
+        semantics = {
+            "tenant_id": tenant_id,
+            "project_id": project_id,
+            "subject_id": subject_id,
+            "range_start": _iso(range_start),
+            "range_end": _iso(range_end),
+            "point_query": point_query,
+            "outcome": outcome,
+            "intervals": matched,
+            "maximum_source_version": max(
+                (int(row["source_version"]) for row in rows), default=0
+            ),
+        }
+        evidence_hash = semantic_sha256_hash_ref(semantics)
+        return {
+            "schema_version": "eos.project_membership_range_evidence.v1",
+            **semantics,
+            "evidence_ref": (
+                "eos.project-membership-history:"
+                f"{tenant_id}:{project_id}:{subject_id}:"
+                f"v{semantics['maximum_source_version']}"
+            ),
+            "evidence_hash": evidence_hash,
+        }
+
 
 def _source_event_id(
     *,
@@ -306,3 +392,81 @@ def _source_event_id(
 
 def _ensure_aware(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _reconstruct_intervals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    intervals: list[dict[str, Any]] = []
+    active: dict[str, Any] | None = None
+    for row in rows:
+        event_kind = str(row["event_kind"])
+        effective_at = _ensure_aware(row["effective_at"])
+        if event_kind == "BASELINE_REMOVED":
+            intervals.append(
+                _interval(
+                    row,
+                    start=_ensure_aware(row["membership_valid_from"]),
+                    end=_ensure_aware(row["membership_valid_to"]),
+                )
+            )
+            active = None
+            continue
+        if event_kind in {"BASELINE_ACTIVE", "ADDED", "REACTIVATED"}:
+            active = {
+                "row": row,
+                "start": _ensure_aware(row["membership_valid_from"]),
+            }
+            continue
+        if event_kind == "ROLE_CHANGED":
+            if active is None:
+                raise ValueError("role change history lacks an active interval")
+            intervals.append(
+                _interval(active["row"], start=active["start"], end=effective_at)
+            )
+            active = {"row": row, "start": effective_at}
+            continue
+        if event_kind == "REMOVED":
+            if active is None:
+                raise ValueError("removal history lacks an active interval")
+            intervals.append(
+                _interval(active["row"], start=active["start"], end=effective_at)
+            )
+            active = None
+            continue
+        raise ValueError("membership history contains an unsupported event")
+    if active is not None:
+        intervals.append(_interval(active["row"], start=active["start"], end=None))
+    return intervals
+
+
+def _interval(
+    row: Mapping[str, Any], *, start: datetime, end: datetime | None
+) -> dict[str, Any]:
+    return {
+        "valid_from": _iso(start),
+        "valid_to": _iso(end) if end is not None else None,
+        "project_role": str(row["member_role"]),
+        "source_version": int(row["source_version"]),
+        "history_completeness": str(row["history_completeness"]),
+        "source_event_id": str(row["source_event_id"]),
+        "source_event_hash": str(row["source_event_hash"]),
+    }
+
+
+def _contains(interval: Mapping[str, Any], point: datetime) -> bool:
+    start = datetime.fromisoformat(str(interval["valid_from"]))
+    end_value = interval["valid_to"]
+    end = datetime.fromisoformat(str(end_value)) if end_value is not None else None
+    return start <= point and (end is None or point < end)
+
+
+def _overlaps(
+    interval: Mapping[str, Any], *, range_start: datetime, range_end: datetime
+) -> bool:
+    start = datetime.fromisoformat(str(interval["valid_from"]))
+    end_value = interval["valid_to"]
+    end = datetime.fromisoformat(str(end_value)) if end_value is not None else None
+    return start < range_end and (end is None or range_start < end)
+
+
+def _iso(value: datetime) -> str:
+    return _ensure_aware(value).astimezone(UTC).isoformat(timespec="microseconds")

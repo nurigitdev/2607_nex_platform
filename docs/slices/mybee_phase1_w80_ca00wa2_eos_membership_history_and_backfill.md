@@ -27,12 +27,15 @@ provider was added.
   guessed.
 - Added a reusable repository for event inventory and idempotent legacy
   backfill.
+- Added point-in-time and range evidence resolvers that reconstruct role
+  changes and membership intervals using half-open semantics, with typed
+  `FOUND`, `OUTSIDE_MEMBERSHIP`, and `MISSING_EVIDENCE` outcomes.
 - Made the W80-CA00W-A.1 baseline audit forward-compatible with admitted
   additive migrations while retaining its exact 2576 entry baseline.
 
 ## Verification
 
-- Focused history contract: `8 passed`; the new history module reports
+- Focused history contract: `12 passed`; the new history module reports
   statement and branch coverage of `100%`.
 - Focused history/lifecycle/audit regression: `24 passed`.
 - Extended membership, entitlement, assignment, and WorkCode regression:
