@@ -3,13 +3,18 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from nex_oa.authorization import OaAuthorizationError
 from nex_oa.project_entitlement_history import (
+    InMemoryOaProjectEntitlementHistoryRepository,
     SqlAlchemyOaProjectEntitlementHistoryRepository,
+    build_project_entitlement_history_repository_for_runtime,
     resolve_historical_entitlement_evidence,
 )
+from nex_oa.project_entitlement_sync import InMemoryOaProjectEntitlementInbox
+from nex_runtime import PERSISTENCE_MODE_POSTGRES
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +25,44 @@ TENANT_ID = "VO00"
 PROJECT_CODE = "VO00D260001"
 PROJECT_ID = "aa00a300-0000-4000-8000-000000000001"
 SUBJECT_ID = "employee-1"
+
+
+def test_runtime_builder_selects_memory_and_postgres_history_repository() -> None:
+    inbox = InMemoryOaProjectEntitlementInbox()
+    memory = build_project_entitlement_history_repository_for_runtime(
+        SimpleNamespace(mode="memory", api_session_factory=None),
+        inbox=inbox,
+    )
+    assert isinstance(memory, InMemoryOaProjectEntitlementHistoryRepository)
+
+    sql = build_project_entitlement_history_repository_for_runtime(
+        SimpleNamespace(
+            mode=PERSISTENCE_MODE_POSTGRES,
+            api_session_factory=object(),
+        ),
+        inbox=inbox,
+    )
+    assert isinstance(sql, SqlAlchemyOaProjectEntitlementHistoryRepository)
+
+
+def test_memory_history_repository_resolves_applied_inbox_event() -> None:
+    as_of = datetime.now(UTC)
+    event = _snapshot(as_of)
+    event["occurred_at"] = event["event_payload"]["occurred_at"]
+    repository = InMemoryOaProjectEntitlementHistoryRepository(
+        SimpleNamespace(events={(TENANT_ID, event["event_id"]): event})
+    )
+
+    result = repository.resolve_evidence(
+        tenant_id=TENANT_ID,
+        project_code=PROJECT_CODE,
+        subject_id=SUBJECT_ID,
+        as_of=as_of,
+        eos_evidence=_eos_evidence(as_of),
+        minimum_source_version=1,
+    )
+
+    assert result["outcome"] == "ALIGNED"
 
 
 def _eos_evidence(

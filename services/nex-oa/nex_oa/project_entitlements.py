@@ -322,7 +322,7 @@ def register_project_entitlement_routes(
     ):
         response.headers["Cache-Control"] = "no-store, max-age=0"
         response.headers["Pragma"] = "no-cache"
-        auth_problem = _authorize_decision_route(request, authorization)
+        auth_problem = authorize_project_decision_route(request, authorization)
         if auth_problem is not None:
             return auth_problem
         try:
@@ -338,7 +338,7 @@ def register_project_entitlement_routes(
         }
 
 
-def _authorize_decision_route(
+def authorize_project_decision_route(
     request: Request, authorization: str | None
 ) -> JSONResponse | None:
     required = (DEFAULT_SERVICE_SCOPE, OA_PROJECT_DECISION_SCOPE)

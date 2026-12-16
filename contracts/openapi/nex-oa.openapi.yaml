@@ -48,6 +48,57 @@ paths:
           description: Service claim is valid for this service.
         "401":
           description: Service claim is missing or invalid.
+  /internal/v1/auth/project-historical-decisions:
+    post:
+      operationId: decideOaHistoricalProjectReadAuthorization
+      tags: [Authorization]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, authorization:read]
+      description: >-
+        Combines fresh current OA authority with immutable EOS membership and
+        OA entitlement-snapshot evidence. Only server-originated
+        HISTORICAL_SELF Project and Project P&L reads are admitted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - tenant_id
+                - subject_id
+                - project_code
+                - action
+                - temporal_mode
+                - as_of
+                - membership_evidence_ref
+                - membership_evidence_hash
+                - membership_evidence
+                - minimum_source_version
+                - correlation_id
+              properties:
+                tenant_id: {type: string, minLength: 1, maxLength: 128}
+                subject_id: {type: string, minLength: 1, maxLength: 128}
+                project_code: {type: string, pattern: "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"}
+                action:
+                  type: string
+                  enum: ["project:project:read", "project:pnl:read"]
+                temporal_mode: {const: HISTORICAL_SELF}
+                as_of: {type: string, format: date-time}
+                membership_evidence_ref: {type: string, minLength: 1, maxLength: 512}
+                membership_evidence_hash: {type: string}
+                membership_evidence: {type: object}
+                minimum_source_version: {type: integer, minimum: 1}
+                correlation_id: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        "200":
+          description: Hash-bound allow or fail-closed denial decision.
+        "400": {description: Historical decision request is invalid.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Service claim lacks authorization read scope.}
+        "503": {description: Current or historical authority is unavailable.}
   /internal/v1/admin/platform-grants/bootstrap:
     post:
       operationId: bootstrapOaPlatformAdministrator

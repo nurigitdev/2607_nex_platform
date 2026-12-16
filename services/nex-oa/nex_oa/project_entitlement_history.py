@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from nex_runtime import PERSISTENCE_MODE_POSTGRES, ServicePersistenceRuntime
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -70,6 +71,45 @@ class SqlAlchemyOaProjectEntitlementHistoryRepository:
             eos_evidence=eos_evidence,
             minimum_source_version=minimum_source_version,
         )
+
+
+class InMemoryOaProjectEntitlementHistoryRepository:
+    def __init__(self, inbox: Any) -> None:
+        self._inbox = inbox
+
+    def resolve_evidence(self, **request: Any) -> dict[str, Any]:
+        rows = []
+        for event in getattr(self._inbox, "events", {}).values():
+            rows.append(
+                {
+                    **dict(event),
+                    "inbox_state": "APPLIED",
+                    "received_at": event["occurred_at"],
+                    "applied_at": event["occurred_at"],
+                }
+            )
+        return resolve_historical_entitlement_evidence(
+            snapshots=rows,
+            **request,
+        )
+
+
+def build_project_entitlement_history_repository_for_runtime(
+    runtime: ServicePersistenceRuntime,
+    *,
+    inbox: Any,
+) -> (
+    SqlAlchemyOaProjectEntitlementHistoryRepository
+    | InMemoryOaProjectEntitlementHistoryRepository
+):
+    if (
+        runtime.mode == PERSISTENCE_MODE_POSTGRES
+        and runtime.api_session_factory is not None
+    ):
+        return SqlAlchemyOaProjectEntitlementHistoryRepository(
+            runtime.api_session_factory
+        )
+    return InMemoryOaProjectEntitlementHistoryRepository(inbox)
 
 
 def resolve_historical_entitlement_evidence(
@@ -173,6 +213,17 @@ def resolve_historical_entitlement_evidence(
         "outcome": outcome,
         "reason_code": reason_code,
         "historical_project_role": historical_role,
+        "membership_interval_from": (
+            eos["intervals"][0]["valid_from"] if historical_role is not None else None
+        ),
+        "membership_interval_to": (
+            eos["intervals"][0]["valid_to"] if historical_role is not None else None
+        ),
+        "membership_source_version": (
+            eos["intervals"][0]["source_version"]
+            if historical_role is not None
+            else None
+        ),
         "project_state_at_time": (
             selected["project_status"] if selected is not None else None
         ),

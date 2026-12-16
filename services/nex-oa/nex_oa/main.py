@@ -62,6 +62,9 @@ from nex_oa.memberships import (
     build_tenant_membership_registry_for_runtime,
     register_identity_membership_routes,
 )
+from nex_oa.project_entitlement_history import (
+    build_project_entitlement_history_repository_for_runtime,
+)
 from nex_oa.project_entitlement_sync import (
     build_project_entitlement_inbox_for_runtime,
     register_project_entitlement_sync_routes,
@@ -70,6 +73,10 @@ from nex_oa.project_entitlements import (
     OaProjectAuthorizationDecisionService,
     build_project_grant_repository_for_runtime,
     register_project_entitlement_routes,
+)
+from nex_oa.project_historical_authorization import (
+    OaHistoricalProjectAuthorizationDecisionService,
+    register_project_historical_authorization_routes,
 )
 from nex_oa.service_auth import build_oa_local_service_token_admission
 from nex_oa.service_principal_api import register_service_principal_routes
@@ -203,9 +210,21 @@ TENANT_AUTHORIZATION_ADMINISTRATION_SERVICE = (
 PROJECT_ENTITLEMENT_INBOX = build_project_entitlement_inbox_for_runtime(
     SERVICE_PERSISTENCE
 )
+PROJECT_ENTITLEMENT_HISTORY_REPOSITORY = (
+    build_project_entitlement_history_repository_for_runtime(
+        SERVICE_PERSISTENCE,
+        inbox=PROJECT_ENTITLEMENT_INBOX,
+    )
+)
 PROJECT_AUTHORIZATION_SERVICE = OaProjectAuthorizationDecisionService(
     repository=PROJECT_GRANT_REPOSITORY,
     authorization_source=AUTHORIZATION_SERVICE,
+)
+PROJECT_HISTORICAL_AUTHORIZATION_SERVICE = (
+    OaHistoricalProjectAuthorizationDecisionService(
+        authorization_source=AUTHORIZATION_SERVICE,
+        entitlement_history=PROJECT_ENTITLEMENT_HISTORY_REPOSITORY,
+    )
 )
 CREDENTIAL_SECURITY_REPOSITORY = build_credential_security_repository_for_runtime(
     SERVICE_PERSISTENCE,
@@ -309,6 +328,9 @@ register_tenant_user_administration_routes(
     app, service=TENANT_USER_ADMINISTRATION_SERVICE
 )
 register_project_entitlement_routes(app, service=PROJECT_AUTHORIZATION_SERVICE)
+register_project_historical_authorization_routes(
+    app, service=PROJECT_HISTORICAL_AUTHORIZATION_SERVICE
+)
 register_project_entitlement_sync_routes(
     app,
     inbox=PROJECT_ENTITLEMENT_INBOX,
