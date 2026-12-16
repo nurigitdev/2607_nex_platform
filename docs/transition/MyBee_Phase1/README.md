@@ -508,6 +508,16 @@ cross-Tenant denial. Stage B entry is approved without activating any NSL or
 public query surface:
 [`docs/slices/mybee_phase1_w80_ca00wa5_protected_postgres_gate_and_stage_b_entry.md`](../../slices/mybee_phase1_w80_ca00wa5_protected_postgres_gate_and_stage_b_entry.md).
 
+W80-CA00W-B is the implementation authority for temporal Project discovery
+and Project P&L NSL/IA activation. It extends the existing EOS owner-service
+handlers for `PROJECT.PROJECT.LIST`, `PROJECT.PROJECT.GET`, and
+`FINANCE.PROJECT_PNL.GET`, adds the bounded
+`FINANCE.PROJECT_PNL.LIST` query, consumes Stage A authority receipts, and
+promotes versioned D12/D04 artifacts through a new immutable registry and lock.
+It adds no temporal-query service, process, worker, queue, or parallel SoR:
+
+[`NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md`](NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It
