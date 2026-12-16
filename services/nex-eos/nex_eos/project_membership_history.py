@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -327,46 +327,119 @@ class SqlAlchemyEosProjectMembershipHistoryRepository:
             project_id=project_id,
             subject_id=subject_id,
         )
-        intervals = _reconstruct_intervals(rows)
-        matched = [
-            interval
-            for interval in intervals
-            if (
-                _contains(interval, range_start)
-                if point_query
-                else _overlaps(interval, range_start=range_start, range_end=range_end)
+        return _range_evidence_from_rows(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            subject_id=subject_id,
+            rows=rows,
+            range_start=range_start,
+            range_end=range_end,
+            point_query=point_query,
+        )
+
+    def resolve_candidate_evidence(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_ids: Sequence[str],
+        range_start: datetime,
+        range_end: datetime,
+        point_query: bool = False,
+    ) -> dict[str, dict[str, Any]]:
+        """Resolve one bounded subject/project set without an N+1 history scan."""
+
+        range_start = _ensure_aware(range_start)
+        range_end = _ensure_aware(range_end)
+        if range_end < range_start or (range_end == range_start and not point_query):
+            raise ValueError("range_end must be later than range_start")
+        normalized_ids = tuple(dict.fromkeys(str(value) for value in project_ids))
+        if not normalized_ids or len(normalized_ids) > 500:
+            raise ValueError("project_ids must contain 1..500 unique values")
+        statement = (
+            select(EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE)
+            .where(
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.tenant_id == tenant_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.subject_id == subject_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.project_id.in_(normalized_ids),
             )
-        ]
-        if not rows:
-            outcome = "MISSING_EVIDENCE"
-        elif matched:
-            outcome = "FOUND"
-        else:
-            outcome = "OUTSIDE_MEMBERSHIP"
-        semantics = {
-            "tenant_id": tenant_id,
-            "project_id": project_id,
-            "subject_id": subject_id,
-            "range_start": _iso(range_start),
-            "range_end": _iso(range_end),
-            "point_query": point_query,
-            "outcome": outcome,
-            "intervals": matched,
-            "maximum_source_version": max(
-                (int(row["source_version"]) for row in rows), default=0
-            ),
+            .order_by(
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.project_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.effective_at,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.source_version,
+            )
+        )
+        with self._session_factory() as session:
+            rows = [dict(row) for row in session.execute(statement).mappings()]
+        grouped: dict[str, list[dict[str, Any]]] = {
+            project_id: [] for project_id in normalized_ids
         }
-        evidence_hash = semantic_sha256_hash_ref(semantics)
+        for row in rows:
+            grouped[str(row["project_id"])].append(row)
         return {
-            "schema_version": "eos.project_membership_range_evidence.v1",
-            **semantics,
-            "evidence_ref": (
-                "eos.project-membership-history:"
-                f"{tenant_id}:{project_id}:{subject_id}:"
-                f"v{semantics['maximum_source_version']}"
-            ),
-            "evidence_hash": evidence_hash,
+            project_id: _range_evidence_from_rows(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                subject_id=subject_id,
+                rows=grouped[project_id],
+                range_start=range_start,
+                range_end=range_end,
+                point_query=point_query,
+            )
+            for project_id in normalized_ids
         }
+
+
+def _range_evidence_from_rows(
+    *,
+    tenant_id: str,
+    project_id: str,
+    subject_id: str,
+    rows: list[dict[str, Any]],
+    range_start: datetime,
+    range_end: datetime,
+    point_query: bool,
+) -> dict[str, Any]:
+    intervals = _reconstruct_intervals(rows)
+    matched = [
+        interval
+        for interval in intervals
+        if (
+            _contains(interval, range_start)
+            if point_query
+            else _overlaps(interval, range_start=range_start, range_end=range_end)
+        )
+    ]
+    if not rows:
+        outcome = "MISSING_EVIDENCE"
+    elif matched:
+        outcome = "FOUND"
+    else:
+        outcome = "OUTSIDE_MEMBERSHIP"
+    semantics = {
+        "tenant_id": tenant_id,
+        "project_id": project_id,
+        "subject_id": subject_id,
+        "range_start": _iso(range_start),
+        "range_end": _iso(range_end),
+        "point_query": point_query,
+        "outcome": outcome,
+        "intervals": matched,
+        "maximum_source_version": max(
+            (int(row["source_version"]) for row in rows), default=0
+        ),
+    }
+    evidence_hash = semantic_sha256_hash_ref(semantics)
+    return {
+        "schema_version": "eos.project_membership_range_evidence.v1",
+        **semantics,
+        "evidence_ref": (
+            "eos.project-membership-history:"
+            f"{tenant_id}:{project_id}:{subject_id}:"
+            f"v{semantics['maximum_source_version']}"
+        ),
+        "evidence_hash": evidence_hash,
+    }
 
 
 def _source_event_id(
