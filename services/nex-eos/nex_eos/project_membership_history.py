@@ -389,6 +389,32 @@ class SqlAlchemyEosProjectMembershipHistoryRepository:
             for project_id in normalized_ids
         }
 
+    def resolve_candidate_point_evidence(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_ids: Sequence[str],
+        as_of: datetime,
+    ) -> dict[str, dict[str, Any]]:
+        as_of = _ensure_aware(as_of)
+        evidence = self.resolve_candidate_evidence(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            project_ids=project_ids,
+            range_start=as_of,
+            range_end=as_of,
+            point_query=True,
+        )
+        return {
+            project_id: {
+                **item,
+                "schema_version": "eos.project_membership_point_evidence.v1",
+                "as_of": _iso(as_of),
+            }
+            for project_id, item in evidence.items()
+        }
+
 
 def _range_evidence_from_rows(
     *,

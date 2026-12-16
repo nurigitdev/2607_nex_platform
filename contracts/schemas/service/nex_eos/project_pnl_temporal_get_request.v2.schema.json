@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex_eos/project_pnl_temporal_get_request.v2.schema.json",
+  "title": "Temporal Project P&L Get Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project_code", "selector"],
+  "properties": {
+    "project_code": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"},
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {"enum": ["CURRENT", "AS_OF", "DATE_RANGE", "FISCAL_YEAR", "FISCAL_MONTH"]},
+        "as_of": {"type": "string"},
+        "range_start": {"type": "string"},
+        "range_end": {"type": "string"},
+        "fiscal_year": {"type": "integer", "minimum": 2000, "maximum": 9999},
+        "fiscal_month": {"type": "integer", "minimum": 1, "maximum": 12},
+        "status_filter": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["ACTIVE", "HOLD", "INACTIVE", "CLOSING", "CLOSED"]}
+        }
+      }
+    },
+    "projection_version": {"type": "integer", "minimum": 1}
+  }
+}

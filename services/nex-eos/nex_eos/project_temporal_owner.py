@@ -185,7 +185,7 @@ class EosTemporalProjectOwnerService:
             items=requests,
             correlation_id=correlation_id,
         )
-        authority_revision, decisions = _admit_batch(
+        authority_revision, decisions = admit_historical_project_decision_batch(
             batch,
             tenant_id=tenant_id,
             subject_id=subject_id,
@@ -266,7 +266,7 @@ class EosTemporalProjectOwnerService:
             items=requests,
             correlation_id=correlation_id,
         )
-        authority_revision, decisions = _admit_batch(
+        authority_revision, decisions = admit_historical_project_decision_batch(
             batch,
             tenant_id=tenant_id,
             subject_id=subject_id,
@@ -407,7 +407,7 @@ class EosTemporalProjectOwnerService:
         }
 
 
-def _admit_batch(
+def admit_historical_project_decision_batch(
     value: Mapping[str, Any],
     *,
     tenant_id: str,
@@ -581,4 +581,5 @@ __all__ = [
     "EosTemporalProjectOwnerService",
     "HistoricalProjectDecisionBatchSource",
     "HttpOaHistoricalProjectDecisionBatchSource",
+    "admit_historical_project_decision_batch",
 ]

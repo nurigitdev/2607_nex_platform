@@ -179,6 +179,11 @@ from .project_pnl_projector import (
     build_eos_project_pnl_projector,
 )
 from .project_pnl_query import EosProjectPnlQueryService
+from .project_pnl_temporal import (
+    EosTemporalProjectPnlCursorCodec,
+    EosTemporalProjectPnlService,
+    SqlAlchemyEosTemporalProjectPnlRepository,
+)
 from .project_pnl_reconcile import (
     EosProjectPnlReconcileService,
     SqlAlchemyEosProjectPnlReconcileSource,
@@ -288,6 +293,7 @@ class EosDependencies:
     project_pnl_projector: EosProjectPnlProjector | None
     pnl_privacy_repository: SqlAlchemyEosPnlPrivacyRepository | None
     project_pnl_query_service: EosProjectPnlQueryService | None
+    project_pnl_temporal_service: EosTemporalProjectPnlService | None
     project_pnl_reconcile_service: EosProjectPnlReconcileService | None
     project_expense_query_service: EosProjectExpenseQueryService | None
     payroll_labor_bridge_service: EosPayrollLaborBridgeService | None
@@ -1048,6 +1054,39 @@ def build_eos_dependencies(
         and pnl_privacy_repository is not None
         else None
     )
+    project_pnl_temporal_service = (
+        EosTemporalProjectPnlService(
+            repository=SqlAlchemyEosTemporalProjectPnlRepository(
+                database_runtime.session_factory
+            ),
+            temporal_projects=project_temporal_query_service,
+            decision_source=HttpOaHistoricalProjectDecisionBatchSource(
+                base_url=environ.get("NEX_OA_BASE_URL", "http://127.0.0.1:8101"),
+                service_token=oa_token,
+                timeout_seconds=float(
+                    environ.get("NEX_EOS_OA_PROJECT_TIMEOUT_SECONDS", "10")
+                ),
+            ),
+            privacy_guard=EosProjectPnlPrivacyGuard(pnl_privacy_repository),
+            cursor_codec=EosTemporalProjectPnlCursorCodec(
+                hashlib.sha256(
+                    (
+                        environ.get("NEX_EOS_PROJECT_PNL_TEMPORAL_CURSOR_SECRET")
+                        or environ.get("NEX_EOS_PROJECT_TEMPORAL_CURSOR_SECRET")
+                        or oa_token
+                    ).encode("utf-8")
+                ).digest()
+            ),
+            business_timezone=environ.get(
+                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
+            ),
+        )
+        if database_runtime is not None
+        and project_temporal_query_service is not None
+        and pnl_privacy_repository is not None
+        and oa_token
+        else None
+    )
     project_pnl_reconcile_service = (
         EosProjectPnlReconcileService(
             source=SqlAlchemyEosProjectPnlReconcileSource(
@@ -1463,6 +1502,7 @@ def build_eos_dependencies(
         project_pnl_projector=project_pnl_projector,
         pnl_privacy_repository=pnl_privacy_repository,
         project_pnl_query_service=project_pnl_query_service,
+        project_pnl_temporal_service=project_pnl_temporal_service,
         project_pnl_reconcile_service=project_pnl_reconcile_service,
         project_expense_query_service=project_expense_query_service,
         payroll_labor_bridge_service=payroll_labor_bridge_service,

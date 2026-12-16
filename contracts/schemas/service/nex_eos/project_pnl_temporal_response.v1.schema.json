@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex_eos/project_pnl_temporal_response.v1.schema.json",
+  "title": "Temporal Project P&L Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation_id", "applied_selector", "authority", "query_hash", "result_hash"],
+  "properties": {
+    "schema_version": {"enum": ["eos.temporal-project-pnl-list.v1", "eos.temporal-project-pnl-get.v2"]},
+    "operation_id": {"enum": ["FINANCE.PROJECT_PNL.LIST", "FINANCE.PROJECT_PNL.GET"]},
+    "applied_selector": {"type": "object"},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "item": {"$ref": "#/$defs/item"},
+    "next_cursor": {"type": ["string", "null"]},
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fresh", "decided_at"],
+      "properties": {
+        "fresh": {"type": "boolean"},
+        "decided_at": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "query_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "result_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_code", "project_name", "period_id", "period_start", "period_end",
+        "fiscal_year", "period_no", "currency", "projection_version", "watermark",
+        "freshness", "reconciliation_status", "posted_revenue", "posted_direct_cost",
+        "posted_allocated_cost", "posted_operating_result", "operating_unallocated_cost",
+        "planned_budget", "budget_actual", "budget_variance", "approved_not_posted", "forecast"
+      ],
+      "properties": {
+        "project_code": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"},
+        "project_name": {"type": "string"},
+        "period_id": {"type": "string", "format": "uuid"},
+        "period_start": {"type": "string", "format": "date"},
+        "period_end": {"type": "string", "format": "date"},
+        "fiscal_year": {"type": "integer"},
+        "period_no": {"type": "integer"},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "projection_version": {"type": "integer", "minimum": 1},
+        "watermark": {"type": "object"},
+        "freshness": {"const": "CURRENT"},
+        "reconciliation_status": {"type": "string"},
+        "posted_revenue": {"type": "string"},
+        "posted_direct_cost": {"type": "string"},
+        "posted_allocated_cost": {"type": "string"},
+        "posted_operating_result": {"type": "string"},
+        "operating_unallocated_cost": {"type": "string"},
+        "planned_budget": {"type": "string"},
+        "budget_actual": {"type": "string"},
+        "budget_variance": {"type": "string"},
+        "approved_not_posted": {"type": "string"},
+        "forecast": {"type": "string"}
+      }
+    }
+  }
+}

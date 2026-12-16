@@ -2531,6 +2531,94 @@ paths:
         "404": {description: Projection is absent from the authorized scope.}
         "422": {description: Query identity or projection version is malformed.}
         "503": {description: OA Project decision or EOS persistence is unavailable.}
+  /internal/v2/finance/project-pnl:temporal-list:
+    post:
+      operationId: FINANCE.PROJECT_PNL.LIST.TEMPORAL
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:pnl:read
+      x-nex-side-effect-free: true
+      x-nex-temporal-membership-rule: FULL_ACCOUNTING_PERIOD_CONTAINMENT
+      x-nex-payroll-privacy-policy: project-pnl-privacy.v1
+      x-nex-implicit-reconcile: false
+      parameters:
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Subject-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemporalProjectPnlListRequest"
+      responses:
+        "200":
+          description: Authorized latest Project P&L projections for the temporal selector.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemporalProjectPnlResponse"
+        "400": {description: Selector or cursor is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current OA or payroll privacy authority is denied.}
+        "409": {description: Authority changed or a projection is stale.}
+        "503": {description: OA or EOS temporal evidence is unavailable.}
+  /internal/v2/finance/project-pnl:temporal-get:
+    post:
+      operationId: FINANCE.PROJECT_PNL.GET.TEMPORAL
+      tags: [Finance, Project]
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: project:pnl:read
+      x-nex-side-effect-free: true
+      x-nex-user-facing-project-identity: project_code
+      x-nex-temporal-membership-rule: FULL_ACCOUNTING_PERIOD_CONTAINMENT
+      x-nex-payroll-privacy-policy: project-pnl-privacy.v1
+      x-nex-implicit-reconcile: false
+      parameters:
+        - name: X-NeX-Tenant-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: X-NeX-Company-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-NeX-Subject-Id
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemporalProjectPnlGetRequest"
+      responses:
+        "200":
+          description: Authorized immutable Project P&L projection for one period.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemporalProjectPnlResponse"
+        "400": {description: Selector or Project Code is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current OA or payroll privacy authority is denied.}
+        "404": {description: Projection is absent from the authorized temporal scope.}
+        "409": {description: Selector is ambiguous or the projection is stale.}
+        "503": {description: OA or EOS temporal evidence is unavailable.}
   /internal/v2/finance/projects/by-code/{project_code}/expense-lineage:
     get:
       operationId: FINANCE.PROJECT_EXPENSE_LINEAGE.GET
@@ -4324,6 +4412,15 @@ components:
     ProjectPnlProjection:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_projection.v1.schema.json
+    TemporalProjectPnlListRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_list_request.v1.schema.json
+    TemporalProjectPnlGetRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_get_request.v2.schema.json
+    TemporalProjectPnlResponse:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json
     ProjectExpenseQuery:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_expense_query.v1.schema.json

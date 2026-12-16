@@ -374,6 +374,39 @@ class SqlAlchemyEosTemporalProjectQueryRepository:
             as_of=as_of,
         )
 
+    def resolve_membership_range_evidence(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_ids: Sequence[str],
+        range_start: datetime,
+        range_end: datetime,
+    ) -> dict[str, dict[str, Any]]:
+        return self._membership_history.resolve_candidate_evidence(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            project_ids=project_ids,
+            range_start=range_start,
+            range_end=range_end,
+            point_query=False,
+        )
+
+    def resolve_membership_point_evidence_batch(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        project_ids: Sequence[str],
+        as_of: datetime,
+    ) -> dict[str, dict[str, Any]]:
+        return self._membership_history.resolve_candidate_point_evidence(
+            tenant_id=tenant_id,
+            subject_id=subject_id,
+            project_ids=project_ids,
+            as_of=as_of,
+        )
+
     def resolve_lifecycle_evidence(
         self,
         *,
@@ -439,6 +472,29 @@ class EosTemporalProjectQueryService:
 
     def resolve_membership_point_evidence(self, **request: Any) -> dict[str, Any]:
         return self._repository.resolve_membership_point_evidence(**request)
+
+    def resolve_membership_range_evidence(
+        self, **request: Any
+    ) -> dict[str, dict[str, Any]]:
+        return self._repository.resolve_membership_range_evidence(**request)
+
+    def resolve_membership_point_evidence_batch(
+        self, **request: Any
+    ) -> dict[str, dict[str, Any]]:
+        return self._repository.resolve_membership_point_evidence_batch(**request)
+
+    def resolve_lifecycle_evidence(
+        self,
+        *,
+        tenant_id: str,
+        projects: Sequence[Mapping[str, Any]],
+        selector: NormalizedProjectTemporalSelector,
+    ) -> dict[str, dict[str, Any]]:
+        return self._repository.resolve_lifecycle_evidence(
+            tenant_id=tenant_id,
+            projects=projects,
+            selector=selector,
+        )
 
     def get_candidate(
         self,

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex_eos/project_pnl_temporal_list_request.v1.schema.json",
+  "title": "Temporal Project P&L List Request",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "selector": {"$ref": "#/$defs/selector"},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+    "cursor": {"type": ["string", "null"], "minLength": 1}
+  },
+  "$defs": {
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {"enum": ["CURRENT", "AS_OF", "DATE_RANGE", "FISCAL_YEAR", "FISCAL_MONTH"]},
+        "as_of": {"type": "string"},
+        "range_start": {"type": "string"},
+        "range_end": {"type": "string"},
+        "fiscal_year": {"type": "integer", "minimum": 2000, "maximum": 9999},
+        "fiscal_month": {"type": "integer", "minimum": 1, "maximum": 12},
+        "status_filter": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["ACTIVE", "HOLD", "INACTIVE", "CLOSING", "CLOSED"]}
+        }
+      }
+    }
+  }
+}
