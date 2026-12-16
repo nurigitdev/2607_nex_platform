@@ -481,6 +481,8 @@ def _effective_authorization(
             "OA_HISTORICAL_AUTHORITY_UNAVAILABLE",
             "Current authorization is malformed.",
         )
+    if not revision_hash.startswith("sha256:"):
+        revision_hash = "sha256:" + revision_hash
     return {"scopes": frozenset(scopes), "revision_hash": revision_hash}
 
 

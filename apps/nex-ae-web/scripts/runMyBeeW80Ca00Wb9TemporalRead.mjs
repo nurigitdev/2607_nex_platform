@@ -113,7 +113,7 @@ export async function runTemporalReadJourney({
         body: item.payload
       });
       if (menu.status !== 200) {
-        throw new Error(`TemporalMenuStatus:${item.id}:${menu.status}`);
+        throw new Error(temporalMenuFailureMessage(item.id, menu));
       }
       const admitted = await submitPrompt(
         page,
@@ -197,6 +197,12 @@ export async function runTemporalReadJourney({
   }
 }
 
+export function temporalMenuFailureMessage(itemId, response) {
+  const code = diagnosticText(response?.payload?.error_code, 96) || "UNKNOWN";
+  const detail = diagnosticText(response?.payload?.detail, 240) || "no-detail";
+  return `TemporalMenuStatus:${itemId}:${response?.status}:${code}:${detail}`;
+}
+
 export function equivalentOwnerProjection(operationId, owner, summary) {
   if (!owner || !summary || summary.operation_id !== operationId) return false;
   const ownerItems = operationId.endsWith(".LIST")
@@ -224,6 +230,13 @@ function normalizedItem(operationId, value) {
     posted_allocated_cost: pnl ? String(value?.posted_allocated_cost || "") : null,
     posted_operating_result: pnl ? String(value?.posted_operating_result || "") : null
   };
+}
+
+function diagnosticText(value, maximum) {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (!normalized) return null;
+  return normalized.slice(0, maximum);
 }
 
 function required(environ, name) {

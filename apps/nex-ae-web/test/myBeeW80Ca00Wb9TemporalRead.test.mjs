@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   equivalentOwnerProjection,
+  temporalMenuFailureMessage,
   temporalReadCases
 } from "../scripts/runMyBeeW80Ca00Wb9TemporalRead.mjs";
 
@@ -73,5 +74,25 @@ test("menu and IA projections converge while hiding owner-only fields", () => {
   assert.equal(
     equivalentOwnerProjection("FINANCE.PROJECT_PNL.GET", owner, summary),
     false
+  );
+});
+
+test("menu failure keeps bounded owner error diagnostics", () => {
+  const message = temporalMenuFailureMessage("project-current-list", {
+    status: 503,
+    payload: {
+      error_code: "TEMPORAL_PROJECT_AUTHORITY_UNAVAILABLE",
+      detail: `  OA historical\nProject authorization is unavailable ${"x".repeat(300)}`
+    }
+  });
+
+  assert.match(
+    message,
+    /^TemporalMenuStatus:project-current-list:503:.*:OA historical Project/
+  );
+  assert.ok(message.length < 420);
+  assert.equal(
+    temporalMenuFailureMessage("project-current-list", { status: 503, payload: null }),
+    "TemporalMenuStatus:project-current-list:503:UNKNOWN:no-detail"
   );
 });

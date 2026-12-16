@@ -37,7 +37,7 @@ class Authority:
                 "tenant_id": tenant_id,
                 "subject_id": subject_id,
                 "scopes": self.scopes,
-                "revision_hash": "sha256:" + "a" * 64,
+                "revision_hash": "a" * 64,
             }
         }
 
@@ -128,6 +128,9 @@ def test_batch_resolves_current_authority_once_and_issues_independent_receipts()
     assert authority.calls == 1
     assert len(history.calls) == 2
     assert result["current_authorization_revision"] == "sha256:" + "a" * 64
+    assert {
+        item["current_authorization_revision"] for item in result["decisions"]
+    } == {"sha256:" + "a" * 64}
     assert [item["reason_code"] for item in result["decisions"]] == [
         "ALLOW",
         "OA_HISTORY_DIVERGED",

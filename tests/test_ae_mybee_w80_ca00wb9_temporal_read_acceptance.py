@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -104,6 +105,7 @@ def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
                 profile={"tenant": {"tenant_id": "VO00"}},
             ),
             "browser_env": {},
+            "runtime_env": {},
             "urls": {"nex-ae-api": "unused", "nex-eos": "unused"},
         }
         state = _q7a_state()
@@ -158,3 +160,24 @@ def test_json_evidence_requires_object() -> None:
     assert journey._json_object('{"status":"PASS"}') == {"status": "PASS"}
     with pytest.raises(journey.TemporalReadAcceptanceError):
         journey._json_object([])
+
+
+def test_outer_failure_preserves_live_runtime_diagnostic(
+    monkeypatch, tmp_path: Path
+) -> None:
+    log_path = tmp_path / "reports/private/mybee-w80-ca00wb9-runtime-failure.log"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text("live compose evidence\n", encoding="utf-8")
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_LOG", log_path)
+    monkeypatch.setattr(
+        journey,
+        "_capture_runtime_failure_logs",
+        lambda *_args, **_kwargs: pytest.fail("preserved evidence was overwritten"),
+    )
+
+    evidence = journey._preserve_or_capture_runtime_failure_logs(
+        RuntimeError("failed; runtime_diagnostic={}"), {}, root=tmp_path
+    )
+
+    assert evidence["status"] == "PRESERVED"
+    assert evidence["log_bytes"] == len("live compose evidence\n")

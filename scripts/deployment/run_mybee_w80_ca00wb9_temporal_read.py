@@ -62,9 +62,17 @@ def run_temporal_read_acceptance(
 
     def live_extension(**values: Any) -> Mapping[str, Any]:
         q7a_state = values["q7a_state"]
-        browser = _run_browser(
-            _browser_environment(values, q7a_state=q7a_state, phase="live")
-        )
+        try:
+            browser = _run_browser(
+                _browser_environment(values, q7a_state=q7a_state, phase="live")
+            )
+        except TemporalReadAcceptanceError as exc:
+            diagnostic = _capture_runtime_failure_logs(
+                values["runtime_env"], root=root
+            )
+            raise TemporalReadAcceptanceError(
+                f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
+            ) from exc
         database = _database_evidence(
             values["urls"],
             tenant_id=str(q7a_state["tenant_id"]),
@@ -91,9 +99,19 @@ def run_temporal_read_acceptance(
 
     def post_restart_extension(**values: Any) -> Mapping[str, Any]:
         q7a_state = values["q7a_state"]
-        browser = _run_browser(
-            _browser_environment(values, q7a_state=q7a_state, phase="post-restart")
-        )
+        try:
+            browser = _run_browser(
+                _browser_environment(
+                    values, q7a_state=q7a_state, phase="post-restart"
+                )
+            )
+        except TemporalReadAcceptanceError as exc:
+            diagnostic = _capture_runtime_failure_logs(
+                values["runtime_env"], root=root
+            )
+            raise TemporalReadAcceptanceError(
+                f"{exc}; runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
+            ) from exc
         database = _database_evidence(
             values["urls"],
             tenant_id=str(q7a_state["tenant_id"]),
@@ -139,7 +157,9 @@ def run_temporal_read_acceptance(
             extension_post_restart_hook=post_restart_extension,
         )
     except Exception as exc:
-        diagnostic = _capture_runtime_failure_logs(env, root=root)
+        diagnostic = _preserve_or_capture_runtime_failure_logs(
+            exc, env, root=root
+        )
         raise TemporalReadAcceptanceError(
             f"W80-CA00W-B.9 live acceptance failed: {exc}; "
             f"runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
@@ -390,6 +410,26 @@ def _capture_runtime_failure_logs(
         "log_bytes": len(completed.stdout.encode("utf-8")),
         "protected_evidence": True,
     }
+
+
+def _preserve_or_capture_runtime_failure_logs(
+    error: Exception,
+    runtime_env: Mapping[str, str],
+    *,
+    root: Path,
+) -> dict[str, Any]:
+    if (
+        "runtime_diagnostic=" in str(error)
+        and PRIVATE_FAILURE_LOG.is_file()
+        and PRIVATE_FAILURE_LOG.stat().st_size > 0
+    ):
+        return {
+            "status": "PRESERVED",
+            "log_ref": str(PRIVATE_FAILURE_LOG.relative_to(root)),
+            "log_bytes": PRIVATE_FAILURE_LOG.stat().st_size,
+            "protected_evidence": True,
+        }
+    return _capture_runtime_failure_logs(runtime_env, root=root)
 
 
 def _source_admission(root: Path) -> dict[str, Any]:

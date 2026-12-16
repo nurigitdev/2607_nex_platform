@@ -113,7 +113,7 @@ def test_historical_project_read_issues_bounded_hash_receipt() -> None:
     assert result["decision_mode"] == "HISTORICAL_SELF"
     assert result["historical_project_role"] == "MEMBER"
     assert result["membership_source_version"] == 3
-    assert result["current_authorization_revision"] == "a" * 64
+    assert result["current_authorization_revision"] == "sha256:" + "a" * 64
     assert result["privacy_policy_ref"] is None
     assert result["decision_ref"].startswith("sha256:")
     assert not {
