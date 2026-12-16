@@ -20,6 +20,11 @@ HISTORICAL_PROJECT_DECISION_SCHEMA = "oa.project_historical_decision.v1"
 HISTORICAL_PROJECT_DECISION_RESPONSE_SCHEMA = (
     "oa.project_historical_decision_response.v1"
 )
+HISTORICAL_PROJECT_DECISION_BATCH_SCHEMA = "oa.project_historical_decision_batch.v1"
+HISTORICAL_PROJECT_DECISION_BATCH_RESPONSE_SCHEMA = (
+    "oa.project_historical_decision_batch_response.v1"
+)
+HISTORICAL_PROJECT_DECISION_BATCH_MAX_ITEMS = 100
 HISTORICAL_PROJECT_DECISION_MODE = "HISTORICAL_SELF"
 HISTORICAL_PROJECT_READ_ACTIONS = frozenset(
     {"project:project:read", "project:pnl:read"}
@@ -106,6 +111,114 @@ class OaHistoricalProjectAuthorizationDecisionService:
             decided_at=decided_at,
         )
 
+    def decide_batch(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        batch = _admit_batch_request(payload)
+        requests = batch["requests"]
+        decided_at = _aware(self.clock())
+        effective: Mapping[str, Any] | None = None
+        authority_denial: str | None = None
+        if batch["action"] in HISTORICAL_PROJECT_READ_ACTIONS:
+            try:
+                authorization = self.authorization_source.effective_authorization(
+                    tenant_id=batch["tenant_id"],
+                    subject_id=batch["subject_id"],
+                )
+                effective = _effective_authorization(authorization, requests[0])
+            except OaAuthorizationError as exc:
+                authority_denial = _authority_denial_reason(exc)
+
+        decisions: list[dict[str, Any]] = []
+        for request in requests:
+            if request["as_of"] > decided_at:
+                decisions.append(
+                    _receipt(
+                        request,
+                        allowed=False,
+                        reason_code="FUTURE_AS_OF_DENIED",
+                        effective=None,
+                        evidence=None,
+                        decided_at=decided_at,
+                    )
+                )
+                continue
+            if request["action"] not in HISTORICAL_PROJECT_READ_ACTIONS:
+                decisions.append(
+                    _receipt(
+                        request,
+                        allowed=False,
+                        reason_code="HISTORICAL_WRITE_DENIED",
+                        effective=None,
+                        evidence=None,
+                        decided_at=decided_at,
+                    )
+                )
+                continue
+            if authority_denial is not None:
+                decisions.append(
+                    _receipt(
+                        request,
+                        allowed=False,
+                        reason_code=authority_denial,
+                        effective=None,
+                        evidence=None,
+                        decided_at=decided_at,
+                    )
+                )
+                continue
+            if effective is None or request["action"] not in effective["scopes"]:
+                decisions.append(
+                    _receipt(
+                        request,
+                        allowed=False,
+                        reason_code="CURRENT_READ_SCOPE_MISSING",
+                        effective=effective,
+                        evidence=None,
+                        decided_at=decided_at,
+                    )
+                )
+                continue
+            evidence = dict(
+                self.entitlement_history.resolve_evidence(
+                    tenant_id=request["tenant_id"],
+                    project_code=request["project_code"],
+                    subject_id=request["subject_id"],
+                    as_of=request["as_of"],
+                    eos_evidence=request["membership_evidence"],
+                    minimum_source_version=request["minimum_source_version"],
+                )
+            )
+            allowed, reason_code = _evaluate_evidence(evidence)
+            decisions.append(
+                _receipt(
+                    request,
+                    allowed=allowed,
+                    reason_code=reason_code,
+                    effective=effective,
+                    evidence=evidence,
+                    decided_at=decided_at,
+                )
+            )
+
+        semantics = {
+            "batch_schema_version": HISTORICAL_PROJECT_DECISION_BATCH_SCHEMA,
+            "tenant_id": batch["tenant_id"],
+            "subject_id": batch["subject_id"],
+            "action": batch["action"],
+            "temporal_mode": HISTORICAL_PROJECT_DECISION_MODE,
+            "minimum_source_version": batch["minimum_source_version"],
+            "current_authorization_revision": (
+                effective.get("revision_hash") if effective else None
+            ),
+            "decision_refs": [decision["decision_ref"] for decision in decisions],
+            "correlation_id": batch["correlation_id"],
+            "decided_at": _iso(decided_at),
+        }
+        return {
+            **semantics,
+            "decisions": decisions,
+            "batch_ref": semantic_sha256_hash_ref(semantics),
+        }
+
 
 def register_project_historical_authorization_routes(
     app: FastAPI, *, service: OaHistoricalProjectAuthorizationDecisionService
@@ -140,6 +253,45 @@ def register_project_historical_authorization_routes(
             "response_schema_version": HISTORICAL_PROJECT_DECISION_RESPONSE_SCHEMA,
             "service_id": "nex-oa",
             "decision": decision,
+            "request_id": request_id_from_headers(request),
+            "trace_id": trace_id_from_headers(request),
+        }
+
+    @app.post(
+        "/internal/v1/auth/project-historical-decisions:batch",
+        response_model=None,
+    )
+    def decide_project_historical_authorization_batch(
+        payload: dict[str, Any],
+        request: Request,
+        response: Response,
+        authorization: str | None = Header(default=None),
+    ):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        auth_problem = authorize_project_decision_route(request, authorization)
+        if auth_problem is not None:
+            return auth_problem
+        try:
+            decision = service.decide_batch(payload)
+        except OaAuthorizationError as exc:
+            return problem_response(
+                request,
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                title="Historical Project batch authorization request failed",
+                detail=exc.detail,
+                type_uri=(
+                    "https://nex-platform.local/problems/"
+                    "project-historical-batch-authorization"
+                ),
+            )
+        return {
+            "response_schema_version": (
+                HISTORICAL_PROJECT_DECISION_BATCH_RESPONSE_SCHEMA
+            ),
+            "service_id": "nex-oa",
+            "batch_decision": decision,
             "request_id": request_id_from_headers(request),
             "trace_id": trace_id_from_headers(request),
         }
@@ -213,6 +365,93 @@ def _admit_request(payload: Mapping[str, Any]) -> dict[str, Any]:
         "correlation_id": _scoped(
             "correlation_id", payload["correlation_id"], maximum=256
         ),
+    }
+
+
+def _admit_batch_request(payload: Mapping[str, Any]) -> dict[str, Any]:
+    required = {
+        "tenant_id",
+        "subject_id",
+        "action",
+        "temporal_mode",
+        "minimum_source_version",
+        "correlation_id",
+        "items",
+    }
+    if not isinstance(payload, Mapping) or set(payload) != required:
+        raise _invalid("Historical Project batch decision request is incomplete")
+    tenant_id = _scoped("tenant_id", payload["tenant_id"], maximum=128)
+    subject_id = _scoped("subject_id", payload["subject_id"], maximum=128)
+    action = str(payload["action"])
+    if _ACTION.fullmatch(action) is None:
+        raise _invalid("action is invalid")
+    if payload["temporal_mode"] != HISTORICAL_PROJECT_DECISION_MODE:
+        raise _invalid("temporal_mode is invalid")
+    minimum_source_version = payload["minimum_source_version"]
+    if (
+        isinstance(minimum_source_version, bool)
+        or not isinstance(minimum_source_version, int)
+        or minimum_source_version <= 0
+    ):
+        raise _invalid("minimum_source_version is invalid")
+    correlation_id = _scoped("correlation_id", payload["correlation_id"], maximum=256)
+    items = payload["items"]
+    if (
+        isinstance(items, (str, bytes))
+        or not isinstance(items, Sequence)
+        or not 1 <= len(items) <= HISTORICAL_PROJECT_DECISION_BATCH_MAX_ITEMS
+    ):
+        raise _invalid(
+            "items must contain between 1 and "
+            f"{HISTORICAL_PROJECT_DECISION_BATCH_MAX_ITEMS} decisions"
+        )
+    requests: list[dict[str, Any]] = []
+    identities: set[tuple[str, str]] = set()
+    item_fields = {
+        "project_code",
+        "as_of",
+        "membership_evidence_ref",
+        "membership_evidence_hash",
+        "membership_evidence",
+    }
+    for item in items:
+        if not isinstance(item, Mapping) or set(item) != item_fields:
+            raise _invalid("batch item shape is invalid")
+        evidence = item["membership_evidence"]
+        if not isinstance(evidence, Mapping):
+            raise _invalid("membership_evidence must be an object")
+        if (
+            evidence.get("tenant_id") != tenant_id
+            or evidence.get("subject_id") != subject_id
+        ):
+            raise _invalid("batch membership evidence crosses authority scope")
+        request = _admit_request(
+            {
+                "tenant_id": tenant_id,
+                "subject_id": subject_id,
+                "project_code": item["project_code"],
+                "action": action,
+                "temporal_mode": HISTORICAL_PROJECT_DECISION_MODE,
+                "as_of": item["as_of"],
+                "membership_evidence_ref": item["membership_evidence_ref"],
+                "membership_evidence_hash": item["membership_evidence_hash"],
+                "membership_evidence": evidence,
+                "minimum_source_version": minimum_source_version,
+                "correlation_id": correlation_id,
+            }
+        )
+        identity = (request["project_code"], _iso(request["as_of"]))
+        if identity in identities:
+            raise _invalid("batch contains a duplicate Project decision")
+        identities.add(identity)
+        requests.append(request)
+    return {
+        "tenant_id": tenant_id,
+        "subject_id": subject_id,
+        "action": action,
+        "minimum_source_version": minimum_source_version,
+        "correlation_id": correlation_id,
+        "requests": requests,
     }
 
 
