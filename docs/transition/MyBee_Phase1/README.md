@@ -61,6 +61,7 @@ MyBee office-work AX Service Phase-1 program.
 54. `NeX_MyBee_W80_CA00U_Product_Grade_Stateful_Live_Journey_Reconciliation_and_Fixture_Elimination_Boundary_v1.0.md`
 55. `NeX_MyBee_W80_CA00U_5A_BusinessProposal_Three_Line_Product_Activation_Closure_v1.0.md`
 56. `NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`
+57. `NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -486,6 +487,19 @@ Compose topology, actual EOS PostgreSQL restart/replay evidence, zero Slice
 residue, and an exact-head Repository Full Gate at statement `96.00%` and
 branch `94.47%` coverage:
 [`docs/slices/mybee_phase1_w80_ca00v8_installed_protected_closure.md`](../../slices/mybee_phase1_w80_ca00v8_installed_protected_closure.md).
+
+W80-CA00W-A is the mandatory temporal-authority foundation before any
+owner-scoped historical Project or Project P&L NSL activation. It keeps
+`eos_project_member` and `oa_project_grant` as current projections, adds an
+append-only EOS membership history, and admits the existing immutable OA
+entitlement snapshots as historical evidence only after retention and
+completeness are proven. A historical read always revalidates the current OA
+subject, Tenant membership, and read scope; it never revives an old token,
+session, or grant. The amendment adds no NSL, Web route, worker, process, or
+queue. Its actual EOS/OA PostgreSQL Gate must close before the separate
+W80-CA00W-B query and NSL activation stage begins:
+
+[`NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md`](NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
