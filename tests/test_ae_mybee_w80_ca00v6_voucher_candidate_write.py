@@ -28,7 +28,9 @@ from nex_runtime.semantic_hashes import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNED_RELEASE = ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
-REGISTRY = ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+REGISTRY = (
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+)
 ADMISSION = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v9.json"
 ACTIVATION = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v9.json"
 ROLLBACK = ROOT / "deployment/locks/ae-mybee-w80-ca00v6-write-wave-rollback.v1.json"
@@ -162,7 +164,8 @@ def _rehash(command: dict) -> dict:
     business = {
         key: item
         for key, item in command.items()
-        if key not in {"business_operation_id", "idempotency_key", "payload_hash", "trace"}
+        if key
+        not in {"business_operation_id", "idempotency_key", "payload_hash", "trace"}
     }
     command["payload_hash"] = nsl_write_payload_hash_ref(business)
     return command
@@ -221,7 +224,9 @@ def test_verified_catalog_builds_exact_voucher_candidate_owner_adapter() -> None
     )
 
 
-def test_installed_runtime_executes_owner_write_and_records_lineage(monkeypatch) -> None:
+def test_installed_runtime_executes_owner_write_and_records_lineage(
+    monkeypatch,
+) -> None:
     command = _command()
     receipt = _receipt(command)
     verification = {
@@ -263,9 +268,7 @@ def test_installed_runtime_executes_owner_write_and_records_lineage(monkeypatch)
         ),
         capability=SimpleNamespace(
             capability={
-                "local_skill_binding": {
-                    "runtime_contract_ref": "contract://test/write"
-                }
+                "local_skill_binding": {"runtime_contract_ref": "contract://test/write"}
             }
         ),
         build_adapters=lambda _context: SimpleNamespace(
@@ -308,12 +311,14 @@ def test_installed_runtime_executes_owner_write_and_records_lineage(monkeypatch)
     binding_calls: list[tuple[str, dict]] = []
     repository = SimpleNamespace(
         bind_request=lambda **_kwargs: {
-            "binding": {
-                "nsl_execution_id": "74000000-0000-4000-8000-000000000011"
-            }
+            "binding": {"nsl_execution_id": "74000000-0000-4000-8000-000000000011"}
         },
-        mark_invocation_started=lambda **kwargs: binding_calls.append(("start", kwargs)),
-        mark_result_terminal=lambda **kwargs: binding_calls.append(("terminal", kwargs)),
+        mark_invocation_started=lambda **kwargs: binding_calls.append(
+            ("start", kwargs)
+        ),
+        mark_result_terminal=lambda **kwargs: binding_calls.append(
+            ("terminal", kwargs)
+        ),
     )
     dependencies = SimpleNamespace(
         artifact_gateway=SimpleNamespace(
@@ -387,9 +392,7 @@ def test_installed_runtime_fails_closed_before_owner_mutation(
     runtime._sessions = object()
     runtime._oa = SimpleNamespace(
         effective_authorization=lambda **_kwargs: {
-            "scopes": (
-                [] if case == "DENIED" else ["finance:voucher-candidate:create"]
-            )
+            "scopes": ([] if case == "DENIED" else ["finance:voucher-candidate:create"])
         }
     )
     monkeypatch.setattr(
@@ -410,9 +413,7 @@ def test_installed_runtime_fails_closed_before_owner_mutation(
     )
 
     with pytest.raises(installed_runtime.P5StepExecutorError, match=expected_detail):
-        runtime._execute_voucher_candidate_create(
-            context, SimpleNamespace(), selection
-        )
+        runtime._execute_voucher_candidate_create(context, SimpleNamespace(), selection)
 
 
 @pytest.mark.parametrize("spend_bound", [False, True])
@@ -663,7 +664,9 @@ def test_candidate_projection_must_bind_owner_receipt() -> None:
         (503, {}, "EOS_VOUCHER_CANDIDATE_REJECTED"),
     ],
 )
-def test_http_rejection_is_typed(status: int, payload: dict, expected_code: str) -> None:
+def test_http_rejection_is_typed(
+    status: int, payload: dict, expected_code: str
+) -> None:
     command = _command()
     adapter = HttpEosVoucherCandidateCreateAdapter(
         base_url="https://eos.test",
@@ -698,11 +701,11 @@ def test_canonical_deployment_promotes_v8_release_and_v9_runtime() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v8.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v9.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v9.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v9.json") == 2
-    assert compose.count("tool_catalog.v6.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v9.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v10.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v10.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v10.json") == 2
+    assert compose.count("tool_catalog.v7.json") == 2
 
 
 def test_v9_runtime_activation_admits_versioned_v8_rollback() -> None:

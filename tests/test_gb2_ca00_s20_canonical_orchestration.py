@@ -1159,28 +1159,47 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "contracts/admissions/nex_eos/w80_ca00v_voucher_candidate_write_operation_admission.v1.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v8.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v8.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v9.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v10.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v8.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v9.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v10.json",
         "deployment/locks/ae-mybee-m1-product-coordinator-activation.v9.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v10.json",
         "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v9.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v10.json",
         "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v3.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v4.json",
         "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v3.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v4.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v9.json",
         "deployment/locks/ae-mybee-w80-ca00v5-read-wave-rollback.v1.json",
         "deployment/locks/ae-mybee-w80-ca00v6-write-wave-rollback.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00wb7-temporal-read-rollback.v1.json",
         "domains/mybee/skills/d04_accounting/cost_allocation_verify.v1.ns",
         "domains/mybee/skills/d04_accounting/fx_rate_history.v1.ns",
         "domains/mybee/skills/d04_accounting/fx_rate_resolve.v1.ns",
+        "domains/mybee/skills/d04_accounting/project_pnl_get.v2.ns",
+        "domains/mybee/skills/d04_accounting/project_pnl_list.v1.ns",
+        "domains/mybee/skills/d04_accounting/temporal_read_manifest.v2.json",
         "domains/mybee/skills/d04_accounting/voucher_candidate_create.v1.ns",
+        "domains/mybee/skills/d12_project/project_project_get.v2.ns",
+        "domains/mybee/skills/d12_project/project_project_list.v2.ns",
+        "domains/mybee/skills/d12_project/temporal_read_manifest.v2.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v7.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v7.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v8.json",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v9.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v5.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v7.json",
     )
     for relative in promoted_release_files:
         files[relative] = (
@@ -1230,6 +1249,14 @@ def test_s20_image_builder_stages_product_runtime_bundle(
     ).is_file()
     assert (
         context / "repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json"
+    ).is_file()
+    assert (
+        context
+        / "repository/deployment/locks/ae-mybee-m1-runtime-admission.v10.json"
+    ).is_file()
+    assert (
+        context
+        / "repository/domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp"
     ).is_file()
 
 

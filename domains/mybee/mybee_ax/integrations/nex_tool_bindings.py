@@ -41,6 +41,26 @@ M1_COST_ALLOCATION_VERIFY_CAPABILITY_ID = "FINANCE.COST_ALLOCATION.VERIFY"
 M1_FX_RATE_HISTORY_CAPABILITY_ID = "FINANCE.FX_RATE.HISTORY"
 M1_FX_RATE_RESOLVE_CAPABILITY_ID = "FINANCE.FX_RATE.RESOLVE"
 M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID = "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"
+M1_PROJECT_LIST_CAPABILITY_ID = "PROJECT.PROJECT.LIST"
+M1_PROJECT_GET_CAPABILITY_ID = "PROJECT.PROJECT.GET"
+M1_PROJECT_PNL_LIST_CAPABILITY_ID = "FINANCE.PROJECT_PNL.LIST"
+
+_TEMPORAL_READ_CAPABILITY_IDS = frozenset(
+    {
+        M1_PROJECT_LIST_CAPABILITY_ID,
+        M1_PROJECT_GET_CAPABILITY_ID,
+        M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+        M1_PROJECT_PNL_GET_CAPABILITY_ID,
+    }
+)
+_TEMPORAL_READ_SKILL_IDS = frozenset(
+    {
+        "PROJECT.PROJECT.LIST",
+        "PROJECT.PROJECT.GET",
+        "FINANCE.PROJECT_PNL.LIST",
+        "FINANCE.PROJECT_PNL.GET",
+    }
+)
 
 _ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_M1_SIGNED_SKILL_LOCK = (
@@ -226,6 +246,15 @@ def load_m1_signed_skill_release(
         *(
             (M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,)
             if int(lock.get("release_version") or 0) >= 8
+            else ()
+        ),
+        *(
+            (
+                M1_PROJECT_LIST_CAPABILITY_ID,
+                M1_PROJECT_GET_CAPABILITY_ID,
+                M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+            )
+            if int(lock.get("release_version") or 0) >= 9
             else ()
         ),
     }
@@ -443,6 +472,10 @@ def _admit_skill(
     catalog: Any,
     package_skills: Mapping[str, Any],
 ) -> AdmittedM1Skill:
+    if record.get("capability_id") in _TEMPORAL_READ_CAPABILITY_IDS and (
+        record.get("skill_id") in _TEMPORAL_READ_SKILL_IDS
+    ):
+        _verify_temporal_read_operation_admission(record, repository_root)
     if record.get("capability_id") == M1_PROJECT_PNL_CAPABILITY_ID:
         _verify_project_pnl_operation_admission(record, repository_root)
     if record.get("capability_id") in {
@@ -451,13 +484,8 @@ def _admit_skill(
         M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     }:
         _verify_remaining_read_operation_admission(record, repository_root)
-    if (
-        record.get("capability_id")
-        == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
-    ):
-        _verify_voucher_candidate_write_operation_admission(
-            record, repository_root
-        )
+    if record.get("capability_id") == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID:
+        _verify_voucher_candidate_write_operation_admission(record, repository_root)
     source_path = _verify_ref(repository_root, record, "source_ref", "source_sha256")
     try:
         compiled = NslCompiler(catalog).compile(source_path.read_text(encoding="utf-8"))
@@ -532,6 +560,8 @@ def _verify_candidate_bindings(
         for binding in manifest.bindings
     }
     for skill in skills:
+        if skill.skill_id in _TEMPORAL_READ_SKILL_IDS:
+            continue
         if skill.capability_id == M1_PROJECT_PNL_CAPABILITY_ID:
             continue
         if skill.capability_id in {
@@ -546,6 +576,64 @@ def _verify_candidate_bindings(
         if candidate is None:
             _fail("M1_CANDIDATE_BINDING_MISSING", skill.capability_id)
         _verify_candidate_binding(skill, candidate)
+
+
+def _verify_temporal_read_operation_admission(
+    record: Mapping[str, Any], repository_root: Path
+) -> None:
+    expected_path = (
+        "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+    )
+    prefix = expected_path + "#/operations/"
+    admission_ref = _text(
+        record.get("contract_admission_ref"), "contract_admission_ref"
+    )
+    if not admission_ref.startswith(prefix):
+        _fail("M1_TEMPORAL_READ_ADMISSION_REF_INVALID", admission_ref)
+    admission = _json(
+        repository_root / expected_path,
+        "M1_TEMPORAL_READ_ADMISSION_UNAVAILABLE",
+    )
+    supplied_hash = admission.get("content_hash")
+    observed_hash = semantic_sha256_hash_ref(
+        {key: value for key, value in admission.items() if key != "content_hash"}
+    )
+    if (
+        supplied_hash != observed_hash
+        or record.get("contract_admission_hash") != observed_hash
+    ):
+        _fail("M1_TEMPORAL_READ_ADMISSION_HASH_MISMATCH", str(supplied_hash))
+    try:
+        index = int(admission_ref.removeprefix(prefix))
+        operation = admission["operations"][index]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        _fail("M1_TEMPORAL_READ_ADMISSION_REF_INVALID", str(exc))
+    expected = {
+        "canonical_operation_id": record.get("capability_id"),
+        "skill_id": record.get("skill_id"),
+        "skill_version": record.get("skill_version"),
+        "semantic_hash": record.get("semantic_hash"),
+        "artifact_hash": record.get("artifact_hash"),
+        "oa_action": record.get("oa_action"),
+        "operation_semantics": "READ",
+        "side_effect_free": True,
+    }
+    if not isinstance(operation, Mapping) or any(
+        operation.get(field) != value for field, value in expected.items()
+    ):
+        _fail(
+            "M1_TEMPORAL_READ_ADMISSION_OPERATION_INVALID",
+            str(record.get("capability_id")),
+        )
+    if operation.get("request_schema", {}).get("path") != record.get(
+        "input_contract_ref"
+    ) or operation.get("response_schema", {}).get("path") != record.get(
+        "output_contract_ref"
+    ):
+        _fail(
+            "M1_TEMPORAL_READ_ADMISSION_CONTRACT_INVALID",
+            str(record.get("capability_id")),
+        )
 
 
 def _verify_project_pnl_operation_admission(
@@ -595,7 +683,9 @@ def _verify_remaining_read_operation_admission(
         "w80_ca00v_remaining_read_operation_admission.v1.json"
     )
     prefix = expected_path + "#/operations/"
-    admission_ref = _text(record.get("contract_admission_ref"), "contract_admission_ref")
+    admission_ref = _text(
+        record.get("contract_admission_ref"), "contract_admission_ref"
+    )
     if not admission_ref.startswith(prefix):
         _fail(
             "M1_REMAINING_READ_ADMISSION_REF_INVALID",
@@ -644,7 +734,9 @@ def _verify_voucher_candidate_write_operation_admission(
         "w80_ca00v_voucher_candidate_write_operation_admission.v1.json"
     )
     prefix = expected_path + "#/operations/"
-    admission_ref = _text(record.get("contract_admission_ref"), "contract_admission_ref")
+    admission_ref = _text(
+        record.get("contract_admission_ref"), "contract_admission_ref"
+    )
     if not admission_ref.startswith(prefix):
         _fail("M1_VOUCHER_WRITE_ADMISSION_REF_INVALID", admission_ref)
     admission = _json(

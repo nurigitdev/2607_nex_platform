@@ -384,9 +384,9 @@ def test_canonical_deployment_retains_v7_after_governed_write_promotion() -> Non
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v8.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v9.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v9.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v9.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v10.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v10.json") == 2
     assert (
         ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json"
     ).is_file()

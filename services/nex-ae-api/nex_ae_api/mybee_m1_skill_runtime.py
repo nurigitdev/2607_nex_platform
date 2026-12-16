@@ -11,8 +11,11 @@ from mybee_ax.integrations import (
     M1_FX_RATE_HISTORY_CAPABILITY_ID,
     M1_FX_RATE_RESOLVE_CAPABILITY_ID,
     M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
+    M1_PROJECT_GET_CAPABILITY_ID,
+    M1_PROJECT_LIST_CAPABILITY_ID,
     M1_PROJECT_PNL_CAPABILITY_ID,
     M1_PROJECT_PNL_GET_CAPABILITY_ID,
+    M1_PROJECT_PNL_LIST_CAPABILITY_ID,
     M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
     M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
     load_m1_signed_skill_release,
@@ -45,6 +48,10 @@ from nex_ae_api.nsl_eos_read_wave import (
     HttpEosProjectBusinessReadinessAdapter,
     HttpEosProjectPnlGetAdapter,
     HttpEosProjectWorkAssignmentListAdapter,
+    HttpEosTemporalProjectGetAdapter,
+    HttpEosTemporalProjectListAdapter,
+    HttpEosTemporalProjectPnlGetAdapter,
+    HttpEosTemporalProjectPnlListAdapter,
 )
 from nex_ae_api.nsl_eos_voucher_candidate_create import (
     EOS_VOUCHER_CANDIDATE_CREATE_OPERATION,
@@ -74,6 +81,7 @@ def build_mybee_m1_operation_adapter_registry(
     include_read_wave: bool = False,
     include_remaining_read_wave: bool = False,
     include_voucher_candidate_create: bool = False,
+    include_temporal_read_wave: bool = False,
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -122,14 +130,6 @@ def build_mybee_m1_operation_adapter_registry(
         registrations.extend(
             (
                 ProductOperationAdapterRegistration(
-                    capability_id=M1_PROJECT_PNL_GET_CAPABILITY_ID,
-                    operation_semantics="READ",
-                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
-                    adapter_id="nex-ae:eos-project-pnl-get-read:v1",
-                    operation_ids=(M1_PROJECT_PNL_GET_CAPABILITY_ID,),
-                    factory=_build_project_pnl_get_adapters,
-                ),
-                ProductOperationAdapterRegistration(
                     capability_id=M1_PROJECT_BUSINESS_READINESS_CAPABILITY_ID,
                     operation_semantics="READ",
                     backend_profile=MYBEE_M1_BACKEND_PROFILE,
@@ -147,6 +147,17 @@ def build_mybee_m1_operation_adapter_registry(
                 ),
             )
         )
+        if not include_temporal_read_wave:
+            registrations.append(
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_PNL_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-project-pnl-get-read:v1",
+                    operation_ids=(M1_PROJECT_PNL_GET_CAPABILITY_ID,),
+                    factory=_build_project_pnl_get_adapters,
+                )
+            )
     if include_remaining_read_wave:
         registrations.extend(
             (
@@ -185,6 +196,43 @@ def build_mybee_m1_operation_adapter_registry(
                 adapter_id="nex-ae:eos-voucher-candidate-create-write:v1",
                 operation_ids=(EOS_VOUCHER_CANDIDATE_CREATE_OPERATION,),
                 factory=_build_voucher_candidate_create_adapters,
+            )
+        )
+    if include_temporal_read_wave:
+        registrations.extend(
+            (
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_LIST_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-temporal-project-list-read:v2",
+                    operation_ids=(M1_PROJECT_LIST_CAPABILITY_ID,),
+                    factory=_build_temporal_project_list_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-temporal-project-get-read:v2",
+                    operation_ids=(M1_PROJECT_GET_CAPABILITY_ID,),
+                    factory=_build_temporal_project_get_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-temporal-project-pnl-list-read:v1",
+                    operation_ids=(M1_PROJECT_PNL_LIST_CAPABILITY_ID,),
+                    factory=_build_temporal_project_pnl_list_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROJECT_PNL_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-temporal-project-pnl-get-read:v2",
+                    operation_ids=(M1_PROJECT_PNL_GET_CAPABILITY_ID,),
+                    factory=_build_temporal_project_pnl_get_adapters,
+                ),
             )
         )
     return ProductOperationAdapterRegistry(registrations)
@@ -244,6 +292,58 @@ def _build_project_pnl_get_adapters(
     return ProductOperationAdapterSet(
         tool_handlers={
             M1_PROJECT_PNL_GET_CAPABILITY_ID: HttpEosProjectPnlGetAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_temporal_project_list_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_LIST_CAPABILITY_ID: HttpEosTemporalProjectListAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_temporal_project_get_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_GET_CAPABILITY_ID: HttpEosTemporalProjectGetAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_temporal_project_pnl_list_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_PNL_LIST_CAPABILITY_ID: HttpEosTemporalProjectPnlListAdapter(
+                base_url=base_url, service_token=token
+            )
+        }
+    )
+
+
+def _build_temporal_project_pnl_get_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            M1_PROJECT_PNL_GET_CAPABILITY_ID: HttpEosTemporalProjectPnlGetAdapter(
                 base_url=base_url, service_token=token
             )
         }
@@ -352,6 +452,7 @@ def build_mybee_m1_verified_skill_catalog(
             include_voucher_candidate_create=(
                 _release_has_voucher_candidate_create(release)
             ),
+            include_temporal_read_wave=_release_has_temporal_read_wave(release),
         ),
     )
 
@@ -366,9 +467,8 @@ def build_mybee_m1_runtime_admission(
         include_project_pnl=_release_has_project_pnl(release),
         include_read_wave=_release_has_read_wave(release),
         include_remaining_read_wave=_release_has_remaining_read_wave(release),
-        include_voucher_candidate_create=_release_has_voucher_candidate_create(
-            release
-        ),
+        include_voucher_candidate_create=_release_has_voucher_candidate_create(release),
+        include_temporal_read_wave=_release_has_temporal_read_wave(release),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -445,6 +545,19 @@ def _release_has_voucher_candidate_create(release: object) -> bool:
         skill.capability_id == M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID
         for skill in getattr(release, "skills", ())
     )
+
+
+def _release_has_temporal_read_wave(release: object) -> bool:
+    identities = {
+        (skill.capability_id, skill.skill_id, skill.skill_version)
+        for skill in getattr(release, "skills", ())
+    }
+    return {
+        (M1_PROJECT_LIST_CAPABILITY_ID, "PROJECT.PROJECT.LIST", "2.0.0"),
+        (M1_PROJECT_GET_CAPABILITY_ID, "PROJECT.PROJECT.GET", "2.0.0"),
+        (M1_PROJECT_PNL_LIST_CAPABILITY_ID, "FINANCE.PROJECT_PNL.LIST", "1.0.0"),
+        (M1_PROJECT_PNL_GET_CAPABILITY_ID, "FINANCE.PROJECT_PNL.GET", "2.0.0"),
+    } <= identities
 
 
 def _build_d12_adapters(

@@ -1,0 +1,470 @@
+{
+  "schema_version": "ae.product_capability_registry.v1",
+  "registry_id": "ae-product-capabilities-mybee-m1",
+  "registry_version": 12,
+  "registrations": [
+    {
+      "capability": {
+        "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_run.v1.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_batch.v1.schema.json",
+        "operation_semantics": "WRITE",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd",
+          "runtime_contract_ref": "contract://nex/nsl/write-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-accounting-allocation/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.COST_ALLOCATION.RUN"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd"
+      },
+      "registration_hash": "sha256:989fcf33e60ca19b4204edb30a7e195542820c160ef6f4621f3f0d2c7230f229"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1cost-allocation-batches~1{batch_id}~1verification/get#parameters",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/cost_allocation_reconciliation.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.COST_ALLOCATION_VERIFY",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:bded0dd9db693d56da7adc7af665530523764e0a806f8267d52e8531a526a3b1",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-cost-allocation-verify/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.COST_ALLOCATION.VERIFY"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.COST_ALLOCATION_VERIFY",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:bded0dd9db693d56da7adc7af665530523764e0a806f8267d52e8531a526a3b1"
+      },
+      "registration_hash": "sha256:b7d77444d0c1a6011313bf0738ccb6ec1f03b8da8c960c041f5c26a1c16b1e31"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.FX_RATE.HISTORY",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1fx-rate-snapshots/get#parameters",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/fx_rate_history.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.FX_RATE_HISTORY",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:41cc5aa770755bf01c5eb9704307d23d9b441a3682e4f34921fbdb874bfe2317",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-fx-rate-history/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.FX_RATE.HISTORY"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.FX_RATE_HISTORY",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:41cc5aa770755bf01c5eb9704307d23d9b441a3682e4f34921fbdb874bfe2317"
+      },
+      "registration_hash": "sha256:adf1598a161f79e8e9f3c8dc4e227c7b566409286ce3e100e93d6d083e8ed341"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.FX_RATE.RESOLVE",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1finance~1fx-rates:resolve/get#parameters",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/fx_rate_resolution.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.FX_RATE_RESOLVE",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:66cce6ae815b88079915e2c13149d051697330d2523a8bf227319902047f43f0",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-fx-rate-resolve/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.FX_RATE.RESOLVE"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.FX_RATE_RESOLVE",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:66cce6ae815b88079915e2c13149d051697330d2523a8bf227319902047f43f0"
+      },
+      "registration_hash": "sha256:bb791f09e09ab2850352a678ddeba9b320f00040e801a9e71785435070024251"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.PROJECT_PNL.GET",
+        "capability_version": "2.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_get_request.v2.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "FINANCE.PROJECT_PNL.GET",
+          "exact_skill_version": "2.0.0",
+          "skill_semantic_hash": "sha256:2c12cd1d89176606949729c8cfcee8b9a84ecacb0cef2fc539dd89928de1c995",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/finance-project-pnl-get/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.PROJECT_PNL.GET"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "FINANCE.PROJECT_PNL.GET",
+        "exact_skill_version": "2.0.0",
+        "skill_semantic_hash": "sha256:2c12cd1d89176606949729c8cfcee8b9a84ecacb0cef2fc539dd89928de1c995"
+      },
+      "registration_hash": "sha256:ddbdd0481f5e8fa029483fec41bf69fcc3d819e317d98663a47f7a106665f638"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.PROJECT_PNL.LIST",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_list_request.v1.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "FINANCE.PROJECT_PNL.LIST",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:55adff7d52305f140c35cd3d38510fbac3fce44b1c7c90427a95f375c3c29e95",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/finance-project-pnl-list/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.PROJECT_PNL.LIST"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "FINANCE.PROJECT_PNL.LIST",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:55adff7d52305f140c35cd3d38510fbac3fce44b1c7c90427a95f375c3c29e95"
+      },
+      "registration_hash": "sha256:fbeb6e427275c7ae739724f829cb6c983ef61fc902a9e9c46832ce934fff45ca"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contract://nex/eos/project-pnl-reconcile/request/v1",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_reconcile.v1.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.PROJECT_PNL_RECONCILE",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:2e7089e9d78a74a8e7fae5be5937064d100c050640c1c3f81d86d78b297a3f9d",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-project-pnl-reconcile/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.PROJECT_PNL.RECONCILE"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.PROJECT_PNL_RECONCILE",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:2e7089e9d78a74a8e7fae5be5937064d100c050640c1c3f81d86d78b297a3f9d"
+      },
+      "registration_hash": "sha256:cd0707ecd3210bc09ed008ab56fb738c25ef01ca599685109ce26fe3fb65c483"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
+        "capability_version": "1.0.2",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/journal_post_command.v1.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/journal_post_result.v1.schema.json",
+        "operation_semantics": "WRITE",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.JOURNAL_POSTING",
+          "exact_skill_version": "1.0.2",
+          "skill_semantic_hash": "sha256:54ed4365a9abb2646a8bc5ced81550fe6a27a9dbac363d925449a27198ee718c",
+          "runtime_contract_ref": "contract://nex/nsl/write-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-accounting/m1/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.JOURNAL_POSTING",
+        "exact_skill_version": "1.0.2",
+        "skill_semantic_hash": "sha256:54ed4365a9abb2646a8bc5ced81550fe6a27a9dbac363d925449a27198ee718c"
+      },
+      "registration_hash": "sha256:f7752bef8079835bb2fb9b88fadf9edbd3c7939f29281df22fc9c415a0cdfa44"
+    },
+    {
+      "capability": {
+        "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/voucher_candidate_create_command.v1.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_ae/voucher_candidate_create_execution.v1.schema.json",
+        "operation_semantics": "WRITE",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D04.VOUCHER_CANDIDATE_CREATE",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:f19cc9a53aa49c73f1c2bbeb81dbe5cc0c1f1e74899cba7439dfcbdf23584312",
+          "runtime_contract_ref": "contract://nex/nsl/governed-write-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d04-voucher-candidate-create/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D04.VOUCHER_CANDIDATE_CREATE",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:f19cc9a53aa49c73f1c2bbeb81dbe5cc0c1f1e74899cba7439dfcbdf23584312"
+      },
+      "registration_hash": "sha256:c06ee614d6a22dc1915479f04b7f56dc04869b447830ddf69fb2d1ef1feb33db"
+    },
+    {
+      "capability": {
+        "capability_id": "PROJECT.BUSINESS_READINESS.GET",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1business-readiness/get#parameters",
+        "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectBusinessReadiness",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D12.PROJECT_BUSINESS_READINESS",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:7fd471274b722047e04bb256bc4ca8799334a41d581e8f6a844484c82ef19cb2",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d12-project-business-readiness/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "PROJECT.BUSINESS_READINESS.GET"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D12.PROJECT_BUSINESS_READINESS",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:7fd471274b722047e04bb256bc4ca8799334a41d581e8f6a844484c82ef19cb2"
+      },
+      "registration_hash": "sha256:5a879bf67fc90fb868835090699d102a238d2cc18451989572b90467be234af6"
+    },
+    {
+      "capability": {
+        "capability_id": "PROJECT.PROJECT.GET",
+        "capability_version": "2.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_get_request.v2.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "PROJECT.PROJECT.GET",
+          "exact_skill_version": "2.0.0",
+          "skill_semantic_hash": "sha256:6b0db8933a6f6ded1381e3903f107c5937f3abeec0c15264db077f69004f8609",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/project-project-get/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "PROJECT.PROJECT.GET"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "PROJECT.PROJECT.GET",
+        "exact_skill_version": "2.0.0",
+        "skill_semantic_hash": "sha256:6b0db8933a6f6ded1381e3903f107c5937f3abeec0c15264db077f69004f8609"
+      },
+      "registration_hash": "sha256:2cefee01fa1d4755567557358958992a1ab2117a7b3355a6f4fe5d6caa78e084"
+    },
+    {
+      "capability": {
+        "capability_id": "PROJECT.PROJECT.LIST",
+        "capability_version": "2.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_list_request.v2.schema.json",
+        "output_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "PROJECT.PROJECT.LIST",
+          "exact_skill_version": "2.0.0",
+          "skill_semantic_hash": "sha256:df4fc7db1beff977e3bc05b932897cf772694a65bfb3dbafe67c5705d62ac633",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/project-project-list/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "PROJECT.PROJECT.LIST"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "PROJECT.PROJECT.LIST",
+        "exact_skill_version": "2.0.0",
+        "skill_semantic_hash": "sha256:df4fc7db1beff977e3bc05b932897cf772694a65bfb3dbafe67c5705d62ac633"
+      },
+      "registration_hash": "sha256:03d96fcc6d6aa27ca98af7bd4b709bb34e4ec078a3311d4b35b93abe3427841a"
+    },
+    {
+      "capability": {
+        "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contracts/admissions/nex_eos/w70_tool_contract_admission.v1.json#/paths/~1internal~1v2~1projects~1{project_id}~1work-assignments/get#parameters",
+        "output_contract_ref": "contracts/openapi/nex-eos.openapi.yaml#/components/schemas/ProjectWorkAssignmentCollection",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D12.PROJECT_WORK_ASSIGNMENT_LIST",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:efe85b4a39dfd158a91adb989437a37b79cb770cbce3d50635e0d55d33bb5469",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d12-project-work-assignment-list/w80/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D12.PROJECT_WORK_ASSIGNMENT_LIST",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:efe85b4a39dfd158a91adb989437a37b79cb770cbce3d50635e0d55d33bb5469"
+      },
+      "registration_hash": "sha256:3b5bd3f8fce47fced63fb64ec0c057f43705a536f675854ea756c55b4734f72d"
+    },
+    {
+      "capability": {
+        "capability_id": "PROJECT.WORK_CODE_SET.GET",
+        "capability_version": "1.0.0",
+        "status": "ACTIVE",
+        "allowed_logical_step_types": [
+          "LOCAL_CAPABILITY"
+        ],
+        "executable_step_type": "LOCAL_SKILL",
+        "executor_kind": "LOCAL_SKILL",
+        "input_contract_ref": "contract://nex/eos/project-work-code-set-get/request/v1",
+        "output_contract_ref": "contract://nex/eos/project-work-code-set-get/result/v1",
+        "operation_semantics": "READ",
+        "local_skill_binding": {
+          "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT",
+          "exact_skill_version": "1.0.0",
+          "skill_semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e",
+          "runtime_contract_ref": "contract://nex/nsl/read-runtime/v0.2",
+          "trust_policy_id": "policy://nex/ae/mybee/d12-project/m1/v1",
+          "backend_profile": "NSL_V02_IN_PROCESS",
+          "package_requirement": "SIGNED_TRUSTED_ACTIVE",
+          "capability_id": "PROJECT.WORK_CODE_SET.GET"
+        }
+      },
+      "skill_artifact": {
+        "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v9",
+        "bundle_id": "nex-mybee-w80-ca00wb-temporal-read-checkpoint-v9",
+        "skill_id": "MYBEE.D12.PROJECT_WORK_CODE_CONTEXT",
+        "exact_skill_version": "1.0.0",
+        "skill_semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e"
+      },
+      "registration_hash": "sha256:dfc5876b1612f3e9c187bb2f25ed27225358b595818a28bac7a0599315a96112"
+    }
+  ],
+  "registry_hash": "sha256:dec6e682b25828f6f1051196fd635b99d5e0ab716c6a6a11b5663d4b36f53e5b"
+}

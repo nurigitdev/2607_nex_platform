@@ -32,7 +32,7 @@ from sqlalchemy.orm import sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
-    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json"
 )
 
 
@@ -41,7 +41,7 @@ def _capabilities():
         {
             "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
                 ROOT / "deployment/environments/"
-                "ae-product-capability-registry.mybee-m1.v9.json"
+                "ae-product-capability-registry.mybee-m1.v10.json"
             )
         }
     )
@@ -54,11 +54,11 @@ def _environment(**values: str) -> dict[str, str]:
         "NEX_AE_MYBEE_EOS_TIMEOUT_SECONDS": "15",
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH": str(
             ROOT / "deployment/locks/"
-            "ae-accounting-allocation-product-coordinator-activation.v3.json"
+            "ae-accounting-allocation-product-coordinator-activation.v4.json"
         ),
         "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH": str(
             ROOT / "deployment/locks/"
-            "ae-accounting-allocation-product-coordinator-rollback.v3.json"
+            "ae-accounting-allocation-product-coordinator-rollback.v4.json"
         ),
         **values,
     }
@@ -77,10 +77,10 @@ def test_activation_and_rollback_locks_match_current_source_inventory() -> None:
     assert committed == expected
     activation, rollback = committed
     assert activation["activation_state"] == "ACTIVE"
-    assert activation["activation_id"] == "mybee-m1-product-coordinator-active-v9"
+    assert activation["activation_id"] == "mybee-m1-product-coordinator-active-v10"
     assert activation["product_capability_registry"] == {
         "registry_id": "ae-product-capabilities-mybee-m1",
-        "registry_version": 11,
+        "registry_version": 12,
         "registry_hash": _capabilities().registry_hash,
     }
     assert activation["migration_inventory"]["head"] == (
@@ -269,16 +269,16 @@ def test_canonical_compose_and_oci_admit_both_product_processes() -> None:
     assert compose.count("NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH:") == 2
     assert compose.count("NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH:") == 2
     assert "nex_ae_api.agent_runtime_process" in compose
-    assert "product-coordinator-activation.v9.json" in image_builder
-    assert "product-coordinator-rollback.v9.json" in image_builder
+    assert "product-coordinator-activation.v10.json" in image_builder
+    assert "product-coordinator-rollback.v10.json" in image_builder
     assert (
-        "accounting-allocation-product-coordinator-activation.v3.json" in image_builder
+        "accounting-allocation-product-coordinator-activation.v4.json" in image_builder
     )
-    assert "accounting-allocation-product-coordinator-rollback.v3.json" in image_builder
-    assert "product-coordinator-activation.v9.json" in compose
-    assert "product-coordinator-rollback.v9.json" in compose
-    assert "product-coordinator-activation.v8.json" not in compose
-    assert "product-coordinator-rollback.v8.json" not in compose
+    assert "accounting-allocation-product-coordinator-rollback.v4.json" in image_builder
+    assert "product-coordinator-activation.v10.json" in compose
+    assert "product-coordinator-rollback.v10.json" in compose
+    assert "product-coordinator-activation.v9.json" not in compose
+    assert "product-coordinator-rollback.v9.json" not in compose
     assert "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=" in containerfile
     assert "NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH=" in containerfile
     assert "load_product_coordinator_activation" in containerfile
@@ -290,7 +290,7 @@ def test_lock_builder_targets_the_canonical_installed_registry() -> None:
         ROOT / "scripts/quality/build_mybee_w70_product_coordinator_activation.py"
     ).read_text(encoding="utf-8")
 
-    assert "ae-product-capability-registry.mybee-m1.v9.json" in source
+    assert "ae-product-capability-registry.mybee-m1.v10.json" in source
     assert "ae-product-capability-registry.mybee-m1.v6.json" not in source
     assert '"--registry"' in source
     assert '"--release-version"' in source
@@ -305,19 +305,19 @@ def test_owner_scoped_ae_image_context_contains_current_coordinator_release() ->
     paths = set(definition.context_paths)
 
     assert (
-        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v9.json" in paths
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v10.json" in paths
     )
-    assert "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v9.json" in paths
+    assert "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v10.json" in paths
     assert (
-        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v3.json"
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v4.json"
         in paths
     )
     assert (
-        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v3.json"
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v4.json"
         in paths
     )
     assert (
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v9.json"
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json"
         in paths
     )
     assert "domains/mybee/config/m1_transaction_preparation_registry.v1.json" in paths

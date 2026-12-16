@@ -26,6 +26,9 @@ PROJECT_WORK_ASSIGNMENT_LIST_OPERATION = "PROJECT.WORK_ASSIGNMENT.LIST"
 FINANCE_COST_ALLOCATION_VERIFY_OPERATION = "FINANCE.COST_ALLOCATION.VERIFY"
 FINANCE_FX_RATE_RESOLVE_OPERATION = "FINANCE.FX_RATE.RESOLVE"
 FINANCE_FX_RATE_HISTORY_OPERATION = "FINANCE.FX_RATE.HISTORY"
+PROJECT_PROJECT_LIST_OPERATION = "PROJECT.PROJECT.LIST"
+PROJECT_PROJECT_GET_OPERATION = "PROJECT.PROJECT.GET"
+PROJECT_PNL_LIST_OPERATION = "FINANCE.PROJECT_PNL.LIST"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _UUID = re.compile(
@@ -125,6 +128,205 @@ class HttpEosProjectPnlGetAdapter:
                 exc.status_code,
             ) from exc
         return _json_result("project_pnl_result_json", result)
+
+
+@dataclass(frozen=True)
+class HttpEosTemporalProjectListAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "requester_subject_id",
+            "temporal_selector_json",
+            "limit",
+            "cursor",
+        }
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid(
+                "Temporal Project list arguments do not match the admitted contract."
+            )
+        values = {
+            "tenant_id": _scoped("tenant_id", arguments["tenant_id"]),
+            "requester_subject_id": _scoped(
+                "requester_subject_id", arguments["requester_subject_id"]
+            ),
+        }
+        payload = _http_post(
+            self,
+            "/internal/v2/projects:temporal-list",
+            values,
+            payload={
+                "selector": _selector(arguments["temporal_selector_json"]),
+                "limit": _bounded_int("limit", arguments["limit"], 1, 100),
+                "cursor": str(arguments["cursor"] or "") or None,
+            },
+        )
+        _validate_temporal_response(
+            payload,
+            operation_id=PROJECT_PROJECT_LIST_OPERATION,
+            schema_version="eos.temporal-project-list.v1",
+            collection=True,
+            selector_field="selector",
+        )
+        return _json_result("project_list_result_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosTemporalProjectGetAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "requester_subject_id",
+            "project_code",
+            "temporal_selector_json",
+        }
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid(
+                "Temporal Project get arguments do not match the admitted contract."
+            )
+        project_code = str(arguments["project_code"] or "")
+        if _PROJECT_CODE.fullmatch(project_code) is None:
+            raise _invalid("Temporal Project project_code is invalid.")
+        values = {
+            "tenant_id": _scoped("tenant_id", arguments["tenant_id"]),
+            "requester_subject_id": _scoped(
+                "requester_subject_id", arguments["requester_subject_id"]
+            ),
+        }
+        payload = _http_post(
+            self,
+            "/internal/v2/projects:temporal-get",
+            values,
+            payload={
+                "project_code": project_code,
+                "selector": _selector(arguments["temporal_selector_json"]),
+            },
+        )
+        _validate_temporal_response(
+            payload,
+            operation_id=PROJECT_PROJECT_GET_OPERATION,
+            schema_version="eos.temporal-project-get.v1",
+            collection=False,
+            selector_field="selector",
+            allow_null_item=True,
+        )
+        return _json_result("project_get_result_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosTemporalProjectPnlListAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "company_id",
+            "requester_subject_id",
+            "temporal_selector_json",
+            "limit",
+            "cursor",
+        }
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid(
+                "Temporal Project P&L list arguments do not match the admitted contract."
+            )
+        values = _temporal_pnl_scope(arguments)
+        payload = _http_post(
+            self,
+            "/internal/v2/finance/project-pnl:temporal-list",
+            values,
+            payload={
+                "selector": _selector(arguments["temporal_selector_json"]),
+                "limit": _bounded_int("limit", arguments["limit"], 1, 100),
+                "cursor": str(arguments["cursor"] or "") or None,
+            },
+        )
+        _validate_temporal_response(
+            payload,
+            operation_id=PROJECT_PNL_LIST_OPERATION,
+            schema_version="eos.temporal-project-pnl-list.v1",
+            collection=True,
+            selector_field="applied_selector",
+        )
+        return _json_result("project_pnl_list_result_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosTemporalProjectPnlGetAdapter:
+    base_url: str
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "company_id",
+            "requester_subject_id",
+            "project_code",
+            "temporal_selector_json",
+            "projection_version",
+        }
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid(
+                "Temporal Project P&L get arguments do not match the admitted contract."
+            )
+        values = _temporal_pnl_scope(arguments)
+        project_code = str(arguments["project_code"] or "")
+        if _PROJECT_CODE.fullmatch(project_code) is None:
+            raise _invalid("Temporal Project P&L project_code is invalid.")
+        payload = _http_post(
+            self,
+            "/internal/v2/finance/project-pnl:temporal-get",
+            values,
+            payload={
+                "selector": _selector(arguments["temporal_selector_json"]),
+                "project_code": project_code,
+                "projection_version": _optional_positive_int(
+                    arguments["projection_version"]
+                ),
+            },
+        )
+        _validate_temporal_response(
+            payload,
+            operation_id=PROJECT_PNL_GET_OPERATION,
+            schema_version="eos.temporal-project-pnl-get.v2",
+            collection=False,
+            selector_field="applied_selector",
+        )
+        return _json_result("project_pnl_get_result_json", payload)
 
 
 @dataclass(frozen=True)
@@ -412,6 +614,117 @@ def _http_get(
     return payload
 
 
+def _http_post(
+    adapter: Any,
+    path: str,
+    values: Mapping[str, Any],
+    *,
+    payload: Mapping[str, Any],
+) -> Mapping[str, Any]:
+    try:
+        token = resolve_ae_outbound_service_token(
+            adapter.service_token, audience="nex-eos"
+        )
+    except AeOutboundServiceTokenError as exc:
+        raise EosCanonicalReadError(
+            "ae.nsl_eos_read.service_token_unavailable",
+            "EOS READ authentication is unavailable.",
+        ) from exc
+    try:
+        with httpx.Client(
+            transport=adapter.transport,
+            timeout=adapter.timeout_seconds,
+            follow_redirects=False,
+        ) as client:
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "Cache-Control": "no-store, max-age=0",
+                "X-NeX-Tenant-Id": str(values["tenant_id"]),
+                "X-NeX-Subject-Id": str(values["requester_subject_id"]),
+                "X-Service-ID": "nex-ae-api",
+            }
+            if values.get("company_id") is not None:
+                headers["X-NeX-Company-Id"] = str(values["company_id"])
+            response = client.post(
+                adapter.base_url.rstrip("/") + path,
+                json=dict(payload),
+                headers=headers,
+            )
+    except httpx.TimeoutException as exc:
+        raise EosCanonicalReadError(
+            "ae.nsl_eos_read.timeout", "EOS READ timed out.", True
+        ) from exc
+    except httpx.NetworkError as exc:
+        raise EosCanonicalReadError(
+            "ae.nsl_eos_read.connection_lost",
+            "EOS READ connection was lost.",
+            True,
+        ) from exc
+    body = _payload(response)
+    if response.status_code != 200:
+        raise EosCanonicalReadError(
+            str(body.get("error_code") or "ae.nsl_eos_read.rejected"),
+            "EOS rejected the canonical temporal READ.",
+            response.status_code >= 500,
+            response.status_code,
+        )
+    return body
+
+
+def _selector(value: object) -> dict[str, Any]:
+    if not isinstance(value, str):
+        raise _invalid("Temporal selector must be a JSON object string.")
+    try:
+        selector = json.loads(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid("Temporal selector is not valid JSON.") from exc
+    if not isinstance(selector, dict):
+        raise _invalid("Temporal selector must be a JSON object.")
+    return selector
+
+
+def _temporal_pnl_scope(value: Mapping[str, Any]) -> dict[str, str]:
+    return {
+        "tenant_id": _scoped("tenant_id", value["tenant_id"]),
+        "company_id": _scoped("company_id", value["company_id"]),
+        "requester_subject_id": _scoped(
+            "requester_subject_id", value["requester_subject_id"]
+        ),
+    }
+
+
+def _validate_temporal_response(
+    payload: Mapping[str, Any],
+    *,
+    operation_id: str,
+    schema_version: str,
+    collection: bool,
+    selector_field: str,
+    allow_null_item: bool = False,
+) -> None:
+    authority = payload.get("authority")
+    query_hash = payload.get("query_hash")
+    if (
+        payload.get("operation_id") != operation_id
+        or payload.get("schema_version") != schema_version
+        or not isinstance(payload.get(selector_field), Mapping)
+        or not isinstance(authority, Mapping)
+        or authority.get("fresh") is not True
+        or not isinstance(query_hash, str)
+        or _HASH_REF.fullmatch(query_hash) is None
+        or not _owner_result_hash_valid(payload)
+    ):
+        raise _response_invalid("Temporal READ authority or lineage is invalid.")
+    if collection:
+        if not isinstance(payload.get("items"), list):
+            raise _response_invalid("Temporal READ collection is invalid.")
+        return
+    item = payload.get("item")
+    if not isinstance(item, Mapping) and not (allow_null_item and item is None):
+        raise _response_invalid("Temporal READ item is invalid.")
+
+
 def _project_query_arguments(
     value: Mapping[str, Any], *, optional_field: str, extra: str | None = None
 ) -> dict[str, str | None]:
@@ -476,9 +789,7 @@ def _fx_arguments(value: Mapping[str, Any], *, history: bool) -> dict[str, Any]:
         "quote_currency",
     }
     expected = shared | (
-        {"date_from", "date_to", "limit"}
-        if history
-        else {"desired_rate_date", "as_of"}
+        {"date_from", "date_to", "limit"} if history else {"desired_rate_date", "as_of"}
     )
     if not isinstance(value, Mapping) or set(value) != expected:
         raise _invalid("FX Rate READ arguments do not match the admitted contract.")
