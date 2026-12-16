@@ -1,0 +1,142 @@
+{
+  "schema_version": "nex.mybee.w80.ca00wa.temporal-foundation.v1",
+  "slice": "W80-CA00W-A.1",
+  "status": "CONTRACT_ADMITTED_RUNTIME_UNCHANGED",
+  "source_baseline": {
+    "eos_migration_head": "2576_eos_direct_consent_authority_role",
+    "oa_migration_head": "2560_oa_administrative_session_authority",
+    "eos_current_projection": "eos_project_member",
+    "oa_current_projection": "oa_project_grant",
+    "oa_historical_evidence": "oa_project_entitlement_inbox",
+    "project_lifecycle_evidence": "eos_outbox:PROJECT_LIFECYCLE_CHANGED"
+  },
+  "temporal_contract": {
+    "interval_semantics": "HALF_OPEN",
+    "stored_project_states": ["ACTIVE", "INACTIVE", "CLOSING", "CLOSED"],
+    "user_state_aliases": {"HOLD": "INACTIVE"},
+    "membership_statuses": ["ACTIVE", "REMOVED"],
+    "history_event_kinds": [
+      "BASELINE_ACTIVE",
+      "BASELINE_REMOVED",
+      "ADDED",
+      "ROLE_CHANGED",
+      "REMOVED",
+      "REACTIVATED"
+    ],
+    "history_origins": ["LIVE", "BACKFILL"],
+    "history_completeness": [
+      "COMPLETE",
+      "COMPLETE_FROM_FOUNDATION",
+      "PARTIAL_PRE_FOUNDATION"
+    ],
+    "historical_decision_modes": ["CURRENT", "HISTORICAL_SELF"],
+    "historical_read_actions": ["project:project:read", "project:pnl:read"],
+    "historical_write_allowed": false
+  },
+  "membership_history_event_contract": {
+    "required_fields": [
+      "tenant_id",
+      "membership_history_id",
+      "project_membership_id",
+      "project_id",
+      "subject_id",
+      "event_kind",
+      "member_role",
+      "membership_status",
+      "source_version",
+      "effective_at",
+      "actor_subject_id",
+      "source_event_id",
+      "source_event_hash",
+      "correlation_id",
+      "causation_id",
+      "history_origin",
+      "history_completeness",
+      "recorded_at"
+    ],
+    "identity": ["tenant_id", "membership_history_id"],
+    "replay_identity": ["tenant_id", "project_membership_id", "source_version"],
+    "mutability": "APPEND_ONLY_DB_PROTECTED"
+  },
+  "historical_decision_request_contract": {
+    "server_bound_fields": ["tenant_id", "subject_id"],
+    "required_fields": [
+      "tenant_id",
+      "subject_id",
+      "project_code",
+      "action",
+      "temporal_mode",
+      "as_of",
+      "membership_evidence_ref",
+      "membership_evidence_hash",
+      "minimum_source_version",
+      "correlation_id"
+    ],
+    "browser_or_model_authority_fields": []
+  },
+  "historical_decision_receipt_contract": {
+    "required_fields": [
+      "decision_schema_version",
+      "decision",
+      "decision_mode",
+      "tenant_id",
+      "subject_id",
+      "project_code",
+      "action",
+      "as_of",
+      "historical_project_role",
+      "project_state_at_time",
+      "membership_interval_from",
+      "membership_interval_to",
+      "membership_source_version",
+      "membership_evidence_ref",
+      "membership_evidence_hash",
+      "oa_snapshot_ref",
+      "oa_snapshot_hash",
+      "current_authorization_revision",
+      "reason_code",
+      "decided_at"
+    ],
+    "forbidden_fields": [
+      "access_token",
+      "refresh_token",
+      "session_secret",
+      "password",
+      "raw_prompt",
+      "payroll_rows",
+      "pnl_amounts"
+    ]
+  },
+  "retention_admission": {
+    "oa_entitlement_inbox": {
+      "ordinary_cleanup_allowed": false,
+      "complete_snapshot_required": true,
+      "payload_hash_required": true,
+      "source_version_required": true
+    },
+    "eos_project_lifecycle_outbox": {
+      "ordinary_cleanup_allowed": false,
+      "payload_hash_required": true,
+      "project_version_required": true
+    }
+  },
+  "migration_decisions": {
+    "eos_membership_history_migration_expected": true,
+    "oa_history_migration_expected": false,
+    "migration_number_reserved": false,
+    "new_process_worker_queue": false,
+    "remote_provider_required": false
+  },
+  "prohibited_shortcuts": [
+    "HISTORICAL_TOKEN_REUSE",
+    "MUTABLE_GRANT_AS_HISTORY",
+    "MODEL_SUPPLIED_SUBJECT",
+    "BROWSER_SUPPLIED_EVIDENCE",
+    "CURRENT_STATE_BACKFILL_GUESS",
+    "OUT_OF_INTERVAL_READ",
+    "HISTORICAL_WRITE",
+    "CROSS_TENANT_HISTORY",
+    "TRANSIENT_INBOX_OR_OUTBOX_PURGE"
+  ],
+  "next_slice": "W80-CA00W-A.2"
+}
