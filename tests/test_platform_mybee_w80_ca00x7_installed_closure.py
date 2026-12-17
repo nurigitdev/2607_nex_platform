@@ -65,3 +65,5 @@ def test_playwright_evidence_uses_numbered_screens_and_same_origin_routes() -> N
     assert "/ae-api/api/v1/administration/tenants/" in playwright
     assert "private-provider.invalid" in playwright
     assert "Cross-service timeline" in playwright
+    assert '`${required("NEX_MYBEE_W80_CA00X7_WEB_URL")}/platform-administration`' in playwright
+    assert "Tenant 생성" in playwright

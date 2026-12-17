@@ -88,6 +88,30 @@ def test_operator_and_admin_can_read_projection_case_insensitively() -> None:
         assert response.json()["metadata"]["direct_service_requests_allowed"] is False
 
 
+def test_platform_observe_or_control_scope_can_read_projection() -> None:
+    app = FastAPI()
+    register_ae_web_operations_routes(
+        app,
+        source=lambda: build_ae_web_operations_summary(database_available=True),
+    )
+    client = TestClient(app)
+
+    for scope in ("platform:operations:observe", "platform:operations:control"):
+        token = issue_mock_user_token(
+            tenant_id="platform-home",
+            user_id=f"user-{scope.rsplit(':', maxsplit=1)[-1]}",
+            roles=["employee", "platform_admin"],
+            scopes=["workspace:use", scope],
+        )
+        response = client.get(
+            "/api/v1/web/operations/summary",
+            headers={"Authorization": f"Bearer {token.access_token}"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["metadata"]["protected_material_included"] is False
+
+
 def test_projection_failure_is_bounded_service_unavailable() -> None:
     app = FastAPI()
 

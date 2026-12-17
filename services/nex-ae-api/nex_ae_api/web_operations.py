@@ -12,10 +12,12 @@ from nex_ae_api.route_auth import (
     authorize_ae_facade_route_request,
 )
 
-
 AE_WEB_OPERATIONS_SUMMARY_SCHEMA_VERSION = "ae_web_operations_summary.v1"
 AE_WEB_OPERATIONS_SUMMARY_PATH = "/api/v1/web/operations/summary"
 AE_WEB_OPERATIONS_ROLES = frozenset({"admin", "operator"})
+AE_WEB_OPERATIONS_SCOPES = frozenset(
+    {"platform:operations:observe", "platform:operations:control"}
+)
 _SERVICE_IDS = (
     "nex-oa",
     "nex-ag",
@@ -163,14 +165,18 @@ def _authorize_operator(
 ) -> JSONResponse | None:
     browser = auth.browser_context
     roles = {role.strip().lower() for role in browser.roles} if browser else set()
-    if auth.is_browser_user and roles.intersection(AE_WEB_OPERATIONS_ROLES):
+    scopes = {scope.strip().lower() for scope in browser.scopes} if browser else set()
+    if auth.is_browser_user and (
+        roles.intersection(AE_WEB_OPERATIONS_ROLES)
+        or scopes.intersection(AE_WEB_OPERATIONS_SCOPES)
+    ):
         return None
     return problem_response(
         request,
         status_code=403,
         error_code="AE_WEB_OPERATIONS_FORBIDDEN",
         title="Operations access denied",
-        detail="AE operations are available only to admin or operator users.",
+        detail="AE operations require Platform observation authority.",
         retryable=False,
     )
 

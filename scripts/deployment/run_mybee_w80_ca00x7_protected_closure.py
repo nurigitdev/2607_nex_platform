@@ -118,7 +118,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         {
             "NEX_AE_WEB_TENANT_ID": platform_tenant_id,
             "NEX_CANONICAL_PLATFORM_SEMANTIC_CALIBRATION_POLICIES_JSON": "[]",
-            "NEX_DIAGNOSTIC_EVIDENCE_MODE": "LIVE_JOURNEY",
+            "NEX_DIAGNOSTIC_EVIDENCE_MODE": "METADATA",
             "NEX_DIAGNOSTIC_EVIDENCE_SESSION_ID": (
                 "mybee-w80-ca00x7-"
                 + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -175,8 +175,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             employee_id=platform_employee_id,
             password=platform_password,
         )
-        bootstrap = administration._run_playwright(browser_env, phase="platform")
-        administration._require_browser_pass(bootstrap, "platform")
+        bootstrap = _run_playwright(browser_env, phase="bootstrap")
+        if bootstrap.get("result", {}).get("tenant_created") is not True:
+            raise ProtectedClosureError("Tenant bootstrap browser invariant failed")
         administration._seed_existing_subject_credential(
             urls["nex-oa"],
             tenant_id=tenant_id,

@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 
 const PHASES = new Set([
+  "bootstrap",
   "platform",
   "platform-partial",
   "tenant",
@@ -58,7 +59,23 @@ async function openPlatformOperations(page) {
     timeout: 60_000,
   });
   await page.getByRole("heading", { name: "운영/진단" }).waitFor();
-  await page.getByRole("heading", { name: "Platform 운영" }).waitFor();
+  const capabilities = await fetchJson(page, "/ae-api/api/v1/administration/capabilities");
+  const summary = await fetchJson(page, "/ae-api/api/v1/web/operations/summary");
+  const safeDiagnostic = {
+    capabilities_status: capabilities.status,
+    platform_observe: capabilities.body?.capabilities?.platform_observe === true,
+    platform_control: capabilities.body?.capabilities?.platform_control === true,
+    summary_status: summary.status,
+    summary_error_code: String(summary.body?.error_code ?? ""),
+  };
+  if (
+    safeDiagnostic.capabilities_status !== 200
+    || safeDiagnostic.platform_observe !== true
+    || safeDiagnostic.summary_status !== 200
+  ) {
+    throw new Error(`PlatformOperationsAdmissionFailed:${JSON.stringify(safeDiagnostic)}`);
+  }
+  await page.getByRole("heading", { name: "Platform 운영" }).waitFor({ timeout: 30_000 });
 }
 
 async function searchTrace(page) {
@@ -72,6 +89,43 @@ async function searchTrace(page) {
   const response = await responsePromise;
   if (response.status() !== 200) throw new Error(`TraceSearchFailed:${response.status()}`);
   await page.getByRole("table").filter({ hasText: "CA00X.PROTECTED.ACCEPTANCE" }).waitFor();
+}
+
+async function bootstrapPhase(page) {
+  await login(
+    page,
+    required("NEX_MYBEE_W80_CA00X7_PLATFORM_EMPLOYEE_ID"),
+    required("NEX_MYBEE_W80_CA00X7_PLATFORM_PASSWORD"),
+  );
+  await page.goto(`${required("NEX_MYBEE_W80_CA00X7_WEB_URL")}/platform-administration`, {
+    waitUntil: "domcontentloaded",
+    timeout: 60_000,
+  });
+  await page.getByRole("heading", { name: "Platform 관리" }).waitFor();
+  const tenantId = required("NEX_MYBEE_W80_CA00X7_TENANT_ID");
+  const tenantAdmin = required("NEX_MYBEE_W80_CA00X7_TENANT_ADMIN_EMPLOYEE_ID");
+  await page.getByLabel("Tenant ID").first().fill(tenantId);
+  await page.getByLabel("Tenant 이름").fill("W80 CA00X7 Protected Tenant");
+  await page.getByLabel("최초 관리자 사번").fill(tenantAdmin);
+  await page.getByLabel("최초 관리자 이름").fill("CA00X Tenant Administrator");
+  await page.getByLabel("최초 관리자 Credential Bootstrap Ref").fill(`oa.invitation:${tenantId}:${tenantAdmin}`);
+  const responsePromise = page.waitForResponse(response =>
+    response.url().includes("/api/v1/administration/platform/tenants")
+      && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Tenant 생성" }).click();
+  const response = await responsePromise;
+  await page.getByRole("status").filter({ hasText: "Tenant와 최초 관리자를 생성했습니다." }).waitFor();
+  if (![200, 201].includes(response.status())) throw new Error(`TenantBootstrapFailed:${response.status()}`);
+  const capabilities = await fetchJson(page, "/ae-api/api/v1/administration/capabilities");
+  return {
+    tenant_created: true,
+    creation_status: response.status(),
+    capabilities_status: capabilities.status,
+    platform_tenant_admin: capabilities.body?.capabilities?.platform_tenant_admin === true,
+    platform_observe: capabilities.body?.capabilities?.platform_observe === true,
+    platform_control: capabilities.body?.capabilities?.platform_control === true,
+  };
 }
 
 function forbiddenPlatformDetail(body) {
@@ -214,7 +268,8 @@ export async function run() {
   const page = await context.newPage();
   const screenshots = [];
   try {
-    const result = phase === "platform" ? await platformPhase(page, screenshots)
+    const result = phase === "bootstrap" ? await bootstrapPhase(page)
+      : phase === "platform" ? await platformPhase(page, screenshots)
       : phase === "platform-partial" ? await partialPhase(page, screenshots)
       : phase === "tenant" ? await tenantPhase(page, screenshots)
       : phase === "post-restart-platform" ? await platformPhase(page, screenshots, { postRestart: true })
