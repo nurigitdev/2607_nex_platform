@@ -64,10 +64,21 @@ MyBee office-work AX Service Phase-1 program.
 57. `NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md`
 58. `NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md`
 59. `NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`
+60. `NeX_MyBee_W80_CA00X_AG_Unified_Operational_Log_Aggregation_Tenant_Safe_Projection_and_Diagnostic_Evidence_Boundary_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
 evidence that an implementation gate has passed.
+
+W80-CA00X extends the implemented CA00 diagnostic and CA00M administration
+boundaries with a product-grade NeX-AG unified operational-log contract. Owner
+services retain their structured logs and expose signed, bounded, read-only
+projections; installed AG `api` mode aggregates and correlates those sources
+without direct production database access. Platform administrators receive
+redacted cross-service log and timeline operations, while Tenant administrators
+receive only authoritative Tenant-safe issue summaries. Raw prompt, plan,
+provider, document, and private diagnostic payloads remain in the separate
+restricted `LIVE_JOURNEY` evidence plane.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
