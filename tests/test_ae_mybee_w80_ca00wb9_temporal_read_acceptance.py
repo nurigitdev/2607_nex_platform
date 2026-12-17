@@ -75,9 +75,11 @@ def test_source_admission_binds_v10_release_and_product_only_runtime() -> None:
 
 
 def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
-    monkeypatch,
+    monkeypatch, tmp_path: Path,
 ) -> None:
     seen_phases: list[str] = []
+    screenshot_dir = tmp_path / "screenshots"
+    monkeypatch.setattr(journey, "SCREENSHOT_DIR", screenshot_dir)
 
     def browser(environment):
         phase = environment["NEX_MYBEE_W80_CA00WB9_PHASE"]
@@ -135,6 +137,21 @@ def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
     assert result["live"]["extension"]["menu_ia_equivalence"] is True
     assert result["post_restart"]["extension"]["actual_restart"] is True
     assert seen_phases == ["live", "post-restart"]
+
+
+def test_screenshot_directory_removes_only_previous_acceptance_evidence(
+    tmp_path: Path,
+) -> None:
+    directory = tmp_path / "screenshots"
+    directory.mkdir()
+    (directory / "001_previous.png").write_bytes(b"png")
+    (directory / "previous-screen-manifest.json").write_text("{}")
+    retained = directory / "operator-note.txt"
+    retained.write_text("retain")
+
+    journey._prepare_screenshot_directory(directory)
+
+    assert sorted(path.name for path in directory.iterdir()) == [retained.name]
 
 
 def test_extension_projection_fails_closed_when_evidence_is_ambiguous() -> None:

@@ -62,6 +62,7 @@ def run_temporal_read_acceptance(
     source = _source_admission(root)
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {**source, "status": "SOURCE_ADMITTED", "executed": False}
+    _prepare_screenshot_directory(SCREENSHOT_DIR)
     state: dict[str, Any] = {}
 
     def live_extension(**values: Any) -> Mapping[str, Any]:
@@ -264,6 +265,16 @@ def _find_temporal_extension(
             + phase
         )
     return next(iter(matches.values()))
+
+
+def _prepare_screenshot_directory(directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for existing in directory.iterdir():
+        if existing.is_file() and (
+            existing.suffix == ".png"
+            or existing.name.endswith("-screen-manifest.json")
+        ):
+            existing.unlink()
 
 
 def _browser_environment(
