@@ -70,11 +70,14 @@ def _candidate(*, suffix=1, freshness="CURRENT"):
         "project_code": code,
     }
     return {
+        "tenant_id": TENANT,
         "project_id": projection["project_id"],
         "period_id": PERIOD,
         "projection_version": 2,
         "project_code": code,
         "project_name": f"Project {suffix}",
+        "status": "ACTIVE",
+        "version": 1,
         "fiscal_year": 2026,
         "period_no": 1,
         "period_start": date(2026, 1, 1),
@@ -135,18 +138,74 @@ class FakeRepository:
 
 
 class FakeTemporalProjects:
-    def __init__(self, *, complete=True, point_found=True):
+    def __init__(
+        self,
+        *,
+        complete=True,
+        point_found=True,
+        activation_offset_days=-1,
+        closure_offset_days=None,
+        lifecycle_outcome="FOUND",
+        lifecycle_hash="sha256:" + "a" * 64,
+        membership_offset_days=None,
+    ):
         self.complete = complete
         self.point_found = point_found
+        self.activation_offset_days = activation_offset_days
+        self.closure_offset_days = closure_offset_days
+        self.lifecycle_outcome = lifecycle_outcome
+        self.lifecycle_hash = lifecycle_hash
+        self.membership_offset_days = membership_offset_days
+        self.range_requests = []
+        self.point_requests = []
 
     def resolve_project_reference(self, **request):
         return {
             "project_id": "30000000-0000-4000-8000-000000000001",
             "project_code": request["project_code"],
             "name": "Project 1",
+            "status": "ACTIVE",
+            "version": 1,
+        }
+
+    def resolve_lifecycle_evidence(self, **request):
+        selector = request["selector"]
+        activated_at = selector.range_start + timedelta(
+            days=self.activation_offset_days
+        )
+        intervals = []
+        if self.lifecycle_outcome == "FOUND":
+            closed_at = (
+                selector.range_start + timedelta(days=self.closure_offset_days)
+                if self.closure_offset_days is not None
+                else None
+            )
+            intervals.append(
+                {
+                    "valid_from": activated_at.isoformat(),
+                    "valid_to": closed_at.isoformat() if closed_at else None,
+                    "state": "ACTIVE",
+                }
+            )
+            if closed_at is not None:
+                intervals.append(
+                    {
+                        "valid_from": closed_at.isoformat(),
+                        "valid_to": None,
+                        "state": "CLOSED",
+                    }
+                )
+        return {
+            str(project["project_id"]): {
+                "outcome": self.lifecycle_outcome,
+                "intervals": intervals,
+                "evidence_hash": self.lifecycle_hash,
+            }
+            for project in request["projects"]
         }
 
     def resolve_membership_range_evidence(self, **request):
+        self.range_requests.append(request)
         start = request["range_start"]
         end = request["range_end"]
         return {
@@ -156,7 +215,9 @@ class FakeTemporalProjects:
                 "intervals": [
                     {
                         "valid_from": (
-                            start
+                            start + timedelta(days=self.membership_offset_days)
+                            if self.membership_offset_days is not None
+                            else start
                             if self.complete
                             else start + timedelta(days=1)
                         ).isoformat(),
@@ -171,6 +232,7 @@ class FakeTemporalProjects:
         }
 
     def resolve_membership_point_evidence_batch(self, **request):
+        self.point_requests.append(request)
         return {
             project_id: {
                 "tenant_id": request["tenant_id"],
@@ -262,13 +324,12 @@ class FakePrivacy:
 
 def _service(
     *, candidates=(), complete=True, decisions=None, periods=None, privacy=None,
-    point_found=True, timezone="Asia/Seoul"
+    point_found=True, timezone="Asia/Seoul", temporal=None
 ):
     return EosTemporalProjectPnlService(
         repository=FakeRepository(candidates, periods=periods),
-        temporal_projects=FakeTemporalProjects(
-            complete=complete, point_found=point_found
-        ),
+        temporal_projects=temporal
+        or FakeTemporalProjects(complete=complete, point_found=point_found),
         decision_source=decisions or FakeDecisions(),
         privacy_guard=privacy or FakePrivacy(),
         cursor_codec=EosTemporalProjectPnlCursorCodec(b"x" * 32),
@@ -331,6 +392,115 @@ def test_get_reports_partial_period_membership_without_implicit_reconcile():
 
     assert raised.value.error_code == "PNL_PERIOD_NOT_FULLY_AUTHORIZED"
     assert raised.value.status_code == 403
+
+
+def test_get_allows_initial_member_for_project_attributable_partial_period():
+    temporal = FakeTemporalProjects(activation_offset_days=10)
+    result = _service(candidates=[_candidate()], temporal=temporal).get_project_pnl(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        subject_id=SUBJECT,
+        project_code="T001D260001",
+        selector={"mode": "FISCAL_MONTH", "fiscal_year": 2026, "fiscal_month": 1},
+        correlation_id="wb9a-project-inception",
+    )
+
+    assert result["item"]["project_code"] == "T001D260001"
+    expected_start = datetime(2026, 1, 10, 15, tzinfo=UTC)
+    assert temporal.range_requests[0]["range_start"] == expected_start
+    assert temporal.point_requests[0]["as_of"] == expected_start
+
+
+def test_get_denies_member_who_joined_after_mid_period_project_activation():
+    temporal = FakeTemporalProjects(
+        activation_offset_days=10,
+        membership_offset_days=1,
+    )
+
+    with pytest.raises(EosTemporalProjectPnlError) as raised:
+        _service(candidates=[_candidate()], temporal=temporal).get_project_pnl(
+            tenant_id=TENANT,
+            company_id=COMPANY,
+            subject_id=SUBJECT,
+            project_code="T001D260001",
+            selector={
+                "mode": "FISCAL_MONTH",
+                "fiscal_year": 2026,
+                "fiscal_month": 1,
+            },
+            correlation_id="wb9a-late-member",
+        )
+
+    assert raised.value.error_code == "PNL_PERIOD_NOT_FULLY_AUTHORIZED"
+    assert raised.value.status_code == 403
+
+
+def test_get_limits_authorization_to_project_closure_boundary():
+    temporal = FakeTemporalProjects(closure_offset_days=14)
+    result = _service(candidates=[_candidate()], temporal=temporal).get_project_pnl(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        subject_id=SUBJECT,
+        project_code="T001D260001",
+        selector={"mode": "FISCAL_MONTH", "fiscal_year": 2026, "fiscal_month": 1},
+        correlation_id="wb9a-project-closure",
+    )
+
+    assert result["item"]["project_code"] == "T001D260001"
+    assert temporal.range_requests[0]["range_end"] == datetime(
+        2026, 1, 14, 15, tzinfo=UTC
+    )
+
+
+def test_get_fails_closed_for_incomplete_lifecycle_evidence():
+    temporal = FakeTemporalProjects(
+        lifecycle_outcome="INCOMPLETE_LIFECYCLE_EVIDENCE"
+    )
+
+    with pytest.raises(EosTemporalProjectPnlError) as raised:
+        _service(candidates=[_candidate()], temporal=temporal).get_project_pnl(
+            tenant_id=TENANT,
+            company_id=COMPANY,
+            subject_id=SUBJECT,
+            project_code="T001D260001",
+            selector={
+                "mode": "FISCAL_MONTH",
+                "fiscal_year": 2026,
+                "fiscal_month": 1,
+            },
+            correlation_id="wb9a-incomplete-lifecycle",
+        )
+
+    assert raised.value.error_code == "PROJECT_PNL_LIFECYCLE_EVIDENCE_INCOMPLETE"
+    assert raised.value.status_code == 503
+    assert raised.value.retryable is True
+
+
+def test_get_query_hash_binds_lifecycle_authorization_interval():
+    first = _service(
+        candidates=[_candidate()],
+        temporal=FakeTemporalProjects(lifecycle_hash="sha256:" + "1" * 64),
+    ).get_project_pnl(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        subject_id=SUBJECT,
+        project_code="T001D260001",
+        selector={"mode": "FISCAL_MONTH", "fiscal_year": 2026, "fiscal_month": 1},
+        correlation_id="wb9a-lifecycle-hash-1",
+    )
+    second = _service(
+        candidates=[_candidate()],
+        temporal=FakeTemporalProjects(lifecycle_hash="sha256:" + "2" * 64),
+    ).get_project_pnl(
+        tenant_id=TENANT,
+        company_id=COMPANY,
+        subject_id=SUBJECT,
+        project_code="T001D260001",
+        selector={"mode": "FISCAL_MONTH", "fiscal_year": 2026, "fiscal_month": 1},
+        correlation_id="wb9a-lifecycle-hash-2",
+    )
+
+    assert first["query_hash"] != second["query_hash"]
 
 
 def test_list_and_get_apply_status_filter_to_historical_authority_state():
@@ -860,6 +1030,117 @@ def test_full_period_containment_skips_old_intervals_and_rejects_trailing_gap() 
         temporal_module._aware(datetime.fromisoformat("2026-01-01T00:00:00"))
     with pytest.raises(EosTemporalProjectPnlError):
         temporal_module._project_code("bad")
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {"outcome": "OUTSIDE_PROJECT_LIFECYCLE", "intervals": []},
+        {
+            "outcome": "FOUND",
+            "evidence_hash": "sha256:" + "a" * 64,
+            "intervals": [
+                {
+                    "valid_from": "2026-01-01T00:00:00+00:00",
+                    "valid_to": None,
+                    "state": "CLOSED",
+                }
+            ],
+        },
+        {
+            "outcome": "FOUND",
+            "evidence_hash": "sha256:" + "a" * 64,
+            "intervals": [
+                {
+                    "valid_from": "2025-01-01T00:00:00+00:00",
+                    "valid_to": "2025-02-01T00:00:00+00:00",
+                    "state": "ACTIVE",
+                }
+            ],
+        },
+    ],
+)
+def test_project_attributable_bounds_omit_unattributable_lifecycle(evidence) -> None:
+    assert (
+        temporal_module._attributable_project_bounds(
+            evidence,
+            period_start=datetime(2026, 1, 1, tzinfo=UTC),
+            period_end=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {"outcome": "FOUND", "evidence_hash": "bad", "intervals": []},
+        {
+            "outcome": "FOUND",
+            "evidence_hash": "sha256:" + "a" * 64,
+            "intervals": "bad",
+        },
+        {
+            "outcome": "FOUND",
+            "evidence_hash": "sha256:" + "a" * 64,
+            "intervals": ["bad"],
+        },
+        {
+            "outcome": "FOUND",
+            "evidence_hash": "sha256:" + "a" * 64,
+            "intervals": [
+                {
+                    "valid_from": "2026-01-01T00:00:00+00:00",
+                    "valid_to": "2026-01-10T00:00:00+00:00",
+                    "state": "ACTIVE",
+                },
+                {
+                    "valid_from": "2026-01-11T00:00:00+00:00",
+                    "valid_to": None,
+                    "state": "ACTIVE",
+                },
+            ],
+        },
+    ],
+)
+def test_project_attributable_bounds_reject_invalid_lifecycle(evidence) -> None:
+    with pytest.raises(EosTemporalProjectPnlError) as raised:
+        temporal_module._attributable_project_bounds(
+            evidence,
+            period_start=datetime(2026, 1, 1, tzinfo=UTC),
+            period_end=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+
+    assert raised.value.status_code == 503
+    assert raised.value.retryable is True
+
+
+def test_project_attributable_bounds_merge_contiguous_active_states() -> None:
+    evidence = {
+        "outcome": "FOUND",
+        "evidence_hash": "sha256:" + "a" * 64,
+        "intervals": [
+            {
+                "valid_from": "2025-12-20T00:00:00+00:00",
+                "valid_to": "2026-01-15T00:00:00+00:00",
+                "state": "ACTIVE",
+            },
+            {
+                "valid_from": "2026-01-15T00:00:00+00:00",
+                "valid_to": None,
+                "state": "CLOSING",
+            },
+        ],
+    }
+
+    assert temporal_module._attributable_project_bounds(
+        evidence,
+        period_start=datetime(2026, 1, 1, tzinfo=UTC),
+        period_end=datetime(2026, 2, 1, tzinfo=UTC),
+    ) == (
+        datetime(2026, 1, 1, tzinfo=UTC),
+        datetime(2026, 2, 1, tzinfo=UTC),
+    )
 
 
 def test_api_invalid_shape_and_missing_service_are_no_store(monkeypatch) -> None:

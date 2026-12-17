@@ -62,6 +62,8 @@ MyBee office-work AX Service Phase-1 program.
 55. `NeX_MyBee_W80_CA00U_5A_BusinessProposal_Three_Line_Product_Activation_Closure_v1.0.md`
 56. `NeX_MyBee_W80_CA00V_Agent_to_ERP_Canonical_Operation_and_NSL_Activation_Reconciliation_v1.0.md`
 57. `NeX_MyBee_W80_CA00W_A_Project_Membership_History_and_Historical_Authorization_Foundation_v1.0.md`
+58. `NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md`
+59. `NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -517,6 +519,15 @@ promotes versioned D12/D04 artifacts through a new immutable registry and lock.
 It adds no temporal-query service, process, worker, queue, or parallel SoR:
 
 [`NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md`](NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md).
+
+W80-CA00W-B.9A reconciles the first-period P&L authorization interval for a
+Project activated after an AccountingPeriod began. It requires continuous
+membership over `AccountingPeriod INTERSECT authoritative activated lifecycle`,
+uses only hash-verified EOS lifecycle outbox evidence, and keeps every existing
+OA, privacy, stale-projection, and cross-Tenant guard. It takes precedence over
+W80-CA00W-B v1.0 only for this interval calculation:
+
+[`NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md).
 
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the

@@ -53,6 +53,7 @@ _PROJECT_CODE = re.compile(r"^[A-Z0-9]{4}[DMSOIG][0-9]{6}$")
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _MAX_SCAN = 5000
 _MAX_BATCH = 100
+_ATTRIBUTABLE_PROJECT_STATES = frozenset({"ACTIVE", "INACTIVE", "CLOSING"})
 
 
 class EosTemporalProjectPnlError(RuntimeError):
@@ -232,11 +233,14 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
         )
         statement = (
             select(
+                EOS_PROJECT_PNL_PROJECTION_TABLE.c.tenant_id,
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.project_id,
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.period_id,
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.projection_version,
                 EOS_PROJECT_TABLE.c.project_code,
                 EOS_PROJECT_TABLE.c.name.label("project_name"),
+                EOS_PROJECT_TABLE.c.status,
+                EOS_PROJECT_TABLE.c.version,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.fiscal_year,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.period_no,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.start_date.label("period_start"),
@@ -392,7 +396,9 @@ class EosTemporalProjectPnlService:
             after_period = decoded["period_start"]
             expected_revision = decoded["authority_revision"]
 
-        admitted: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
+        admitted: list[
+            tuple[dict[str, Any], dict[str, Any], dict[str, Any], str]
+        ] = []
         decisions_seen: list[dict[str, Any]] = []
         scanned = 0
         scan_code, scan_period = after_code, after_period
@@ -441,9 +447,10 @@ class EosTemporalProjectPnlService:
                         status_code=409,
                     )
                 authority_revision = revision
-                for candidate, range_evidence, decision in zip(
+                for candidate, range_evidence, interval_hash, decision in zip(
                     (item["candidate"] for item in enriched),
                     (item["range_evidence"] for item in enriched),
+                    (item["authorization_interval_hash"] for item in enriched),
                     decisions,
                     strict=True,
                 ):
@@ -460,7 +467,9 @@ class EosTemporalProjectPnlService:
                         subject_id=context["subject_id"],
                         historical_version_requested=False,
                     )
-                    admitted.append((candidate, range_evidence, projection))
+                    admitted.append(
+                        (candidate, range_evidence, projection, interval_hash)
+                    )
             last = candidates[-1]
             scan_code = str(last["project_code"])
             scan_period = last["period_start"].isoformat()
@@ -498,6 +507,7 @@ class EosTemporalProjectPnlService:
                 decisions=decisions_seen,
                 limit=limit,
                 cursor=cursor,
+                interval_evidence_hashes=tuple(item[3] for item in visible),
             ),
             "result_hash": semantic_sha256_hash_ref(result),
         }
@@ -545,11 +555,14 @@ class EosTemporalProjectPnlService:
         if projection is None:
             raise _not_found()
         selected = {
+            "tenant_id": context["tenant_id"],
             "project_id": str(project["project_id"]),
             "period_id": str(period["period_id"]),
             "projection_version": int(projection["projection_version"]),
             "project_code": project_code,
             "project_name": str(project["name"]),
+            "status": str(project["status"]),
+            "version": int(project["version"]),
             "fiscal_year": int(period["fiscal_year"]),
             "period_no": int(period["period_no"]),
             "period_start": date.fromisoformat(period["start_date"]),
@@ -614,6 +627,9 @@ class EosTemporalProjectPnlService:
                 cursor=None,
                 project_code=project_code,
                 projection_version=projection_version,
+                interval_evidence_hashes=(
+                    enriched[0]["authorization_interval_hash"],
+                ),
             ),
             "result_hash": semantic_sha256_hash_ref(result),
         }
@@ -695,51 +711,114 @@ class EosTemporalProjectPnlService:
                 date.fromisoformat(period_end),
                 timezone_name=self._business_timezone,
             )
-            project_ids = tuple(str(item["project_id"]) for item in group)
-            ranges = self._projects.resolve_membership_range_evidence(
+            lifecycle = self._projects.resolve_lifecycle_evidence(
                 tenant_id=tenant_id,
-                subject_id=subject_id,
-                project_ids=project_ids,
-                range_start=start,
-                range_end=end,
+                projects=group,
+                selector=NormalizedProjectTemporalSelector(
+                    "DATE_RANGE",
+                    start,
+                    end,
+                    False,
+                    self._business_timezone,
+                    tuple(sorted(_ATTRIBUTABLE_PROJECT_STATES | {"CLOSED"})),
+                ),
             )
-            points = self._projects.resolve_membership_point_evidence_batch(
-                tenant_id=tenant_id,
-                subject_id=subject_id,
-                project_ids=project_ids,
-                as_of=start,
+            attributable: dict[tuple[datetime, datetime], list[Mapping[str, Any]]] = (
+                defaultdict(list)
             )
+            lifecycle_by_project: dict[str, Mapping[str, Any]] = {}
             for candidate in group:
                 project_id = str(candidate["project_id"])
-                range_evidence = ranges[project_id]
-                if not _fully_contains(range_evidence, start=start, end=end):
-                    if require_full_period and range_evidence.get("outcome") == "FOUND":
+                lifecycle_evidence = lifecycle[project_id]
+                bounds = _attributable_project_bounds(
+                    lifecycle_evidence,
+                    period_start=start,
+                    period_end=end,
+                )
+                if bounds is None:
+                    if lifecycle_evidence.get("outcome") == "INCOMPLETE_LIFECYCLE_EVIDENCE":
                         raise EosTemporalProjectPnlError(
-                            "PNL_PERIOD_NOT_FULLY_AUTHORIZED",
-                            "Project P&L requires membership for the full AccountingPeriod",
-                            status_code=403,
+                            "PROJECT_PNL_LIFECYCLE_EVIDENCE_INCOMPLETE",
+                            "Project P&L lifecycle evidence is incomplete.",
+                            status_code=503,
+                            retryable=True,
                         )
                     continue
-                point_evidence = points[project_id]
-                if point_evidence.get("outcome") != "FOUND":
-                    continue
-                result.append(
-                    {
-                        "candidate": dict(candidate),
-                        "range_evidence": range_evidence,
-                        "request": {
+                attributable[bounds].append(candidate)
+                lifecycle_by_project[project_id] = lifecycle_evidence
+
+            for (scope_start, scope_end), scoped_group in attributable.items():
+                project_ids = tuple(str(item["project_id"]) for item in scoped_group)
+                ranges = self._projects.resolve_membership_range_evidence(
+                    tenant_id=tenant_id,
+                    subject_id=subject_id,
+                    project_ids=project_ids,
+                    range_start=scope_start,
+                    range_end=scope_end,
+                )
+                points = self._projects.resolve_membership_point_evidence_batch(
+                    tenant_id=tenant_id,
+                    subject_id=subject_id,
+                    project_ids=project_ids,
+                    as_of=scope_start,
+                )
+                for candidate in scoped_group:
+                    project_id = str(candidate["project_id"])
+                    range_evidence = ranges[project_id]
+                    if not _fully_contains(
+                        range_evidence, start=scope_start, end=scope_end
+                    ):
+                        if (
+                            require_full_period
+                            and range_evidence.get("outcome") == "FOUND"
+                        ):
+                            raise EosTemporalProjectPnlError(
+                                "PNL_PERIOD_NOT_FULLY_AUTHORIZED",
+                                "Project P&L requires membership for the full "
+                                "Project-attributable AccountingPeriod interval",
+                                status_code=403,
+                            )
+                        continue
+                    point_evidence = points[project_id]
+                    if point_evidence.get("outcome") != "FOUND":
+                        continue
+                    lifecycle_evidence = lifecycle_by_project[project_id]
+                    interval_hash = semantic_sha256_hash_ref(
+                        {
                             "project_code": str(candidate["project_code"]),
-                            "as_of": start.isoformat(timespec="microseconds"),
-                            "membership_evidence_ref": point_evidence[
-                                "evidence_ref"
-                            ],
-                            "membership_evidence_hash": point_evidence[
+                            "period_id": str(candidate["period_id"]),
+                            "attributable_from": scope_start.isoformat(
+                                timespec="microseconds"
+                            ),
+                            "attributable_to": scope_end.isoformat(
+                                timespec="microseconds"
+                            ),
+                            "lifecycle_evidence_hash": lifecycle_evidence[
                                 "evidence_hash"
                             ],
-                            "membership_evidence": point_evidence,
-                        },
-                    }
-                )
+                            "membership_range_evidence_hash": range_evidence[
+                                "evidence_hash"
+                            ],
+                        }
+                    )
+                    result.append(
+                        {
+                            "candidate": dict(candidate),
+                            "range_evidence": range_evidence,
+                            "authorization_interval_hash": interval_hash,
+                            "request": {
+                                "project_code": str(candidate["project_code"]),
+                                "as_of": scope_start.isoformat(timespec="microseconds"),
+                                "membership_evidence_ref": point_evidence[
+                                    "evidence_ref"
+                                ],
+                                "membership_evidence_hash": point_evidence[
+                                    "evidence_hash"
+                                ],
+                                "membership_evidence": point_evidence,
+                            },
+                        }
+                    )
         by_key = {
             (str(item["candidate"]["project_code"]), item["candidate"]["period_start"]): item
             for item in result
@@ -837,6 +916,7 @@ class EosTemporalProjectPnlService:
         cursor: str | None,
         project_code: str | None = None,
         projection_version: int | None = None,
+        interval_evidence_hashes: Sequence[str] = (),
     ) -> str:
         return semantic_sha256_hash_ref(
             {
@@ -850,6 +930,7 @@ class EosTemporalProjectPnlService:
                 "authorization_receipt_hashes": [
                     item["decision_ref"] for item in decisions
                 ],
+                "authorization_interval_hashes": list(interval_evidence_hashes),
                 "authority_revision": authority_revision,
                 "privacy_policy_version": PROJECT_PNL_PRIVACY_POLICY_VERSION,
                 "sort_order": ["project_code", "period_start"],
@@ -861,6 +942,67 @@ class EosTemporalProjectPnlService:
                 "projection_version": projection_version,
             }
         )
+
+
+def _attributable_project_bounds(
+    evidence: Mapping[str, Any],
+    *,
+    period_start: datetime,
+    period_end: datetime,
+) -> tuple[datetime, datetime] | None:
+    if evidence.get("outcome") != "FOUND":
+        return None
+    try:
+        validate_hash_ref(evidence.get("evidence_hash"))
+    except (TypeError, ValueError) as exc:
+        raise EosTemporalProjectPnlError(
+            "PROJECT_PNL_LIFECYCLE_EVIDENCE_INVALID",
+            "Project P&L lifecycle evidence hash is invalid.",
+            status_code=503,
+            retryable=True,
+        ) from exc
+    intervals = evidence.get("intervals")
+    if not isinstance(intervals, Sequence) or isinstance(intervals, (str, bytes)):
+        raise EosTemporalProjectPnlError(
+            "PROJECT_PNL_LIFECYCLE_EVIDENCE_INVALID",
+            "Project P&L lifecycle intervals are invalid.",
+            status_code=503,
+            retryable=True,
+        )
+    attributable: list[tuple[datetime, datetime]] = []
+    for interval in intervals:
+        if not isinstance(interval, Mapping):
+            raise EosTemporalProjectPnlError(
+                "PROJECT_PNL_LIFECYCLE_EVIDENCE_INVALID",
+                "Project P&L lifecycle interval is invalid.",
+                status_code=503,
+                retryable=True,
+            )
+        if str(interval.get("state")) not in _ATTRIBUTABLE_PROJECT_STATES:
+            continue
+        start = max(period_start, _aware(interval.get("valid_from")))
+        end = min(
+            period_end,
+            period_end
+            if interval.get("valid_to") is None
+            else _aware(interval.get("valid_to")),
+        )
+        if start < end:
+            attributable.append((start, end))
+    if not attributable:
+        return None
+    attributable.sort(key=lambda item: item[0])
+    start, end = attributable[0]
+    for interval_start, interval_end in attributable[1:]:
+        if interval_start > end:
+            raise EosTemporalProjectPnlError(
+                "PROJECT_PNL_LIFECYCLE_EVIDENCE_INVALID",
+                "Project P&L attributable lifecycle interval is discontinuous.",
+                status_code=503,
+                retryable=True,
+            )
+        end = max(end, interval_end)
+    return start, end
 
 
 def _fully_contains(
