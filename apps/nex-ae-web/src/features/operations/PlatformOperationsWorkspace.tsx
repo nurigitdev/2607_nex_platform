@@ -174,11 +174,13 @@ export function PlatformOperationsWorkspace({
         <div><span>Platform Administration</span><h2 id="platform-operations-title">Platform 운영</h2></div>
         <Button variant="ghost" size="sm" leadingIcon={<RefreshCw aria-hidden="true" size={16} />} disabled={loading} onClick={() => { void search(currentCursor, true); void loadSupportingViews(); }}>전체 새로고침</Button>
       </div>
-      <Tabs label="Platform 운영 보기" defaultValue="logs" items={[
-        { id: "logs", label: "운영 로그", count: logs?.logs.length, content: logPanel },
-        { id: "signals", label: "SLO·Alert·Incident", count: observability?.alerts.length, content: <SignalPanel value={observability} canControl={canControl} client={client} onChanged={loadSupportingViews} /> },
-        { id: "retention", label: "보존·진단 증적", content: <RetentionPanel retention={retention} diagnostics={diagnostics} canControl={canControl} client={client} onChanged={loadSupportingViews} /> },
-      ]} />
+      <div className={styles.tabsBoundary}>
+        <Tabs label="Platform 운영 보기" defaultValue="logs" items={[
+          { id: "logs", label: "운영 로그", count: logs?.logs.length, content: logPanel },
+          { id: "signals", label: "SLO·Alert·Incident", count: observability?.alerts.length, content: <SignalPanel value={observability} canControl={canControl} client={client} onChanged={loadSupportingViews} /> },
+          { id: "retention", label: "보존·진단 증적", content: <RetentionPanel retention={retention} diagnostics={diagnostics} canControl={canControl} client={client} onChanged={loadSupportingViews} /> },
+        ]} />
+      </div>
     </section>
   );
 }

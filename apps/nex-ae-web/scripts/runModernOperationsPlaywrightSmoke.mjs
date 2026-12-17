@@ -45,10 +45,31 @@ export async function runModernOperationsPlaywrightSmoke({ evidenceDir = DEFAULT
         session = null;
         return json(route, 401, {});
       }
+      if (path === "/api/v1/administration/capabilities" && request.method() === "GET") {
+        return json(route, 200, administrationCapabilities());
+      }
       if (path === "/api/v1/web/operations/summary" && request.method() === "GET") {
         return operationsUnavailable
           ? json(route, 503, { error_code: "AE_WEB_OPERATIONS_UNAVAILABLE", retryable: true })
           : json(route, 200, operationsSummary());
+      }
+      if (path === "/api/v1/administration/platform/operations/logs" && request.method() === "GET") {
+        return json(route, 200, operationsLogPage());
+      }
+      if (path === "/api/v1/administration/platform/operations/observability/dashboard" && request.method() === "GET") {
+        return json(route, 200, operationsObservability());
+      }
+      if (path === "/api/v1/administration/platform/operations/logs/retention/dry-run" && request.method() === "GET") {
+        return json(route, 200, operationsRetentionDryRun());
+      }
+      if (path === "/api/v1/administration/platform/operations/logs/retention/history" && request.method() === "GET") {
+        return json(route, 200, { retention_history: [] });
+      }
+      if (path === "/api/v1/administration/platform/operations/diagnostic-sessions" && request.method() === "GET") {
+        return json(route, 200, operationsDiagnosticSessions());
+      }
+      if (path.startsWith("/api/v1/administration/platform/operations/logs/") && request.method() === "GET") {
+        return json(route, 200, { log: operationsLog() });
       }
       return json(route, 404, {});
     });
@@ -72,6 +93,8 @@ export async function runModernOperationsPlaywrightSmoke({ evidenceDir = DEFAULT
     await page.getByRole("link", { name: "운영/진단" }).click();
     await page.getByRole("heading", { name: "운영/진단" }).waitFor();
     await page.getByText("ae-web-operations-summary").waitFor();
+    await page.getByRole("heading", { name: "Platform 운영" }).waitFor();
+    await page.getByText("OPERATIONS.LOG.SEARCH").waitFor();
     await page.screenshot({ path: resolve(evidenceDir, "01-operations-desktop.png"), fullPage: true });
     const desktop = await snapshot(page);
     const desktopAcceptance = await evaluateUxAcceptanceV2Page(page, {
@@ -89,13 +112,15 @@ export async function runModernOperationsPlaywrightSmoke({ evidenceDir = DEFAULT
     });
 
     operationsUnavailable = true;
-    await page.getByRole("button", { name: "새로고침" }).click();
+    await page.getByRole("button", { name: "새로고침", exact: true }).click();
     await page.getByRole("alert").waitFor();
     const boundedUnavailable = await page.getByRole("alert").textContent();
     const checks = {
       employee_menu_hidden: employeeMenuHidden,
       employee_direct_route_blocked: employeeRequestBlocked,
       operator_projection_visible: desktop.body.includes("서비스 상태") && desktop.body.includes("런타임 진단"),
+      platform_log_workspace_visible: desktop.body.includes("Platform 운영") && desktop.body.includes("OPERATIONS.LOG.SEARCH"),
+      owner_source_status_visible: desktop.body.includes("AE") && desktop.body.includes("사용 가능"),
       bounded_unavailable_guidance: boundedUnavailable?.includes("운영 정보를 불러오지 못했습니다.") === true,
       no_private_detail: !/127\.0\.0\.1:81\d\d|service_token|database_url|provider_endpoint|\/data\//i.test(desktop.body),
       desktop_no_overflow: !desktop.overflow,
@@ -145,6 +170,81 @@ function operationsSummary() {
     runtime: { database_status: "AVAILABLE", agent_runtime_status: "AVAILABLE", provider_route_status: "CONFIGURED" },
     safe_routes: [{ route_id: "ae-web-operations-summary", method: "GET", path: "/api/v1/web/operations/summary" }],
     metadata: { read_only: true, same_origin_required: true, direct_service_requests_allowed: false, protected_material_included: false, private_content_included: false },
+  };
+}
+
+function administrationCapabilities() {
+  return {
+    projection_schema_version: "ae_administration_capabilities.v1",
+    tenant_ref: { type: "oa.tenant", id: "PLATFORM" },
+    capabilities: {
+      platform_tenant_admin: true,
+      platform_observe: true,
+      platform_control: false,
+      tenant_identity_admin: false,
+      tenant_authorization_admin: false,
+      tenant_authorization_read: false,
+      tenant_organization_read: false,
+      tenant_organization_admin: false,
+      tenant_audit_read: false,
+      tenant_observe: false,
+    },
+  };
+}
+
+function operationsLog() {
+  return {
+    log_id: "log-uxm-s17-1",
+    observed_at: "2026-11-09T00:10:00Z",
+    severity: "INFO",
+    service_id: "nex-ae-api",
+    logger_name: "nex_ae_api.operations",
+    message: "Owner-service 로그 검색이 완료되었습니다.",
+    trace_id: "trace-uxm-s17-1",
+    request_id: "request-uxm-s17-1",
+    job_id: null,
+    attributes: {
+      event_code: "OPERATIONS.LOG.SEARCH",
+      operation: "OPERATIONS.LOG.SEARCH",
+      outcome: "SUCCESS",
+      tenant_attribution_class: "PLATFORM",
+    },
+  };
+}
+
+function operationsLogPage() {
+  return {
+    projection_status: "READY",
+    logs: [operationsLog()],
+    source_statuses: {
+      "nex-ae-api": { status: "AVAILABLE", error_code: null, retryable: false },
+      "nex-wc": { status: "AVAILABLE", error_code: null, retryable: false },
+      "nex-eos": { status: "AVAILABLE", error_code: null, retryable: false },
+    },
+    pagination: { next_cursor: null },
+  };
+}
+
+function operationsObservability() {
+  return { status: "HEALTHY", slo_evaluations: [], alerts: [] };
+}
+
+function operationsRetentionDryRun() {
+  return {
+    projection_status: "READY",
+    source_statuses: {
+      "nex-ae-api": { status: "AVAILABLE", candidate_count: 0, deleted_count: 0 },
+    },
+    summary: { total_candidate_count: 0 },
+  };
+}
+
+function operationsDiagnosticSessions() {
+  return {
+    projection_schema_version: "ae_platform_diagnostic_sessions.v1",
+    projection_status: "READY",
+    evidence_mode: "METADATA",
+    sessions: [],
   };
 }
 

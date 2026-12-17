@@ -11,5 +11,8 @@ test("modern operations smoke remains registered and credential-safe", async () 
   assert.equal(MODERN_OPERATIONS_SMOKE_SCHEMA_VERSION, "ae_web_modern_operations_smoke.uxm_s17.v1");
   assert.equal(packageJson.scripts["smoke:v2-operations-playwright"], "node scripts/runModernOperationsPlaywrightSmoke.mjs --summary");
   assert.equal(formatSummary(evidence), "modern_operations_playwright_smoke=pass requests=8 screenshots=2 checks=2");
+  assert.match(source, /\/api\/v1\/administration\/capabilities/);
+  assert.match(source, /\/api\/v1\/administration\/platform\/operations\/logs/);
+  assert.match(source, /platform_log_workspace_visible/);
   assert.doesNotMatch(source, /NEX_(?:OA|WC|EOS|CX|MO)_.*(?:TOKEN|PASSWORD)/);
 });
