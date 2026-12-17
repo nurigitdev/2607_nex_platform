@@ -11,11 +11,11 @@ def test_repository_mo_runtime_openapi_parity_is_hardened() -> None:
     assert result["status"] == "PASS"
     assert all(result["checks"].values())
     assert result["summary"] == {
-        "runtime_operation_count": 35,
-        "openapi_operation_count": 35,
-        "operation_id_count": 35,
-        "protected_operation_count": 31,
-        "secured_operation_count": 31,
+        "runtime_operation_count": 37,
+        "openapi_operation_count": 37,
+        "operation_id_count": 37,
+        "protected_operation_count": 33,
+        "secured_operation_count": 33,
         "canonical_component_count": 23,
         "drift_count": 0,
     }
@@ -71,8 +71,8 @@ def test_parity_helpers_fail_closed_for_invalid_inputs(tmp_path: Path) -> None:
 def test_parity_summary_and_main_paths(monkeypatch, capsys) -> None:
     passing = runner.run_mo_runtime_openapi_parity_guard()
     assert runner.summary_line(passing) == (
-        "mo_runtime_openapi_parity_guard=pass operations=35/35 "
-        "secured=31/31 canonical=23 drift=0 next=1139"
+        "mo_runtime_openapi_parity_guard=pass operations=37/37 "
+        "secured=33/33 canonical=23 drift=0 next=1139"
     )
 
     monkeypatch.setattr(
@@ -81,7 +81,7 @@ def test_parity_summary_and_main_paths(monkeypatch, capsys) -> None:
         lambda: passing,
     )
     assert runner.main(["--summary"]) == 0
-    assert "operations=35/35" in capsys.readouterr().out
+    assert "operations=37/37" in capsys.readouterr().out
     assert runner.main([]) == 0
     assert '"status": "PASS"' in capsys.readouterr().out
 

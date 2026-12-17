@@ -123,6 +123,95 @@ paths:
           description: Trace identifier is invalid.
         "503":
           description: Durable MO provider trace records are unavailable.
+  /internal/v1/operations/logs:
+    get:
+      operationId: listMoOperationalLogs
+      tags:
+        - Internal Service Logs
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, operations:read]
+      x-nex-route-class: ADMIN
+      parameters:
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DEBUG, INFO, WARNING, ERROR, CRITICAL]
+        - name: logger_name
+          in: query
+          required: false
+          schema: {type: string}
+        - name: trace_id
+          in: query
+          required: false
+          schema: {type: string}
+        - name: request_id
+          in: query
+          required: false
+          schema: {type: string}
+        - name: job_id
+          in: query
+          required: false
+          schema: {type: string}
+        - name: subject_type
+          in: query
+          required: false
+          schema: {type: string}
+        - name: subject_id
+          in: query
+          required: false
+          schema: {type: string}
+        - name: observed_from
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: observed_to
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: Redacted, cursor-paginated MO owner-service logs for AG.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerServiceLogProjection"
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Caller lacks the operations-read scope.}
+        "422": {description: Log filters or cursor are invalid.}
+        "503": {description: The MO-owned log source is unavailable.}
+  /internal/v1/operations/logs/{log_id}:
+    get:
+      operationId: getMoOperationalLog
+      tags:
+        - Internal Service Logs
+      security:
+        - serviceBearer: []
+      x-nex-required-scopes: [service:call, operations:read]
+      x-nex-route-class: ADMIN
+      parameters:
+        - $ref: "#/components/parameters/LogId"
+      responses:
+        "200":
+          description: One redacted MO owner-service log entry for AG.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerServiceLogDetail"
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Caller lacks the operations-read scope.}
+        "404": {description: The owner-service log entry was not found.}
+        "503": {description: The MO-owned log source is unavailable.}
   /internal/v1/jobs/{job_id}:
     get:
       operationId: getMoServiceJob
@@ -899,6 +988,13 @@ components:
       schema:
         type: string
         pattern: "^[0-9a-f]{32}$"
+    LogId:
+      name: log_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
   securitySchemes:
     serviceBearer:
       type: http
@@ -911,6 +1007,12 @@ components:
     ServiceCrossServiceTraceProjection:
       type: object
       x-nex-canonical-json-schema: schemas/common/service_cross_service_trace_projection.v1.schema.json
+    OwnerServiceLogProjection:
+      type: object
+      x-nex-canonical-json-schema: schemas/common/owner_service_log_projection.v1.schema.json
+    OwnerServiceLogDetail:
+      type: object
+      x-nex-canonical-json-schema: schemas/common/owner_service_log_detail.v1.schema.json
     ServiceRoot:
       type: object
       additionalProperties: false

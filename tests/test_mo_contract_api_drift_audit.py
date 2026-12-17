@@ -22,8 +22,8 @@ def test_repository_contract_and_api_drift_is_quantified() -> None:
     assert result["contract_readiness"] == "HARDENED"
     assert all(result["checks"].values())
     assert result["summary"] == {
-        "runtime_operation_count": 35,
-        "openapi_operation_count": 35,
+        "runtime_operation_count": 37,
+        "openapi_operation_count": 37,
         "missing_openapi_operation_count": 0,
         "stale_mock_operation_count": 0,
         "missing_request_body_count": 0,
@@ -46,7 +46,7 @@ def test_audit_fails_closed_when_contract_tree_is_missing(tmp_path: Path) -> Non
     assert result["contract_readiness"] == "BLOCKED"
     assert result["checks"]["openapi_document_readable"] is False
     assert result["summary"]["openapi_operation_count"] == 0
-    assert result["summary"]["missing_openapi_operation_count"] == 35
+    assert result["summary"]["missing_openapi_operation_count"] == 37
     assert result["checks"]["schema_negative_fixtures_complete"] is True
 
 
@@ -78,11 +78,29 @@ def test_contract_helpers_cover_present_invalid_and_missing(tmp_path: Path) -> N
     assert _has_security_declaration({"get": {}}) is False
 
 
+def test_owner_service_log_operations_use_shared_protected_contract() -> None:
+    document = _read_yaml(Path("contracts/openapi/nex-mo.openapi.yaml"))
+    paths = document["paths"]
+
+    listing = paths["/internal/v1/operations/logs"]["get"]
+    detail = paths["/internal/v1/operations/logs/{log_id}"]["get"]
+    assert listing["security"] == [{"serviceBearer": []}]
+    assert detail["security"] == [{"serviceBearer": []}]
+    assert listing["x-nex-required-scopes"] == ["service:call", "operations:read"]
+    assert detail["x-nex-required-scopes"] == ["service:call", "operations:read"]
+    assert listing["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/OwnerServiceLogProjection"
+    }
+    assert detail["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/OwnerServiceLogDetail"
+    }
+
+
 def test_runner_summary_json_and_failure_paths(monkeypatch, capsys) -> None:
     passing = runner.run_mo_contract_api_drift_audit()
 
     assert "drift_audit=pass" in runner.summary_line(passing)
-    assert "operations=35/35" in runner.summary_line(passing)
+    assert "operations=37/37" in runner.summary_line(passing)
     monkeypatch.setattr(runner, "run_mo_contract_api_drift_audit", lambda: passing)
     assert runner.main(["--summary"]) == 0
     assert "negative=30/30" in capsys.readouterr().out
