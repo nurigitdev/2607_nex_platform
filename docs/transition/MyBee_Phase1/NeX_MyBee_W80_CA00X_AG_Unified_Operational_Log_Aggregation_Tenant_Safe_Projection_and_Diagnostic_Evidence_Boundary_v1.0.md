@@ -831,6 +831,15 @@ does not replace direct-route authorization.
 - capture Platform and Tenant administrator Playwright evidence;
 - run the admitted two-lane Repository Full Gate and record As-Built closure.
 
+### W80-CA00X.8: Installed Operational Log Operator Review And Natural-Traffic Acceptance
+
+- start all eight owner-service APIs in canonical Compose against isolated
+  actual PostgreSQL test schemas;
+- generate low-risk HTTP traffic under one trace without inserting log rows;
+- review explicit all-owner period search, owner details, trace timeline,
+  source degradation/recovery, Tenant-safe projection, and restart recovery;
+- retain `001_`-numbered Playwright evidence and a zero-residue receipt.
+
 ## 17. Acceptance Matrix
 
 | Requirement | Acceptance |
@@ -912,7 +921,7 @@ Restricted Agent diagnostic evidence remains a separate CA00 private plane.
 ## 21. As-Built Closure
 
 - Closure date: `2026-12-18`
-- Implemented slices: `W80-CA00X.1` through `W80-CA00X.7`
+- Implemented slices: `W80-CA00X.1` through `W80-CA00X.8`
 - Installed protected acceptance: `PASS`
 - Exact-head Repository Full Gate: `PASS`
 - Remote provider used: no
@@ -934,5 +943,7 @@ and zero-residue checks passed. The exact-head two-lane Full Gate passed with
 Web acceptance of `6` journeys, `73` checks, and `16` screenshots.
 
 Detailed evidence is recorded in
-`docs/slices/w80_ca00x_7_protected_postgresql_compose_playwright_and_closure_gate.md`.
+`docs/slices/w80_ca00x_7_protected_postgresql_compose_playwright_and_closure_gate.md`
+and the supplemental natural-traffic acceptance in
+`docs/slices/w80_ca00x_8_installed_operational_log_operator_review_and_natural_traffic_acceptance.md`.
 

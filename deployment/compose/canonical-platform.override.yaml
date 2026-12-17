@@ -115,6 +115,7 @@ services:
           - mo.nex-staging.test
           - wc.nex-staging.test
           - eos.nex-staging.test
+          - wa.nex-staging.test
           - ae.nex-staging.test
           - embedding.nex-staging.test
           - reranker.nex-staging.test
@@ -156,7 +157,7 @@ services:
     restart: unless-stopped
     logging: *canonical-platform-logging
     environment:
-      <<: *canonical-platform-diagnostic-environment
+      <<: *canonical-platform-common-environment
       NEX_DEPLOYMENT_BOUNDARY: CANONICAL_PLATFORM
       NEX_SERVICE_TOKEN_BOOTSTRAP_PROFILE: STARTUP_24H
       NEX_STARTUP_SERVICE_TOKEN_BOOTSTRAP: "true"
