@@ -8,6 +8,7 @@ from nex_runtime import (
     DatabaseConfigError,
     DatabasePoolSettings,
     DatabaseSettings,
+    SqlAlchemyServiceLogStore,
     SqlAlchemyUnitOfWork,
     build_engine,
     build_session_factory,
@@ -35,6 +36,7 @@ class EosDatabaseRuntime:
     pool_settings: DatabasePoolSettings
     engine: Engine
     session_factory: sessionmaker[Session]
+    service_log_store: SqlAlchemyServiceLogStore
 
     def transaction(self) -> SqlAlchemyUnitOfWork:
         return build_unit_of_work(self.session_factory)
@@ -45,6 +47,7 @@ class EosDatabaseRuntime:
             "database_env": self.settings.database_env,
             "redacted_database_url": self.settings.redacted_database_url,
             "pool": asdict(self.pool_settings),
+            "service_log_store": self.service_log_store.__class__.__name__,
         }
 
     def dispose(self) -> None:
@@ -84,4 +87,5 @@ def build_eos_database_runtime(
         pool_settings=pool_settings,
         engine=engine,
         session_factory=session_factory,
+        service_log_store=SqlAlchemyServiceLogStore(session_factory),
     )

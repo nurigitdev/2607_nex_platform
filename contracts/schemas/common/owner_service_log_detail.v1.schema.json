@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/common/owner_service_log_detail.v1.schema.json",
+  "title": "NeX Owner Service Log Detail",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projection_schema_version",
+    "source_schema_version",
+    "source_service_id",
+    "source_status",
+    "item"
+  ],
+  "properties": {
+    "projection_schema_version": {
+      "const": "owner_service_log_detail.v1"
+    },
+    "source_schema_version": {
+      "const": "service_log_entry.v1"
+    },
+    "source_service_id": {
+      "type": "string",
+      "enum": [
+        "nex-oa",
+        "nex-ag",
+        "nex-ae-api",
+        "nex-cx",
+        "nex-mo",
+        "nex-wc",
+        "nex-eos",
+        "nex-wa"
+      ]
+    },
+    "source_status": {
+      "const": "AVAILABLE"
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "service_log_schema_version",
+        "log_id",
+        "service_id",
+        "severity",
+        "logger_name",
+        "message",
+        "attributes",
+        "redacted_attribute_keys",
+        "observed_at"
+      ]
+    }
+  }
+}

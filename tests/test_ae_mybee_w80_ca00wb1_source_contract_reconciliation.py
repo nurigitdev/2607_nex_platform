@@ -20,7 +20,7 @@ def test_source_contract_reconciliation_freezes_exact_entry_truth() -> None:
     assert result["status"] == "PASS"
     assert result["issues"] == []
     assert result["migration_heads"] == {
-        "nex-eos": "2577_eos_project_membership_history",
+        "nex-eos": "2578_eos_service_log_projection_foundation",
         "nex-oa": "2560_oa_administrative_session_authority",
     }
     assert set(result["operation_states"]) == {
@@ -130,7 +130,7 @@ def test_source_match_helpers_reject_incomplete_and_each_binding_drift() -> None
     ):
         drifted = {**signed, field: value}
         assert audit._pnl_source_matches(pnl_source, drifted) is False
-    assert audit._pnl_source_matches("language NSL \"0.2\";\n", signed) is False
+    assert audit._pnl_source_matches('language NSL "0.2";\n', signed) is False
 
 
 def test_file_helpers_fail_closed_on_invalid_inventories(tmp_path: Path) -> None:
@@ -156,7 +156,7 @@ def test_summary_and_report_are_stable(tmp_path: Path, capsys) -> None:
     result = audit.run_audit()
     assert audit.summary_line(result) == (
         "mybee_w80_ca00wb1_source_contract_reconciliation=pass "
-        "operations=4 eos_head=2577_eos_project_membership_history "
+        "operations=4 eos_head=2578_eos_service_log_projection_foundation "
         "oa_head=2560_oa_administrative_session_authority issues=0"
     )
 

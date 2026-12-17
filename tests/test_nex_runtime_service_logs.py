@@ -913,6 +913,20 @@ def test_in_memory_service_log_store_filters_sorts_limits_and_returns_copies() -
     assert [entry["log_id"] for entry in store.list_logs(subject_id="job-002")] == [
         "log-002"
     ]
+    assert [
+        entry["log_id"]
+        for entry in store.list_logs(
+            observed_from="2026-08-05T00:00:00Z",
+            observed_to="2026-08-05T00:00:01Z",
+        )
+    ] == ["log-003", "log-001"]
+    assert [
+        entry["log_id"]
+        for entry in store.list_logs(
+            before_observed_at="2026-08-05T00:00:02Z",
+            before_log_id="log-002",
+        )
+    ] == ["log-003", "log-001"]
     assert store.list_logs(trace_id="missing") == []
     assert store.summary()["total"] == 3
 
@@ -1317,6 +1331,20 @@ def test_sqlalchemy_service_log_store_persists_filters_and_reads_back_json() -> 
     assert [entry["log_id"] for entry in store.list_logs(subject_id="job-002")] == [
         "log-002"
     ]
+    assert [
+        entry["log_id"]
+        for entry in store.list_logs(
+            observed_from="2026-08-05T00:00:00Z",
+            observed_to="2026-08-05T00:00:02Z",
+        )
+    ] == ["log-002", "log-001"]
+    assert [
+        entry["log_id"]
+        for entry in store.list_logs(
+            before_observed_at="2026-08-05T00:00:02Z",
+            before_log_id="log-002",
+        )
+    ] == ["log-001"]
     assert store.summary()["by_service"]["nex-cx"] == 3
 
 

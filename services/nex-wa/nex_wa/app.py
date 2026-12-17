@@ -11,6 +11,7 @@ from nex_runtime import (
     build_service_app,
     build_service_token_admission_runtime,
     register_service_job_control_routes,
+    register_service_log_retention_routes,
 )
 
 from .config import WaSettings, load_wa_settings
@@ -45,9 +46,7 @@ def create_wa_app(
         environ=env,
     )
     persistence = (
-        persistence_builder(environ=env)
-        if env.get(resolved.database_env)
-        else None
+        persistence_builder(environ=env) if env.get(resolved.database_env) else None
     )
     readiness_checks: tuple[Callable[[], Mapping[str, Any]], ...] = (
         (persistence.migration_readiness,) if persistence is not None else ()
@@ -113,5 +112,10 @@ def create_wa_app(
             if getattr(persistence, "api_session_factory", None) is not None
             else None
         ),
+    )
+    register_service_log_retention_routes(
+        app,
+        service_id=resolved.service_id,
+        store=getattr(persistence, "service_log_store", None),
     )
     return app

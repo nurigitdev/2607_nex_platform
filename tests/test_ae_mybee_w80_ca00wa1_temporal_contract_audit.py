@@ -16,7 +16,7 @@ def test_temporal_contract_audit_freezes_source_backed_entry_decisions() -> None
     assert result["status"] == "PASS"
     assert result["issues"] == []
     assert result["migration_heads"] == {
-        "nex-eos": "2577_eos_project_membership_history",
+        "nex-eos": "2578_eos_service_log_projection_foundation",
         "nex-oa": "2560_oa_administrative_session_authority",
     }
     assert all(result["checks"].values())
@@ -59,7 +59,7 @@ def test_summary_and_report_are_stable(tmp_path: Path, capsys) -> None:
     result = audit.run_audit()
     assert audit.summary_line(result) == (
         "mybee_w80_ca00wa1_temporal_contract_audit=pass "
-        "eos_head=2577_eos_project_membership_history "
+        "eos_head=2578_eos_service_log_projection_foundation "
         "oa_head=2560_oa_administrative_session_authority issues=0"
     )
 

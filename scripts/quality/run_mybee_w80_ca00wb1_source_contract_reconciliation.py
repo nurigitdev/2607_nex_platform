@@ -11,8 +11,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = Path(
-    "domains/mybee/config/project_history/"
-    "w80_ca00wb_temporal_query_contract.v1.json"
+    "domains/mybee/config/project_history/w80_ca00wb_temporal_query_contract.v1.json"
 )
 STAGE_A_PATH = Path(
     "domains/mybee/config/project_history/w80_ca00wa_temporal_foundation.v1.json"
@@ -22,12 +21,8 @@ PROJECT_ADMISSION_PATH = Path(
 )
 PROJECT_API_PATH = Path("services/nex-eos/nex_eos/project_api.py")
 PROJECT_SERVICE_PATH = Path("services/nex-eos/nex_eos/project_operations.py")
-MEMBERSHIP_HISTORY_PATH = Path(
-    "services/nex-eos/nex_eos/project_membership_history.py"
-)
-OA_HISTORICAL_PATH = Path(
-    "services/nex-oa/nex_oa/project_historical_authorization.py"
-)
+MEMBERSHIP_HISTORY_PATH = Path("services/nex-eos/nex_eos/project_membership_history.py")
+OA_HISTORICAL_PATH = Path("services/nex-oa/nex_oa/project_historical_authorization.py")
 PNL_API_PATH = Path("services/nex-eos/nex_eos/project_pnl_api.py")
 PNL_QUERY_PATH = Path("services/nex-eos/nex_eos/project_pnl_query.py")
 PNL_SOURCE_PATH = Path("domains/mybee/skills/d04_accounting/project_pnl_get.v1.ns")
@@ -39,8 +34,7 @@ SIGNED_RELEASE_PATH = Path(
     "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v8.json"
 )
 TEMPORAL_ARTIFACT_ADMISSION_PATH = Path(
-    "deployment/locks/"
-    "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+    "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
 )
 OPENAPI_PATH = Path("contracts/openapi/nex-eos.openapi.yaml")
 EOS_MIGRATIONS = Path("database/nex-eos/migrations")
@@ -90,9 +84,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     }
     frozen_project_skills = {
         item.get("operation_id"): item
-        for item in contract.get("project_read_source_provenance", {}).get(
-            "skills", []
-        )
+        for item in contract.get("project_read_source_provenance", {}).get("skills", [])
         if isinstance(item, Mapping)
     }
     registry_active = {
@@ -122,13 +114,19 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             == "nex.mybee.w80.ca00wa.temporal-foundation.v1"
             and stage_a.get("next_slice") == "W80-CA00W-A.2"
         ),
-        "migration_heads_exact": (
-            _migration_head(root / EOS_MIGRATIONS)
-            == source_baseline.get("eos_migration_head")
+        "migration_baselines_present_and_not_regressed": (
+            source_baseline.get("eos_migration_head")
             == "2577_eos_project_membership_history"
-            and _migration_head(root / OA_MIGRATIONS)
-            == source_baseline.get("oa_migration_head")
+            and (
+                root / EOS_MIGRATIONS / f"{source_baseline['eos_migration_head']}.sql"
+            ).is_file()
+            and int(_migration_head(root / EOS_MIGRATIONS).split("_", 1)[0]) >= 2577
+            and source_baseline.get("oa_migration_head")
             == "2560_oa_administrative_session_authority"
+            and (
+                root / OA_MIGRATIONS / f"{source_baseline['oa_migration_head']}.sql"
+            ).is_file()
+            and int(_migration_head(root / OA_MIGRATIONS).split("_", 1)[0]) >= 2560
         ),
         "operation_family_exact": set(operations) == expected_operations,
         "current_project_routes_exist": all(
@@ -136,7 +134,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             for token in (
                 'operation_id="PROJECT.PROJECT.GET"',
                 'operation_id="PROJECT.PROJECT.LIST"',
-                'membership_scope: str | None = None',
+                "membership_scope: str | None = None",
             )
         ),
         "current_project_list_is_active_projection": all(
@@ -181,8 +179,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             )
             or _inactive_temporal_successor_is_exact(temporal_artifact_admission)
         )
-        and operations["FINANCE.PROJECT_PNL.LIST"].get("route_state")
-        == "ABSENT",
+        and operations["FINANCE.PROJECT_PNL.LIST"].get("route_state") == "ABSENT",
         "project_source_provenance_matches_admission": _project_sources_match(
             frozen_project_skills, admitted_project_skills
         ),
@@ -232,8 +229,7 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
             == "POST_AUTHORIZATION_POST_PRIVACY_PROJECTION"
             and identity.get("offset_pagination_allowed") is False
             and "authority_revision" in identity.get("cursor_binding_fields", [])
-            and "authorization_receipt_hashes"
-            in identity.get("query_hash_fields", [])
+            and "authorization_receipt_hashes" in identity.get("query_hash_fields", [])
         ),
         "runtime_and_schema_are_unchanged": (
             decisions.get("database_migration_expected") is False

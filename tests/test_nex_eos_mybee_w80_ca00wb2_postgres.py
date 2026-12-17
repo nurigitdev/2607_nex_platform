@@ -22,7 +22,7 @@ from nex_eos.project_temporal_query import (
 )
 from nex_runtime import psycopg_database_url
 from psycopg import sql
-from run_migrations import run_service_migrations
+from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
@@ -129,7 +129,7 @@ def test_actual_postgres_temporal_candidate_query_and_zero_residue() -> None:
             database_url=_scoped_url(database_url, schema_name),
             profile="test",
         )
-        assert migration.applied[-1] == "2577_eos_project_membership_history"
+        assert migration.applied[-1] == load_migrations("nex-eos")[-1].version
         engine = create_engine(
             _scoped_url(database_url, schema_name),
             poolclass=NullPool,

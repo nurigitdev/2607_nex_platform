@@ -36,7 +36,7 @@ from nex_oa.subjects import SqlAlchemyOaSubjectRegistry
 from nex_runtime import psycopg_database_url
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from psycopg import sql
-from run_migrations import run_service_migrations
+from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
@@ -168,8 +168,8 @@ def test_actual_postgres_temporal_authority_gate_and_zero_residue() -> None:
         oa_migration = run_service_migrations(
             "nex-oa", database_url=_scoped_url(oa_url, oa_schema), profile="test"
         )
-        assert eos_migration.applied[-1] == "2577_eos_project_membership_history"
-        assert oa_migration.applied[-1] == "2560_oa_administrative_session_authority"
+        assert eos_migration.applied[-1] == load_migrations("nex-eos")[-1].version
+        assert oa_migration.applied[-1] == load_migrations("nex-oa")[-1].version
 
         eos_engine = create_engine(
             _scoped_url(eos_url, eos_schema), poolclass=NullPool, pool_pre_ping=True

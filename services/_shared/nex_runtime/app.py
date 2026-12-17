@@ -21,6 +21,7 @@ from .database import check_database_readiness
 from .diagnostic_evidence import diagnostic_evidence_recorder_from_environment
 from .diagnostic_http import DiagnosticHttpEvidenceMiddleware
 from .problem import problem_response
+from .service_log_projection import register_owner_service_log_projection_routes
 from .service_token_admission import (
     ServiceTokenAdmissionError,
     ServiceTokenAdmissionRuntime,
@@ -100,8 +101,9 @@ SERVICE_SPECS: dict[str, ServiceSpec] = {
     ),
 }
 
-# Only services that expose the shared job-control and service-log APIs belong
-# in AG runtime operations. NeX-EOS and NeX-WA join when those APIs activate.
+# Only services that expose the shared job-control and service-log retention APIs
+# belong in AG runtime operations. Owner-service log projection is registered on
+# every service independently and must not broaden this control-plane set.
 SERVICE_RUNTIME_OPERATION_SPECS: dict[str, ServiceSpec] = {
     service_id: SERVICE_SPECS[service_id]
     for service_id in (
@@ -240,6 +242,8 @@ def build_service_app(
 
     if spec.service_id == "nex-oa" and include_oa_mock_auth_routes:
         _register_oa_mock_auth_routes(app)
+
+    register_owner_service_log_projection_routes(app, service_id=spec.service_id)
 
     return app
 

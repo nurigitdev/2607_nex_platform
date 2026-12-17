@@ -82,11 +82,9 @@ class ServiceLogError(Exception):
 
 
 class ServiceLogStore(Protocol):
-    def append(self, entry: dict[str, Any]) -> dict[str, Any]:
-        ...
+    def append(self, entry: dict[str, Any]) -> dict[str, Any]: ...
 
-    def get_log(self, log_id: str) -> dict[str, Any] | None:
-        ...
+    def get_log(self, log_id: str) -> dict[str, Any] | None: ...
 
     def list_logs(
         self,
@@ -99,9 +97,12 @@ class ServiceLogStore(Protocol):
         job_id: str | None = None,
         subject_type: str | None = None,
         subject_id: str | None = None,
+        observed_from: str | None = None,
+        observed_to: str | None = None,
+        before_observed_at: str | None = None,
+        before_log_id: str | None = None,
         limit: int = DEFAULT_SERVICE_LOG_LIMIT,
-    ) -> list[dict[str, Any]]:
-        ...
+    ) -> list[dict[str, Any]]: ...
 
     def purge_retention_candidates(
         self,
@@ -117,19 +118,16 @@ class ServiceLogStore(Protocol):
         idempotency_key: str | None = None,
         trace_id: str | None = None,
         request_id: str | None = None,
-    ) -> dict[str, Any]:
-        ...
+    ) -> dict[str, Any]: ...
 
     def record_retention_history(
         self,
         execution: dict[str, Any],
         *,
         recorded_at: str | None = None,
-    ) -> dict[str, Any]:
-        ...
+    ) -> dict[str, Any]: ...
 
-    def get_retention_history(self, execution_id: str) -> dict[str, Any] | None:
-        ...
+    def get_retention_history(self, execution_id: str) -> dict[str, Any] | None: ...
 
     def list_retention_history(
         self,
@@ -141,8 +139,7 @@ class ServiceLogStore(Protocol):
         request_id: str | None = None,
         idempotency_key: str | None = None,
         limit: int = DEFAULT_SERVICE_LOG_RETENTION_HISTORY_LIMIT,
-    ) -> list[dict[str, Any]]:
-        ...
+    ) -> list[dict[str, Any]]: ...
 
 
 @dataclass(frozen=True)
@@ -206,7 +203,9 @@ class ServiceLogEmitter:
                 error_code="service_log.attributes_invalid",
                 detail="default_attributes must be an object",
             )
-        self.default_attributes = deepcopy(default_attributes) if default_attributes else {}
+        self.default_attributes = (
+            deepcopy(default_attributes) if default_attributes else {}
+        )
 
     def emit(
         self,
@@ -426,7 +425,9 @@ def validate_service_log_entry(entry: dict[str, Any]) -> dict[str, Any]:
         )
     for key in entry["redacted_attribute_keys"]:
         _required_string(key, "redacted_attribute_keys[]")
-    if len(set(entry["redacted_attribute_keys"])) != len(entry["redacted_attribute_keys"]):
+    if len(set(entry["redacted_attribute_keys"])) != len(
+        entry["redacted_attribute_keys"]
+    ):
         raise ServiceLogError(
             error_code="service_log.redacted_keys_duplicate",
             detail="redacted_attribute_keys must be unique",
@@ -693,9 +694,7 @@ def summarize_service_log_retention_history(
     entries: list[dict[str, Any]],
 ) -> dict[str, Any]:
     by_mode = {mode: 0 for mode in SERVICE_LOG_RETENTION_EXECUTION_MODES}
-    by_status = {
-        status: 0 for status in SERVICE_LOG_RETENTION_EXECUTION_STATUSES
-    }
+    by_status = {status: 0 for status in SERVICE_LOG_RETENTION_EXECUTION_STATUSES}
     service_counts: dict[str, int] = {}
     candidate_count = 0
     deleted_count = 0
@@ -855,7 +854,9 @@ def validate_service_log_retention_execution(
             error_code="service_log_retention.deleted_count_invalid",
             detail="deleted_count cannot exceed candidate_count",
         )
-    _normalize_iso_timestamp(execution["retention_cutoff"], field_name="retention_cutoff")
+    _normalize_iso_timestamp(
+        execution["retention_cutoff"], field_name="retention_cutoff"
+    )
     _normalize_iso_timestamp(execution["checked_at"], field_name="checked_at")
     if execution["trace_id"] is not None and not _is_trace_id(execution["trace_id"]):
         raise ServiceLogError(
@@ -900,15 +901,35 @@ class InMemoryServiceLogStore:
         job_id: str | None = None,
         subject_type: str | None = None,
         subject_id: str | None = None,
+        observed_from: str | None = None,
+        observed_to: str | None = None,
+        before_observed_at: str | None = None,
+        before_log_id: str | None = None,
         limit: int = DEFAULT_SERVICE_LOG_LIMIT,
     ) -> list[dict[str, Any]]:
         normalized_limit = normalize_service_log_limit(limit)
         normalized_severity = severity.upper() if severity is not None else None
+        normalized_from = (
+            _normalize_iso_timestamp(observed_from, field_name="observed_from")
+            if observed_from is not None
+            else None
+        )
+        normalized_to = (
+            _normalize_iso_timestamp(observed_to, field_name="observed_to")
+            if observed_to is not None
+            else None
+        )
+        cursor = _normalize_service_log_cursor_boundary(
+            before_observed_at=before_observed_at,
+            before_log_id=before_log_id,
+        )
         logs = [
             deepcopy(entry)
             for entry in self.entries.values()
             if (service_id is None or entry["service_id"] == service_id)
-            and (normalized_severity is None or entry["severity"] == normalized_severity)
+            and (
+                normalized_severity is None or entry["severity"] == normalized_severity
+            )
             and (logger_name is None or entry["logger_name"] == logger_name)
             and (trace_id is None or entry.get("trace_id") == trace_id)
             and (request_id is None or entry.get("request_id") == request_id)
@@ -927,8 +948,31 @@ class InMemoryServiceLogStore:
                     and entry["subject_ref"].get("id") == subject_id
                 )
             )
+            and (
+                normalized_from is None
+                or _timestamp_to_datetime(entry["observed_at"])
+                >= _timestamp_to_datetime(normalized_from)
+            )
+            and (
+                normalized_to is None
+                or _timestamp_to_datetime(entry["observed_at"])
+                <= _timestamp_to_datetime(normalized_to)
+            )
+            and (
+                cursor is None
+                or (
+                    _timestamp_to_datetime(entry["observed_at"]),
+                    str(entry["log_id"]),
+                )
+                < (
+                    _timestamp_to_datetime(cursor["observed_at"]),
+                    cursor["log_id"],
+                )
+            )
         ]
-        logs.sort(key=lambda entry: (entry["observed_at"], entry["log_id"]), reverse=True)
+        logs.sort(
+            key=lambda entry: (entry["observed_at"], entry["log_id"]), reverse=True
+        )
         return logs[:normalized_limit]
 
     def summary(self) -> dict[str, Any]:
@@ -1117,6 +1161,10 @@ class SqlAlchemyServiceLogStore:
         job_id: str | None = None,
         subject_type: str | None = None,
         subject_id: str | None = None,
+        observed_from: str | None = None,
+        observed_to: str | None = None,
+        before_observed_at: str | None = None,
+        before_log_id: str | None = None,
         limit: int = DEFAULT_SERVICE_LOG_LIMIT,
     ) -> list[dict[str, Any]]:
         normalized_limit = normalize_service_log_limit(limit)
@@ -1137,6 +1185,33 @@ class SqlAlchemyServiceLogStore:
             if value is not None:
                 where_clauses.append(f"{field_name} = :{field_name}")
                 params[field_name] = value
+        if observed_from is not None:
+            params["observed_from"] = _normalize_iso_timestamp(
+                observed_from,
+                field_name="observed_from",
+            )
+            where_clauses.append("observed_at >= :observed_from")
+        if observed_to is not None:
+            params["observed_to"] = _normalize_iso_timestamp(
+                observed_to,
+                field_name="observed_to",
+            )
+            where_clauses.append("observed_at <= :observed_to")
+        cursor = _normalize_service_log_cursor_boundary(
+            before_observed_at=before_observed_at,
+            before_log_id=before_log_id,
+        )
+        if cursor is not None:
+            params.update(
+                {
+                    "before_observed_at": cursor["observed_at"],
+                    "before_log_id": cursor["log_id"],
+                }
+            )
+            where_clauses.append(
+                "(observed_at < :before_observed_at OR "
+                "(observed_at = :before_observed_at AND log_id < :before_log_id))"
+            )
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         try:
             with self._session_factory() as session:
@@ -1304,21 +1379,27 @@ class SqlAlchemyServiceLogStore:
         session: Session,
         log_id: str,
     ) -> dict[str, Any] | None:
-        row = session.execute(
-            text(
-                f"""
+        row = (
+            session.execute(
+                text(
+                    f"""
                 SELECT {_LOG_SELECT_COLUMNS}
                 FROM service_log_entries
                 WHERE log_id = :log_id
                 """
-            ),
-            {"log_id": log_id},
-        ).mappings().first()
+                ),
+                {"log_id": log_id},
+            )
+            .mappings()
+            .first()
+        )
         return _log_from_row(row) if row is not None else None
 
     def _insert_log(self, session: Session, entry: dict[str, Any]) -> None:
         attributes_expression = _json_sql_expression(session, "attributes")
-        redacted_keys_expression = _json_sql_expression(session, "redacted_attribute_keys")
+        redacted_keys_expression = _json_sql_expression(
+            session, "redacted_attribute_keys"
+        )
         session.execute(
             text(
                 f"""
@@ -1550,16 +1631,20 @@ class SqlAlchemyServiceLogStore:
         session: Session,
         execution_id: str,
     ) -> dict[str, Any] | None:
-        row = session.execute(
-            text(
-                f"""
+        row = (
+            session.execute(
+                text(
+                    f"""
                 SELECT {_RETENTION_HISTORY_SELECT_COLUMNS}
                 FROM service_log_retention_history
                 WHERE execution_id = :execution_id
                 """
-            ),
-            {"execution_id": execution_id},
-        ).mappings().first()
+                ),
+                {"execution_id": execution_id},
+            )
+            .mappings()
+            .first()
+        )
         return _retention_history_from_row(row) if row is not None else None
 
 
@@ -1721,7 +1806,10 @@ def register_service_log_retention_routes(
         except ServiceLogError as exc:
             return _service_log_retention_problem_response(request, exc)
 
-    @app.get("/internal/v1/service-logs/retention/history/{execution_id}", response_model=None)
+    @app.get(
+        "/internal/v1/service-logs/retention/history/{execution_id}",
+        response_model=None,
+    )
     def get_retention_history(
         execution_id: str,
         request: Request,
@@ -1929,6 +2017,27 @@ def _timestamp_to_datetime(value: object) -> datetime:
     return datetime.fromisoformat(normalized.replace("Z", "+00:00")).astimezone(UTC)
 
 
+def _normalize_service_log_cursor_boundary(
+    *,
+    before_observed_at: str | None,
+    before_log_id: str | None,
+) -> dict[str, str] | None:
+    if before_observed_at is None and before_log_id is None:
+        return None
+    if before_observed_at is None or before_log_id is None:
+        raise ServiceLogError(
+            error_code="service_log.cursor_boundary_invalid",
+            detail="before_observed_at and before_log_id must be provided together",
+        )
+    return {
+        "observed_at": _normalize_iso_timestamp(
+            before_observed_at,
+            field_name="before_observed_at",
+        ),
+        "log_id": _required_string(before_log_id, "before_log_id"),
+    }
+
+
 def _authorize_service_log_retention_request(
     request: Request,
     authorization: str | None,
@@ -2079,8 +2188,7 @@ def _service_log_retention_problem_response(
         detail=exc.detail,
         retryable=exc.status_code >= 500,
         type_uri=(
-            "https://nex-platform.local/problems/"
-            "service-log-retention-request-failed"
+            "https://nex-platform.local/problems/service-log-retention-request-failed"
         ),
     )
 
@@ -2279,9 +2387,7 @@ _RETENTION_HISTORY_SELECT_COLUMNS = """
 def _retention_history_insert_params(entry: dict[str, Any]) -> dict[str, Any]:
     return {
         "execution_id": entry["execution_id"],
-        "retention_history_schema_version": entry[
-            "retention_history_schema_version"
-        ],
+        "retention_history_schema_version": entry["retention_history_schema_version"],
         "service_id": entry["service_id"],
         "mode": entry["mode"],
         "execution_status": entry["execution_status"],
@@ -2305,9 +2411,7 @@ def _retention_history_insert_params(entry: dict[str, Any]) -> dict[str, Any]:
 def _retention_history_from_row(row: Any) -> dict[str, Any]:
     return validate_service_log_retention_history_entry(
         {
-            "retention_history_schema_version": row[
-                "retention_history_schema_version"
-            ],
+            "retention_history_schema_version": row["retention_history_schema_version"],
             "execution_id": row["execution_id"],
             "service_id": row["service_id"],
             "mode": row["mode"],

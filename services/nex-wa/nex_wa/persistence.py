@@ -42,6 +42,7 @@ WA_REQUIRED_MIGRATIONS = (
     "2605_wa_work_asset_evidence",
     "2606_wa_operational_events",
     "2607_wa_service_logs",
+    "2608_wa_service_log_retention_history",
 )
 
 EngineFactory = Callable[..., Engine]
@@ -106,6 +107,7 @@ class WaPersistenceRuntime:
             "wa_work_asset_evidence",
             "service_operational_events",
             "service_log_entries",
+            "service_log_retention_history",
         )
         try:
             with self.worker_session_factory() as session:
@@ -162,9 +164,7 @@ def build_wa_persistence_runtime(
             database_env=database_env,
             environ=environ,
         )
-        api_pool = database_pool_settings(
-            SERVICE_ID, workload="api", environ=environ
-        )
+        api_pool = database_pool_settings(SERVICE_ID, workload="api", environ=environ)
         worker_pool = database_pool_settings(
             SERVICE_ID, workload="worker", environ=environ
         )
@@ -183,9 +183,7 @@ def build_wa_persistence_runtime(
             worker_engine.dispose()
         if api_engine is not None and api_engine is not worker_engine:
             api_engine.dispose()
-        raise WaPersistenceError(
-            "NeX-WA persistence configuration is invalid"
-        ) from exc
+        raise WaPersistenceError("NeX-WA persistence configuration is invalid") from exc
 
     work_evidence_repository = SqlAlchemyWorkEvidenceRepository(api_sessions)
     work_asset_repository = SqlAlchemyWorkAssetRepository(api_sessions)

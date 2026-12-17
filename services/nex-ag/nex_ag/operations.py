@@ -773,6 +773,10 @@ class ReadOnlyServiceLogStore:
         job_id: str | None = None,
         subject_type: str | None = None,
         subject_id: str | None = None,
+        observed_from: str | None = None,
+        observed_to: str | None = None,
+        before_observed_at: str | None = None,
+        before_log_id: str | None = None,
         limit: int = DEFAULT_SERVICE_LOG_LIMIT,
     ) -> list[dict[str, Any]]:
         return self.delegate.list_logs(
@@ -784,6 +788,10 @@ class ReadOnlyServiceLogStore:
             job_id=job_id,
             subject_type=subject_type,
             subject_id=subject_id,
+            observed_from=observed_from,
+            observed_to=observed_to,
+            before_observed_at=before_observed_at,
+            before_log_id=before_log_id,
             limit=limit,
         )
 

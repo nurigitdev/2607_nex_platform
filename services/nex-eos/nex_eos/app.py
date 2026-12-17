@@ -4,7 +4,11 @@ import os
 from collections.abc import Mapping
 
 from fastapi import FastAPI
-from nex_runtime import SERVICE_SPECS, build_service_app
+from nex_runtime import (
+    SERVICE_SPECS,
+    build_service_app,
+    register_service_log_retention_routes,
+)
 
 from .account_api import register_account_routes
 from .account_policy_api import register_account_policy_routes
@@ -99,12 +103,11 @@ def create_eos_app(
     app.state.eos_dependencies = dependencies
     app.state.eos_accounting_display_service = dependencies.accounting_display_service
     app.state.eos_database_runtime = dependencies.database_runtime
+    app.state.nex_persistence = dependencies.database_runtime
     app.state.eos_business_transactions = dependencies.business_transactions
     app.state.eos_organization = dependencies.organization
     app.state.eos_employee_directory = dependencies.employee_directory
-    app.state.eos_tenant_business_foundation = (
-        dependencies.tenant_business_foundation
-    )
+    app.state.eos_tenant_business_foundation = dependencies.tenant_business_foundation
     app.state.eos_approver_resolution_service = dependencies.approver_resolution_service
     app.state.eos_projects = dependencies.projects
     app.state.eos_project_application_service = dependencies.project_application_service
@@ -116,9 +119,7 @@ def create_eos_app(
     )
     app.state.eos_project_memberships = dependencies.project_memberships
     app.state.eos_project_operations = dependencies.project_operations
-    app.state.eos_project_temporal_owner = (
-        dependencies.project_temporal_owner_service
-    )
+    app.state.eos_project_temporal_owner = dependencies.project_temporal_owner_service
     app.state.eos_project_entitlement_reconciliation = (
         dependencies.project_entitlement_reconciliation
     )
@@ -183,9 +184,7 @@ def create_eos_app(
     app.state.eos_payroll_project_allocation_service = (
         dependencies.payroll_project_allocation_service
     )
-    app.state.eos_material_commitment_service = (
-        dependencies.material_commitment_service
-    )
+    app.state.eos_material_commitment_service = dependencies.material_commitment_service
     app.state.eos_material_consumption_service = (
         dependencies.material_consumption_service
     )
@@ -209,17 +208,11 @@ def create_eos_app(
     app.state.eos_business_formal_wc_adapter = dependencies.business_formal_wc_adapter
     app.state.eos_business_numbers = dependencies.business_numbers
     app.state.eos_business_proposals = dependencies.business_proposals
-    app.state.eos_business_proposal_approval = (
-        dependencies.business_proposal_approval
-    )
-    app.state.eos_business_proposal_lifecycle = (
-        dependencies.business_proposal_lifecycle
-    )
+    app.state.eos_business_proposal_approval = dependencies.business_proposal_approval
+    app.state.eos_business_proposal_lifecycle = dependencies.business_proposal_lifecycle
     app.state.eos_spend_executions = dependencies.spend_executions
     app.state.eos_spend_execution_service = dependencies.spend_execution_service
-    app.state.eos_electronic_approval_catalog = (
-        dependencies.electronic_approval_catalog
-    )
+    app.state.eos_electronic_approval_catalog = dependencies.electronic_approval_catalog
     app.state.eos_electronic_approval_documents = (
         dependencies.electronic_approval_documents
     )
@@ -246,9 +239,7 @@ def create_eos_app(
         dependencies.candidate_validation_service
     )
     app.state.eos_candidate_review_repository = dependencies.candidate_review_repository
-    app.state.eos_business_voucher_drafts = (
-        dependencies.business_voucher_draft_service
-    )
+    app.state.eos_business_voucher_drafts = dependencies.business_voucher_draft_service
     app.state.eos_transaction_preparation_authority_service = (
         dependencies.transaction_preparation_authority_service
     )
@@ -304,4 +295,13 @@ def create_eos_app(
         else None
     )
     register_wa_project_verification_routes(app, verifier=verifier)
+    register_service_log_retention_routes(
+        app,
+        service_id=SERVICE_SPEC.service_id,
+        store=(
+            dependencies.database_runtime.service_log_store
+            if dependencies.database_runtime is not None
+            else None
+        ),
+    )
     return app

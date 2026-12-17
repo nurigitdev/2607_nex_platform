@@ -59,10 +59,7 @@ def test_inventory_exposes_structural_gaps_without_claiming_completion() -> None
     assert owners["nex-eos"]["retention_route_state"] == "MISSING"
     assert owners["nex-wa"]["persistence_state"] == "ACTIVE"
     assert owners["nex-wa"]["retention_route_state"] == "MISSING"
-    assert all(
-        item["owner_query_route_state"] == "MISSING"
-        for item in owners.values()
-    )
+    assert all(item["owner_query_route_state"] == "MISSING" for item in owners.values())
     assert result["decisions"] == {
         "canonical_installed_source_mode": "api",
         "postgres_source_mode": "TEST_COMPATIBILITY_ONLY",
@@ -125,10 +122,7 @@ def test_all_installed_source_contract_drift_is_reported() -> None:
     assert any(issue.startswith("public_schema_service_ids:") for issue in issues)
     assert any(issue.startswith("runtime_service_ids:") for issue in issues)
     assert "installed_owner_processes:missing:nex-eos" in issues
-    assert (
-        "api_mode_registry_state:expected=MISSING:actual=ACTIVE_OR_DRIFTED"
-        in issues
-    )
+    assert "api_mode_registry_state:expected=MISSING:actual=ACTIVE_OR_DRIFTED" in issues
     assert any(issue.startswith("docker_logging:") for issue in issues)
 
 

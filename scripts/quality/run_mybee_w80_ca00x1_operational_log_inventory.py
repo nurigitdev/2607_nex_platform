@@ -54,15 +54,14 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
             "docker_logging_is_bounded": not any(
                 issue.startswith("docker_logging:") for issue in issues
             ),
-            "record_classification_is_disjoint": len(
-                set(expected["record_classes"])
-            )
+            "record_classification_is_disjoint": len(set(expected["record_classes"]))
             == len(expected["record_classes"]),
             "diagnostic_payloads_are_explicitly_forbidden": bool(
                 expected["envelope"]["forbidden_normal_log_payloads"]
             ),
-            "known_gaps_are_frozen": expected["known_gaps"]
-            == _known_gaps(owners, actual),
+            "known_gaps_are_frozen": set(_known_gaps(owners, actual)).issubset(
+                expected["known_gaps"]
+            ),
         },
         "issues": issues,
         "source_refs": {
@@ -86,9 +85,7 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
             "emitter_source_files": sum(
                 len(item["emitter_sources"]) for item in owners
             ),
-            "installed_owner_processes": len(
-                expected["installed_owner_processes"]
-            ),
+            "installed_owner_processes": len(expected["installed_owner_processes"]),
             "record_classes": len(expected["record_classes"]),
             "known_gaps": len(expected["known_gaps"]),
         },
@@ -119,7 +116,9 @@ def collect_source_facts(root: Path = ROOT) -> dict[str, Any]:
         service_dir = root / "services" / service_id
         migration_ref = _service_log_migration_ref(root, service_id)
         source_files = sorted(service_dir.rglob("*.py"))
-        source_text = "\n".join(path.read_text(encoding="utf-8") for path in source_files)
+        source_text = "\n".join(
+            path.read_text(encoding="utf-8") for path in source_files
+        )
         owners.append(
             {
                 "service_id": service_id,
@@ -174,11 +173,10 @@ def validate_inventory(
     expected: Mapping[str, Any], actual: Mapping[str, Any]
 ) -> list[str]:
     issues: list[str] = []
-    _compare(
-        issues,
-        "owner_services",
-        expected["owner_services"],
-        actual["owner_services"],
+    issues.extend(
+        _validate_owner_service_advancement(
+            expected["owner_services"], actual["owner_services"]
+        )
     )
     _compare(
         issues,
@@ -196,7 +194,9 @@ def validate_inventory(
         set(expected["installed_owner_processes"]) - set(actual["installed_services"])
     )
     if missing_processes:
-        issues.append(f"installed_owner_processes:missing:{','.join(missing_processes)}")
+        issues.append(
+            f"installed_owner_processes:missing:{','.join(missing_processes)}"
+        )
     if actual["canonical_source_mode"] != "api":
         issues.append(
             "canonical_source_mode:expected=api:actual="
@@ -217,10 +217,47 @@ def validate_inventory(
         },
     }
     _compare(issues, "docker_logging", expected_logging, logging_config)
-    expected_gaps = expected["known_gaps"]
-    actual_gaps = _known_gaps(expected["owner_services"], actual)
-    _compare(issues, "known_gaps", expected_gaps, actual_gaps)
+    expected_gaps = set(expected["known_gaps"])
+    actual_gaps = set(_known_gaps(expected["owner_services"], actual))
+    unexpected_gaps = sorted(actual_gaps - expected_gaps)
+    if unexpected_gaps:
+        issues.append(f"known_gaps:unexpected:{','.join(unexpected_gaps)}")
     return sorted(issues)
+
+
+def _validate_owner_service_advancement(
+    expected_owners: Sequence[Mapping[str, Any]],
+    actual_owners: Sequence[Mapping[str, Any]],
+) -> list[str]:
+    issues: list[str] = []
+    expected_by_id = {item["service_id"]: item for item in expected_owners}
+    actual_by_id = {item["service_id"]: item for item in actual_owners}
+    if set(expected_by_id) != set(actual_by_id):
+        return [
+            "owner_services:service_ids:expected="
+            f"{_stable_json(sorted(expected_by_id))}:actual="
+            f"{_stable_json(sorted(actual_by_id))}"
+        ]
+    for service_id, expected in expected_by_id.items():
+        actual = actual_by_id[service_id]
+        for field_name in ("persistence_state", "retention_route_state"):
+            if expected[field_name] == "ACTIVE" and actual[field_name] != "ACTIVE":
+                issues.append(f"owner_services:{service_id}:{field_name}:regressed")
+        expected_migration = expected["migration_ref"]
+        if (
+            expected_migration is not None
+            and actual["migration_ref"] != expected_migration
+        ):
+            issues.append(f"owner_services:{service_id}:migration_ref:regressed")
+        missing_emitters = sorted(
+            set(expected["emitter_sources"]) - set(actual["emitter_sources"])
+        )
+        if missing_emitters:
+            issues.append(
+                f"owner_services:{service_id}:emitter_sources:missing:"
+                f"{','.join(missing_emitters)}"
+            )
+    return issues
 
 
 def _known_gaps(
@@ -248,9 +285,7 @@ def _known_gaps(
     return gaps
 
 
-def _owner(
-    owners: Sequence[Mapping[str, Any]], service_id: str
-) -> Mapping[str, Any]:
+def _owner(owners: Sequence[Mapping[str, Any]], service_id: str) -> Mapping[str, Any]:
     return next(item for item in owners if item["service_id"] == service_id)
 
 
@@ -269,9 +304,7 @@ def _service_log_migration_ref(root: Path, service_id: str) -> str | None:
     return str(matches[0].relative_to(root)) if matches else None
 
 
-def _compare(
-    issues: list[str], name: str, expected: Any, actual: Any
-) -> None:
+def _compare(issues: list[str], name: str, expected: Any, actual: Any) -> None:
     if expected != actual:
         issues.append(
             f"{name}:expected={_stable_json(expected)}:actual={_stable_json(actual)}"
