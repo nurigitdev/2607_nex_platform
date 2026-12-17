@@ -646,6 +646,15 @@ from .service_logs import (
     validate_service_log_retention_execution,
     validate_service_log_retention_history_entry,
 )
+from .service_log_instrumentation import (
+    FORBIDDEN_NORMAL_LOG_PAYLOAD_KEYS,
+    OPERATIONAL_LOG_OUTCOMES,
+    InstalledProcessLogEmitter,
+    OperationalLogInstrumentationError,
+    ServiceLogHttpMiddleware,
+    bind_authoritative_log_tenant,
+    build_operational_log_attributes,
+)
 from .service_log_projection import (
     OPERATIONS_READ_SCOPE,
     OWNER_SERVICE_LOG_CURSOR_SCHEMA_VERSION,
@@ -1134,6 +1143,7 @@ __all__ = [
     "normalize_service_log_retention_delete_limit",
     "normalize_service_log_retention_history_limit",
     "normalize_owner_log_filters",
+    "build_operational_log_attributes",
     "normalize_worker_stale_after_seconds",
     "operational_event_emitter_from_app",
     "operational_event_taxonomy_by_type",
@@ -1158,6 +1168,7 @@ __all__ = [
     "register_service_job_control_routes",
     "register_service_log_retention_routes",
     "register_owner_service_log_projection_routes",
+    "bind_authoritative_log_tenant",
     "register_service_token_admission_routes",
     "resolve_environment_composition",
     "resolve_current_environment_composition",
@@ -1174,6 +1185,11 @@ __all__ = [
     "service_database_env_prefix",
     "service_log_emitter_from_app",
     "service_log_store_from_app",
+    "FORBIDDEN_NORMAL_LOG_PAYLOAD_KEYS",
+    "OPERATIONAL_LOG_OUTCOMES",
+    "InstalledProcessLogEmitter",
+    "OperationalLogInstrumentationError",
+    "ServiceLogHttpMiddleware",
     "sqlalchemy_database_url",
     "summarize_service_log_retention_history",
     "summarize_jobs",

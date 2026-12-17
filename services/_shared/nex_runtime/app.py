@@ -21,6 +21,7 @@ from .database import check_database_readiness
 from .diagnostic_evidence import diagnostic_evidence_recorder_from_environment
 from .diagnostic_http import DiagnosticHttpEvidenceMiddleware
 from .problem import problem_response
+from .service_log_instrumentation import ServiceLogHttpMiddleware
 from .service_log_projection import register_owner_service_log_projection_routes
 from .service_token_admission import (
     ServiceTokenAdmissionError,
@@ -146,6 +147,11 @@ def build_service_app(
             component="http-api",
             environ=env,
         ),
+    )
+    app.add_middleware(
+        ServiceLogHttpMiddleware,
+        service_id=spec.service_id,
+        deployment_profile=profile,
     )
 
     @app.get("/")

@@ -1,0 +1,145 @@
+{
+  "schema_version": "nex.mybee.w80.ca00x3.installed-process-instrumentation.v1",
+  "slice": "W80-CA00X.3",
+  "installed_processes": [
+    {
+      "process_id": "nex-oa",
+      "service_id": "nex-oa",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-ag",
+      "service_id": "nex-ag",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-ae-api",
+      "service_id": "nex-ae-api",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-ae-agent-runtime-worker",
+      "service_id": "nex-ae-api",
+      "process_kind": "WORKER",
+      "instrumentation": "INSTALLED_PROCESS_LIFECYCLE",
+      "source_ref": "services/nex-ae-api/nex_ae_api/agent_runtime_process.py",
+      "source_marker": "AGENT.RUNTIME_CYCLE_COMPLETED"
+    },
+    {
+      "process_id": "nex-cx",
+      "service_id": "nex-cx",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-mo",
+      "service_id": "nex-mo",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-wc",
+      "service_id": "nex-wc",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-wc-event-delivery-worker",
+      "service_id": "nex-wc",
+      "process_kind": "WORKER",
+      "instrumentation": "OWNER_WORKER_SERVICE_LOG_EMITTER",
+      "source_ref": "services/nex-wc/nex_wc/event_delivery_process.py",
+      "source_marker": "ServiceLogEmitter("
+    },
+    {
+      "process_id": "nex-wc-assignment-dispatch-worker",
+      "service_id": "nex-wc",
+      "process_kind": "WORKER",
+      "instrumentation": "OWNER_WORKER_SERVICE_LOG_EMITTER",
+      "source_ref": "services/nex-wc/nex_wc/assignment_dispatch_process.py",
+      "source_marker": "ServiceLogEmitter("
+    },
+    {
+      "process_id": "nex-eos",
+      "service_id": "nex-eos",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-eos-outbox-publisher",
+      "service_id": "nex-eos",
+      "process_kind": "WORKER",
+      "instrumentation": "INSTALLED_PROCESS_LIFECYCLE",
+      "source_ref": "services/nex-eos/nex_eos/outbox_publisher_process.py",
+      "source_marker": "OUTBOX.PUBLICATION_CYCLE_COMPLETED"
+    },
+    {
+      "process_id": "nex-wa",
+      "service_id": "nex-wa",
+      "process_kind": "API",
+      "instrumentation": "SHARED_HTTP_METADATA_MIDDLEWARE",
+      "source_ref": "services/_shared/nex_runtime/app.py",
+      "source_marker": "ServiceLogHttpMiddleware"
+    },
+    {
+      "process_id": "nex-wa-evidence-consumer",
+      "service_id": "nex-wa",
+      "process_kind": "WORKER",
+      "instrumentation": "OWNER_WORKER_SERVICE_LOG_EMITTER",
+      "source_ref": "services/nex-wa/nex_wa/consumer.py",
+      "source_marker": "ServiceLogEmitter("
+    }
+  ],
+  "required_boundaries": [
+    "API_LIFECYCLE",
+    "WORKER_LIFECYCLE",
+    "QUEUE_CLAIM_AND_COMPLETION",
+    "RETRY",
+    "AUTHORIZATION_DENIAL",
+    "OWNER_OPERATION"
+  ],
+  "normal_log_policy": {
+    "request_body_capture": false,
+    "response_body_capture": false,
+    "query_value_capture": false,
+    "tenant_inference_from_payload": false,
+    "authoritative_tenant_binding_only": true,
+    "restricted_diagnostic_evidence_separate": true
+  },
+  "forbidden_normal_log_payloads": [
+    "agent_plan",
+    "executable_plan",
+    "private_document_content",
+    "provider_request_body",
+    "provider_response_body",
+    "raw_prompt",
+    "raw_user_message",
+    "request_body",
+    "response_body",
+    "source_text"
+  ],
+  "decisions": {
+    "shared_library": "nex_runtime",
+    "single_platform_log_store": false,
+    "owner_service_store_isolation": true,
+    "new_process_worker_or_queue": false,
+    "next_slice": "W80-CA00X.4"
+  }
+}

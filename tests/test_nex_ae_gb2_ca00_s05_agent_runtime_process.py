@@ -231,6 +231,10 @@ def test_installed_loop_reports_work_idle_and_bounded_stop() -> None:
         {"status": "WORK", "execution_count": 1, "failed_count": 0},
         {"status": "IDLE", "execution_count": 0, "failed_count": 0},
     )
+    service_logs: list[dict[str, object]] = []
+    installed.service_log = SimpleNamespace(
+        safe_emit=lambda **values: service_logs.append(values)
+    )
     output = StringIO()
 
     result = process.run_installed_agent_runtime_process(
@@ -247,6 +251,14 @@ def test_installed_loop_reports_work_idle_and_bounded_stop() -> None:
     assert sleeps == [0.01]
     assert installed.heartbeat_statuses == [process.STOPPED]
     assert installed.finalization_flags == [False, False]
+    assert [item["event_code"] for item in service_logs] == [
+        "PROCESS.LIFECYCLE_STARTED",
+        "AGENT.RUNTIME_CYCLE_COMPLETED",
+        "AGENT.RUNTIME_CYCLE_COMPLETED",
+        "PROCESS.LIFECYCLE_STOPPED",
+    ]
+    assert service_logs[1]["outcome"] == "SUCCEEDED"
+    assert service_logs[2]["outcome"] == "IDLE"
     records = [json.loads(line) for line in output.getvalue().splitlines()]
     assert [record["state"] for record in records] == [
         "STARTED",
@@ -378,6 +390,26 @@ def test_installed_loop_honors_shutdown_and_rejects_bad_bounds() -> None:
         match="failed_checks=readiness_contract_unavailable",
     ):
         process.run_installed_agent_runtime_process(missing_contract, out=StringIO())
+
+
+def test_installed_loop_logs_bounded_failure_without_payload() -> None:
+    installed = _fake_process()
+    service_logs: list[dict[str, object]] = []
+    installed.service_log = SimpleNamespace(
+        safe_emit=lambda **values: service_logs.append(values)
+    )
+
+    with pytest.raises(RuntimeError, match="cycle private detail"):
+        installed.run_once = lambda **_values: (_ for _ in ()).throw(
+            RuntimeError("cycle private detail")
+        )
+        process.run_installed_agent_runtime_process(
+            installed, max_cycles=1, out=StringIO()
+        )
+
+    assert service_logs[-1]["event_code"] == "AGENT.RUNTIME_CYCLE_FAILED"
+    assert service_logs[-1]["error_code"] == "RuntimeError"
+    assert "private detail" not in str(service_logs)
 
 
 def test_builder_disposes_engine_and_sanitizes_database_failure() -> None:

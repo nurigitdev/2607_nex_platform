@@ -370,6 +370,10 @@ def test_process_loop_emits_lifecycle_and_failure_counts() -> None:
             {"status": "WORK", "published_count": 1, "failed_count": 0},
         ]
     )
+    service_logs = []
+    fake.service_log = SimpleNamespace(
+        safe_emit=lambda **values: service_logs.append(values)
+    )
     output = StringIO()
     ticks = iter((100.0, 101.0, 102.0, 103.0, 104.0, 105.0))
     result = process.run_installed_eos_outbox_publisher_process(
@@ -391,6 +395,12 @@ def test_process_loop_emits_lifecycle_and_failure_counts() -> None:
         "STOPPED",
     ]
     assert json.loads(output.getvalue())["process_id"] == process.PROCESS_ID
+    assert [item["event_code"] for item in service_logs] == [
+        "PROCESS.LIFECYCLE_STARTED",
+        "OUTBOX.PUBLICATION_CYCLE_COMPLETED",
+        "OUTBOX.PUBLICATION_CYCLE_COMPLETED",
+        "PROCESS.LIFECYCLE_STOPPED",
+    ]
 
 
 def test_process_loop_validates_limits_readiness_and_wraps_failures() -> None:
@@ -401,9 +411,16 @@ def test_process_loop_validates_limits_readiness_and_wraps_failures() -> None:
             _LoopProcess(ready=False), max_cycles=1
         )
     failed = _LoopProcess([RuntimeError("secret")])
+    service_logs = []
+    failed.service_log = SimpleNamespace(
+        safe_emit=lambda **values: service_logs.append(values)
+    )
     with pytest.raises(process.EosOutboxPublisherProcessError, match="loop failed"):
         process.run_installed_eos_outbox_publisher_process(failed, max_cycles=1)
     assert failed.heartbeat.events[-1][0] == "ERROR"
+    assert service_logs[-1]["event_code"] == "OUTBOX.PUBLICATION_CYCLE_FAILED"
+    assert service_logs[-1]["error_code"] == "RuntimeError"
+    assert "secret" not in str(service_logs)
     owned = _LoopProcess(
         [process.EosOutboxPublisherProcessError("owned publication failure")]
     )

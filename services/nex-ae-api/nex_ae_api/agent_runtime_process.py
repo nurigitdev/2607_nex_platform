@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from nex_runtime import (
-    OperationalEventEmitter,
     STOPPED,
+    InstalledProcessLogEmitter,
+    OperationalEventEmitter,
     SqlAlchemyOperationalEventStore,
+    SqlAlchemyServiceLogStore,
     SqlAlchemyWorkerHeartbeatStore,
     WorkerHeartbeatEmitter,
     build_engine,
@@ -115,6 +117,7 @@ class InstalledAgentRuntimeProcess:
     sessions: sessionmaker[Session]
     composition: InstalledRuntimeComposition
     mybee_product_admission: Mapping[str, Any] | None = None
+    service_log: InstalledProcessLogEmitter | None = None
 
     def readiness(self) -> dict[str, Any]:
         database = _database_readiness(self.sessions)
@@ -345,6 +348,12 @@ def build_installed_agent_runtime_process(
             sessions=sessions,
             composition=composition,
             mybee_product_admission=mybee_admission,
+            service_log=InstalledProcessLogEmitter(
+                service_id=SERVICE_ID,
+                process_id=PROCESS_ID,
+                deployment_profile=selected,
+                store=SqlAlchemyServiceLogStore(sessions),
+            ),
         )
     except Exception as exc:
         if engine is not None:
@@ -415,33 +424,78 @@ def run_installed_agent_runtime_process(
         ),
         file=stream,
     )
-    while not stop() and (max_cycles is None or completed_cycles < max_cycles):
-        result = process.run_once(finalize_lifecycle=False)
-        completed_cycles += 1
-        work_cycles += result.get("status") == "WORK"
-        failed_count += int(result.get("failed_count") or 0)
-        if result.get("status") == "WORK":
-            settlement = _bounded_settlement_diagnostics(result)
-            print(
-                json.dumps(
-                    {
-                        "schema_version": PROCESS_RUN_SCHEMA_VERSION,
-                        "process_id": PROCESS_ID,
-                        "state": "WORK",
-                        "execution_count": result.get("execution_count", 0),
-                        "failed_count": result.get("failed_count", 0),
-                        **settlement,
-                    },
-                    sort_keys=True,
+    _safe_process_log(
+        process,
+        event_code="PROCESS.LIFECYCLE_STARTED",
+        outcome="STARTED",
+        message="AE Agent Runtime worker started.",
+        operation_id="AGENT.RUNTIME.CYCLE",
+    )
+    try:
+        while not stop() and (max_cycles is None or completed_cycles < max_cycles):
+            result = process.run_once(finalize_lifecycle=False)
+            completed_cycles += 1
+            cycle_failed_count = int(result.get("failed_count") or 0)
+            work_cycles += result.get("status") == "WORK"
+            failed_count += cycle_failed_count
+            _safe_process_log(
+                process,
+                event_code="AGENT.RUNTIME_CYCLE_COMPLETED",
+                outcome="PARTIAL_FAILURE" if cycle_failed_count else (
+                    "IDLE" if result.get("status") == "IDLE" else "SUCCEEDED"
                 ),
-                file=stream,
+                message="AE Agent Runtime cycle completed.",
+                severity="WARNING" if cycle_failed_count else "INFO",
+                operation_id="AGENT.RUNTIME.CYCLE",
+                retryable=cycle_failed_count > 0,
+                attributes={
+                    "cycle_status": str(result.get("status") or "UNKNOWN"),
+                    "execution_count": int(result.get("execution_count") or 0),
+                    "failed_count": cycle_failed_count,
+                },
             )
-        if not stop() and (max_cycles is None or completed_cycles < max_cycles):
-            sleeper(process.composition.worker_config.poll_interval_seconds)
+            if result.get("status") == "WORK":
+                settlement = _bounded_settlement_diagnostics(result)
+                print(
+                    json.dumps(
+                        {
+                            "schema_version": PROCESS_RUN_SCHEMA_VERSION,
+                            "process_id": PROCESS_ID,
+                            "state": "WORK",
+                            "execution_count": result.get("execution_count", 0),
+                            "failed_count": result.get("failed_count", 0),
+                            **settlement,
+                        },
+                        sort_keys=True,
+                    ),
+                    file=stream,
+                )
+            if not stop() and (max_cycles is None or completed_cycles < max_cycles):
+                sleeper(process.composition.worker_config.poll_interval_seconds)
+    except Exception as exc:
+        _safe_process_log(
+            process,
+            event_code="AGENT.RUNTIME_CYCLE_FAILED",
+            outcome="FAILED",
+            message="AE Agent Runtime cycle failed.",
+            severity="ERROR",
+            operation_id="AGENT.RUNTIME.CYCLE",
+            retryable=True,
+            error_code=exc.__class__.__name__,
+        )
+        raise
     stop_reason = "SHUTDOWN_REQUESTED" if stop() else "MAX_CYCLES"
     process.composition.heartbeat_emitter.safe_emit(
         status=STOPPED,
         metadata={"process_id": PROCESS_ID, "stop_reason": stop_reason},
+    )
+    _safe_process_log(
+        process,
+        event_code="PROCESS.LIFECYCLE_STOPPED",
+        outcome="STOPPED",
+        message="AE Agent Runtime worker stopped.",
+        operation_id="AGENT.RUNTIME.CYCLE",
+        attributes={"stop_reason": stop_reason},
     )
     record = {
         "schema_version": PROCESS_RUN_SCHEMA_VERSION,
@@ -457,6 +511,33 @@ def run_installed_agent_runtime_process(
     }
     print(json.dumps({**record, "state": "STOPPED"}, sort_keys=True), file=stream)
     return record
+
+
+def _safe_process_log(
+    process: Any,
+    *,
+    event_code: str,
+    outcome: str,
+    message: str,
+    severity: str = "INFO",
+    operation_id: str | None = None,
+    retryable: bool | None = None,
+    error_code: str | None = None,
+    attributes: Mapping[str, Any] | None = None,
+) -> None:
+    emitter = getattr(process, "service_log", None)
+    if emitter is None:
+        return
+    emitter.safe_emit(
+        event_code=event_code,
+        outcome=outcome,
+        message=message,
+        severity=severity,
+        operation_id=operation_id,
+        retryable=retryable,
+        error_code=error_code,
+        attributes=attributes,
+    )
 
 
 def _bounded_settlement_diagnostics(result: Mapping[str, Any]) -> dict[str, Any]:

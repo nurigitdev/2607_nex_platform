@@ -35,6 +35,7 @@ from nex_wa import (
     run_wa_evidence_consumer_batch,
     run_wa_evidence_consumer_once,
 )
+from nex_wa.persistence import WA_CONSUMER_REQUIRED_TABLES
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -423,15 +424,7 @@ def test_runtime_refuses_start_when_a_dependency_is_not_ready() -> None:
 def test_persistence_consumer_storage_readiness_checks_required_tables() -> None:
     engine = create_engine("sqlite+pysqlite:///:memory:")
     sessions = sessionmaker(bind=engine)
-    required = (
-        "service_jobs",
-        "service_worker_heartbeats",
-        "wa_work_evidence",
-        "wa_work_asset",
-        "wa_work_asset_evidence",
-        "service_operational_events",
-        "service_log_entries",
-    )
+    required = WA_CONSUMER_REQUIRED_TABLES
     with engine.begin() as connection:
         for table_name in required:
             connection.execute(text(f"CREATE TABLE {table_name} (id INTEGER)"))

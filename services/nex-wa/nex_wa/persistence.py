@@ -44,6 +44,16 @@ WA_REQUIRED_MIGRATIONS = (
     "2607_wa_service_logs",
     "2608_wa_service_log_retention_history",
 )
+WA_CONSUMER_REQUIRED_TABLES = (
+    "service_jobs",
+    "service_worker_heartbeats",
+    "wa_work_evidence",
+    "wa_work_asset",
+    "wa_work_asset_evidence",
+    "service_operational_events",
+    "service_log_entries",
+    "service_log_retention_history",
+)
 
 EngineFactory = Callable[..., Engine]
 SessionFactoryBuilder = Callable[[Engine], sessionmaker[Session]]
@@ -99,19 +109,9 @@ class WaPersistenceRuntime:
         }
 
     def consumer_storage_readiness(self) -> dict[str, Any]:
-        required_tables = (
-            "service_jobs",
-            "service_worker_heartbeats",
-            "wa_work_evidence",
-            "wa_work_asset",
-            "wa_work_asset_evidence",
-            "service_operational_events",
-            "service_log_entries",
-            "service_log_retention_history",
-        )
         try:
             with self.worker_session_factory() as session:
-                for table_name in required_tables:
+                for table_name in WA_CONSUMER_REQUIRED_TABLES:
                     session.execute(text(f"SELECT 1 FROM {table_name} WHERE 1=0"))
         except SQLAlchemyError:
             return {
@@ -122,7 +122,7 @@ class WaPersistenceRuntime:
         return {
             "name": "wa_consumer_storage",
             "ok": True,
-            "required_tables": list(required_tables),
+            "required_tables": list(WA_CONSUMER_REQUIRED_TABLES),
         }
 
     def public_projection(self) -> dict[str, Any]:

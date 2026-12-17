@@ -18,6 +18,8 @@ from nex_runtime import (
     STARTING,
     STOPPED,
     STOPPING,
+    InstalledProcessLogEmitter,
+    SqlAlchemyServiceLogStore,
     SqlAlchemyWorkerHeartbeatStore,
     WorkerHeartbeatEmitter,
     build_engine,
@@ -100,6 +102,7 @@ class InstalledEosOutboxPublisherProcess:
     transport: EosOutboxTransport
     worker_id: str
     poll_interval_seconds: float
+    service_log: InstalledProcessLogEmitter | None = None
 
     def readiness(self) -> dict[str, Any]:
         database = _database_readiness(self.sessions)
@@ -308,6 +311,12 @@ def build_installed_eos_outbox_publisher_process(
             ),
             worker_id=worker_id,
             poll_interval_seconds=poll_interval_seconds,
+            service_log=InstalledProcessLogEmitter(
+                service_id=SERVICE_ID,
+                process_id=PROCESS_ID,
+                deployment_profile=selected,
+                store=SqlAlchemyServiceLogStore(sessions),
+            ),
         )
     except Exception as exc:
         if engine is not None:
@@ -360,6 +369,13 @@ def run_installed_eos_outbox_publisher_process(
     stream = out or sys.stdout
     started_at = _timestamp(clock())
     process.heartbeat.emit(status=STARTING, observed_at=started_at)
+    _safe_process_log(
+        process,
+        event_code="PROCESS.LIFECYCLE_STARTED",
+        outcome="STARTED",
+        message="EOS outbox publisher started.",
+        operation_id="PLATFORM.OUTBOX.PUBLISH",
+    )
     recovery = process.queue_projection(probe="RECOVERY")
     completed_cycles = 0
     work_cycles = 0
@@ -372,6 +388,30 @@ def run_installed_eos_outbox_publisher_process(
             work_cycles += result["status"] == "WORK"
             published_count += int(result["published_count"])
             failed_count += int(result["failed_count"])
+            retry_required = bool(result.get("retry_required"))
+            _safe_process_log(
+                process,
+                event_code=(
+                    "OUTBOX.PUBLICATION_RETRY_SCHEDULED"
+                    if retry_required
+                    else "OUTBOX.PUBLICATION_CYCLE_COMPLETED"
+                ),
+                outcome=(
+                    "RETRY_SCHEDULED"
+                    if retry_required
+                    else ("IDLE" if result["status"] == "IDLE" else "SUCCEEDED")
+                ),
+                message="EOS outbox publication cycle completed.",
+                severity="WARNING" if retry_required else "INFO",
+                operation_id="PLATFORM.OUTBOX.PUBLISH",
+                retryable=retry_required,
+                error_code=result.get("publication_error_code"),
+                attributes={
+                    "cycle_status": result["status"],
+                    "published_count": int(result["published_count"]),
+                    "failed_count": int(result["failed_count"]),
+                },
+            )
             process.heartbeat.safe_emit(
                 status=IDLE if not result["failed_count"] else ERROR,
                 observed_at=_timestamp(clock()),
@@ -390,6 +430,16 @@ def run_installed_eos_outbox_publisher_process(
             observed_at=_timestamp(clock()),
             metadata={"failure_type": exc.__class__.__name__},
         )
+        _safe_process_log(
+            process,
+            event_code="OUTBOX.PUBLICATION_CYCLE_FAILED",
+            outcome="FAILED",
+            message="EOS outbox publication cycle failed.",
+            severity="ERROR",
+            operation_id="PLATFORM.OUTBOX.PUBLISH",
+            retryable=True,
+            error_code=exc.__class__.__name__,
+        )
         if isinstance(exc, EosOutboxPublisherProcessError):
             raise
         raise EosOutboxPublisherProcessError(
@@ -400,6 +450,14 @@ def run_installed_eos_outbox_publisher_process(
         status=STOPPING,
         observed_at=_timestamp(clock()),
         metadata={"stop_reason": stop_reason},
+    )
+    _safe_process_log(
+        process,
+        event_code="PROCESS.LIFECYCLE_STOPPED",
+        outcome="STOPPED",
+        message="EOS outbox publisher stopped.",
+        operation_id="PLATFORM.OUTBOX.PUBLISH",
+        attributes={"stop_reason": stop_reason},
     )
     process.heartbeat.safe_emit(
         status=STOPPED,
@@ -424,6 +482,33 @@ def run_installed_eos_outbox_publisher_process(
     }
     print(json.dumps(record, sort_keys=True), file=stream)
     return record
+
+
+def _safe_process_log(
+    process: Any,
+    *,
+    event_code: str,
+    outcome: str,
+    message: str,
+    severity: str = "INFO",
+    operation_id: str | None = None,
+    retryable: bool | None = None,
+    error_code: str | None = None,
+    attributes: Mapping[str, Any] | None = None,
+) -> None:
+    emitter = getattr(process, "service_log", None)
+    if emitter is None:
+        return
+    emitter.safe_emit(
+        event_code=event_code,
+        outcome=outcome,
+        message=message,
+        severity=severity,
+        operation_id=operation_id,
+        retryable=retryable,
+        error_code=error_code,
+        attributes=attributes,
+    )
 
 
 def run_live(
