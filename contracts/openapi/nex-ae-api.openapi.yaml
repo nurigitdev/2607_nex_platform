@@ -504,8 +504,11 @@ paths:
       x-nex-required-user-scopes: [workspace:use, "tenant:operations:observe"]
       parameters:
         - {name: tenant_id, in: path, required: true, schema: {type: string}}
+        - {name: window_hours, in: query, required: false, schema: {type: integer, enum: [24, 72, 168], default: 24}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
       responses:
-        "200": {description: Tenant-safe CX and MO service projection from AG.}
+        "200": {description: "Tenant-safe service, issue, public incident, and support-reference projection from AG."}
         "403": {description: Tenant observation authority is missing or mismatched.}
   /api/v1/web/operations/summary:
     get:

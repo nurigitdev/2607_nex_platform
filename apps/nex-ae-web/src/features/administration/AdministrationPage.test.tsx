@@ -23,7 +23,17 @@ function client(overrides: Partial<AdministrationClientPort> = {}): Administrati
     assignOrganizationMembership: vi.fn(async () => ({})), transitionOrganizationMembership: vi.fn(async () => ({})),
     assignPosition: vi.fn(async () => ({})), transitionPositionAssignment: vi.fn(async () => ({})),
     getAccessEvents: vi.fn(async () => [{ event_id: "event-1", occurred_at: "2026-12-01T02:00:00Z", subject_ref: { type: "oa.user", id: "EMP-1" }, subject_identity: { account_id: "EMP-1", display_name: "홍길동" }, event_type: "LOGIN_SUCCEEDED", outcome: "SUCCESS" }]),
-    getObservability: vi.fn(async () => ({ projection_schema_version: "ag_tenant_observability.v1", services: { "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 3, active_storage_bytes: 2048 }, index: { status: "READY", chunk_count: 8 } }, "nex-mo": { availability: "AVAILABLE", capabilities: [{ capability: "generation", availability: "AVAILABLE" }] } } })),
+    getObservability: vi.fn(async () => ({
+      projection_schema_version: "ag_tenant_observability.v1",
+      services: { "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 3, active_storage_bytes: 2048 }, index: { status: "READY", chunk_count: 8 } }, "nex-mo": { availability: "AVAILABLE", capabilities: [{ capability: "generation", availability: "AVAILABLE" }] } },
+      operations: {
+        projection_schema_version: "ag_tenant_safe_issues.v1", projection_status: "PARTIAL",
+        service_statuses: { "nex-ae-api": { availability: "AVAILABLE", last_observed_at: "2026-12-17T07:00:00Z" }, "nex-eos": { availability: "DEGRADED", last_observed_at: "2026-12-17T07:30:00Z" } },
+        issues: [{ service_id: "nex-eos", event_code: "ACCOUNTING.POSTING.FAILED", category: "SERVICE", severity_band: "ERROR", current_status: "ACTIVE", last_observed_at: "2026-12-17T07:30:00Z", occurrence_band: "1-2", support_correlation_reference: "sha256:1234567890abcdef1234567890abcdef" }],
+        public_incidents: [{ incident_ref: "sha256:abcdef1234567890", status: "INVESTIGATING", last_observed_at: "2026-12-17T07:40:00Z" }],
+        pagination: { limit: 25, returned: 1, has_more: false, next_cursor: null },
+      },
+    })),
     ...overrides,
   };
 }
@@ -49,7 +59,26 @@ describe("role-aware administration pages", () => {
     expect(screen.getByText("2026/12/01 11:00:00")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "서비스 상태" }));
     expect(screen.getByText("CX 저장·색인")).toBeInTheDocument();
+    expect(screen.getByText("ACCOUNTING.POSTING.FAILED")).toBeInTheDocument();
+    expect(screen.getByText("공개 Incident 안내")).toBeInTheDocument();
+    expect(screen.queryByText(/raw message|private.module|container|endpoint/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/endpoint|model_revision|service_token|object_ref/i);
+  });
+
+  it("keeps Tenant operations pagination server-bound without a mutable Tenant selector", async () => {
+    const getObservability = vi.fn(async () => ({
+      projection_schema_version: "ag_tenant_observability.v1",
+      services: { "nex-cx": { availability: "AVAILABLE", storage: {}, index: {} }, "nex-mo": { availability: "AVAILABLE", capabilities: [] } },
+      operations: { projection_status: "READY", service_statuses: {}, issues: [], public_incidents: [], pagination: { returned: 0, next_cursor: null } },
+    }));
+    render(<TenantAdministrationPage client={client({ getObservability })} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    await userEvent.click(screen.getByRole("tab", { name: "서비스 상태" }));
+    await userEvent.selectOptions(screen.getByLabelText("조회 기간"), "72");
+
+    await waitFor(() => expect(getObservability).toHaveBeenLastCalledWith("VO00", { windowHours: 72, cursor: null, limit: 25 }));
+    expect(screen.queryByLabelText(/Tenant ID|Tenant 선택/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /purge|삭제|재실행|제어/i })).toBeNull();
   });
 
   it("keeps organization administration available when an optional projection fails", async () => {

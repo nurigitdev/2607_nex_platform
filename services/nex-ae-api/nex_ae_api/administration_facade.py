@@ -1125,8 +1125,17 @@ def register_administration_facade_routes(
     def tenant_observability(
         tenant_id: str,
         request: Request,
+        window_hours: int = Query(default=24),
+        cursor: str | None = None,
+        limit: int = Query(default=25, ge=1, le=100),
         authorization: str | None = Header(default=None),
     ):
+        params = [
+            ("window_hours", str(window_hours)),
+            ("limit", str(limit)),
+        ]
+        if cursor is not None and cursor.strip():
+            params.append(("cursor", cursor.strip()))
         return _forward(
             request,
             authorization,
@@ -1135,6 +1144,7 @@ def register_administration_facade_routes(
             required_scope=AE_TENANT_OPERATIONS_OBSERVE_SCOPE,
             method="GET",
             path=f"/admin/v1/observability/tenants/{_path(tenant_id)}",
+            params=params,
             target_tenant_id=tenant_id,
             oa_session_client=oa_session_client,
             session_mode=session_mode,

@@ -127,7 +127,7 @@ export function TenantAdministrationPage({ client }: { readonly client: Administ
     capabilities.tenantAuthorizationRead || capabilities.tenantAuthorizationAdmin ? { id: "permissions", label: "Role과 Group", content: <AuthorizationAdministration tenantId={capabilities.tenantId} client={client} capabilities={capabilities} snapshot={authorization} onAction={action} /> } : null,
     capabilities.tenantOrganizationRead ? { id: "organization", label: "조직도", content: <OrganizationAdministration tenantId={capabilities.tenantId} client={client} canAdmin={capabilities.tenantOrganizationAdmin} snapshot={organization} onAction={action} /> } : null,
     capabilities.tenantAuditRead ? { id: "access", label: "접속 이력", count: accessEvents.length, content: <AccessHistory events={accessEvents} /> } : null,
-    capabilities.tenantObserve ? { id: "status", label: "서비스 상태", content: <TenantServiceStatus projection={observability} /> } : null,
+    capabilities.tenantObserve ? { id: "status", label: "서비스 상태", content: <TenantServiceStatus tenantId={capabilities.tenantId} client={client} projection={observability} /> } : null,
   ].filter((item): item is NonNullable<typeof item> => item !== null);
 
   return (
@@ -248,10 +248,44 @@ function AccessHistory({ events }: { readonly events: readonly Record<string, un
   </section>;
 }
 
-function TenantServiceStatus({ projection }: { readonly projection: Record<string, unknown> | null }) {
-  if (!projection) return <EmptyState title="서비스 상태를 확인할 수 없습니다" description="잠시 후 새로고침해 주세요." />;
-  const services = object(projection.services); const cx = object(services["nex-cx"]); const mo = object(services["nex-mo"]); const storage = object(cx.storage); const index = object(cx.index); const capabilities = records(mo.capabilities);
-  return <div className={styles.stack}><div className={styles.columns}><section className={styles.panel}><h2>CX 저장·색인</h2><StatusPill tone={tone(value(cx.availability))}>{label(value(cx.availability))}</StatusPill><dl className={styles.metrics}><div><dt>활성 문서</dt><dd>{value(storage.active_document_count)}</dd></div><div><dt>사용량</dt><dd>{formatBytes(storage.active_storage_bytes)}</dd></div><div><dt>색인 상태</dt><dd>{label(value(index.status))}</dd></div><div><dt>Chunk</dt><dd>{value(index.chunk_count)}</dd></div></dl></section><section className={styles.panel}><h2>MO Capability</h2><StatusPill tone={tone(value(mo.availability))}>{label(value(mo.availability))}</StatusPill><ul className={styles.capabilities}>{capabilities.map((item, indexValue) => <li key={`${value(item.capability)}-${indexValue}`}><span>{value(item.capability)}</span><strong>{label(value(item.availability))}</strong></li>)}</ul></section></div><p className={styles.privacy}>Provider 내부 상세, 모델 식별 정보, private content와 다른 Tenant 정보는 표시하지 않습니다.</p></div>;
+function TenantServiceStatus({ tenantId, client, projection }: { readonly tenantId: string; readonly client: AdministrationClientPort; readonly projection: Record<string, unknown> | null }) {
+  const [current, setCurrent] = useState<Record<string, unknown> | null>(projection);
+  const [windowHours, setWindowHours] = useState<24 | 72 | 168>(24);
+  const [pageCursors, setPageCursors] = useState<readonly (string | null)[]>([null]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useEffect(() => setCurrent(projection), [projection]);
+
+  async function load(nextWindow: 24 | 72 | 168, cursor: string | null, nextHistory: readonly (string | null)[], nextIndex: number) {
+    setLoading(true); setLoadError(null);
+    try {
+      const result = await client.getObservability(tenantId, { windowHours: nextWindow, cursor, limit: 25 });
+      setCurrent(result); setWindowHours(nextWindow); setPageCursors(nextHistory); setPageIndex(nextIndex);
+    } catch (cause) { setLoadError(errorMessage(cause)); }
+    finally { setLoading(false); }
+  }
+
+  if (!current) return <EmptyState title="서비스 상태를 확인할 수 없습니다" description="잠시 후 새로고침해 주세요." />;
+  const services = object(current.services); const cx = object(services["nex-cx"]); const mo = object(services["nex-mo"]); const storage = object(cx.storage); const index = object(cx.index); const capabilities = records(mo.capabilities);
+  const operations = object(current.operations); const sourceRows = Object.entries(object(operations.service_statuses)).map(([serviceId, status]): Record<string, unknown> => ({ service_id: serviceId, ...object(status) }));
+  const issues = records(operations.issues); const incidents = records(operations.public_incidents); const pagination = object(operations.pagination); const nextCursor = typeof pagination.next_cursor === "string" ? pagination.next_cursor : null;
+  const previousCursor = pageIndex > 0 ? pageCursors[pageIndex - 1] : null;
+  return <div className={styles.stack}>
+    <div className={styles.columns}><section className={styles.panel}><h2>CX 저장·색인</h2><StatusPill tone={tone(value(cx.availability))}>{label(value(cx.availability))}</StatusPill><dl className={styles.metrics}><div><dt>활성 문서</dt><dd>{value(storage.active_document_count)}</dd></div><div><dt>사용량</dt><dd>{formatBytes(storage.active_storage_bytes)}</dd></div><div><dt>색인 상태</dt><dd>{label(value(index.status))}</dd></div><div><dt>Chunk</dt><dd>{value(index.chunk_count)}</dd></div></dl></section><section className={styles.panel}><h2>MO Capability</h2><StatusPill tone={tone(value(mo.availability))}>{label(value(mo.availability))}</StatusPill><ul className={styles.capabilities}>{capabilities.map((item, indexValue) => <li key={`${value(item.capability)}-${indexValue}`}><span>{value(item.capability)}</span><strong>{label(value(item.availability))}</strong></li>)}</ul></section></div>
+    <section className={styles.panel} aria-busy={loading}>
+      <div className={styles.tableHeading}><div><h2>Tenant 운영 상태</h2><StatusPill tone={tone(value(operations.projection_status))}>{label(value(operations.projection_status))}</StatusPill></div><Select label="조회 기간" value={String(windowHours)} onChange={event => { const next = Number(event.currentTarget.value) as 24 | 72 | 168; void load(next, null, [null], 0); }}><option value="24">최근 24시간</option><option value="72">최근 3일</option><option value="168">최근 7일</option></Select></div>
+      {loadError ? <div className={styles.error} role="alert">{loadError}</div> : null}
+      <DataTable caption="Tenant 서비스 관측 상태" rows={sourceRows} rowKey={row => value(row.service_id)} columns={[{ key: "service", header: "서비스", cell: row => value(row.service_id) }, { key: "availability", header: "상태", cell: row => <StatusPill tone={tone(value(row.availability))}>{label(value(row.availability))}</StatusPill> }, { key: "last", header: "마지막 관측", cell: row => formatAuditDateTime(row.last_observed_at) }]} />
+    </section>
+    <section className={styles.panel}>
+      <div className={styles.tableHeading}><h2>Tenant 운영 이슈</h2><span>{value(pagination.returned)}건 표시</span></div>
+      {issues.length ? <DataTable caption="Tenant 운영 이슈 요약" rows={issues} rowKey={row => `${value(row.service_id)}:${value(row.event_code)}:${value(row.last_observed_at)}`} columns={[{ key: "time", header: "최근 발생", cell: row => formatAuditDateTime(row.last_observed_at) }, { key: "service", header: "서비스", cell: row => value(row.service_id) }, { key: "category", header: "분류", cell: row => label(value(row.category)) }, { key: "event", header: "이벤트", cell: row => value(row.event_code) }, { key: "severity", header: "심각도", cell: row => <StatusPill tone={tone(value(row.severity_band))}>{label(value(row.severity_band))}</StatusPill> }, { key: "status", header: "상태", cell: row => label(value(row.current_status)) }, { key: "count", header: "발생 구간", cell: row => value(row.occurrence_band) }, { key: "support", header: "지원 참조", cell: row => compactReference(row.support_correlation_reference) }]} /> : <EmptyState title="표시할 Tenant 운영 이슈가 없습니다" description="선택한 기간의 안전한 이슈 요약만 표시됩니다." />}
+      <nav className={styles.pagination} aria-label="Tenant 운영 이슈 페이지"><Button variant="secondary" size="sm" disabled={loading || pageIndex === 0} onClick={() => void load(windowHours, previousCursor, pageCursors, pageIndex - 1)}>이전</Button><span>{pageIndex + 1} 페이지</span><Button variant="secondary" size="sm" disabled={loading || !nextCursor} onClick={() => { if (!nextCursor) return; const history = [...pageCursors.slice(0, pageIndex + 1), nextCursor]; void load(windowHours, nextCursor, history, pageIndex + 1); }}>다음</Button></nav>
+    </section>
+    {incidents.length ? <section className={styles.panel}><h2>공개 Incident 안내</h2><DataTable caption="Tenant 공개 Incident" rows={incidents} rowKey={row => value(row.incident_ref)} columns={[{ key: "time", header: "갱신", cell: row => formatAuditDateTime(row.last_observed_at) }, { key: "status", header: "상태", cell: row => label(value(row.status)) }, { key: "reference", header: "지원 참조", cell: row => compactReference(row.incident_ref) }]} /></section> : null}
+    <p className={styles.privacy}>원문 메시지, 진단 증적, 인프라·Provider 상세, 개인 정보와 다른 Tenant 정보는 표시하지 않습니다.</p>
+  </div>;
 }
 
 function PageHeader({ eyebrow, title, description }: { readonly eyebrow: string; readonly title: string; readonly description: string }) { return <header className={styles.pageHeader}><span>{eyebrow}</span><h1 id={`${title === "Platform 관리" ? "platform" : "tenant"}-administration-title`}>{title}</h1><p>{description}</p></header>; }
@@ -281,5 +315,6 @@ function formatAuditDateTime(valueToFormat: unknown) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "Asia/Seoul" }).formatToParts(date).map(part => [part.type, part.value]));
   return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
-function label(status: string) { return ({ AVAILABLE: "사용 가능", DEGRADED: "주의", UNAVAILABLE: "사용 불가", NOT_OBSERVED: "미확인", READY: "준비됨", EMPTY: "비어 있음", PARTIAL: "일부 완료" } as Record<string, string>)[status] ?? status; }
-function tone(status: string): "success" | "warning" | "danger" | "neutral" { if (["AVAILABLE", "READY"].includes(status)) return "success"; if (["DEGRADED", "PARTIAL"].includes(status)) return "warning"; if (status === "UNAVAILABLE") return "danger"; return "neutral"; }
+function compactReference(reference: unknown) { const normalized = value(reference); return normalized.length > 20 ? `${normalized.slice(0, 12)}...${normalized.slice(-6)}` : normalized; }
+function label(status: string) { return ({ AVAILABLE: "사용 가능", DEGRADED: "주의", UNAVAILABLE: "사용 불가", NOT_CONFIGURED: "미구성", NOT_OBSERVED: "미확인", READY: "준비됨", EMPTY: "비어 있음", PARTIAL: "일부 완료", ACTIVE: "진행 중", RESOLVED: "해결됨", INFO: "정보", WARNING: "경고", ERROR: "오류", CRITICAL: "심각", AUTHORIZATION: "권한", WORKFLOW: "업무 흐름", DATA: "데이터", AI_CAPABILITY: "AI 기능", SERVICE: "서비스" } as Record<string, string>)[status] ?? status; }
+function tone(status: string): "success" | "warning" | "danger" | "neutral" { if (["AVAILABLE", "READY", "RESOLVED"].includes(status)) return "success"; if (["DEGRADED", "PARTIAL", "WARNING"].includes(status)) return "warning"; if (["UNAVAILABLE", "ERROR", "CRITICAL"].includes(status)) return "danger"; return "neutral"; }

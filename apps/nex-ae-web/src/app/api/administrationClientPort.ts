@@ -12,6 +12,12 @@ export interface AdministrationCapabilities {
   readonly tenantObserve: boolean;
 }
 
+export interface TenantObservabilityQuery {
+  readonly windowHours?: 24 | 72 | 168;
+  readonly cursor?: string | null;
+  readonly limit?: number;
+}
+
 export interface AdministrationClientPort {
   readonly clientMode: "mock" | "fetch";
   readonly getCapabilities: () => Promise<AdministrationCapabilities>;
@@ -35,7 +41,7 @@ export interface AdministrationClientPort {
   readonly assignPosition: (tenantId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly transitionPositionAssignment: (tenantId: string, assignmentId: string, payload: Readonly<Record<string, unknown>>) => Promise<Record<string, unknown>>;
   readonly getAccessEvents: (tenantId: string) => Promise<readonly Record<string, unknown>[]>;
-  readonly getObservability: (tenantId: string) => Promise<Record<string, unknown>>;
+  readonly getObservability: (tenantId: string, query?: TenantObservabilityQuery) => Promise<Record<string, unknown>>;
 }
 
 export class AdministrationClientError extends Error {
@@ -121,7 +127,7 @@ export function createAdministrationClient({
       const events = Array.isArray(body.events) ? body.events : Array.isArray(body.items) ? body.items : [];
       return Object.freeze(events.filter(isObject).map(item => Object.freeze({ ...item })));
     },
-    getObservability: tenantId => request("GET", `/api/v1/administration/tenants/${segment(tenantId)}/observability`),
+    getObservability: (tenantId, query) => request("GET", tenantObservabilityPath(tenantId, query)),
   };
   return Object.freeze(fetchClient);
 }
@@ -192,6 +198,15 @@ function createMockClient(): AdministrationClientPort {
           "nex-cx": { availability: "AVAILABLE", storage: { active_document_count: 0, active_storage_bytes: 0 }, index: { status: "EMPTY", indexed_document_count: 0, chunk_count: 0 } },
           "nex-mo": { availability: "NOT_OBSERVED", capabilities: [] },
         },
+        operations: {
+          projection_schema_version: "ag_tenant_safe_issues.v1",
+          projection_status: "READY",
+          query_window: { window_hours: 24 },
+          service_statuses: {},
+          issues: [],
+          public_incidents: [],
+          pagination: { limit: 25, returned: 0, has_more: false, next_cursor: null },
+        },
       };
     },
   });
@@ -200,6 +215,15 @@ function createMockClient(): AdministrationClientPort {
 function segment(value: string) {
   const normalized = requiredText(value, "identifier");
   return encodeURIComponent(normalized);
+}
+
+function tenantObservabilityPath(tenantId: string, query?: TenantObservabilityQuery) {
+  const params = new URLSearchParams();
+  if (query?.windowHours) params.set("window_hours", String(query.windowHours));
+  if (query?.cursor) params.set("cursor", query.cursor);
+  if (query?.limit) params.set("limit", String(query.limit));
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return `/api/v1/administration/tenants/${segment(tenantId)}/observability${suffix}`;
 }
 
 function requiredText(value: unknown, field: string) {

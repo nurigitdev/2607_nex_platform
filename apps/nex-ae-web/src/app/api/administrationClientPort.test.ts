@@ -55,6 +55,7 @@ describe("administration client", () => {
     await client.getEmployeeProfile("VO00", "EMP 1");
     await client.updateEmployeeProfile("VO00", "EMP 1", { expected_version: 1 });
     await client.getOrganization("VO00");
+    await client.getObservability("VO00", { windowHours: 72, cursor: "cursor/value", limit: 25 });
 
     expect(fetchImpl.mock.calls[0][0]).toBe("/ae-api/api/v1/administration/capabilities");
     expect(fetchImpl.mock.calls[1][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/users");
@@ -64,6 +65,7 @@ describe("administration client", () => {
     expect(fetchImpl.mock.calls[5][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/employee-directory/EMP%201");
     expect(fetchImpl.mock.calls[6][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/employee-directory/EMP%201");
     expect(fetchImpl.mock.calls[7][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/organization");
+    expect(fetchImpl.mock.calls[8][0]).toBe("/ae-api/api/v1/administration/tenants/VO00/observability?window_hours=72&cursor=cursor%2Fvalue&limit=25");
     expect(fetchImpl.mock.calls[0][1]).toMatchObject({ credentials: "include" });
   });
 

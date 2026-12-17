@@ -3466,9 +3466,21 @@ paths:
           in: path
           required: true
           schema: {type: string, minLength: 1, maxLength: 128}
+        - name: window_hours
+          in: query
+          required: false
+          schema: {type: integer, enum: [24, 72, 168], default: 24}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
       responses:
         "200":
-          description: Tenant-attributed CX usage and coarse shared MO capability availability.
+          description: Tenant-attributed service status, privacy-banded issue summaries, public incident updates, and coarse shared capability availability.
         "401": {description: Authentication failed.}
         "403": {description: Tenant observation authority is missing or mismatched.}
         "503": {description: An authoritative source projection is unavailable.}

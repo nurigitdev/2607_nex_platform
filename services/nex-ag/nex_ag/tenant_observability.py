@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import httpx
-from fastapi import FastAPI, Header, Request
+from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
 from nex_runtime import problem_response, request_id_from_headers, trace_id_from_headers
 
@@ -21,6 +21,14 @@ from nex_ag.service_auth import (
     AgOutboundServiceTokenError,
     authorize_ag_operational_request,
     resolve_ag_outbound_service_token,
+)
+from nex_ag.service_log_aggregation import build_default_ag_service_log_api_aggregator
+from nex_ag.tenant_safe_operations import (
+    TENANT_SAFE_ALLOWED_WINDOW_HOURS,
+    TENANT_SAFE_DEFAULT_PAGE_SIZE,
+    TENANT_SAFE_ISSUE_SCHEMA_VERSION,
+    AgTenantSafeIssueProjector,
+    AgTenantSafeOperationsError,
 )
 
 AG_TENANT_OBSERVABILITY_PATH = "/admin/v1/observability/tenants/{tenant_id}"
@@ -126,6 +134,7 @@ class AgTenantObservabilityAggregator:
         repr=False,
         compare=False,
     )
+    issue_projector: AgTenantSafeIssueProjector | None = None
 
     def project(
         self,
@@ -133,19 +142,37 @@ class AgTenantObservabilityAggregator:
         *,
         request_id: str,
         trace_id: str,
+        window_hours: int = 24,
+        cursor: str | None = None,
+        limit: int = TENANT_SAFE_DEFAULT_PAGE_SIZE,
     ) -> dict[str, Any]:
+        checked_at = self.clock()
         cx_projection = self.cx_client.fetch_tenant_observability(
             tenant_id,
             request_id=request_id,
             trace_id=trace_id,
         )
         mo_telemetry = self.mo_client.fetch_provider_telemetry(self.mo_base_url)
-        return build_ag_tenant_observability_projection(
+        projection = build_ag_tenant_observability_projection(
             tenant_id,
             cx_projection=cx_projection,
             mo_telemetry=mo_telemetry,
-            checked_at=self.clock(),
+            checked_at=checked_at,
         )
+        projection["operations"] = (
+            self.issue_projector.project(
+                tenant_id,
+                window_hours=window_hours,
+                cursor=cursor,
+                limit=limit,
+                request_id=request_id,
+                trace_id=trace_id,
+                checked_at=checked_at,
+            )
+            if self.issue_projector is not None
+            else _empty_tenant_safe_operations(tenant_id, checked_at)
+        )
+        return projection
 
 
 def build_ag_tenant_observability_projection(
@@ -213,6 +240,7 @@ def build_ag_tenant_observability_projection(
 def build_default_ag_tenant_observability_aggregator() -> (
     AgTenantObservabilityAggregator
 ):
+    env = os.environ
     return AgTenantObservabilityAggregator(
         cx_client=HttpCxTenantObservabilityClient(
             base_url=os.getenv("NEX_CX_BASE_URL", "http://127.0.0.1:8104"),
@@ -222,6 +250,9 @@ def build_default_ag_tenant_observability_aggregator() -> (
             service_token=os.getenv("NEX_AG_TO_MO_SERVICE_TOKEN") or None,
         ),
         mo_base_url=os.getenv("NEX_MO_BASE_URL", "http://127.0.0.1:8105"),
+        issue_projector=AgTenantSafeIssueProjector(
+            build_default_ag_service_log_api_aggregator(environ=env)
+        ),
     )
 
 
@@ -236,6 +267,9 @@ def register_ag_tenant_observability_routes(
     def get_ag_tenant_observability(
         tenant_id: str,
         request: Request,
+        window_hours: int = Query(default=24),
+        cursor: str | None = None,
+        limit: int = Query(default=TENANT_SAFE_DEFAULT_PAGE_SIZE, ge=1, le=100),
         authorization: str | None = Header(default=None),
     ):
         denied = authorize_ag_operational_request(
@@ -249,21 +283,60 @@ def register_ag_tenant_observability_routes(
         if denied is not None:
             return denied
         try:
+            if window_hours not in TENANT_SAFE_ALLOWED_WINDOW_HOURS:
+                raise AgTenantSafeOperationsError(
+                    "ag.tenant_safe_window_invalid",
+                    "Tenant-safe observation window is not admitted.",
+                )
             return selected.project(
                 tenant_id,
                 request_id=request_id_from_headers(request),
                 trace_id=trace_id_from_headers(request),
+                window_hours=window_hours,
+                cursor=cursor,
+                limit=limit,
             )
-        except (AgTenantObservabilityError, ValueError) as exc:
+        except (AgTenantObservabilityError, AgTenantSafeOperationsError, ValueError) as exc:
             error = (
                 exc
-                if isinstance(exc, AgTenantObservabilityError)
+                if isinstance(exc, (AgTenantObservabilityError, AgTenantSafeOperationsError))
                 else AgTenantObservabilityError(
                     "ag.tenant_observability_projection_failed",
                     "Tenant observability is temporarily unavailable.",
                 )
             )
             return _problem(request, error)
+
+
+def _empty_tenant_safe_operations(
+    tenant_id: str,
+    checked_at: datetime,
+) -> dict[str, Any]:
+    return {
+        "projection_schema_version": TENANT_SAFE_ISSUE_SCHEMA_VERSION,
+        "projection_status": "NOT_CONFIGURED",
+        "tenant_ref": {"type": "oa.tenant", "id": tenant_id},
+        "query_window": {
+            "window_hours": 24,
+            "observed_from": _timestamp(checked_at - timedelta(hours=24)),
+            "observed_to": _timestamp(checked_at),
+        },
+        "service_statuses": {},
+        "issues": [],
+        "public_incidents": [],
+        "pagination": {
+            "limit": TENANT_SAFE_DEFAULT_PAGE_SIZE,
+            "returned": 0,
+            "has_more": False,
+            "next_cursor": None,
+        },
+        "privacy": {
+            "raw_log_included": False,
+            "infrastructure_detail_included": False,
+            "diagnostic_evidence_included": False,
+            "cross_tenant_total_included": False,
+        },
+    }
 
 
 def _provider_availability(item: Mapping[str, Any]) -> str:

@@ -277,6 +277,17 @@ def test_default_aggregator_uses_canonical_environment(monkeypatch) -> None:
     assert aggregator.cx_client.service_token == "cx-token"
     assert aggregator.mo_client.service_token == "mo-token"
     assert aggregator.mo_base_url == "http://mo:8105"
+    assert aggregator.issue_projector is not None
+    assert set(aggregator.issue_projector.log_aggregator.clients) == {
+        "nex-oa",
+        "nex-ag",
+        "nex-ae-api",
+        "nex-cx",
+        "nex-mo",
+        "nex-wc",
+        "nex-eos",
+        "nex-wa",
+    }
 
 
 def test_route_is_tenant_bound_and_scope_bound() -> None:
@@ -294,11 +305,19 @@ def test_route_is_tenant_bound_and_scope_bound() -> None:
         "/admin/v1/observability/tenants/VO00",
         headers=_headers("VO00", "platform.operations:observe"),
     )
+    invalid_window = client.get(
+        "/admin/v1/observability/tenants/VO00",
+        params={"window_hours": 1},
+        headers=_headers("VO00", AG_TENANT_OPERATIONS_OBSERVE_SCOPE),
+    )
 
     assert accepted.status_code == 200
     assert accepted.json()["tenant_ref"]["id"] == "VO00"
+    assert accepted.json()["operations"]["projection_status"] == "NOT_CONFIGURED"
+    assert accepted.json()["operations"]["privacy"]["raw_log_included"] is False
     assert cross_tenant.status_code == 403
     assert wrong_scope.status_code == 403
+    assert invalid_window.status_code == 400
 
 
 def test_federated_route_is_bound_to_adopted_tenant() -> None:
