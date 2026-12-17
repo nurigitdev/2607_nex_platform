@@ -41,7 +41,12 @@ from nex_ae_api.semantic_candidates import (
     SemanticCandidateStageError,
     semantic_candidate_diagnostic_code,
 )
-from nex_ae_api.typed_operation_binding import literal_bindings_for_capability
+from nex_ae_api.typed_operation_binding import (
+    TYPED_OPERATION_BINDING_FIELD,
+    TypedOperationBindingError,
+    literal_bindings_for_capability,
+    validate_typed_operation_binding,
+)
 from nex_ae_api.voucher_attachment_manifest import work_intent_manifest_binding
 
 PLAN_CANDIDATE_SCHEMA_VERSION = "p65.plan_candidate.v1"
@@ -266,6 +271,9 @@ class LivePlanCandidateService:
             agent_context,
             work_intent=work_intent,
         )
+        typed_capability_id = _typed_operation_capability_id(work_intent)
+        if capability_catalog_ids is None and typed_capability_id is not None:
+            capability_catalog_ids = (typed_capability_id,)
         if normalized_snapshot["tenant_id"] != context_projection["tenant_id"]:
             raise _request_error(
                 "Capability snapshot tenant does not match AgentContext."
@@ -478,6 +486,10 @@ def bind_plan_candidate(
         raise _schema_error("PLAN candidate kind is not active in the P6.5 runtime.")
     if plan_kind == "DIRECT" and len(normalized_candidate["logical_steps"]) != 1:
         raise _schema_error("DIRECT PLAN candidate must contain exactly one step.")
+    _validate_typed_operation_plan_scope(
+        normalized_candidate,
+        work_intent=work_intent,
+    )
 
     expected_criteria = {
         item["criterion_id"]: item for item in work_projection["completion_criteria"]
@@ -1021,6 +1033,36 @@ def _capability_snapshot(value: Mapping[str, Any]) -> dict[str, Any]:
         return validate_capability_snapshot_contract(value)
     except (CapabilitySnapshotError, TypeError, ValueError) as exc:
         raise _request_error("capability_snapshot is invalid.") from exc
+
+
+def _typed_operation_capability_id(
+    work_intent: Mapping[str, Any],
+) -> str | None:
+    value = work_intent.get(TYPED_OPERATION_BINDING_FIELD)
+    if value is None:
+        return None
+    try:
+        return str(validate_typed_operation_binding(value)["capability_id"])
+    except TypedOperationBindingError as exc:
+        raise _request_error("Typed operation binding is invalid.") from exc
+
+
+def _validate_typed_operation_plan_scope(
+    candidate: Mapping[str, Any],
+    *,
+    work_intent: Mapping[str, Any],
+) -> None:
+    capability_id = _typed_operation_capability_id(work_intent)
+    if capability_id is None:
+        return
+    if any(
+        step.get("step_type") == "LOCAL_CAPABILITY"
+        and step.get("capability_hint") != capability_id
+        for step in candidate["logical_steps"]
+    ):
+        raise _capability_error(
+            "PLAN capability differs from the typed operation binding."
+        )
 
 
 def _capability_catalog(

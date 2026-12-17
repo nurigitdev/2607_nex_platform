@@ -36,6 +36,7 @@ from nex_ae_api.semantic_candidates import (
     SemanticCalibrationPolicy,
     SemanticCalibrationRegistry,
 )
+from nex_ae_api.typed_operation_binding import build_typed_operation_binding
 from nex_ae_api.work_intent import build_work_intent_from_decision
 from nex_runtime.prompts import PromptRegistryStore
 from nex_runtime.semantic_hashes import (
@@ -220,6 +221,18 @@ def _work_intent(mode: str = "GROUNDED_ANSWER") -> dict:
     )
 
 
+def _typed_work_intent(capability_id: str = CHAT_CAPABILITY_ID) -> dict:
+    record = deepcopy(_work_intent())
+    record["typed_operation_binding"] = build_typed_operation_binding(
+        capability_id=capability_id,
+        arguments={"query": "project summary"},
+    )
+    record["intent_hash"] = semantic_sha256_hash_ref(
+        {key: value for key, value in record.items() if key != "intent_hash"}
+    )
+    return record
+
+
 def _agent_context(work_intent=None) -> dict:
     selected = work_intent or _work_intent()
     policy = resolve_runtime_policy({"user_message": "compatibility"})
@@ -331,6 +344,53 @@ def test_product_proposal_rejects_unavailable_scoped_capability() -> None:
         )
 
     assert raised.value.error_code == "PLAN_STAGE_REQUEST_INVALID"
+
+
+def test_typed_operation_scopes_provider_capability_catalog_by_default() -> None:
+    client = FakeClient()
+    work_intent = _typed_work_intent()
+
+    result = _run(_service(client), work_intent=work_intent)
+
+    generation_input = json.loads(
+        client.generation_calls[0]["messages"][1]["content"]
+    )
+    assert result.directive == "CONTINUE"
+    assert generation_input["capability_catalog"] == [
+        {
+            "capability_id": CHAT_CAPABILITY_ID,
+            "allowed_logical_step_types": ["LOCAL_CAPABILITY"],
+            "operation_semantics": ["GENERATE"],
+        }
+    ]
+
+
+def test_typed_operation_rejects_unrelated_local_capability_step() -> None:
+    unrelated = build_local_skill_capability(
+        skill_id="FINANCE.PROJECT_PNL.GET",
+        exact_skill_version="2.0.0",
+        skill_semantic_hash=HASH_A,
+        input_contract_ref="contract://finance/project-pnl-get-input/v2",
+        output_contract_ref="contract://finance/project-pnl-get-output/v2",
+        runtime_contract_ref="contract://nsl/runtime/v1",
+        trust_policy_id="nsl-local-read-v1",
+    )
+    candidate = deepcopy(_candidate())
+    candidate["logical_steps"][0]["capability_hint"] = unrelated[
+        "capability_id"
+    ]
+
+    with pytest.raises(PlanCandidateStageError) as raised:
+        _bind(
+            candidate,
+            work_intent=_typed_work_intent(),
+            agent_context=_agent_context(_typed_work_intent()),
+            capability_snapshot=_snapshot(
+                capabilities=(*DEFAULT_P5_CAPABILITIES, unrelated)
+            ),
+        )
+
+    assert raised.value.error_code == "CANDIDATE_CAPABILITY_UNKNOWN"
 
 
 def _bind(candidate=None, **overrides):
