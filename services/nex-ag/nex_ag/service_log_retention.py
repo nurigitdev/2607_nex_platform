@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from nex_runtime import SERVICE_RUNTIME_OPERATION_SPECS as SERVICE_SPECS
+from nex_runtime import SERVICE_SPECS
 from nex_ag.service_auth import resolve_ag_outbound_service_token
 
 
@@ -32,6 +32,19 @@ class AgServiceLogRetentionClient(Protocol):
         max_delete_count: int | None = None,
         requested_by: dict[str, Any] | None = None,
         idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        ...
+
+    def list_history(
+        self,
+        service_id: str,
+        *,
+        request_id: str,
+        trace_id: str,
+        mode: str | None = None,
+        execution_status: str | None = None,
+        idempotency_key: str | None = None,
+        limit: int = 100,
     ) -> dict[str, Any]:
         ...
 
@@ -88,6 +101,33 @@ class HttpAgServiceLogRetentionClient:
             ),
         )
 
+    def list_history(
+        self,
+        service_id: str,
+        *,
+        request_id: str,
+        trace_id: str,
+        mode: str | None = None,
+        execution_status: str | None = None,
+        idempotency_key: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        return self._request(
+            "GET",
+            service_id,
+            "/internal/v1/service-logs/retention/history",
+            request_id=request_id,
+            trace_id=trace_id,
+            params=_compact_payload(
+                {
+                    "mode": mode,
+                    "execution_status": execution_status,
+                    "idempotency_key": idempotency_key,
+                    "limit": limit,
+                }
+            ),
+        )
+
     def _request(
         self,
         method: str,
@@ -97,6 +137,7 @@ class HttpAgServiceLogRetentionClient:
         request_id: str,
         trace_id: str,
         json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         base_url = self._base_url_for_service(service_id)
         token = resolve_ag_outbound_service_token(
@@ -104,18 +145,20 @@ class HttpAgServiceLogRetentionClient:
             audience=service_id,
         )
         try:
-            response = httpx.request(
-                method,
-                f"{base_url}{path}",
-                json=json,
-                headers={
+            request_kwargs: dict[str, Any] = {
+                "headers": {
                     "Authorization": f"Bearer {token}",
                     "X-Request-ID": request_id,
                     "traceparent": f"00-{trace_id}-00f067aa0ba902b7-01",
                     "X-Service-ID": "nex-ag",
                 },
-                timeout=self.timeout_seconds,
-            )
+                "timeout": self.timeout_seconds,
+            }
+            if json is not None:
+                request_kwargs["json"] = json
+            if params is not None:
+                request_kwargs["params"] = params
+            response = httpx.request(method, f"{base_url}{path}", **request_kwargs)
         except httpx.HTTPError as exc:
             raise AgServiceLogRetentionError(
                 status_code=503,
@@ -214,6 +257,8 @@ def ag_service_log_retention_token_env(service_id: str) -> str:
         "nex-cx": "CX",
         "nex-mo": "MO",
         "nex-wc": "WC",
+        "nex-eos": "EOS",
+        "nex-wa": "WA",
     }
     return f"NEX_AG_TO_{suffix_by_service[service_id]}_SERVICE_TOKEN"
 

@@ -161,6 +161,108 @@ paths:
       responses:
         "200": {description: Server-issued role-aware administration capabilities.}
         "401": {description: Browser session is missing or invalid.}
+  /api/v1/administration/platform/operations/logs:
+    get:
+      operationId: searchAePlatformOperationsLogs
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      parameters:
+        - {name: service_ids, in: query, required: false, schema: {type: string}}
+        - {name: severity, in: query, required: false, schema: {type: string}}
+        - {name: event_code, in: query, required: false, schema: {type: string}}
+        - {name: trace_id, in: query, required: false, schema: {type: string}}
+        - {name: request_id, in: query, required: false, schema: {type: string}}
+        - {name: job_id, in: query, required: false, schema: {type: string}}
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: until, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        "200": {description: Tenant-safe browser projection of bounded AG owner-service log aggregation.}
+        "403": {description: Platform observe authority is missing.}
+  /api/v1/administration/platform/operations/logs/{log_id}:
+    get:
+      operationId: getAePlatformOperationsLogDetail
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      parameters:
+        - {name: log_id, in: path, required: true, schema: {type: string}}
+        - {name: service_id, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: Safe structured log detail without raw payload or secret material.}
+        "403": {description: Platform observe authority is missing.}
+  /api/v1/administration/platform/operations/logs/retention/dry-run:
+    get:
+      operationId: getAePlatformLogRetentionDryRun
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      responses:
+        "200": {description: Bounded owner-service retention dry-run projection.}
+  /api/v1/administration/platform/operations/logs/retention/history:
+    get:
+      operationId: getAePlatformLogRetentionHistory
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      responses:
+        "200": {description: Bounded owner-service retention execution history.}
+  /api/v1/administration/platform/operations/logs/retention/{service_id}/purge:
+    post:
+      operationId: executeAePlatformLogRetention
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:control"]
+      parameters:
+        - {name: service_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: AG-authorized owner-service retention result.}
+        "403": {description: Platform control authority is missing.}
+  /api/v1/administration/platform/operations/observability/dashboard:
+    get:
+      operationId: getAePlatformObservabilityDashboard
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      responses:
+        "200": {description: "SLO, alert, and incident-safe platform projection."}
+  /api/v1/administration/platform/operations/observability/alerts/{alert_id}/acknowledge:
+    post:
+      operationId: acknowledgeAePlatformAlert
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:control"]
+      parameters:
+        - {name: alert_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Alert acknowledgement was recorded by AG.}
+  /api/v1/administration/platform/operations/observability/alerts/{alert_id}/suppress:
+    post:
+      operationId: suppressAePlatformAlert
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:control"]
+      parameters:
+        - {name: alert_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Alert suppression was recorded by AG.}
+  /api/v1/administration/platform/operations/diagnostic-sessions:
+    get:
+      operationId: getAePlatformDiagnosticSessions
+      tags: [Administration, Operations]
+      x-nex-required-user-scopes: [workspace:use, "platform:operations:observe"]
+      responses:
+        "200": {description: Metadata-only diagnostic evidence session projection.}
+        "403": {description: Platform observe authority is missing.}
   /api/v1/administration/platform/tenants:
     post:
       operationId: provisionAeAdministrationTenant

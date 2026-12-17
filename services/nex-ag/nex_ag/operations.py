@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -71,7 +72,11 @@ from nex_runtime import (
     trace_id_from_headers,
     worker_heartbeat_is_stale,
 )
-from nex_ag.service_auth import authorize_ag_service_request
+from nex_ag.operational_authority import AG_PLATFORM_CONTROL, AG_PLATFORM_OBSERVE
+from nex_ag.service_auth import (
+    authorize_ag_operational_request,
+    authorize_ag_service_request,
+)
 from nex_ag.job_control import (
     AgJobControlClient,
     AgJobControlError,
@@ -1493,6 +1498,7 @@ def register_service_log_routes(
         job_id: str | None = None,
         subject_type: str | None = None,
         subject_id: str | None = None,
+        event_code: str | None = None,
         q: str | None = None,
         since: str | None = None,
         until: str | None = None,
@@ -1500,7 +1506,7 @@ def register_service_log_routes(
         cursor: str | None = None,
         limit: int = Query(default=50, ge=1),
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         filter_problem = _validate_service_log_filters(
@@ -1555,6 +1561,7 @@ def register_service_log_routes(
                     limit=options.limit,
                     request_id=request_id_from_headers(request),
                     request_trace_id=trace_id_from_headers(request),
+                    event_code=event_code,
                 )
             except (AgServiceLogAggregationError, OperationsQueryError) as exc:
                 return problem_response(
@@ -1604,10 +1611,13 @@ def register_service_log_routes(
         request: Request,
         authorization: str | None = Header(default=None),
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         return build_service_log_query_policy_projection(
+            service_ids=(
+                AG_SERVICE_LOG_SOURCE_IDS if api_aggregator is not None else None
+            ),
             request_trace_id=trace_id_from_headers(request),
         )
 
@@ -1619,7 +1629,7 @@ def register_service_log_routes(
         retention_days: int = Query(default=DEFAULT_SERVICE_LOG_RETENTION_DAYS, ge=1),
         limit: int = Query(default=DEFAULT_SERVICE_LOG_LIMIT, ge=1),
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         filter_problem = _validate_service_log_filters(
@@ -1629,9 +1639,23 @@ def register_service_log_routes(
             logger_name=None,
             subject_type=None,
             subject_id=None,
+            allowed_service_ids=(
+                AG_SERVICE_LOG_SOURCE_IDS if api_aggregator is not None else None
+            ),
         )
         if filter_problem is not None:
             return filter_problem
+        if api_aggregator is not None:
+            return _build_api_service_log_retention_dry_run_projection(
+                control_client=control_client,
+                service_ids=(
+                    (service_id,) if service_id is not None else AG_SERVICE_LOG_SOURCE_IDS
+                ),
+                retention_days=retention_days,
+                limit=limit,
+                request_id=request_id_from_headers(request),
+                trace_id=trace_id_from_headers(request),
+            )
         return build_service_log_retention_dry_run_projection(
             service_log_stores=service_log_stores,
             registry=registry,
@@ -1657,7 +1681,7 @@ def register_service_log_routes(
         cursor: str | None = None,
         limit: int = Query(default=DEFAULT_SERVICE_LOG_RETENTION_HISTORY_LIMIT, ge=1),
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         filter_problem = _validate_service_log_filters(
@@ -1667,6 +1691,9 @@ def register_service_log_routes(
             logger_name=None,
             subject_type=None,
             subject_id=None,
+            allowed_service_ids=(
+                AG_SERVICE_LOG_SOURCE_IDS if api_aggregator is not None else None
+            ),
         )
         if filter_problem is not None:
             return filter_problem
@@ -1681,6 +1708,21 @@ def register_service_log_routes(
         if isinstance(query_options, JSONResponse):
             return query_options
         try:
+            if api_aggregator is not None:
+                return _build_api_service_log_retention_history_projection(
+                    control_client=control_client,
+                    service_ids=(
+                        (service_id,)
+                        if service_id is not None
+                        else AG_SERVICE_LOG_SOURCE_IDS
+                    ),
+                    mode=mode,
+                    execution_status=execution_status,
+                    idempotency_key=idempotency_key,
+                    query_options=query_options,
+                    request_id=request_id_from_headers(request),
+                    trace_id=trace_id_from_headers(request),
+                )
             return build_service_log_retention_history_projection(
                 service_log_stores=service_log_stores,
                 registry=registry,
@@ -1715,7 +1757,7 @@ def register_service_log_routes(
         payload: dict[str, Any] | None = None,
         authorization: str | None = Header(default=None),
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_control_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         filter_problem = _validate_service_log_filters(
@@ -1725,6 +1767,9 @@ def register_service_log_routes(
             logger_name=None,
             subject_type=None,
             subject_id=None,
+            allowed_service_ids=(
+                AG_SERVICE_LOG_SOURCE_IDS if api_aggregator is not None else None
+            ),
         )
         if filter_problem is not None:
             return filter_problem
@@ -1790,7 +1835,7 @@ def register_service_log_routes(
         authorization: str | None = Header(default=None),
         service_id: str | None = None,
     ):
-        auth_problem = _authorize_ag_request(request, authorization)
+        auth_problem = _authorize_ag_log_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
         if api_aggregator is not None:
@@ -5164,9 +5209,13 @@ def build_service_log_projection(
 def build_service_log_query_policy_projection(
     *,
     retention_days: int = DEFAULT_SERVICE_LOG_RETENTION_DAYS,
+    service_ids: Sequence[str] | None = None,
     request_trace_id: str | None = None,
 ) -> dict[str, Any]:
-    policy = service_log_query_policy(retention_days=retention_days)
+    policy = service_log_query_policy(
+        retention_days=retention_days,
+        service_ids=service_ids,
+    )
     projection = {
         "projection_schema_version": AG_SERVICE_LOG_QUERY_POLICY_PROJECTION_SCHEMA_VERSION,
         "projection_status": "READY",
@@ -5314,6 +5363,229 @@ def build_service_log_retention_dry_run_projection(
     return projection
 
 
+def _build_api_service_log_retention_dry_run_projection(
+    *,
+    control_client: AgServiceLogRetentionClient,
+    service_ids: Sequence[str],
+    retention_days: int,
+    limit: int,
+    request_id: str,
+    trace_id: str,
+) -> dict[str, Any]:
+    normalized_retention_days = normalize_service_log_retention_days(retention_days)
+    normalized_limit = normalize_service_log_limit(limit)
+    checked_at = _utc_now()
+    checked_dt = _parse_operation_timestamp(checked_at, field_name="checked_at")
+    retention_cutoff = (
+        checked_dt - timedelta(days=normalized_retention_days)
+    ).isoformat().replace("+00:00", "Z")
+    source_statuses: dict[str, dict[str, Any]] = {}
+    responses: dict[str, dict[str, Any]] = {}
+
+    def collect(selected_service_id: str) -> dict[str, Any]:
+        return control_client.purge_logs(
+            selected_service_id,
+            request_id=request_id,
+            trace_id=trace_id,
+            retention_cutoff=retention_cutoff,
+            retention_days=normalized_retention_days,
+            checked_at=checked_at,
+            dry_run=True,
+            delete_enabled=False,
+            max_delete_count=DEFAULT_SERVICE_LOG_RETENTION_MAX_DELETE_COUNT,
+            requested_by={
+                "actor_type": "service",
+                "actor_id": "nex-ag",
+                "service_id": "nex-ag",
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=min(4, len(service_ids))) as executor:
+        futures = {
+            executor.submit(collect, selected_service_id): selected_service_id
+            for selected_service_id in service_ids
+        }
+        for future in as_completed(futures):
+            selected_service_id = futures[future]
+            try:
+                response = future.result()
+                responses[selected_service_id] = response
+                source_statuses[selected_service_id] = {
+                    "status": "READY",
+                    "candidate_count": int(response.get("candidate_count", 0)),
+                    "deleted_count": int(response.get("deleted_count", 0)),
+                }
+            except AgServiceLogRetentionError as exc:
+                source_statuses[selected_service_id] = {
+                    "status": "UNAVAILABLE" if exc.retryable else "DEGRADED",
+                    "candidate_count": 0,
+                    "deleted_count": 0,
+                    "error_code": exc.error_code,
+                    "retryable": exc.retryable,
+                }
+
+    total_candidates = sum(
+        int(item.get("candidate_count", 0)) for item in responses.values()
+    )
+    projection_status = (
+        "DEGRADED"
+        if any(item["status"] != "READY" for item in source_statuses.values())
+        else "READY"
+    )
+    return {
+        "projection_schema_version": (
+            AG_SERVICE_LOG_RETENTION_DRY_RUN_PROJECTION_SCHEMA_VERSION
+        ),
+        "projection_status": projection_status,
+        "checked_at": checked_at,
+        "filters": {
+            "service_id": service_ids[0] if len(service_ids) == 1 else None,
+            "service_ids": list(service_ids),
+            "retention_days": normalized_retention_days,
+            "limit": normalized_limit,
+        },
+        "retention_cutoff": retention_cutoff,
+        "dry_run": {
+            "delete_enabled": False,
+            "purge_execution": "owner_service_control_api",
+            "storage_owner": "service-local",
+            "candidate_details_available": False,
+        },
+        "retention_candidates": [],
+        "summary": {
+            "retention_days": normalized_retention_days,
+            "retention_cutoff": retention_cutoff,
+            "selected_service_count": len(service_ids),
+            "source_statuses": _count_statuses(source_statuses),
+            "total_candidate_count": total_candidates,
+            "returned_candidate_count": 0,
+            "by_service": {
+                service_id: int(response.get("candidate_count", 0))
+                for service_id, response in sorted(responses.items())
+            },
+        },
+        "source_statuses": dict(sorted(source_statuses.items())),
+        "pagination": {
+            "limit": normalized_limit,
+            "returned": 0,
+            "next_cursor": None,
+        },
+        "request_trace_id": trace_id,
+    }
+
+
+def _build_api_service_log_retention_history_projection(
+    *,
+    control_client: AgServiceLogRetentionClient,
+    service_ids: Sequence[str],
+    mode: str | None,
+    execution_status: str | None,
+    idempotency_key: str | None,
+    query_options: OperationQueryOptions,
+    request_id: str,
+    trace_id: str,
+) -> dict[str, Any]:
+    normalized_mode = _normalize_service_log_retention_history_mode(mode)
+    normalized_status = _normalize_service_log_retention_history_status(
+        execution_status
+    )
+    source_statuses: dict[str, dict[str, Any]] = {}
+    history_entries: list[dict[str, Any]] = []
+
+    def collect(selected_service_id: str) -> dict[str, Any]:
+        return control_client.list_history(
+            selected_service_id,
+            request_id=request_id,
+            trace_id=trace_id,
+            mode=normalized_mode,
+            execution_status=normalized_status,
+            idempotency_key=idempotency_key,
+            limit=500,
+        )
+
+    with ThreadPoolExecutor(max_workers=min(4, len(service_ids))) as executor:
+        futures = {
+            executor.submit(collect, selected_service_id): selected_service_id
+            for selected_service_id in service_ids
+        }
+        for future in as_completed(futures):
+            selected_service_id = futures[future]
+            try:
+                response = future.result()
+                items = response.get("items")
+                if not isinstance(items, list) or any(
+                    not isinstance(item, Mapping) for item in items
+                ):
+                    raise AgServiceLogRetentionError(
+                        502,
+                        "ag.service_log_retention_history_response_invalid",
+                        "Service log retention history response is invalid.",
+                        True,
+                    )
+                projected = [deepcopy(dict(item)) for item in items]
+                projected = _filter_records_by_operation_time(
+                    projected,
+                    query_options,
+                    timestamp_field="recorded_at",
+                )
+                history_entries.extend(projected)
+                source_statuses[selected_service_id] = {
+                    "status": "READY",
+                    "history_count": len(projected),
+                }
+            except AgServiceLogRetentionError as exc:
+                source_statuses[selected_service_id] = {
+                    "status": "UNAVAILABLE" if exc.retryable else "DEGRADED",
+                    "history_count": 0,
+                    "error_code": exc.error_code,
+                    "retryable": exc.retryable,
+                }
+
+    page = _apply_operation_query_options(
+        history_entries,
+        query_options,
+        timestamp_field="recorded_at",
+        tie_breaker_fields=("service_id", "execution_id"),
+    )
+    projection_status = (
+        "DEGRADED"
+        if any(item["status"] != "READY" for item in source_statuses.values())
+        else "READY"
+    )
+    return {
+        "projection_schema_version": (
+            AG_SERVICE_LOG_RETENTION_HISTORY_PROJECTION_SCHEMA_VERSION
+        ),
+        "projection_status": projection_status,
+        "checked_at": _utc_now(),
+        "filters": {
+            "service_id": service_ids[0] if len(service_ids) == 1 else None,
+            "service_ids": list(service_ids),
+            "mode": normalized_mode,
+            "execution_status": normalized_status,
+            "idempotency_key": idempotency_key,
+            **query_options.to_filter_dict(),
+        },
+        "retention_history": page["items"],
+        "summary": _summarize_service_log_retention_history_projection(
+            page["items"],
+            source_statuses=source_statuses,
+            selected_service_count=len(service_ids),
+        ),
+        "source_statuses": dict(sorted(source_statuses.items())),
+        "pagination": page["pagination"],
+        "request_trace_id": trace_id,
+    }
+
+
+def _count_statuses(source_statuses: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in source_statuses.values():
+        status = str(item.get("status") or "UNKNOWN")
+        counts[status] = counts.get(status, 0) + 1
+    return counts
+
+
 def build_service_log_retention_history_projection(
     *,
     service_log_stores: Mapping[str, ServiceLogStore] | None = None,
@@ -5430,14 +5702,16 @@ def build_service_log_retention_history_projection(
 def service_log_query_policy(
     *,
     retention_days: int = DEFAULT_SERVICE_LOG_RETENTION_DAYS,
+    service_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     normalized_retention_days = normalize_service_log_retention_days(retention_days)
+    applies_to = sorted(set(service_ids or SERVICE_SPECS))
     return {
         "policy_schema_version": SERVICE_LOG_QUERY_POLICY_SCHEMA_VERSION,
         "policy_id": SERVICE_LOG_QUERY_POLICY_ID,
         "status": "ACTIVE",
         "owner_service": "nex-ag",
-        "applies_to": sorted(SERVICE_SPECS),
+        "applies_to": applies_to,
         "query": {
             "default_limit": DEFAULT_SERVICE_LOG_LIMIT,
             "max_limit": MAX_SERVICE_LOG_LIMIT,
@@ -7065,6 +7339,32 @@ def _authorize_ag_request(
     authorization: str | None,
 ) -> JSONResponse | None:
     return authorize_ag_service_request(request, authorization)
+
+
+def _authorize_ag_log_request(
+    request: Request,
+    authorization: str | None,
+) -> JSONResponse | None:
+    return authorize_ag_operational_request(
+        request,
+        authorization,
+        authority_class=AG_PLATFORM_OBSERVE,
+        error_code="AG_PLATFORM_LOG_OBSERVE_AUTHORITY_REQUIRED",
+        error_detail="Platform log observation authority is required.",
+    )
+
+
+def _authorize_ag_log_control_request(
+    request: Request,
+    authorization: str | None,
+) -> JSONResponse | None:
+    return authorize_ag_operational_request(
+        request,
+        authorization,
+        authority_class=AG_PLATFORM_CONTROL,
+        error_code="AG_PLATFORM_LOG_CONTROL_AUTHORITY_REQUIRED",
+        error_detail="Platform log control authority is required.",
+    )
 
 
 def _validate_job_operation_filters(

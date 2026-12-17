@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { OperationsSummaryProjection } from "../../app/api/operationsClientPort";
+import type { AdministrationCapabilities } from "../../app/api/administrationClientPort";
 import { useOptionalInstalledRuntime } from "../../app/providers/RuntimeProvider";
 import { OperationsPage } from "./OperationsPage";
 
@@ -9,15 +10,22 @@ export function OperationsRuntimeRoute() {
   const [summary, setSummary] = useState<OperationsSummaryProjection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [capabilities, setCapabilities] = useState<AdministrationCapabilities | null>(null);
 
   async function refresh() {
     if (!runtime) return;
     setLoading(true);
     setError(null);
     try {
-      setSummary(await runtime.clients.operations.getSummary());
+      const [nextSummary, nextCapabilities] = await Promise.all([
+        runtime.clients.operations.getSummary(),
+        runtime.clients.administration.getCapabilities(),
+      ]);
+      setSummary(nextSummary);
+      setCapabilities(nextCapabilities);
     } catch (cause) {
       setSummary(null);
+      setCapabilities(null);
       setError(messageFor(cause));
     } finally {
       setLoading(false);
@@ -25,7 +33,7 @@ export function OperationsRuntimeRoute() {
   }
 
   useEffect(() => { void refresh(); }, [runtime]);
-  return <OperationsPage summary={summary} loading={loading} error={error} onRefresh={refresh} />;
+  return <OperationsPage summary={summary} loading={loading} error={error} onRefresh={refresh} platformClient={runtime?.clients.operations ?? null} platformObserve={capabilities?.platformObserve ?? false} platformControl={capabilities?.platformControl ?? false} />;
 }
 
 function messageFor(error: unknown) {

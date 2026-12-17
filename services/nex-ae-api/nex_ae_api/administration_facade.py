@@ -6,11 +6,12 @@ import json
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote
 
 import httpx
-from fastapi import FastAPI, Header, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from nex_runtime import (
     DEFAULT_USER_SCOPE,
@@ -43,6 +44,18 @@ AE_TENANT_AUDIT_READ_SCOPE = "tenant:audit:read"
 AE_TENANT_OPERATIONS_OBSERVE_SCOPE = "tenant:operations:observe"
 AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE = "platform:operations:observe"
 AE_PLATFORM_OPERATIONS_CONTROL_SCOPE = "platform:operations:control"
+
+AE_PLATFORM_OPERATIONS_BASE_PATH = "/api/v1/administration/platform/operations"
+_OWNER_SERVICE_IDS = (
+    "nex-oa",
+    "nex-ag",
+    "nex-ae-api",
+    "nex-cx",
+    "nex-mo",
+    "nex-wc",
+    "nex-eos",
+    "nex-wa",
+)
 
 DEFAULT_OA_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-oa'].default_port}"
 DEFAULT_AG_BASE_URL = f"http://127.0.0.1:{SERVICE_SPECS['nex-ag'].default_port}"
@@ -250,6 +263,297 @@ def register_administration_facade_routes(
                 "service_token_included": False,
             },
         }
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/logs/policy",
+        response_model=None,
+    )
+    def platform_log_policy(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_operations_forward(
+            request,
+            authorization,
+            client,
+            method="GET",
+            suffix="logs/policy",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/logs/retention/dry-run",
+        response_model=None,
+    )
+    def platform_log_retention_dry_run(
+        request: Request,
+        service_id: str | None = None,
+        retention_days: int = Query(default=30, ge=1, le=365),
+        limit: int = Query(default=100, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+    ):
+        params = [
+            ("retention_days", str(retention_days)),
+            ("limit", str(limit)),
+        ]
+        if service_id is not None:
+            params.append(("service_id", _owner_service_id(service_id)))
+        return _platform_operations_forward(
+            request,
+            authorization,
+            client,
+            method="GET",
+            suffix="logs/retention/dry-run",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/logs/retention/history",
+        response_model=None,
+    )
+    def platform_log_retention_history(
+        request: Request,
+        service_id: str | None = None,
+        mode: str | None = None,
+        execution_status: str | None = None,
+        cursor: str | None = None,
+        limit: int = Query(default=100, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+    ):
+        params = [("limit", str(limit))]
+        if service_id is not None:
+            params.append(("service_id", _owner_service_id(service_id)))
+        for key, value in (
+            ("mode", mode),
+            ("execution_status", execution_status),
+            ("cursor", cursor),
+        ):
+            if value is not None and value.strip():
+                params.append((key, value.strip()))
+        return _platform_operations_forward(
+            request,
+            authorization,
+            client,
+            method="GET",
+            suffix="logs/retention/history",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(AE_PLATFORM_OPERATIONS_BASE_PATH + "/logs", response_model=None)
+    def platform_logs(
+        request: Request,
+        service_ids: str | None = None,
+        severity: str | None = None,
+        event_code: str | None = None,
+        q: str | None = None,
+        trace_id: str | None = None,
+        request_id: str | None = None,
+        job_id: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        cursor: str | None = None,
+        limit: int = Query(default=100, ge=1, le=500),
+        authorization: str | None = Header(default=None),
+    ):
+        params = [("limit", str(limit))]
+        if service_ids is not None:
+            params.append(("service_ids", _owner_service_ids(service_ids)))
+        for key, value in (
+            ("severity", severity),
+            ("event_code", event_code),
+            ("q", q),
+            ("trace_id", trace_id),
+            ("request_id", request_id),
+            ("job_id", job_id),
+            ("since", since),
+            ("until", until),
+            ("cursor", cursor),
+        ):
+            if value is not None and value.strip():
+                params.append((key, value.strip()))
+        return _platform_operations_forward(
+            request,
+            authorization,
+            client,
+            method="GET",
+            suffix="logs",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/logs/{log_id}",
+        response_model=None,
+    )
+    def platform_log_detail(
+        log_id: str,
+        request: Request,
+        service_id: str | None = None,
+        authorization: str | None = Header(default=None),
+    ):
+        params = (
+            [("service_id", _owner_service_id(service_id))]
+            if service_id is not None
+            else None
+        )
+        return _platform_operations_forward(
+            request,
+            authorization,
+            client,
+            method="GET",
+            suffix=f"logs/{_path(log_id)}",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/observability/dashboard",
+        response_model=None,
+    )
+    def platform_observability_dashboard(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_observability_forward(
+            request,
+            authorization,
+            client,
+            suffix="dashboard",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/observability/slos",
+        response_model=None,
+    )
+    def platform_slos(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_observability_forward(
+            request,
+            authorization,
+            client,
+            suffix="slos",
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/observability/alerts",
+        response_model=None,
+    )
+    def platform_alerts(
+        request: Request,
+        service_id: str | None = None,
+        state: str | None = None,
+        limit: int = Query(default=100, ge=1, le=200),
+        authorization: str | None = Header(default=None),
+    ):
+        params = [("limit", str(limit))]
+        if service_id is not None:
+            params.append(("service_id", _owner_service_id(service_id)))
+        if state is not None and state.strip():
+            params.append(("state", state.strip()))
+        return _platform_observability_forward(
+            request,
+            authorization,
+            client,
+            suffix="alerts",
+            params=params,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.get(
+        AE_PLATFORM_OPERATIONS_BASE_PATH + "/diagnostic-sessions",
+        response_model=None,
+    )
+    def platform_diagnostic_sessions(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        auth = _browser_auth(
+            request,
+            authorization,
+            required_scope=AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+        if isinstance(auth, JSONResponse):
+            return auth
+        return _diagnostic_session_metadata()
+
+    @app.post(
+        AE_PLATFORM_OPERATIONS_BASE_PATH
+        + "/observability/alerts/{alert_id}/acknowledge",
+        response_model=None,
+    )
+    def acknowledge_platform_alert(
+        alert_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_operations_control_forward(
+            request,
+            authorization,
+            client,
+            suffix=f"observability/alerts/{_path(alert_id)}/acknowledge",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.post(
+        AE_PLATFORM_OPERATIONS_BASE_PATH
+        + "/observability/alerts/{alert_id}/suppress",
+        response_model=None,
+    )
+    def suppress_platform_alert(
+        alert_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_operations_control_forward(
+            request,
+            authorization,
+            client,
+            suffix=f"observability/alerts/{_path(alert_id)}/suppress",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
+
+    @app.post(
+        AE_PLATFORM_OPERATIONS_BASE_PATH
+        + "/logs/retention/{service_id}/purge",
+        response_model=None,
+    )
+    def purge_platform_logs(
+        service_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ):
+        return _platform_operations_control_forward(
+            request,
+            authorization,
+            client,
+            suffix=f"logs/retention/{_owner_service_id(service_id)}/purge",
+            payload=payload,
+            oa_session_client=oa_session_client,
+            session_mode=session_mode,
+        )
 
     @app.post("/api/v1/administration/platform/tenants", response_model=None)
     def provision_tenant(
@@ -835,6 +1139,170 @@ def register_administration_facade_routes(
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
+
+
+def _platform_operations_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    method: str,
+    suffix: str,
+    params: Sequence[tuple[str, str]] | None = None,
+    payload: Mapping[str, Any] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="ag",
+        required_scope=AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+        method=method,
+        path=f"/admin/v1/operations/{suffix}",
+        params=params,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _platform_observability_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    suffix: str,
+    params: Sequence[tuple[str, str]] | None = None,
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="ag",
+        required_scope=AE_PLATFORM_OPERATIONS_OBSERVE_SCOPE,
+        method="GET",
+        path=f"/admin/v1/observability/{suffix}",
+        params=params,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _platform_operations_control_forward(
+    request: Request,
+    authorization: str | None,
+    client: AdministrationAuthorityClient,
+    *,
+    suffix: str,
+    payload: Mapping[str, Any],
+    oa_session_client: OaUserSessionClient | None,
+    session_mode: str | None,
+):
+    path_root = (
+        "/admin/v1/observability/"
+        if suffix.startswith("observability/")
+        else "/admin/v1/operations/"
+    )
+    normalized_suffix = (
+        suffix.removeprefix("observability/")
+        if suffix.startswith("observability/")
+        else suffix
+    )
+    return _forward(
+        request,
+        authorization,
+        client,
+        authority="ag",
+        required_scope=AE_PLATFORM_OPERATIONS_CONTROL_SCOPE,
+        method="POST",
+        path=path_root + normalized_suffix,
+        payload=payload,
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+
+
+def _owner_service_id(value: str) -> str:
+    normalized = value.strip().lower()
+    if normalized not in _OWNER_SERVICE_IDS:
+        raise HTTPException(status_code=400, detail="owner service is not admitted")
+    return normalized
+
+
+def _owner_service_ids(value: str) -> str:
+    selected = tuple(
+        dict.fromkeys(
+            _owner_service_id(item)
+            for item in value.split(",")
+            if item.strip()
+        )
+    )
+    if not selected:
+        raise HTTPException(status_code=400, detail="owner service selection is required")
+    return ",".join(selected)
+
+
+def _diagnostic_session_metadata(
+    environ: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    env = os.environ if environ is None else environ
+    mode = str(env.get("NEX_DIAGNOSTIC_EVIDENCE_MODE", "OFF")).strip().upper()
+    root_value = str(env.get("NEX_DIAGNOSTIC_EVIDENCE_ROOT", "")).strip()
+    root = Path(root_value).resolve() if root_value else None
+    items: list[dict[str, Any]] = []
+    if root is not None and root.is_dir():
+        for session in sorted(root.iterdir(), key=lambda item: item.name, reverse=True):
+            if len(items) >= 100 or not session.is_dir() or session.is_symlink():
+                continue
+            manifest_path = session / "manifest.json"
+            manifest: Mapping[str, Any] = {}
+            integrity_status = "MANIFEST_MISSING"
+            if manifest_path.is_file() and not manifest_path.is_symlink():
+                try:
+                    candidate = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    if isinstance(candidate, Mapping):
+                        manifest = candidate
+                        integrity_status = "MANIFEST_AVAILABLE"
+                    else:
+                        integrity_status = "MANIFEST_INVALID"
+                except (OSError, ValueError):
+                    integrity_status = "MANIFEST_INVALID"
+            files = manifest.get("files")
+            safe_files = files if isinstance(files, list) else []
+            items.append(
+                {
+                    "session_id": str(manifest.get("session_id") or session.name),
+                    "mode": str(manifest.get("mode") or mode),
+                    "created_at": manifest.get("created_at"),
+                    "retention_days": manifest.get("retention_days"),
+                    "raw_content_present": manifest.get("raw_payload_included") is True,
+                    "manifest_digest": manifest.get("manifest_sha256"),
+                    "integrity_status": integrity_status,
+                    "evidence_file_count": len(safe_files),
+                    "evidence_size_bytes": sum(
+                        int(item.get("size_bytes") or 0)
+                        for item in safe_files
+                        if isinstance(item, Mapping)
+                    ),
+                }
+            )
+    return {
+        "projection_schema_version": "ae_platform_diagnostic_sessions.v1",
+        "projection_status": (
+            "READY" if root is not None and root.is_dir() else "NOT_CONFIGURED"
+        ),
+        "evidence_mode": mode,
+        "sessions": items,
+        "metadata": {
+            "raw_payload_included": False,
+            "private_path_included": False,
+            "manifest_only": True,
+        },
+    }
 
 
 def _tenant_oa_forward(

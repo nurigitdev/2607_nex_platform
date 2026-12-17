@@ -48,6 +48,7 @@ DUAL_ADMIN_MODULES = {
     "operator_reviews.py",
 }
 OPERATIONAL_AUTHORITY_MODULES = {
+    "operations.py",
     "platform_observability_operations.py",
     "readiness.py",
     "tenant_observability.py",

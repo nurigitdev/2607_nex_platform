@@ -292,7 +292,9 @@ class AgServiceLogApiAggregator:
         limit: int,
         request_id: str,
         request_trace_id: str,
+        event_code: str | None = None,
     ) -> dict[str, Any]:
+        normalized_event_code = _optional_text(event_code)
         filters = {
             "severity": severity.upper() if severity is not None else None,
             "logger_name": _optional_text(logger_name),
@@ -308,14 +310,16 @@ class AgServiceLogApiAggregator:
             "service_ids": list(plan.service_ids),
             "filters": filters,
             "q": q,
+            "event_code": normalized_event_code,
             "sort": "desc",
         }
         query_digest = semantic_sha256_hash_ref(query_identity)
         offset = decode_ag_service_log_cursor(cursor, query_digest=query_digest)
         normalized_limit = min(max(1, int(limit)), AG_SERVICE_LOG_MAX_SOURCE_SCAN)
-        target_count = min(
-            AG_SERVICE_LOG_MAX_SOURCE_SCAN,
-            offset + normalized_limit + 1,
+        target_count = (
+            AG_SERVICE_LOG_MAX_SOURCE_SCAN
+            if q is not None or normalized_event_code is not None
+            else min(AG_SERVICE_LOG_MAX_SOURCE_SCAN, offset + normalized_limit + 1)
         )
 
         source_results = self._fan_out_lists(
@@ -335,6 +339,12 @@ class AgServiceLogApiAggregator:
             has_more_source_data = has_more_source_data or result["has_more"]
         if q is not None:
             logs = [entry for entry in logs if _matches_query(entry, q)]
+        if normalized_event_code is not None:
+            logs = [
+                entry
+                for entry in logs
+                if _entry_event_code(entry) == normalized_event_code
+            ]
         logs.sort(key=_service_log_sort_key, reverse=True)
         page = logs[offset : offset + normalized_limit]
         next_offset = offset + len(page)
@@ -370,6 +380,7 @@ class AgServiceLogApiAggregator:
                 "service_ids": list(plan.service_ids),
                 **filters,
                 "q": q,
+                "event_code": normalized_event_code,
                 "since": observed_from,
                 "until": observed_to,
                 "sort": "desc",
@@ -808,6 +819,18 @@ def _matches_query(entry: Mapping[str, Any], query: str) -> bool:
         sort_keys=True,
         default=str,
     ).casefold()
+
+
+def _entry_event_code(entry: Mapping[str, Any]) -> str | None:
+    direct = entry.get("event_code")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    attributes = entry.get("attributes")
+    if isinstance(attributes, Mapping):
+        nested = attributes.get("event_code")
+        if isinstance(nested, str) and nested.strip():
+            return nested.strip()
+    return None
 
 
 def _service_log_summary(entry: Mapping[str, Any]) -> dict[str, Any]:

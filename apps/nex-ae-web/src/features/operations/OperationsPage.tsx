@@ -1,19 +1,26 @@
 import { RefreshCw } from "lucide-react";
 
-import type { OperationsSummaryProjection } from "../../app/api/operationsClientPort";
+import type { OperationsClientPort, OperationsSummaryProjection } from "../../app/api/operationsClientPort";
 import { Button, EmptyState, StatusPill } from "../../design-system/components";
 import styles from "./OperationsPage.module.css";
+import { PlatformOperationsWorkspace } from "./PlatformOperationsWorkspace";
 
 export function OperationsPage({
   summary = null,
   loading = false,
   error = null,
   onRefresh,
+  platformClient = null,
+  platformObserve = false,
+  platformControl = false,
 }: {
   readonly summary?: OperationsSummaryProjection | null;
   readonly loading?: boolean;
   readonly error?: string | null;
   readonly onRefresh?: () => Promise<void> | void;
+  readonly platformClient?: OperationsClientPort | null;
+  readonly platformObserve?: boolean;
+  readonly platformControl?: boolean;
 }) {
   return (
     <section className={styles.page} aria-labelledby="operations-title">
@@ -50,6 +57,7 @@ export function OperationsPage({
           </section>
         </>
       )}
+      {platformClient && platformObserve ? <PlatformOperationsWorkspace client={platformClient} canControl={platformControl} /> : null}
     </section>
   );
 }

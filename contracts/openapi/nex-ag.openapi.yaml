@@ -461,19 +461,7 @@ paths:
       tags:
         - Operations
       parameters:
-        - name: service_id
-          in: query
-          required: false
-          description: Single owner-service selection for an ordinary time-range query.
-          schema:
-            $ref: "#/components/schemas/OwnerServiceId"
-        - name: service_ids
-          in: query
-          required: false
-          description: Comma-separated explicit owner-service set. Correlation queries search every admitted owner regardless of this value.
-          schema:
-            type: string
-            minLength: 1
+        - $ref: "#/components/parameters/serviceId"
         - name: recent_limit
           in: query
           required: false
@@ -2690,7 +2678,19 @@ paths:
       tags:
         - Operations
       parameters:
-        - $ref: "#/components/parameters/serviceId"
+        - name: service_id
+          in: query
+          required: false
+          description: Single owner-service selection for an ordinary time-range query.
+          schema:
+            $ref: "#/components/schemas/OwnerServiceId"
+        - name: service_ids
+          in: query
+          required: false
+          description: Comma-separated explicit owner-service set. Correlation queries search every admitted owner regardless of this value.
+          schema:
+            type: string
+            minLength: 1
         - name: severity
           in: query
           required: false
@@ -2703,6 +2703,14 @@ paths:
             type: string
             minLength: 1
             maxLength: 160
+        - name: event_code
+          in: query
+          required: false
+          description: Exact structured event-code match after bounded owner-source fan-out.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
         - name: trace_id
           in: query
           required: false

@@ -1,0 +1,54 @@
+.workspace { border-top: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); min-width: 0; padding-top: var(--nex-space-4); }
+.workspaceHeader { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }
+.workspaceHeader span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.workspaceHeader h2 { font: var(--nex-text-heading); margin: var(--nex-space-1) 0 0; }
+.logWorkspace, .signalPanel, .retentionPanel { display: grid; gap: var(--nex-space-4); min-width: 0; }
+.filterBar { align-items: end; display: grid; gap: var(--nex-space-3); grid-template-columns: 130px 150px minmax(140px, 1fr) 150px minmax(180px, 1.2fr) auto; }
+.serviceSelector { align-items: center; border: 1px solid var(--nex-border-default); display: flex; flex-wrap: wrap; gap: var(--nex-space-3); margin: 0; min-height: 54px; padding: var(--nex-space-2) var(--nex-space-3); }
+.serviceSelector legend { color: var(--nex-text-secondary); font: var(--nex-text-caption); padding-inline: var(--nex-space-1); }
+.sourceStrip { display: grid; gap: 1px; grid-template-columns: repeat(8, minmax(92px, 1fr)); min-height: 58px; }
+.sourceStrip > div { align-items: center; border: 1px solid var(--nex-border-default); display: flex; gap: var(--nex-space-2); justify-content: space-between; padding: var(--nex-space-2); }
+.sourceStrip strong { font-size: 13px; }
+.toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: var(--nex-space-3); min-height: 38px; }
+.toolbar > span { align-items: center; color: var(--nex-text-secondary); display: inline-flex; font: var(--nex-text-caption); gap: var(--nex-space-1); }
+.tableScroll { max-inline-size: 100%; overflow: auto; }
+.logTable { border-collapse: collapse; inline-size: 100%; table-layout: fixed; }
+.logTable th, .logTable td { border-bottom: 1px solid var(--nex-border-default); overflow: hidden; padding: var(--nex-space-2) var(--nex-space-3); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.logTable th { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.logTable tbody tr { block-size: 44px; cursor: pointer; }
+.logTable tbody tr:hover, .selectedRow { background: var(--nex-surface-subtle); }
+.logTable th:nth-child(1), .logTable td:nth-child(1) { inline-size: 166px; }
+.logTable th:nth-child(2), .logTable td:nth-child(2) { inline-size: 100px; }
+.logTable th:nth-child(3), .logTable td:nth-child(3) { inline-size: 72px; }
+.logTable th:nth-child(4), .logTable td:nth-child(4) { inline-size: 180px; }
+.logTable th:nth-child(6), .logTable td:nth-child(6) { inline-size: 150px; }
+.logTable th:nth-child(7), .logTable td:nth-child(7) { inline-size: 110px; }
+.severity { align-items: center; display: inline-flex; gap: var(--nex-space-1); }
+.pagination { display: flex; justify-content: flex-end; gap: var(--nex-space-2); }
+.detail { border: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-3); padding: var(--nex-space-4); }
+.detail > div:first-child { align-items: center; display: flex; justify-content: space-between; }
+.detail h3, .signalPanel h3, .retentionPanel h3 { font: var(--nex-text-heading); margin: 0; }
+.detail dl { display: grid; gap: 1px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.detail dl > div { border: 1px solid var(--nex-border-default); min-width: 0; padding: var(--nex-space-3); }
+.detail dt { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.detail dd { margin: var(--nex-space-1) 0 0; overflow-wrap: anywhere; }
+.detail p { margin: 0; }
+.signalPanel section, .retentionPanel section { display: grid; gap: var(--nex-space-3); }
+.signalSummary { align-items: center; border: 1px solid var(--nex-border-default); display: flex; flex-wrap: wrap; gap: var(--nex-space-3); min-height: 56px; padding: var(--nex-space-3); }
+.alertList { display: grid; gap: 1px; }
+.alertList article { border: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-2); padding: var(--nex-space-3); }
+.alertList article > div { align-items: center; display: flex; gap: var(--nex-space-2); }
+.alertList p { color: var(--nex-text-secondary); margin: 0; }
+.error { background: var(--nex-danger-bg); border: 1px solid var(--nex-danger-border); color: var(--nex-danger-fg); padding: var(--nex-space-3); }
+@media (max-width: 1180px) {
+  .filterBar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sourceStrip { grid-template-columns: repeat(4, minmax(92px, 1fr)); }
+  .detail dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .workspaceHeader { align-items: flex-start; }
+  .filterBar { grid-template-columns: 1fr; }
+  .sourceStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail dl { grid-template-columns: 1fr; }
+  .logTable { min-inline-size: 960px; }
+}

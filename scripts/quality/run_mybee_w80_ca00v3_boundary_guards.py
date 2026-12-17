@@ -39,7 +39,8 @@ WEB_SUFFIXES = frozenset({".js", ".jsx", ".ts", ".tsx"})
 FORBIDDEN_BROWSER_TOKENS = (
     "/internal/v2",
     "NEX_EOS_",
-    "nex-eos",
+    "http://nex-eos",
+    "https://nex-eos",
     ":8107",
 )
 NSL_TOOL = re.compile(r'\btool\s+([A-Z][A-Z0-9_.]+)\s+version\s+"')

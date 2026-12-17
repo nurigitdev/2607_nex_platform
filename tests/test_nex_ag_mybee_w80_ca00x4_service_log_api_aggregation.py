@@ -135,6 +135,7 @@ def _aggregate(
     plan=None,
     cursor: str | None = None,
     q: str | None = None,
+    event_code: str | None = None,
     limit: int = 2,
 ) -> dict[str, Any]:
     return aggregator.aggregate(
@@ -160,6 +161,7 @@ def _aggregate(
         limit=limit,
         request_id="request-aggregate",
         request_trace_id=REQUEST_TRACE_ID,
+        event_code=event_code,
     )
 
 
@@ -395,6 +397,35 @@ def test_aggregator_is_bounded_parallel_and_preserves_partial_source_status() ->
     assert missing_client["source_statuses"]["nex-wa"]["status"] == (
         "NOT_CONFIGURED"
     )
+
+
+def test_aggregator_event_code_filter_is_exact_and_cursor_bound() -> None:
+    aggregator = _aggregator(
+        FakeOwnerClient(
+            "nex-oa",
+            [
+                _entry("nex-oa", "approval.created", "2026-12-17T01:00:00Z"),
+                _entry("nex-oa", "approval.created.extra", "2026-12-17T01:00:01Z"),
+            ],
+        ),
+        FakeOwnerClient(
+            "nex-cx",
+            [_entry("nex-cx", "approval.created", "2026-12-17T01:00:02Z")],
+        ),
+    )
+
+    projection = _aggregate(
+        aggregator,
+        event_code="runtime.approval.created",
+        limit=10,
+    )
+
+    assert [item["log_id"] for item in projection["logs"]] == [
+        "nex-cx-approval.created",
+        "nex-oa-approval.created",
+    ]
+    assert projection["filters"]["event_code"] == "runtime.approval.created"
+    assert projection["filters"]["q"] is None
 
 
 def test_aggregator_pages_owner_sources_until_target_count() -> None:
