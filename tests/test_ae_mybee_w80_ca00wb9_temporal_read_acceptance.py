@@ -308,3 +308,332 @@ def test_failure_state_diagnostic_is_protected_and_payload_free(
     assert payload["raw_prompt_included"] is False
     assert payload["result_payload_included"] is False
     assert engine.disposed is True
+
+
+@pytest.mark.parametrize(
+    ("completed", "message"),
+    (
+        (
+            SimpleNamespace(stdout="not-json\n", stderr="parse failed", returncode=0),
+            "output is invalid",
+        ),
+        (
+            SimpleNamespace(
+                stdout='{"status":"FAIL"}\n',
+                stderr="browser failed",
+                returncode=1,
+            ),
+            "Playwright failed",
+        ),
+    ),
+)
+def test_browser_runner_reports_typed_failures(
+    monkeypatch: pytest.MonkeyPatch, completed: SimpleNamespace, message: str
+) -> None:
+    monkeypatch.setattr(journey.subprocess, "run", lambda *args, **kwargs: completed)
+
+    with pytest.raises(journey.TemporalReadAcceptanceError, match=message):
+        journey._run_browser({})
+
+
+def test_browser_runner_returns_last_json_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        journey.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            stdout='diagnostic\n{"status":"PASS","outcomes":[]}\n',
+            stderr="",
+            returncode=0,
+        ),
+    )
+
+    assert journey._run_browser({}) == {"status": "PASS", "outcomes": []}
+
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def mappings(self):
+        return self
+
+    def first(self):
+        return self.rows[0] if self.rows else None
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
+class _QueryConnection:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def execute(self, _statement, _params):
+        return _Rows(self.rows)
+
+
+class _QueryEngine:
+    def __init__(self, rows):
+        self.connection = _QueryConnection(rows)
+        self.disposed = False
+
+    def connect(self):
+        return self.connection
+
+    def dispose(self):
+        self.disposed = True
+
+
+def test_database_evidence_projects_owner_results_and_rejects_invalid_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    interaction_ids = ("interaction-1", "interaction-2")
+    ae_rows = [
+        {
+            "legacy_interaction_id": interaction_id,
+            "intent_json": {"intent_label": operation_id},
+            "status": "SUCCEEDED",
+            "structured_result_json": {
+                "business_summary": {
+                    "result_type": "MYBEE.TEMPORAL_READ",
+                    "summary": {"source_result_hash": source_hash},
+                }
+            },
+        }
+        for interaction_id, operation_id, source_hash in (
+            (
+                "interaction-1",
+                "PROJECT.PROJECT.LIST",
+                "sha256:" + "a" * 64,
+            ),
+            ("interaction-2", "PROJECT.PROJECT.GET", "invalid"),
+        )
+    ]
+    eos_rows = [
+        {
+            "projection_id": "projection-1",
+            "projection_version": 3,
+            "project_code": "VO00D260001",
+            "projection_hash": "sha256:" + "b" * 64,
+            "freshness_status": "CURRENT",
+            "reconciliation_status": "VERIFIED",
+        }
+    ]
+    engines = iter((_QueryEngine(ae_rows), _QueryEngine(eos_rows)))
+    monkeypatch.setattr(journey, "create_engine", lambda *args, **kwargs: next(engines))
+    monkeypatch.setattr(journey, "sqlalchemy_database_url", lambda value: value)
+
+    evidence = journey._database_evidence(
+        {"nex-ae-api": "ae", "nex-eos": "eos"},
+        tenant_id="VO00",
+        project_code="VO00D260001",
+        interaction_ids=interaction_ids,
+        expected_operations=frozenset(
+            {"PROJECT.PROJECT.LIST", "PROJECT.PROJECT.GET"}
+        ),
+        expected_projection={
+            "projection_hash": "sha256:" + "b" * 64,
+            "projection_version": 3,
+        },
+    )
+
+    assert evidence["checks"]["expected_operations_executed"] is True
+    assert evidence["checks"]["owner_hashes_valid"] is False
+    assert evidence["checks"]["pnl_projection_not_mutated"] is True
+    assert evidence["evidence_hash"].startswith("sha256:")
+
+
+def test_database_evidence_requires_projection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engines = iter((_QueryEngine([]), _QueryEngine([])))
+    monkeypatch.setattr(journey, "create_engine", lambda *args, **kwargs: next(engines))
+    monkeypatch.setattr(journey, "sqlalchemy_database_url", lambda value: value)
+
+    with pytest.raises(journey.TemporalReadAcceptanceError, match="projection is missing"):
+        journey._database_evidence(
+            {"nex-ae-api": "ae", "nex-eos": "eos"},
+            tenant_id="VO00",
+            project_code="VO00D260001",
+            interaction_ids=(),
+            expected_operations=frozenset(),
+            expected_projection={},
+        )
+
+
+def test_runtime_log_capture_and_fallback_are_protected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    log_path = tmp_path / "reports/private/runtime.log"
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_LOG", log_path)
+    monkeypatch.setattr(
+        journey.installed,
+        "_compose",
+        lambda *args, **kwargs: SimpleNamespace(stdout="owner-service log\n"),
+    )
+
+    captured = journey._capture_runtime_failure_logs({}, root=tmp_path)
+    fallback = journey._preserve_or_capture_runtime_failure_logs(
+        RuntimeError("new failure"), {}, root=tmp_path
+    )
+
+    assert captured["status"] == "CAPTURED"
+    assert captured["log_bytes"] == len("owner-service log\n")
+    assert fallback["status"] == "CAPTURED"
+    assert log_path.stat().st_mode & 0o777 == 0o600
+
+
+def test_failure_state_handles_no_execution_and_database_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state_path = tmp_path / "reports/private/state.json"
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_STATE", state_path)
+    monkeypatch.setattr(journey, "sqlalchemy_database_url", lambda value: value)
+
+    no_execution = _QueryEngine([])
+    monkeypatch.setattr(journey, "create_engine", lambda *args, **kwargs: no_execution)
+    evidence = journey._capture_runtime_failure_state(
+        {"nex-ae-api": "ae"}, tenant_id="VO00", root=tmp_path
+    )
+    assert evidence["status"] == "NO_EXECUTION"
+
+    class FailedEngine(_QueryEngine):
+        def connect(self):
+            raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(
+        journey, "create_engine", lambda *args, **kwargs: FailedEngine([])
+    )
+    evidence = journey._capture_runtime_failure_state(
+        {"nex-ae-api": "ae"}, tenant_id="VO00", root=tmp_path
+    )
+    assert evidence["status"] == "UNAVAILABLE"
+    assert "database unavailable" not in state_path.read_text(encoding="utf-8")
+
+
+def test_source_admission_fails_for_missing_artifact_and_command(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    missing_runner = tmp_path / "missing.mjs"
+    monkeypatch.setattr(journey, "PLAYWRIGHT_RUNNER", missing_runner)
+    with pytest.raises(journey.TemporalReadAcceptanceError, match="artifacts are missing"):
+        journey._source_admission(tmp_path)
+
+    required = (
+        tmp_path / "scripts/deployment/run_mybee_w80_ca00q7a_project_pnl.py",
+        tmp_path
+        / "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json",
+        tmp_path / "deployment/locks/ae-mybee-m1-runtime-admission.v10.json",
+        tmp_path / "deployment/locks/ae-mybee-m1-runtime-activation.v10.json",
+        tmp_path
+        / "deployment/locks/ae-mybee-w80-ca00wb7-temporal-read-rollback.v1.json",
+        tmp_path / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v9.json",
+        missing_runner,
+    )
+    for path in required:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+    package = tmp_path / "apps/nex-ae-web/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text('{"scripts": {}}', encoding="utf-8")
+
+    with pytest.raises(journey.TemporalReadAcceptanceError, match="not registered"):
+        journey._source_admission(tmp_path)
+
+
+def test_summary_and_main_exit_status(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    line = journey.summary_line(
+        {
+            "status": "PASS",
+            "actual_test_postgres": True,
+            "actual_playwright": True,
+            "actual_remote_generation": True,
+            "zero_residue": True,
+        }
+    )
+    assert "live_generation=true" in line
+
+    monkeypatch.setattr(
+        journey,
+        "run_temporal_read_acceptance",
+        lambda **kwargs: {"status": "SOURCE_ADMITTED"},
+    )
+    assert journey.main(["--summary"]) == 0
+    assert "source_admitted" in capsys.readouterr().out
+
+    monkeypatch.setattr(
+        journey, "run_temporal_read_acceptance", lambda **kwargs: {"status": "FAIL"}
+    )
+    assert journey.main([]) == 1
+    assert '"status": "FAIL"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("phase", ("live", "post-restart"))
+def test_acceptance_preserves_phase_specific_runtime_diagnostic(
+    phase: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        journey,
+        "_source_admission",
+        lambda root: {"schema_version": journey.SCHEMA_VERSION},
+    )
+    monkeypatch.setattr(journey, "SCREENSHOT_DIR", tmp_path / "screens")
+    monkeypatch.setattr(
+        journey,
+        "_run_browser",
+        lambda environment: (_ for _ in ()).throw(
+            journey.TemporalReadAcceptanceError("browser failed")
+        ),
+    )
+    monkeypatch.setattr(
+        journey,
+        "_capture_runtime_failure_logs",
+        lambda *args, **kwargs: {"status": "CAPTURED"},
+    )
+    monkeypatch.setattr(
+        journey,
+        "_capture_runtime_failure_state",
+        lambda *args, **kwargs: {"status": "CAPTURED"},
+    )
+    monkeypatch.setattr(
+        journey,
+        "_preserve_or_capture_runtime_failure_logs",
+        lambda *args, **kwargs: {"status": "PRESERVED"},
+    )
+
+    def parent(
+        _environment, *, extension_live_hook, extension_post_restart_hook, **_kwargs
+    ):
+        values = {
+            "admitted": SimpleNamespace(initial_password="secret"),
+            "browser_env": {},
+            "runtime_env": {},
+            "urls": {"nex-ae-api": "ae", "nex-eos": "eos"},
+            "q7a_state": _q7a_state(),
+        }
+        hook = (
+            extension_live_hook
+            if phase == "live"
+            else extension_post_restart_hook
+        )
+        return hook(**values)
+
+    monkeypatch.setattr(journey.q7a, "run_project_pnl", parent)
+
+    with pytest.raises(
+        journey.TemporalReadAcceptanceError, match="runtime_diagnostic"
+    ) as raised:
+        journey.run_temporal_read_acceptance(
+            {journey.EXECUTION_ENV: "1"}, execute=True, root=tmp_path
+        )
+    assert "browser failed" in str(raised.value)

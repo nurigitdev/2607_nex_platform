@@ -10,7 +10,7 @@ import jsonschema
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 import nex_runtime.service_logs as runtime_logs
 from nex_runtime import (
@@ -1549,3 +1549,91 @@ def test_sqlalchemy_service_log_store_rolls_back_failed_transaction() -> None:
     assert exc_info.value.error_code == "service_log.store_unavailable"
     assert session.rolled_back is True
     assert session.closed is True
+
+
+def test_retention_summary_tolerates_unknown_dimensions_and_orders_latest() -> None:
+    summary = runtime_logs.summarize_service_log_retention_history(
+        [
+            {
+                "mode": "UNKNOWN",
+                "execution_status": "UNKNOWN",
+                "service_id": "nex-cx",
+                "candidate_count": 2,
+                "deleted_count": 1,
+                "recorded_at": "2026-08-04T00:00:00Z",
+            },
+            {
+                "mode": "DRY_RUN",
+                "execution_status": "SUCCEEDED",
+                "service_id": "nex-cx",
+                "candidate_count": 3,
+                "deleted_count": 0,
+                "recorded_at": "2026-08-05T00:00:00Z",
+            },
+        ]
+    )
+
+    assert summary["by_mode"]["DRY_RUN"] == 1
+    assert summary["by_status"]["SUCCEEDED"] == 1
+    assert summary["candidate_count"] == 5
+    assert summary["last_recorded_at"] == "2026-08-05T00:00:00Z"
+
+
+def test_service_log_cursor_and_retention_filters_fail_closed() -> None:
+    with pytest.raises(ServiceLogError, match="provided together"):
+        runtime_logs._normalize_service_log_cursor_boundary(
+            before_observed_at=NOW, before_log_id=None
+        )
+    assert runtime_logs._retention_history_optional_mode(None) is None
+    assert runtime_logs._retention_history_optional_status(None) is None
+    with pytest.raises(ServiceLogError, match="DRY_RUN"):
+        runtime_logs._retention_history_optional_mode("unknown")
+    with pytest.raises(ServiceLogError, match="not supported"):
+        runtime_logs._retention_history_optional_status("unknown")
+    with pytest.raises(ServiceLogError, match="non-negative"):
+        runtime_logs._non_negative_int(-1, "candidate_count")
+
+
+@pytest.mark.parametrize("existing", (True, False))
+def test_sqlalchemy_store_resolves_integrity_replay_or_fails_closed(
+    existing: bool,
+) -> None:
+    class IntegrityStore(SqlAlchemyServiceLogStore):
+        def _run_in_transaction(self, operation):
+            del operation
+            raise IntegrityError("insert", {}, RuntimeError("duplicate"))
+
+        def get_log(self, log_id: str):
+            return sample_log(log_id=log_id) if existing else None
+
+        def get_retention_history(self, execution_id: str):
+            if not existing:
+                return None
+            execution = build_service_log_retention_execution(
+                service_id="nex-cx",
+                retention_cutoff="2026-07-06T00:00:00Z",
+                execution_id=execution_id,
+            )
+            return build_service_log_retention_history_entry(execution)
+
+    store = IntegrityStore(lambda: None)  # type: ignore[arg-type]
+    if existing:
+        assert store.append(sample_log())["log_id"] == "log-001"
+        assert store.record_retention_history(
+            build_service_log_retention_execution(
+                service_id="nex-cx",
+                retention_cutoff="2026-07-06T00:00:00Z",
+            )
+        )["service_id"] == "nex-cx"
+    else:
+        with pytest.raises(ServiceLogError) as log_error:
+            store.append(sample_log())
+        with pytest.raises(ServiceLogError) as retention_error:
+            store.record_retention_history(
+                build_service_log_retention_execution(
+                    service_id="nex-cx",
+                    retention_cutoff="2026-07-06T00:00:00Z",
+                )
+            )
+        assert log_error.value.error_code == "service_log.store_unavailable"
+        assert retention_error.value.error_code == "service_log.store_unavailable"
