@@ -475,6 +475,11 @@ def test_build_service_log_entry_redacts_sensitive_attribute_keys() -> None:
         attributes={
             "worker_id": "cx-worker-001",
             "api_key": "private",
+            "provider_endpoint": "http://private-provider.invalid:9111",
+            "model_revision": "private-model-revision",
+            "host": "private-host",
+            "port": 9111,
+            "support_reference": "support-safe-001",
             "provider": {
                 "authorization": "Bearer private",
                 "mode": "mock",
@@ -487,12 +492,21 @@ def test_build_service_log_entry_redacts_sensitive_attribute_keys() -> None:
     )
 
     assert "api_key" not in log["attributes"]
+    assert "provider_endpoint" not in log["attributes"]
+    assert "model_revision" not in log["attributes"]
+    assert "host" not in log["attributes"]
+    assert "port" not in log["attributes"]
+    assert log["attributes"]["support_reference"] == "support-safe-001"
     assert log["attributes"]["provider"]["authorization"] == REDACTED_LOG_VALUE
     assert log["attributes"]["attempts"][0]["token"] == REDACTED_LOG_VALUE
     assert log["redacted_attribute_keys"] == [
         "api_key",
         "attempts[].token",
+        "host",
+        "model_revision",
+        "port",
         "provider.authorization",
+        "provider_endpoint",
     ]
     assert "private" not in str(log)
 

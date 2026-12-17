@@ -61,13 +61,31 @@ SENSITIVE_LOG_ATTRIBUTE_KEY_PARTS = (
     "api_key",
     "authorization",
     "credential",
+    "database_url",
+    "endpoint",
+    "file_path",
+    "gpu_",
+    "host_ip",
+    "ip_address",
+    "model_name",
+    "model_revision",
+    "object_ref",
     "password",
     "passwd",
+    "private_path",
     "raw_prompt",
     "raw_user_message",
     "secret",
+    "source_path",
     "source_text",
     "token",
+)
+SENSITIVE_LOG_ATTRIBUTE_EXACT_KEYS = (
+    "host",
+    "hostname",
+    "ip",
+    "path",
+    "port",
 )
 
 
@@ -2284,8 +2302,10 @@ def _required_string(value: object, field_name: str) -> str:
 
 
 def _is_sensitive_log_attribute_key(key: str) -> bool:
-    normalized_key = key.lower()
-    return any(part in normalized_key for part in SENSITIVE_LOG_ATTRIBUTE_KEY_PARTS)
+    normalized_key = key.casefold().replace("-", "_")
+    return normalized_key in SENSITIVE_LOG_ATTRIBUTE_EXACT_KEYS or any(
+        part in normalized_key for part in SENSITIVE_LOG_ATTRIBUTE_KEY_PARTS
+    )
 
 
 def _utc_now() -> str:
