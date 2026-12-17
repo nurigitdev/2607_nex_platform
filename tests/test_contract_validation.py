@@ -987,8 +987,10 @@ def test_nex_ag_openapi_includes_worker_and_service_log_contracts() -> None:
     )
     assert service_log_detail["operationId"] == "getAgServiceLogDetailProjection"
     assert {
+        "service_ids",
         "service_id",
         "severity",
+        "event_code",
         "logger_name",
         "trace_id",
         "request_id",

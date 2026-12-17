@@ -231,7 +231,7 @@
       "owner": null,
       "path": "tests/test_contract_validation.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:26cd2383cd685439b5fa449975bb56cfe00981edb66ca08088d03c583272f314"
+      "source_digest": "sha256:3a39b131a96142c8297d33e01da5fa6c41f89067b33f70685c5fe09ebe2bbda5"
     },
     {
       "execution_class": "OWNER_SERVICE",
