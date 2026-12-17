@@ -25,6 +25,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_
 
 EXECUTION_ENV = "NEX_MYBEE_W80_CA00WB9_LIVE"
 SCHEMA_VERSION = "mybee_w80_ca00wb9_temporal_read_acceptance.v1"
+EXTENSION_SCHEMA_VERSION = "mybee_w80_ca00wb9_temporal_read_extension.v1"
 PLAYWRIGHT_RUNNER = ROOT / (
     "apps/nex-ae-web/scripts/runMyBeeW80Ca00Wb9TemporalRead.mjs"
 )
@@ -94,6 +95,8 @@ def run_temporal_read_acceptance(
         _require_checks(database["checks"], "live")
         state.update(browser=browser, database=database)
         return {
+            "schema_version": EXTENSION_SCHEMA_VERSION,
+            "phase": "live",
             "status": "PASS",
             "browser": browser,
             "database": database,
@@ -152,6 +155,8 @@ def run_temporal_read_acceptance(
         }
         _require_checks(checks, "post-restart")
         return {
+            "schema_version": EXTENSION_SCHEMA_VERSION,
+            "phase": "post-restart",
             "status": "PASS",
             "browser": browser,
             "database": database,
@@ -178,10 +183,24 @@ def run_temporal_read_acceptance(
             f"runtime_diagnostic={json.dumps(diagnostic, sort_keys=True)}"
         ) from exc
 
+    live_evidence = _find_temporal_extension(result, phase="live")
+    post_restart_evidence = _find_temporal_extension(
+        result, phase="post-restart"
+    )
     references = q7a._number_screenshot_evidence(SCREENSHOT_DIR)
     final_result = {
         **source,
         **q7a._rewrite_screenshot_references(result, references),
+        "live": {
+            "extension": q7a._rewrite_screenshot_references(
+                live_evidence, references
+            )
+        },
+        "post_restart": {
+            "extension": q7a._rewrite_screenshot_references(
+                post_restart_evidence, references
+            )
+        },
         "schema_version": SCHEMA_VERSION,
         "slice": "W80-CA00W-B.9",
         "status": "PASS",
@@ -213,6 +232,38 @@ def run_temporal_read_acceptance(
     }
     installed._write_report(BROWSER_REPORT, browser_evidence)
     return final_result
+
+
+def _find_temporal_extension(
+    value: Any,
+    *,
+    phase: str,
+) -> dict[str, Any]:
+    matches: dict[str, dict[str, Any]] = {}
+
+    def visit(candidate: Any) -> None:
+        if isinstance(candidate, Mapping):
+            if (
+                candidate.get("schema_version") == EXTENSION_SCHEMA_VERSION
+                and candidate.get("phase") == phase
+            ):
+                projected = dict(candidate)
+                matches[semantic_sha256_hash_ref(projected)] = projected
+            for nested in candidate.values():
+                visit(nested)
+        elif isinstance(candidate, Sequence) and not isinstance(
+            candidate, (str, bytes)
+        ):
+            for nested in candidate:
+                visit(nested)
+
+    visit(value)
+    if len(matches) != 1:
+        raise TemporalReadAcceptanceError(
+            "Temporal READ parent extension evidence is missing or ambiguous: "
+            + phase
+        )
+    return next(iter(matches.values()))
 
 
 def _browser_environment(

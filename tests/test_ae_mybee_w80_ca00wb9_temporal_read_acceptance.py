@@ -109,11 +109,16 @@ def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
             "urls": {"nex-ae-api": "unused", "nex-eos": "unused"},
         }
         state = _q7a_state()
+        live = extension_live_hook(**values, q7a_state=state)
+        post_restart = extension_post_restart_hook(**values, q7a_state=state)
         return {
             "status": "PASS",
-            "live": {"extension": extension_live_hook(**values, q7a_state=state)},
-            "post_restart": {
-                "extension": extension_post_restart_hook(**values, q7a_state=state)
+            "extended_acceptance": {
+                "browser": {"extension": {"extension": live}},
+                "extension": {"extension": live},
+            },
+            "post_restart_acceptance": {
+                "extension": {"extension": post_restart}
             },
             "zero_residue": True,
         }
@@ -130,6 +135,21 @@ def test_acceptance_extends_existing_q7a_journey_and_revalidates_restart(
     assert result["live"]["extension"]["menu_ia_equivalence"] is True
     assert result["post_restart"]["extension"]["actual_restart"] is True
     assert seen_phases == ["live", "post-restart"]
+
+
+def test_extension_projection_fails_closed_when_evidence_is_ambiguous() -> None:
+    first = {
+        "schema_version": journey.EXTENSION_SCHEMA_VERSION,
+        "phase": "live",
+        "status": "PASS",
+        "browser": {"status": "PASS"},
+    }
+    second = {**first, "browser": {"status": "FAIL"}}
+
+    with pytest.raises(journey.TemporalReadAcceptanceError, match="ambiguous"):
+        journey._find_temporal_extension(
+            {"first": first, "second": second}, phase="live"
+        )
 
 
 def test_browser_environment_contains_authoritative_scope_not_business_fixture() -> (
