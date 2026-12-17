@@ -21,6 +21,7 @@ from nex_runtime.deployment_entrypoints import (
 from nex_runtime.runtime_profiles import (
     CURRENT_SERVICE_ENDPOINT_ENV_NAMES,
     CURRENT_SIGNED_TRUST_ENV_NAMES,
+    CURRENT_TEST_DATABASE_ENV_NAMES,
     RuntimeProfileError,
     resolve_current_runtime_profile,
 )
@@ -71,7 +72,11 @@ def test_current_protected_profile_requires_promoted_edges() -> None:
     environment = synthetic_protected_environment()
     resolved = resolve_current_runtime_profile("test", environ=environment)
 
-    assert len(resolved.required_environment_names) == 35
+    assert resolved.required_environment_names == (
+        *CURRENT_TEST_DATABASE_ENV_NAMES,
+        *CURRENT_SERVICE_ENDPOINT_ENV_NAMES,
+        *CURRENT_SIGNED_TRUST_ENV_NAMES,
+    )
     assert "NEX_WC_AE_BASE_URL" in CURRENT_SERVICE_ENDPOINT_ENV_NAMES
     assert "NEX_WC_OA_BASE_URL" in CURRENT_SERVICE_ENDPOINT_ENV_NAMES
     assert {

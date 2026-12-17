@@ -144,7 +144,11 @@ def test_current_protected_profile_and_environment_composition_are_complete() ->
     profile = resolve_current_runtime_profile("test", environ=environment)
     composition = resolve_current_environment_composition("test", environ=environment)
 
-    assert len(profile.required_environment_names) == 35
+    assert profile.required_environment_names == (
+        *CURRENT_TEST_DATABASE_ENV_NAMES,
+        *CURRENT_SERVICE_ENDPOINT_ENV_NAMES,
+        *CURRENT_SIGNED_TRUST_ENV_NAMES,
+    )
     assert current_runtime_profile_required_environment_names("test") == (
         profile.required_environment_names
     )
