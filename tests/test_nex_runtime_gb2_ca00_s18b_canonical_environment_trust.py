@@ -158,11 +158,11 @@ def test_canonical_inventory_covers_all_current_service_owners() -> None:
 
     assert projection["deployment_boundary"] == "CANONICAL_PLATFORM"
     assert projection["owner_count"] == 8
-    assert projection["secret_binding_count"] == 37
-    assert projection["trust_grant_count"] == 21
+    assert projection["secret_binding_count"] == 41
+    assert projection["trust_grant_count"] == 25
     assert projection["tls_host_count"] == 14
     assert projection["owner_secret_counts"]["nex-wa"] == 5
-    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 37
+    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 41
     assert canonical_startup_credential_bindings_for_owner("nex-oa") == ()
     assert len(canonical_startup_credential_bindings_for_owner("nex-wa")) == 2
     with pytest.raises(CanonicalPlatformTrustError, match="owner"):
@@ -531,16 +531,27 @@ def test_canonical_principal_provisioning_covers_wa_and_replays() -> None:
         )
 
 
-def test_canonical_ag_to_cx_grant_admits_tenant_safe_operations_read() -> None:
-    grant = next(
-        item
+def test_canonical_ag_owner_log_grants_admit_operations_read_for_all_services() -> None:
+    grants = {
+        item.audience: item
         for item in trust.CANONICAL_PLATFORM_TRUST_GRANTS
-        if item.environment_name == "NEX_AG_TO_CX_SERVICE_TOKEN"
-    )
+        if item.owner == "nex-ag"
+    }
 
-    assert grant.owner == "nex-ag"
-    assert grant.audience == "nex-cx"
-    assert grant.scopes == ("service:call", "operations:read")
+    assert set(grants) == {
+        "nex-oa",
+        "nex-ag",
+        "nex-ae-api",
+        "nex-cx",
+        "nex-mo",
+        "nex-wc",
+        "nex-eos",
+        "nex-wa",
+    }
+    assert all(
+        grant.scopes == ("service:call", "operations:read")
+        for grant in grants.values()
+    )
 
 
 def test_canonical_principal_provisioning_updates_and_rejects_secret_rebind() -> None:

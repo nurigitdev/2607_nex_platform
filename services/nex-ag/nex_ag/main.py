@@ -40,6 +40,9 @@ from nex_ag.operations import (
     register_service_log_routes,
     register_unified_operation_routes,
 )
+from nex_ag.service_log_aggregation import (
+    build_default_ag_service_log_api_aggregator,
+)
 from nex_ag.operator_reviews import (
     default_operator_evidence_export_store,
     default_operator_review_note_store,
@@ -100,6 +103,11 @@ register_service_log_retention_routes(
 )
 OPERATIONS_SOURCE_RUNTIME = attach_ag_operations_source_runtime(app)
 OPERATIONS_SOURCE_REGISTRY = OPERATIONS_SOURCE_RUNTIME.registry
+SERVICE_LOG_API_AGGREGATOR = (
+    build_default_ag_service_log_api_aggregator()
+    if OPERATIONS_SOURCE_RUNTIME.mode == "api"
+    else None
+)
 RETRIEVAL_PACKAGE_OPERATION_STORES = build_retrieval_package_operation_stores(
     runtime=OPERATIONS_SOURCE_RUNTIME
 )
@@ -236,6 +244,7 @@ if OPERATIONS_SOURCE_REGISTRY is None:
         app,
         service_log_stores={"nex-ag": SERVICE_PERSISTENCE.service_log_store},
         audit_event_store=SERVICE_PERSISTENCE.operational_event_store,
+        api_aggregator=SERVICE_LOG_API_AGGREGATOR,
     )
 else:
     register_operational_event_routes(app, registry=OPERATIONS_SOURCE_REGISTRY)
@@ -243,6 +252,7 @@ else:
         app,
         registry=OPERATIONS_SOURCE_REGISTRY,
         audit_event_store=SERVICE_PERSISTENCE.operational_event_store,
+        api_aggregator=SERVICE_LOG_API_AGGREGATOR,
     )
 register_job_operation_routes(
     app,

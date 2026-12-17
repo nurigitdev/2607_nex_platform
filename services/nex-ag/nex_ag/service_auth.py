@@ -33,10 +33,13 @@ from nex_ag.operational_authority import (
 AG_SERVICE_CLAIMS_STATE_KEY = "ag_service_claims"
 AG_OUTBOUND_TOKEN_ENV_BY_AUDIENCE = {
     "nex-oa": "NEX_AG_TO_OA_SERVICE_TOKEN",
+    "nex-ag": "NEX_AG_TO_AG_SERVICE_TOKEN",
     "nex-ae-api": "NEX_AG_TO_AE_SERVICE_TOKEN",
     "nex-cx": "NEX_AG_TO_CX_SERVICE_TOKEN",
     "nex-mo": "NEX_AG_TO_MO_SERVICE_TOKEN",
+    "nex-wc": "NEX_AG_TO_WC_SERVICE_TOKEN",
     "nex-eos": "NEX_AG_TO_EOS_SERVICE_TOKEN",
+    "nex-wa": "NEX_AG_TO_WA_SERVICE_TOKEN",
 }
 
 

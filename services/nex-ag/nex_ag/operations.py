@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -81,6 +81,13 @@ from nex_ag.service_log_retention import (
     AgServiceLogRetentionClient,
     AgServiceLogRetentionError,
     build_default_ag_service_log_retention_client,
+)
+from nex_ag.service_log_aggregation import (
+    AG_SERVICE_LOG_SOURCE_IDS,
+    AgServiceLogAggregationError,
+    AgServiceLogApiAggregator,
+    normalize_ag_service_log_service_ids,
+    plan_ag_service_log_query,
 )
 from nex_ag.retrieval_score_calibration import (
     build_retrieval_score_calibration_projection,
@@ -1463,6 +1470,7 @@ def register_service_log_routes(
     registry: OperationsSourceRegistry | None = None,
     retention_control_client: AgServiceLogRetentionClient | None = None,
     audit_event_store: OperationalEventStore | None = None,
+    api_aggregator: AgServiceLogApiAggregator | None = None,
 ) -> None:
     control_client = (
         retention_control_client or build_default_ag_service_log_retention_client()
@@ -1477,6 +1485,7 @@ def register_service_log_routes(
         request: Request,
         authorization: str | None = Header(default=None),
         service_id: str | None = None,
+        service_ids: str | None = None,
         severity: str | None = None,
         logger_name: str | None = None,
         trace_id: str | None = None,
@@ -1501,9 +1510,65 @@ def register_service_log_routes(
             logger_name=logger_name,
             subject_type=subject_type,
             subject_id=subject_id,
+            allowed_service_ids=(
+                AG_SERVICE_LOG_SOURCE_IDS if api_aggregator is not None else None
+            ),
         )
         if filter_problem is not None:
             return filter_problem
+        if api_aggregator is not None:
+            try:
+                options = build_operation_query_options(
+                    limit=limit,
+                    since=since,
+                    until=until,
+                    sort=sort,
+                    cursor=None,
+                )
+                if options.sort != "desc":
+                    raise AgServiceLogAggregationError(
+                        "ag.service_log_sort_invalid",
+                        "API-mode service log aggregation supports descending order only",
+                        status_code=400,
+                    )
+                plan = plan_ag_service_log_query(
+                    service_id=service_id,
+                    service_ids=service_ids,
+                    trace_id=trace_id,
+                    request_id=request_id,
+                    job_id=job_id,
+                )
+                normalized_query = normalize_operation_log_search_query(q)
+                return api_aggregator.aggregate(
+                    plan=plan,
+                    severity=severity,
+                    logger_name=logger_name,
+                    trace_id_filter=trace_id,
+                    request_id_filter=request_id,
+                    job_id=job_id,
+                    subject_type=subject_type,
+                    subject_id=subject_id,
+                    q=normalized_query,
+                    observed_from=options.since,
+                    observed_to=options.until,
+                    cursor=cursor,
+                    limit=options.limit,
+                    request_id=request_id_from_headers(request),
+                    request_trace_id=trace_id_from_headers(request),
+                )
+            except (AgServiceLogAggregationError, OperationsQueryError) as exc:
+                return problem_response(
+                    request,
+                    status_code=exc.status_code,
+                    error_code=exc.error_code,
+                    title="Service log aggregation query rejected",
+                    detail=exc.detail,
+                    retryable=getattr(exc, "retryable", False),
+                    type_uri=(
+                        "https://nex-platform.local/problems/"
+                        "service-log-aggregation-query-rejected"
+                    ),
+                )
         query_options = _build_query_options_or_problem(
             request,
             limit=limit,
@@ -1723,10 +1788,35 @@ def register_service_log_routes(
         log_id: str,
         request: Request,
         authorization: str | None = Header(default=None),
+        service_id: str | None = None,
     ):
         auth_problem = _authorize_ag_request(request, authorization)
         if auth_problem is not None:
             return auth_problem
+        if api_aggregator is not None:
+            try:
+                selected = normalize_ag_service_log_service_ids(
+                    (service_id,) if service_id is not None else None
+                )
+                return api_aggregator.resolve_detail(
+                    log_id,
+                    service_ids=selected,
+                    request_id=request_id_from_headers(request),
+                    request_trace_id=trace_id_from_headers(request),
+                )
+            except AgServiceLogAggregationError as exc:
+                return problem_response(
+                    request,
+                    status_code=exc.status_code,
+                    error_code=exc.error_code,
+                    title="Service log detail unavailable",
+                    detail=exc.detail,
+                    retryable=exc.retryable,
+                    type_uri=(
+                        "https://nex-platform.local/problems/"
+                        "service-log-detail-unavailable"
+                    ),
+                )
         stores = _service_log_stores_for_projection(
             service_log_stores=service_log_stores,
             registry=registry,
@@ -7365,8 +7455,14 @@ def _validate_service_log_filters(
     logger_name: str | None,
     subject_type: str | None,
     subject_id: str | None,
+    allowed_service_ids: Sequence[str] | None = None,
 ) -> JSONResponse | None:
-    if service_id is not None and service_id not in SERVICE_SPECS:
+    admitted_service_ids = (
+        set(SERVICE_SPECS)
+        if allowed_service_ids is None
+        else set(allowed_service_ids)
+    )
+    if service_id is not None and service_id not in admitted_service_ids:
         return problem_response(
             request,
             status_code=400,

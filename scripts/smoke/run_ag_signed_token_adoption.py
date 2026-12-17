@@ -36,6 +36,7 @@ OUTBOUND_CLIENT_MODULES = {
     "generation_remediation_handoff.py",
     "job_control.py",
     "readiness.py",
+    "service_log_aggregation.py",
     "service_log_retention.py",
     "tenant_observability.py",
 }

@@ -461,7 +461,19 @@ paths:
       tags:
         - Operations
       parameters:
-        - $ref: "#/components/parameters/serviceId"
+        - name: service_id
+          in: query
+          required: false
+          description: Single owner-service selection for an ordinary time-range query.
+          schema:
+            $ref: "#/components/schemas/OwnerServiceId"
+        - name: service_ids
+          in: query
+          required: false
+          description: Comma-separated explicit owner-service set. Correlation queries search every admitted owner regardless of this value.
+          schema:
+            type: string
+            minLength: 1
         - name: recent_limit
           in: query
           required: false
@@ -2829,6 +2841,12 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: service_id
+          in: query
+          required: false
+          description: Optional owner hint that avoids an all-owner detail lookup.
+          schema:
+            $ref: "#/components/schemas/OwnerServiceId"
       responses:
         "200":
           description: Read-only structured service log detail projection.
@@ -3754,6 +3772,17 @@ components:
         - nex-ae-api
         - nex-cx
         - nex-mo
+    OwnerServiceId:
+      type: string
+      enum:
+        - nex-oa
+        - nex-ag
+        - nex-ae-api
+        - nex-cx
+        - nex-mo
+        - nex-wc
+        - nex-eos
+        - nex-wa
     TraceId:
       type: string
       pattern: "^[0-9a-f]{32}$"

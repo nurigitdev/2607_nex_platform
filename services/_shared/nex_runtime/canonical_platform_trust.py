@@ -114,9 +114,13 @@ _SECRET_TARGETS_BY_OWNER = {
     "nex-ag": (
         "NEX_AG_DATABASE_URL",
         "NEX_AG_TO_OA_SERVICE_TOKEN",
+        "NEX_AG_TO_AG_SERVICE_TOKEN",
         "NEX_AG_TO_AE_SERVICE_TOKEN",
         "NEX_AG_TO_CX_SERVICE_TOKEN",
         "NEX_AG_TO_MO_SERVICE_TOKEN",
+        "NEX_AG_TO_WC_SERVICE_TOKEN",
+        "NEX_AG_TO_EOS_SERVICE_TOKEN",
+        "NEX_AG_TO_WA_SERVICE_TOKEN",
     ),
     "nex-wc": (
         "NEX_WC_DATABASE_URL",
@@ -186,10 +190,22 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "NEX_CX_TO_MO_SERVICE_TOKEN", "nex-cx", "nex-mo", ("service:call",)
     ),
     CanonicalTrustGrant(
-        "NEX_AG_TO_OA_SERVICE_TOKEN", "nex-ag", "nex-oa", ("service:call",)
+        "NEX_AG_TO_OA_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-oa",
+        ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
-        "NEX_AG_TO_AE_SERVICE_TOKEN", "nex-ag", "nex-ae-api", ("service:call",)
+        "NEX_AG_TO_AG_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-ag",
+        ("service:call", "operations:read"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_AG_TO_AE_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-ae-api",
+        ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
         "NEX_AG_TO_CX_SERVICE_TOKEN",
@@ -198,7 +214,28 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
-        "NEX_AG_TO_MO_SERVICE_TOKEN", "nex-ag", "nex-mo", ("service:call",)
+        "NEX_AG_TO_MO_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-mo",
+        ("service:call", "operations:read"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_AG_TO_WC_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-wc",
+        ("service:call", "operations:read"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_AG_TO_EOS_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-eos",
+        ("service:call", "operations:read"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_AG_TO_WA_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-wa",
+        ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
         "NEX_WC_TO_OA_SERVICE_TOKEN",
