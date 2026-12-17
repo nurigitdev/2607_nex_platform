@@ -471,7 +471,190 @@ service/process, event code, safe message, Tenant attribution class, and trace
 reference. Detail is a side panel or dedicated page with redacted attributes
 and correlation navigation. Raw JSON is not the default user presentation.
 
-### 14.2 Tenant administrator
+### 14.2 Platform operational-log workspace
+
+The Platform administrator log workspace is a work-focused operational surface,
+not a dashboard made from decorative cards. It contains one stable filter bar,
+one source-status strip, one result table, and one detail/timeline region. The
+layout must preserve table and filter dimensions while loading, refreshing, or
+changing pages.
+
+#### 14.2.1 Time filter
+
+The workspace provides bounded presets and an explicit custom range. The
+selected timezone is always visible. Timestamps use the existing Korean
+administrative display format `YYYY-MM-DD HH:mm:ss`; the API continues to use
+UTC-aware wire timestamps.
+
+Time behavior is:
+
+- initial entry selects a bounded recent window, never all retained history;
+- custom start/end are both required and inverted ranges fail before request;
+- a live refresh window advances against the server clock;
+- a historical fixed window does not silently advance;
+- a range beyond the interactive policy is rejected with a path to the
+  separately authorized export workflow; and
+- changing the time range resets all source cursors and the visible page.
+
+#### 14.2.2 Service, severity, and event-code filters
+
+Service selection is a multi-select sourced from the admitted installed owner
+inventory. It shows service and process posture but never permits a browser to
+invent an owner ID.
+
+Severity supports one or more canonical levels:
+
+```text
+DEBUG | INFO | WARNING | ERROR | CRITICAL
+```
+
+The default production view excludes `DEBUG` unless explicitly selected.
+Event-code selection uses the admitted event taxonomy and supports exact
+machine-readable values. Free-form text search is separate and cannot be used
+as an event-code substitute.
+
+Active filters are visible and individually removable. The UI must not submit
+an ordinary time-range query until at least one service is selected.
+
+#### 14.2.3 Trace search mode
+
+Entering an admitted `trace_id`, `request_id`, `interaction_id`,
+`execution_id`, or `job_id` changes the workspace to correlation mode. The UI:
+
+- displays the selected correlation type and value;
+- changes source scope to every admitted owner-service;
+- prevents a stale ordinary service selection from narrowing the trace;
+- shows bounded-parallel search progress and final source completeness;
+- permits additional severity or event-code filters only when they do not
+  alter the correlation identity; and
+- restores the prior ordinary service selection when correlation mode ends.
+
+Correlation mode never means an unbounded all-service time scan. It retains a
+bounded time policy, with a server-derived expansion only when the selected
+correlation evidence proves the initial window is incomplete.
+
+#### 14.2.4 Source-status strip
+
+Every selected or implicitly searched source has one visible state:
+
+```text
+AVAILABLE | EMPTY | DEGRADED | UNAVAILABLE | NOT_CONFIGURED | DENIED
+```
+
+The strip shows service identity, state, last response time, observed latency,
+and a bounded safe reason. `EMPTY` is distinct from `UNAVAILABLE`. Partial
+results carry a persistent `PARTIAL` badge and cannot be presented as a
+complete trace.
+
+Source retry is an observation request and may be available with observe
+authority. Process restart, job replay, or remediation remains a separate
+control action and is never disguised as source retry.
+
+#### 14.2.5 Result table
+
+The result table contains, at minimum:
+
+```text
+observed time
+severity
+service / process
+event code
+safe message
+Tenant attribution class
+operation
+trace or correlation reference
+outcome
+```
+
+Rows use stable height constraints and long values truncate with an accessible
+full-value affordance. Severity uses an icon and text, not color alone. Secret,
+private, or redacted values cannot be revealed by hover, copy, browser state,
+or accessibility labels.
+
+The table provides copy actions for safe correlation IDs. It does not provide
+a bulk copy of unrestricted attributes or a default raw-JSON view.
+
+#### 14.2.6 Detail and cross-service timeline
+
+Selecting a row opens a detail surface that includes:
+
+- canonical identity and timestamps;
+- source and schema versions;
+- safe subject and Tenant attribution;
+- correlation identifiers;
+- redacted bounded attributes;
+- source completeness and retention posture; and
+- links to related SLO, alert, incident, runbook, or diagnostic manifest
+  metadata when admitted.
+
+The operator can move from detail to a cross-service timeline without manually
+retyping the trace identity. Timeline entries are grouped by causal boundary
+such as API, queue, worker, approval, owner operation, and result publication.
+Timestamp order is visible, but causation identity takes precedence when clock
+skew makes pure chronological ordering misleading.
+
+The timeline marks missing, denied, and unavailable sources. It never inserts a
+synthetic success step to make a journey appear complete.
+
+#### 14.2.7 SLO, alert, and incident navigation
+
+A log may link to admitted SLO evaluations, alerts, incidents, and runbooks.
+Navigation is bidirectional:
+
+- log or trace -> related SLO/alert/incident;
+- alert or incident -> pre-filtered source log/timeline query; and
+- incident -> audited operator actions and public Tenant update, when present.
+
+Free-text similarity does not create a relationship. Links require a stable
+event code, correlation identity, alert evidence reference, or incident
+evidence binding.
+
+#### 14.2.8 Pagination and automatic refresh
+
+Pagination uses the opaque AG cursor. The UI supports bounded page-size choices
+and next/previous navigation without converting the cursor to an offset.
+Changing any authority, source generation, filter, sort, or time range
+invalidates the cursor and returns to the first page.
+
+Automatic refresh is opt-in. It is enabled only for the newest page of a live
+recent window. It pauses when:
+
+- the browser tab is not active;
+- a detail or control confirmation requires stable context;
+- the operator navigates to an older page;
+- the selected window is historical;
+- a source reports repeated failure; or
+- the session is expired or authority changes.
+
+Refresh merges only entries newer than the current high-water mark, preserves
+the operator's current row selection, and displays a “new entries” indicator
+instead of moving the table unexpectedly. Polling uses bounded backoff and does
+not create overlapping requests.
+
+#### 14.2.9 Observation and control actions
+
+UI commands are derived from fresh server-issued capabilities, not role labels.
+
+Observe-only capabilities permit search, detail, timeline, safe copy, source
+retry, and navigation. Control capabilities may additionally expose admitted
+retention execution, export, alert acknowledgement/suppression, incident
+mutation, replay, recovery, or process control.
+
+Each control command:
+
+- is visually separated from observation tools;
+- requires its exact server scope even when the button is visible;
+- presents target, expected impact, and current revision;
+- requires a reason or purpose where the owner contract requires it;
+- uses a confirmation step for destructive or state-changing action;
+- returns an audit reference and deterministic outcome; and
+- handles stale authority, stale revision, replay, and partial failure without
+  optimistic success.
+
+Hiding a button is not authorization. Direct URL and direct API access remain
+protected.
+
+### 14.3 Tenant administrator
 
 `Administration > Tenant Service Status and Usage` contains:
 
@@ -483,6 +666,56 @@ and correlation navigation. Raw JSON is not the default user presentation.
 
 It does not contain a raw log tab, arbitrary text search, diagnostic evidence,
 or control buttons.
+
+### 14.4 Tenant-safe operations workspace
+
+The Tenant administrator workspace is intentionally not a reduced copy of the
+Platform raw-log table. It provides:
+
+- service/capability availability and last-observed time;
+- safe issue category, severity band, current status, first/last occurrence,
+  and affected owned interaction/request reference;
+- bounded counts after privacy and small-cohort controls;
+- published incident message and support correlation reference; and
+- pagination over safe issue summaries when the admitted result exceeds one
+  page.
+
+The workspace excludes raw messages, logger names, stack traces, internal event
+attributes, source files, SQL, topology, container/process identity, host/IP/
+port, provider/model/GPU details, object references, prompt/plan/provider data,
+documents, attachments, personal contact data, and another Tenant's counts or
+timing.
+
+Tenant filters are server-bound to the authenticated Tenant and are not shown
+as a mutable Tenant selector. A Platform administrator entering a selected
+Tenant-safe preview uses a separately labeled projection and does not gain the
+Tenant's business-content authority.
+
+### 14.5 Common interaction, accessibility, and failure states
+
+Both workspaces provide coherent `LOADING`, `EMPTY`, `PARTIAL`, `ERROR`,
+`STALE`, and `AUTHORITY_CHANGED` states. Loading placeholders preserve layout.
+An empty result states the applied bounded query and is never reused for source
+failure. Authority change or session expiry immediately removes protected
+results and returns to the admitted authentication/administration boundary.
+
+Keyboard focus, table navigation, filter labels, dialog focus trapping, status
+announcements, contrast, and non-color severity cues follow the existing AE Web
+accessibility contract. Responsive behavior preserves filter and result
+readability; it does not compress operational data into unreadable nested
+cards.
+
+Playwright acceptance captures, at minimum:
+
+- ordinary multi-service filtered search;
+- trace-based all-owner correlation search;
+- partial source status and recovery;
+- log detail to timeline navigation;
+- alert/incident round trip;
+- observe-only versus control-capable command surfaces;
+- automatic refresh without selection/layout loss;
+- Tenant-safe issue summaries; and
+- direct-route, cross-Tenant, raw-log, and infrastructure-detail denial.
 
 All browser calls use AE same-origin facades. Browser code never receives an
 AG service token or calls AG/owner internal routes directly. Hidden navigation
@@ -545,12 +778,48 @@ does not replace direct-route authorization.
 - reconcile all-owner retention dry-run/dispatch/history and diagnostic session
   metadata.
 
+### W80-CA00X.5A: AE Same-Origin Platform Operations Facade
+
+- expose AG log, detail, timeline, source-status, SLO, alert, incident,
+  retention, and diagnostic-session metadata through authenticated AE routes;
+- bind fresh OA Platform observe/control authority and forward a bounded signed
+  operator context;
+- prevent browser service-token access, arbitrary owner targets, authority
+  widening, and raw diagnostic payload return.
+
+### W80-CA00X.5B: Platform Administrator Log And Timeline Web UI
+
+- implement the filter, correlation mode, source-status, result table, detail,
+  timeline, pagination, refresh, and SLO/alert/incident navigation contracts in
+  Sections 14.1 and 14.2;
+- separate observation and control commands using fresh server capabilities;
+- prove loading, empty, partial, error, stale, authority-change, accessibility,
+  and responsive states.
+
 ### W80-CA00X.6: Tenant-Safe Operational Projection
 
 - add authoritative Tenant attribution and safe per-Tenant issue summaries;
 - enforce aggregation, privacy, cross-Tenant, infrastructure, and diagnostic
   exclusions;
 - expose only the admitted AE Tenant administration view.
+
+### W80-CA00X.6A: AG Tenant-Safe Projection And AE Facade
+
+- aggregate only authoritative Tenant-attributed safe issue summaries and
+  coarse shared-service status;
+- apply redaction, aggregation, small-cohort, difference-attack, cross-Tenant,
+  infrastructure, and diagnostic-evidence exclusions;
+- expose the projection through the existing authenticated AE administration
+  facade without a raw-log compatibility escape.
+
+### W80-CA00X.6B: Tenant Administrator Operations Web UI
+
+- implement the Tenant-safe service/capability, issue summary, public incident,
+  support reference, pagination, and failure-state contracts in Sections 14.3
+  through 14.5;
+- omit mutable Tenant selection, raw search, diagnostic detail, and all control
+  actions;
+- prove direct-route and browser-state privacy boundaries with Playwright.
 
 ### W80-CA00X.7: Protected PostgreSQL, Compose, Playwright, And Closure Gate
 
@@ -572,6 +841,12 @@ does not replace direct-route authorization.
 | correlation | trace/request/interaction/execution/job identities produce a deterministic timeline |
 | query planning | correlation search covers all admitted owners with bounded parallelism; ordinary time-range search requires an explicit service set |
 | query safety | filters are pushed down, pages are bounded, cursors are query/scope-bound |
+| Platform Web filters | bounded time, explicit service, severity, and admitted event-code filters produce the exact query projection |
+| Platform trace UX | one correlation identity searches all admitted owners and exposes completeness before timeline navigation |
+| source posture UX | AVAILABLE, EMPTY, DEGRADED, UNAVAILABLE, NOT_CONFIGURED, and DENIED are distinguishable |
+| pagination/refresh | opaque cursor and high-water refresh preserve query, selection, layout, and authority boundaries |
+| command UX | observe-only sessions cannot see or invoke control operations; control actions require fresh exact scope and audit |
+| Tenant Web privacy | Tenant Admin receives safe summaries only and cannot obtain raw log or infrastructure detail through UI, URL, API, or browser state |
 | log coverage | admitted service and worker lifecycle paths emit scenario-neutral structured events |
 | redaction | secrets, prompt/plan data, private content, and infrastructure details never enter normal projections |
 | Platform observe/control | read authority cannot purge, export, replay, or mutate incidents |

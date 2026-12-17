@@ -78,7 +78,9 @@ without direct production database access. Platform administrators receive
 redacted cross-service log and timeline operations, while Tenant administrators
 receive only authoritative Tenant-safe issue summaries. Raw prompt, plan,
 provider, document, and private diagnostic payloads remain in the separate
-restricted `LIVE_JOURNEY` evidence plane.
+restricted `LIVE_JOURNEY` evidence plane. Authenticated AE same-origin facades
+and separate Platform/Tenant administration workspaces are required product
+surfaces, not deferred backend-only follow-up work.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
