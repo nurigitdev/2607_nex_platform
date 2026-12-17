@@ -58,7 +58,7 @@ export function temporalReadCases(environ = process.env) {
     Object.freeze({
       id: "project-pnl-list",
       operationId: "FINANCE.PROJECT_PNL.LIST",
-      prompt: `${fiscalYear}년 내가 참여한 Project 손익 목록을 조회해줘. 재계산하지 말고 현재 결과만 보여줘.`,
+      prompt: `${fiscalYear} 회계연도 기준으로 내가 참여한 Project 손익 목록을 조회해줘. 손익 재계산, 갱신, 재구축은 수행하지 마.`,
       route: "/ae-api/api/v2/finance/project-pnl:temporal-list",
       payload: { selector: { mode: "FISCAL_YEAR", fiscal_year: fiscalYear }, limit: 50 }
     }),
@@ -127,7 +127,7 @@ export async function runTemporalReadJourney({
         admitted.payload?.generation?.semantic_planning?.status !== "COMPILED" ||
         !interactionId
       ) {
-        throw new Error(`TemporalIntentAdmissionFailed:${item.id}:${admitted.status}`);
+        throw new Error(temporalIntentAdmissionFailureMessage(item.id, admitted));
       }
       const terminal = await waitForResult(page, interactionId, resultTimeout);
       const summary = terminal?.result?.business_summary;
@@ -201,6 +201,29 @@ export function temporalMenuFailureMessage(itemId, response) {
   const code = diagnosticText(response?.payload?.error_code, 96) || "UNKNOWN";
   const detail = diagnosticText(response?.payload?.detail, 240) || "no-detail";
   return `TemporalMenuStatus:${itemId}:${response?.status}:${code}:${detail}`;
+}
+
+export function temporalIntentAdmissionFailureMessage(itemId, response) {
+  const payload = response?.payload;
+  const semanticPlanning = payload?.generation?.semantic_planning;
+  const detailValue = payload?.detail;
+  const detail = diagnosticText(
+    typeof detailValue === "string" ? detailValue : detailValue?.detail,
+    240
+  ) || "no-detail";
+  const code = diagnosticText(
+    payload?.error_code || detailValue?.error_code || semanticPlanning?.failure_code,
+    96
+  ) || "UNKNOWN";
+  const planningStatus = diagnosticText(semanticPlanning?.status, 48) || "MISSING";
+  return [
+    "TemporalIntentAdmissionFailed",
+    itemId,
+    response?.status,
+    code,
+    planningStatus,
+    detail
+  ].join(":");
 }
 
 export function temporalResultFailureMessage(itemId, terminal) {

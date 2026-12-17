@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   equivalentOwnerProjection,
+  temporalIntentAdmissionFailureMessage,
   temporalMenuFailureMessage,
   temporalResultFailureMessage,
   temporalReadCases
@@ -33,6 +34,13 @@ test("temporal cases cover four canonical operations without reconcile", () => {
     cases.find(value => value.id === "project-pnl-detail").payload.project_code,
     "VO00D260001"
   );
+  const pnlList = cases.find(value => value.id === "project-pnl-list");
+  assert.match(pnlList.prompt, /2026 회계연도 기준/);
+  assert.ok(!pnlList.prompt.includes("현재 결과"));
+  assert.deepEqual(pnlList.payload.selector, {
+    mode: "FISCAL_YEAR",
+    fiscal_year: 2026
+  });
 });
 
 test("menu and IA projections converge while hiding owner-only fields", () => {
@@ -95,6 +103,30 @@ test("menu failure keeps bounded owner error diagnostics", () => {
   assert.equal(
     temporalMenuFailureMessage("project-current-list", { status: 503, payload: null }),
     "TemporalMenuStatus:project-current-list:503:UNKNOWN:no-detail"
+  );
+});
+
+test("intent failure keeps bounded user-safe admission diagnostics", () => {
+  const message = temporalIntentAdmissionFailureMessage("project-pnl-list", {
+    status: 422,
+    payload: {
+      detail: {
+        error_code: "CANDIDATE_CAPABILITY_UNKNOWN",
+        detail: "PLAN capability differs from the typed operation binding."
+      }
+    }
+  });
+
+  assert.equal(
+    message,
+    "TemporalIntentAdmissionFailed:project-pnl-list:422:CANDIDATE_CAPABILITY_UNKNOWN:MISSING:PLAN capability differs from the typed operation binding."
+  );
+  assert.equal(
+    temporalIntentAdmissionFailureMessage("project-pnl-list", {
+      status: 503,
+      payload: null
+    }),
+    "TemporalIntentAdmissionFailed:project-pnl-list:503:UNKNOWN:MISSING:no-detail"
   );
 });
 

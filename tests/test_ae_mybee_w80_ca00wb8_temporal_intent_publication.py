@@ -245,6 +245,11 @@ def test_temporal_intents_bind_only_trusted_owner_arguments(
         {"status_filter": "종료"},
         {"range_start": "2026-12-31", "range_end": "2026-01-01"},
         {"temporal_mode": "AS_OF"},
+        {
+            "temporal_mode": "FISCAL_YEAR",
+            "fiscal_year": 2026,
+            "as_of": "2026-12-17",
+        },
     ),
 )
 def test_temporal_intent_ambiguity_requires_clarification(parameters) -> None:
