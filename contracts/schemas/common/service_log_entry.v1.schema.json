@@ -34,7 +34,10 @@
         "nex-ag",
         "nex-ae-api",
         "nex-cx",
-        "nex-mo"
+        "nex-mo",
+        "nex-wc",
+        "nex-eos",
+        "nex-wa"
       ]
     },
     "severity": {

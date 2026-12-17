@@ -1,0 +1,188 @@
+{
+  "schema_version": "nex.mybee.w80.ca00x1.operational-log-inventory.v1",
+  "slice": "W80-CA00X.1",
+  "owner_services": [
+    {
+      "service_id": "nex-oa",
+      "migration_ref": "database/nex-oa/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": []
+    },
+    {
+      "service_id": "nex-ag",
+      "migration_ref": "database/nex-ag/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": [
+        "services/nex-ag/nex_ag/remediation_execution_status_sync_worker.py"
+      ]
+    },
+    {
+      "service_id": "nex-ae-api",
+      "migration_ref": "database/nex-ae-api/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": [
+        "services/nex-ae-api/nex_ae_api/artifacts.py",
+        "services/nex-ae-api/nex_ae_api/async_artifact_render_worker.py",
+        "services/nex-ae-api/nex_ae_api/context_candidate_generation.py",
+        "services/nex-ae-api/nex_ae_api/semantic_candidate_admission.py"
+      ]
+    },
+    {
+      "service_id": "nex-cx",
+      "migration_ref": "database/nex-cx/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": [
+        "services/nex-cx/nex_cx/remediation_execution_worker.py"
+      ]
+    },
+    {
+      "service_id": "nex-mo",
+      "migration_ref": "database/nex-mo/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": []
+    },
+    {
+      "service_id": "nex-wc",
+      "migration_ref": "database/nex-wc/migrations/0137_service_log_entries_foundation.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "ACTIVE",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": [
+        "services/nex-wc/nex_wc/assignment_dispatch.py",
+        "services/nex-wc/nex_wc/assignment_dispatch_process.py",
+        "services/nex-wc/nex_wc/event_delivery_process.py",
+        "services/nex-wc/nex_wc/handoff_delivery.py"
+      ]
+    },
+    {
+      "service_id": "nex-eos",
+      "migration_ref": null,
+      "persistence_state": "MISSING",
+      "retention_route_state": "MISSING",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": []
+    },
+    {
+      "service_id": "nex-wa",
+      "migration_ref": "database/nex-wa/migrations/2607_wa_service_logs.sql",
+      "persistence_state": "ACTIVE",
+      "retention_route_state": "MISSING",
+      "owner_query_route_state": "MISSING",
+      "emitter_sources": [
+        "services/nex-wa/nex_wa/consumer.py"
+      ]
+    }
+  ],
+  "installed_owner_processes": [
+    "nex-oa",
+    "nex-ag",
+    "nex-ae-api",
+    "nex-ae-agent-runtime-worker",
+    "nex-cx",
+    "nex-mo",
+    "nex-wc",
+    "nex-wc-event-delivery-worker",
+    "nex-wc-assignment-dispatch-worker",
+    "nex-eos",
+    "nex-eos-outbox-publisher",
+    "nex-wa",
+    "nex-wa-evidence-consumer"
+  ],
+  "infrastructure_components": [
+    {
+      "component_id": "traefik",
+      "classification": "CONTAINER_LOG_ONLY"
+    },
+    {
+      "component_id": "openbao",
+      "classification": "CONTAINER_LOG_ONLY"
+    },
+    {
+      "component_id": "rustfs",
+      "classification": "CONTAINER_LOG_ONLY"
+    },
+    {
+      "component_id": "remote-provider-boundary",
+      "classification": "PROVIDER_HEALTH_AND_SAFE_METADATA_ONLY"
+    }
+  ],
+  "record_classes": [
+    "STRUCTURED_OPERATIONAL_LOG",
+    "OPERATIONAL_EVENT",
+    "SECURITY_AUTH_AUDIT",
+    "BUSINESS_EVIDENCE",
+    "METRIC_SLI",
+    "RESTRICTED_DIAGNOSTIC_EVIDENCE",
+    "DOCKER_STDOUT_STDERR"
+  ],
+  "envelope": {
+    "persisted_v1_fields": [
+      "log_id",
+      "service_id",
+      "severity",
+      "logger_name",
+      "message",
+      "observed_at",
+      "trace_id",
+      "request_id",
+      "job_id",
+      "subject_ref",
+      "attributes",
+      "redacted_attribute_keys",
+      "service_log_schema_version"
+    ],
+    "additive_target_fields": [
+      "process_id",
+      "deployment_profile",
+      "event_code",
+      "interaction_id",
+      "execution_id",
+      "runtime_job_id",
+      "operation_id",
+      "tenant_ref",
+      "outcome",
+      "latency_ms",
+      "retryable",
+      "error_code"
+    ],
+    "forbidden_normal_log_payloads": [
+      "raw_prompt",
+      "raw_user_message",
+      "source_text",
+      "provider_request_body",
+      "provider_response_body",
+      "agent_plan",
+      "executable_plan",
+      "private_document_content"
+    ]
+  },
+  "known_gaps": [
+    "OWNER_QUERY_ROUTE_MISSING_ALL_OWNERS",
+    "EOS_SERVICE_LOG_STORE_MISSING",
+    "EOS_RETENTION_ROUTE_MISSING",
+    "WA_RETENTION_ROUTE_MISSING",
+    "INSTALLED_API_MODE_CROSS_SERVICE_REGISTRY_MISSING",
+    "INSTALLED_PROCESS_INSTRUMENTATION_INCOMPLETE",
+    "TENANT_AND_OPERATION_FIELDS_NOT_FIRST_CLASS"
+  ],
+  "decisions": {
+    "canonical_installed_source_mode": "api",
+    "postgres_source_mode": "TEST_COMPATIBILITY_ONLY",
+    "new_collector_required": false,
+    "new_process_worker_or_queue": false,
+    "database_migration_decision_required_before_next_slice": [
+      "nex-eos"
+    ],
+    "next_slice": "W80-CA00X.2"
+  }
+}
