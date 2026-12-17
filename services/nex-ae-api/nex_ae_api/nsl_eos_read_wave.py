@@ -714,7 +714,7 @@ def _validate_temporal_response(
         or authority.get("fresh") is not True
         or not isinstance(query_hash, str)
         or _HASH_REF.fullmatch(query_hash) is None
-        or not _owner_result_hash_valid(payload)
+        or not _temporal_result_hash_valid(payload)
     ):
         raise _response_invalid("Temporal READ authority or lineage is invalid.")
     if collection:
@@ -777,6 +777,18 @@ def _owner_result_hash_valid(value: Mapping[str, Any]) -> bool:
     result_hash = value.get("result_hash")
     return isinstance(result_hash, str) and result_hash == semantic_sha256_hash_ref(
         {key: item for key, item in value.items() if key != "result_hash"}
+    )
+
+
+def _temporal_result_hash_valid(value: Mapping[str, Any]) -> bool:
+    result_hash = value.get("result_hash")
+    result = {
+        key: item
+        for key, item in value.items()
+        if key not in {"schema_version", "query_hash", "result_hash"}
+    }
+    return isinstance(result_hash, str) and result_hash == semantic_sha256_hash_ref(
+        result
     )
 
 

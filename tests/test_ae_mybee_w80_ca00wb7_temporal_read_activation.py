@@ -55,7 +55,13 @@ def _environment() -> dict[str, str]:
 
 
 def _with_hash(value: dict) -> dict:
-    value["result_hash"] = semantic_sha256_hash_ref(value)
+    value["result_hash"] = semantic_sha256_hash_ref(
+        {
+            key: item
+            for key, item in value.items()
+            if key not in {"schema_version", "query_hash"}
+        }
+    )
     return value
 
 
@@ -317,6 +323,44 @@ def test_temporal_adapter_rejects_stale_or_hash_drifted_owner_response() -> None
                 "cursor": "",
             }
         )
+    assert exc_info.value.error_code == "ae.nsl_eos_read.response_invalid"
+
+
+def test_temporal_adapter_rejects_legacy_full_envelope_result_hash() -> None:
+    payload = {
+        "schema_version": "eos.temporal-project-list.v1",
+        "operation_id": "PROJECT.PROJECT.LIST",
+        "selector": {},
+        "authority": {
+            "current_authorization_revision": "sha256:" + "3" * 64,
+            "fresh": True,
+            "decided_at": "2026-12-16T06:00:00Z",
+        },
+        "query_hash": "sha256:" + "4" * 64,
+        "items": [],
+        "next_cursor": None,
+        "omission_reason_codes": [],
+    }
+    payload["result_hash"] = semantic_sha256_hash_ref(payload)
+    adapter = HttpEosTemporalProjectListAdapter(
+        base_url="https://eos.test",
+        service_token="service-token",
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json=payload)
+        ),
+    )
+
+    with pytest.raises(EosCanonicalReadError) as exc_info:
+        adapter(
+            {
+                "tenant_id": "VO00",
+                "requester_subject_id": "employee-1",
+                "temporal_selector_json": "{}",
+                "limit": 25,
+                "cursor": "",
+            }
+        )
+
     assert exc_info.value.error_code == "ae.nsl_eos_read.response_invalid"
 
 
