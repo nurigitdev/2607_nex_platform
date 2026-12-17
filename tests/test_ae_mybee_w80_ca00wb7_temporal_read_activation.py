@@ -293,7 +293,7 @@ def test_temporal_adapter_fails_closed_for_non_object_selector(arguments: dict) 
     assert exc_info.value.error_code == "ae.nsl_eos_read.arguments_invalid"
 
 
-def test_temporal_adapter_rejects_stale_or_hash_drifted_owner_response() -> None:
+def test_temporal_adapter_admits_hash_bound_empty_owner_response_without_decision() -> None:
     payload = _with_hash(
         {
             "schema_version": "eos.temporal-project-list.v1",
@@ -302,6 +302,38 @@ def test_temporal_adapter_rejects_stale_or_hash_drifted_owner_response() -> None
             "authority": {"fresh": False, "decided_at": None},
             "query_hash": "sha256:" + "2" * 64,
             "items": [],
+            "next_cursor": None,
+            "omission_reason_codes": [],
+        }
+    )
+    adapter = HttpEosTemporalProjectListAdapter(
+        base_url="https://eos.test",
+        service_token="service-token",
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json=payload)
+        ),
+    )
+    result = adapter(
+        {
+            "tenant_id": "VO00",
+            "requester_subject_id": "employee-1",
+            "temporal_selector_json": "{}",
+            "limit": 25,
+            "cursor": "",
+        }
+    )
+    assert json.loads(result["project_list_result_json"]) == payload
+
+
+def test_temporal_adapter_rejects_stale_owner_response_with_items() -> None:
+    payload = _with_hash(
+        {
+            "schema_version": "eos.temporal-project-list.v1",
+            "operation_id": "PROJECT.PROJECT.LIST",
+            "selector": {},
+            "authority": {"fresh": False, "decided_at": None},
+            "query_hash": "sha256:" + "2" * 64,
+            "items": [{"project_code": "VO00D260001"}],
             "next_cursor": None,
             "omission_reason_codes": [],
         }

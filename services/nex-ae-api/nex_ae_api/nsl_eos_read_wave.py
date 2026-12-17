@@ -711,7 +711,9 @@ def _validate_temporal_response(
         or payload.get("schema_version") != schema_version
         or not isinstance(payload.get(selector_field), Mapping)
         or not isinstance(authority, Mapping)
-        or authority.get("fresh") is not True
+        or not _temporal_authority_valid(
+            payload, authority=authority, collection=collection
+        )
         or not isinstance(query_hash, str)
         or _HASH_REF.fullmatch(query_hash) is None
         or not _temporal_result_hash_valid(payload)
@@ -724,6 +726,23 @@ def _validate_temporal_response(
     item = payload.get("item")
     if not isinstance(item, Mapping) and not (allow_null_item and item is None):
         raise _response_invalid("Temporal READ item is invalid.")
+
+
+def _temporal_authority_valid(
+    payload: Mapping[str, Any],
+    *,
+    authority: Mapping[str, Any],
+    collection: bool,
+) -> bool:
+    if authority.get("fresh") is True:
+        return True
+    return (
+        collection
+        and authority.get("fresh") is False
+        and authority.get("decided_at") is None
+        and payload.get("items") == []
+        and payload.get("next_cursor") is None
+    )
 
 
 def _project_query_arguments(
