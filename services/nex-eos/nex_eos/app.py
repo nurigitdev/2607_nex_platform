@@ -298,10 +298,6 @@ def create_eos_app(
     register_service_log_retention_routes(
         app,
         service_id=SERVICE_SPEC.service_id,
-        store=(
-            dependencies.database_runtime.service_log_store
-            if dependencies.database_runtime is not None
-            else None
-        ),
+        store=getattr(dependencies.database_runtime, "service_log_store", None),
     )
     return app
