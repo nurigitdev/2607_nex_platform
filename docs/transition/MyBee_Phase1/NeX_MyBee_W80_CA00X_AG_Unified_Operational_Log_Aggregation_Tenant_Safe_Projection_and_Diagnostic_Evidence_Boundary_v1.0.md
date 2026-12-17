@@ -3,7 +3,7 @@
 ## 1. Status And Authority
 
 - Decision date: `2026-12-17`
-- Status: `DESIGN_CLOSED_IMPLEMENTATION_REQUIRED`
+- Status: `CLOSED`
 - Repository: `nurigitdev/2607_nex_platform`
 - Reviewed branch: `codex/mybee-w80-diagnostic-logging`
 - Entry baseline: `W80-CA00`, `W80-CA00M`, and `W80-CA00W-B` are the
@@ -908,4 +908,31 @@ The first implementation extends the existing structured log stores through
 signed owner-service projection APIs and completes AG `api` mode. Tenant
 administrators receive only an authoritative Tenant-safe issue projection.
 Restricted Agent diagnostic evidence remains a separate CA00 private plane.
+
+## 21. As-Built Closure
+
+- Closure date: `2026-12-18`
+- Implemented slices: `W80-CA00X.1` through `W80-CA00X.7`
+- Installed protected acceptance: `PASS`
+- Exact-head Repository Full Gate: `PASS`
+- Remote provider used: no
+- New process, worker, queue, database, migration, or OCI image: none
+
+The implementation preserves service logging as a shared runtime capability
+without introducing a global log source of truth. `nex_runtime` owns the
+canonical envelope, correlation fields, severity and event-code vocabulary,
+redaction, and reusable instrumentation. Each owner service owns persistence,
+retention execution, readiness, access policy, and service-specific event
+meaning. AG performs signed, bounded API aggregation and AE provides the
+same-origin browser facade.
+
+Actual PostgreSQL for all eight owner services, canonical Compose, signed
+service trust, Platform/Tenant authority separation, source degradation,
+restart/replay, cross-Tenant denial, diagnostic-data exclusion, Playwright,
+and zero-residue checks passed. The exact-head two-lane Full Gate passed with
+`2033` tests, statement coverage `96.01%`, branch coverage `94.42%`, and Full
+Web acceptance of `6` journeys, `73` checks, and `16` screenshots.
+
+Detailed evidence is recorded in
+`docs/slices/w80_ca00x_7_protected_postgresql_compose_playwright_and_closure_gate.md`.
 
