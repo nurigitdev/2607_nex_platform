@@ -79,8 +79,8 @@ async function openPlatformOperations(page) {
 }
 
 async function searchTrace(page) {
-  await page.getByLabel("Correlation").selectOption("trace_id");
-  await page.getByLabel("Correlation ID").fill(required("NEX_MYBEE_W80_CA00X7_TRACE_ID"));
+  await page.getByLabel("Correlation", { exact: true }).selectOption("trace_id");
+  await page.getByLabel("Correlation ID", { exact: true }).fill(required("NEX_MYBEE_W80_CA00X7_TRACE_ID"));
   const responsePromise = page.waitForResponse(response =>
     response.url().includes("/api/v1/administration/platform/operations/logs?")
       && response.url().includes("trace_id="),

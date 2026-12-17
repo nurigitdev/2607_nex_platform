@@ -44,6 +44,16 @@ OWNER_SERVICES = (
     "nex-eos",
     "nex-wa",
 )
+PRE_RESTART_CHECKS = (
+    "all_owner_trace_ready",
+    "detail_and_timeline_ready",
+    "slo_incident_ready",
+    "partial_source_visible",
+    "tenant_safe_projection_ready",
+    "tenant_platform_route_denied",
+    "cross_tenant_denied",
+    "diagnostic_payload_hidden",
+)
 
 
 class ProtectedClosureError(RuntimeError):
@@ -227,7 +237,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         )
         tenant = _run_playwright(browser_env, phase="tenant")
         checks = _merge_checks(platform, partial, tenant)
-        if not all(checks.values()):
+        if not all(checks.get(name) is True for name in PRE_RESTART_CHECKS):
             raise ProtectedClosureError("pre-restart protected browser checks failed")
         state.update(database=database, checks=checks)
         return {

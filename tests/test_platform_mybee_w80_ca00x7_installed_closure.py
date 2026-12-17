@@ -67,3 +67,12 @@ def test_playwright_evidence_uses_numbered_screens_and_same_origin_routes() -> N
     assert "Cross-service timeline" in playwright
     assert '`${required("NEX_MYBEE_W80_CA00X7_WEB_URL")}/platform-administration`' in playwright
     assert "Tenant 생성" in playwright
+
+
+def test_pre_restart_gate_does_not_require_post_restart_projection() -> None:
+    checks = {name: True for name in acceptance.PRE_RESTART_CHECKS}
+    checks["restart_projection_restored"] = False
+
+    assert all(
+        checks.get(name) is True for name in acceptance.PRE_RESTART_CHECKS
+    )
