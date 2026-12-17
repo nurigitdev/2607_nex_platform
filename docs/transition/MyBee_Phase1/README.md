@@ -529,6 +529,12 @@ W80-CA00W-B v1.0 only for this interval calculation:
 
 [`NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`](NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md).
 
+W80-CA00W-B.9A is now closed. The EOS Slice Gate passed without lowering its
+thresholds, and the exact product source completed actual test-PostgreSQL,
+Playwright, Qwen3.8-backed generation, restart/replay, six-screen evidence, and
+zero-residue acceptance:
+[`docs/slices/mybee_phase1_w80_ca00wb9a_project_inception_partial_period_pnl_authorization.md`](../../slices/mybee_phase1_w80_ca00wb9a_project_inception_partial_period_pnl_authorization.md).
+
 The W30-CA01 pair is the source-backed post-W20 delta. It takes precedence
 only for W30 entry ordering, current migration-number reservations, the
 `MB3-01` wave label, and the scoped `DOCUMENT_SIGNOFF` finalization gap. It

@@ -2,7 +2,7 @@
 
 ## 1. Status And Purpose
 
-- State: APPROVED FOR IMPLEMENTATION
+- State: COMPLETE
 - Parent: `W80-CA00W-B.9`
 - Owner service: NeX-EOS
 - Authority service: NeX-OA
@@ -87,4 +87,10 @@ The Slice closes only when all of the following pass:
 7. Existing temporal P&L unit, API, privacy, cursor, and denial regression pass.
 8. Actual EOS/OA PostgreSQL and installed DGX-backed W80-CA00W-B.9 P&L detail
    journey pass with restart/replay and zero residue.
+
+## 7. As-Built Closure
+
+The implementation and protected acceptance are recorded in:
+
+[`docs/slices/mybee_phase1_w80_ca00wb9a_project_inception_partial_period_pnl_authorization.md`](../../slices/mybee_phase1_w80_ca00wb9a_project_inception_partial_period_pnl_authorization.md)
 
