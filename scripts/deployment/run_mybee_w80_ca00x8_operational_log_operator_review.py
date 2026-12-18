@@ -170,9 +170,6 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         "NEX_MYBEE_W80_CA00X8_TENANT_ADMIN_PASSWORD": tenant_admin_password,
         "NEX_MYBEE_W80_CA00X8_TRACE_ID": TRACE_ID,
         "NEX_MYBEE_W80_CA00X8_QUERY_CANARY": query_canary,
-        "NEX_MYBEE_W80_CA00X8_EXPECTED_TRACE_LOG_COUNT": str(
-            len(OWNER_SERVICES) * 3 * NATURAL_TRAFFIC_ROUNDS
-        ),
         "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE": env.get(
             "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome"
         ),

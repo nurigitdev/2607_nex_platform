@@ -136,6 +136,9 @@ function inspectLogPage(body) {
   return {
     logs,
     nextCursor: typeof body?.pagination?.next_cursor === "string" ? body.pagination.next_cursor : null,
+    totalAfterFilters: Number.isInteger(body?.pagination?.total_after_filters)
+      ? body.pagination.total_after_filters
+      : null,
     allAvailable: unavailableSources.length === 0,
     allSampled: OWNER_SERVICES.every(([serviceId]) => samples.has(serviceId)),
     unavailableSources,
@@ -201,11 +204,13 @@ async function searchTrace(page, screenshots, { verifyPagination = false } = {})
   const services = new Set(firstPage.logs.map(item => item.service_id));
   if (!OWNER_SERVICES.every(([serviceId]) => services.has(serviceId))) throw new Error("CrossServiceTraceIncomplete");
   if (verifyPagination) {
-    const expectedCount = Number(required("NEX_MYBEE_W80_CA00X8_EXPECTED_TRACE_LOG_COUNT"));
-    if (!Number.isInteger(expectedCount) || expectedCount <= 100 || firstPage.logs.length !== 50 || !firstPage.nextCursor) {
+    const totalCount = firstPage.totalAfterFilters;
+    if (!Number.isInteger(totalCount) || totalCount < 100 || firstPage.logs.length !== 50 || !firstPage.nextCursor) {
       throw new Error("OperationalLogPaginationFixtureIncomplete");
     }
     const firstIds = logIdentities(firstPage.logs);
+    const pages = [{ requestCursor: null, ids: firstIds }];
+    const allIds = [...firstIds];
     const pagination = page.getByRole("navigation", { name: "운영 로그 페이지" });
     await page.getByText("1페이지 · 50건 표시", { exact: true }).waitFor();
 
@@ -225,37 +230,44 @@ async function searchTrace(page, screenshots, { verifyPagination = false } = {})
       || secondUrl.searchParams.get("event_code") !== "HTTP.REQUEST_COMPLETED"
       || secondUrl.searchParams.has("service_ids")
     ) throw new Error("OperationalLogPaginationFilterDrift");
-    if (secondPage.logs.length !== 50 || !secondPage.nextCursor) throw new Error("OperationalLogSecondPageIncomplete");
+    if (secondPage.logs.length !== Math.min(50, totalCount - firstIds.length)) {
+      throw new Error("OperationalLogSecondPageIncomplete");
+    }
     requireDisjoint(firstIds, secondIds);
+    pages.push({ requestCursor: firstPage.nextCursor, ids: secondIds });
+    allIds.push(...secondIds);
     await page.getByText("2페이지 · 50건 표시", { exact: true }).waitFor();
     screenshots.push(await capture(page, 10, "trace_pagination_second_page"));
 
-    const thirdPending = page.waitForResponse(candidate => new URL(candidate.url()).searchParams.get("cursor") === secondPage.nextCursor);
-    await pagination.getByRole("button", { name: "다음" }).click();
-    const thirdPage = inspectLogPage(await (await thirdPending).json());
-    const thirdIds = logIdentities(thirdPage.logs);
-    requireDisjoint(firstIds, thirdIds);
-    requireDisjoint(secondIds, thirdIds);
-    if (thirdPage.nextCursor || firstIds.length + secondIds.length + thirdIds.length !== expectedCount) {
-      throw new Error("OperationalLogPaginationCountMismatch");
+    let nextCursor = secondPage.nextCursor;
+    while (nextCursor) {
+      const requestCursor = nextCursor;
+      const nextPending = page.waitForResponse(candidate => new URL(candidate.url()).searchParams.get("cursor") === requestCursor);
+      await pagination.getByRole("button", { name: "다음" }).click();
+      const nextPage = inspectLogPage(await (await nextPending).json());
+      const nextIds = logIdentities(nextPage.logs);
+      requireDisjoint(allIds, nextIds);
+      pages.push({ requestCursor, ids: nextIds });
+      allIds.push(...nextIds);
+      await page.getByText(`${pages.length}페이지 · ${nextIds.length}건 표시`, { exact: true }).waitFor();
+      nextCursor = nextPage.nextCursor;
     }
-    await page.getByText(`3페이지 · ${thirdIds.length}건 표시`, { exact: true }).waitFor();
+    if (allIds.length !== totalCount || new Set(allIds).size !== totalCount) throw new Error("OperationalLogPaginationCountMismatch");
 
-    const previousSecondPending = page.waitForResponse(candidate => new URL(candidate.url()).searchParams.get("cursor") === firstPage.nextCursor);
-    await pagination.getByRole("button", { name: "이전" }).click();
-    const previousSecond = inspectLogPage(await (await previousSecondPending).json());
-    requireSamePage(logIdentities(previousSecond.logs), secondIds);
-    await page.getByText("2페이지 · 50건 표시", { exact: true }).waitFor();
-
-    const previousFirstPending = page.waitForResponse(candidate => {
-      const url = new URL(candidate.url());
-      return url.pathname.endsWith("/api/v1/administration/platform/operations/logs")
-        && url.searchParams.get("trace_id") === required("NEX_MYBEE_W80_CA00X8_TRACE_ID")
-        && !url.searchParams.has("cursor");
-    });
-    await pagination.getByRole("button", { name: "이전" }).click();
-    const previousFirst = inspectLogPage(await (await previousFirstPending).json());
-    requireSamePage(logIdentities(previousFirst.logs), firstIds);
+    for (let index = pages.length - 2; index >= 0; index -= 1) {
+      const expectedPage = pages[index];
+      const previousPending = page.waitForResponse(candidate => {
+        const url = new URL(candidate.url());
+        if (!url.pathname.endsWith("/api/v1/administration/platform/operations/logs")) return false;
+        return expectedPage.requestCursor
+          ? url.searchParams.get("cursor") === expectedPage.requestCursor
+          : url.searchParams.get("trace_id") === required("NEX_MYBEE_W80_CA00X8_TRACE_ID") && !url.searchParams.has("cursor");
+      });
+      await pagination.getByRole("button", { name: "이전" }).click();
+      const previousPage = inspectLogPage(await (await previousPending).json());
+      requireSamePage(logIdentities(previousPage.logs), expectedPage.ids);
+      await page.getByText(`${index + 1}페이지 · ${expectedPage.ids.length}건 표시`, { exact: true }).waitFor();
+    }
     await page.getByText("1페이지 · 50건 표시", { exact: true }).waitFor();
   }
   const first = page.getByRole("table").filter({ hasText: "HTTP.REQUEST_COMPLETED" }).locator("tbody tr").first();

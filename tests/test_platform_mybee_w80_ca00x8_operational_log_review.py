@@ -151,6 +151,8 @@ def test_playwright_contract_reviews_all_owners_and_numbers_evidence() -> None:
     assert "platform-restored" in source
     assert "post-restart" in source
     assert "OperationalLogPaginationCountMismatch" in source
+    assert "totalAfterFilters" in source
+    assert "totalCount < 100" in source
     assert "trace_pagination_second_page" in source
     assert "forbiddenValues" in source
     assert "unsafeInfrastructurePatterns" in source
