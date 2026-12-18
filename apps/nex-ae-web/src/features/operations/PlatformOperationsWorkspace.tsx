@@ -25,6 +25,7 @@ interface FilterState {
   readonly correlationType: "" | "trace_id" | "request_id" | "job_id";
   readonly correlationValue: string;
   readonly hours: string;
+  readonly pageSize: "25" | "50" | "100";
 }
 
 const DEFAULT_FILTER: FilterState = Object.freeze({
@@ -34,6 +35,7 @@ const DEFAULT_FILTER: FilterState = Object.freeze({
   correlationType: "",
   correlationValue: "",
   hours: "1",
+  pageSize: "50",
 });
 
 export function PlatformOperationsWorkspace({
@@ -79,7 +81,7 @@ export function PlatformOperationsWorkspace({
         since: since.toISOString(),
         until: now.toISOString(),
         cursor,
-        limit: 100,
+        limit: Number(requestedFilters.pageSize),
       });
       setLogs(result);
       if (!preserveSelection || !result.logs.some(item => item.logId === selected?.logId)) setSelected(null);
@@ -116,6 +118,16 @@ export function PlatformOperationsWorkspace({
   function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
     setFilters(current => Object.freeze({ ...current, [key]: value }));
     setCursorStack(Object.freeze([null]));
+    setLogs(null);
+    setSelected(null);
+  }
+
+  function updatePageSize(value: FilterState["pageSize"]) {
+    const requestedFilters = Object.freeze({ ...filters, pageSize: value });
+    setFilters(requestedFilters);
+    setCursorStack(Object.freeze([null]));
+    setSelected(null);
+    void search(null, false, requestedFilters);
   }
 
   function toggleService(serviceId: string) {
@@ -149,14 +161,17 @@ export function PlatformOperationsWorkspace({
     correlationMode={correlationMode}
     autoRefresh={autoRefresh}
     canGoBack={cursorStack.length > 1}
+    pageNumber={cursorStack.length}
     onToggleService={toggleService}
     onFilter={updateFilter}
     onSearch={() => { setCursorStack(Object.freeze([null])); void search(); }}
     onSelect={item => void showDetail(item)}
     onTimeline={item => void openTimeline(item)}
     onAutoRefresh={setAutoRefresh}
+    onPageSize={updatePageSize}
     onNext={() => {
       if (!logs?.nextCursor) return;
+      setAutoRefresh(false);
       setCursorStack(current => Object.freeze([...current, logs.nextCursor]));
       void search(logs.nextCursor);
     }}
@@ -185,12 +200,12 @@ export function PlatformOperationsWorkspace({
   );
 }
 
-function LogPanel({ filters, logs, selected, loading, error, correlationMode, autoRefresh, canGoBack, onToggleService, onFilter, onSearch, onSelect, onTimeline, onAutoRefresh, onNext, onPrevious }: {
+function LogPanel({ filters, logs, selected, loading, error, correlationMode, autoRefresh, canGoBack, pageNumber, onToggleService, onFilter, onSearch, onSelect, onTimeline, onAutoRefresh, onPageSize, onNext, onPrevious }: {
   readonly filters: FilterState; readonly logs: OperationsLogPage | null; readonly selected: OperationsLogEntry | null;
-  readonly loading: boolean; readonly error: string | null; readonly correlationMode: boolean; readonly autoRefresh: boolean; readonly canGoBack: boolean;
+  readonly loading: boolean; readonly error: string | null; readonly correlationMode: boolean; readonly autoRefresh: boolean; readonly canGoBack: boolean; readonly pageNumber: number;
   readonly onToggleService: (value: string) => void; readonly onFilter: <K extends keyof FilterState>(key: K, value: FilterState[K]) => void;
   readonly onSearch: () => void; readonly onSelect: (item: OperationsLogEntry) => void; readonly onTimeline: (item: OperationsLogEntry) => void;
-  readonly onAutoRefresh: (value: boolean) => void; readonly onNext: () => void; readonly onPrevious: () => void;
+  readonly onAutoRefresh: (value: boolean) => void; readonly onPageSize: (value: FilterState["pageSize"]) => void; readonly onNext: () => void; readonly onPrevious: () => void;
 }) {
   return <div className={styles.logWorkspace}>
     <div className={styles.filterBar}>
@@ -203,10 +218,14 @@ function LogPanel({ filters, logs, selected, loading, error, correlationMode, au
     </div>
     <fieldset className={styles.serviceSelector} disabled={correlationMode}><legend>{correlationMode ? "Correlation 검색: 전체 owner-service" : "검색 서비스"}</legend>{OWNER_SERVICE_IDS.map(serviceId => <Checkbox key={serviceId} label={SERVICE_LABELS[serviceId]} checked={correlationMode || filters.serviceIds.includes(serviceId)} onChange={() => onToggleService(serviceId)} />)}</fieldset>
     <div className={styles.sourceStrip} aria-label="로그 source 상태">{Object.entries(logs?.sourceStatuses ?? {}).map(([serviceId, status]) => <div key={serviceId}><strong>{SERVICE_LABELS[serviceId]}</strong><StatusPill tone={sourceTone(status.status)}>{sourceLabel(status.status)}</StatusPill></div>)}</div>
-    <div className={styles.toolbar}><Checkbox label="자동 새로고침" checked={autoRefresh} disabled={correlationMode} onChange={event => onAutoRefresh(event.target.checked)} /><span><Clock3 aria-hidden="true" size={14} /> Asia/Seoul · YYYY-MM-DD HH:mm:ss</span>{logs?.projectionStatus === "DEGRADED" ? <StatusPill tone="warning">PARTIAL</StatusPill> : null}</div>
+    <div className={styles.toolbar}><Checkbox label="자동 새로고침" checked={autoRefresh} disabled={correlationMode || pageNumber > 1} onChange={event => onAutoRefresh(event.target.checked)} /><span><Clock3 aria-hidden="true" size={14} /> Asia/Seoul · YYYY-MM-DD HH:mm:ss</span>{logs?.projectionStatus === "DEGRADED" ? <StatusPill tone="warning">PARTIAL</StatusPill> : null}</div>
     {error ? <div className={styles.error} role="alert">{error}</div> : null}
     {!logs || (!loading && logs.logs.length === 0) ? <EmptyState title={loading ? "로그를 검색하고 있습니다" : "조건에 맞는 로그가 없습니다"} description="기간과 서비스 선택을 확인해 주세요." /> : <div className={styles.tableScroll}><table className={styles.logTable}><thead><tr><th>시간</th><th>Severity</th><th>서비스</th><th>Event code</th><th>메시지</th><th>Correlation</th><th>Outcome</th></tr></thead><tbody>{logs.logs.map(item => <tr key={`${item.serviceId}:${item.logId}`} className={selected?.logId === item.logId ? styles.selectedRow : undefined} onClick={() => onSelect(item)}><td>{formatTimestamp(item.observedAt)}</td><td><span className={styles.severity}><AlertTriangle aria-hidden="true" size={14} />{item.severity}</span></td><td>{SERVICE_LABELS[item.serviceId]}</td><td title={item.eventCode ?? "-"}>{item.eventCode ?? "-"}</td><td title={item.message}>{item.message}</td><td title={item.traceId ?? item.requestId ?? item.jobId ?? "-"}>{shortRef(item.traceId ?? item.requestId ?? item.jobId)}</td><td>{item.outcome ?? "-"}</td></tr>)}</tbody></table></div>}
-    <div className={styles.pagination}><Button variant="ghost" size="sm" leadingIcon={<ChevronLeft aria-hidden="true" size={16} />} disabled={!canGoBack || loading} onClick={onPrevious}>이전</Button><Button variant="ghost" size="sm" leadingIcon={<ChevronRight aria-hidden="true" size={16} />} disabled={!logs?.nextCursor || loading} onClick={onNext}>다음</Button></div>
+    <nav className={styles.pagination} aria-label="운영 로그 페이지">
+      <div className={styles.pageSize}><Select label="페이지당 표시" value={filters.pageSize} onChange={event => onPageSize(event.target.value as FilterState["pageSize"])}><option value="25">25건</option><option value="50">50건</option><option value="100">100건</option></Select></div>
+      <span className={styles.pageSummary} aria-live="polite">{pageNumber}페이지 · {logs?.logs.length ?? 0}건 표시</span>
+      <div className={styles.pageActions}><Button variant="secondary" size="sm" leadingIcon={<ChevronLeft aria-hidden="true" size={16} />} disabled={!canGoBack || loading} onClick={onPrevious}>이전</Button><Button variant="secondary" size="sm" leadingIcon={<ChevronRight aria-hidden="true" size={16} />} disabled={!logs?.nextCursor || loading} onClick={onNext}>다음</Button></div>
+    </nav>
     {selected ? <LogDetail item={selected} onTimeline={() => onTimeline(selected)} /> : null}
   </div>;
 }

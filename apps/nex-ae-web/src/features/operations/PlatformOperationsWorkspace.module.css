@@ -26,7 +26,10 @@
 .logTable th:nth-child(6), .logTable td:nth-child(6) { inline-size: 150px; }
 .logTable th:nth-child(7), .logTable td:nth-child(7) { inline-size: 110px; }
 .severity { align-items: center; display: inline-flex; gap: var(--nex-space-1); }
-.pagination { display: flex; justify-content: flex-end; gap: var(--nex-space-2); }
+.pagination { align-items: end; border-top: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-3); grid-template-columns: 140px minmax(150px, 1fr) auto; min-height: 68px; padding-top: var(--nex-space-3); }
+.pageSize { min-width: 0; }
+.pageSummary { align-self: center; color: var(--nex-text-secondary); font: var(--nex-text-caption); justify-self: center; }
+.pageActions { align-items: center; display: flex; gap: var(--nex-space-2); justify-content: flex-end; min-width: 148px; }
 .detail { border: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-3); padding: var(--nex-space-4); }
 .detail > div:first-child { align-items: center; display: flex; justify-content: space-between; }
 .detail h3, .signalPanel h3, .retentionPanel h3 { font: var(--nex-text-heading); margin: 0; }
@@ -53,4 +56,8 @@
   .sourceStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail dl { grid-template-columns: 1fr; }
   .logTable { min-inline-size: 960px; }
+  .pagination { align-items: center; grid-template-columns: minmax(0, 1fr) auto; }
+  .pageSummary { justify-self: end; }
+  .pageActions { grid-column: 1 / -1; justify-content: stretch; }
+  .pageActions > button { flex: 1; }
 }

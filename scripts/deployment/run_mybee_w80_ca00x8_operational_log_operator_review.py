@@ -42,6 +42,7 @@ OWNER_HOSTS = {
     "nex-eos": "eos.nex-staging.test",
     "nex-wa": "wa.nex-staging.test",
 }
+NATURAL_TRAFFIC_ROUNDS = 5
 OWNER_SERVICES = tuple(OWNER_HOSTS)
 
 
@@ -169,6 +170,9 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
         "NEX_MYBEE_W80_CA00X8_TENANT_ADMIN_PASSWORD": tenant_admin_password,
         "NEX_MYBEE_W80_CA00X8_TRACE_ID": TRACE_ID,
         "NEX_MYBEE_W80_CA00X8_QUERY_CANARY": query_canary,
+        "NEX_MYBEE_W80_CA00X8_EXPECTED_TRACE_LOG_COUNT": str(
+            len(OWNER_SERVICES) * 3 * NATURAL_TRAFFIC_ROUNDS
+        ),
         "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE": env.get(
             "NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome"
         ),
@@ -249,6 +253,7 @@ def _execute(env: Mapping[str, str], *, root: Path) -> dict[str, Any]:
             "all_owner_ready",
             "period_search_all_owner",
             "trace_search_all_owner",
+            "pagination_verified",
             "owner_samples_reviewed",
             "sensitive_values_hidden",
             "degraded_source_visible",
@@ -368,53 +373,71 @@ def _generate_natural_traffic(
 ) -> dict[str, Any]:
     ca_file = runtime_dir / "tls/platform-ca.crt"
     calls: list[dict[str, Any]] = []
-    for service_index, (service_id, host) in enumerate(OWNER_HOSTS.items(), start=1):
-        for endpoint_index, endpoint in enumerate(("/health", "/ready", "/version"), start=1):
-            span_id = f"{service_index * 16 + endpoint_index:016x}"
-            request_id = f"w80-ca00x8-{service_index:02d}-{endpoint_index:02d}"
-            path = endpoint
-            if endpoint == "/version":
-                path = f"{endpoint}?raw_prompt={query_canary}&api_key={query_canary}"
-            try:
-                status, payload = installed._https_json(
-                    host,
-                    path,
-                    ca_file=ca_file,
-                    headers={
-                        "traceparent": f"00-{trace_id}-{span_id}-01",
-                        "X-Request-ID": request_id,
-                    },
+    for round_index in range(1, NATURAL_TRAFFIC_ROUNDS + 1):
+        for service_index, (service_id, host) in enumerate(
+            OWNER_HOSTS.items(), start=1
+        ):
+            for endpoint_index, endpoint in enumerate(
+                ("/health", "/ready", "/version"), start=1
+            ):
+                span_number = round_index * 256 + service_index * 16 + endpoint_index
+                span_id = f"{span_number:016x}"
+                request_id = (
+                    f"w80-ca00x8-{round_index:02d}-{service_index:02d}-"
+                    f"{endpoint_index:02d}"
                 )
-            except Exception as exc:  # noqa: BLE001 - preserve owner diagnostics
-                transport = _https_response_metadata(
-                    host,
-                    endpoint,
-                    ca_file=ca_file,
-                    headers={
-                        "traceparent": f"00-{trace_id}-{span_id}-01",
-                        "X-Request-ID": request_id + "-diagnostic",
-                    },
+                path = endpoint
+                if endpoint == "/version":
+                    path = (
+                        f"{endpoint}?raw_prompt={query_canary}"
+                        f"&api_key={query_canary}"
+                    )
+                try:
+                    status, payload = installed._https_json(
+                        host,
+                        path,
+                        ca_file=ca_file,
+                        headers={
+                            "traceparent": f"00-{trace_id}-{span_id}-01",
+                            "X-Request-ID": request_id,
+                        },
+                    )
+                except Exception as exc:  # noqa: BLE001 - preserve owner diagnostics
+                    transport = _https_response_metadata(
+                        host,
+                        endpoint,
+                        ca_file=ca_file,
+                        headers={
+                            "traceparent": f"00-{trace_id}-{span_id}-01",
+                            "X-Request-ID": request_id + "-diagnostic",
+                        },
+                    )
+                    raise OperationalLogReviewError(
+                        f"natural traffic response invalid: {service_id}{endpoint}: "
+                        f"{exc}; transport={json.dumps(transport, sort_keys=True)}"
+                    ) from exc
+                if status != 200:
+                    raise OperationalLogReviewError(
+                        f"natural traffic failed: {service_id}{endpoint}: {status}"
+                    )
+                if (
+                    endpoint == "/health"
+                    and payload.get("health_status") != "HEALTHY"
+                ):
+                    raise OperationalLogReviewError(f"{service_id} is not healthy")
+                if (
+                    endpoint == "/ready"
+                    and payload.get("readiness_status") != "READY"
+                ):
+                    raise OperationalLogReviewError(f"{service_id} is not ready")
+                calls.append(
+                    {
+                        "service_id": service_id,
+                        "endpoint": endpoint,
+                        "status_code": status,
+                        "request_id": request_id,
+                    }
                 )
-                raise OperationalLogReviewError(
-                    f"natural traffic response invalid: {service_id}{endpoint}: "
-                    f"{exc}; transport={json.dumps(transport, sort_keys=True)}"
-                ) from exc
-            if status != 200:
-                raise OperationalLogReviewError(
-                    f"natural traffic failed: {service_id}{endpoint}: {status}"
-                )
-            if endpoint == "/health" and payload.get("health_status") != "HEALTHY":
-                raise OperationalLogReviewError(f"{service_id} is not healthy")
-            if endpoint == "/ready" and payload.get("readiness_status") != "READY":
-                raise OperationalLogReviewError(f"{service_id} is not ready")
-            calls.append(
-                {
-                    "service_id": service_id,
-                    "endpoint": endpoint,
-                    "status_code": status,
-                    "request_id": request_id,
-                }
-            )
     return {
         "schema_version": "mybee_w80_ca00x8_natural_traffic.v1",
         "owner_count": len(OWNER_SERVICES),

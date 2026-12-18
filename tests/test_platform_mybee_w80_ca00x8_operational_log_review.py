@@ -86,7 +86,7 @@ def test_natural_traffic_uses_one_trace_and_safe_read_only_routes(
     )
 
     assert receipt["owner_count"] == 8
-    assert receipt["call_count"] == 24
+    assert receipt["call_count"] == 120
     assert receipt["database_log_insertion"] is False
     assert receipt["provider_contacted"] is False
     assert {item[0] for item in calls} == set(review.OWNER_HOSTS.values())
@@ -98,7 +98,11 @@ def test_natural_traffic_uses_one_trace_and_safe_read_only_routes(
         path.startswith(("/health", "/ready", "/version"))
         for _, path, _ in calls
     )
-    assert sum("private-canary" in path for _, path, _ in calls) == 8
+    assert sum("private-canary" in path for _, path, _ in calls) == 40
+    assert all(
+        sum(host == owner_host for host, _, _ in calls) == 15
+        for owner_host in review.OWNER_HOSTS.values()
+    )
     assert "private-canary" not in repr(receipt)
 
 
@@ -146,6 +150,8 @@ def test_playwright_contract_reviews_all_owners_and_numbers_evidence() -> None:
     assert "platform-degraded" in source
     assert "platform-restored" in source
     assert "post-restart" in source
+    assert "OperationalLogPaginationCountMismatch" in source
+    assert "trace_pagination_second_page" in source
     assert "forbiddenValues" in source
     assert "unsafeInfrastructurePatterns" in source
     assert '"raw_prompt"' not in source[source.index("function assertSafePayload"):source.index("function inspectLogPage")]
@@ -160,10 +166,10 @@ def test_summary_reports_installed_operator_review_without_secrets() -> None:
             "actual_test_postgres": True,
             "actual_compose": True,
             "actual_playwright": True,
-            "screenshot_count": 15,
+            "screenshot_count": 16,
             "zero_residue": True,
         }
     ) == (
         "mybee_w80_ca00x8_operational_log_review=pass postgres=true "
-        "compose=true playwright=true screens=15 zero_residue=true"
+        "compose=true playwright=true screens=16 zero_residue=true"
     )

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -68,5 +68,75 @@ describe("Operations page", () => {
     await user.click(await screen.findByRole("tab", { name: /SLO·Alert·Incident/ }));
     expect(await screen.findByRole("button", { name: "확인" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "15분 억제" })).toBeInTheDocument();
+  });
+
+  it("paginates more than 100 logs without overlap and resets changed searches", async () => {
+    const user = userEvent.setup();
+    const base = createOperationsClient({ mode: "mock" });
+    const entries = Object.freeze(Array.from({ length: 125 }, (_, index) => Object.freeze({
+      logId: `pagination-log-${String(index).padStart(3, "0")}`,
+      observedAt: new Date(Date.UTC(2026, 11, 18, 0, 0, index)).toISOString(),
+      severity: "INFO",
+      serviceId: "nex-ae-api",
+      loggerName: "nex-ae-api.http",
+      message: `Pagination log ${String(index).padStart(3, "0")}`,
+      eventCode: "HTTP.REQUEST_COMPLETED",
+      operation: "version",
+      outcome: "SUCCEEDED",
+      tenantAttribution: null,
+      traceId: "a".repeat(32),
+      requestId: `request-${index}`,
+      jobId: null,
+    })));
+    const searchLogs = vi.fn(async (query: Parameters<typeof base.searchLogs>[0]) => {
+      const offset = query.cursor ? Number(query.cursor.replace("cursor-", "")) : 0;
+      const limit = query.limit ?? 50;
+      const page = entries.slice(offset, offset + limit);
+      return Object.freeze({
+        projectionStatus: "READY",
+        logs: page,
+        sourceStatuses: Object.freeze({
+          "nex-ae-api": Object.freeze({ status: "AVAILABLE", errorCode: null, retryable: false }),
+        }),
+        nextCursor: offset + limit < entries.length ? `cursor-${offset + limit}` : null,
+      });
+    });
+    const client = { ...base, searchLogs };
+
+    render(<OperationsPage summary={SUMMARY} platformClient={client} platformObserve />);
+
+    expect(await screen.findByText("1페이지 · 50건 표시")).toBeInTheDocument();
+    expect(searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, limit: 50 }));
+    expect(screen.getByText("Pagination log 000")).toBeInTheDocument();
+    expect(screen.getByText("Pagination log 049")).toBeInTheDocument();
+    expect(screen.queryByText("Pagination log 050")).not.toBeInTheDocument();
+
+    const pagination = screen.getByRole("navigation", { name: "운영 로그 페이지" });
+    await user.click(within(pagination).getByRole("button", { name: "다음" }));
+    expect(await screen.findByText("2페이지 · 50건 표시")).toBeInTheDocument();
+    expect(searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: "cursor-50", limit: 50 }));
+    expect(screen.queryByText("Pagination log 049")).not.toBeInTheDocument();
+    expect(screen.getByText("Pagination log 050")).toBeInTheDocument();
+    expect(screen.getByText("Pagination log 099")).toBeInTheDocument();
+    expect(screen.getByLabelText("자동 새로고침")).toBeDisabled();
+
+    await user.click(within(pagination).getByRole("button", { name: "이전" }));
+    expect(await screen.findByText("1페이지 · 50건 표시")).toBeInTheDocument();
+    expect(screen.getByText("Pagination log 000")).toBeInTheDocument();
+    expect(screen.queryByText("Pagination log 050")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("페이지당 표시"), "25");
+    await waitFor(() => expect(searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, limit: 25 })));
+    expect(await screen.findByText("1페이지 · 25건 표시")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Event code"), "HTTP.REQUEST_COMPLETED");
+    expect(screen.getByText("1페이지 · 0건 표시")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "검색" }));
+    await waitFor(() => expect(searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      cursor: null,
+      limit: 25,
+      eventCode: "HTTP.REQUEST_COMPLETED",
+    })));
+    expect(await screen.findByText("1페이지 · 25건 표시")).toBeInTheDocument();
   });
 });

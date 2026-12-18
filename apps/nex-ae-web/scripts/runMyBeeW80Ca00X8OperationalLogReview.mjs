@@ -135,6 +135,7 @@ function inspectLogPage(body) {
   });
   return {
     logs,
+    nextCursor: typeof body?.pagination?.next_cursor === "string" ? body.pagination.next_cursor : null,
     allAvailable: unavailableSources.length === 0,
     allSampled: OWNER_SERVICES.every(([serviceId]) => samples.has(serviceId)),
     unavailableSources,
@@ -173,7 +174,22 @@ async function reviewOwnerSamples(page) {
   return { reviewed, screenshots };
 }
 
-async function searchTrace(page) {
+function logIdentities(logs) {
+  return logs.map(item => `${String(item?.service_id ?? "")}:${String(item?.log_id ?? "")}`);
+}
+
+function requireDisjoint(left, right) {
+  const existing = new Set(left);
+  if (right.some(item => existing.has(item))) throw new Error("OperationalLogPageOverlap");
+}
+
+function requireSamePage(actual, expected) {
+  if (actual.length !== expected.length || actual.some((item, index) => item !== expected[index])) {
+    throw new Error("OperationalLogPreviousPageDrift");
+  }
+}
+
+async function searchTrace(page, screenshots, { verifyPagination = false } = {}) {
   await page.getByLabel("Correlation", { exact: true }).selectOption("trace_id");
   await page.getByLabel("Correlation ID", { exact: true }).fill(required("NEX_MYBEE_W80_CA00X8_TRACE_ID"));
   const pending = page.waitForResponse(response => response.url().includes("/api/v1/administration/platform/operations/logs?") && response.url().includes("trace_id="));
@@ -181,13 +197,72 @@ async function searchTrace(page) {
   const response = await pending;
   if (response.status() !== 200) throw new Error(`TraceSearchFailed:${response.status()}`);
   const body = await response.json();
-  const services = new Set((body.logs ?? []).map(item => item.service_id));
+  const firstPage = inspectLogPage(body);
+  const services = new Set(firstPage.logs.map(item => item.service_id));
   if (!OWNER_SERVICES.every(([serviceId]) => services.has(serviceId))) throw new Error("CrossServiceTraceIncomplete");
-  assertSafePayload(body);
+  if (verifyPagination) {
+    const expectedCount = Number(required("NEX_MYBEE_W80_CA00X8_EXPECTED_TRACE_LOG_COUNT"));
+    if (!Number.isInteger(expectedCount) || expectedCount <= 100 || firstPage.logs.length !== 50 || !firstPage.nextCursor) {
+      throw new Error("OperationalLogPaginationFixtureIncomplete");
+    }
+    const firstIds = logIdentities(firstPage.logs);
+    const pagination = page.getByRole("navigation", { name: "운영 로그 페이지" });
+    await page.getByText("1페이지 · 50건 표시", { exact: true }).waitFor();
+
+    const secondPending = page.waitForResponse(candidate => {
+      const url = new URL(candidate.url());
+      return url.pathname.endsWith("/api/v1/administration/platform/operations/logs")
+        && url.searchParams.get("cursor") === firstPage.nextCursor;
+    });
+    await pagination.getByRole("button", { name: "다음" }).click();
+    const secondResponse = await secondPending;
+    const secondPage = inspectLogPage(await secondResponse.json());
+    const secondIds = logIdentities(secondPage.logs);
+    const secondUrl = new URL(secondResponse.url());
+    if (
+      secondUrl.searchParams.get("limit") !== "50"
+      || secondUrl.searchParams.get("trace_id") !== required("NEX_MYBEE_W80_CA00X8_TRACE_ID")
+      || secondUrl.searchParams.get("event_code") !== "HTTP.REQUEST_COMPLETED"
+      || secondUrl.searchParams.has("service_ids")
+    ) throw new Error("OperationalLogPaginationFilterDrift");
+    if (secondPage.logs.length !== 50 || !secondPage.nextCursor) throw new Error("OperationalLogSecondPageIncomplete");
+    requireDisjoint(firstIds, secondIds);
+    await page.getByText("2페이지 · 50건 표시", { exact: true }).waitFor();
+    screenshots.push(await capture(page, 10, "trace_pagination_second_page"));
+
+    const thirdPending = page.waitForResponse(candidate => new URL(candidate.url()).searchParams.get("cursor") === secondPage.nextCursor);
+    await pagination.getByRole("button", { name: "다음" }).click();
+    const thirdPage = inspectLogPage(await (await thirdPending).json());
+    const thirdIds = logIdentities(thirdPage.logs);
+    requireDisjoint(firstIds, thirdIds);
+    requireDisjoint(secondIds, thirdIds);
+    if (thirdPage.nextCursor || firstIds.length + secondIds.length + thirdIds.length !== expectedCount) {
+      throw new Error("OperationalLogPaginationCountMismatch");
+    }
+    await page.getByText(`3페이지 · ${thirdIds.length}건 표시`, { exact: true }).waitFor();
+
+    const previousSecondPending = page.waitForResponse(candidate => new URL(candidate.url()).searchParams.get("cursor") === firstPage.nextCursor);
+    await pagination.getByRole("button", { name: "이전" }).click();
+    const previousSecond = inspectLogPage(await (await previousSecondPending).json());
+    requireSamePage(logIdentities(previousSecond.logs), secondIds);
+    await page.getByText("2페이지 · 50건 표시", { exact: true }).waitFor();
+
+    const previousFirstPending = page.waitForResponse(candidate => {
+      const url = new URL(candidate.url());
+      return url.pathname.endsWith("/api/v1/administration/platform/operations/logs")
+        && url.searchParams.get("trace_id") === required("NEX_MYBEE_W80_CA00X8_TRACE_ID")
+        && !url.searchParams.has("cursor");
+    });
+    await pagination.getByRole("button", { name: "이전" }).click();
+    const previousFirst = inspectLogPage(await (await previousFirstPending).json());
+    requireSamePage(logIdentities(previousFirst.logs), firstIds);
+    await page.getByText("1페이지 · 50건 표시", { exact: true }).waitFor();
+  }
   const first = page.getByRole("table").filter({ hasText: "HTTP.REQUEST_COMPLETED" }).locator("tbody tr").first();
   await first.click();
   await page.getByRole("button", { name: "Cross-service timeline" }).click();
   await page.getByText("Correlation 검색: 전체 owner-service").waitFor();
+  return verifyPagination;
 }
 
 async function platformReviewPhase(page, screenshots, { postRestart = false } = {}) {
@@ -198,12 +273,13 @@ async function platformReviewPhase(page, screenshots, { postRestart = false } = 
     screenshots.push(await capture(page, 1, "all_owner_period_search"));
     screenshots.push(...(await reviewOwnerSamples(page)).screenshots);
   }
-  await searchTrace(page);
-  screenshots.push(await capture(page, postRestart ? 15 : 10, postRestart ? "post_restart_trace" : "cross_service_trace"));
+  const paginationVerified = await searchTrace(page, screenshots, { verifyPagination: !postRestart });
+  screenshots.push(await capture(page, postRestart ? 16 : 11, postRestart ? "post_restart_trace" : "cross_service_trace"));
   return {
     all_owner_ready: period.allAvailable,
     period_search_all_owner: true,
     trace_search_all_owner: true,
+    pagination_verified: paginationVerified,
     owner_samples_reviewed: period.allSampled,
     sensitive_values_hidden: true,
     restart_projection_restored: postRestart,
@@ -221,7 +297,7 @@ async function degradedPhase(page, screenshots) {
   const moStatus = body?.source_statuses?.["nex-mo"]?.status;
   if (!["DEGRADED", "UNAVAILABLE"].includes(moStatus)) throw new Error(`MoDegradationMissing:${moStatus}`);
   await page.getByText("PARTIAL", { exact: true }).waitFor();
-  screenshots.push(await capture(page, 11, "mo_source_degraded"));
+  screenshots.push(await capture(page, 12, "mo_source_degraded"));
   return { degraded_source_visible: true, sensitive_values_hidden: true };
 }
 
@@ -235,7 +311,7 @@ async function restoredPhase(page, screenshots) {
   const body = await (await pending).json();
   if (body?.source_statuses?.["nex-mo"]?.status !== "AVAILABLE") throw new Error("MoSourceDidNotRecover");
   assertSafePayload(body);
-  screenshots.push(await capture(page, 12, "mo_source_restored"));
+  screenshots.push(await capture(page, 13, "mo_source_restored"));
   return { restored_source_available: true, sensitive_values_hidden: true };
 }
 
@@ -248,14 +324,14 @@ async function tenantSafePhase(page, screenshots) {
   const visible = (await page.locator("body").innerText()).toLowerCase();
   const forbidden = [required("NEX_MYBEE_W80_CA00X8_TRACE_ID"), "HTTP.REQUEST_COMPLETED", "raw_prompt", "database_url"];
   if (forbidden.some(item => visible.includes(item.toLowerCase()))) throw new Error("TenantRawLogLeak");
-  screenshots.push(await capture(page, 13, "tenant_safe_projection"));
+  screenshots.push(await capture(page, 14, "tenant_safe_projection"));
   const now = new Date();
   const since = new Date(now.getTime() - 3_600_000).toISOString();
   const raw = await fetchJson(page, `/ae-api/api/v1/administration/platform/operations/logs?service_ids=nex-oa&since=${encodeURIComponent(since)}&until=${encodeURIComponent(now.toISOString())}&limit=10`);
   if (![401, 403].includes(raw.status)) throw new Error(`TenantRawLogApiAllowed:${raw.status}`);
   await page.goto(`${required("NEX_MYBEE_W80_CA00X8_WEB_URL")}/operations`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.waitForURL("**/workspace");
-  screenshots.push(await capture(page, 14, "tenant_platform_route_denied"));
+  screenshots.push(await capture(page, 15, "tenant_platform_route_denied"));
   return {
     tenant_raw_log_denied: true,
     tenant_raw_log_denial_status: raw.status,
