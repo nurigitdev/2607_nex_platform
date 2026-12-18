@@ -115,6 +115,10 @@ describe("Operations page", () => {
     await user.click(within(pagination).getByRole("button", { name: "다음" }));
     expect(await screen.findByText("2페이지 · 50건 표시")).toBeInTheDocument();
     expect(searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: "cursor-50", limit: 50 }));
+    expect(searchLogs.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({
+      since: searchLogs.mock.calls[0]?.[0].since,
+      until: searchLogs.mock.calls[0]?.[0].until,
+    }));
     expect(screen.queryByText("Pagination log 049")).not.toBeInTheDocument();
     expect(screen.getByText("Pagination log 050")).toBeInTheDocument();
     expect(screen.getByText("Pagination log 099")).toBeInTheDocument();
@@ -122,6 +126,10 @@ describe("Operations page", () => {
 
     await user.click(within(pagination).getByRole("button", { name: "이전" }));
     expect(await screen.findByText("1페이지 · 50건 표시")).toBeInTheDocument();
+    expect(searchLogs.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({
+      since: searchLogs.mock.calls[0]?.[0].since,
+      until: searchLogs.mock.calls[0]?.[0].until,
+    }));
     expect(screen.getByText("Pagination log 000")).toBeInTheDocument();
     expect(screen.queryByText("Pagination log 050")).not.toBeInTheDocument();
 

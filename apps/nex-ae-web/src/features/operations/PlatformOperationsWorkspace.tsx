@@ -28,6 +28,11 @@ interface FilterState {
   readonly pageSize: "25" | "50" | "100";
 }
 
+interface SearchWindow {
+  readonly since: string;
+  readonly until: string;
+}
+
 const DEFAULT_FILTER: FilterState = Object.freeze({
   serviceIds: Object.freeze(["nex-ae-api", "nex-wc", "nex-eos"]),
   severity: "",
@@ -56,10 +61,16 @@ export function PlatformOperationsWorkspace({
   const [retention, setRetention] = useState<OperationsRetentionProjection | null>(null);
   const [diagnostics, setDiagnostics] = useState<OperationsDiagnosticSessionProjection | null>(null);
   const refreshInFlight = useRef(false);
+  const searchWindowRef = useRef<SearchWindow | null>(null);
   const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
   const correlationMode = Boolean(filters.correlationType && filters.correlationValue.trim());
 
-  async function search(cursor: string | null = null, preserveSelection = false, requestedFilters = filters) {
+  async function search(
+    cursor: string | null = null,
+    preserveSelection = false,
+    requestedFilters = filters,
+    requestedWindow: SearchWindow | null = null,
+  ) {
     const requestedCorrelationMode = Boolean(requestedFilters.correlationType && requestedFilters.correlationValue.trim());
     if (!requestedCorrelationMode && requestedFilters.serviceIds.length === 0) {
       setError("일반 기간 검색에는 하나 이상의 서비스를 선택해야 합니다.");
@@ -71,15 +82,19 @@ export function PlatformOperationsWorkspace({
     setError(null);
     try {
       const now = new Date();
-      const since = new Date(now.getTime() - Number(requestedFilters.hours) * 3_600_000);
+      const searchWindow = requestedWindow ?? Object.freeze({
+        since: new Date(now.getTime() - Number(requestedFilters.hours) * 3_600_000).toISOString(),
+        until: now.toISOString(),
+      });
+      searchWindowRef.current = searchWindow;
       const result = await client.searchLogs({
         serviceIds: requestedCorrelationMode ? [] : requestedFilters.serviceIds,
         severity: requestedFilters.severity || null,
         eventCode: requestedFilters.eventCode || null,
         correlationType: requestedFilters.correlationType || null,
         correlationValue: requestedFilters.correlationValue || null,
-        since: since.toISOString(),
-        until: now.toISOString(),
+        since: searchWindow.since,
+        until: searchWindow.until,
         cursor,
         limit: Number(requestedFilters.pageSize),
       });
@@ -173,13 +188,13 @@ export function PlatformOperationsWorkspace({
       if (!logs?.nextCursor) return;
       setAutoRefresh(false);
       setCursorStack(current => Object.freeze([...current, logs.nextCursor]));
-      void search(logs.nextCursor);
+      void search(logs.nextCursor, false, filters, searchWindowRef.current);
     }}
     onPrevious={() => {
       if (cursorStack.length <= 1) return;
       const previous = cursorStack[cursorStack.length - 2] ?? null;
       setCursorStack(current => Object.freeze(current.slice(0, -1)));
-      void search(previous);
+      void search(previous, false, filters, searchWindowRef.current);
     }}
   />;
 
@@ -187,7 +202,7 @@ export function PlatformOperationsWorkspace({
     <section className={styles.workspace} aria-labelledby="platform-operations-title">
       <div className={styles.workspaceHeader}>
         <div><span>Platform Administration</span><h2 id="platform-operations-title">Platform 운영</h2></div>
-        <Button variant="ghost" size="sm" leadingIcon={<RefreshCw aria-hidden="true" size={16} />} disabled={loading} onClick={() => { void search(currentCursor, true); void loadSupportingViews(); }}>전체 새로고침</Button>
+        <Button variant="ghost" size="sm" leadingIcon={<RefreshCw aria-hidden="true" size={16} />} disabled={loading} onClick={() => { void search(currentCursor, true, filters, currentCursor ? searchWindowRef.current : null); void loadSupportingViews(); }}>전체 새로고침</Button>
       </div>
       <div className={styles.tabsBoundary}>
         <Tabs label="Platform 운영 보기" defaultValue="logs" items={[
