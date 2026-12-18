@@ -612,7 +612,10 @@ evidence binding.
 #### 14.2.8 Pagination and automatic refresh
 
 Pagination uses the opaque AG cursor. The UI supports bounded page-size choices
-and next/previous navigation without converting the cursor to an offset.
+of `25`, `50`, and `100` rows, defaults to `50`, and shows the current page and
+returned-row count. A dedicated previous/next bar navigates without converting
+the cursor to an offset. The initial search window is frozen for the complete
+forward/backward traversal so its query-bound cursor remains valid.
 Changing any authority, source generation, filter, sort, or time range
 invalidates the cursor and returns to the first page.
 
@@ -840,6 +843,15 @@ does not replace direct-route authorization.
   source degradation/recovery, Tenant-safe projection, and restart recovery;
 - retain `001_`-numbered Playwright evidence and a zero-residue receipt.
 
+### W80-CA00X.8A: Operational Log Pagination And Review Usability Hardening
+
+- default to `50` rows and provide `25 / 50 / 100` bounded choices;
+- show current page and returned-row count in a stable previous/next bar;
+- reset to page one on query changes and disable auto-refresh beyond page one;
+- preserve one immutable time window for the whole cursor traversal; and
+- prove at least `100` actual logs, complete forward/backward identity
+  stability, filter retention, canonical Compose, Playwright, and zero residue.
+
 ## 17. Acceptance Matrix
 
 | Requirement | Acceptance |
@@ -921,9 +933,10 @@ Restricted Agent diagnostic evidence remains a separate CA00 private plane.
 ## 21. As-Built Closure
 
 - Closure date: `2026-12-18`
-- Implemented slices: `W80-CA00X.1` through `W80-CA00X.8`
+- Implemented slices: `W80-CA00X.1` through `W80-CA00X.8A`
 - Installed protected acceptance: `PASS`
-- Exact-head Repository Full Gate: `PASS`
+- Repository Full Gate: `PASS` at the `.7` closure baseline; `.8A` adds focused
+  CA00X regression and exact installed pagination acceptance
 - Remote provider used: no
 - New process, worker, queue, database, migration, or OCI image: none
 
@@ -938,12 +951,18 @@ same-origin browser facade.
 Actual PostgreSQL for all eight owner services, canonical Compose, signed
 service trust, Platform/Tenant authority separation, source degradation,
 restart/replay, cross-Tenant denial, diagnostic-data exclusion, Playwright,
-and zero-residue checks passed. The exact-head two-lane Full Gate passed with
+and zero-residue checks passed. The `.7` exact-head two-lane Full Gate passed with
 `2033` tests, statement coverage `96.01%`, branch coverage `94.42%`, and Full
 Web acceptance of `6` journeys, `73` checks, and `16` screenshots.
+The `.8A` corrective head passed `81` CA00X tests with `1` protected test
+skipped by its environment gate, the AE Web focused suite and production build,
+and installed pagination acceptance with `120` natural calls and `16`
+screenshots.
 
 Detailed evidence is recorded in
 `docs/slices/w80_ca00x_7_protected_postgresql_compose_playwright_and_closure_gate.md`
 and the supplemental natural-traffic acceptance in
 `docs/slices/w80_ca00x_8_installed_operational_log_operator_review_and_natural_traffic_acceptance.md`.
+The pagination hardening and installed cursor evidence are recorded in
+`docs/slices/w80_ca00x_8a_operational_log_pagination_and_review_usability_hardening.md`.
 
