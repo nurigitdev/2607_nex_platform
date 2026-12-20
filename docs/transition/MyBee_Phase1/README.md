@@ -65,6 +65,7 @@ MyBee office-work AX Service Phase-1 program.
 58. `NeX_MyBee_W80_CA00W_B_Temporal_Project_Discovery_and_Project_PnL_NSL_Activation_v1.0.md`
 59. `NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`
 60. `NeX_MyBee_W80_CA00X_AG_Unified_Operational_Log_Aggregation_Tenant_Safe_Projection_and_Diagnostic_Evidence_Boundary_v1.0.md`
+61. `NeX_MyBee_W80_CA00Y_A_Append_Only_Organization_Membership_and_Leadership_History_Foundation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -81,6 +82,16 @@ provider, document, and private diagnostic payloads remain in the separate
 restricted `LIVE_JOURNEY` evidence plane. Authenticated AE same-origin facades
 and separate Platform/Tenant administration workspaces are required product
 surfaces, not deferred backend-only follow-up work.
+
+W80-CA00Y-A establishes the immutable historical organization foundation that
+must precede organization-scoped Project, proposal, Voucher, and P&L
+natural-language reads. EOS keeps its existing organization, membership, and
+leadership tables as current projections and adds typed append-only histories
+using the proven Project membership history mechanics. Current OA authority and
+current EOS leadership are always evaluated at authorization time; historical
+organization structure and roster are resolved independently at observation
+time. Former leadership never revives access, incomplete pre-foundation history
+fails closed, and Stage A activates no NSL, Web query, process, worker, or queue.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
