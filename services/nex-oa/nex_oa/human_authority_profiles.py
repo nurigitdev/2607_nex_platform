@@ -10,6 +10,11 @@ OA_AUTHORITY_PROFILE_TENANT_OPERATOR = "TENANT_OPERATOR"
 OA_AUTHORITY_PROFILE_BUSINESS_APPROVER = "BUSINESS_APPROVER"
 OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER = "ACCOUNTING_APPROVER"
 OA_AUTHORITY_PROFILE_TENANT_ADMIN = "TENANT_ADMIN"
+OA_ORGANIZATION_LEADER_READ_SCOPES = (
+    "tenant:organization:read",
+    "business:proposal:read",
+    "finance:voucher:read",
+)
 
 
 @dataclass(frozen=True)
@@ -46,7 +51,11 @@ OA_HUMAN_AUTHORITY_PROFILES = {
     OA_AUTHORITY_PROFILE_BUSINESS_APPROVER: OaHumanAuthorityProfile(
         OA_AUTHORITY_PROFILE_BUSINESS_APPROVER,
         _merged(DEFAULT_MEMBERSHIP_ROLES, ("business_approver",)),
-        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("approval:read", "approval:decide")),
+        _merged(
+            DEFAULT_MEMBERSHIP_SCOPES,
+            ("approval:read", "approval:decide"),
+            OA_ORGANIZATION_LEADER_READ_SCOPES,
+        ),
     ),
     OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER: OaHumanAuthorityProfile(
         OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER,

@@ -89,9 +89,53 @@ describe("Temporal Project READ presentation", () => {
         title: "Project 조회 결과",
         filterLabel: "2026-12-17 ~ 2026-12-17 · ACTIVE",
         items: [{
-          projectCode: "VO00D260001",
-          projectName: "Orion",
+          identity: "VO00D260001",
+          title: "Orion",
           detailLabel: "ACTIVE · MEMBER",
+        }],
+      });
+  });
+
+  it("renders proposal and Voucher READ items without internal payloads", () => {
+    const proposal: TemporalReadBusinessSummary = {
+      resultType: "MYBEE.TEMPORAL_READ",
+      schemaVersion: "ae_business_result_summary.v1",
+      operationId: "BUSINESS.PROPOSAL.LIST",
+      outcome: "QUERY_COMPLETED",
+      filter: {
+        mode: "RESOURCE_PERIOD",
+        rangeStart: "2026-12-01T00:00:00Z",
+        rangeEnd: "2027-01-01T00:00:00Z",
+        statusFilter: ["APPROVED"],
+      },
+      items: [{
+        resourceKind: "BUSINESS_PROPOSAL",
+        referenceNo: "BP-2026-0001",
+        revisionNo: 2,
+        title: "개발 장비 도입 품의",
+        state: "APPROVED",
+        projectCodes: ["VO00D260001"],
+        amount: "1000000.0000",
+        currency: "KRW",
+        submittedAt: "2026-12-17T00:00:00Z",
+        decidedAt: "2026-12-18T00:00:00Z",
+        content: null,
+        attachmentCount: 1,
+      }],
+      nextPageAvailable: false,
+      omissionReasonCodes: [],
+      fresh: true,
+      decidedAt: null,
+      sourceResultHash: `sha256:${"b".repeat(64)}`,
+    };
+    expect(presentBusinessResult({ status: "SUCCEEDED", businessSummary: proposal }))
+      .toMatchObject({
+        kind: "temporal-read",
+        title: "품의 조회 결과",
+        items: [{
+          identity: "BP-2026-0001",
+          title: "개발 장비 도입 품의",
+          amountLabel: "1,000,000",
         }],
       });
   });

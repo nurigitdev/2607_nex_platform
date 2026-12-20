@@ -219,6 +219,10 @@ function projectTemporalReadSummary(value) {
   const operations = [
     "PROJECT.PROJECT.LIST",
     "PROJECT.PROJECT.GET",
+    "BUSINESS.PROPOSAL.LIST",
+    "BUSINESS.PROPOSAL.GET",
+    "FINANCE.VOUCHER.LIST",
+    "FINANCE.VOUCHER.GET",
     "FINANCE.PROJECT_PNL.LIST",
     "FINANCE.PROJECT_PNL.GET"
   ];
@@ -226,7 +230,7 @@ function projectTemporalReadSummary(value) {
   const sourceResultHash = hashRef(summary.source_result_hash);
   const filter = projectTemporalFilter(summary.filter);
   const items = Array.isArray(summary.items)
-    ? summary.items.map(projectTemporalReadItem)
+    ? summary.items.map(item => projectTemporalReadItem(operationId, item))
     : null;
   const omissions = boundedStringListAllowEmpty(
     summary.omission_reason_codes, 32, 96
@@ -273,7 +277,13 @@ function projectTemporalFilter(value) {
   });
 }
 
-function projectTemporalReadItem(value) {
+function projectTemporalReadItem(operationId, value) {
+  if (operationId?.startsWith("BUSINESS.PROPOSAL")) {
+    return projectTemporalProposalItem(value);
+  }
+  if (operationId?.startsWith("FINANCE.VOUCHER")) {
+    return projectTemporalVoucherItem(value);
+  }
   const keys = [
     "project_code", "project_name", "status", "start_date", "end_date",
     "currency", "membership_role", "authorized_as_of", "period_label",
@@ -316,6 +326,105 @@ function projectTemporalReadItem(value) {
     postedDirectCost: amounts[1],
     postedAllocatedCost: amounts[2],
     postedOperatingResult: amounts[3]
+  });
+}
+
+function projectTemporalProposalItem(value) {
+  const keys = [
+    "resource_kind", "reference_no", "revision_no", "title", "state",
+    "project_codes", "amount", "currency", "submitted_at", "decided_at",
+    "content", "attachment_count"
+  ];
+  if (!value || typeof value !== "object" || !hasExactKeys(value, keys)) {
+    throw invalidBusinessSummary();
+  }
+  const referenceNo = requiredBoundedText(value.reference_no, 128);
+  const title = requiredBoundedText(value.title, 512);
+  const state = requiredBoundedText(value.state, 32);
+  const submittedAt = requiredBoundedText(value.submitted_at, 64);
+  const projectCodes = boundedStringListAllowEmpty(value.project_codes, 32, 128);
+  const amount = signedDecimalText(value.amount);
+  const currency = requiredBoundedText(value.currency, 16);
+  if (
+    value.resource_kind !== "BUSINESS_PROPOSAL" ||
+    !referenceNo ||
+    !title ||
+    !state ||
+    !submittedAt ||
+    !projectCodes ||
+    !amount ||
+    !currency ||
+    !Number.isInteger(value.revision_no) ||
+    value.revision_no < 1 ||
+    (value.attachment_count !== null &&
+      (!Number.isInteger(value.attachment_count) || value.attachment_count < 0))
+  ) {
+    throw invalidBusinessSummary();
+  }
+  return Object.freeze({
+    resourceKind: "BUSINESS_PROPOSAL",
+    referenceNo,
+    revisionNo: value.revision_no,
+    title,
+    state,
+    projectCodes: Object.freeze(projectCodes),
+    amount,
+    currency: currency.toUpperCase(),
+    submittedAt,
+    decidedAt: optionalText(value.decided_at),
+    content: optionalText(value.content),
+    attachmentCount: value.attachment_count
+  });
+}
+
+function projectTemporalVoucherItem(value) {
+  const keys = [
+    "resource_kind", "reference_no", "revision_no", "state", "project_code",
+    "recognition_date", "currency", "total_debit", "total_credit",
+    "submitted_at", "decided_at", "journal_no", "line_count"
+  ];
+  if (!value || typeof value !== "object" || !hasExactKeys(value, keys)) {
+    throw invalidBusinessSummary();
+  }
+  const referenceNo = requiredBoundedText(value.reference_no, 128);
+  const state = requiredBoundedText(value.state, 32);
+  const projectCode = requiredBoundedText(value.project_code, 128);
+  const recognitionDate = requiredBoundedText(value.recognition_date, 32);
+  const submittedAt = requiredBoundedText(value.submitted_at, 64);
+  const currency = requiredBoundedText(value.currency, 16);
+  const totalDebit = signedDecimalText(value.total_debit);
+  const totalCredit = signedDecimalText(value.total_credit);
+  if (
+    value.resource_kind !== "VOUCHER" ||
+    !referenceNo ||
+    !state ||
+    !projectCode ||
+    !recognitionDate ||
+    !submittedAt ||
+    !currency ||
+    !totalDebit ||
+    !totalCredit ||
+    !Number.isInteger(value.revision_no) ||
+    value.revision_no < 1 ||
+    !Number.isInteger(value.line_count) ||
+    value.line_count < 0
+  ) {
+    throw invalidBusinessSummary();
+  }
+  return Object.freeze({
+    resourceKind: "VOUCHER",
+    referenceNo,
+    revisionNo: value.revision_no,
+    state,
+    projectCode,
+    recognitionDate,
+    currency: currency.toUpperCase(),
+    totalDebit,
+    totalCredit,
+    submittedAt,
+    decidedAt: optionalText(value.decided_at),
+    journalNo: optionalText(value.journal_no),
+    lineCount: value.line_count
   });
 }
 

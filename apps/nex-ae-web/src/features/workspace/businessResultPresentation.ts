@@ -62,8 +62,8 @@ export interface TemporalReadResultPresentation extends CommonBusinessResultPres
   readonly kind: "temporal-read";
   readonly filterLabel: string;
   readonly items: readonly {
-    readonly projectCode: string;
-    readonly projectName: string;
+    readonly identity: string;
+    readonly title: string;
     readonly periodLabel: string | null;
     readonly detailLabel: string;
     readonly amountLabel: string | null;
@@ -109,32 +109,68 @@ function presentTemporalRead(
   summary: TemporalReadBusinessSummary,
   common: CommonBusinessResultPresentation,
 ): TemporalReadResultPresentation {
-  const pnl = summary.operationId.startsWith("FINANCE.");
+  const pnl = summary.operationId.startsWith("FINANCE.PROJECT_PNL");
+  const proposal = summary.operationId.startsWith("BUSINESS.PROPOSAL");
+  const voucher = summary.operationId.startsWith("FINANCE.VOUCHER");
   const detail = summary.operationId.endsWith(".GET");
   return {
     ...common,
     kind: "temporal-read",
-    title: pnl ? "Project 손익 조회 결과" : "Project 조회 결과",
+    title: proposal
+      ? "품의 조회 결과"
+      : voucher
+        ? "전표 조회 결과"
+        : pnl
+          ? "Project 손익 조회 결과"
+          : "Project 조회 결과",
     description: detail
       ? "요청한 Project의 권한 범위 내 상세 결과입니다."
       : "현재 권한과 지정한 기간을 기준으로 조회한 결과입니다.",
     filterLabel: temporalFilterLabel(summary),
-    items: summary.items.map(item => ({
-      projectCode: item.projectCode,
-      projectName: item.projectName,
-      periodLabel: item.periodLabel,
-      detailLabel: item.periodLabel
-        ? `${item.periodLabel} · ${freshnessLabel(item.freshness)}`
-        : [item.status, item.membershipRole].filter(Boolean).join(" · ") || "조회 가능",
-      amountLabel: item.postedOperatingResult === null
-        ? null
-        : `영업손익 ${formatMoneyNumber(item.postedOperatingResult, item.currency)}`,
-    })),
+    items: summary.items.map(item => temporalReadPresentationItem(item)),
     notice: summary.nextPageAvailable
       ? "추가 결과가 있습니다. 다음 페이지를 조회할 수 있습니다."
       : summary.omissionReasonCodes.length > 0
         ? "권한 또는 증적 조건에 따라 일부 항목이 제외되었습니다."
         : null,
+  };
+}
+
+function temporalReadPresentationItem(
+  item: TemporalReadBusinessSummary["items"][number],
+): TemporalReadResultPresentation["items"][number] {
+  if ("resourceKind" in item) {
+    if (item.resourceKind === "BUSINESS_PROPOSAL") {
+      return {
+        identity: item.referenceNo,
+        title: item.title ?? "품의서",
+        periodLabel: null,
+        detailLabel: [item.state, ...(item.projectCodes ?? [])].join(" · "),
+        amountLabel: item.amount
+          ? formatMoneyNumber(item.amount, item.currency)
+          : null,
+      };
+    }
+    return {
+      identity: item.referenceNo,
+      title: item.journalNo ? `회계전표 ${item.journalNo}` : "전표",
+      periodLabel: item.recognitionDate ?? null,
+      detailLabel: [item.state, item.projectCode].filter(Boolean).join(" · "),
+      amountLabel: item.totalDebit
+        ? `차변 ${formatMoneyNumber(item.totalDebit, item.currency)} · 대변 ${formatMoneyNumber(item.totalCredit ?? "0", item.currency)}`
+        : null,
+    };
+  }
+  return {
+    identity: item.projectCode,
+    title: item.projectName,
+    periodLabel: item.periodLabel,
+    detailLabel: item.periodLabel
+      ? `${item.periodLabel} · ${freshnessLabel(item.freshness)}`
+      : [item.status, item.membershipRole].filter(Boolean).join(" · ") || "조회 가능",
+    amountLabel: item.postedOperatingResult === null
+      ? null
+      : `영업손익 ${formatMoneyNumber(item.postedOperatingResult, item.currency)}`,
   };
 }
 

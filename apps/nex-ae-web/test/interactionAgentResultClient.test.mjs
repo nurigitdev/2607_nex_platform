@@ -222,6 +222,57 @@ test("temporal Project projection rejects private or extended fields", () => {
   );
 });
 
+test("projects owner-safe proposal and Voucher temporal results", () => {
+  const proposal = temporalReadSummary();
+  proposal.summary.operation_id = "BUSINESS.PROPOSAL.LIST";
+  proposal.summary.filter = {
+    mode: "RESOURCE_PERIOD",
+    range_start: "2026-12-01T00:00:00Z",
+    range_end: "2027-01-01T00:00:00Z",
+    status_filter: ["APPROVED"]
+  };
+  proposal.summary.items = [{
+    resource_kind: "BUSINESS_PROPOSAL",
+    reference_no: "BP-2026-0001",
+    revision_no: 2,
+    title: "개발 장비 도입 품의",
+    state: "APPROVED",
+    project_codes: ["VO00D260001"],
+    amount: "1000000.0000",
+    currency: "KRW",
+    submitted_at: "2026-12-17T00:00:00Z",
+    decided_at: "2026-12-18T00:00:00Z",
+    content: null,
+    attachment_count: 1
+  }];
+  const projectedProposal = projectBusinessResultSummary(proposal);
+  assert.equal(projectedProposal.items[0].resourceKind, "BUSINESS_PROPOSAL");
+  assert.equal(projectedProposal.items[0].referenceNo, "BP-2026-0001");
+
+  const voucher = temporalReadSummary();
+  voucher.summary.operation_id = "FINANCE.VOUCHER.LIST";
+  voucher.summary.filter = proposal.summary.filter;
+  voucher.summary.items = [{
+    resource_kind: "VOUCHER",
+    reference_no: "VC-2026-0001",
+    revision_no: 3,
+    state: "POSTED",
+    project_code: "VO00D260001",
+    recognition_date: "2026-12-17",
+    currency: "KRW",
+    total_debit: "120000.0000",
+    total_credit: "120000.0000",
+    submitted_at: "2026-12-17T00:00:00Z",
+    decided_at: "2026-12-18T00:00:00Z",
+    journal_no: "J-2026-0001",
+    line_count: 2
+  }];
+  const projectedVoucher = projectBusinessResultSummary(voucher);
+  assert.equal(projectedVoucher.items[0].resourceKind, "VOUCHER");
+  assert.equal(projectedVoucher.items[0].totalDebit, "120000.0000");
+  assert.equal(JSON.stringify(projectedVoucher).includes("candidate_id"), false);
+});
+
 function temporalReadSummary() {
   return {
     result_type: "MYBEE.TEMPORAL_READ",

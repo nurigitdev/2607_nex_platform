@@ -73,6 +73,10 @@ export interface TemporalReadBusinessSummary {
   readonly operationId:
     | "PROJECT.PROJECT.LIST"
     | "PROJECT.PROJECT.GET"
+    | "BUSINESS.PROPOSAL.LIST"
+    | "BUSINESS.PROPOSAL.GET"
+    | "FINANCE.VOUCHER.LIST"
+    | "FINANCE.VOUCHER.GET"
     | "FINANCE.PROJECT_PNL.LIST"
     | "FINANCE.PROJECT_PNL.GET";
   readonly outcome: "QUERY_COMPLETED";
@@ -82,7 +86,15 @@ export interface TemporalReadBusinessSummary {
     readonly rangeEnd: string | null;
     readonly statusFilter: readonly string[];
   };
-  readonly items: readonly {
+  readonly items: readonly (ProjectTemporalReadItem | ResourceTemporalReadItem)[];
+  readonly nextPageAvailable: boolean;
+  readonly omissionReasonCodes: readonly string[];
+  readonly fresh: boolean;
+  readonly decidedAt: string | null;
+  readonly sourceResultHash: string;
+}
+
+export interface ProjectTemporalReadItem {
     readonly projectCode: string;
     readonly projectName: string;
     readonly status: string | null;
@@ -98,12 +110,27 @@ export interface TemporalReadBusinessSummary {
     readonly postedDirectCost: string | null;
     readonly postedAllocatedCost: string | null;
     readonly postedOperatingResult: string | null;
-  }[];
-  readonly nextPageAvailable: boolean;
-  readonly omissionReasonCodes: readonly string[];
-  readonly fresh: boolean;
+}
+
+export interface ResourceTemporalReadItem {
+  readonly resourceKind: "BUSINESS_PROPOSAL" | "VOUCHER";
+  readonly referenceNo: string;
+  readonly revisionNo: number;
+  readonly state: string;
+  readonly currency: string;
+  readonly submittedAt: string;
   readonly decidedAt: string | null;
-  readonly sourceResultHash: string;
+  readonly title?: string;
+  readonly projectCodes?: readonly string[];
+  readonly amount?: string;
+  readonly content?: string | null;
+  readonly attachmentCount?: number | null;
+  readonly projectCode?: string;
+  readonly recognitionDate?: string;
+  readonly totalDebit?: string;
+  readonly totalCredit?: string;
+  readonly journalNo?: string | null;
+  readonly lineCount?: number;
 }
 
 export type BusinessSummary =
@@ -177,10 +204,10 @@ function TemporalReadSummary({
         <strong>{presentation.filterLabel}</strong>
       </div>
       {presentation.items.length > 0 ? (
-        <ul className={styles.projectList} aria-label="Project 조회 결과">
+        <ul className={styles.projectList} aria-label="업무 조회 결과">
           {presentation.items.map(item => (
-            <li className={styles.projectItem} key={`${item.projectCode}:${item.periodLabel ?? "project"}`}>
-              <strong>{item.projectCode} · {item.projectName}</strong>
+            <li className={styles.projectItem} key={`${item.identity}:${item.periodLabel ?? "resource"}`}>
+              <strong>{item.identity} · {item.title}</strong>
               <span>{item.detailLabel}</span>
               {item.amountLabel ? <span>{item.amountLabel}</span> : null}
             </li>
