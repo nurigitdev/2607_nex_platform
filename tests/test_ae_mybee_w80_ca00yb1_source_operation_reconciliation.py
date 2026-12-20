@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/quality"))
 
@@ -99,3 +101,24 @@ def test_summary_is_stable() -> None:
         f"eos_head={audit._migration_head(ROOT / audit.EOS_MIGRATIONS)} "
         f"oa_head={audit._migration_head(ROOT / audit.OA_MIGRATIONS)} issues=0"
     )
+
+
+def test_migration_and_json_helpers_fail_closed(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="migration inventory is empty"):
+        audit._migration_head(tmp_path)
+
+    document = tmp_path / "array.json"
+    document.write_text("[]", encoding="utf-8")
+    with pytest.raises(TypeError, match="must be an object"):
+        audit._json(document)
+
+
+def test_cli_writes_the_exact_head_receipt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output = tmp_path / "nested/receipt.json"
+    assert audit.main(("--output", str(output), "--summary")) == 0
+    receipt = json.loads(output.read_text(encoding="utf-8"))
+    assert receipt["status"] == "PASS"
+    assert receipt["slice"] == "W80-CA00Y-B.1"
+    assert "source_operation_reconciliation=pass" in capsys.readouterr().out

@@ -319,6 +319,107 @@ def test_http_projection_is_user_safe_and_workspace_ready(monkeypatch) -> None:
     )
 
 
+def test_http_resource_client_fails_closed_across_transport_and_response_drift(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        "nex_ae_api.organization_resource_read.resolve_ae_outbound_service_token",
+        lambda _token, *, audience: f"token:{audience}",
+    )
+    client = HttpEosOrganizationResourceReadClient(
+        "https://eos.internal",
+        "service-token",
+        transport=httpx.MockTransport(
+            lambda request: (_ for _ in ()).throw(
+                httpx.ConnectError("unavailable", request=request)
+            )
+        ),
+    )
+    with pytest.raises(ValueError, match="unsupported"):
+        client.read(
+            operation_id="UNKNOWN.OPERATION",
+            tenant_id=TENANT,
+            subject_id=SUBJECT,
+            request_id="yb8-unsupported",
+            payload={},
+        )
+    with pytest.raises(AeOrganizationResourceReadError) as unavailable:
+        client.read(
+            operation_id=BUSINESS_PROPOSAL_LIST_OPERATION,
+            tenant_id=TENANT,
+            subject_id=SUBJECT,
+            request_id="yb8-unavailable",
+            payload={},
+        )
+    assert unavailable.value.retryable is True
+
+    responses = iter(
+        (
+            httpx.Response(200, content=b"not-json"),
+            httpx.Response(200, json=[]),
+            httpx.Response(503, json={"error_code": "eos.degraded"}),
+            httpx.Response(200, json={"schema_version": "wrong"}),
+        )
+    )
+    client = HttpEosOrganizationResourceReadClient(
+        "https://eos.internal",
+        "service-token",
+        transport=httpx.MockTransport(lambda _request: next(responses)),
+    )
+    for expected in (
+        "ae.organization_resource_response_invalid",
+        "ae.organization_resource_response_invalid",
+        "eos.degraded",
+        "ae.organization_resource_response_invalid",
+    ):
+        with pytest.raises(AeOrganizationResourceReadError) as raised:
+            client.read(
+                operation_id=BUSINESS_PROPOSAL_LIST_OPERATION,
+                tenant_id=TENANT,
+                subject_id=SUBJECT,
+                request_id="yb8-invalid",
+                payload={},
+            )
+        assert raised.value.error_code == expected
+
+
+def test_public_facade_preserves_auth_problem_and_owner_failure(monkeypatch) -> None:
+    class Client:
+        def read(self, **_kwargs):
+            raise AeOrganizationResourceReadError(
+                "ae.organization_resource_unavailable",
+                "Unavailable.",
+                retryable=True,
+            )
+
+    app = FastAPI()
+    register_organization_resource_read_routes(app, eos_client=Client())
+    browser = TestClient(app)
+
+    monkeypatch.setattr(
+        "nex_ae_api.organization_resource_read.authorize_ae_facade_route_request",
+        lambda *_args, **_kwargs: SimpleNamespace(browser_context=None),
+    )
+    denied = browser.post(
+        "/api/v2/business-proposals:temporal-list",
+        json={"resource_selector": {}, "organization_scope": {}},
+    )
+    assert denied.status_code == 403
+
+    monkeypatch.setattr(
+        "nex_ae_api.organization_resource_read.authorize_ae_facade_route_request",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            browser_context=SimpleNamespace(tenant_id=TENANT, user_id=SUBJECT)
+        ),
+    )
+    failed = browser.post(
+        "/api/v2/business-proposals:temporal-list",
+        json={"resource_selector": {}, "organization_scope": {}},
+    )
+    assert failed.status_code == 503
+    assert failed.json()["error_code"] == "ae.organization_resource_unavailable"
+
+
 def test_organization_project_projection_hides_receipts_and_evidence() -> None:
     selector = {
         "schema_version": "project-temporal-selector.v1",

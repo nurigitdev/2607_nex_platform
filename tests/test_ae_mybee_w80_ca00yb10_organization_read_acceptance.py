@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -151,6 +153,19 @@ def test_browser_environment_caps_resource_period_at_accounting_period_end() -> 
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2027-01-01"
 
 
+def test_browser_environment_rejects_period_before_project_inception() -> None:
+    with pytest.raises(
+        journey.OrganizationReadAcceptanceError,
+        match="requires an elapsed interval",
+    ):
+        journey._browser_environment(
+            _values(),
+            q7a_state=_q7a_state(),
+            phase="live",
+            observed_at=datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
+        )
+
+
 def test_browser_environment_requires_timezone_aware_observation_time() -> None:
     with pytest.raises(
         journey.OrganizationReadAcceptanceError,
@@ -236,3 +251,165 @@ def test_runner_composes_existing_q7a_chain_and_restart_without_new_state(
         result["post_restart"]["extension"]["checks"]["owner_hash_restart_stable"]
         is True
     )
+
+
+def test_parent_live_failure_is_wrapped_as_acceptance_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        journey.q7a,
+        "run_project_pnl",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("parent failed")),
+    )
+    with pytest.raises(
+        journey.OrganizationReadAcceptanceError, match="live acceptance failed"
+    ):
+        journey.run_organization_read_acceptance(
+            {journey.EXECUTION_ENV: "1"}, execute=True
+        )
+
+
+@pytest.mark.parametrize(
+    ("completed", "message"),
+    (
+        (
+            SimpleNamespace(stdout="not-json", stderr="invalid", returncode=0),
+            "output is invalid",
+        ),
+        (
+            SimpleNamespace(
+                stdout=json.dumps({"status": "FAIL"}),
+                stderr="browser failure",
+                returncode=1,
+            ),
+            "Playwright failed",
+        ),
+    ),
+)
+def test_browser_failure_captures_bounded_runtime_diagnostics(
+    tmp_path: Path, monkeypatch, completed: SimpleNamespace, message: str
+) -> None:
+    monkeypatch.setattr(journey.subprocess, "run", lambda *_args, **_kwargs: completed)
+    monkeypatch.setattr(
+        journey,
+        "_capture_runtime_failure_logs",
+        lambda *_args, **_kwargs: {"status": "CAPTURED", "log_bytes": 12},
+    )
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match=message):
+        journey._run_browser_with_diagnostics({}, {}, root=tmp_path)
+
+
+def test_browser_success_returns_the_pass_receipt(tmp_path: Path, monkeypatch) -> None:
+    expected = {"status": "PASS", "outcomes": []}
+    monkeypatch.setattr(
+        journey.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            stdout=json.dumps(expected), stderr="", returncode=0
+        ),
+    )
+    assert journey._run_browser_with_diagnostics({}, {}, root=tmp_path) == expected
+
+
+def test_runtime_failure_log_capture_is_private_and_bounded(
+    tmp_path: Path, monkeypatch
+) -> None:
+    log_path = tmp_path / "reports/private/failure.log"
+    monkeypatch.setattr(journey, "PRIVATE_FAILURE_LOG", log_path)
+    monkeypatch.setattr(
+        journey.installed,
+        "_compose",
+        lambda *_args, **_kwargs: SimpleNamespace(stdout="bounded runtime log\n"),
+    )
+    receipt = journey._capture_runtime_failure_logs({}, root=tmp_path)
+    assert receipt["status"] == "CAPTURED"
+    assert receipt["log_ref"] == "reports/private/failure.log"
+    assert log_path.stat().st_mode & 0o777 == 0o600
+
+
+def test_extension_lookup_rejects_missing_and_ambiguous_evidence() -> None:
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match="missing or ambiguous"):
+        journey._find_extension({}, phase="live")
+    first = {
+        "schema_version": journey.EXTENSION_SCHEMA_VERSION,
+        "phase": "live",
+        "value": 1,
+    }
+    second = {**first, "value": 2}
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match="missing or ambiguous"):
+        journey._find_extension([first, second], phase="live")
+
+
+def test_screenshot_cleanup_revision_summary_and_cli(
+    tmp_path: Path, monkeypatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    directory = tmp_path / "screens"
+    directory.mkdir()
+    (directory / "old.png").write_bytes(b"old")
+    (directory / "keep.txt").write_text("keep")
+    journey._prepare_screenshot_directory(directory)
+    assert not (directory / "old.png").exists()
+    assert (directory / "keep.txt").exists()
+
+    monkeypatch.setattr(
+        journey.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(stdout="revision-1\n"),
+    )
+    assert journey._source_revision(tmp_path) == "revision-1"
+    assert "operations=8" in journey.summary_line(
+        {
+            "status": "PASS",
+            "operation_count": 8,
+            "actual_playwright": True,
+            "actual_remote_generation": True,
+            "zero_residue": True,
+        }
+    )
+    monkeypatch.setattr(
+        journey,
+        "run_organization_read_acceptance",
+        lambda **_kwargs: {"status": "SOURCE_ADMITTED", "operation_count": 8},
+    )
+    assert journey.main(("--summary",)) == 0
+    assert "source_admitted" in capsys.readouterr().out
+
+
+def test_source_admission_fails_closed_for_missing_artifact_and_scope_drift(
+    tmp_path: Path, monkeypatch
+) -> None:
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match="artifacts are missing"):
+        journey._source_admission(tmp_path)
+
+    monkeypatch.setattr(
+        journey,
+        "resolve_human_authority_profile",
+        lambda _profile: SimpleNamespace(scopes=()),
+    )
+    original_is_file = Path.is_file
+    monkeypatch.setattr(
+        Path,
+        "is_file",
+        lambda self: True if str(self).startswith(str(tmp_path)) else original_is_file(self),
+    )
+    package = tmp_path / "apps/nex-ae-web/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text(
+        json.dumps({"scripts": {"smoke:mybee-w80-ca00yb10-organization-read": "node x"}})
+    )
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match="scopes are incomplete"):
+        journey._source_admission(tmp_path)
+
+
+def test_source_admission_rejects_missing_playwright_command(
+    tmp_path: Path, monkeypatch
+) -> None:
+    original_is_file = Path.is_file
+    monkeypatch.setattr(
+        Path,
+        "is_file",
+        lambda self: True if str(self).startswith(str(tmp_path)) else original_is_file(self),
+    )
+    package = tmp_path / "apps/nex-ae-web/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text(json.dumps({"scripts": {}}))
+    with pytest.raises(journey.OrganizationReadAcceptanceError, match="not registered"):
+        journey._source_admission(tmp_path)

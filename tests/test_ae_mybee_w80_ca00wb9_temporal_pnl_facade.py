@@ -210,6 +210,73 @@ def test_owner_projection_is_exact_and_rejects_internal_identity() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "operation",
+    ("FINANCE.PROJECT_PNL.LIST", "FINANCE.PROJECT_PNL.GET"),
+)
+def test_organization_projection_is_privacy_safe_and_hash_bound(operation) -> None:
+    collection = operation.endswith(".LIST")
+    value: dict[str, object] = {
+        "schema_version": (
+            "eos.organization-project-pnl-list.v1"
+            if collection
+            else "eos.organization-project-pnl-get.v1"
+        ),
+        "operation_id": operation,
+        "scope_mode": "LED_ORGANIZATION",
+        "applied_selector": _selector(),
+        "organization_scope": {
+            "root_org_unit_code": "RND",
+            "selector": {"roster_time_mode": "CURRENT"},
+            "selected_member": None,
+            "authorized_subject_count": 2,
+            "internal_subject_ids": ["must-not-project"],
+        },
+        "authority": {"fresh": True},
+        "query_hash": HASH_A,
+        "result_hash": HASH_B,
+        "projection_hash": HASH_A,
+    }
+    if collection:
+        value.update(items=[_item()], next_cursor=None)
+    else:
+        value["item"] = _item()
+
+    result = _owner_result(value, operation_id=operation)
+
+    assert result["schema_version"].startswith("ae.organization-project-pnl-")
+    assert result["source_result_hash"] == HASH_A
+    assert result["organization_scope"] == {
+        "root_org_unit_code": "RND",
+        "selector": {"roster_time_mode": "CURRENT"},
+        "selected_member": None,
+        "authorized_subject_count": 2,
+    }
+    assert "internal_subject_ids" not in result["organization_scope"]
+    assert result["workspace_summary"]["result_type"] == "MYBEE.TEMPORAL_READ"
+    assert (
+        result["workspace_summary"]["summary_schema_version"]
+        == "ae_business_result_summary.v1"
+    )
+
+
+def test_organization_projection_rejects_stale_or_malformed_owner_result() -> None:
+    value = {
+        "schema_version": "eos.organization-project-pnl-list.v1",
+        "operation_id": "FINANCE.PROJECT_PNL.LIST",
+        "scope_mode": "LED_ORGANIZATION",
+        "applied_selector": _selector(),
+        "organization_scope": {},
+        "items": [_item()],
+        "next_cursor": None,
+        "authority": {"fresh": False},
+        "query_hash": HASH_A,
+        "result_hash": HASH_B,
+    }
+    with pytest.raises(AeTemporalProjectPnlReadError):
+        _owner_result(value, operation_id="FINANCE.PROJECT_PNL.LIST")
+
+
 def test_browser_routes_use_session_subject_and_reject_authority_fields(
     monkeypatch,
 ) -> None:
