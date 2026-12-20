@@ -598,6 +598,12 @@ from .organization_history import (
     append_org_unit_history,
     append_position_assignment_history,
 )
+from .organization_historical_authorization import (
+    ORGANIZATION_HISTORY_READ_SCOPE,
+    ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA,
+    EosOrganizationObservationAuthorizationError,
+    EosOrganizationObservationAuthorizationService,
+)
 from .outbox_publication import (
     EosOutboxEvent,
     EosOutboxPublicationError,
@@ -1199,6 +1205,8 @@ __all__ = (
     "EOS_ORG_UNIT_HISTORY_TABLE",
     "EOS_ORG_UNIT_TABLE",
     "EOS_ORG_UNIT_TYPES",
+    "ORGANIZATION_HISTORY_READ_SCOPE",
+    "ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA",
     "EOS_OUTBOX_TABLE",
     "EOS_PAYROLL_POST_EVIDENCE_TABLE",
     "EOS_PAYROLL_PROJECT_ALLOCATION_TABLE",
@@ -1527,6 +1535,8 @@ __all__ = (
     "EosMaterialConsumptionService",
     "EosOrganizationError",
     "EosOrganizationHistoryError",
+    "EosOrganizationObservationAuthorizationError",
+    "EosOrganizationObservationAuthorizationService",
     "EosOutboxEvent",
     "EosOutboxPublicationError",
     "EosOutboxPublicationResult",

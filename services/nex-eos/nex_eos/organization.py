@@ -953,6 +953,83 @@ class SqlAlchemyEosOrganizationRepository:
             ) from exc
         return dict(row) if row is not None else None
 
+    def resolve_active_leadership_assignments(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        effective_at: datetime,
+    ) -> list[dict[str, Any]]:
+        tenant = _scoped_id("tenant_id", tenant_id)
+        subject = _scoped_id("subject_id", subject_id)
+        at = _aware_datetime("effective_at", effective_at)
+        statement = (
+            select(
+                EOS_POSITION_ASSIGNMENT_TABLE.c.position_assignment_id,
+                EOS_POSITION_ASSIGNMENT_TABLE.c.version.label(
+                    "position_assignment_version"
+                ),
+                EOS_POSITION_ASSIGNMENT_TABLE.c.principal_ref_type,
+                EOS_POSITION_ASSIGNMENT_TABLE.c.principal_id,
+                EOS_POSITION_TABLE.c.position_id,
+                EOS_POSITION_TABLE.c.position_type,
+                EOS_ORG_UNIT_TABLE.c.org_unit_id,
+                EOS_ORG_UNIT_TABLE.c.org_unit_code,
+                EOS_ORG_UNIT_TABLE.c.version.label("org_unit_version"),
+            )
+            .select_from(
+                EOS_POSITION_ASSIGNMENT_TABLE.join(
+                    EOS_POSITION_TABLE,
+                    and_(
+                        EOS_POSITION_TABLE.c.tenant_id
+                        == EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id,
+                        EOS_POSITION_TABLE.c.position_id
+                        == EOS_POSITION_ASSIGNMENT_TABLE.c.position_id,
+                    ),
+                ).join(
+                    EOS_ORG_UNIT_TABLE,
+                    and_(
+                        EOS_ORG_UNIT_TABLE.c.tenant_id
+                        == EOS_POSITION_TABLE.c.tenant_id,
+                        EOS_ORG_UNIT_TABLE.c.org_unit_id
+                        == EOS_POSITION_TABLE.c.org_unit_id,
+                    ),
+                )
+            )
+            .where(
+                EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id == tenant,
+                EOS_POSITION_ASSIGNMENT_TABLE.c.principal_ref_type == "oa.user",
+                EOS_POSITION_ASSIGNMENT_TABLE.c.principal_id == subject,
+                EOS_POSITION_ASSIGNMENT_TABLE.c.status == "ACTIVE",
+                EOS_POSITION_ASSIGNMENT_TABLE.c.effective_from <= at,
+                or_(
+                    EOS_POSITION_ASSIGNMENT_TABLE.c.effective_until.is_(None),
+                    EOS_POSITION_ASSIGNMENT_TABLE.c.effective_until > at,
+                ),
+                EOS_POSITION_TABLE.c.status == "ACTIVE",
+                EOS_ORG_UNIT_TABLE.c.status == "ACTIVE",
+                EOS_ORG_UNIT_TABLE.c.effective_from <= at,
+                or_(
+                    EOS_ORG_UNIT_TABLE.c.effective_until.is_(None),
+                    EOS_ORG_UNIT_TABLE.c.effective_until > at,
+                ),
+            )
+            .order_by(
+                EOS_POSITION_TABLE.c.position_type,
+                EOS_ORG_UNIT_TABLE.c.org_unit_code,
+                EOS_POSITION_ASSIGNMENT_TABLE.c.position_assignment_id,
+            )
+        )
+        try:
+            with self._session_factory() as session:
+                return [dict(row) for row in session.execute(statement).mappings()]
+        except SQLAlchemyError as exc:
+            raise EosOrganizationError(
+                "EOS_ORGANIZATION_QUERY_FAILED",
+                "Current leadership query is unavailable",
+                status_code=503,
+            ) from exc
+
     def resolve_active_approver_assignment_in_ancestry(
         self,
         *,
