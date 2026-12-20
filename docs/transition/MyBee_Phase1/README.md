@@ -66,6 +66,7 @@ MyBee office-work AX Service Phase-1 program.
 59. `NeX_MyBee_W80_CA00W_B_9A_Project_Inception_Partial_Period_PnL_Authorization_Reconciliation_v1.0.md`
 60. `NeX_MyBee_W80_CA00X_AG_Unified_Operational_Log_Aggregation_Tenant_Safe_Projection_and_Diagnostic_Evidence_Boundary_v1.0.md`
 61. `NeX_MyBee_W80_CA00Y_A_Append_Only_Organization_Membership_and_Leadership_History_Foundation_v1.0.md`
+62. `NeX_MyBee_W80_CA00Y_B_Organization_Scoped_Project_Proposal_Voucher_and_PnL_NSL_Activation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -96,6 +97,15 @@ Stage A is now implemented and verified. `W80-CA00Y-B` may proceed against the
 query-bound, read-only observation receipt for the admitted current hierarchy;
 split/merge succession remains blocked until a separate lineage contract is
 approved.
+
+W80-CA00Y-B activates current and historical organization-scoped Project,
+proposal, Voucher, and P&L READs on top of Stage A and the existing W-B temporal
+handlers. It defines an explicit interval join between organization membership
+and Project participation or business submission time, keeps list and detail
+privacy separate, and introduces canonical read-only Voucher lifecycle
+`FINANCE.VOUCHER.LIST/GET` operations. EOS performs one bounded set-based query;
+the browser, model, IA, and NSL never construct the trusted roster. Existing
+workers, queues, processes, owner-only APIs, and NSL runtime are reused.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
