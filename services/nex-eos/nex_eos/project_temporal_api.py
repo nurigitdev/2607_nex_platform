@@ -141,7 +141,7 @@ def _invoke(request: Request, operation):
             error_code=exc.error_code,
             title="EOS temporal Project query failed",
             detail=exc.detail,
-            retryable=exc.retryable,
+            retryable=getattr(exc, "retryable", False),
             type_uri=(
                 "https://nex-platform.local/problems/eos-temporal-project-query"
             ),

@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -252,6 +252,7 @@ def _browser_environment(
     *,
     q7a_state: Mapping[str, Any],
     phase: str,
+    observed_on: date | None = None,
 ) -> dict[str, str]:
     admitted = values["admitted"]
     profile = admitted.profile
@@ -263,7 +264,15 @@ def _browser_environment(
     period_start = date.fromisoformat(str(profile["scenarios"]["project"]["start_date"]))
     fiscal_year = int(q7a_state["fiscal_year"])
     period_no = int(q7a_state["period_no"])
-    period_end = _next_month_start(fiscal_year, period_no)
+    accounting_period_end = _next_month_start(fiscal_year, period_no)
+    period_end = min(
+        accounting_period_end,
+        observed_on or datetime.now(UTC).date(),
+    )
+    if period_end <= period_start:
+        raise OrganizationReadAcceptanceError(
+            "Protected organization history requires an elapsed interval"
+        )
     return {
         **values["browser_env"],
         "NEX_MYBEE_W80_CA00YB10_WEB_URL": "https://ae.nex-staging.test:8443",

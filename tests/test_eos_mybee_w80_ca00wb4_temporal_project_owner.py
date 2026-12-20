@@ -413,3 +413,38 @@ def test_temporal_api_routes_validate_shape_and_use_owner_handler(monkeypatch):
     )
     assert detail.status_code == 200
     assert detail.json()["operation_id"] == "PROJECT.PROJECT.GET"
+
+
+def test_temporal_api_maps_organization_scope_rejection_without_retry(monkeypatch):
+    monkeypatch.setattr(
+        "nex_eos.project_temporal_api.admit_service_token_from_request",
+        lambda *_args, **_kwargs: SimpleNamespace(subject="nex-ae-api"),
+    )
+    app = FastAPI()
+    register_project_temporal_routes(app)
+    owner = _owner(FakeQuery([_candidate(suffix=1)]), FakeDecisions())
+
+    def reject_scope(**_kwargs):
+        from nex_eos.organization_scope import EosOrganizationScopeError
+
+        raise EosOrganizationScopeError(
+            "ORGANIZATION_SCOPE_SELECTOR_INVALID",
+            "DURING interval is invalid",
+            status_code=422,
+        )
+
+    monkeypatch.setattr(owner, "list_projects", reject_scope)
+    app.state.eos_project_temporal_owner = owner
+    response = TestClient(app).post(
+        "/internal/v2/projects:temporal-list",
+        json={"selector": {"mode": "CURRENT"}},
+        headers={
+            "Authorization": "Bearer service-token",
+            "X-NeX-Tenant-Id": TENANT,
+            "X-NeX-Subject-Id": SUBJECT,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "ORGANIZATION_SCOPE_SELECTOR_INVALID"
+    assert response.json()["retryable"] is False

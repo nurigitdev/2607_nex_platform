@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -106,13 +107,29 @@ def test_source_admission_requires_all_eight_operations_and_no_new_topology() ->
 
 def test_browser_environment_derives_leader_member_and_period_from_profile() -> None:
     result = journey._browser_environment(
-        _values(), q7a_state=_q7a_state(), phase="live"
+        _values(),
+        q7a_state=_q7a_state(),
+        phase="live",
+        observed_on=date(2026, 12, 20),
     )
     assert result["NEX_MYBEE_W80_CA00YB10_LEADER_EMPLOYEE_ID"] == "41063543"
     assert result["NEX_MYBEE_W80_CA00YB10_MEMBER_NAME"] == "장수빈"
     assert result["NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME"] == "기술연구소"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_START"] == "2026-12-08"
-    assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2027-01-01"
+    assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-20"
+
+
+def test_browser_environment_rejects_an_unelapsed_history_window() -> None:
+    with pytest.raises(
+        journey.OrganizationReadAcceptanceError,
+        match="requires an elapsed interval",
+    ):
+        journey._browser_environment(
+            _values(),
+            q7a_state=_q7a_state(),
+            phase="live",
+            observed_on=date(2026, 12, 8),
+        )
 
 
 def test_profile_alias_resolution_is_strict() -> None:

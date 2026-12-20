@@ -34,11 +34,13 @@ class EosOrganizationScopeError(RuntimeError):
         detail: str,
         *,
         status_code: int,
+        retryable: bool = False,
         safe_candidates: Sequence[Mapping[str, str]] = (),
     ) -> None:
         self.error_code = error_code
         self.detail = detail
         self.status_code = status_code
+        self.retryable = retryable
         self.safe_candidates = tuple(dict(item) for item in safe_candidates)
         super().__init__(detail)
 

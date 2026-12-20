@@ -219,7 +219,7 @@ def _problem(request: Request, exc) -> JSONResponse:
         error_code=exc.error_code,
         title="EOS temporal Project P&L query failed",
         detail=exc.detail,
-        retryable=exc.retryable,
+        retryable=getattr(exc, "retryable", False),
         type_uri="https://nex-platform.local/problems/eos-temporal-project-pnl",
     )
     response.headers.update(_NO_STORE)
