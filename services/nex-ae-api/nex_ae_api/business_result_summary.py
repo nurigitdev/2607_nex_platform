@@ -594,7 +594,6 @@ def _temporal_read_item(operation_id: str, value: object) -> dict[str, Any]:
             "decided_at": _optional_text(
                 "decided_at", value.get("decided_at"), 64
             ),
-            "content": _optional_text("content", value.get("content"), 8192),
             "attachment_count": (
                 None
                 if value.get("attachment_count") is None
@@ -695,7 +694,6 @@ def _admit_temporal_read_item(
             "currency",
             "submitted_at",
             "decided_at",
-            "content",
             "attachment_count",
         }
         if not isinstance(value, Mapping) or set(value) != expected:
@@ -724,7 +722,6 @@ def _admit_temporal_read_item(
             "decided_at": _optional_text(
                 "decided_at", value.get("decided_at"), 64
             ),
-            "content": _optional_text("content", value.get("content"), 8192),
             "attachment_count": (
                 None
                 if value.get("attachment_count") is None

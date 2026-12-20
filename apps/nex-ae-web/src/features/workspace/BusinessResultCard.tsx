@@ -123,7 +123,6 @@ export interface ResourceTemporalReadItem {
   readonly title?: string;
   readonly projectCodes?: readonly string[];
   readonly amount?: string;
-  readonly content?: string | null;
   readonly attachmentCount?: number | null;
   readonly projectCode?: string;
   readonly recognitionDate?: string;

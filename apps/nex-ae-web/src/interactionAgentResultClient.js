@@ -333,7 +333,7 @@ function projectTemporalProposalItem(value) {
   const keys = [
     "resource_kind", "reference_no", "revision_no", "title", "state",
     "project_codes", "amount", "currency", "submitted_at", "decided_at",
-    "content", "attachment_count"
+    "attachment_count"
   ];
   if (!value || typeof value !== "object" || !hasExactKeys(value, keys)) {
     throw invalidBusinessSummary();
@@ -372,7 +372,6 @@ function projectTemporalProposalItem(value) {
     currency: currency.toUpperCase(),
     submittedAt,
     decidedAt: optionalText(value.decided_at),
-    content: optionalText(value.content),
     attachmentCount: value.attachment_count
   });
 }

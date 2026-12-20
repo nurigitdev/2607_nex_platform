@@ -242,7 +242,6 @@ test("projects owner-safe proposal and Voucher temporal results", () => {
     currency: "KRW",
     submitted_at: "2026-12-17T00:00:00Z",
     decided_at: "2026-12-18T00:00:00Z",
-    content: null,
     attachment_count: 1
   }];
   const projectedProposal = projectBusinessResultSummary(proposal);
