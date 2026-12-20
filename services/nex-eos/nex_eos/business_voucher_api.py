@@ -10,17 +10,94 @@ from nex_runtime import (
     DEFAULT_SERVICE_SCOPE,
     admit_service_token_from_request,
     problem_response,
+    request_id_from_headers,
 )
 
 from .business_voucher_drafts import (
     EosBusinessVoucherDraftError,
     EosBusinessVoucherDraftService,
 )
+from .organization_resource_cursor import EosOrganizationResourceCursorError
+from .organization_scope import EosOrganizationScopeError
+from .organization_voucher_owner import (
+    EosOrganizationVoucherOwnerError,
+    EosOrganizationVoucherOwnerService,
+)
 from .scoped_approvals import EosScopedApprovalError
 from .voucher_commands import EosServiceCaller
 
 
 def register_business_voucher_routes(app: FastAPI) -> None:
+    @app.post(
+        "/internal/v2/vouchers:temporal-list",
+        response_model=None,
+        operation_id="FINANCE.VOUCHER.LIST.TEMPORAL",
+    )
+    def list_temporal_vouchers(
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        if set(payload) - {
+            "resource_selector",
+            "organization_scope",
+            "limit",
+            "cursor",
+        }:
+            return _invalid_temporal_request(request)
+        if not isinstance(payload.get("resource_selector"), dict) or not isinstance(
+            payload.get("organization_scope"), dict
+        ):
+            return _invalid_temporal_request(request)
+        return _organization_call(
+            request,
+            authorization,
+            lambda service: service.list_vouchers(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                resource_selector=payload["resource_selector"],
+                organization_selector=payload["organization_scope"],
+                limit=payload.get("limit", 50),
+                cursor=payload.get("cursor"),
+                correlation_id=request_id_from_headers(request),
+            ),
+        )
+
+    @app.post(
+        "/internal/v2/vouchers:temporal-get",
+        response_model=None,
+        operation_id="FINANCE.VOUCHER.GET.TEMPORAL",
+    )
+    def get_temporal_voucher(
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        if set(payload) - {"resource_selector", "organization_scope", "voucher_no"}:
+            return _invalid_temporal_request(request)
+        if (
+            not isinstance(payload.get("resource_selector"), dict)
+            or not isinstance(payload.get("organization_scope"), dict)
+            or not isinstance(payload.get("voucher_no"), str)
+        ):
+            return _invalid_temporal_request(request)
+        return _organization_call(
+            request,
+            authorization,
+            lambda service: service.get_voucher(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                resource_selector=payload["resource_selector"],
+                organization_selector=payload["organization_scope"],
+                voucher_no=payload["voucher_no"],
+                correlation_id=request_id_from_headers(request),
+            ),
+        )
+
     @app.get(
         "/internal/v2/business-voucher-drafts",
         response_model=None,
@@ -169,9 +246,7 @@ def register_business_voucher_routes(app: FastAPI) -> None:
 def _call(
     request: Request,
     authorization: str | None,
-    operation: Callable[
-        [EosBusinessVoucherDraftService, EosServiceCaller], Any
-    ],
+    operation: Callable[[EosBusinessVoucherDraftService, EosServiceCaller], Any],
     *,
     status_code: int = 200,
     write: bool = False,
@@ -210,6 +285,63 @@ def _call(
             retryable=exc.retryable,
         )
     return JSONResponse(result, status_code=status_code)
+
+
+def _organization_call(
+    request: Request,
+    authorization: str | None,
+    operation: Callable[[EosOrganizationVoucherOwnerService], Any],
+):
+    admitted = admit_service_token_from_request(
+        request,
+        authorization,
+        expected_audience="nex-eos",
+        required_scopes=(DEFAULT_SERVICE_SCOPE,),
+        route_class="READ",
+    )
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    service = getattr(request.app.state, "eos_organization_voucher_owner", None)
+    if not isinstance(service, EosOrganizationVoucherOwnerService):
+        return problem_response(
+            request,
+            status_code=503,
+            error_code="EOS_ORGANIZATION_VOUCHER_UNAVAILABLE",
+            title="EOS organization Voucher unavailable",
+            detail="Organization-scoped Voucher dependencies are not configured.",
+            retryable=True,
+        )
+    try:
+        result = operation(service)
+    except (
+        EosOrganizationVoucherOwnerError,
+        EosOrganizationResourceCursorError,
+        EosOrganizationScopeError,
+    ) as exc:
+        return problem_response(
+            request,
+            status_code=exc.status_code,
+            error_code=exc.error_code,
+            title="EOS organization Voucher request failed",
+            detail=exc.detail,
+            retryable=getattr(exc, "retryable", False),
+        )
+    return JSONResponse(
+        result,
+        status_code=200,
+        headers={"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"},
+    )
+
+
+def _invalid_temporal_request(request: Request) -> JSONResponse:
+    return problem_response(
+        request,
+        status_code=400,
+        error_code="ORGANIZATION_VOUCHER_REQUEST_INVALID",
+        title="Organization Voucher request invalid",
+        detail="Organization Voucher request shape is invalid",
+        retryable=False,
+    )
 
 
 def _optional_instant(value: object) -> datetime | None:

@@ -143,6 +143,10 @@ from .organization_proposal_owner import (
 )
 from .organization_resource_cursor import EosOrganizationResourceCursorCodec
 from .organization_scope import EosOrganizationScopeService
+from .organization_voucher_owner import (
+    EosOrganizationVoucherOwnerService,
+    SqlAlchemyEosOrganizationVoucherQueryRepository,
+)
 from .payroll_labor_bridge import (
     EosPayrollLaborBridgeService,
     SqlAlchemyEosPayrollLaborBridgeRepository,
@@ -267,6 +271,7 @@ class EosDependencies:
     project_temporal_query_service: EosTemporalProjectQueryService | None
     project_temporal_owner_service: EosTemporalProjectOwnerService | None
     organization_proposal_owner_service: EosOrganizationProposalOwnerService | None
+    organization_voucher_owner_service: EosOrganizationVoucherOwnerService | None
     project_entitlement_reconciliation: (
         EosProjectEntitlementReconciliationService | None
     )
@@ -692,6 +697,19 @@ def build_eos_dependencies(
     organization_proposal_owner_service = (
         EosOrganizationProposalOwnerService(
             repository=SqlAlchemyEosOrganizationProposalQueryRepository(
+                database_runtime.session_factory
+            ),
+            organization_scope=organization_scope_service,
+            cursor_codec=organization_resource_cursor_codec,
+        )
+        if database_runtime is not None
+        and organization_scope_service is not None
+        and organization_resource_cursor_codec is not None
+        else None
+    )
+    organization_voucher_owner_service = (
+        EosOrganizationVoucherOwnerService(
+            repository=SqlAlchemyEosOrganizationVoucherQueryRepository(
                 database_runtime.session_factory
             ),
             organization_scope=organization_scope_service,
@@ -1530,6 +1548,7 @@ def build_eos_dependencies(
         project_temporal_query_service=project_temporal_query_service,
         project_temporal_owner_service=project_temporal_owner_service,
         organization_proposal_owner_service=organization_proposal_owner_service,
+        organization_voucher_owner_service=organization_voucher_owner_service,
         project_entitlement_reconciliation=project_entitlement_reconciliation,
         project_business_service=project_business_service,
         project_work_assignment_service=project_work_assignment_service,

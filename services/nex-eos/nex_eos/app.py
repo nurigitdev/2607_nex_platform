@@ -123,6 +123,9 @@ def create_eos_app(
     app.state.eos_organization_proposal_owner = (
         dependencies.organization_proposal_owner_service
     )
+    app.state.eos_organization_voucher_owner = (
+        dependencies.organization_voucher_owner_service
+    )
     app.state.eos_project_entitlement_reconciliation = (
         dependencies.project_entitlement_reconciliation
     )
