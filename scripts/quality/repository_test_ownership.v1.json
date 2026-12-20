@@ -1125,7 +1125,7 @@
       "owner": null,
       "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:8e50d4a1ba78e487e3c27a7fae27888d238a6dd89f540de2aa922596ab291634"
+      "source_digest": "sha256:ec9aba43f379cc6ee35edb37bf6900b4bc16d9d58c1d5b33e7c90d1e0c57fe51"
     },
     {
       "execution_class": "OWNER_SERVICE",
