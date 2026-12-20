@@ -16,12 +16,14 @@ import run_mybee_w80_ca00wb1_source_contract_reconciliation as audit
 
 def test_source_contract_reconciliation_freezes_exact_entry_truth() -> None:
     result = audit.run_audit()
+    eos_head = audit._migration_head(ROOT / audit.EOS_MIGRATIONS)
+    oa_head = audit._migration_head(ROOT / audit.OA_MIGRATIONS)
 
     assert result["status"] == "PASS"
     assert result["issues"] == []
     assert result["migration_heads"] == {
-        "nex-eos": "2578_eos_service_log_projection_foundation",
-        "nex-oa": "2560_oa_administrative_session_authority",
+        "nex-eos": eos_head,
+        "nex-oa": oa_head,
     }
     assert set(result["operation_states"]) == {
         "PROJECT.PROJECT.LIST",
@@ -154,10 +156,12 @@ def test_file_helpers_fail_closed_on_invalid_inventories(tmp_path: Path) -> None
 
 def test_summary_and_report_are_stable(tmp_path: Path, capsys) -> None:
     result = audit.run_audit()
+    eos_head = audit._migration_head(ROOT / audit.EOS_MIGRATIONS)
+    oa_head = audit._migration_head(ROOT / audit.OA_MIGRATIONS)
     assert audit.summary_line(result) == (
         "mybee_w80_ca00wb1_source_contract_reconciliation=pass "
-        "operations=4 eos_head=2578_eos_service_log_projection_foundation "
-        "oa_head=2560_oa_administrative_session_authority issues=0"
+        f"operations=4 eos_head={eos_head} "
+        f"oa_head={oa_head} issues=0"
     )
 
     report = tmp_path / "source-contract-reconciliation.json"

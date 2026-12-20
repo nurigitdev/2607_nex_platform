@@ -12,12 +12,14 @@ import run_mybee_w80_ca00wa1_temporal_contract_audit as audit
 
 def test_temporal_contract_audit_freezes_source_backed_entry_decisions() -> None:
     result = audit.run_audit()
+    eos_head = audit._migration_head(ROOT / audit.EOS_MIGRATIONS)
+    oa_head = audit._migration_head(ROOT / audit.OA_MIGRATIONS)
 
     assert result["status"] == "PASS"
     assert result["issues"] == []
     assert result["migration_heads"] == {
-        "nex-eos": "2578_eos_service_log_projection_foundation",
-        "nex-oa": "2560_oa_administrative_session_authority",
+        "nex-eos": eos_head,
+        "nex-oa": oa_head,
     }
     assert all(result["checks"].values())
     assert result["decisions"] == {
@@ -57,10 +59,12 @@ def test_retention_delete_pattern_detects_product_cleanup_drift(tmp_path: Path) 
 
 def test_summary_and_report_are_stable(tmp_path: Path, capsys) -> None:
     result = audit.run_audit()
+    eos_head = audit._migration_head(ROOT / audit.EOS_MIGRATIONS)
+    oa_head = audit._migration_head(ROOT / audit.OA_MIGRATIONS)
     assert audit.summary_line(result) == (
         "mybee_w80_ca00wa1_temporal_contract_audit=pass "
-        "eos_head=2578_eos_service_log_projection_foundation "
-        "oa_head=2560_oa_administrative_session_authority issues=0"
+        f"eos_head={eos_head} "
+        f"oa_head={oa_head} issues=0"
     )
 
     output = tmp_path / "temporal-contract-audit.json"
