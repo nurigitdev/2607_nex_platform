@@ -33,6 +33,9 @@ from nex_wc.work_items import InMemoryWorkItemRepository
 
 DEFAULT_ROUTING_POLICY_VERSION = "p7-routing-policy.v1"
 DEFAULT_CAPABILITY_PROFILES = {
+    "AE.CHAT.COMPATIBILITY": frozenset(
+        {"agent-profile://nex-platform/project-agent/v1"}
+    ),
     "FINANCE.PROJECT_BUDGET_CHECK": frozenset(
         {"agent-profile://pa/project-budget-read/v1"}
     ),

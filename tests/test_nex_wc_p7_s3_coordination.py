@@ -4,12 +4,10 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import nex_wc.coordination_clients as client_module
 import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator, FormatChecker
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from nex_runtime import SERVICE_SPECS, build_service_app, issue_mock_service_token
 from nex_wc.coordination import (
     CoordinationError,
@@ -18,22 +16,22 @@ from nex_wc.coordination import (
     SqlAlchemyCoordinationRepository,
     WorkCoordinationService,
 )
-from nex_wc.work_items import InMemoryWorkItemRepository, WorkItemService
 from nex_wc.coordination_api import register_coordination_routes
 from nex_wc.coordination_clients import (
     HttpAgentCandidateSource,
     HttpAuthorizationSource,
     HttpSourceNotFound,
 )
-import nex_wc.coordination_clients as client_module
-
+from nex_wc.work_items import InMemoryWorkItemRepository, WorkItemService
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 10, 18, 4, 0, tzinfo=UTC)
 PROFILE = "agent-profile://pa/project-budget-read/v1"
 
 
-def _payload():
+def _payload(*, required_capability="FINANCE.PROJECT_BUDGET_CHECK"):
     return {
         "delegation_spec": {
             "schema_version": "1.0",
@@ -46,7 +44,7 @@ def _payload():
             "goal": "Check project budget",
             "work_class": "ANALYSIS",
             "required_agent_type": "PA",
-            "required_capability": "FINANCE.PROJECT_BUDGET_CHECK",
+            "required_capability": required_capability,
             "project_ref": {"entity_type": "PROJECT", "entity_id": "project-s3"},
             "project_scope_ref": "project-s3",
             "result_contract_ref": "urn:nex:result:budget:1",
@@ -106,7 +104,7 @@ class _Authorization:
         return dict(self.value)
 
 
-def _runtime(*, candidates=None, authorization=None):
+def _runtime(*, candidates=None, authorization=None, required_capability=None):
     work_repo = InMemoryWorkItemRepository()
     work_items = WorkItemService(
         work_repo,
@@ -114,7 +112,13 @@ def _runtime(*, candidates=None, authorization=None):
         id_factory=lambda: "11111111-1111-4111-8111-111111111131",
         clock=lambda: NOW,
     )
-    item = work_items.create(_payload())["work_item"]
+    item = work_items.create(
+        _payload(
+            required_capability=(
+                required_capability or "FINANCE.PROJECT_BUDGET_CHECK"
+            )
+        )
+    )["work_item"]
     identifiers = iter(
         (
             "22222222-2222-4222-8222-222222222231",
@@ -164,6 +168,31 @@ def test_s3_deterministic_route_and_atomic_claim_are_contract_valid():
     )
     Draft202012Validator(handoff_schema, format_checker=FormatChecker()).validate(
         claimed["handoff"]
+    )
+
+
+def test_s3_generic_chat_handoff_routes_to_canonical_project_agent_profile():
+    candidate = _candidate(
+        profile_ref="agent-profile://nex-platform/project-agent/v1"
+    )
+    service, item = _runtime(
+        candidates=[candidate], required_capability="AE.CHAT.COMPATIBILITY"
+    )
+
+    route = service.route(
+        tenant_id=item["tenant_id"], work_item_id=item["work_item_id"], expected_version=1
+    )
+    assert route["decision"] == "ROUTED"
+    assert route["required_capability"] == "AE.CHAT.COMPATIBILITY"
+    assert route["target_ref"] == candidate["agent_id"]
+
+    claimed = service.claim(
+        tenant_id=item["tenant_id"], work_item_id=item["work_item_id"], expected_version=2
+    )
+    assert claimed["work_item"]["state"] == "ASSIGNED"
+    assert (
+        claimed["planning_source"]["required_capability"]
+        == "AE.CHAT.COMPATIBILITY"
     )
 
 
@@ -503,8 +532,8 @@ def test_s3_http_sources_fail_closed_for_missing_or_invalid_data(monkeypatch):
 
 
 def test_s3_http_problem_parser_ignores_non_object_payload() -> None:
-    from urllib.error import HTTPError
     from io import BytesIO
+    from urllib.error import HTTPError
 
     error = HTTPError(
         "http://oa",
