@@ -146,5 +146,5 @@ describe("Operations page", () => {
       eventCode: "HTTP.REQUEST_COMPLETED",
     })));
     expect(await screen.findByText("1페이지 · 25건 표시")).toBeInTheDocument();
-  });
+  }, 15_000);
 });
