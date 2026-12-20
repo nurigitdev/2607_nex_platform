@@ -59,6 +59,7 @@ def _remove_current_observation_times(value: object) -> None:
             _remove_current_observation_times(item)
     elif isinstance(value, dict):
         value.pop("authorized_as_of", None)
+        value.pop("organization_project_evidence_hash", None)
 
 
 __all__ = ["organization_result_projection_hash"]

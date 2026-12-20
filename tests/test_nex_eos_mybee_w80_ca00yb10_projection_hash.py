@@ -28,6 +28,7 @@ def _current_result() -> dict[str, object]:
                 "project_code": "VO00D260001",
                 "project_name": "Voice Platform",
                 "authorized_as_of": "2026-12-20T09:00:00Z",
+                "organization_project_evidence_hash": "sha256:" + "e" * 64,
             }
         ],
         "next_cursor": "cursor:first",
@@ -49,6 +50,9 @@ def test_current_projection_hash_ignores_short_lived_authority_and_time_fields()
         "2026-12-20T09:01:00Z"
     )
     replay["items"][0]["authorized_as_of"] = "2026-12-20T09:01:00Z"
+    replay["items"][0]["organization_project_evidence_hash"] = (
+        "sha256:" + "f" * 64
+    )
     replay["next_cursor"] = "cursor:reissued"
     replay["authority"]["organization_scope_receipt_hash"] = (
         "sha256:" + "d" * 64
