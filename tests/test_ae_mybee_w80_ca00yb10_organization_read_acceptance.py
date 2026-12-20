@@ -111,6 +111,7 @@ def test_browser_environment_derives_leader_member_and_period_from_profile() -> 
         q7a_state=_q7a_state(),
         phase="live",
         observed_at=datetime(2026, 12, 20, 9, 30, tzinfo=UTC),
+        observed_from=datetime(2026, 12, 20, 9, 0, tzinfo=UTC),
     )
     assert result["NEX_MYBEE_W80_CA00YB10_LEADER_EMPLOYEE_ID"] == "41063543"
     assert result["NEX_MYBEE_W80_CA00YB10_MEMBER_NAME"] == "장수빈"
@@ -118,7 +119,7 @@ def test_browser_environment_derives_leader_member_and_period_from_profile() -> 
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_START"] == "2026-12-08"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-21"
     assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_FROM"] == (
-        "2026-12-20T09:29:55.000000+00:00"
+        "2026-12-20T09:00:00.000000+00:00"
     )
     assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL"] == (
         "2026-12-20T09:30:00.000000+00:00"
@@ -134,7 +135,8 @@ def test_browser_environment_rejects_an_unelapsed_history_window() -> None:
             _values(),
             q7a_state=_q7a_state(),
             phase="live",
-            observed_at=datetime(2026, 12, 7, 9, 30, tzinfo=UTC),
+            observed_at=datetime(2026, 12, 20, 9, 30, tzinfo=UTC),
+            observed_from=datetime(2026, 12, 20, 9, 30, tzinfo=UTC),
         )
 
 
@@ -159,6 +161,20 @@ def test_browser_environment_requires_timezone_aware_observation_time() -> None:
             q7a_state=_q7a_state(),
             phase="live",
             observed_at=datetime(2026, 12, 20, 9, 30),  # noqa: DTZ001
+        )
+
+
+def test_browser_environment_requires_timezone_aware_history_start() -> None:
+    with pytest.raises(
+        journey.OrganizationReadAcceptanceError,
+        match="history start must be timezone-aware",
+    ):
+        journey._browser_environment(
+            _values(),
+            q7a_state=_q7a_state(),
+            phase="live",
+            observed_at=datetime(2026, 12, 20, 9, 30, tzinfo=UTC),
+            observed_from=datetime(2026, 12, 20, 9, 0),  # noqa: DTZ001
         )
 
 

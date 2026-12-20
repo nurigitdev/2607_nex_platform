@@ -72,12 +72,18 @@ def run_organization_read_acceptance(
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {**source, "status": "SOURCE_ADMITTED", "executed": False}
     _prepare_screenshot_directory(SCREENSHOT_DIR)
+    journey_observed_from = datetime.now(UTC)
     state: dict[str, Any] = {}
 
     def live_extension(**values: Any) -> Mapping[str, Any]:
         q7a_state = values["q7a_state"]
         browser = _run_browser_with_diagnostics(
-            _browser_environment(values, q7a_state=q7a_state, phase="live"),
+            _browser_environment(
+                values,
+                q7a_state=q7a_state,
+                phase="live",
+                observed_from=journey_observed_from,
+            ),
             values["runtime_env"],
             root=root,
         )
@@ -130,7 +136,12 @@ def run_organization_read_acceptance(
     def post_restart_extension(**values: Any) -> Mapping[str, Any]:
         q7a_state = values["q7a_state"]
         browser = _run_browser_with_diagnostics(
-            _browser_environment(values, q7a_state=q7a_state, phase="post-restart"),
+            _browser_environment(
+                values,
+                q7a_state=q7a_state,
+                phase="post-restart",
+                observed_from=journey_observed_from,
+            ),
             values["runtime_env"],
             root=root,
         )
@@ -243,6 +254,7 @@ def _browser_environment(
     q7a_state: Mapping[str, Any],
     phase: str,
     observed_at: datetime | None = None,
+    observed_from: datetime | None = None,
 ) -> dict[str, str]:
     admitted = values["admitted"]
     profile = admitted.profile
@@ -263,7 +275,16 @@ def _browser_environment(
             "Protected organization observation time must be timezone-aware"
         )
     observation_time = observation_time.astimezone(UTC)
-    history_observed_from = observation_time - timedelta(seconds=5)
+    history_observed_from = observed_from or observation_time - timedelta(seconds=5)
+    if history_observed_from.tzinfo is None:
+        raise OrganizationReadAcceptanceError(
+            "Protected organization history start must be timezone-aware"
+        )
+    history_observed_from = history_observed_from.astimezone(UTC)
+    if history_observed_from >= observation_time:
+        raise OrganizationReadAcceptanceError(
+            "Protected organization history requires an elapsed interval"
+        )
     period_end = min(
         accounting_period_end,
         observation_time.date() + timedelta(days=1),
