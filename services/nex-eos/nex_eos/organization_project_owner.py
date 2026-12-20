@@ -288,10 +288,11 @@ class EosOrganizationProjectOwnerService:
         scope_name = str(required_scope or "").strip()
         if scope_name not in ORGANIZATION_PROJECT_OPERATION_SCOPES:
             raise _invalid("required_scope is not an admitted Project read scope")
+        observed_at = _aware(self.clock())
         temporal = normalize_project_temporal_selector(
             selector or {},
             business_timezone=self.business_timezone,
-            server_now=_aware(self.clock()),
+            server_now=observed_at,
             fiscal_year_start_month=self.fiscal_year_start_month,
         )
         scope = self._resolve_scope(
@@ -300,6 +301,7 @@ class EosOrganizationProjectOwnerService:
             operation_id=_scoped("operation_id", operation_id),
             temporal=temporal,
             organization_selector=organization_selector,
+            current_snapshot_at=observed_at,
         )
         authority_revision = self._admit_operation_authority(
             scope["receipt"], required_scope=scope_name
@@ -333,8 +335,13 @@ class EosOrganizationProjectOwnerService:
         operation_id: str,
         temporal: NormalizedProjectTemporalSelector,
         organization_selector: Mapping[str, Any],
+        current_snapshot_at: datetime | None = None,
     ) -> dict[str, Any]:
-        options = _scope_options(organization_selector, temporal=temporal)
+        options = _scope_options(
+            organization_selector,
+            temporal=temporal,
+            current_snapshot_at=current_snapshot_at,
+        )
         return self.organization_scope.resolve(
             tenant_id=tenant_id,
             actor_subject_id=actor_subject_id,
@@ -478,6 +485,7 @@ def _scope_options(
     value: Mapping[str, Any],
     *,
     temporal: NormalizedProjectTemporalSelector,
+    current_snapshot_at: datetime | None = None,
 ) -> dict[str, Any]:
     if not isinstance(value, Mapping) or set(value) - _SCOPE_FIELDS:
         raise _invalid("Organization selector shape is invalid")
@@ -494,7 +502,7 @@ def _scope_options(
     }
     if requested_mode == "CURRENT":
         options["roster_time_mode"] = "AS_OF"
-        options["as_of"] = temporal.range_start
+        options["as_of"] = current_snapshot_at or temporal.range_start
     elif requested_mode == "AS_OF":
         options["as_of"] = _optional_time(value.get("as_of")) or temporal.range_start
     elif requested_mode == "DURING":

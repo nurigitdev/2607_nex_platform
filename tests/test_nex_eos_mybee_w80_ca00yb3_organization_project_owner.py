@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from nex_eos.authorization import AuthorizationSubjectDenied
 from nex_eos.organization_project_owner import (
+    ORGANIZATION_PROJECT_PNL_READ_SCOPE,
     EosOrganizationProjectOwnerError,
     EosOrganizationProjectOwnerService,
 )
@@ -487,7 +488,7 @@ def test_scan_limit_and_invalid_timestamp_fail_closed() -> None:
 
 
 def test_current_roster_alias_and_argument_bounds_are_enforced() -> None:
-    _authority, scope, _query, service = _service()
+    authority, scope, _query, service = _service()
     service.list_projects(
         tenant_id=TENANT,
         subject_id=LEADER,
@@ -501,6 +502,26 @@ def test_current_roster_alias_and_argument_bounds_are_enforced() -> None:
         correlation_id="yb3-current-roster",
     )
     assert scope.requests[-1]["roster_time_mode"] == "AS_OF"
+
+    authority.scopes.append(ORGANIZATION_PROJECT_PNL_READ_SCOPE)
+    service.authorize_projects(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        selector={
+            "mode": "DATE_RANGE",
+            "range_start": "2026-01-01",
+            "range_end": "2026-02-01",
+        },
+        organization_selector={
+            **_organization_selector(),
+            "roster_time_mode": "CURRENT",
+        },
+        operation_id="FINANCE.PROJECT_PNL.READ",
+        required_scope=ORGANIZATION_PROJECT_PNL_READ_SCOPE,
+        projects=(),
+    )
+    assert scope.requests[-1]["roster_time_mode"] == "AS_OF"
+    assert scope.requests[-1]["as_of"] == NOW
 
     for request in (
         {"tenant_id": "bad tenant", "limit": 1},
