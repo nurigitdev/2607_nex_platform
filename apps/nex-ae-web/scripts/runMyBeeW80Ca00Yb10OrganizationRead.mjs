@@ -28,6 +28,7 @@ const ENV = Object.freeze({
   projectCode: "NEX_MYBEE_W80_CA00YB10_PROJECT_CODE",
   periodStart: "NEX_MYBEE_W80_CA00YB10_PERIOD_START",
   periodEnd: "NEX_MYBEE_W80_CA00YB10_PERIOD_END",
+  historyObservedUntil: "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL",
   fiscalYear: "NEX_MYBEE_W80_CA00YB10_FISCAL_YEAR",
   periodNo: "NEX_MYBEE_W80_CA00YB10_PERIOD_NO",
   phase: "NEX_MYBEE_W80_CA00YB10_PHASE"
@@ -39,6 +40,7 @@ export function organizationReadCases(environ = process.env) {
   const projectCode = required(environ, ENV.projectCode);
   const periodStart = dateText(environ, ENV.periodStart);
   const periodEnd = dateText(environ, ENV.periodEnd);
+  const historyObservedUntil = timestampText(environ, ENV.historyObservedUntil);
   const fiscalYear = positiveInteger(environ, ENV.fiscalYear, 1900, 9999);
   const periodNo = positiveInteger(environ, ENV.periodNo, 1, 12);
   const currentScope = {
@@ -51,7 +53,7 @@ export function organizationReadCases(environ = process.env) {
     organization_hint: organizationName,
     roster_time_mode: "DURING",
     period_start: `${periodStart}T00:00:00Z`,
-    period_end: `${periodEnd}T00:00:00Z`
+    period_end: historyObservedUntil
   };
   const resourceSelector = {
     period_start: `${periodStart}T00:00:00Z`,
@@ -397,6 +399,15 @@ function dateText(environ, name) {
     throw new Error(`OrganizationReadDateInvalid:${name}`);
   }
   return value;
+}
+
+function timestampText(environ, name) {
+  const value = required(environ, name);
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime()) || !/(?:Z|[+-]\d{2}:\d{2})$/u.test(value)) {
+    throw new Error(`InvalidTimestamp:${name}`);
+  }
+  return parsed.toISOString();
 }
 
 function positiveInteger(environ, name, minimum, maximum) {

@@ -252,7 +252,7 @@ def _browser_environment(
     *,
     q7a_state: Mapping[str, Any],
     phase: str,
-    observed_on: date | None = None,
+    observed_at: datetime | None = None,
 ) -> dict[str, str]:
     admitted = values["admitted"]
     profile = admitted.profile
@@ -265,9 +265,15 @@ def _browser_environment(
     fiscal_year = int(q7a_state["fiscal_year"])
     period_no = int(q7a_state["period_no"])
     accounting_period_end = _next_month_start(fiscal_year, period_no)
+    observation_time = observed_at or datetime.now(UTC)
+    if observation_time.tzinfo is None:
+        raise OrganizationReadAcceptanceError(
+            "Protected organization observation time must be timezone-aware"
+        )
+    observation_time = observation_time.astimezone(UTC)
     period_end = min(
         accounting_period_end,
-        observed_on or datetime.now(UTC).date(),
+        observation_time.date(),
     )
     if period_end <= period_start:
         raise OrganizationReadAcceptanceError(
@@ -289,6 +295,9 @@ def _browser_environment(
         "NEX_MYBEE_W80_CA00YB10_PROJECT_CODE": str(q7a_state["project_code"]),
         "NEX_MYBEE_W80_CA00YB10_PERIOD_START": period_start.isoformat(),
         "NEX_MYBEE_W80_CA00YB10_PERIOD_END": period_end.isoformat(),
+        "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL": (
+            observation_time.isoformat(timespec="microseconds")
+        ),
         "NEX_MYBEE_W80_CA00YB10_FISCAL_YEAR": str(fiscal_year),
         "NEX_MYBEE_W80_CA00YB10_PERIOD_NO": str(period_no),
         "NEX_MYBEE_W80_CA00YB10_PHASE": phase,

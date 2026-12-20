@@ -11,6 +11,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from .organization_historical_authorization import (
     EosOrganizationObservationAuthorizationService,
 )
+from .organization_history import EosOrganizationHistoryError
 
 ORGANIZATION_SCOPE_SELECTOR_SCHEMA = "eos.organization-scope-selector.v1"
 ORGANIZATION_SCOPE_RECEIPT_SCHEMA = "eos.organization-scope-receipt.v1"
@@ -94,12 +95,20 @@ class EosOrganizationScopeService:
             "business_query": dict(query_semantics),
             "organization_scope_selector": selector,
         }
-        collected = self._collect_pages(
-            tenant_id=tenant,
-            actor_subject_id=actor,
-            query_semantics=page_query,
-            selector=selector,
-        )
+        try:
+            collected = self._collect_pages(
+                tenant_id=tenant,
+                actor_subject_id=actor,
+                query_semantics=page_query,
+                selector=selector,
+            )
+        except EosOrganizationHistoryError as exc:
+            raise EosOrganizationScopeError(
+                exc.error_code,
+                exc.detail,
+                status_code=exc.status_code,
+                retryable=getattr(exc, "retryable", False),
+            ) from exc
         authorized_subjects = _authorized_subjects(
             mode=mode,
             evidences=collected["evidences"],

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -110,13 +110,16 @@ def test_browser_environment_derives_leader_member_and_period_from_profile() -> 
         _values(),
         q7a_state=_q7a_state(),
         phase="live",
-        observed_on=date(2026, 12, 20),
+        observed_at=datetime(2026, 12, 20, 9, 30, tzinfo=UTC),
     )
     assert result["NEX_MYBEE_W80_CA00YB10_LEADER_EMPLOYEE_ID"] == "41063543"
     assert result["NEX_MYBEE_W80_CA00YB10_MEMBER_NAME"] == "장수빈"
     assert result["NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME"] == "기술연구소"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_START"] == "2026-12-08"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-20"
+    assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL"] == (
+        "2026-12-20T09:30:00.000000+00:00"
+    )
 
 
 def test_browser_environment_rejects_an_unelapsed_history_window() -> None:
@@ -128,7 +131,20 @@ def test_browser_environment_rejects_an_unelapsed_history_window() -> None:
             _values(),
             q7a_state=_q7a_state(),
             phase="live",
-            observed_on=date(2026, 12, 8),
+            observed_at=datetime(2026, 12, 8, 9, 30, tzinfo=UTC),
+        )
+
+
+def test_browser_environment_requires_timezone_aware_observation_time() -> None:
+    with pytest.raises(
+        journey.OrganizationReadAcceptanceError,
+        match="must be timezone-aware",
+    ):
+        journey._browser_environment(
+            _values(),
+            q7a_state=_q7a_state(),
+            phase="live",
+            observed_at=datetime(2026, 12, 20, 9, 30),  # noqa: DTZ001
         )
 
 

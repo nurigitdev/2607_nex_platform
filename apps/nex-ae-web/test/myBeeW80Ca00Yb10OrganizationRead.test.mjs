@@ -14,6 +14,7 @@ const ENV = {
   NEX_MYBEE_W80_CA00YB10_PROJECT_CODE: "VO00D260001",
   NEX_MYBEE_W80_CA00YB10_PERIOD_START: "2026-12-01",
   NEX_MYBEE_W80_CA00YB10_PERIOD_END: "2027-01-01",
+  NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL: "2026-12-20T09:30:00Z",
   NEX_MYBEE_W80_CA00YB10_FISCAL_YEAR: "2026",
   NEX_MYBEE_W80_CA00YB10_PERIOD_NO: "12"
 };
@@ -40,6 +41,10 @@ test("defines all eight canonical organization READ operations without authority
   assert.equal(serialized.includes("authority_hash"), false);
   assert.match(cases[2].prompt, /장수빈/u);
   assert.equal(cases[1].payload.organization_scope.roster_time_mode, "DURING");
+  assert.equal(
+    cases[1].payload.organization_scope.period_end,
+    "2026-12-20T09:30:00.000Z"
+  );
   assert.equal(
     materializeReadCase(cases[5], { proposal: "BP-2026-0001" }).payload.proposal_no,
     "BP-2026-0001"
