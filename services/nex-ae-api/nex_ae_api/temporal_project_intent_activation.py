@@ -661,9 +661,27 @@ def _organization_scope(
     roster_mode = _optional_text(
         parameters.get("roster_time_mode"), "roster_time_mode", 16
     )
-    roster_mode = (roster_mode or "CURRENT").upper()
+    has_roster_as_of = parameters.get("roster_as_of") not in {None, ""}
+    has_roster_start = parameters.get("roster_period_start") not in {None, ""}
+    has_roster_end = parameters.get("roster_period_end") not in {None, ""}
+    if has_roster_as_of and (has_roster_start or has_roster_end):
+        raise _clarification(
+            "Organization history cannot combine roster_as_of with a roster period."
+        )
+    inferred_roster_mode = (
+        "AS_OF"
+        if has_roster_as_of
+        else "DURING"
+        if has_roster_start or has_roster_end
+        else "CURRENT"
+    )
+    roster_mode = (roster_mode or inferred_roster_mode).upper()
     if roster_mode not in {"CURRENT", "AS_OF", "DURING"}:
         raise _clarification("roster_time_mode must be CURRENT, AS_OF, or DURING.")
+    if roster_mode != inferred_roster_mode and inferred_roster_mode != "CURRENT":
+        raise _clarification(
+            "roster_time_mode conflicts with the explicit organization history period."
+        )
     scope: dict[str, Any] = {
         "scope_mode": "LED_ORGANIZATION",
         "roster_time_mode": roster_mode,

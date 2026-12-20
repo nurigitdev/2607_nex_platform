@@ -501,7 +501,6 @@ def test_organization_scope_current_as_of_and_during_contracts() -> None:
     explicit = _organization_scope(
         {
             "scope_mode": "LED_ORGANIZATION",
-            "roster_time_mode": "DURING",
             "roster_period_start": "2026-12-20T09:29:55Z",
             "roster_period_end": "2026-12-20T09:30:00Z",
         },
@@ -510,6 +509,37 @@ def test_organization_scope_current_as_of_and_during_contracts() -> None:
     )
     assert explicit["period_start"] == "2026-12-20T09:29:55.000000+00:00"
     assert explicit["period_end"] == "2026-12-20T09:30:00.000000+00:00"
+    assert explicit["roster_time_mode"] == "DURING"
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    (
+        {
+            "scope_mode": "LED_ORGANIZATION",
+            "roster_as_of": "2026-12-20T09:30:00Z",
+            "roster_period_start": "2026-12-20T09:29:55Z",
+            "roster_period_end": "2026-12-20T09:30:00Z",
+        },
+        {
+            "scope_mode": "LED_ORGANIZATION",
+            "roster_time_mode": "CURRENT",
+            "roster_period_start": "2026-12-20T09:29:55Z",
+            "roster_period_end": "2026-12-20T09:30:00Z",
+        },
+    ),
+)
+def test_explicit_roster_time_rejects_conflicting_modes(
+    parameters: dict[str, object],
+) -> None:
+    with pytest.raises(TemporalProjectIntentActivationError):
+        _organization_scope(
+            parameters,
+            selector=_selector(
+                {"range_start": "2026-12-01", "range_end": "2026-12-20"}
+            ),
+            required=False,
+        )
 
 
 @pytest.mark.parametrize(
