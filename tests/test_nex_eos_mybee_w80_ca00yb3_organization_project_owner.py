@@ -503,6 +503,42 @@ def test_current_roster_alias_and_argument_bounds_are_enforced() -> None:
     )
     assert scope.requests[-1]["roster_time_mode"] == "AS_OF"
 
+    service.list_projects(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        selector={
+            "mode": "DATE_RANGE",
+            "range_start": "2026-01-01",
+            "range_end": "2026-02-01",
+        },
+        organization_selector={
+            **_organization_selector(),
+            "roster_time_mode": "CURRENT",
+        },
+        limit=1,
+        cursor=None,
+        correlation_id="yb3-current-roster-historical-projects",
+    )
+    assert scope.requests[-1]["as_of"] == NOW
+
+    service.get_project(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        selector={
+            "mode": "FISCAL_MONTH",
+            "fiscal_year": 2026,
+            "fiscal_month": 12,
+        },
+        organization_selector={
+            **_organization_selector(),
+            "roster_time_mode": "CURRENT",
+        },
+        project_code="T001D260001",
+        name_query=None,
+        correlation_id="yb3-current-roster-historical-detail",
+    )
+    assert scope.requests[-1]["as_of"] == NOW
+
     authority.scopes.append(ORGANIZATION_PROJECT_PNL_READ_SCOPE)
     service.authorize_projects(
         tenant_id=TENANT,

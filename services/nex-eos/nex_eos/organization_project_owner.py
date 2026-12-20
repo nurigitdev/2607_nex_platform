@@ -105,6 +105,7 @@ class EosOrganizationProjectOwnerService:
             operation_id="PROJECT.PROJECT.LIST",
             temporal=temporal,
             organization_selector=organization_selector,
+            current_snapshot_at=server_now,
         )
         authority_revision = self._admit_operation_authority(scope["receipt"])
         if (
@@ -201,10 +202,11 @@ class EosOrganizationProjectOwnerService:
     ) -> dict[str, Any]:
         tenant = _scoped("tenant_id", tenant_id)
         actor = _scoped("subject_id", subject_id)
+        server_now = _aware(self.clock())
         temporal = normalize_project_temporal_selector(
             selector or {},
             business_timezone=self.business_timezone,
-            server_now=_aware(self.clock()),
+            server_now=server_now,
             fiscal_year_start_month=self.fiscal_year_start_month,
         )
         scope = self._resolve_scope(
@@ -213,6 +215,7 @@ class EosOrganizationProjectOwnerService:
             operation_id="PROJECT.PROJECT.GET",
             temporal=temporal,
             organization_selector=organization_selector,
+            current_snapshot_at=server_now,
         )
         authority_revision = self._admit_operation_authority(scope["receipt"])
         project = self.query_service.resolve_project_reference(
