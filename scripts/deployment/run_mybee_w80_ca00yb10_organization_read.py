@@ -266,7 +266,7 @@ def _browser_environment(
     history_observed_from = observation_time - timedelta(seconds=5)
     period_end = min(
         accounting_period_end,
-        observation_time.date(),
+        observation_time.date() + timedelta(days=1),
     )
     if period_end <= period_start:
         raise OrganizationReadAcceptanceError(

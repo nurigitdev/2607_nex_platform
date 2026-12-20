@@ -116,7 +116,7 @@ def test_browser_environment_derives_leader_member_and_period_from_profile() -> 
     assert result["NEX_MYBEE_W80_CA00YB10_MEMBER_NAME"] == "장수빈"
     assert result["NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME"] == "기술연구소"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_START"] == "2026-12-08"
-    assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-20"
+    assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-21"
     assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_FROM"] == (
         "2026-12-20T09:29:55.000000+00:00"
     )
@@ -134,8 +134,19 @@ def test_browser_environment_rejects_an_unelapsed_history_window() -> None:
             _values(),
             q7a_state=_q7a_state(),
             phase="live",
-            observed_at=datetime(2026, 12, 8, 9, 30, tzinfo=UTC),
+            observed_at=datetime(2026, 12, 7, 9, 30, tzinfo=UTC),
         )
+
+
+def test_browser_environment_caps_resource_period_at_accounting_period_end() -> None:
+    result = journey._browser_environment(
+        _values(),
+        q7a_state=_q7a_state(),
+        phase="live",
+        observed_at=datetime(2027, 1, 2, 9, 30, tzinfo=UTC),
+    )
+
+    assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2027-01-01"
 
 
 def test_browser_environment_requires_timezone_aware_observation_time() -> None:
