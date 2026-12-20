@@ -139,7 +139,7 @@ def run_gate(root: Path = ROOT) -> dict[str, Any]:
             and not (forbidden_historical_sources & active_import_graph)
         ),
         "active_prompt_is_current_and_scenario_free": (
-            prompt.version == "v20"
+            prompt.version == "v21"
             and "FINANCE.CREATE_VOUCHER_DRAFT" not in prompt.content
             and "golden_a" not in json.dumps(prompt.metadata, sort_keys=True).lower()
             and "FINANCE.VOUCHER.APPROVE_AND_POST" in prompt.content
@@ -164,7 +164,15 @@ def run_gate(root: Path = ROOT) -> dict[str, Any]:
                 "PROJECT.PROJECT.GET",
                 "FINANCE.PROJECT_PNL.LIST",
                 "FINANCE.PROJECT_PNL.GET",
+                "BUSINESS.PROPOSAL.LIST",
+                "BUSINESS.PROPOSAL.GET",
+                "FINANCE.VOUCHER.LIST",
+                "FINANCE.VOUCHER.GET",
             ]
+            and prompt.metadata.get("organization_read_scope")
+            == "SELF_OR_LED_ORGANIZATION"
+            and prompt.metadata.get("organization_read_clarification")
+            == "FAIL_CLOSED"
             and prompt.metadata.get("temporal_authority")
             == "runtime_eos_oa_stage_a_only"
             and prompt.metadata.get("read_reconcile_separation") == "strict"

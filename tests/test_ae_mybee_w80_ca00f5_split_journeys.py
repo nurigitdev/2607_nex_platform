@@ -189,11 +189,11 @@ def test_ca00f5_historical_locks_remain_exact_while_topology_selects_current_rel
         ROOT / "deployment/oci/canonical-platform-ae-runtime.Containerfile"
     ).read_text()
     for value in (
-        "ae-mybee-m1-signed-skill-checkpoint.v9.json",
-        "ae-mybee-m1-runtime-admission.v10.json",
-        "ae-mybee-m1-runtime-activation.v10.json",
-        "ae-product-capability-registry.mybee-m1.v10.json",
-        "tool_catalog.v7.json",
+        "ae-mybee-m1-signed-skill-checkpoint.v10.json",
+        "ae-mybee-m1-runtime-admission.v11.json",
+        "ae-mybee-m1-runtime-activation.v11.json",
+        "ae-product-capability-registry.mybee-m1.v11.json",
+        "tool_catalog.v8.json",
     ):
         assert value in compose
         assert value in image

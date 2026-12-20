@@ -65,6 +65,10 @@ from nex_ae_api.interaction_execution_progress import (
 )
 from nex_ae_api.mvp_acceptance_api import register_ae_mvp_acceptance_routes
 from nex_ae_api.nsl_approval_events import SqlAlchemyNslApprovalEventService
+from nex_ae_api.organization_resource_read import (
+    HttpEosOrganizationResourceReadClient,
+    register_organization_resource_read_routes,
+)
 from nex_ae_api.private_object_store import (
     AePrivateObjectStorageError,
     build_ae_private_object_store,
@@ -184,6 +188,16 @@ register_project_temporal_read_routes(
 register_project_pnl_temporal_read_routes(
     app,
     eos_client=HttpEosTemporalProjectPnlReadClient(
+        base_url=os.environ.get(
+            "NEX_EOS_BASE_URL",
+            f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}",
+        ),
+        service_token=os.environ.get("NEX_AE_TO_EOS_SERVICE_TOKEN"),
+    ),
+)
+register_organization_resource_read_routes(
+    app,
+    eos_client=HttpEosOrganizationResourceReadClient(
         base_url=os.environ.get(
             "NEX_EOS_BASE_URL",
             f"http://127.0.0.1:{SERVICE_SPECS['nex-eos'].default_port}",

@@ -23,12 +23,18 @@ W70_INVENTORY_PATH = Path("domains/mybee/skills/tool_inventory.v1.json")
 W80_EXTENSION_PATH = Path(
     "contracts/admissions/nex_eos/w80_project_pnl_operation_admission.v1.json"
 )
-TEMPORAL_ARTIFACT_ADMISSION_PATH = Path(
-    "deployment/locks/"
-    "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+TEMPORAL_ARTIFACT_ADMISSION_PATHS = (
+    Path(
+        "deployment/locks/"
+        "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+    ),
+    Path(
+        "deployment/locks/"
+        "ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json"
+    ),
 )
 SIGNED_RELEASE_PATH = Path(
-    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v6.json"
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v10.json"
 )
 COMPOSE_PATH = Path("deployment/compose/canonical-platform.override.yaml")
 WEB_ROOTS = (
@@ -72,11 +78,11 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     surface = _json(root / SURFACE_PATH)
     w70 = _json(root / W70_INVENTORY_PATH)
     extension = _json(root / W80_EXTENSION_PATH)
-    temporal_artifact_admission = (
-        _json(root / TEMPORAL_ARTIFACT_ADMISSION_PATH)
-        if (root / TEMPORAL_ARTIFACT_ADMISSION_PATH).is_file()
-        else {}
-    )
+    temporal_artifact_admissions = [
+        _json(root / path)
+        for path in TEMPORAL_ARTIFACT_ADMISSION_PATHS
+        if (root / path).is_file()
+    ]
     signed_release = _json(root / SIGNED_RELEASE_PATH)
     compose = _yaml(root / COMPOSE_PATH)
 
@@ -85,7 +91,9 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
     allowed_nsl_operations = set(w70_operations)
     if extension_operation:
         allowed_nsl_operations.add(str(extension_operation))
-    admitted_sources = _inactive_admitted_sources(temporal_artifact_admission)
+    admitted_sources: dict[str, str] = {}
+    for admission in temporal_artifact_admissions:
+        admitted_sources.update(_inactive_admitted_sources(admission))
     allowed_nsl_operations.update(admitted_sources.values())
     signed_sources = {
         str(item["source_ref"]): str(item["capability_id"])

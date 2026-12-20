@@ -19,8 +19,8 @@ def test_repository_inventory_freezes_exact_installed_and_activation_truth() -> 
     assert result["counts"] == {
         "protected_web_routes": 15,
         "feature_families": 15,
-        "owner_service_openapi_operations": 140,
-        "finance_project_openapi_operations": 98,
+        "owner_service_openapi_operations": 144,
+        "finance_project_openapi_operations": 100,
         "frozen_w70_tools": 18,
         "current_canonical_tools": 19,
         "active_capabilities": 11,
@@ -136,7 +136,7 @@ def test_feature_surface_drift_is_reported_without_runtime_mutation() -> None:
 def test_summary_and_main_write_stable_evidence(tmp_path: Path, capsys) -> None:
     result = inventory.run_inventory()
     assert inventory.summary_line(result) == (
-        "mybee_w80_ca00v1_operation_inventory=pass features=15 owner_ops=140 "
+        "mybee_w80_ca00v1_operation_inventory=pass features=15 owner_ops=144 "
         "canonical_tools=19 active=11 issues=0"
     )
 

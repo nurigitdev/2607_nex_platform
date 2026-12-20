@@ -15,6 +15,10 @@ _TEMPORAL_READ_OPERATIONS = frozenset(
         "PROJECT.PROJECT.GET",
         "FINANCE.PROJECT_PNL.LIST",
         "FINANCE.PROJECT_PNL.GET",
+        "BUSINESS.PROPOSAL.LIST",
+        "BUSINESS.PROPOSAL.GET",
+        "FINANCE.VOUCHER.LIST",
+        "FINANCE.VOUCHER.GET",
     }
 )
 _VOUCHER_OUTCOMES = frozenset(
@@ -237,9 +241,12 @@ def build_temporal_read_summary(
         raise BusinessResultSummaryError("Temporal READ operation is unsupported.")
     if owner_result.get("operation_id") != operation_id:
         raise BusinessResultSummaryError("Temporal READ owner result is mismatched.")
-    selector = owner_result.get(
-        "selector" if operation_id.startswith("PROJECT.") else "applied_selector"
-    )
+    if operation_id.startswith("PROJECT."):
+        selector = owner_result.get("selector")
+    elif operation_id.startswith("FINANCE.PROJECT_PNL"):
+        selector = owner_result.get("applied_selector")
+    else:
+        selector = owner_result.get("resource_period")
     if not isinstance(selector, Mapping):
         raise BusinessResultSummaryError("Temporal READ selector is invalid.")
     if operation_id.endswith(".LIST"):
@@ -471,10 +478,14 @@ def _admit_temporal_read_summary(value: Mapping[str, Any]) -> dict[str, Any]:
     codes = []
     admitted_items = []
     for item in items:
-        admitted_item = _admit_temporal_read_item(item)
+        admitted_item = _admit_temporal_read_item(operation_id, item)
         admitted_items.append(admitted_item)
-        codes.append((admitted_item["project_code"], admitted_item["period_label"] or ""))
-    if operation_id.endswith(".LIST") and codes != sorted(codes):
+        codes.append(_temporal_item_order_key(operation_id, admitted_item))
+    if (
+        operation_id.endswith(".LIST")
+        and operation_id.startswith(("PROJECT.", "FINANCE.PROJECT_PNL"))
+        and codes != sorted(codes)
+    ):
         raise BusinessResultSummaryError("Temporal READ items must be ordered.")
     omissions = summary.get("omission_reason_codes")
     if (
@@ -512,6 +523,20 @@ def _admit_temporal_read_summary(value: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _temporal_filter(value: Mapping[str, Any]) -> dict[str, Any]:
+    if "period_start" in value or "period_end" in value:
+        states = value.get("states", [])
+        if not isinstance(states, Sequence) or isinstance(states, (str, bytes)):
+            raise BusinessResultSummaryError("Temporal READ resource states are invalid.")
+        return {
+            "mode": "RESOURCE_PERIOD",
+            "range_start": _required_text(
+                "period_start", value.get("period_start"), 64
+            ),
+            "range_end": _required_text("period_end", value.get("period_end"), 64),
+            "status_filter": [
+                _required_text("state", item, 32) for item in states
+            ],
+        }
     return {
         "mode": _required_text("mode", value.get("mode"), 32),
         "range_start": _optional_text("range_start", value.get("range_start"), 64),
@@ -541,6 +566,85 @@ def _admit_temporal_filter(value: object) -> dict[str, Any]:
 def _temporal_read_item(operation_id: str, value: object) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise BusinessResultSummaryError("Temporal READ item is invalid.")
+    if operation_id.startswith("BUSINESS.PROPOSAL"):
+        return {
+            "resource_kind": "BUSINESS_PROPOSAL",
+            "reference_no": _required_text(
+                "proposal_no", value.get("proposal_no"), 128
+            ),
+            "revision_no": _positive_int("revision_no", value.get("revision_no")),
+            "title": _required_text("title", value.get("title"), 512),
+            "state": _required_text("state", value.get("state"), 32),
+            "project_codes": _bounded_text_list(
+                "project_codes",
+                value.get("project_codes", []),
+                maximum_items=32,
+                maximum_length=128,
+            ),
+            "amount": _signed_amount(
+                "requested_amount", value.get("requested_amount")
+            ),
+            "currency": _required_text(
+                "currency", value.get("currency"), 16
+            ).upper(),
+            "submitted_at": _required_text(
+                "submitted_at", value.get("submitted_at"), 64
+            ),
+            "decided_at": _optional_text(
+                "decided_at", value.get("decided_at"), 64
+            ),
+            "content": _optional_text("content", value.get("content"), 8192),
+            "attachment_count": (
+                None
+                if value.get("attachment_count") is None
+                else _nonnegative_int(
+                    "attachment_count", value.get("attachment_count")
+                )
+            ),
+        }
+    if operation_id.startswith("FINANCE.VOUCHER"):
+        journal = value.get("journal")
+        journal_no = (
+            _optional_text("journal_no", journal.get("journal_no"), 128)
+            if isinstance(journal, Mapping)
+            else None
+        )
+        return {
+            "resource_kind": "VOUCHER",
+            "reference_no": _required_text(
+                "voucher_no", value.get("voucher_no"), 128
+            ),
+            "revision_no": _positive_int("revision_no", value.get("revision_no")),
+            "state": _required_text("state", value.get("state"), 32),
+            "project_code": _required_text(
+                "project_code", value.get("project_code"), 128
+            ),
+            "recognition_date": _required_text(
+                "recognition_date", value.get("recognition_date"), 32
+            ),
+            "currency": _required_text(
+                "currency", value.get("currency"), 16
+            ).upper(),
+            "total_debit": _signed_amount(
+                "total_debit", value.get("total_debit")
+            ),
+            "total_credit": _signed_amount(
+                "total_credit", value.get("total_credit")
+            ),
+            "submitted_at": _required_text(
+                "submitted_at", value.get("submitted_at"), 64
+            ),
+            "decided_at": _optional_text(
+                "decided_at", value.get("decided_at"), 64
+            ),
+            "journal_no": journal_no,
+            "line_count": (
+                len(value.get("lines", []))
+                if isinstance(value.get("lines", []), Sequence)
+                and not isinstance(value.get("lines", []), (str, bytes))
+                else 0
+            ),
+        }
     pnl = operation_id.startswith("FINANCE.")
     period_label = None
     if pnl:
@@ -575,7 +679,110 @@ def _temporal_read_item(operation_id: str, value: object) -> dict[str, Any]:
     }
 
 
-def _admit_temporal_read_item(value: object) -> dict[str, Any]:
+def _admit_temporal_read_item(
+    operation_id: str, value: object
+) -> dict[str, Any]:
+    if operation_id.startswith("BUSINESS.PROPOSAL"):
+        expected = {
+            "resource_kind",
+            "reference_no",
+            "revision_no",
+            "title",
+            "state",
+            "project_codes",
+            "amount",
+            "currency",
+            "submitted_at",
+            "decided_at",
+            "content",
+            "attachment_count",
+        }
+        if not isinstance(value, Mapping) or set(value) != expected:
+            raise BusinessResultSummaryError("Proposal READ item fields are invalid.")
+        return {
+            "resource_kind": "BUSINESS_PROPOSAL",
+            "reference_no": _required_text(
+                "reference_no", value.get("reference_no"), 128
+            ),
+            "revision_no": _positive_int("revision_no", value.get("revision_no")),
+            "title": _required_text("title", value.get("title"), 512),
+            "state": _required_text("state", value.get("state"), 32),
+            "project_codes": _bounded_text_list(
+                "project_codes",
+                value.get("project_codes"),
+                maximum_items=32,
+                maximum_length=128,
+            ),
+            "amount": _signed_amount("amount", value.get("amount")),
+            "currency": _required_text(
+                "currency", value.get("currency"), 16
+            ).upper(),
+            "submitted_at": _required_text(
+                "submitted_at", value.get("submitted_at"), 64
+            ),
+            "decided_at": _optional_text(
+                "decided_at", value.get("decided_at"), 64
+            ),
+            "content": _optional_text("content", value.get("content"), 8192),
+            "attachment_count": (
+                None
+                if value.get("attachment_count") is None
+                else _nonnegative_int(
+                    "attachment_count", value.get("attachment_count")
+                )
+            ),
+        }
+    if operation_id.startswith("FINANCE.VOUCHER"):
+        expected = {
+            "resource_kind",
+            "reference_no",
+            "revision_no",
+            "state",
+            "project_code",
+            "recognition_date",
+            "currency",
+            "total_debit",
+            "total_credit",
+            "submitted_at",
+            "decided_at",
+            "journal_no",
+            "line_count",
+        }
+        if not isinstance(value, Mapping) or set(value) != expected:
+            raise BusinessResultSummaryError("Voucher READ item fields are invalid.")
+        return {
+            "resource_kind": "VOUCHER",
+            "reference_no": _required_text(
+                "reference_no", value.get("reference_no"), 128
+            ),
+            "revision_no": _positive_int("revision_no", value.get("revision_no")),
+            "state": _required_text("state", value.get("state"), 32),
+            "project_code": _required_text(
+                "project_code", value.get("project_code"), 128
+            ),
+            "recognition_date": _required_text(
+                "recognition_date", value.get("recognition_date"), 32
+            ),
+            "currency": _required_text(
+                "currency", value.get("currency"), 16
+            ).upper(),
+            "total_debit": _signed_amount(
+                "total_debit", value.get("total_debit")
+            ),
+            "total_credit": _signed_amount(
+                "total_credit", value.get("total_credit")
+            ),
+            "submitted_at": _required_text(
+                "submitted_at", value.get("submitted_at"), 64
+            ),
+            "decided_at": _optional_text(
+                "decided_at", value.get("decided_at"), 64
+            ),
+            "journal_no": _optional_text(
+                "journal_no", value.get("journal_no"), 128
+            ),
+            "line_count": _nonnegative_int("line_count", value.get("line_count")),
+        }
     expected = {
         "project_code",
         "project_name",
@@ -619,6 +826,16 @@ def _admit_temporal_read_item(value: object) -> dict[str, Any]:
         ),
         **amounts,
     }
+
+
+def _temporal_item_order_key(
+    operation_id: str, value: Mapping[str, Any]
+) -> tuple[str, str]:
+    if operation_id.startswith("BUSINESS.PROPOSAL") or operation_id.startswith(
+        "FINANCE.VOUCHER"
+    ):
+        return str(value["reference_no"]), str(value.get("submitted_at") or "")
+    return str(value["project_code"]), str(value.get("period_label") or "")
 
 
 def _project_projection(value: object) -> dict[str, Any]:
@@ -713,6 +930,14 @@ def _signed_amount(name: str, value: object) -> str:
 def _positive_int(name: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise BusinessResultSummaryError(f"{name} must be a positive integer.")
+    return value
+
+
+def _nonnegative_int(name: str, value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise BusinessResultSummaryError(
+            f"{name} must be a non-negative integer."
+        )
     return value
 
 

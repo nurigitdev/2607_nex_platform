@@ -295,7 +295,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
 
     after = store.get_binding(AE_INTENT_RESOLUTION_BINDING)
     version = store.get_template_version(after["prompt_template_version_id"])
-    assert version["version"] == "v20"
+    assert version["version"] == "v21"
     assert version["metadata"]["expense_account_semantics"] == (
         "typed_policy_candidate_only"
     )
@@ -316,7 +316,7 @@ def test_startup_upgrades_existing_intent_v9_binding_with_history() -> None:
                     "new_prompt_template_version_id, correlation_id "
                     "FROM ae_prompt_binding_history "
                     "WHERE correlation_id = "
-                    "'temporal-project-read-intent-prompt-v20'"
+                    "'organization-resource-read-intent-prompt-v21'"
                 )
             )
             .mappings()

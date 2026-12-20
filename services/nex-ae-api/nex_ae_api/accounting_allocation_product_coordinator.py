@@ -53,11 +53,11 @@ ACCOUNTING_ALLOCATION_READY_STATE = "READY_FOR_ACCOUNTING_ALLOCATION"
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
     ROOT
-    / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v1.json"
+    / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v5.json"
 )
 DEFAULT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
     ROOT
-    / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v1.json"
+    / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v5.json"
 )
 CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
     ROOT

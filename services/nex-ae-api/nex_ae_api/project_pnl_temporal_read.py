@@ -206,7 +206,7 @@ def register_project_pnl_temporal_read_routes(
             authorization,
             payload,
             operation=eos_client.list_project_pnl,
-            allowed_fields={"selector", "limit", "cursor"},
+            allowed_fields={"selector", "organization_scope", "limit", "cursor"},
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -222,7 +222,12 @@ def register_project_pnl_temporal_read_routes(
             authorization,
             payload,
             operation=eos_client.get_project_pnl,
-            allowed_fields={"selector", "project_code", "projection_version"},
+            allowed_fields={
+                "selector",
+                "organization_scope",
+                "project_code",
+                "projection_version",
+            },
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -278,6 +283,13 @@ def _invoke(
 
 
 def _owner_result(value: Mapping[str, Any], *, operation_id: str) -> dict[str, Any]:
+    organization_schema = (
+        "eos.organization-project-pnl-list.v1"
+        if operation_id == _LIST_OPERATION
+        else "eos.organization-project-pnl-get.v1"
+    )
+    if value.get("schema_version") == organization_schema:
+        return _organization_result(value, operation_id=operation_id)
     expected = (
         {
             "schema_version",
@@ -309,6 +321,77 @@ def _owner_result(value: Mapping[str, Any], *, operation_id: str) -> dict[str, A
     except (KeyError, TypeError, ValueError, BusinessResultSummaryError) as exc:
         raise _invalid_response() from exc
     return dict(value)
+
+
+def _organization_result(
+    value: Mapping[str, Any], *, operation_id: str
+) -> dict[str, Any]:
+    collection = operation_id == _LIST_OPERATION
+    expected = {
+        "schema_version",
+        "operation_id",
+        "scope_mode",
+        "applied_selector",
+        "organization_scope",
+        "items" if collection else "item",
+        "authority",
+        "query_hash",
+        "result_hash",
+    }
+    if collection:
+        expected.add("next_cursor")
+    scope = value.get("organization_scope")
+    authority = value.get("authority")
+    raw_items = value.get("items") if collection else [value.get("item")]
+    if (
+        set(value) != expected
+        or value.get("operation_id") != operation_id
+        or value.get("scope_mode") != "LED_ORGANIZATION"
+        or not isinstance(scope, Mapping)
+        or not isinstance(authority, Mapping)
+        or authority.get("fresh") is not True
+        or not isinstance(raw_items, list)
+    ):
+        raise _invalid_response()
+    try:
+        validate_hash_ref(value["query_hash"])
+        result_hash = validate_hash_ref(value["result_hash"])
+        owner_result = {
+            "operation_id": operation_id,
+            "applied_selector": value["applied_selector"],
+            "next_cursor": value.get("next_cursor"),
+            "authority": {"fresh": True, "decided_at": None},
+            "result_hash": result_hash,
+        }
+        if collection:
+            owner_result["items"] = raw_items
+        else:
+            owner_result["item"] = raw_items[0]
+        summary = build_temporal_read_summary(
+            operation_id=operation_id, owner_result=owner_result
+        )
+    except (KeyError, TypeError, ValueError, BusinessResultSummaryError) as exc:
+        raise _invalid_response() from exc
+    return {
+        "schema_version": (
+            "ae.organization-project-pnl-list.v1"
+            if collection
+            else "ae.organization-project-pnl-get.v1"
+        ),
+        "operation_id": operation_id,
+        "applied_selector": dict(value["applied_selector"]),
+        "organization_scope": {
+            "root_org_unit_code": scope.get("root_org_unit_code"),
+            "selector": scope.get("selector"),
+            "selected_member": scope.get("selected_member"),
+            "authorized_subject_count": scope.get("authorized_subject_count"),
+        },
+        "items": raw_items,
+        "next_cursor": value.get("next_cursor"),
+        "fresh": True,
+        "source_result_hash": result_hash,
+        "workspace_summary": summary,
+    }
 
 
 def _problem(request: Request, exc: AeTemporalProjectPnlReadError) -> JSONResponse:

@@ -121,6 +121,17 @@ def _capabilities():
     )
 
 
+def _active_capabilities():
+    return load_product_capability_registry(
+        {
+            "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(
+                ROOT / "deployment/environments/"
+                "ae-product-capability-registry.mybee-m1.v11.json"
+            )
+        }
+    )
+
+
 def test_ca00f5a_installed_activator_identity_is_bounded_and_deterministic():
     capabilities = _capabilities()
     kwargs = {
@@ -718,7 +729,7 @@ def test_ca00f5a_immutable_locks_and_prompt_publish_no_business_defaults():
 
 
 def test_ca00f5a_activation_lock_loader_accepts_exact_files_and_rejects_drift(tmp_path):
-    capabilities = _capabilities()
+    capabilities = _active_capabilities()
     admitted = load_accounting_allocation_coordinator_activation(
         product_capabilities=capabilities,
         environ={},

@@ -71,7 +71,7 @@ def build_product_coordinator_activation_documents(
     *,
     product_capabilities: ProductCapabilityRegistry,
     repository_root: Path = ROOT,
-    release_version: int = 10,
+    release_version: int = 11,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     if isinstance(release_version, bool) or not isinstance(release_version, int):
         raise TypeError("Product coordinator release version must be an integer.")

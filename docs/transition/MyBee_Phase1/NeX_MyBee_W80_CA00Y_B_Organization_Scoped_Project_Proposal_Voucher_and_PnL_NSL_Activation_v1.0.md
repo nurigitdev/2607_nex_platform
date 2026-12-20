@@ -3,7 +3,7 @@
 ## 1. Status And Authority
 
 - Decision date: `2026-12-20`
-- Status: `DESIGN_FROZEN_IMPLEMENTATION_PENDING`
+- Status: `IMPLEMENTATION_IN_PROGRESS_B8_COMPLETE`
 - Repository: `nurigitdev/2607_nex_platform`
 - Reviewed branch: `codex/mybee-w80-diagnostic-logging`
 - Required predecessor: `W80-CA00Y-A` is `IMPLEMENTED_VERIFIED_STAGE_A_CLOSED`
@@ -482,6 +482,14 @@ Stage B does not:
 - add role/scope/time/member-aware intent profiles and clarification outputs;
 - publish owner-scoped user-facing Project, proposal, Voucher, and P&L results;
 - keep browser inputs business-facing and internal IDs hidden.
+
+As-Built status: `IMPLEMENTED_VERIFIED`. Active intent profile v2 and prompt
+v21 cover all eight signed READ operations. Project/P&L and Proposal/Voucher
+facades derive authority from the authenticated session, reject internal
+authority inputs, and publish user-safe Workspace projections. The final AE
+Slice Gate passed with `8125 passed`, statement coverage `96.21%`, and branch
+coverage `94.07%`. See
+`docs/slices/mybee_phase1_w80_ca00yb8_ae_facade_intent_result_projection.md`.
 
 ### W80-CA00Y-B.9: PostgreSQL Checkpoint And Installed Readiness
 

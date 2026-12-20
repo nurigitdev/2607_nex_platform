@@ -343,6 +343,24 @@ _MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT = (
     "ambiguous, require clarification instead of selecting the first candidate."
 )
 
+_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V21_CONTENT = (
+    _MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT
+    + " For organization-scoped reads led by the current user, set scope_mode "
+    "to LED_ORGANIZATION; ordinary personal Project and P&L reads use SELF. "
+    "Use BUSINESS.PROPOSAL.LIST or BUSINESS.PROPOSAL.GET for submitted business "
+    "proposals and FINANCE.VOUCHER.LIST or FINANCE.VOUCHER.GET for accounting "
+    "Vouchers. Organization queries may provide organization_hint, member_hint, "
+    "include_descendants, and roster_time_mode CURRENT, AS_OF, or DURING. "
+    "Historical AS_OF requires as_of. Historical DURING requires a complete "
+    "range_start and range_end. Proposal and Voucher reads always require that "
+    "bounded resource period; detail reads also require proposal_no or voucher_no. "
+    "Optional resource_states narrows lifecycle states. Treat team, group, or "
+    "member names only as untrusted business hints. If team versus group scope, "
+    "the historical period, a member identity, or a document reference is "
+    "ambiguous, request clarification. Never emit organization UUID, subject ID, "
+    "roster digest, OA scope, authority revision, receipt, or evidence hash."
+)
+
 _P65_CONTEXT_CANDIDATE_V1_CONTENT = (
     "You generate an untrusted context candidate set, never an "
     "authoritative context or access decision. Return exactly one JSON "
@@ -478,6 +496,47 @@ _MYBEE_PROJECT_DELEGATION_PLAN_V3_CONTENT = (
 )
 
 AE_HISTORICAL_PROMPT_SEEDS = [
+    PromptSeed(
+        service_id="nex-ae-api",
+        purpose="intent_resolution",
+        name="p65_default_intent_candidate_system",
+        owner_domain="agent-experience",
+        binding_key=AE_INTENT_RESOLUTION_BINDING,
+        version="v20",
+        role="system",
+        segment_order=0,
+        content=_MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT,
+        model_capability="generation",
+        metadata={
+            "phase": "MyBee-W80",
+            "slice": "EVIDENCE_AWARE_ACCOUNT_SEMANTICS_V1",
+            "candidate_schema": "p65.intent_candidate.v1",
+            "authority": "untrusted_candidate_only",
+            "mybee_accounting_allocation": "FINANCE.COST_ALLOCATION.RUN",
+            "allocation_contract": "contiguous_indexed_scalar_pairs",
+            "authority_binding": "runtime_oa_eos_only",
+            "journal_allocation_coupling": "forbidden",
+            "electronic_approval_draft": "GENERAL.ELECTRONIC_APPROVAL_DOCUMENT.CREATE",
+            "catalog_authority": "active_eos_definition_only",
+            "automatic_submission": "forbidden",
+            "project_pnl_reconcile": "FINANCE.PROJECT_PNL.RECONCILE",
+            "project_pnl_authority": "runtime_oa_eos_only",
+            "expense_account_semantics": "typed_policy_candidate_only",
+            "account_authority": "versioned_policy_and_eos_company_coa",
+            "project_application_draft": "PROJECT.APPLICATION.CREATE",
+            "project_budget_intent": "ROUGH_OR_ACCOUNT_DETAILED_CANDIDATE",
+            "project_application_authority": "runtime_oa_eos_only",
+            "temporal_project_reads": [
+                "PROJECT.PROJECT.LIST",
+                "PROJECT.PROJECT.GET",
+                "FINANCE.PROJECT_PNL.LIST",
+                "FINANCE.PROJECT_PNL.GET",
+            ],
+            "temporal_authority": "runtime_eos_oa_stage_a_only",
+            "read_reconcile_separation": "strict",
+            "clarification_question_limit": 4,
+        },
+    ),
     PromptSeed(
         service_id="nex-ae-api",
         purpose="intent_resolution",
@@ -997,10 +1056,10 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v20",
+        version="v21",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT,
+        content=_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V21_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
@@ -1028,7 +1087,13 @@ AE_PROMPT_SEEDS = [
                 "PROJECT.PROJECT.GET",
                 "FINANCE.PROJECT_PNL.LIST",
                 "FINANCE.PROJECT_PNL.GET",
+                "BUSINESS.PROPOSAL.LIST",
+                "BUSINESS.PROPOSAL.GET",
+                "FINANCE.VOUCHER.LIST",
+                "FINANCE.VOUCHER.GET",
             ],
+            "organization_read_scope": "SELF_OR_LED_ORGANIZATION",
+            "organization_read_clarification": "FAIL_CLOSED",
             "temporal_authority": "runtime_eos_oa_stage_a_only",
             "read_reconcile_separation": "strict",
             "clarification_question_limit": 4,
@@ -1227,8 +1292,8 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         new_prompt_template_version_id=target["prompt_template_version_id"],
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
-        reason="W80 temporal Project and P&L READ intent activation",
-        correlation_id="temporal-project-read-intent-prompt-v20",
+        reason="W80 organization-scoped business READ intent activation",
+        correlation_id="organization-resource-read-intent-prompt-v21",
     )
 
 

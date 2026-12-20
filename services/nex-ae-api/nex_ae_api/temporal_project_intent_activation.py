@@ -22,13 +22,21 @@ PROJECT_LIST_OPERATION = "PROJECT.PROJECT.LIST"
 PROJECT_GET_OPERATION = "PROJECT.PROJECT.GET"
 PROJECT_PNL_LIST_OPERATION = "FINANCE.PROJECT_PNL.LIST"
 PROJECT_PNL_GET_OPERATION = "FINANCE.PROJECT_PNL.GET"
-TEMPORAL_INTENT_PROFILE_VERSION = "mybee-temporal-project-intent.v1"
+BUSINESS_PROPOSAL_LIST_OPERATION = "BUSINESS.PROPOSAL.LIST"
+BUSINESS_PROPOSAL_GET_OPERATION = "BUSINESS.PROPOSAL.GET"
+FINANCE_VOUCHER_LIST_OPERATION = "FINANCE.VOUCHER.LIST"
+FINANCE_VOUCHER_GET_OPERATION = "FINANCE.VOUCHER.GET"
+TEMPORAL_INTENT_PROFILE_VERSION = "mybee-organization-resource-read-intent.v2"
 TEMPORAL_OPERATIONS = frozenset(
     {
         PROJECT_LIST_OPERATION,
         PROJECT_GET_OPERATION,
         PROJECT_PNL_LIST_OPERATION,
         PROJECT_PNL_GET_OPERATION,
+        BUSINESS_PROPOSAL_LIST_OPERATION,
+        BUSINESS_PROPOSAL_GET_OPERATION,
+        FINANCE_VOUCHER_LIST_OPERATION,
+        FINANCE_VOUCHER_GET_OPERATION,
     }
 )
 TEMPORAL_OPTIONAL_NONE = "__NONE__"
@@ -48,6 +56,14 @@ _PARAMETERS = frozenset(
         "limit",
         "cursor",
         "projection_version",
+        "scope_mode",
+        "organization_hint",
+        "member_hint",
+        "roster_time_mode",
+        "include_descendants",
+        "resource_states",
+        "proposal_no",
+        "voucher_no",
     }
 )
 _AUTHORITY_PARAMETERS = frozenset(
@@ -59,6 +75,9 @@ _AUTHORITY_PARAMETERS = frozenset(
         "project_id",
         "decision_ref",
         "authority_ref",
+        "organization_id",
+        "organization_scope_receipt",
+        "roster_digest",
     }
 )
 _MODES = frozenset({"CURRENT", "AS_OF", "DATE_RANGE", "FISCAL_YEAR", "FISCAL_MONTH"})
@@ -99,6 +118,7 @@ class TemporalProjectAuthoritySource(Protocol):
         selector: Mapping[str, Any],
         project_code: str | None,
         project_name: str | None,
+        organization_scope: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]: ...
 
 
@@ -129,8 +149,11 @@ class HttpTemporalProjectAuthoritySource:
         selector: Mapping[str, Any],
         project_code: str | None,
         project_name: str | None,
+        organization_scope: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]:
         payload: dict[str, Any] = {"selector": dict(selector)}
+        if organization_scope is not None:
+            payload["organization_scope"] = dict(organization_scope)
         if project_code is not None:
             payload["project_code"] = project_code
         if project_name is not None:
@@ -245,7 +268,20 @@ class TemporalProjectIntentActivator:
         if work_intent.get("intent_label") != self.capability_id:
             raise _invalid("Temporal Project capability does not match WorkIntent.")
         parameters = _candidate_parameters(candidate)
-        selector = _selector(parameters)
+        resource_operation = self.capability_id in {
+            BUSINESS_PROPOSAL_LIST_OPERATION,
+            BUSINESS_PROPOSAL_GET_OPERATION,
+            FINANCE_VOUCHER_LIST_OPERATION,
+            FINANCE_VOUCHER_GET_OPERATION,
+        }
+        selector = (
+            _resource_selector(parameters) if resource_operation else _selector(parameters)
+        )
+        organization_scope = _organization_scope(
+            parameters,
+            selector=selector,
+            required=resource_operation,
+        )
         project_authority = None
         project_code = _optional_project_code(parameters.get("project_code"))
         project_name = _optional_text(parameters.get("project_name"), "project_name", 160)
@@ -261,6 +297,11 @@ class TemporalProjectIntentActivator:
                     selector=selector,
                     project_code=project_code,
                     project_name=project_name,
+                    **(
+                        {"organization_scope": organization_scope}
+                        if organization_scope is not None
+                        else {}
+                    ),
                 )
             )
             item = project_authority.get("item")
@@ -284,12 +325,22 @@ class TemporalProjectIntentActivator:
                 company_context, tenant_id=tenant_id, subject_id=principal_id
             )
 
+        selector_argument = (
+            "resource_selector_json" if resource_operation else "temporal_selector_json"
+        )
         arguments: dict[str, Any] = {
             "tenant_id": tenant_id,
             "requester_subject_id": principal_id,
-            "temporal_selector_json": canonical_json(selector),
+            selector_argument: canonical_json(selector),
         }
-        if self.capability_id in {PROJECT_LIST_OPERATION, PROJECT_PNL_LIST_OPERATION}:
+        if organization_scope is not None:
+            arguments["organization_scope_json"] = canonical_json(organization_scope)
+        if self.capability_id in {
+            PROJECT_LIST_OPERATION,
+            PROJECT_PNL_LIST_OPERATION,
+            BUSINESS_PROPOSAL_LIST_OPERATION,
+            FINANCE_VOUCHER_LIST_OPERATION,
+        }:
             arguments.update(
                 {
                     "limit": _bounded_int("limit", parameters.get("limit", 50), 1, 100),
@@ -299,6 +350,14 @@ class TemporalProjectIntentActivator:
             )
         if project_code is not None:
             arguments["project_code"] = project_code
+        if self.capability_id == BUSINESS_PROPOSAL_GET_OPERATION:
+            arguments["proposal_no"] = _required_reference(
+                parameters.get("proposal_no"), "proposal_no"
+            )
+        if self.capability_id == FINANCE_VOUCHER_GET_OPERATION:
+            arguments["voucher_no"] = _required_reference(
+                parameters.get("voucher_no"), "voucher_no"
+            )
         if company_context is not None:
             arguments["company_id"] = str(company_context["company_id"])
         if self.capability_id == PROJECT_PNL_GET_OPERATION:
@@ -321,6 +380,7 @@ class TemporalProjectIntentActivator:
                 principal_id=principal_id,
                 capability_id=self.capability_id,
                 selector=selector,
+                organization_scope=organization_scope,
                 project_authority=project_authority,
                 company_context=company_context,
                 resolved_at=resolved_at,
@@ -334,6 +394,7 @@ class TemporalProjectContextResolver:
     principal_id: str
     capability_id: str
     selector: Mapping[str, Any] = field(repr=False)
+    organization_scope: Mapping[str, Any] | None = field(repr=False)
     project_authority: Mapping[str, Any] | None = field(repr=False)
     company_context: Mapping[str, Any] | None = field(repr=False)
     resolved_at: str
@@ -359,6 +420,11 @@ class TemporalProjectContextResolver:
                         "tenant_id": self.tenant_id,
                         "subject_id": self.principal_id,
                         "selector": dict(self.selector),
+                        "organization_scope": (
+                            dict(self.organization_scope)
+                            if self.organization_scope is not None
+                            else None
+                        ),
                         "authority_boundary": "OWNER_HANDLER_FRESH_STAGE_A",
                     }
                 ),
@@ -400,6 +466,18 @@ class TemporalProjectContextResolver:
                     "source_ref": f"EOS:COMPANY:{self.company_context['company_code']}",
                     "source_version": str(self.company_context["company_version"]),
                     "content_hash": authority_ref,
+                    "as_of": self.resolved_at,
+                }
+            )
+        if self.organization_scope is not None:
+            manifest.append(
+                {
+                    "kind": "EOS_ORGANIZATION_SCOPE_SELECTOR",
+                    "source_ref": f"EOS:ORGANIZATION_SCOPE:{self.capability_id}",
+                    "source_version": "eos.organization-scope-selector.v1",
+                    "content_hash": semantic_sha256_hash_ref(
+                        dict(self.organization_scope)
+                    ),
                     "as_of": self.resolved_at,
                 }
             )
@@ -507,6 +585,135 @@ def _selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
     return selector
 
 
+def _resource_selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
+    start = parameters.get("range_start")
+    end = parameters.get("range_end")
+    if start in {None, ""} or end in {None, ""}:
+        raise _clarification(
+            "Please provide a bounded submission period with range_start and range_end."
+        )
+    start_date = date.fromisoformat(_date_text("range_start", start))
+    end_date = date.fromisoformat(_date_text("range_end", end))
+    if end_date < start_date:
+        raise _clarification("The end date must not be earlier than the start date.")
+    raw_states = parameters.get("resource_states")
+    states = []
+    if raw_states is not None and raw_states != "":
+        values = raw_states if isinstance(raw_states, list) else str(raw_states).split(",")
+        states = list(dict.fromkeys(str(item).strip().upper() for item in values if str(item).strip()))
+        if not states:
+            raise _clarification("Please provide at least one resource state.")
+    selector = {
+        "period_start": f"{start_date.isoformat()}T00:00:00+00:00",
+        "period_end": f"{date.fromordinal(end_date.toordinal() + 1).isoformat()}T00:00:00+00:00",
+    }
+    if states:
+        selector["states"] = states
+    return selector
+
+
+def _organization_scope(
+    parameters: Mapping[str, Any],
+    *,
+    selector: Mapping[str, Any],
+    required: bool,
+) -> dict[str, Any] | None:
+    raw_mode = _optional_text(parameters.get("scope_mode"), "scope_mode", 32)
+    if raw_mode is None:
+        if required:
+            raise _clarification(
+                "Please specify that the request targets the organization you currently lead."
+            )
+        return None
+    mode = raw_mode.upper()
+    if mode == "SELF":
+        if required:
+            raise _clarification(
+                "Proposal and Voucher organization reads require an admitted led-organization scope."
+            )
+        return None
+    if mode != "LED_ORGANIZATION":
+        raise _clarification("scope_mode must be SELF or LED_ORGANIZATION.")
+    roster_mode = _optional_text(
+        parameters.get("roster_time_mode"), "roster_time_mode", 16
+    )
+    roster_mode = (roster_mode or "CURRENT").upper()
+    if roster_mode not in {"CURRENT", "AS_OF", "DURING"}:
+        raise _clarification("roster_time_mode must be CURRENT, AS_OF, or DURING.")
+    scope: dict[str, Any] = {
+        "scope_mode": "LED_ORGANIZATION",
+        "roster_time_mode": roster_mode,
+        "include_descendants": _optional_bool(
+            parameters.get("include_descendants"), default=True
+        ),
+    }
+    organization_hint = _optional_text(
+        parameters.get("organization_hint"), "organization_hint", 160
+    )
+    member_hint = _optional_text(parameters.get("member_hint"), "member_hint", 160)
+    if organization_hint is not None:
+        scope["organization_hint"] = organization_hint
+    if member_hint is not None:
+        scope["member_hint"] = member_hint
+    if roster_mode == "AS_OF":
+        as_of = parameters.get("as_of")
+        if as_of in {None, ""}:
+            raise _clarification("Historical organization scope requires as_of.")
+        scope["as_of"] = f"{_date_text('as_of', as_of)}T23:59:59+00:00"
+    elif roster_mode == "DURING":
+        start = selector.get("range_start") or selector.get("period_start")
+        end = selector.get("range_end") or selector.get("period_end")
+        if start is None and selector.get("mode") == "FISCAL_YEAR":
+            year = int(selector["fiscal_year"])
+            start = f"{year:04d}-01-01T00:00:00+00:00"
+            end = f"{year + 1:04d}-01-01T00:00:00+00:00"
+        if start is None and selector.get("mode") == "FISCAL_MONTH":
+            year = int(selector["fiscal_year"])
+            month = int(selector["fiscal_month"])
+            next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+            start = f"{year:04d}-{month:02d}-01T00:00:00+00:00"
+            end = f"{next_year:04d}-{next_month:02d}-01T00:00:00+00:00"
+        if start is None or end is None:
+            raise _clarification(
+                "Historical organization scope requires a complete bounded period."
+            )
+        scope["period_start"] = _timestamp_text(start, end_boundary=False)
+        scope["period_end"] = _timestamp_text(end, end_boundary=True)
+    return scope
+
+
+def _timestamp_text(value: object, *, end_boundary: bool) -> str:
+    text = str(value)
+    if "T" in text:
+        return text
+    parsed = date.fromisoformat(text)
+    if end_boundary:
+        parsed = date.fromordinal(parsed.toordinal() + 1)
+    return f"{parsed.isoformat()}T00:00:00+00:00"
+
+
+def _optional_bool(value: object, *, default: bool) -> bool:
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in {"true", "1", "yes"}:
+        return True
+    if text in {"false", "0", "no"}:
+        return False
+    raise _clarification("include_descendants must be true or false.")
+
+
+def _required_reference(value: object, name: str) -> str:
+    text = _optional_text(value, name, 128)
+    if text is None:
+        raise _clarification(f"Please provide {name} for the detail request.")
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}", text) is None:
+        raise _clarification(f"{name} is invalid.")
+    return text
+
+
 def _status_filter(value: object) -> list[str] | None:
     if value is None or value == "":
         return None
@@ -539,20 +746,20 @@ def _activate_work_intent(
     record.update(
         {
             "intent_label": capability_id,
-            "goal": "Return the authorized temporal Project or Project P&L view.",
+            "goal": "Return the authorized owner-service business resource view.",
             "work_class": "REPORTING",
             "required_capability_hints": [capability_id],
             "constraints": [
                 *constraints,
                 {
                     "constraint_type": "FRESH_TEMPORAL_OWNER_AUTHORITY",
-                    "description": "EOS Stage A authority and owner-safe projection are required.",
+                    "description": "Fresh EOS/OA authority and owner-safe projection are required.",
                 },
             ],
             "completion_criteria": [
                 {
                     "criterion_id": "C1",
-                    "description": "An owner-authorized temporal result is returned.",
+                    "description": "An owner-authorized business result is returned.",
                     "required": True,
                     "result_contract_ref": f"contract://nex/mybee/{capability_id.lower()}/v1",
                 }
@@ -649,6 +856,10 @@ __all__ = [
     "PROJECT_LIST_OPERATION",
     "PROJECT_PNL_GET_OPERATION",
     "PROJECT_PNL_LIST_OPERATION",
+    "BUSINESS_PROPOSAL_GET_OPERATION",
+    "BUSINESS_PROPOSAL_LIST_OPERATION",
+    "FINANCE_VOUCHER_GET_OPERATION",
+    "FINANCE_VOUCHER_LIST_OPERATION",
     "TEMPORAL_INTENT_PROFILE_VERSION",
     "TEMPORAL_OPTIONAL_NONE",
     "HttpTemporalProjectAuthoritySource",

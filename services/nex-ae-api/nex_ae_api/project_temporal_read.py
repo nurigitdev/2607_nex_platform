@@ -163,7 +163,7 @@ def register_project_temporal_read_routes(
             authorization,
             payload,
             operation=eos_client.list_projects,
-            allowed_fields={"selector", "limit", "cursor"},
+            allowed_fields={"selector", "organization_scope", "limit", "cursor"},
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -179,7 +179,12 @@ def register_project_temporal_read_routes(
             authorization,
             payload,
             operation=eos_client.get_project,
-            allowed_fields={"selector", "project_code", "name_query"},
+            allowed_fields={
+                "selector",
+                "organization_scope",
+                "project_code",
+                "name_query",
+            },
             oa_session_client=oa_session_client,
             session_mode=session_mode,
         )
@@ -245,6 +250,8 @@ def _invoke(
 
 
 def _project_list(value: Mapping[str, Any]) -> dict[str, Any]:
+    if value.get("schema_version") == "eos.organization-project-list.v1":
+        return _organization_project_result(value, collection=True)
     if value.get("schema_version") != "eos.temporal-project-list.v1":
         raise _invalid_response()
     items = value.get("items")
@@ -273,6 +280,8 @@ def _project_list(value: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _project_get(value: Mapping[str, Any]) -> dict[str, Any]:
+    if value.get("schema_version") == "eos.organization-project-get.v1":
+        return _organization_project_result(value, collection=False)
     if value.get("schema_version") != "eos.temporal-project-get.v1":
         raise _invalid_response()
     result = {
@@ -286,6 +295,86 @@ def _project_get(value: Mapping[str, Any]) -> dict[str, Any]:
     }
     _deny_uuid(result)
     return result
+
+
+def _organization_project_result(
+    value: Mapping[str, Any], *, collection: bool
+) -> dict[str, Any]:
+    operation_id = "PROJECT.PROJECT.LIST" if collection else "PROJECT.PROJECT.GET"
+    raw_items = value.get("items") if collection else [value.get("item")]
+    scope = value.get("organization_scope")
+    authority = value.get("authority")
+    if (
+        value.get("operation_id") != operation_id
+        or not isinstance(raw_items, Sequence)
+        or isinstance(raw_items, (str, bytes))
+        or not isinstance(scope, Mapping)
+        or not isinstance(authority, Mapping)
+        or authority.get("fresh") is not True
+    ):
+        raise _invalid_response()
+    items = [_organization_item(item) for item in raw_items]
+    result = {
+        "schema_version": (
+            "ae.organization-project-list.v1"
+            if collection
+            else "ae.organization-project-get.v1"
+        ),
+        "operation_id": operation_id,
+        "selector": _selector(value.get("selector")),
+        "organization_scope": _safe_scope(scope),
+        "items": items,
+        "fresh": True,
+        "source_result_hash": _hash(value.get("result_hash")),
+    }
+    if collection:
+        result["next_cursor"] = _optional_text(value.get("next_cursor"))
+        reasons = value.get("omission_reason_codes")
+        if not isinstance(reasons, Sequence) or isinstance(reasons, (str, bytes)):
+            raise _invalid_response()
+        result["omission_reason_codes"] = [_text(item) for item in reasons]
+    _deny_uuid(result)
+    return result
+
+
+def _organization_item(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise _invalid_response()
+    project_code = str(value.get("project_code") or "")
+    status = value.get("status")
+    count = value.get("matched_member_count")
+    roles = value.get("matched_roles")
+    if (
+        _PROJECT_CODE.fullmatch(project_code) is None
+        or status not in _STATUSES
+        or isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 1
+        or not isinstance(roles, Sequence)
+        or isinstance(roles, (str, bytes))
+        or any(role not in _ROLES for role in roles)
+    ):
+        raise _invalid_response()
+    return {
+        "project_code": project_code,
+        "name": _text(value.get("name")),
+        "status": status,
+        "start_date": _optional_text(value.get("start_date")),
+        "end_date": _optional_text(value.get("end_date")),
+        "currency": _text(value.get("currency")),
+        "matched_member_count": count,
+        "matched_roles": list(roles),
+        "authorized_as_of": _text(value.get("authorized_as_of")),
+    }
+
+
+def _safe_scope(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "root_org_unit_code": _text(value.get("root_org_unit_code")),
+        "selector": value.get("selector"),
+        "selected_member": value.get("selected_member"),
+        "authorized_subject_count": value.get("authorized_subject_count"),
+    }
 
 
 def _item(value: Any) -> dict[str, Any]:
