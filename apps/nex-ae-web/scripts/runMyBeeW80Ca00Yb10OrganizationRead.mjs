@@ -127,7 +127,7 @@ export function organizationReadCases(environ = process.env) {
     readCase({
       id: "team-proposal-detail",
       operationId: "BUSINESS.PROPOSAL.GET",
-      prompt: `{{reference}} 품의서 상세를 내가 이끄는 ${organizationName} 범위에서 조회해줘.`,
+      prompt: `업무자료 기간은 ${periodStart}부터 ${periodEnd} 전까지이고, 조직 이력 관측 구간은 ${historyObservedFrom}부터 ${historyObservedUntil}까지야. {{reference}} 품의서 상세를 내가 이끄는 ${organizationName} 범위에서 조회해줘.`,
       route: "/ae-api/api/v2/business-proposals:temporal-get",
       payload: {
         resource_selector: resourceSelector,
@@ -149,7 +149,7 @@ export function organizationReadCases(environ = process.env) {
     readCase({
       id: "team-voucher-detail",
       operationId: "FINANCE.VOUCHER.GET",
-      prompt: `{{reference}} 전표 상세를 내가 이끄는 ${organizationName} 범위에서 조회해줘.`,
+      prompt: `업무자료 기간은 ${periodStart}부터 ${periodEnd} 전까지이고, 조직 이력 관측 구간은 ${historyObservedFrom}부터 ${historyObservedUntil}까지야. {{reference}} 전표 상세를 내가 이끄는 ${organizationName} 범위에서 조회해줘.`,
       route: "/ae-api/api/v2/vouchers:temporal-get",
       payload: {
         resource_selector: resourceSelector,

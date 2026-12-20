@@ -55,6 +55,10 @@ test("defines all eight canonical organization READ operations without authority
     materializeReadCase(cases[5], { proposal: "BP-2026-0001" }).payload.proposal_no,
     "BP-2026-0001"
   );
+  assert.match(cases[5].prompt, /업무자료 기간은 2026-12-01부터 2027-01-01 전까지/u);
+  assert.match(cases[5].prompt, /조직 이력 관측 구간은/u);
+  assert.match(cases[7].prompt, /업무자료 기간은 2026-12-01부터 2027-01-01 전까지/u);
+  assert.match(cases[7].prompt, /조직 이력 관측 구간은/u);
 });
 
 test("maps operation families to user-facing headings", () => {
