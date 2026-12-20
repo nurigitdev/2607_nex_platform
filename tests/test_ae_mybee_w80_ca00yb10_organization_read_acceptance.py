@@ -201,8 +201,10 @@ def test_profile_alias_resolution_is_strict() -> None:
 
 
 def test_runner_composes_existing_q7a_chain_and_restart_without_new_state(
+    tmp_path: Path,
     monkeypatch,
 ) -> None:
+    monkeypatch.setattr(journey, "SCREENSHOT_DIR", tmp_path / "screens")
     browser_results = iter((_browser("live"), _browser("post-restart")))
     monkeypatch.setattr(
         journey,
