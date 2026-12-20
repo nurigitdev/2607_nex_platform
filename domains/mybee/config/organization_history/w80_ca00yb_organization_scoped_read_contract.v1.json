@@ -1,0 +1,171 @@
+{
+  "schema_version": "nex.mybee.w80.ca00yb.organization-scoped-read-contract.v1",
+  "slice": "W80-CA00Y-B.1",
+  "status": "CONTRACT_FROZEN_RUNTIME_UNCHANGED",
+  "source_baseline": {
+    "stage_a_contract": "domains/mybee/config/organization_history/w80_ca00ya_organization_history_foundation.v1.json",
+    "temporal_project_contract": "domains/mybee/config/project_history/w80_ca00wb_temporal_query_contract.v1.json",
+    "installed_registry": "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json",
+    "installed_registry_version": 12,
+    "installed_activation_lock": "deployment/locks/ae-mybee-m1-runtime-activation.v10.json",
+    "organization_history_migration_floor": "2579_eos_organization_history",
+    "organization_writer_guard_floor": "2580_eos_organization_history_writer_guard"
+  },
+  "operation_family": [
+    {
+      "operation_id": "PROJECT.PROJECT.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "self_runtime_state": "ACTIVE_V2",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "3.0.0",
+      "oa_action": "project:project:read"
+    },
+    {
+      "operation_id": "PROJECT.PROJECT.GET",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "self_runtime_state": "ACTIVE_V2",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "3.0.0",
+      "oa_action": "project:project:read"
+    },
+    {
+      "operation_id": "BUSINESS.PROPOSAL.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "self_runtime_state": "OWNER_API_ONLY",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "2.0.0",
+      "oa_action": "business:proposal:read"
+    },
+    {
+      "operation_id": "BUSINESS.PROPOSAL.GET",
+      "owner_service": "nex-eos",
+      "pack": "D12_PROJECT",
+      "self_runtime_state": "OWNER_API_ONLY",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "2.0.0",
+      "oa_action": "business:proposal:read"
+    },
+    {
+      "operation_id": "FINANCE.VOUCHER.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "self_runtime_state": "ABSENT",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "1.0.0",
+      "oa_action": "finance:voucher:read"
+    },
+    {
+      "operation_id": "FINANCE.VOUCHER.GET",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "self_runtime_state": "ABSENT",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "1.0.0",
+      "oa_action": "finance:voucher:read"
+    },
+    {
+      "operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "self_runtime_state": "ACTIVE_V1",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "2.0.0",
+      "oa_action": "project:pnl:read"
+    },
+    {
+      "operation_id": "FINANCE.PROJECT_PNL.GET",
+      "owner_service": "nex-eos",
+      "pack": "D04_ACCOUNTING",
+      "self_runtime_state": "ACTIVE_V2",
+      "organization_runtime_state": "ABSENT",
+      "target_contract_version": "3.0.0",
+      "oa_action": "project:pnl:read"
+    }
+  ],
+  "submission_time_authority": {
+    "business_proposal": {
+      "table": "eos_scoped_approval_case",
+      "purpose": "DOCUMENT_SIGNOFF",
+      "subject_ref_prefix": "eos.business-proposal:",
+      "revision_field": "subject_revision",
+      "requester_field": "requester_id",
+      "submitted_at_field": "created_at",
+      "aggregate_submitted_at_is_historical_authority": false,
+      "reason": "proposal correction and resubmission can replace aggregate submitted_at"
+    },
+    "voucher": {
+      "table": "eos_scoped_approval_case",
+      "purpose": "ACCOUNTING_POSTING",
+      "subject_ref_prefix": "eos.voucher-candidate:",
+      "revision_field": "subject_revision",
+      "requester_field": "requester_id",
+      "submitted_at_field": "created_at",
+      "candidate_created_or_updated_at_is_submission_authority": false
+    },
+    "updated_at_allowed": false,
+    "submission_attempts_are_revision_scoped": true
+  },
+  "organization_selector_contract": {
+    "scope_modes": ["SELF", "LED_ORGANIZATION"],
+    "roster_time_modes": ["CURRENT", "AS_OF", "DURING"],
+    "interval_semantics": "HALF_OPEN",
+    "point_receipt_owner": "W80-CA00Y-A",
+    "interval_receipt_owner": "W80-CA00Y-B.2",
+    "maximum_roster_page_size": 100,
+    "maximum_result_page_size": 100,
+    "browser_or_model_trusted_fields": [],
+    "server_bound_fields": [
+      "tenant_id",
+      "requester_subject_id",
+      "root_org_unit_id",
+      "member_subject_id",
+      "authority_revision",
+      "leadership_evidence",
+      "organization_observation_receipts",
+      "aggregate_roster_digest"
+    ]
+  },
+  "authorization_contract": {
+    "organization_action": "tenant:organization:read",
+    "current_authority_revalidation_required": true,
+    "current_leadership_revalidation_required": true,
+    "historical_authority_revival_allowed": false,
+    "derived_project_set_is_durable_grant": false,
+    "old_voucher_draft_scope_grants_organization_read": false,
+    "wc_read_queue_allowed": false
+  },
+  "query_contract": {
+    "set_based_owner_query_required": true,
+    "n_plus_one_self_queries_allowed": false,
+    "offset_pagination_allowed": false,
+    "silent_roster_truncation_allowed": false,
+    "proposal_submission_join": "APPROVAL_CASE_CREATED_AT_WITHIN_ORG_MEMBERSHIP",
+    "voucher_submission_join": "APPROVAL_CASE_CREATED_AT_WITHIN_ORG_MEMBERSHIP",
+    "project_join": "ORG_MEMBERSHIP_OVERLAPS_PROJECT_MEMBERSHIP",
+    "pnl_privacy_revalidation_required": true
+  },
+  "migration_decision": {
+    "new_table_expected": false,
+    "new_submission_column_expected": false,
+    "focused_eos_index_migration_expected": true,
+    "index_target": "eos_scoped_approval_case",
+    "index_columns": [
+      "tenant_id",
+      "purpose",
+      "requester_id",
+      "created_at",
+      "case_id"
+    ],
+    "reason": "bounded organization submission queries have no requester and time ordered index"
+  },
+  "implementation_decisions": {
+    "new_process_worker_queue_or_image": false,
+    "nsl_compiler_or_runtime_change": false,
+    "write_activation": false,
+    "remote_provider_required": false,
+    "next_slice": "W80-CA00Y-B.2"
+  }
+}
