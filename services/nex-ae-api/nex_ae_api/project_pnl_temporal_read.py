@@ -340,11 +340,13 @@ def _organization_result(
     }
     if collection:
         expected.add("next_cursor")
+    allowed = expected | {"projection_hash"}
     scope = value.get("organization_scope")
     authority = value.get("authority")
     raw_items = value.get("items") if collection else [value.get("item")]
     if (
-        set(value) != expected
+        not expected <= set(value)
+        or not set(value) <= allowed
         or value.get("operation_id") != operation_id
         or value.get("scope_mode") != "LED_ORGANIZATION"
         or not isinstance(scope, Mapping)
@@ -356,12 +358,16 @@ def _organization_result(
     try:
         validate_hash_ref(value["query_hash"])
         result_hash = validate_hash_ref(value["result_hash"])
+        projection_hash = validate_hash_ref(
+            value.get("projection_hash") or result_hash
+        )
         owner_result = {
             "operation_id": operation_id,
             "applied_selector": value["applied_selector"],
             "next_cursor": value.get("next_cursor"),
             "authority": {"fresh": True, "decided_at": None},
             "result_hash": result_hash,
+            "projection_hash": projection_hash,
         }
         if collection:
             owner_result["items"] = raw_items
@@ -389,7 +395,7 @@ def _organization_result(
         "items": raw_items,
         "next_cursor": value.get("next_cursor"),
         "fresh": True,
-        "source_result_hash": result_hash,
+        "source_result_hash": projection_hash,
         "workspace_summary": summary,
     }
 

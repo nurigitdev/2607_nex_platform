@@ -12,6 +12,7 @@ from .authorization import AuthorizationSubjectDenied
 from .organization_historical_authorization import (
     normalize_effective_authorization_revision,
 )
+from .organization_result_projection import organization_result_projection_hash
 from .organization_scope import EosOrganizationScopeService
 from .project_temporal_query import (
     EosTemporalProjectCursorCodec,
@@ -178,7 +179,13 @@ class EosOrganizationProjectOwnerService:
             "schema_version": ORGANIZATION_PROJECT_LIST_SCHEMA,
             **result,
             "query_hash": semantic_sha256_hash_ref(query),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def get_project(
@@ -255,7 +262,13 @@ class EosOrganizationProjectOwnerService:
             "schema_version": ORGANIZATION_PROJECT_GET_SCHEMA,
             **result,
             "query_hash": semantic_sha256_hash_ref(query),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def authorize_projects(

@@ -19,6 +19,7 @@ from .organization_historical_authorization import (
     normalize_effective_authorization_revision,
 )
 from .organization_resource_cursor import EosOrganizationResourceCursorCodec
+from .organization_result_projection import organization_result_projection_hash
 from .organization_scope import EosOrganizationScopeService
 from .scoped_approvals import EOS_SCOPED_APPROVAL_CASE_TABLE
 from .voucher_candidates import (
@@ -373,7 +374,13 @@ class EosOrganizationVoucherOwnerService:
                     ),
                 }
             ),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def get_voucher(
@@ -440,7 +447,13 @@ class EosOrganizationVoucherOwnerService:
                     "correlation_id": correlation_id,
                 }
             ),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def _resolve_scope(

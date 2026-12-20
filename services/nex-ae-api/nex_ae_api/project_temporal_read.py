@@ -325,7 +325,9 @@ def _organization_project_result(
         "organization_scope": _safe_scope(scope),
         "items": items,
         "fresh": True,
-        "source_result_hash": _hash(value.get("result_hash")),
+        "source_result_hash": _hash(
+            value.get("projection_hash") or value.get("result_hash")
+        ),
     }
     if collection:
         result["next_cursor"] = _optional_text(value.get("next_cursor"))

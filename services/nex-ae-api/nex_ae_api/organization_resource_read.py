@@ -227,6 +227,9 @@ def _handler(
 def _user_projection(operation_id: str, value: Mapping[str, Any]) -> dict[str, Any]:
     validate_hash_ref(value.get("query_hash"))
     result_hash = validate_hash_ref(value.get("result_hash"))
+    projection_hash = validate_hash_ref(
+        value.get("projection_hash") or result_hash
+    )
     resource_period = value.get("resource_period")
     organization_scope = value.get("organization_scope")
     authority = value.get("authority")
@@ -249,6 +252,7 @@ def _user_projection(operation_id: str, value: Mapping[str, Any]) -> dict[str, A
         "next_cursor": value.get("next_cursor"),
         "authority": {"fresh": True, "decided_at": None},
         "result_hash": result_hash,
+        "projection_hash": projection_hash,
     }
     summary = build_temporal_read_summary(
         operation_id=operation_id, owner_result=owner_result
@@ -261,7 +265,7 @@ def _user_projection(operation_id: str, value: Mapping[str, Any]) -> dict[str, A
         "items": items,
         "next_cursor": value.get("next_cursor"),
         "fresh": True,
-        "source_result_hash": result_hash,
+        "source_result_hash": projection_hash,
         "workspace_summary": summary,
     }
 

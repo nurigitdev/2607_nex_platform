@@ -885,6 +885,7 @@ def _validate_organization_response(
     collection: bool,
 ) -> None:
     authority = payload.get("authority")
+    projection_hash = payload.get("projection_hash")
     result = {
         key: item
         for key, item in payload.items()
@@ -899,6 +900,13 @@ def _validate_organization_response(
         or authority.get("fresh") is not True
         or not isinstance(payload.get("query_hash"), str)
         or _HASH_REF.fullmatch(str(payload["query_hash"])) is None
+        or (
+            projection_hash is not None
+            and (
+                not isinstance(projection_hash, str)
+                or _HASH_REF.fullmatch(projection_hash) is None
+            )
+        )
         or payload.get("result_hash") != semantic_sha256_hash_ref(result)
     ):
         raise _response_invalid("Organization READ authority or lineage is invalid.")

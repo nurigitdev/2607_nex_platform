@@ -291,7 +291,8 @@ def build_temporal_read_summary(
                 "decided_at", authority.get("decided_at"), 64
             ),
             "source_result_hash": _hash_ref(
-                "source_result_hash", owner_result.get("result_hash")
+                "source_result_hash",
+                owner_result.get("projection_hash") or owner_result.get("result_hash"),
             ),
         },
     }
@@ -831,9 +832,7 @@ def _admit_temporal_read_item(
 def _temporal_item_order_key(
     operation_id: str, value: Mapping[str, Any]
 ) -> tuple[str, str]:
-    if operation_id.startswith("BUSINESS.PROPOSAL") or operation_id.startswith(
-        "FINANCE.VOUCHER"
-    ):
+    if operation_id.startswith(("BUSINESS.PROPOSAL", "FINANCE.VOUCHER")):
         return str(value["reference_no"]), str(value.get("submitted_at") or "")
     return str(value["project_code"]), str(value.get("period_label") or "")
 

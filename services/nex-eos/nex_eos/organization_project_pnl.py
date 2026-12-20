@@ -16,6 +16,7 @@ from .organization_project_owner import (
     EosOrganizationProjectOwnerService,
 )
 from .organization_resource_cursor import EosOrganizationResourceCursorCodec
+from .organization_result_projection import organization_result_projection_hash
 from .pnl_privacy import EosPnlPrivacyError, EosProjectPnlPrivacyGuard
 from .project_authorization import EosProjectAuthorizationEvidence
 from .project_pnl_temporal import (
@@ -155,7 +156,13 @@ class EosOrganizationProjectPnlService:
                     ),
                 }
             ),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def get_project_pnl(
@@ -250,7 +257,13 @@ class EosOrganizationProjectPnlService:
                     "correlation_id": correlation_id,
                 }
             ),
-            "result_hash": semantic_sha256_hash_ref(result),
+            "projection_hash": organization_result_projection_hash(result),
+            "result_hash": semantic_sha256_hash_ref(
+                {
+                    **result,
+                    "projection_hash": organization_result_projection_hash(result),
+                }
+            ),
         }
 
     def _context(
