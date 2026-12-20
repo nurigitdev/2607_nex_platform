@@ -368,6 +368,13 @@ class EosOrganizationProjectPnlService:
         organization_scope = None
         observed_at = _aware(self.clock())
         for (period_start, period_end), group in sorted(grouped.items()):
+            authority_projects = tuple(
+                {
+                    **candidate,
+                    "name": str(candidate["project_name"]),
+                }
+                for candidate in group
+            )
             authorization = self.organization_projects.authorize_projects(
                 tenant_id=context["tenant_id"],
                 subject_id=context["subject_id"],
@@ -379,7 +386,7 @@ class EosOrganizationProjectPnlService:
                 organization_selector=organization_selector,
                 operation_id="FINANCE.PROJECT_PNL.READ",
                 required_scope=ORGANIZATION_PROJECT_PNL_READ_SCOPE,
-                projects=group,
+                projects=authority_projects,
             )
             if (
                 authority_revision is not None

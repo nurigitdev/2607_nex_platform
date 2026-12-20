@@ -171,7 +171,7 @@ class OrganizationProjects:
         items = [
             {
                 "project_code": item["project_code"],
-                "name": item["project_name"],
+                "name": item["name"],
                 "status": "ACTIVE",
                 "organization_project_evidence_hash": "sha256:" + "b" * 64,
             }
