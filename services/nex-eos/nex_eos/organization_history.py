@@ -17,6 +17,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
     Uuid,
+    and_,
     select,
 )
 from sqlalchemy.orm import Session, sessionmaker
@@ -465,6 +466,163 @@ class SqlAlchemyEosOrganizationHistoryRepository:
             filter_value=principal_id,
         )
 
+    def backfill_current_projection(
+        self, *, tenant_id: str | None = None
+    ) -> dict[str, Any]:
+        from .organization import (
+            EOS_ORG_MEMBERSHIP_TABLE,
+            EOS_ORG_UNIT_TABLE,
+            EOS_POSITION_ASSIGNMENT_TABLE,
+            EOS_POSITION_TABLE,
+        )
+
+        tenant = str(tenant_id or "").strip() or None
+        counts = {
+            "org_units": {"scanned": 0, "inserted": 0, "replayed": 0},
+            "memberships": {"scanned": 0, "inserted": 0, "replayed": 0},
+            "position_assignments": {"scanned": 0, "inserted": 0, "replayed": 0},
+        }
+        earliest: datetime | None = None
+        with self._session_factory.begin() as session:
+            units = select(EOS_ORG_UNIT_TABLE).order_by(
+                EOS_ORG_UNIT_TABLE.c.tenant_id,
+                EOS_ORG_UNIT_TABLE.c.org_unit_id,
+            )
+            memberships = select(EOS_ORG_MEMBERSHIP_TABLE).order_by(
+                EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id,
+                EOS_ORG_MEMBERSHIP_TABLE.c.org_membership_id,
+            )
+            assignments = (
+                select(
+                    EOS_POSITION_ASSIGNMENT_TABLE,
+                    EOS_POSITION_TABLE.c.position_type,
+                    EOS_POSITION_TABLE.c.org_unit_id,
+                )
+                .select_from(
+                    EOS_POSITION_ASSIGNMENT_TABLE.join(
+                        EOS_POSITION_TABLE,
+                        and_(
+                            EOS_POSITION_TABLE.c.tenant_id
+                            == EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id,
+                            EOS_POSITION_TABLE.c.position_id
+                            == EOS_POSITION_ASSIGNMENT_TABLE.c.position_id,
+                        ),
+                    )
+                )
+                .order_by(
+                    EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id,
+                    EOS_POSITION_ASSIGNMENT_TABLE.c.position_assignment_id,
+                )
+            )
+            if tenant is not None:
+                units = units.where(EOS_ORG_UNIT_TABLE.c.tenant_id == tenant)
+                memberships = memberships.where(
+                    EOS_ORG_MEMBERSHIP_TABLE.c.tenant_id == tenant
+                )
+                assignments = assignments.where(
+                    EOS_POSITION_ASSIGNMENT_TABLE.c.tenant_id == tenant
+                )
+
+            for unit in session.execute(units).mappings():
+                counts["org_units"]["scanned"] += 1
+                effective_at = _ensure_aware(unit["updated_at"])
+                earliest = _earliest(earliest, effective_at)
+                inserted = self._needs_backfill(
+                    session,
+                    table=EOS_ORG_UNIT_HISTORY_TABLE,
+                    identity_column="org_unit_id",
+                    snapshot=unit,
+                )
+                if inserted:
+                    append_org_unit_history(
+                        session,
+                        unit=unit,
+                        event_kind=f"BASELINE_{unit['status']}",
+                        actor_subject_id="system:organization-history-backfill",
+                        effective_at=effective_at,
+                        history_origin="BACKFILL",
+                        history_completeness="PARTIAL_PRE_FOUNDATION",
+                    )
+                counts["org_units"]["inserted" if inserted else "replayed"] += 1
+
+            for membership in session.execute(memberships).mappings():
+                counts["memberships"]["scanned"] += 1
+                effective_at = _ensure_aware(membership["updated_at"])
+                earliest = _earliest(earliest, effective_at)
+                inserted = self._needs_backfill(
+                    session,
+                    table=EOS_ORG_MEMBERSHIP_HISTORY_TABLE,
+                    identity_column="org_membership_id",
+                    snapshot=membership,
+                )
+                if inserted:
+                    append_org_membership_history(
+                        session,
+                        membership=membership,
+                        event_kind=f"BASELINE_{membership['status']}",
+                        actor_subject_id="system:organization-history-backfill",
+                        effective_at=effective_at,
+                        history_origin="BACKFILL",
+                        history_completeness="PARTIAL_PRE_FOUNDATION",
+                    )
+                counts["memberships"]["inserted" if inserted else "replayed"] += 1
+
+            for assignment in session.execute(assignments).mappings():
+                counts["position_assignments"]["scanned"] += 1
+                effective_at = _ensure_aware(assignment["updated_at"])
+                earliest = _earliest(earliest, effective_at)
+                inserted = self._needs_backfill(
+                    session,
+                    table=EOS_POSITION_ASSIGNMENT_HISTORY_TABLE,
+                    identity_column="position_assignment_id",
+                    snapshot=assignment,
+                )
+                if inserted:
+                    append_position_assignment_history(
+                        session,
+                        assignment=assignment,
+                        event_kind=f"BASELINE_{assignment['status']}",
+                        actor_subject_id="system:organization-history-backfill",
+                        effective_at=effective_at,
+                        history_origin="BACKFILL",
+                        history_completeness="PARTIAL_PRE_FOUNDATION",
+                    )
+                counts["position_assignments"][
+                    "inserted" if inserted else "replayed"
+                ] += 1
+
+        report_body = {
+            "schema_version": "eos.organization-history-backfill-report.v1",
+            "tenant_id": tenant,
+            "counts": counts,
+            "earliest_proven_at": (
+                earliest.isoformat(timespec="microseconds") if earliest else None
+            ),
+            "history_origin": "BACKFILL",
+            "history_completeness": "PARTIAL_PRE_FOUNDATION",
+        }
+        return {
+            **report_body,
+            "report_hash": semantic_sha256_hash_ref(report_body),
+        }
+
+    @staticmethod
+    def _needs_backfill(
+        session: Session,
+        *,
+        table: Table,
+        identity_column: str,
+        snapshot: Mapping[str, Any],
+    ) -> bool:
+        existing = session.execute(
+            select(table.c[identity_column]).where(
+                table.c.tenant_id == snapshot["tenant_id"],
+                table.c[identity_column] == snapshot[identity_column],
+                table.c.source_version == snapshot["version"],
+            )
+        ).first()
+        return existing is None
+
     def _list(
         self,
         table: Table,
@@ -583,6 +741,16 @@ def _required_text(field_name: str, value: object) -> str:
     if not normalized:
         raise ValueError(f"{field_name} is required")
     return normalized
+
+
+def _ensure_aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _earliest(current: datetime | None, candidate: datetime) -> datetime:
+    return candidate if current is None or candidate < current else current
 
 
 def _semantic(value: Any) -> Any:
