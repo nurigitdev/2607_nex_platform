@@ -1,7 +1,7 @@
 {
   "schema_version": "ae.mybee_m1_runtime_admission.v1",
   "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-  "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+  "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
   "package_ref": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
   "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
   "signing_key_id": "release:nex-mybee-w80-ca00yb-organization-reads-2026-12-v10",
@@ -180,10 +180,10 @@
   "skill_catalog": {
     "schema_version": "ae.verified_product_skill_catalog.v1",
     "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-    "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+    "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
     "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
     "signing_key_id": "release:nex-mybee-w80-ca00yb-organization-reads-2026-12-v10",
-    "admitted_at": "2026-12-20T13:00:00Z",
+    "admitted_at": "2026-12-20T00:30:00Z",
     "selections": [
       {
         "capability_id": "BUSINESS.PROPOSAL.GET",
@@ -193,7 +193,7 @@
         "skill_semantic_hash": "sha256:5b36851ea4192c2423ff62a64995f4e4b17e05c77f6d07ef86ffacc54f755977",
         "skill_artifact_hash": "sha256:35275e524d6286dba490f2f1751287ea804b92a3f622d5ab8b6c8a09eabdabee",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "BUSINESS.PROPOSAL.GET",
           "operation_semantics": "READ",
@@ -212,7 +212,7 @@
         "skill_semantic_hash": "sha256:e82f0f65fcc29b0e29fdb44bdd28c0b69a4290f7d1dbd328aadafebdaad4fe7b",
         "skill_artifact_hash": "sha256:b0c01070feb638e48b1c2f9af171084fe278b815a829698b1300fc7581ae6791",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "BUSINESS.PROPOSAL.LIST",
           "operation_semantics": "READ",
@@ -231,7 +231,7 @@
         "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd",
         "skill_artifact_hash": "sha256:bef9e8ceebd45cfc2463cd32d28f51e346f16b40c3b5ad8410b001e58ab33287",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.COST_ALLOCATION.RUN",
           "operation_semantics": "WRITE",
@@ -250,7 +250,7 @@
         "skill_semantic_hash": "sha256:bded0dd9db693d56da7adc7af665530523764e0a806f8267d52e8531a526a3b1",
         "skill_artifact_hash": "sha256:c0f68376e303312dc6fab01b0d294d2cfed22c1c2abc109f9b36bc1260d52dff",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.COST_ALLOCATION.VERIFY",
           "operation_semantics": "READ",
@@ -269,7 +269,7 @@
         "skill_semantic_hash": "sha256:41cc5aa770755bf01c5eb9704307d23d9b441a3682e4f34921fbdb874bfe2317",
         "skill_artifact_hash": "sha256:fa8843375c889f6aa87d2ba369fffbdf6ef7e5e5564f90a29638aad9aa448853",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.FX_RATE.HISTORY",
           "operation_semantics": "READ",
@@ -288,7 +288,7 @@
         "skill_semantic_hash": "sha256:66cce6ae815b88079915e2c13149d051697330d2523a8bf227319902047f43f0",
         "skill_artifact_hash": "sha256:6b983de88ec8ea04195ce90b89c9d2b7405812a030b3455c8cac08f5885fd4f3",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.FX_RATE.RESOLVE",
           "operation_semantics": "READ",
@@ -307,7 +307,7 @@
         "skill_semantic_hash": "sha256:283d289338a148c8fdf0abeee1df25cdedddaf0ebbaf153f99d28910330d52ce",
         "skill_artifact_hash": "sha256:0c179bd4e4bb65c97e7e7f2b42d0007f8f3a264d9a8810ee2dfc3dd8f3f5cee2",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.PROJECT_PNL.GET",
           "operation_semantics": "READ",
@@ -326,7 +326,7 @@
         "skill_semantic_hash": "sha256:32125719ba7bd80fa9a0d2688379f7fcf328ef582d8cf79c5a5057b07042887b",
         "skill_artifact_hash": "sha256:cb7ae12b2983c561468bd9f5c493634c08f6b17aa285be84f9b889b8f3407a8a",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.PROJECT_PNL.LIST",
           "operation_semantics": "READ",
@@ -345,7 +345,7 @@
         "skill_semantic_hash": "sha256:2e7089e9d78a74a8e7fae5be5937064d100c050640c1c3f81d86d78b297a3f9d",
         "skill_artifact_hash": "sha256:8845bfb767fa1106c5890aa45455b04cbd5eceae07fafd084b679610e247f622",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.PROJECT_PNL.RECONCILE",
           "operation_semantics": "READ",
@@ -364,7 +364,7 @@
         "skill_semantic_hash": "sha256:54ed4365a9abb2646a8bc5ced81550fe6a27a9dbac363d925449a27198ee718c",
         "skill_artifact_hash": "sha256:2520caa1b1cb131ea21481ec252c396fe9de2bc00ff4a5e251daac7fbc1cc43d",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.VOUCHER.APPROVE_AND_POST",
           "operation_semantics": "WRITE",
@@ -384,7 +384,7 @@
         "skill_semantic_hash": "sha256:6e3b891e8eca5b4458d51989f6815f80c8ec57dd7c3bc4b34e3a10edd123c763",
         "skill_artifact_hash": "sha256:f3449a12334ac325b4d1c33ab23cff6bd55c58d6c0c680408f1fe79f32207071",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.VOUCHER.GET",
           "operation_semantics": "READ",
@@ -403,7 +403,7 @@
         "skill_semantic_hash": "sha256:1142e3240fc196ba6c1e07e4dc33bc748482d281a3a95a98e12824ce453042a3",
         "skill_artifact_hash": "sha256:0c8235b115f8650eb6db5457fb2fd472f6f403426cbcba0f62cfbe284647a906",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.VOUCHER.LIST",
           "operation_semantics": "READ",
@@ -422,7 +422,7 @@
         "skill_semantic_hash": "sha256:f19cc9a53aa49c73f1c2bbeb81dbe5cc0c1f1e74899cba7439dfcbdf23584312",
         "skill_artifact_hash": "sha256:b14d649f9f12a43a15b6379225d5b70782e8234d74af546f2ac9f614da5365e8",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
           "operation_semantics": "WRITE",
@@ -441,7 +441,7 @@
         "skill_semantic_hash": "sha256:7fd471274b722047e04bb256bc4ca8799334a41d581e8f6a844484c82ef19cb2",
         "skill_artifact_hash": "sha256:450c77b0c7d496f201ac5e93770766031ff6f4d26f5a44ae4852684081b87b92",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "PROJECT.BUSINESS_READINESS.GET",
           "operation_semantics": "READ",
@@ -460,7 +460,7 @@
         "skill_semantic_hash": "sha256:f7f18c5b9cda6cd0985b8d5eb607795a530562d8a12807e41764952c6ac2b8d4",
         "skill_artifact_hash": "sha256:a27a54fb859aab5e754de44b9c8f838cdffb4351d83faaa94a5b10bb22c13425",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "PROJECT.PROJECT.GET",
           "operation_semantics": "READ",
@@ -479,7 +479,7 @@
         "skill_semantic_hash": "sha256:53afd96bd3e44be6f0a8a058fa0c04def990874463cc2f8224d1c9ec55971399",
         "skill_artifact_hash": "sha256:a299d3f2ae3fb5af1183c715f7ca6f776c6ee0f899418ba54779653da278253c",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "PROJECT.PROJECT.LIST",
           "operation_semantics": "READ",
@@ -498,7 +498,7 @@
         "skill_semantic_hash": "sha256:efe85b4a39dfd158a91adb989437a37b79cb770cbce3d50635e0d55d33bb5469",
         "skill_artifact_hash": "sha256:ec4389e59fe238a135c14bc34e2c8058415cb8f1540099e25f0e97cbad9a8105",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "PROJECT.WORK_ASSIGNMENT.LIST",
           "operation_semantics": "READ",
@@ -517,7 +517,7 @@
         "skill_semantic_hash": "sha256:a3f4e3d97e646f5e7c8f7957cb1981fbabdc019b379c565c9d7759bfcd8fd13e",
         "skill_artifact_hash": "sha256:6efd51bcb415f9ddf6cb1f1caaf3a5d248d456cb85931b8b7335ac24e7b0a8c5",
         "release_id": "nex-mybee-w80-ca00yb-organization-read-checkpoint-v10",
-        "release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+        "release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
         "operation_adapter": {
           "capability_id": "PROJECT.WORK_CODE_SET.GET",
           "operation_semantics": "READ",
@@ -530,7 +530,7 @@
       }
     ]
   },
-  "skill_catalog_hash": "sha256:ae6bf9f2f29ccc766c3a174a4cfbd0254395b1a4957415b03e62bee249bfac4e",
+  "skill_catalog_hash": "sha256:d20ae7ca6a6d95c3596503cb8af8c7fdc9325f9d03c6fc2b1c3af7b5386913b1",
   "backend_profiles": [
     "NSL_V02_IN_PROCESS"
   ],
@@ -556,5 +556,5 @@
   ],
   "remote_provider_required": false,
   "database_migration_required": false,
-  "content_hash": "sha256:01be5eab009c672b286e1e9f02d64ac17de66e47590bc052cb234bde6a0784b2"
+  "content_hash": "sha256:ee51fe7a401e409a09faaae06b33102ff328fa3b6939dde8d63487268f27d88d"
 }

@@ -4,7 +4,7 @@
   "artifact_set_version": 1,
   "state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
   "runtime_selectable": false,
-  "admitted_at": "2026-12-20T12:00:00Z",
+  "admitted_at": "2026-12-20T00:00:00Z",
   "nsl_runtime": {
     "package_version": "0.2.1",
     "wheel_lock_ref": "deployment/locks/nsl-v0.2.1-wheel.json",
@@ -20,12 +20,12 @@
   },
   "package": {
     "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
-    "file_sha256": "sha256:ab3924696937d35e6b107aa0594d97c991fdfc7d46a9fbd63c1d37b237a28df2",
+    "file_sha256": "sha256:b0c3895af92b700fe0784b5eb78203d411e01f1e09a824cbcff26512240dc7f7",
     "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
     "signature_algorithm": "Ed25519",
     "signing_key_id": "release:nex-mybee-w80-ca00yb-organization-reads-2026-12-v10",
     "public_key_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v10.json",
-    "public_key_sha256": "sha256:e5727f6f2168588f8383d3de7d0a63b34102cd57621f4733341453e5c703eb5e",
+    "public_key_sha256": "sha256:c17ffcdcd761db78e628b0d3042b3ee61f6167fc3bf9a788b94e7c485e385132",
     "signature_status": "VERIFIED"
   },
   "operations": [
@@ -252,5 +252,5 @@
     "activation_lock_changed": false,
     "compose_changed": false
   },
-  "content_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff"
+  "content_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa"
 }

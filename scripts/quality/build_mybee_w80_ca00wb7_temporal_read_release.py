@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,6 +97,8 @@ def main() -> int:
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
 
+    _require_admission_not_in_future(ADMITTED_AT)
+
     artifact_admission = _json(ARTIFACT_ADMISSION)
     registry = _registry(artifact_admission)
     release = _release(artifact_admission, registry)
@@ -151,6 +154,12 @@ def main() -> int:
         + f"activation_hash={activation['content_hash']}"
     )
     return 0
+
+
+def _require_admission_not_in_future(value: str) -> None:
+    admitted_at = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if admitted_at > datetime.now(UTC):
+        raise ValueError("Runtime release timestamp must not be in the future.")
 
 
 def _registry(admission: dict[str, object]) -> dict[str, object]:

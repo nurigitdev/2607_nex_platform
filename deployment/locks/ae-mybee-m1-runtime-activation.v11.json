@@ -1,13 +1,13 @@
 {
   "schema_version": "ae.verified_product_runtime_activation.v2",
   "decision_id": "W80-CA00Y-B.7-ORGANIZATION-READ-ACTIVATION",
-  "decided_at": "2026-12-20T13:00:00Z",
+  "decided_at": "2026-12-20T00:30:00Z",
   "activation_state": "ACTIVE_GENERALIZED",
   "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
   "runtime_admission_ref": "deployment/locks/ae-mybee-m1-runtime-admission.v11.json",
-  "runtime_admission_hash": "sha256:01be5eab009c672b286e1e9f02d64ac17de66e47590bc052cb234bde6a0784b2",
+  "runtime_admission_hash": "sha256:ee51fe7a401e409a09faaae06b33102ff328fa3b6939dde8d63487268f27d88d",
   "signed_release_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v10.json",
-  "signed_release_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216",
+  "signed_release_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0",
   "product_registry_ref": "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json",
   "product_registry_hash": "sha256:bd3c548084fe786be4a78a43bcde9f65c3c27b52e712d5200eeb471d7ec33180",
   "runtime_selectable_capabilities": [
@@ -33,7 +33,7 @@
   "rollback_target": {
     "profile": "VERIFIED_PRODUCT_RELEASE",
     "receipt_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-rollback.v1.json",
-    "receipt_sha256": "sha256:cfb944c902d25e9c6fdf7d19854e1557871d52db7376d6e9f0ce10d3eaf33942",
+    "receipt_sha256": "sha256:e465a2719d465536fee4be002ea348373bdaf841175160930ba3e478a96a293e",
     "runtime_admission_hash": "sha256:4f59375c81ff9501a2fd06c5b641909f187e156014aa24e418f40a49108c6b82",
     "golden_a_dependency": false
   },
@@ -44,5 +44,5 @@
     "actual_postgresql_gate_required": true,
     "remote_provider_required": false
   },
-  "content_hash": "sha256:23479c591c94884b432cc2fcfc726f0bd2df2b094a0240562a0d0786a4c21781"
+  "content_hash": "sha256:3bf59f4b2b6262877f345cf296fd82363a661346de8351f6d23b090bd205ac8d"
 }

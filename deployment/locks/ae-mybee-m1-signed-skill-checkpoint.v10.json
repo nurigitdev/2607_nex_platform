@@ -5,7 +5,7 @@
   "checkpoint_id": "CP-M1-MB8-01",
   "release_state": "SIGNED_ACTIVE_CHECKPOINT",
   "runtime_selectable": true,
-  "admitted_at": "2026-12-20T13:00:00Z",
+  "admitted_at": "2026-12-20T00:30:00Z",
   "nsl_runtime": {
     "language_version": "0.2",
     "package_version": "0.2.1",
@@ -15,12 +15,12 @@
   },
   "package": {
     "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
-    "file_sha256": "sha256:ab3924696937d35e6b107aa0594d97c991fdfc7d46a9fbd63c1d37b237a28df2",
+    "file_sha256": "sha256:b0c3895af92b700fe0784b5eb78203d411e01f1e09a824cbcff26512240dc7f7",
     "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
     "signature_algorithm": "Ed25519",
     "signing_key_id": "release:nex-mybee-w80-ca00yb-organization-reads-2026-12-v10",
     "public_key_ref": "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v10.json",
-    "public_key_sha256": "sha256:e5727f6f2168588f8383d3de7d0a63b34102cd57621f4733341453e5c703eb5e",
+    "public_key_sha256": "sha256:c17ffcdcd761db78e628b0d3042b3ee61f6167fc3bf9a788b94e7c485e385132",
     "signature_status": "VERIFIED"
   },
   "tool_catalog": {
@@ -44,7 +44,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/organization_proposal_get_request.v1.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/organization_resource_read_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/3",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/business-proposal-get/w80/v1"
     },
     {
@@ -63,7 +63,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/organization_proposal_list_request.v1.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/organization_resource_read_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/2",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/business-proposal-list/w80/v1"
     },
     {
@@ -157,7 +157,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_get_request.v3.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/5",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/finance-project-pnl-get/w80/v1"
     },
     {
@@ -176,7 +176,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_list_request.v2.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/4",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/finance-project-pnl-list/w80/v1"
     },
     {
@@ -232,7 +232,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/organization_voucher_get_request.v1.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/organization_resource_read_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/7",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/finance-voucher-get/w80/v1"
     },
     {
@@ -251,7 +251,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/organization_voucher_list_request.v1.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/organization_resource_read_response.v1.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/6",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/finance-voucher-list/w80/v1"
     },
     {
@@ -308,7 +308,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_get_request.v3.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/1",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/project-project-get/w80/v1"
     },
     {
@@ -327,7 +327,7 @@
       "input_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_list_request.v3.schema.json",
       "output_contract_ref": "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json",
       "contract_admission_ref": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json#/operations/0",
-      "contract_admission_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff",
+      "contract_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
       "trust_policy_id": "policy://nex/ae/mybee/project-project-list/w80/v1"
     },
     {
@@ -406,5 +406,5 @@
     "canonical_compose_registry_unchanged": false,
     "remote_provider_required": false
   },
-  "content_hash": "sha256:174ff346cf6795f96d7768f0e35bfaf68c2b593ed42f3faca27aa66b09346216"
+  "content_hash": "sha256:f6801de4cdc7ebc955bc8295e13e407d4a696d370870caddce83c565388504a0"
 }

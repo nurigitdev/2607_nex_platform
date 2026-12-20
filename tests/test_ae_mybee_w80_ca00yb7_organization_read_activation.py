@@ -78,7 +78,7 @@ def _organization_result(*, operation_id: str, schema_version: str, item: bool) 
         },
         "authority": {
             "fresh": True,
-            "decided_at": "2026-12-20T13:00:00Z",
+            "decided_at": "2026-12-20T00:30:00Z",
         },
         "query_hash": "sha256:" + "1" * 64,
         **({"item": {"resource_no": "VO00-1"}} if item else {"items": []}),

@@ -11,6 +11,7 @@ import os
 import sys
 import zipfile
 from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
 
 from nsl.adapters.ed25519 import Ed25519PackageSigner, Ed25519TrustStore
@@ -208,6 +209,8 @@ def main() -> int:
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
 
+    _require_admission_not_in_future(ADMITTED_AT)
+
     catalog_document = _tool_catalog()
     compiled = _compile(catalog_document)
     if args.write:
@@ -224,6 +227,12 @@ def main() -> int:
         f"content_hash={admission['content_hash']}"
     )
     return 0
+
+
+def _require_admission_not_in_future(value: str) -> None:
+    admitted_at = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if admitted_at > datetime.now(UTC):
+        raise ValueError("Artifact admission timestamp must not be in the future.")
 
 
 def _tool_catalog() -> dict:

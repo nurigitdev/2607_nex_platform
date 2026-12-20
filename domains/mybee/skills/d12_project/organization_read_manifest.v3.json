@@ -7,11 +7,11 @@
   "runtime_selectable": false,
   "artifact_admission": {
     "path": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
-    "content_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff"
+    "content_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa"
   },
   "package": {
     "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
-    "file_sha256": "sha256:ab3924696937d35e6b107aa0594d97c991fdfc7d46a9fbd63c1d37b237a28df2",
+    "file_sha256": "sha256:b0c3895af92b700fe0784b5eb78203d411e01f1e09a824cbcff26512240dc7f7",
     "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
     "signature_status": "VERIFIED"
   },
@@ -50,5 +50,5 @@
     }
   ],
   "activation_owner": "W80-CA00Y-B.7",
-  "content_hash": "sha256:8e53ddd5645af8a22642fc4c5544e8005c9851e5a7340192b7dec0e7f4ec70c7"
+  "content_hash": "sha256:a0434781a3f9b092ecff8b11c5f70b73a5b10d9d6d96a71e73aff545220b1c59"
 }
