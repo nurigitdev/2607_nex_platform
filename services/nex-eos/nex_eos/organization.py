@@ -27,6 +27,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .business_transactions import EOS_METADATA
 from .legal_entities import EOS_LEGAL_ENTITY_TABLE
+from .organization_history import (
+    append_org_membership_history,
+    append_org_unit_history,
+    append_position_assignment_history,
+)
 
 EOS_ORG_UNIT_TYPES = frozenset({"PART", "TEAM", "GROUP", "COMPANY"})
 EOS_POSITION_TYPES = frozenset(
@@ -232,7 +237,14 @@ class SqlAlchemyEosOrganizationRepository:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
 
-    def create_org_unit(self, value: OrgUnitInput) -> dict[str, Any]:
+    def create_org_unit(
+        self,
+        value: OrgUnitInput,
+        *,
+        actor_subject_id: str = "system:organization-bootstrap",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
+    ) -> dict[str, Any]:
         record = _org_unit_record(value)
         with self._transaction() as transaction:
             if value.parent_org_unit_id is not None:
@@ -245,6 +257,15 @@ class SqlAlchemyEosOrganizationRepository:
                     error_code="EOS_ORG_PARENT_NOT_FOUND",
                 )
             self._insert(transaction.db, EOS_ORG_UNIT_TABLE, record)
+            append_org_unit_history(
+                transaction.db,
+                unit=record,
+                event_kind="CREATED",
+                actor_subject_id=actor_subject_id,
+                effective_at=record["created_at"],
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            )
         return dict(record)
 
     def create_position(self, value: PositionInput) -> dict[str, Any]:
@@ -261,17 +282,33 @@ class SqlAlchemyEosOrganizationRepository:
             self._insert(transaction.db, EOS_POSITION_TABLE, record)
         return dict(record)
 
-    def assign_position(self, value: PositionAssignmentInput) -> dict[str, Any]:
+    def assign_position(
+        self,
+        value: PositionAssignmentInput,
+        *,
+        actor_subject_id: str = "system:organization-bootstrap",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
+    ) -> dict[str, Any]:
         record = _assignment_record(value)
         with self._transaction() as transaction:
-            _require_active_reference(
-                transaction.db,
-                EOS_POSITION_TABLE,
-                tenant_id=record["tenant_id"],
-                id_column="position_id",
-                reference_id=record["position_id"],
-                error_code="EOS_POSITION_NOT_FOUND",
+            position = (
+                transaction.db.execute(
+                    select(EOS_POSITION_TABLE).where(
+                        EOS_POSITION_TABLE.c.tenant_id == record["tenant_id"],
+                        EOS_POSITION_TABLE.c.position_id == record["position_id"],
+                        EOS_POSITION_TABLE.c.status == "ACTIVE",
+                    )
+                )
+                .mappings()
+                .one_or_none()
             )
+            if position is None:
+                raise EosOrganizationError(
+                    "EOS_POSITION_NOT_FOUND",
+                    "Referenced active organization record was not found in tenant scope",
+                    status_code=422,
+                )
             if record["status"] == "ACTIVE":
                 duplicate = transaction.db.execute(
                     select(EOS_POSITION_ASSIGNMENT_TABLE.c.position_assignment_id)
@@ -291,9 +328,29 @@ class SqlAlchemyEosOrganizationRepository:
                         status_code=409,
                     )
             self._insert(transaction.db, EOS_POSITION_ASSIGNMENT_TABLE, record)
+            append_position_assignment_history(
+                transaction.db,
+                assignment={
+                    **record,
+                    "position_type": position["position_type"],
+                    "org_unit_id": position["org_unit_id"],
+                },
+                event_kind="ASSIGNED" if record["status"] == "ACTIVE" else "ENDED",
+                actor_subject_id=actor_subject_id,
+                effective_at=record["created_at"],
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            )
         return dict(record)
 
-    def assign_membership(self, value: OrganizationMembershipInput) -> dict[str, Any]:
+    def assign_membership(
+        self,
+        value: OrganizationMembershipInput,
+        *,
+        actor_subject_id: str = "system:organization-bootstrap",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
+    ) -> dict[str, Any]:
         record = _membership_record(value)
         with self._transaction() as transaction:
             _require_active_reference(
@@ -305,6 +362,15 @@ class SqlAlchemyEosOrganizationRepository:
                 error_code="EOS_ORG_UNIT_NOT_FOUND",
             )
             self._insert(transaction.db, EOS_ORG_MEMBERSHIP_TABLE, record)
+            append_org_membership_history(
+                transaction.db,
+                membership=record,
+                event_kind="ASSIGNED" if record["status"] == "ACTIVE" else "ENDED",
+                actor_subject_id=actor_subject_id,
+                effective_at=record["created_at"],
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            )
         return dict(record)
 
     def organization_snapshot(self, *, tenant_id: str) -> dict[str, Any]:
@@ -508,6 +574,9 @@ class SqlAlchemyEosOrganizationRepository:
         name: str | None = None,
         parent_org_unit_id: str | None = None,
         status: str | None = None,
+        actor_subject_id: str = "system:organization-administration",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
     ) -> dict[str, Any]:
         tenant = _scoped_id("tenant_id", tenant_id)
         unit_id = _uuid("org_unit_id", org_unit_id)
@@ -535,12 +604,18 @@ class SqlAlchemyEosOrganizationRepository:
                     "Organization unit revision is stale",
                     status_code=409,
                 )
+            changed_name = False
+            changed_parent = False
+            changed_status = False
+            now = datetime.now(UTC)
             values: dict[str, Any] = {
                 "version": expected + 1,
-                "updated_at": datetime.now(UTC),
+                "updated_at": now,
             }
             if name is not None:
-                values["name"] = _text("name", name, 256)
+                normalized_name = _text("name", name, 256)
+                values["name"] = normalized_name
+                changed_name = normalized_name != current["name"]
             if parent_org_unit_id is not None:
                 parent_id = _uuid("parent_org_unit_id", parent_org_unit_id)
                 _require_active_reference(
@@ -553,11 +628,24 @@ class SqlAlchemyEosOrganizationRepository:
                 )
                 _require_acyclic_parent(transaction.db, tenant, unit_id, parent_id)
                 values["parent_org_unit_id"] = parent_id
+                changed_parent = parent_id != current["parent_org_unit_id"]
             if status is not None:
                 next_status = _choice("status", status, EOS_ORGANIZATION_STATUSES)
                 if next_status == "INACTIVE":
                     _require_unit_can_deactivate(transaction.db, tenant, unit_id)
                 values["status"] = next_status
+                changed_status = next_status != current["status"]
+                if changed_status and next_status == "INACTIVE":
+                    values["effective_until"] = now
+                elif changed_status:
+                    values["effective_from"] = now
+                    values["effective_until"] = None
+            if not (changed_name or changed_parent or changed_status):
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_NO_CHANGE",
+                    "Organization revision does not change admitted state",
+                    status_code=409,
+                )
             transaction.db.execute(
                 EOS_ORG_UNIT_TABLE.update()
                 .where(
@@ -577,6 +665,22 @@ class SqlAlchemyEosOrganizationRepository:
                 .mappings()
                 .one()
             )
+            event_kind = (
+                "REPARENTED"
+                if changed_parent
+                else "STATUS_CHANGED"
+                if changed_status
+                else "REVISED"
+            )
+            append_org_unit_history(
+                transaction.db,
+                unit=updated,
+                event_kind=event_kind,
+                actor_subject_id=actor_subject_id,
+                effective_at=now,
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            )
         return _wire(updated)
 
     def transition_membership(
@@ -586,6 +690,9 @@ class SqlAlchemyEosOrganizationRepository:
         org_membership_id: str,
         expected_version: int,
         status: str,
+        actor_subject_id: str = "system:organization-administration",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
     ) -> dict[str, Any]:
         return self._transition_record(
             table=EOS_ORG_MEMBERSHIP_TABLE,
@@ -595,6 +702,9 @@ class SqlAlchemyEosOrganizationRepository:
             expected_version=expected_version,
             status=status,
             not_found_code="EOS_ORG_MEMBERSHIP_NOT_FOUND",
+            actor_subject_id=actor_subject_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
         )
 
     def transition_position_assignment(
@@ -604,6 +714,9 @@ class SqlAlchemyEosOrganizationRepository:
         position_assignment_id: str,
         expected_version: int,
         status: str,
+        actor_subject_id: str = "system:organization-administration",
+        correlation_id: str | None = None,
+        causation_id: str | None = None,
     ) -> dict[str, Any]:
         return self._transition_record(
             table=EOS_POSITION_ASSIGNMENT_TABLE,
@@ -613,6 +726,9 @@ class SqlAlchemyEosOrganizationRepository:
             expected_version=expected_version,
             status=status,
             not_found_code="EOS_POSITION_ASSIGNMENT_NOT_FOUND",
+            actor_subject_id=actor_subject_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
         )
 
     def _transition_record(
@@ -625,6 +741,9 @@ class SqlAlchemyEosOrganizationRepository:
         expected_version: int,
         status: str,
         not_found_code: str,
+        actor_subject_id: str,
+        correlation_id: str | None,
+        causation_id: str | None,
     ) -> dict[str, Any]:
         tenant = _scoped_id("tenant_id", tenant_id)
         item_id = _uuid(id_column, record_id)
@@ -653,6 +772,23 @@ class SqlAlchemyEosOrganizationRepository:
                     "Organization assignment revision is stale",
                     status_code=409,
                 )
+            if current["status"] == next_status:
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_NO_CHANGE",
+                    "Organization assignment transition does not change state",
+                    status_code=409,
+                )
+            now = datetime.now(UTC)
+            values: dict[str, Any] = {
+                "status": next_status,
+                "version": expected + 1,
+                "updated_at": now,
+            }
+            if next_status == "INACTIVE":
+                values["effective_until"] = now
+            else:
+                values["effective_from"] = now
+                values["effective_until"] = None
             transaction.db.execute(
                 table.update()
                 .where(
@@ -660,11 +796,7 @@ class SqlAlchemyEosOrganizationRepository:
                     table.c[id_column] == item_id,
                     table.c.version == expected,
                 )
-                .values(
-                    status=next_status,
-                    version=expected + 1,
-                    updated_at=datetime.now(UTC),
-                )
+                .values(**values)
             )
             updated = (
                 transaction.db.execute(
@@ -676,6 +808,42 @@ class SqlAlchemyEosOrganizationRepository:
                 .mappings()
                 .one()
             )
+            event_kind = "ENDED" if next_status == "INACTIVE" else "REACTIVATED"
+            if table is EOS_ORG_MEMBERSHIP_TABLE:
+                append_org_membership_history(
+                    transaction.db,
+                    membership=updated,
+                    event_kind=event_kind,
+                    actor_subject_id=actor_subject_id,
+                    effective_at=now,
+                    correlation_id=correlation_id,
+                    causation_id=causation_id,
+                )
+            else:
+                position = (
+                    transaction.db.execute(
+                        select(EOS_POSITION_TABLE).where(
+                            EOS_POSITION_TABLE.c.tenant_id == tenant,
+                            EOS_POSITION_TABLE.c.position_id
+                            == updated["position_id"],
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+                append_position_assignment_history(
+                    transaction.db,
+                    assignment={
+                        **updated,
+                        "position_type": position["position_type"],
+                        "org_unit_id": position["org_unit_id"],
+                    },
+                    event_kind=event_kind,
+                    actor_subject_id=actor_subject_id,
+                    effective_at=now,
+                    correlation_id=correlation_id,
+                    causation_id=causation_id,
+                )
         return _wire(updated)
 
     def effective_assignment(

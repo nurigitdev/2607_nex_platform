@@ -184,7 +184,9 @@ def register_organization_routes(app: FastAPI) -> None:
                     org_unit_type=_required(payload, "org_unit_type"),
                     parent_org_unit_id=_optional(payload, "parent_org_unit_id"),
                     effective_from=_timestamp(payload.get("effective_from")),
-                )
+                ),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("ORG_UNIT_CREATE", result)
         except EosOrganizationError as exc:
@@ -224,6 +226,8 @@ def register_organization_routes(app: FastAPI) -> None:
                 name=_optional(payload, "name"),
                 parent_org_unit_id=_optional(payload, "parent_org_unit_id"),
                 status=_optional(payload, "status"),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("ORG_UNIT_REVISE", result)
         except EosOrganizationError as exc:
@@ -243,15 +247,15 @@ def register_organization_routes(app: FastAPI) -> None:
             default=None, alias=_FEDERATED_CONTEXT_HEADER
         ),
     ):
-        denied = _admit_admin(
+        admitted = _admit_admin(
             request,
             authorization,
             operator_context,
             tenant_id=tenant_id,
             required_scope=EOS_TENANT_ORGANIZATION_ADMIN_SCOPE,
         )
-        if isinstance(denied, JSONResponse):
-            return denied
+        if isinstance(admitted, JSONResponse):
+            return admitted
         repository = _repository(request)
         if isinstance(repository, JSONResponse):
             return repository
@@ -282,15 +286,15 @@ def register_organization_routes(app: FastAPI) -> None:
             default=None, alias=_FEDERATED_CONTEXT_HEADER
         ),
     ):
-        denied = _admit_admin(
+        admitted = _admit_admin(
             request,
             authorization,
             operator_context,
             tenant_id=tenant_id,
             required_scope=EOS_TENANT_ORGANIZATION_ADMIN_SCOPE,
         )
-        if isinstance(denied, JSONResponse):
-            return denied
+        if isinstance(admitted, JSONResponse):
+            return admitted
         repository = _repository(request)
         if isinstance(repository, JSONResponse):
             return repository
@@ -305,7 +309,9 @@ def register_organization_routes(app: FastAPI) -> None:
                         payload.get("membership_kind") or "PRIMARY"
                     ),
                     effective_from=_timestamp(payload.get("effective_from")),
-                )
+                ),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("ORG_MEMBERSHIP_ASSIGN", result)
         except EosOrganizationError as exc:
@@ -326,15 +332,15 @@ def register_organization_routes(app: FastAPI) -> None:
             default=None, alias=_FEDERATED_CONTEXT_HEADER
         ),
     ):
-        denied = _admit_admin(
+        admitted = _admit_admin(
             request,
             authorization,
             operator_context,
             tenant_id=tenant_id,
             required_scope=EOS_TENANT_ORGANIZATION_ADMIN_SCOPE,
         )
-        if isinstance(denied, JSONResponse):
-            return denied
+        if isinstance(admitted, JSONResponse):
+            return admitted
         repository = _repository(request)
         if isinstance(repository, JSONResponse):
             return repository
@@ -344,6 +350,8 @@ def register_organization_routes(app: FastAPI) -> None:
                 org_membership_id=org_membership_id,
                 expected_version=_positive_int(payload.get("expected_version")),
                 status=_required(payload, "status"),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("ORG_MEMBERSHIP_TRANSITION", result)
         except EosOrganizationError as exc:
@@ -363,15 +371,15 @@ def register_organization_routes(app: FastAPI) -> None:
             default=None, alias=_FEDERATED_CONTEXT_HEADER
         ),
     ):
-        denied = _admit_admin(
+        admitted = _admit_admin(
             request,
             authorization,
             operator_context,
             tenant_id=tenant_id,
             required_scope=EOS_TENANT_ORGANIZATION_ADMIN_SCOPE,
         )
-        if isinstance(denied, JSONResponse):
-            return denied
+        if isinstance(admitted, JSONResponse):
+            return admitted
         repository = _repository(request)
         if isinstance(repository, JSONResponse):
             return repository
@@ -385,7 +393,9 @@ def register_organization_routes(app: FastAPI) -> None:
                     position_id=_required(payload, "position_id"),
                     principal_ref=_principal_ref(payload.get("principal_ref")),
                     effective_from=_timestamp(payload.get("effective_from")),
-                )
+                ),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("POSITION_ASSIGN", result)
         except EosOrganizationError as exc:
@@ -406,15 +416,15 @@ def register_organization_routes(app: FastAPI) -> None:
             default=None, alias=_FEDERATED_CONTEXT_HEADER
         ),
     ):
-        denied = _admit_admin(
+        admitted = _admit_admin(
             request,
             authorization,
             operator_context,
             tenant_id=tenant_id,
             required_scope=EOS_TENANT_ORGANIZATION_ADMIN_SCOPE,
         )
-        if isinstance(denied, JSONResponse):
-            return denied
+        if isinstance(admitted, JSONResponse):
+            return admitted
         repository = _repository(request)
         if isinstance(repository, JSONResponse):
             return repository
@@ -424,6 +434,8 @@ def register_organization_routes(app: FastAPI) -> None:
                 position_assignment_id=position_assignment_id,
                 expected_version=_positive_int(payload.get("expected_version")),
                 status=_required(payload, "status"),
+                actor_subject_id=admitted["subject_id"],
+                **_request_lineage(request),
             )
             return _created("POSITION_ASSIGNMENT_TRANSITION", result)
         except EosOrganizationError as exc:
@@ -497,6 +509,18 @@ def _decode_context(value: str | None) -> dict[str, Any]:
         "tenant_id": tenant_id,
         "subject_id": subject_id,
         "scopes": frozenset(str(item) for item in scopes),
+    }
+
+
+def _request_lineage(request: Request) -> dict[str, str | None]:
+    correlation_id = (
+        request.headers.get("X-NeX-Correlation-Id")
+        or request.headers.get("X-Request-ID")
+    )
+    return {
+        "correlation_id": correlation_id,
+        "causation_id": request.headers.get("X-NeX-Causation-Id")
+        or correlation_id,
     }
 
 

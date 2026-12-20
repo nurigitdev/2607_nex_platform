@@ -588,7 +588,7 @@ def _required_text(field_name: str, value: object) -> str:
 def _semantic(value: Any) -> Any:
     if isinstance(value, datetime):
         if value.tzinfo is None:
-            raise ValueError("history timestamps must be timezone-aware")
+            value = value.replace(tzinfo=UTC)
         return value.astimezone(UTC).isoformat(timespec="microseconds")
     if isinstance(value, uuid.UUID):
         return str(value)

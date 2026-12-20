@@ -15,9 +15,7 @@ from nex_eos import (
     PositionInput,
     SqlAlchemyEosOrganizationHistoryRepository,
     SqlAlchemyEosOrganizationRepository,
-    append_org_membership_history,
     append_org_unit_history,
-    append_position_assignment_history,
 )
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
@@ -77,32 +75,11 @@ def _current(factory):
 
 def test_typed_histories_append_and_replay_deterministically() -> None:
     _engine, factory = _runtime()
-    unit, membership, assignment = _current(factory)
-
-    with factory.begin() as session:
-        unit_event = append_org_unit_history(
-            session,
-            unit=unit,
-            event_kind="CREATED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
-        )
-        member_event = append_org_membership_history(
-            session,
-            membership=membership,
-            event_kind="ASSIGNED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
-        )
-        leader_event = append_position_assignment_history(
-            session,
-            assignment=assignment,
-            event_kind="ASSIGNED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
-        )
-
+    unit, _membership, _assignment = _current(factory)
     history = SqlAlchemyEosOrganizationHistoryRepository(factory)
+    unit_event = history.list_unit_history(tenant_id=TENANT)[0]
+    member_event = history.list_membership_history(tenant_id=TENANT)[0]
+    leader_event = history.list_assignment_history(tenant_id=TENANT)[0]
     assert (
         history.list_unit_history(tenant_id=TENANT)[0]["unit_history_id"]
         == unit_event["unit_history_id"]
@@ -125,8 +102,8 @@ def test_typed_histories_append_and_replay_deterministically() -> None:
             session,
             unit=unit,
             event_kind="CREATED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
+            actor_subject_id=unit_event["actor_subject_id"],
+            effective_at=unit_event["effective_at"].replace(tzinfo=UTC),
         )
     assert replay["unit_history_id"] == unit_event["unit_history_id"]
     assert len(history.list_unit_history(tenant_id=TENANT)) == 1
@@ -135,14 +112,9 @@ def test_typed_histories_append_and_replay_deterministically() -> None:
 def test_changed_replay_conflicts_without_duplicate_history() -> None:
     _engine, factory = _runtime()
     unit, _membership, _assignment = _current(factory)
-    with factory.begin() as session:
-        append_org_unit_history(
-            session,
-            unit=unit,
-            event_kind="CREATED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
-        )
+    unit_event = SqlAlchemyEosOrganizationHistoryRepository(
+        factory
+    ).list_unit_history(tenant_id=TENANT)[0]
 
     with (
         factory.begin() as session,
@@ -152,8 +124,8 @@ def test_changed_replay_conflicts_without_duplicate_history() -> None:
             session,
             unit=unit,
             event_kind="REVISED",
-            actor_subject_id="tenant-admin",
-            effective_at=AT,
+            actor_subject_id=unit_event["actor_subject_id"],
+            effective_at=unit_event["effective_at"].replace(tzinfo=UTC),
         )
 
     with factory() as session:

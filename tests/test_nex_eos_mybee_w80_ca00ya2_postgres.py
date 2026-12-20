@@ -14,7 +14,6 @@ import pytest
 from nex_eos import (
     OrgUnitInput,
     SqlAlchemyEosOrganizationRepository,
-    append_org_unit_history,
 )
 from nex_runtime import psycopg_database_url
 from psycopg import sql
@@ -68,16 +67,10 @@ def test_organization_history_migration_and_immutability_on_postgres() -> None:
                 "Team Y2",
                 "TEAM",
                 datetime.now(UTC),
-            )
+            ),
+            actor_subject_id="tenant-admin-y2",
         )
-        with factory.begin() as session:
-            append_org_unit_history(
-                session,
-                unit=unit,
-                event_kind="CREATED",
-                actor_subject_id="tenant-admin-y2",
-                effective_at=unit["effective_from"],
-            )
+        assert unit["org_unit_code"] == "TEAM-Y2"
         with engine.connect() as connection:
             assert (
                 connection.scalar(text("SELECT count(*) FROM eos_org_unit_history"))
