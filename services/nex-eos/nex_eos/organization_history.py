@@ -59,6 +59,14 @@ EOS_POSITION_ASSIGNMENT_HISTORY_EVENTS = frozenset(
 )
 
 
+class EosOrganizationHistoryError(RuntimeError):
+    def __init__(self, error_code: str, detail: str, *, status_code: int) -> None:
+        self.error_code = error_code
+        self.detail = detail
+        self.status_code = status_code
+        super().__init__(detail)
+
+
 EOS_ORG_UNIT_HISTORY_TABLE = Table(
     "eos_org_unit_history",
     EOS_METADATA,
@@ -606,6 +614,248 @@ class SqlAlchemyEosOrganizationHistoryRepository:
             "report_hash": semantic_sha256_hash_ref(report_body),
         }
 
+    def resolve_observation(
+        self,
+        *,
+        tenant_id: str,
+        root_org_unit_id: str,
+        observation_time: datetime,
+        include_descendants: bool = True,
+        membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
+    ) -> dict[str, Any]:
+        tenant = _required_text("tenant_id", tenant_id)
+        root_id = _required_text("root_org_unit_id", root_org_unit_id)
+        at = _ensure_aware(observation_time)
+        if at > datetime.now(UTC):
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_FUTURE_TIME",
+                "Organization history cannot be observed in the future",
+                status_code=422,
+            )
+        kinds = tuple(dict.fromkeys(str(item).strip().upper() for item in membership_kinds))
+        if not kinds or any(item not in {"PRIMARY", "SECONDARY"} for item in kinds):
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+                "membership_kinds must contain PRIMARY or SECONDARY",
+                status_code=422,
+            )
+
+        with self._session_factory() as session:
+            self._require_no_partial_gap(session, tenant_id=tenant, observed_at=at)
+            unit_rows = self._latest_at(
+                session,
+                EOS_ORG_UNIT_HISTORY_TABLE,
+                tenant_id=tenant,
+                identity_column="org_unit_id",
+                observed_at=at,
+            )
+            membership_rows = self._latest_at(
+                session,
+                EOS_ORG_MEMBERSHIP_HISTORY_TABLE,
+                tenant_id=tenant,
+                identity_column="org_membership_id",
+                observed_at=at,
+            )
+            assignment_rows = self._latest_at(
+                session,
+                EOS_POSITION_ASSIGNMENT_HISTORY_TABLE,
+                tenant_id=tenant,
+                identity_column="position_assignment_id",
+                observed_at=at,
+            )
+
+        active_units = {
+            str(row["org_unit_id"]): row
+            for row in unit_rows.values()
+            if _effective_at(
+                row,
+                status_field="org_status",
+                from_field="unit_valid_from",
+                to_field="unit_valid_to",
+                observed_at=at,
+            )
+        }
+        root = active_units.get(root_id)
+        if root is None:
+            if any(str(row["org_unit_id"]) == root_id for row in unit_rows.values()):
+                raise EosOrganizationHistoryError(
+                    "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE",
+                    "Organization unit is not effective at the observation time",
+                    status_code=404,
+                )
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_NOT_FOUND",
+                "Organization unit has no admitted history at the observation time",
+                status_code=404,
+            )
+
+        ancestors: list[Mapping[str, Any]] = []
+        current = root
+        visited = {root_id}
+        while current["parent_org_unit_id"] is not None:
+            parent_id = str(current["parent_org_unit_id"])
+            if parent_id in visited or len(visited) > 32:
+                raise EosOrganizationHistoryError(
+                    "HISTORICAL_ORG_LINEAGE_UNPROVEN",
+                    "Organization ancestry is cyclic or exceeds the supported depth",
+                    status_code=409,
+                )
+            parent = active_units.get(parent_id)
+            if parent is None:
+                raise EosOrganizationHistoryError(
+                    "HISTORICAL_ORG_LINEAGE_UNPROVEN",
+                    "Organization parent identity is not proven at the observation time",
+                    status_code=409,
+                )
+            ancestors.append(parent)
+            visited.add(parent_id)
+            current = parent
+
+        scope_ids = {root_id}
+        if include_descendants:
+            frontier = [root_id]
+            while frontier:
+                parent_id = frontier.pop(0)
+                children = sorted(
+                    str(row["org_unit_id"])
+                    for row in active_units.values()
+                    if row["parent_org_unit_id"] is not None
+                    and str(row["parent_org_unit_id"]) == parent_id
+                    and str(row["org_unit_id"]) not in scope_ids
+                )
+                scope_ids.update(children)
+                frontier.extend(children)
+
+        scoped_units = sorted(
+            (active_units[item] for item in scope_ids),
+            key=lambda row: (str(row["org_unit_code"]), str(row["org_unit_id"])),
+        )
+        roster = sorted(
+            (
+                row
+                for row in membership_rows.values()
+                if str(row["org_unit_id"]) in scope_ids
+                and row["membership_kind"] in kinds
+                and _effective_at(
+                    row,
+                    status_field="membership_status",
+                    from_field="membership_valid_from",
+                    to_field="membership_valid_to",
+                    observed_at=at,
+                )
+            ),
+            key=lambda row: (
+                str(row["org_unit_id"]),
+                str(row["principal_id"]),
+                str(row["membership_kind"]),
+            ),
+        )
+        leadership = sorted(
+            (
+                row
+                for row in assignment_rows.values()
+                if str(row["org_unit_id"]) in scope_ids
+                and _effective_at(
+                    row,
+                    status_field="assignment_status",
+                    from_field="assignment_valid_from",
+                    to_field="assignment_valid_to",
+                    observed_at=at,
+                )
+            ),
+            key=lambda row: (
+                str(row["org_unit_id"]),
+                str(row["position_type"]),
+                str(row["principal_id"]),
+            ),
+        )
+        evidence_rows = [*scoped_units, *ancestors, *roster, *leadership]
+        completeness = sorted(
+            {str(row["history_completeness"]) for row in evidence_rows}
+        )
+        evidence_body = {
+            "schema_version": "eos.organization-history-observation.v1",
+            "tenant_id": tenant,
+            "root_org_unit_id": root_id,
+            "observation_time": at.isoformat(timespec="microseconds"),
+            "include_descendants": include_descendants,
+            "membership_kinds": list(kinds),
+            "root": _wire_history(root),
+            "ancestors": [_wire_history(row) for row in ancestors],
+            "subtree_units": [_wire_history(row) for row in scoped_units],
+            "roster": [_wire_history(row) for row in roster],
+            "leadership": [_wire_history(row) for row in leadership],
+            "history_completeness": completeness,
+        }
+        return {
+            **evidence_body,
+            "evidence_hash": semantic_sha256_hash_ref(evidence_body),
+        }
+
+    @staticmethod
+    def _latest_at(
+        session: Session,
+        table: Table,
+        *,
+        tenant_id: str,
+        identity_column: str,
+        observed_at: datetime,
+    ) -> dict[str, Mapping[str, Any]]:
+        rows = session.execute(
+            select(table)
+            .where(
+                table.c.tenant_id == tenant_id,
+                table.c.effective_at <= observed_at,
+            )
+            .order_by(
+                table.c[identity_column],
+                table.c.effective_at,
+                table.c.source_version,
+            )
+        ).mappings()
+        return {str(row[identity_column]): row for row in rows}
+
+    @staticmethod
+    def _require_no_partial_gap(
+        session: Session, *, tenant_id: str, observed_at: datetime
+    ) -> None:
+        boundaries = (
+            (
+                EOS_ORG_UNIT_HISTORY_TABLE,
+                "unit_valid_from",
+                "unit_valid_to",
+            ),
+            (
+                EOS_ORG_MEMBERSHIP_HISTORY_TABLE,
+                "membership_valid_from",
+                "membership_valid_to",
+            ),
+            (
+                EOS_POSITION_ASSIGNMENT_HISTORY_TABLE,
+                "assignment_valid_from",
+                "assignment_valid_to",
+            ),
+        )
+        for table, from_field, to_field in boundaries:
+            rows = session.execute(
+                select(table).where(
+                    table.c.tenant_id == tenant_id,
+                    table.c.history_completeness == "PARTIAL_PRE_FOUNDATION",
+                    table.c.effective_at > observed_at,
+                )
+            ).mappings()
+            for row in rows:
+                valid_from = _ensure_aware(row[from_field])
+                valid_to = row[to_field]
+                if valid_from <= observed_at and (
+                    valid_to is None or _ensure_aware(valid_to) > observed_at
+                ):
+                    raise EosOrganizationHistoryError(
+                        "HISTORICAL_ORGANIZATION_EVIDENCE_INCOMPLETE",
+                        "Organization evidence is incomplete before the admitted baseline",
+                        status_code=409,
+                    )
+
     @staticmethod
     def _needs_backfill(
         session: Session,
@@ -751,6 +1001,36 @@ def _ensure_aware(value: datetime) -> datetime:
 
 def _earliest(current: datetime | None, candidate: datetime) -> datetime:
     return candidate if current is None or candidate < current else current
+
+
+def _effective_at(
+    row: Mapping[str, Any],
+    *,
+    status_field: str,
+    from_field: str,
+    to_field: str,
+    observed_at: datetime,
+) -> bool:
+    if row[status_field] != "ACTIVE":
+        return False
+    valid_from = _ensure_aware(row[from_field])
+    valid_to = row[to_field]
+    return valid_from <= observed_at and (
+        valid_to is None or _ensure_aware(valid_to) > observed_at
+    )
+
+
+def _wire_history(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        key: (
+            _ensure_aware(value).isoformat(timespec="microseconds")
+            if isinstance(value, datetime)
+            else str(value)
+            if isinstance(value, uuid.UUID)
+            else value
+        )
+        for key, value in row.items()
+    }
 
 
 def _semantic(value: Any) -> Any:
