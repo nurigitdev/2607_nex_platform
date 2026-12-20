@@ -89,7 +89,7 @@
     "business_proposal": {
       "table": "eos_scoped_approval_case",
       "purpose": "DOCUMENT_SIGNOFF",
-      "subject_ref_prefix": "eos.business-proposal:",
+      "subject_ref_prefix": "mybee.business-proposal:",
       "revision_field": "subject_revision",
       "requester_field": "requester_id",
       "submitted_at_field": "created_at",

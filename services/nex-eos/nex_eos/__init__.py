@@ -605,6 +605,20 @@ from .organization_project_owner import (
     EosOrganizationProjectOwnerError,
     EosOrganizationProjectOwnerService,
 )
+from .organization_proposal_owner import (
+    ORGANIZATION_PROPOSAL_GET_SCHEMA,
+    ORGANIZATION_PROPOSAL_LIST_SCHEMA,
+    ORGANIZATION_PROPOSAL_READ_SCOPE,
+    EosOrganizationProposalOwnerError,
+    EosOrganizationProposalOwnerService,
+    OrganizationResourcePeriod,
+    SqlAlchemyEosOrganizationProposalQueryRepository,
+)
+from .organization_resource_cursor import (
+    ORGANIZATION_RESOURCE_CURSOR_SCHEMA,
+    EosOrganizationResourceCursorCodec,
+    EosOrganizationResourceCursorError,
+)
 from .organization_historical_authorization import (
     ORGANIZATION_HISTORY_READ_SCOPE,
     ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA,
@@ -1227,6 +1241,10 @@ __all__ = (
     "ORGANIZATION_PROJECT_GET_SCHEMA",
     "ORGANIZATION_PROJECT_LIST_SCHEMA",
     "ORGANIZATION_PROJECT_READ_SCOPE",
+    "ORGANIZATION_PROPOSAL_GET_SCHEMA",
+    "ORGANIZATION_PROPOSAL_LIST_SCHEMA",
+    "ORGANIZATION_PROPOSAL_READ_SCOPE",
+    "ORGANIZATION_RESOURCE_CURSOR_SCHEMA",
     "ORGANIZATION_SCOPE_RECEIPT_SCHEMA",
     "ORGANIZATION_SCOPE_SELECTOR_SCHEMA",
     "ORGANIZATION_SCOPE_TIME_MODES",
@@ -1562,6 +1580,10 @@ __all__ = (
     "EosOrganizationObservationAuthorizationService",
     "EosOrganizationProjectOwnerError",
     "EosOrganizationProjectOwnerService",
+    "EosOrganizationProposalOwnerError",
+    "EosOrganizationProposalOwnerService",
+    "EosOrganizationResourceCursorCodec",
+    "EosOrganizationResourceCursorError",
     "EosOrganizationScopeError",
     "EosOrganizationScopeService",
     "EosOutboxEvent",
@@ -1641,6 +1663,7 @@ __all__ = (
     "NvtProjectUpdate",
     "ObjectRefResolver",
     "OrganizationMembershipInput",
+    "OrganizationResourcePeriod",
     "OrganizationMemberIdentitySource",
     "OrgUnitInput",
     "ParsedVoucherCandidateCreateCommand",
@@ -1717,6 +1740,7 @@ __all__ = (
     "SqlAlchemyEosMaterialCommitmentRepository",
     "SqlAlchemyEosMaterialConsumptionRepository",
     "SqlAlchemyEosOrganizationRepository",
+    "SqlAlchemyEosOrganizationProposalQueryRepository",
     "SqlAlchemyEosOutboxPublisher",
     "SqlAlchemyEosPayrollLaborBridgeRepository",
     "SqlAlchemyEosPayrollProjectAllocationRepository",

@@ -11,6 +11,7 @@ from nex_runtime import (
     DEFAULT_SERVICE_SCOPE,
     admit_service_token_from_request,
     problem_response,
+    request_id_from_headers,
 )
 
 from .business_proposal_approval import (
@@ -22,6 +23,12 @@ from .business_proposals import (
     BusinessProposalSubmissionInput,
     EosBusinessProposalError,
 )
+from .organization_proposal_owner import (
+    EosOrganizationProposalOwnerError,
+    EosOrganizationProposalOwnerService,
+)
+from .organization_resource_cursor import EosOrganizationResourceCursorError
+from .organization_scope import EosOrganizationScopeError
 from .scoped_approvals import EosScopedApprovalError
 
 
@@ -158,6 +165,76 @@ def register_business_proposal_routes(app: FastAPI) -> None:
                     states=states or [],
                 ),
             },
+        )
+
+    @app.post(
+        "/internal/v2/business-proposals:temporal-list",
+        response_model=None,
+        operation_id="BUSINESS.PROPOSAL.LIST.TEMPORAL",
+    )
+    def list_temporal_proposals(
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        if set(payload) - {
+            "resource_selector",
+            "organization_scope",
+            "limit",
+            "cursor",
+        }:
+            return _invalid_temporal_request(request)
+        if not isinstance(payload.get("resource_selector"), dict) or not isinstance(
+            payload.get("organization_scope"), dict
+        ):
+            return _invalid_temporal_request(request)
+        return _organization_call(
+            request,
+            authorization,
+            lambda service: service.list_proposals(
+                tenant_id=tenant_id,
+                subject_id=requester_subject_id,
+                resource_selector=payload["resource_selector"],
+                organization_selector=payload["organization_scope"],
+                limit=payload.get("limit", 50),
+                cursor=payload.get("cursor"),
+                correlation_id=request_id_from_headers(request),
+            ),
+        )
+
+    @app.post(
+        "/internal/v2/business-proposals:temporal-get",
+        response_model=None,
+        operation_id="BUSINESS.PROPOSAL.GET.TEMPORAL",
+    )
+    def get_temporal_proposal(
+        payload: dict[str, Any],
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id"),
+        requester_subject_id: str = Header(alias="X-NeX-Subject-Id"),
+        authorization: str | None = Header(default=None),
+    ):
+        if set(payload) - {"resource_selector", "organization_scope", "proposal_no"}:
+            return _invalid_temporal_request(request)
+        if (
+            not isinstance(payload.get("resource_selector"), dict)
+            or not isinstance(payload.get("organization_scope"), dict)
+            or not isinstance(payload.get("proposal_no"), str)
+        ):
+            return _invalid_temporal_request(request)
+        return _organization_call(
+            request,
+            authorization,
+            lambda service: service.get_proposal(
+                tenant_id=tenant_id,
+                subject_id=requester_subject_id,
+                resource_selector=payload["resource_selector"],
+                organization_selector=payload["organization_scope"],
+                proposal_no=payload["proposal_no"],
+                correlation_id=request_id_from_headers(request),
+            ),
         )
 
     @app.post(
@@ -328,14 +405,10 @@ def register_business_proposal_routes(app: FastAPI) -> None:
                     approval_policy_id=str(preview["approval_policy_id"]),
                     approval_policy_hash=str(preview["approval_policy_hash"]),
                     approval_preview_hash=str(preview["preview_hash"]),
-                    candidate_evidence_hash=str(
-                        preview["candidate_evidence_hash"]
-                    ),
+                    candidate_evidence_hash=str(preview["candidate_evidence_hash"]),
                     approval_line_hash=str(line["approval_line_hash"]),
                     approval_line=line["approvers"],
-                    normalized_amount=Decimal(
-                        str(normalization["normalized_amount"])
-                    ),
+                    normalized_amount=Decimal(str(normalization["normalized_amount"])),
                     functional_currency=str(normalization["functional_currency"]),
                     normalization_hash=str(normalization["calculation_hash"]),
                 ),
@@ -402,7 +475,9 @@ def _repository_call(
         return _problem(
             request,
             EosBusinessProposalError(
-                "BUSINESS_PROPOSAL_INVALID", "Request payload is invalid", status_code=422
+                "BUSINESS_PROPOSAL_INVALID",
+                "Request payload is invalid",
+                status_code=422,
             ),
         )
     return JSONResponse(result, status_code=status_code)
@@ -423,6 +498,43 @@ def _approval_call(
         return JSONResponse(operation(service), status_code=200)
     except (EosBusinessProposalApprovalError, EosBusinessProposalError) as exc:
         return _problem(request, exc)
+
+
+def _organization_call(
+    request: Request,
+    authorization: str | None,
+    operation: Callable[[EosOrganizationProposalOwnerService], Any],
+):
+    admitted = _admit(request, authorization)
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    service = getattr(request.app.state, "eos_organization_proposal_owner", None)
+    if not isinstance(service, EosOrganizationProposalOwnerService):
+        return _unavailable(request)
+    try:
+        result = operation(service)
+    except (
+        EosOrganizationProposalOwnerError,
+        EosOrganizationResourceCursorError,
+        EosOrganizationScopeError,
+    ) as exc:
+        return _problem(request, exc)
+    return JSONResponse(
+        result,
+        status_code=200,
+        headers={"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"},
+    )
+
+
+def _invalid_temporal_request(request: Request) -> JSONResponse:
+    return problem_response(
+        request,
+        status_code=400,
+        error_code="ORGANIZATION_PROPOSAL_REQUEST_INVALID",
+        title="Organization proposal request invalid",
+        detail="Organization proposal request shape is invalid",
+        retryable=False,
+    )
 
 
 def _admit(request: Request, authorization: str | None):
@@ -469,7 +581,9 @@ def _instant(value: object) -> datetime:
         ) from exc
     if parsed.tzinfo is None:
         raise EosBusinessProposalError(
-            "BUSINESS_PROPOSAL_INVALID", "datetime value must be timezone-aware", status_code=422
+            "BUSINESS_PROPOSAL_INVALID",
+            "datetime value must be timezone-aware",
+            status_code=422,
         )
     return parsed.astimezone(UTC)
 
@@ -493,14 +607,20 @@ def _optional_text(value: object) -> str | None:
 def _string_list(field: str, value: object) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise EosBusinessProposalError(
-            "BUSINESS_PROPOSAL_INVALID", f"{field} must be a string list", status_code=422
+            "BUSINESS_PROPOSAL_INVALID",
+            f"{field} must be a string list",
+            status_code=422,
         )
     return value
 
 
 def _object_list(field: str, value: object) -> list[Mapping[str, Any]]:
-    if not isinstance(value, list) or not all(isinstance(item, Mapping) for item in value):
+    if not isinstance(value, list) or not all(
+        isinstance(item, Mapping) for item in value
+    ):
         raise EosBusinessProposalError(
-            "BUSINESS_PROPOSAL_INVALID", f"{field} must be an object list", status_code=422
+            "BUSINESS_PROPOSAL_INVALID",
+            f"{field} must be an object list",
+            status_code=422,
         )
     return value

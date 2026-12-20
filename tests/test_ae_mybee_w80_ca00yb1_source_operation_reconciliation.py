@@ -32,19 +32,27 @@ def test_submission_authority_is_revision_scoped_approval_case() -> None:
     voucher = result["submission_authority"]["voucher"]
 
     assert proposal["purpose"] == "DOCUMENT_SIGNOFF"
-    assert proposal["subject_ref_prefix"] == "eos.business-proposal:"
+    assert proposal["subject_ref_prefix"] == "mybee.business-proposal:"
     assert voucher["purpose"] == "ACCOUNTING_POSTING"
     assert voucher["subject_ref_prefix"] == "eos.voucher-candidate:"
-    assert proposal["submitted_at_field"] == voucher["submitted_at_field"] == "created_at"
+    assert (
+        proposal["submitted_at_field"] == voucher["submitted_at_field"] == "created_at"
+    )
 
 
 def test_contract_rejects_browser_authority_and_n_plus_one() -> None:
     contract = json.loads((ROOT / audit.CONTRACT_PATH).read_text(encoding="utf-8"))
 
-    assert contract["organization_selector_contract"]["browser_or_model_trusted_fields"] == []
+    assert (
+        contract["organization_selector_contract"]["browser_or_model_trusted_fields"]
+        == []
+    )
     assert contract["query_contract"]["set_based_owner_query_required"] is True
     assert contract["query_contract"]["n_plus_one_self_queries_allowed"] is False
-    assert contract["authorization_contract"]["historical_authority_revival_allowed"] is False
+    assert (
+        contract["authorization_contract"]["historical_authority_revival_allowed"]
+        is False
+    )
 
 
 def test_operation_inventory_detects_drift(tmp_path: Path) -> None:

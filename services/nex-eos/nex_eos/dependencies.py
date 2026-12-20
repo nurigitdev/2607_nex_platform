@@ -137,6 +137,11 @@ from .organization_historical_authorization import (
 )
 from .organization_history import SqlAlchemyEosOrganizationHistoryRepository
 from .organization_project_owner import EosOrganizationProjectOwnerService
+from .organization_proposal_owner import (
+    EosOrganizationProposalOwnerService,
+    SqlAlchemyEosOrganizationProposalQueryRepository,
+)
+from .organization_resource_cursor import EosOrganizationResourceCursorCodec
 from .organization_scope import EosOrganizationScopeService
 from .payroll_labor_bridge import (
     EosPayrollLaborBridgeService,
@@ -261,6 +266,7 @@ class EosDependencies:
     project_operations: EosGovernedProjectService | None
     project_temporal_query_service: EosTemporalProjectQueryService | None
     project_temporal_owner_service: EosTemporalProjectOwnerService | None
+    organization_proposal_owner_service: EosOrganizationProposalOwnerService | None
     project_entitlement_reconciliation: (
         EosProjectEntitlementReconciliationService | None
     )
@@ -622,12 +628,26 @@ def build_eos_dependencies(
         EosTemporalProjectCursorCodec(
             hashlib.sha256(
                 (
-                    environ.get("NEX_EOS_PROJECT_TEMPORAL_CURSOR_SECRET")
-                    or oa_token
+                    environ.get("NEX_EOS_PROJECT_TEMPORAL_CURSOR_SECRET") or oa_token
                 ).encode("utf-8")
             ).digest()
         )
         if database_runtime is not None and oa_token
+        else None
+    )
+    organization_scope_service = (
+        EosOrganizationScopeService(
+            observation_authorizer=EosOrganizationObservationAuthorizationService(
+                authorization_source=authorization_source,
+                organization=SqlAlchemyEosOrganizationRepository(
+                    database_runtime.session_factory
+                ),
+                history=SqlAlchemyEosOrganizationHistoryRepository(
+                    database_runtime.session_factory
+                ),
+            )
+        )
+        if database_runtime is not None and authorization_source is not None
         else None
     )
     project_temporal_query_service = (
@@ -644,22 +664,8 @@ def build_eos_dependencies(
         EosOrganizationProjectOwnerService(
             query_service=project_temporal_query_service,
             cursor_codec=temporal_cursor_codec,
-            organization_scope=EosOrganizationScopeService(
-                observation_authorizer=(
-                    EosOrganizationObservationAuthorizationService(
-                        authorization_source=authorization_source,
-                        organization=SqlAlchemyEosOrganizationRepository(
-                            database_runtime.session_factory
-                        ),
-                        history=SqlAlchemyEosOrganizationHistoryRepository(
-                            database_runtime.session_factory
-                        ),
-                    )
-                )
-            ),
-            business_timezone=environ.get(
-                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
-            ),
+            organization_scope=organization_scope_service,
+            business_timezone=environ.get("NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"),
             fiscal_year_start_month=int(
                 environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
             ),
@@ -667,7 +673,33 @@ def build_eos_dependencies(
         if project_temporal_query_service is not None
         and temporal_cursor_codec is not None
         and database_runtime is not None
-        and authorization_source is not None
+        and organization_scope_service is not None
+        else None
+    )
+    organization_resource_cursor_codec = (
+        EosOrganizationResourceCursorCodec(
+            hashlib.sha256(
+                (
+                    environ.get("NEX_EOS_ORGANIZATION_RESOURCE_CURSOR_SECRET")
+                    or environ.get("NEX_EOS_PROJECT_TEMPORAL_CURSOR_SECRET")
+                    or oa_token
+                ).encode("utf-8")
+            ).digest()
+        )
+        if database_runtime is not None and oa_token
+        else None
+    )
+    organization_proposal_owner_service = (
+        EosOrganizationProposalOwnerService(
+            repository=SqlAlchemyEosOrganizationProposalQueryRepository(
+                database_runtime.session_factory
+            ),
+            organization_scope=organization_scope_service,
+            cursor_codec=organization_resource_cursor_codec,
+        )
+        if database_runtime is not None
+        and organization_scope_service is not None
+        and organization_resource_cursor_codec is not None
         else None
     )
     project_temporal_owner_service = (
@@ -681,9 +713,7 @@ def build_eos_dependencies(
                     environ.get("NEX_EOS_OA_PROJECT_TIMEOUT_SECONDS", "10")
                 ),
             ),
-            business_timezone=environ.get(
-                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
-            ),
+            business_timezone=environ.get("NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"),
             fiscal_year_start_month=int(
                 environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
             ),
@@ -834,9 +864,7 @@ def build_eos_dependencies(
                     line_revisions=business_proposal_line_revisions,
                     progress=None,
                     wc_client=HttpWcApprovalWorkItemClient(
-                        base_url=environ.get(
-                            "NEX_WC_BASE_URL", DEFAULT_WC_BASE_URL
-                        ),
+                        base_url=environ.get("NEX_WC_BASE_URL", DEFAULT_WC_BASE_URL),
                         service_token=wc_token,
                     ),
                 )
@@ -1114,9 +1142,7 @@ def build_eos_dependencies(
                     ).encode("utf-8")
                 ).digest()
             ),
-            business_timezone=environ.get(
-                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
-            ),
+            business_timezone=environ.get("NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"),
         )
         if database_runtime is not None
         and project_temporal_query_service is not None
@@ -1503,6 +1529,7 @@ def build_eos_dependencies(
         project_operations=project_operations,
         project_temporal_query_service=project_temporal_query_service,
         project_temporal_owner_service=project_temporal_owner_service,
+        organization_proposal_owner_service=organization_proposal_owner_service,
         project_entitlement_reconciliation=project_entitlement_reconciliation,
         project_business_service=project_business_service,
         project_work_assignment_service=project_work_assignment_service,

@@ -155,6 +155,14 @@ Index(
     EOS_SCOPED_APPROVAL_CASE_TABLE.c.created_at,
 )
 Index(
+    "ix_eos_scoped_approval_requester_time",
+    EOS_SCOPED_APPROVAL_CASE_TABLE.c.tenant_id,
+    EOS_SCOPED_APPROVAL_CASE_TABLE.c.purpose,
+    EOS_SCOPED_APPROVAL_CASE_TABLE.c.requester_id,
+    EOS_SCOPED_APPROVAL_CASE_TABLE.c.created_at,
+    EOS_SCOPED_APPROVAL_CASE_TABLE.c.case_id,
+)
+Index(
     "ux_eos_scoped_approval_subject",
     EOS_SCOPED_APPROVAL_CASE_TABLE.c.tenant_id,
     EOS_SCOPED_APPROVAL_CASE_TABLE.c.company_id,
