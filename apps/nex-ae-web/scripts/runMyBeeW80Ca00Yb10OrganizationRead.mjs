@@ -272,7 +272,13 @@ export async function runOrganizationReadJourney({
       );
       const summaryHash = String(summary.summary.source_result_hash || "");
       if (!/^sha256:[0-9a-f]{64}$/u.test(ownerHash) || ownerHash !== summaryHash) {
-        throw new Error(`OrganizationOwnerProjectionDrift:${item.id}`);
+        const menuSourceHash = String(menu.payload?.source_result_hash || "");
+        const menuResultHash = String(menu.payload?.result_hash || "");
+        throw new Error(
+          `OrganizationOwnerProjectionDrift:${item.id}` +
+            `:owner=${ownerHash}:menuSource=${menuSourceHash}` +
+            `:menuResult=${menuResultHash}:summary=${summaryHash}`
+        );
       }
       if (!privacySafe(menu.payload) || !privacySafe(summary.summary)) {
         throw new Error(`OrganizationPrivateProjectionLeak:${item.id}`);

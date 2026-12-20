@@ -45,6 +45,7 @@ def test_current_projection_hash_ignores_short_lived_authority_and_time_fields()
     replay = copy.deepcopy(first)
     replay["selector"]["range_start"] = "2026-12-20T09:01:00Z"
     replay["selector"]["range_end"] = "2026-12-20T09:01:00Z"
+    replay["selector"]["status_filter"] = ["ACTIVE", "CLOSING"]
     replay["organization_scope"]["receipt_hash"] = "sha256:" + "c" * 64
     replay["organization_scope"]["selector"]["observation_time"] = (
         "2026-12-20T09:01:00Z"

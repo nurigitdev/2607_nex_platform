@@ -8,49 +8,50 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 
 def organization_result_projection_hash(result: Mapping[str, Any]) -> str:
-    """Hash stable post-policy business semantics, not short-lived receipts."""
+    """Hash the stable, authority-filtered business result projection."""
 
-    projection = copy.deepcopy(dict(result))
-    authority = projection.get("authority")
-    if isinstance(authority, Mapping):
-        projection["authority"] = {
-            str(key): value
-            for key, value in authority.items()
-            if "receipt_hash" not in str(key)
-            and str(key) not in {"decided_at", "issued_at", "observed_at"}
-        }
-    scope = projection.get("organization_scope")
-    if isinstance(scope, Mapping):
-        normalized_scope = dict(scope)
-        normalized_scope.pop("receipt_hash", None)
-        normalized_scope["selector"] = _stable_selector(scope.get("selector"))
-        projection["organization_scope"] = normalized_scope
-    for field_name in ("selector", "applied_selector"):
-        selector = projection.get(field_name)
-        if isinstance(selector, Mapping):
-            projection[field_name] = _stable_selector(selector)
-    if "next_cursor" in projection:
-        projection["next_page_available"] = bool(projection.pop("next_cursor"))
-    if _is_current_selector(result.get("selector")):
+    scope = result.get("organization_scope")
+    projection: dict[str, Any] = {
+        "operation_id": result.get("operation_id"),
+        "scope_mode": result.get("scope_mode"),
+        "organization_scope": _stable_scope_identity(scope),
+    }
+    for field_name in ("items", "item", "omission_reason_codes"):
+        if field_name in result:
+            projection[field_name] = copy.deepcopy(result[field_name])
+    if "next_cursor" in result:
+        projection["next_page_available"] = bool(result.get("next_cursor"))
+    if _is_current_result(result, scope):
         _remove_current_observation_times(projection.get("items"))
         _remove_current_observation_times(projection.get("item"))
     return semantic_sha256_hash_ref(projection)
 
 
-def _stable_selector(value: object) -> object:
+def _stable_scope_identity(value: object) -> object:
     if not isinstance(value, Mapping):
         return value
-    selector = copy.deepcopy(dict(value))
-    if selector.get("mode") == "CURRENT":
-        selector.pop("range_start", None)
-        selector.pop("range_end", None)
-    if selector.get("roster_time_mode") == "CURRENT":
-        selector.pop("observation_time", None)
-    return selector
+    return {
+        key: copy.deepcopy(value[key])
+        for key in (
+            "root_org_unit_code",
+            "selected_member",
+            "authorized_subject_count",
+        )
+        if key in value
+    }
 
 
-def _is_current_selector(value: object) -> bool:
-    return isinstance(value, Mapping) and value.get("mode") == "CURRENT"
+def _is_current_result(result: Mapping[str, Any], scope: object) -> bool:
+    selector = result.get("selector")
+    if isinstance(selector, Mapping) and selector.get("mode") == "CURRENT":
+        return True
+    if isinstance(scope, Mapping):
+        organization_selector = scope.get("selector")
+        return (
+            isinstance(organization_selector, Mapping)
+            and organization_selector.get("roster_time_mode") == "CURRENT"
+        )
+    return False
 
 
 def _remove_current_observation_times(value: object) -> None:
