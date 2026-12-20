@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import and_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -16,6 +16,9 @@ from .business_proposals import (
     BUSINESS_PROPOSAL_STATES,
     EOS_BUSINESS_PROPOSAL_REVISION_TABLE,
     EOS_BUSINESS_PROPOSAL_TABLE,
+)
+from .organization_historical_authorization import (
+    normalize_effective_authorization_revision,
 )
 from .organization_resource_cursor import EosOrganizationResourceCursorCodec
 from .organization_scope import EosOrganizationScopeService
@@ -386,7 +389,9 @@ class EosOrganizationProposalOwnerService:
                 retryable=True,
             ) from exc
         try:
-            revision = validate_hash_ref(authority.get("revision_hash"))
+            revision = normalize_effective_authorization_revision(
+                authority.get("revision_hash")
+            )
         except (AttributeError, TypeError, ValueError) as exc:
             raise _denied("ORGANIZATION_PROPOSAL_AUTHORITY_INVALID") from exc
         scopes = authority.get("scopes")

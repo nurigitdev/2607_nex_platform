@@ -677,6 +677,18 @@ def test_authority_failures_and_selector_variants_are_typed() -> None:
     assert unavailable.value.retryable is True
 
     authority.failure = None
+    authority.revision = REVISION.removeprefix("sha256:")
+    accepted = service.list_proposals(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        resource_selector=_resource_selector(),
+        organization_selector=_organization_selector(),
+        limit=10,
+        cursor=None,
+        correlation_id="yb4-bare-authority",
+    )
+    assert accepted["authority"]["current_authorization_revision"] == REVISION
+
     authority.revision = "invalid"
     with pytest.raises(EosOrganizationProposalOwnerError) as invalid_authority:
         service.list_proposals(

@@ -22,6 +22,13 @@ ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA = (
 _HASH = re.compile(r"^(?:sha256:)?[0-9a-f]{64}$")
 
 
+def normalize_effective_authorization_revision(value: object) -> str:
+    """Normalize OA's legacy bare digest and canonical hash reference."""
+    if not isinstance(value, str) or _HASH.fullmatch(value) is None:
+        raise ValueError("authorization revision must be a SHA-256 digest")
+    return value if value.startswith("sha256:") else f"sha256:{value}"
+
+
 class EosOrganizationObservationAuthorizationError(RuntimeError):
     def __init__(
         self,
@@ -315,11 +322,7 @@ class EosOrganizationObservationAuthorizationService:
             or _HASH.fullmatch(revision) is None
         ):
             raise _denied("ORGANIZATION_OBSERVATION_CURRENT_SCOPE_DENIED")
-        return {
-            "authority_hash": (
-                revision if revision.startswith("sha256:") else f"sha256:{revision}"
-            )
-        }
+        return {"authority_hash": normalize_effective_authorization_revision(revision)}
 
     def _current_leadership(
         self,

@@ -6,9 +6,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 from .authorization import AuthorizationSubjectDenied
+from .organization_historical_authorization import (
+    normalize_effective_authorization_revision,
+)
 from .organization_scope import EosOrganizationScopeService
 from .project_temporal_query import (
     EosTemporalProjectCursorCodec,
@@ -352,7 +355,9 @@ class EosOrganizationProjectOwnerService:
             ) from exc
         scopes = authority.get("scopes") if isinstance(authority, Mapping) else None
         try:
-            revision = validate_hash_ref(authority.get("revision_hash"))
+            revision = normalize_effective_authorization_revision(
+                authority.get("revision_hash")
+            )
         except (TypeError, ValueError) as exc:
             raise _denied("ORGANIZATION_PROJECT_AUTHORITY_INVALID") from exc
         if (

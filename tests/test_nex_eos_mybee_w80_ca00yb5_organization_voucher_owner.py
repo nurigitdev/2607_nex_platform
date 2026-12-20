@@ -552,6 +552,18 @@ def test_selector_validation_is_fail_closed(
 
 def test_invalid_authority_revision_and_repository_failures_are_typed() -> None:
     authority, _scope, _repository, service = _service()
+    authority.revision = REVISION.removeprefix("sha256:")
+    accepted = service.list_vouchers(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        resource_selector=_resource_selector(),
+        organization_selector=_organization_selector(),
+        limit=10,
+        cursor=None,
+        correlation_id="yb5-bare-authority",
+    )
+    assert accepted["authority"]["current_authorization_revision"] == REVISION
+
     authority.revision = "invalid"
     with pytest.raises(EosOrganizationVoucherOwnerError) as invalid:
         service.list_vouchers(

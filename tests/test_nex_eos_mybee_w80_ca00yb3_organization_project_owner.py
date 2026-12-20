@@ -412,6 +412,18 @@ def test_authority_unavailable_and_inactive_subject_fail_closed() -> None:
 
 def test_invalid_authority_hash_and_lifecycle_omission_are_typed() -> None:
     authority, _scope, query, service = _service()
+    authority.revision = REVISION.removeprefix("sha256:")
+    accepted = service.list_projects(
+        tenant_id=TENANT,
+        subject_id=LEADER,
+        selector={"mode": "CURRENT"},
+        organization_selector=_organization_selector(),
+        limit=10,
+        cursor=None,
+        correlation_id="yb3-bare-authority",
+    )
+    assert accepted["authority"]["current_authorization_revision"] == REVISION
+
     authority.revision = "not-a-hash"
     with pytest.raises(EosOrganizationProjectOwnerError) as invalid_authority:
         service.list_projects(
