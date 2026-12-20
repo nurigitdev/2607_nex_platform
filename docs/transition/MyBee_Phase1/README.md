@@ -67,6 +67,7 @@ MyBee office-work AX Service Phase-1 program.
 60. `NeX_MyBee_W80_CA00X_AG_Unified_Operational_Log_Aggregation_Tenant_Safe_Projection_and_Diagnostic_Evidence_Boundary_v1.0.md`
 61. `NeX_MyBee_W80_CA00Y_A_Append_Only_Organization_Membership_and_Leadership_History_Foundation_v1.0.md`
 62. `NeX_MyBee_W80_CA00Y_B_Organization_Scoped_Project_Proposal_Voucher_and_PnL_NSL_Activation_v1.0.md`
+63. `NeX_MyBee_W80_CA00Y_Final_Parent_Reconciliation_and_Closure_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -110,6 +111,15 @@ is now implemented and verified: all eight installed READ operations, current
 and historical organization scopes, restart/replay, privacy, numbered
 Playwright evidence, and the exact-head Repository Full Gate passed without a
 new process, queue, or source of truth.
+
+W80-CA00Y Final Parent Reconciliation closes the original parent boundary after
+its deliberate Stage-A/Stage-B split. It maps the historical foundation and all
+eight activated READ operations back to the parent requirements, records the
+protected PostgreSQL, live, Playwright, restart/replay, and Repository Full Gate
+evidence, and preserves explicit fail-closed limits for incomplete
+pre-foundation history, unproven organization succession, and historical identity
+labels. These limits require separate future amendments and do not leave the
+parent boundary open.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
