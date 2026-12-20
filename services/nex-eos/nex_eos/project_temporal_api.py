@@ -11,6 +11,8 @@ from nex_runtime import (
     request_id_from_headers,
 )
 
+from .organization_project_owner import EosOrganizationProjectOwnerError
+from .organization_scope import EosOrganizationScopeError
 from .project_temporal_owner import (
     EosTemporalProjectOwnerError,
     EosTemporalProjectOwnerService,
@@ -34,10 +36,15 @@ def register_project_temporal_routes(app: FastAPI) -> None:
         admitted = _admit(request, authorization)
         if isinstance(admitted, JSONResponse):
             return admitted
-        if set(payload) - {"selector", "limit", "cursor"}:
+        if set(payload) - {"selector", "organization_scope", "limit", "cursor"}:
             return _invalid_payload(request)
         selector = payload.get("selector")
         if selector is not None and not isinstance(selector, dict):
+            return _invalid_payload(request)
+        organization_scope = payload.get("organization_scope")
+        if organization_scope is not None and not isinstance(
+            organization_scope, dict
+        ):
             return _invalid_payload(request)
         return _invoke(
             request,
@@ -48,6 +55,7 @@ def register_project_temporal_routes(app: FastAPI) -> None:
                 limit=payload.get("limit", 50),
                 cursor=payload.get("cursor"),
                 correlation_id=request_id_from_headers(request),
+                organization_scope=organization_scope,
             ),
         )
 
@@ -66,10 +74,20 @@ def register_project_temporal_routes(app: FastAPI) -> None:
         admitted = _admit(request, authorization)
         if isinstance(admitted, JSONResponse):
             return admitted
-        if set(payload) - {"selector", "project_code", "name_query"}:
+        if set(payload) - {
+            "selector",
+            "organization_scope",
+            "project_code",
+            "name_query",
+        }:
             return _invalid_payload(request)
         selector = payload.get("selector")
         if selector is not None and not isinstance(selector, dict):
+            return _invalid_payload(request)
+        organization_scope = payload.get("organization_scope")
+        if organization_scope is not None and not isinstance(
+            organization_scope, dict
+        ):
             return _invalid_payload(request)
         return _invoke(
             request,
@@ -80,6 +98,7 @@ def register_project_temporal_routes(app: FastAPI) -> None:
                 project_code=payload.get("project_code"),
                 name_query=payload.get("name_query"),
                 correlation_id=request_id_from_headers(request),
+                organization_scope=organization_scope,
             ),
         )
 
@@ -110,7 +129,12 @@ def _invoke(request: Request, operation):
         )
     try:
         result = operation(service)
-    except (EosTemporalProjectOwnerError, EosTemporalProjectQueryError) as exc:
+    except (
+        EosOrganizationProjectOwnerError,
+        EosOrganizationScopeError,
+        EosTemporalProjectOwnerError,
+        EosTemporalProjectQueryError,
+    ) as exc:
         return problem_response(
             request,
             status_code=exc.status_code,

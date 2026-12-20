@@ -342,6 +342,42 @@ class SqlAlchemyEosTemporalProjectQueryRepository:
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
 
+    def list_subject_set_projects_after(
+        self,
+        *,
+        tenant_id: str,
+        subject_ids: Sequence[str],
+        after_project_code: str | None,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        subjects = tuple(dict.fromkeys(str(value) for value in subject_ids))
+        if not subjects or len(subjects) > 500:
+            raise ValueError("subject_ids must contain 1..500 unique values")
+        statement = (
+            select(EOS_PROJECT_TABLE)
+            .join(
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE,
+                (EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.tenant_id == tenant_id)
+                & (
+                    EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.project_id
+                    == EOS_PROJECT_TABLE.c.project_id
+                )
+                & EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.subject_id.in_(subjects),
+            )
+            .where(EOS_PROJECT_TABLE.c.tenant_id == tenant_id)
+            .distinct()
+        )
+        if after_project_code is not None:
+            statement = statement.where(
+                EOS_PROJECT_TABLE.c.project_code > after_project_code
+            )
+        statement = statement.order_by(EOS_PROJECT_TABLE.c.project_code).limit(limit)
+        try:
+            with self._session_factory() as session:
+                return [dict(row) for row in session.execute(statement).mappings()]
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+
     def resolve_membership_evidence(
         self,
         *,
@@ -405,6 +441,23 @@ class SqlAlchemyEosTemporalProjectQueryRepository:
             subject_id=subject_id,
             project_ids=project_ids,
             as_of=as_of,
+        )
+
+    def resolve_subject_project_evidence(
+        self,
+        *,
+        tenant_id: str,
+        subject_ids: Sequence[str],
+        project_ids: Sequence[str],
+        selector: NormalizedProjectTemporalSelector,
+    ) -> dict[tuple[str, str], dict[str, Any]]:
+        return self._membership_history.resolve_subject_project_evidence(
+            tenant_id=tenant_id,
+            subject_ids=subject_ids,
+            project_ids=project_ids,
+            range_start=selector.range_start,
+            range_end=selector.range_end,
+            point_query=selector.point_query,
         )
 
     def resolve_lifecycle_evidence(
@@ -495,6 +548,14 @@ class EosTemporalProjectQueryService:
             projects=projects,
             selector=selector,
         )
+
+    def list_subject_set_projects_after(self, **request: Any) -> list[dict[str, Any]]:
+        return self._repository.list_subject_set_projects_after(**request)
+
+    def resolve_subject_project_evidence(
+        self, **request: Any
+    ) -> dict[tuple[str, str], dict[str, Any]]:
+        return self._repository.resolve_subject_project_evidence(**request)
 
     def get_candidate(
         self,

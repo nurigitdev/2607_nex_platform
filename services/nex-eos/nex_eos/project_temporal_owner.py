@@ -127,6 +127,7 @@ class EosTemporalProjectOwnerService:
         business_timezone: str = "Asia/Seoul",
         fiscal_year_start_month: int = 1,
         clock: Any = lambda: datetime.now(UTC),
+        organization_owner: Any | None = None,
     ) -> None:
         self._query = query_service
         self._cursor_codec = cursor_codec
@@ -134,6 +135,7 @@ class EosTemporalProjectOwnerService:
         self._business_timezone = business_timezone
         self._fiscal_year_start_month = fiscal_year_start_month
         self._clock = clock
+        self._organization_owner = organization_owner
 
     def list_projects(
         self,
@@ -144,7 +146,25 @@ class EosTemporalProjectOwnerService:
         limit: int,
         cursor: str | None,
         correlation_id: str,
+        organization_scope: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if organization_scope is not None:
+            if self._organization_owner is None:
+                raise EosTemporalProjectOwnerError(
+                    "ORGANIZATION_PROJECT_QUERY_UNAVAILABLE",
+                    "Organization-scoped Project query is not configured",
+                    status_code=503,
+                    retryable=True,
+                )
+            return self._organization_owner.list_projects(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                selector=selector,
+                organization_selector=organization_scope,
+                limit=limit,
+                cursor=cursor,
+                correlation_id=correlation_id,
+            )
         expected_revision = None
         if cursor is not None:
             expected_revision = self._cursor_codec.inspect(
@@ -236,7 +256,25 @@ class EosTemporalProjectOwnerService:
         project_code: str | None,
         name_query: str | None,
         correlation_id: str,
+        organization_scope: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if organization_scope is not None:
+            if self._organization_owner is None:
+                raise EosTemporalProjectOwnerError(
+                    "ORGANIZATION_PROJECT_QUERY_UNAVAILABLE",
+                    "Organization-scoped Project query is not configured",
+                    status_code=503,
+                    retryable=True,
+                )
+            return self._organization_owner.get_project(
+                tenant_id=tenant_id,
+                subject_id=subject_id,
+                selector=selector,
+                organization_selector=organization_scope,
+                project_code=project_code,
+                name_query=name_query,
+                correlation_id=correlation_id,
+            )
         candidates = self._query.get_candidate(
             tenant_id=tenant_id,
             subject_id=subject_id,

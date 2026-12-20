@@ -132,6 +132,12 @@ from .material_consumptions import (
     SqlAlchemyEosMaterialConsumptionRepository,
 )
 from .organization import SqlAlchemyEosOrganizationRepository
+from .organization_historical_authorization import (
+    EosOrganizationObservationAuthorizationService,
+)
+from .organization_history import SqlAlchemyEosOrganizationHistoryRepository
+from .organization_project_owner import EosOrganizationProjectOwnerService
+from .organization_scope import EosOrganizationScopeService
 from .payroll_labor_bridge import (
     EosPayrollLaborBridgeService,
     SqlAlchemyEosPayrollLaborBridgeRepository,
@@ -179,11 +185,6 @@ from .project_pnl_projector import (
     build_eos_project_pnl_projector,
 )
 from .project_pnl_query import EosProjectPnlQueryService
-from .project_pnl_temporal import (
-    EosTemporalProjectPnlCursorCodec,
-    EosTemporalProjectPnlService,
-    SqlAlchemyEosTemporalProjectPnlRepository,
-)
 from .project_pnl_reconcile import (
     EosProjectPnlReconcileService,
     SqlAlchemyEosProjectPnlReconcileSource,
@@ -191,6 +192,11 @@ from .project_pnl_reconcile import (
 from .project_pnl_refresh import (
     EosAllocationPnlRefreshSourceResolver,
     EosProjectPnlRefreshService,
+)
+from .project_pnl_temporal import (
+    EosTemporalProjectPnlCursorCodec,
+    EosTemporalProjectPnlService,
+    SqlAlchemyEosTemporalProjectPnlRepository,
 )
 from .project_temporal_owner import (
     EosTemporalProjectOwnerService,
@@ -634,6 +640,36 @@ def build_eos_dependencies(
         if database_runtime is not None and temporal_cursor_codec is not None
         else None
     )
+    organization_project_owner_service = (
+        EosOrganizationProjectOwnerService(
+            query_service=project_temporal_query_service,
+            cursor_codec=temporal_cursor_codec,
+            organization_scope=EosOrganizationScopeService(
+                observation_authorizer=(
+                    EosOrganizationObservationAuthorizationService(
+                        authorization_source=authorization_source,
+                        organization=SqlAlchemyEosOrganizationRepository(
+                            database_runtime.session_factory
+                        ),
+                        history=SqlAlchemyEosOrganizationHistoryRepository(
+                            database_runtime.session_factory
+                        ),
+                    )
+                )
+            ),
+            business_timezone=environ.get(
+                "NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"
+            ),
+            fiscal_year_start_month=int(
+                environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
+            ),
+        )
+        if project_temporal_query_service is not None
+        and temporal_cursor_codec is not None
+        and database_runtime is not None
+        and authorization_source is not None
+        else None
+    )
     project_temporal_owner_service = (
         EosTemporalProjectOwnerService(
             query_service=project_temporal_query_service,
@@ -651,6 +687,7 @@ def build_eos_dependencies(
             fiscal_year_start_month=int(
                 environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
             ),
+            organization_owner=organization_project_owner_service,
         )
         if project_temporal_query_service is not None
         and temporal_cursor_codec is not None

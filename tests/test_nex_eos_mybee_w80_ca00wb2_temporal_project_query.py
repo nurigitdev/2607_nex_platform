@@ -433,6 +433,61 @@ def test_batch_membership_evidence_validates_bounds() -> None:
         )
 
 
+def test_subject_set_project_query_and_evidence_are_bounded_and_set_based() -> None:
+    _engine, factory, seeded, repository, _service = _seed_runtime()
+    other_subject = "employee-002"
+    _seed_project(
+        factory,
+        suffix=4,
+        name="Other Member Project",
+        subject_id=other_subject,
+    )
+    selector = normalize_project_temporal_selector(
+        {},
+        business_timezone="Asia/Seoul",
+        server_now=datetime.now(UTC) + timedelta(seconds=1),
+    )
+
+    projects = repository.list_subject_set_projects_after(
+        tenant_id=TENANT_ID,
+        subject_ids=[SUBJECT_ID, other_subject, SUBJECT_ID],
+        after_project_code=None,
+        limit=10,
+    )
+    project_ids = [item["project_id"] for item in projects]
+    evidence = repository.resolve_subject_project_evidence(
+        tenant_id=TENANT_ID,
+        subject_ids=[SUBJECT_ID, other_subject],
+        project_ids=project_ids,
+        selector=selector,
+    )
+
+    assert [item["project_code"] for item in projects] == [
+        "T001D260001",
+        "T001D260002",
+        "T001D260003",
+        "T001D260004",
+    ]
+    assert evidence[(SUBJECT_ID, seeded[0]["project_id"])]["outcome"] == "FOUND"
+    assert evidence[(other_subject, projects[-1]["project_id"])]["outcome"] == "FOUND"
+    assert (SUBJECT_ID, projects[-1]["project_id"]) not in evidence
+
+    with pytest.raises(ValueError, match="1..500"):
+        repository.list_subject_set_projects_after(
+            tenant_id=TENANT_ID,
+            subject_ids=[],
+            after_project_code=None,
+            limit=10,
+        )
+    with pytest.raises(ValueError, match="1..500"):
+        repository.resolve_subject_project_evidence(
+            tenant_id=TENANT_ID,
+            subject_ids=[SUBJECT_ID],
+            project_ids=[],
+            selector=selector,
+        )
+
+
 def test_constructor_and_argument_contracts_fail_closed() -> None:
     with pytest.raises(ValueError, match="32 bytes"):
         EosTemporalProjectCursorCodec(b"short")

@@ -598,6 +598,13 @@ from .organization_history import (
     append_org_unit_history,
     append_position_assignment_history,
 )
+from .organization_project_owner import (
+    ORGANIZATION_PROJECT_GET_SCHEMA,
+    ORGANIZATION_PROJECT_LIST_SCHEMA,
+    ORGANIZATION_PROJECT_READ_SCOPE,
+    EosOrganizationProjectOwnerError,
+    EosOrganizationProjectOwnerService,
+)
 from .organization_historical_authorization import (
     ORGANIZATION_HISTORY_READ_SCOPE,
     ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA,
@@ -1217,6 +1224,9 @@ __all__ = (
     "ORGANIZATION_HISTORY_READ_SCOPE",
     "ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA",
     "ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA",
+    "ORGANIZATION_PROJECT_GET_SCHEMA",
+    "ORGANIZATION_PROJECT_LIST_SCHEMA",
+    "ORGANIZATION_PROJECT_READ_SCOPE",
     "ORGANIZATION_SCOPE_RECEIPT_SCHEMA",
     "ORGANIZATION_SCOPE_SELECTOR_SCHEMA",
     "ORGANIZATION_SCOPE_TIME_MODES",
@@ -1550,6 +1560,8 @@ __all__ = (
     "EosOrganizationHistoryError",
     "EosOrganizationObservationAuthorizationError",
     "EosOrganizationObservationAuthorizationService",
+    "EosOrganizationProjectOwnerError",
+    "EosOrganizationProjectOwnerService",
     "EosOrganizationScopeError",
     "EosOrganizationScopeService",
     "EosOutboxEvent",

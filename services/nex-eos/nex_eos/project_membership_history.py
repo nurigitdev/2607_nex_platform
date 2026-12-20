@@ -415,6 +415,61 @@ class SqlAlchemyEosProjectMembershipHistoryRepository:
             for project_id, item in evidence.items()
         }
 
+    def resolve_subject_project_evidence(
+        self,
+        *,
+        tenant_id: str,
+        subject_ids: Sequence[str],
+        project_ids: Sequence[str],
+        range_start: datetime,
+        range_end: datetime,
+        point_query: bool = False,
+    ) -> dict[tuple[str, str], dict[str, Any]]:
+        """Resolve a bounded subject/Project set in one history query."""
+
+        range_start = _ensure_aware(range_start)
+        range_end = _ensure_aware(range_end)
+        if range_end < range_start or (range_end == range_start and not point_query):
+            raise ValueError("range_end must be later than range_start")
+        subjects = tuple(dict.fromkeys(str(value) for value in subject_ids))
+        projects = tuple(dict.fromkeys(str(value) for value in project_ids))
+        if not subjects or len(subjects) > 500:
+            raise ValueError("subject_ids must contain 1..500 unique values")
+        if not projects or len(projects) > 500:
+            raise ValueError("project_ids must contain 1..500 unique values")
+        statement = (
+            select(EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE)
+            .where(
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.tenant_id == tenant_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.subject_id.in_(subjects),
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.project_id.in_(projects),
+            )
+            .order_by(
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.subject_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.project_id,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.effective_at,
+                EOS_PROJECT_MEMBERSHIP_HISTORY_TABLE.c.source_version,
+            )
+        )
+        with self._session_factory() as session:
+            rows = [dict(row) for row in session.execute(statement).mappings()]
+        grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for row in rows:
+            key = (str(row["subject_id"]), str(row["project_id"]))
+            grouped.setdefault(key, []).append(row)
+        return {
+            key: _range_evidence_from_rows(
+                tenant_id=tenant_id,
+                project_id=key[1],
+                subject_id=key[0],
+                rows=group_rows,
+                range_start=range_start,
+                range_end=range_end,
+                point_query=point_query,
+            )
+            for key, group_rows in grouped.items()
+        }
+
 
 def _range_evidence_from_rows(
     *,
