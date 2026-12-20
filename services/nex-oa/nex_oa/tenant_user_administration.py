@@ -155,6 +155,36 @@ class InMemoryOaTenantUserAdministrationRepository:
                 break
         return items
 
+    def list_user_identity_candidates(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, Any]]:
+        items: list[dict[str, Any]] = []
+        for (member_tenant, subject_id), membership in sorted(
+            self.membership_registry.memberships.items()
+        ):
+            if member_tenant != tenant_id:
+                continue
+            snapshot = self.subject_registry.get_subject(
+                tenant_id=tenant_id, subject_id=subject_id
+            )
+            if snapshot is None:
+                continue
+            subject = snapshot["subject"]
+            items.append(
+                {
+                    "subject_id": subject_id,
+                    "employee_id": subject_id,
+                    "display_name": str(subject["display_name"]),
+                    "subject_status": str(subject["status"]),
+                    "membership_status": str(membership["status"]),
+                    "subject_revision": int(subject["revision"]),
+                    "membership_revision": int(membership["revision"]),
+                }
+            )
+            if len(items) == limit:
+                break
+        return items
+
     def get_user(self, *, tenant_id: str, subject_id: str) -> dict[str, Any] | None:
         subject_snapshot = self.subject_registry.get_subject(
             tenant_id=tenant_id, subject_id=subject_id

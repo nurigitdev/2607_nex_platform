@@ -159,6 +159,59 @@ class SqlAlchemyOaTenantUserAdministrationRepository:
             for row in rows
         ]
 
+    def list_user_identity_candidates(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, Any]]:
+        """Return trusted identity candidates, including historical users."""
+        tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
+        try:
+            with self._session_factory() as session:
+                rows = (
+                    session.execute(
+                        text("""
+                        SELECT s.subject_id,
+                               COALESCE(MAX(c.employee_id), s.subject_id) AS employee_id,
+                               s.display_name,
+                               s.status AS subject_status,
+                               s.revision AS subject_revision,
+                               m.status AS membership_status,
+                               m.revision AS membership_revision
+                        FROM oa_subjects s
+                        JOIN oa_tenant_memberships m
+                          ON m.tenant_id = s.tenant_id
+                         AND m.subject_ref_type = s.subject_ref_type
+                         AND m.subject_id = s.subject_id
+                        LEFT JOIN oa_local_credentials c
+                          ON c.tenant_id = s.tenant_id
+                         AND c.subject_ref_type = s.subject_ref_type
+                         AND c.subject_id = s.subject_id
+                        WHERE s.tenant_id = :tenant_id
+                          AND s.subject_ref_type = 'oa.user'
+                        GROUP BY s.subject_id, s.display_name, s.status, s.revision,
+                                 m.status, m.revision
+                        ORDER BY employee_id, s.subject_id
+                        LIMIT :limit
+                        """),
+                        {"tenant_id": tenant, "limit": limit},
+                    )
+                    .mappings()
+                    .all()
+                )
+        except SQLAlchemyError as exc:
+            raise _unavailable() from exc
+        return [
+            {
+                "subject_id": str(row["subject_id"]),
+                "employee_id": str(row["employee_id"]),
+                "display_name": str(row["display_name"]),
+                "subject_status": str(row["subject_status"]),
+                "membership_status": str(row["membership_status"]),
+                "subject_revision": int(row["subject_revision"]),
+                "membership_revision": int(row["membership_revision"]),
+            }
+            for row in rows
+        ]
+
     def get_user(self, *, tenant_id: str, subject_id: str) -> dict[str, Any] | None:
         tenant = normalize_registry_id(tenant_id, field_name="tenant_id")
         subject = normalize_registry_id(subject_id, field_name="subject_id")

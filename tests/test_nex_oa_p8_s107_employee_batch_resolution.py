@@ -6,12 +6,15 @@ import pytest
 from fastapi.testclient import TestClient
 from nex_oa.credentials import InMemoryOaCredentialRegistry, OaCredentialError
 from nex_oa.employee_batch_resolution import (
+    OA_EMPLOYEE_CANDIDATE_RESOLUTION_SCHEMA_VERSION,
     OA_EMPLOYEE_BATCH_RESOLUTION_SCHEMA_VERSION,
     OA_EMPLOYEE_BATCH_RESOLVE_SCOPE,
     OaEmployeeBatchResolutionError,
     OaEmployeeBatchResolver,
+    OaEmployeeCandidateResolver,
     _item,
     register_employee_batch_resolution_routes,
+    register_employee_candidate_resolution_routes,
 )
 from nex_oa.memberships import InMemoryOaTenantMembershipRegistry, OaMembershipError
 from nex_oa.subjects import InMemoryOaSubjectRegistry
@@ -440,3 +443,84 @@ def test_oa_entrypoint_registers_employee_batch_route() -> None:
 
     paths = {getattr(route, "path", "") for route in main.app.routes}
     assert "/internal/v1/identity/employees:resolve-batch" in paths
+    assert "/internal/v1/identity/employees:resolve-candidates" in paths
+
+
+class _CandidateRepository:
+    def list_user_identity_candidates(
+        self, *, tenant_id: str, limit: int
+    ) -> list[dict[str, Any]]:
+        assert tenant_id == TENANT
+        assert limit == 5000
+        return [
+            {
+                "subject_id": "subject-active",
+                "employee_id": "EMP-001",
+                "display_name": "장수빈",
+                "subject_status": "ACTIVE",
+                "membership_status": "ACTIVE",
+                "subject_revision": 3,
+                "membership_revision": 4,
+            },
+            {
+                "subject_id": "subject-historical",
+                "employee_id": "EMP-002",
+                "display_name": "장수빈",
+                "subject_status": "SUSPENDED",
+                "membership_status": "SUSPENDED",
+                "subject_revision": 5,
+                "membership_revision": 6,
+            },
+        ]
+
+
+def test_candidate_resolver_matches_exact_name_or_employee_id_without_fuzzy_guess() -> None:
+    resolver = OaEmployeeCandidateResolver(_CandidateRepository())
+
+    by_name = resolver.resolve(
+        {"tenant_id": TENANT, "member_hint": "  장수빈  "}
+    )
+    by_employee = resolver.resolve(
+        {"tenant_id": TENANT, "member_hint": "emp-001"}
+    )
+    missing = resolver.resolve(
+        {"tenant_id": TENANT, "member_hint": "장수"}
+    )
+
+    assert by_name["schema_version"] == (
+        OA_EMPLOYEE_CANDIDATE_RESOLUTION_SCHEMA_VERSION
+    )
+    assert [item["employee_id"] for item in by_name["candidates"]] == [
+        "EMP-001",
+        "EMP-002",
+    ]
+    assert by_name["source_revision"].startswith("sha256:")
+    assert by_employee["candidate_count"] == 1
+    assert by_employee["candidates"][0]["subject_id"] == "subject-active"
+    assert missing["candidates"] == []
+
+
+def test_protected_candidate_route_reuses_employee_resolution_scope() -> None:
+    app = build_service_app(SERVICE_SPECS["nex-oa"])
+    register_employee_candidate_resolution_routes(
+        app,
+        resolver=OaEmployeeCandidateResolver(_CandidateRepository()),
+    )
+    client = TestClient(app)
+    payload = {"tenant_id": TENANT, "member_hint": "장수빈"}
+
+    denied = client.post(
+        "/internal/v1/identity/employees:resolve-candidates",
+        headers=_headers(include_scope=False),
+        json=payload,
+    )
+    accepted = client.post(
+        "/internal/v1/identity/employees:resolve-candidates",
+        headers=_headers(),
+        json=payload,
+    )
+
+    assert denied.status_code == 401
+    assert accepted.status_code == 200
+    assert accepted.json()["candidate_count"] == 2
+    assert accepted.json()["request_id"]

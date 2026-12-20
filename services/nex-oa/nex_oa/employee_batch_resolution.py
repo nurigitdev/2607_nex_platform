@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
@@ -26,8 +26,12 @@ from nex_oa.service_auth import authorize_oa_service_request
 from nex_oa.subjects import normalize_registry_id
 
 OA_EMPLOYEE_BATCH_RESOLUTION_SCHEMA_VERSION = "oa_employee_batch_resolution.v1"
+OA_EMPLOYEE_CANDIDATE_RESOLUTION_SCHEMA_VERSION = (
+    "oa_employee_candidate_resolution.v1"
+)
 OA_EMPLOYEE_BATCH_RESOLVE_SCOPE = "identity:employee:resolve"
 MAX_EMPLOYEE_BATCH_SIZE = 50
+MAX_EMPLOYEE_CANDIDATE_SCAN_SIZE = 5000
 EMPLOYEE_RESOLUTION_STATUSES = frozenset(
     {
         "RESOLVED",
@@ -52,6 +56,80 @@ class OaEmployeeBatchResolutionError(Exception):
 
     def __str__(self) -> str:
         return self.detail
+
+
+class OaEmployeeCandidateRepository(Protocol):
+    def list_user_identity_candidates(
+        self, *, tenant_id: str, limit: int
+    ) -> Sequence[Mapping[str, Any]]: ...
+
+
+@dataclass
+class OaEmployeeCandidateResolver:
+    repository: OaEmployeeCandidateRepository
+
+    def resolve(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, Mapping) or set(payload) != {
+            "tenant_id",
+            "member_hint",
+        }:
+            raise _invalid("request must contain only tenant_id and member_hint")
+        try:
+            tenant_id = normalize_registry_id(
+                payload.get("tenant_id"), field_name="tenant_id"
+            )
+        except Exception as exc:
+            raise _invalid("tenant_id is invalid") from exc
+        member_hint = _required_member_hint(payload.get("member_hint"))
+        try:
+            identities = self.repository.list_user_identity_candidates(
+                tenant_id=tenant_id,
+                limit=MAX_EMPLOYEE_CANDIDATE_SCAN_SIZE,
+            )
+        except Exception as exc:
+            raise _dependency_error(exc) from exc
+        normalized_hint = _normalized_name(member_hint)
+        account_hint = member_hint.casefold()
+        matches = sorted(
+            (
+                _candidate_projection(item)
+                for item in identities
+                if str(item.get("employee_id") or "").strip().casefold()
+                == account_hint
+                or _normalized_name(item.get("display_name")) == normalized_hint
+            ),
+            key=lambda item: (
+                item["employee_id"],
+                item["display_name"],
+                item["subject_id"],
+            ),
+        )
+        revision_body = {
+            "tenant_id": tenant_id,
+            "member_hint": member_hint,
+            "candidate_versions": [
+                {
+                    "subject_id": str(item.get("subject_id")),
+                    "subject_revision": int(item.get("subject_revision", 0)),
+                    "membership_revision": int(
+                        item.get("membership_revision", 0)
+                    ),
+                }
+                for item in identities
+                if any(
+                    candidate["subject_id"] == str(item.get("subject_id"))
+                    for candidate in matches
+                )
+            ],
+        }
+        return {
+            "schema_version": OA_EMPLOYEE_CANDIDATE_RESOLUTION_SCHEMA_VERSION,
+            "tenant_id": tenant_id,
+            "member_hint": member_hint,
+            "candidates": matches,
+            "candidate_count": len(matches),
+            "source_revision": semantic_sha256_hash_ref(revision_body),
+        }
 
 
 @dataclass
@@ -227,6 +305,53 @@ def register_employee_batch_resolution_routes(
         }
 
 
+def register_employee_candidate_resolution_routes(
+    app: FastAPI,
+    *,
+    resolver: OaEmployeeCandidateResolver,
+) -> None:
+    @app.post(
+        "/internal/v1/identity/employees:resolve-candidates",
+        response_model=None,
+    )
+    def resolve_employee_candidates(
+        payload: dict[str, Any],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        auth_problem = authorize_oa_service_request(
+            request,
+            authorization,
+            required_scopes=(
+                DEFAULT_SERVICE_SCOPE,
+                OA_EMPLOYEE_BATCH_RESOLVE_SCOPE,
+            ),
+            route_class="READ",
+        )
+        if auth_problem is not None:
+            return auth_problem
+        try:
+            result = resolver.resolve(payload)
+        except OaEmployeeBatchResolutionError as exc:
+            return problem_response(
+                request,
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                title="OA employee candidate resolution failed",
+                detail=exc.detail,
+                retryable=exc.retryable,
+                type_uri=(
+                    "https://nex-platform.local/problems/"
+                    "oa-employee-candidate-resolution-failed"
+                ),
+            )
+        return {
+            **result,
+            "request_id": request_id_from_headers(request),
+            "trace_id": trace_id_from_headers(request),
+        }
+
+
 def _normalize_request(
     payload: Mapping[str, Any],
 ) -> tuple[str, tuple[Mapping[str, Any], ...]]:
@@ -286,6 +411,23 @@ def _normalized_name(value: object) -> str:
     if not isinstance(value, str):
         return ""
     return _WHITESPACE.sub(" ", unicodedata.normalize("NFC", value).strip()).casefold()
+
+
+def _required_member_hint(value: object) -> str:
+    if not isinstance(value, str):
+        raise _invalid("member_hint is invalid")
+    normalized = _WHITESPACE.sub(" ", unicodedata.normalize("NFC", value).strip())
+    if not normalized or len(normalized) > 200:
+        raise _invalid("member_hint is invalid")
+    return normalized
+
+
+def _candidate_projection(value: Mapping[str, Any]) -> dict[str, str]:
+    return {
+        "subject_id": _required_text(value.get("subject_id"), "subject_id"),
+        "employee_id": _required_text(value.get("employee_id"), "employee_id"),
+        "display_name": _required_text(value.get("display_name"), "display_name"),
+    }
 
 
 def _mapping(value: object, field_name: str) -> Mapping[str, Any]:

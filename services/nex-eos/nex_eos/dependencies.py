@@ -136,6 +136,7 @@ from .organization_historical_authorization import (
     EosOrganizationObservationAuthorizationService,
 )
 from .organization_history import SqlAlchemyEosOrganizationHistoryRepository
+from .organization_member_identity import HttpOaOrganizationMemberIdentitySource
 from .organization_project_owner import EosOrganizationProjectOwnerService
 from .organization_project_pnl import EosOrganizationProjectPnlService
 from .organization_proposal_owner import (
@@ -652,7 +653,16 @@ def build_eos_dependencies(
                 history=SqlAlchemyEosOrganizationHistoryRepository(
                     database_runtime.session_factory
                 ),
-            )
+            ),
+            identity_source=HttpOaOrganizationMemberIdentitySource(
+                base_url=environ.get(
+                    "NEX_OA_BASE_URL", "http://127.0.0.1:8101"
+                ),
+                service_token=oa_token,
+                timeout_seconds=float(
+                    environ.get("NEX_EOS_OA_IDENTITY_TIMEOUT_SECONDS", "10")
+                ),
+            ),
         )
         if database_runtime is not None and authorization_source is not None
         else None

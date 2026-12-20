@@ -40,7 +40,9 @@ from nex_oa.credentials import (
 )
 from nex_oa.employee_batch_resolution import (
     OaEmployeeBatchResolver,
+    OaEmployeeCandidateResolver,
     register_employee_batch_resolution_routes,
+    register_employee_candidate_resolution_routes,
 )
 from nex_oa.federated_identity_repository import (
     build_federated_identity_repository_for_runtime,
@@ -190,6 +192,9 @@ TENANT_USER_ADMINISTRATION_REPOSITORY = (
         auth_event_repository=AUTH_EVENT_REPOSITORY,
     )
 )
+EMPLOYEE_CANDIDATE_RESOLVER = OaEmployeeCandidateResolver(
+    repository=TENANT_USER_ADMINISTRATION_REPOSITORY
+)
 TENANT_USER_ADMINISTRATION_SERVICE = OaTenantUserAdministrationService(
     repository=TENANT_USER_ADMINISTRATION_REPOSITORY,
     auth_event_repository=AUTH_EVENT_REPOSITORY,
@@ -318,6 +323,9 @@ register_identity_membership_routes(
     effective_candidate_source=AUTHORIZATION_SERVICE,
 )
 register_employee_batch_resolution_routes(app, resolver=EMPLOYEE_BATCH_RESOLVER)
+register_employee_candidate_resolution_routes(
+    app, resolver=EMPLOYEE_CANDIDATE_RESOLVER
+)
 register_subject_verification_routes(app, verifier=SUBJECT_VERIFIER)
 register_authorization_routes(app, service=AUTHORIZATION_SERVICE)
 register_tenant_authorization_administration_routes(
