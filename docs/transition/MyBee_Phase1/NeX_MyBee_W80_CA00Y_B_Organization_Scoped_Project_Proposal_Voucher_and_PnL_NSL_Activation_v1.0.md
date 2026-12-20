@@ -3,7 +3,7 @@
 ## 1. Status And Authority
 
 - Decision date: `2026-12-20`
-- Status: `IMPLEMENTATION_IN_PROGRESS_B8_COMPLETE`
+- Status: `IMPLEMENTATION_IN_PROGRESS_B9_COMPLETE`
 - Repository: `nurigitdev/2607_nex_platform`
 - Reviewed branch: `codex/mybee-w80-diagnostic-logging`
 - Required predecessor: `W80-CA00Y-A` is `IMPLEMENTED_VERIFIED_STAGE_A_CLOSED`
@@ -497,6 +497,15 @@ coverage `94.07%`. See
 - verify set-based query plans, bounded latency, cursor behavior, and zero
   mutation;
 - verify installed registry/lock/readiness and rollback composition.
+
+As-Built status: `IMPLEMENTED_VERIFIED`. The protected runner applies the
+repository-discovered migration heads to isolated schemas on the actual
+EOS/OA/AE test databases, verifies admitted indexes and query plans, and
+executes the current/historical authority, revocation, restart, replay,
+cross-Tenant, privacy, and installed-readiness matrix. The matrix passed with
+`135 passed`; business-table counts were unchanged and all temporary schemas
+were removed. See
+`docs/slices/mybee_phase1_w80_ca00yb9_postgres_checkpoint_installed_readiness.md`.
 
 ### W80-CA00Y-B.10: Protected Live Acceptance And Closure
 
