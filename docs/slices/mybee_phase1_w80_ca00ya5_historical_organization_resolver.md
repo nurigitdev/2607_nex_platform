@@ -16,6 +16,9 @@
 - The result includes root, ordered ancestors, descendant subtree, roster,
   leadership assignments, completeness classes, and a semantic evidence hash.
 - Membership kind selection is typed and bounded to PRIMARY/SECONDARY.
+- Roster results are bounded to at most 100 rows per page and use a stable,
+  opaque cursor derived from the complete roster ordering key. Limit and cursor
+  selectors are included in the evidence hash.
 - Partial baselines before the requested observation fail with
   `HISTORICAL_ORGANIZATION_EVIDENCE_INCOMPLETE`.
 - Missing or broken parent identity, future time, invalid selectors, and
@@ -31,6 +34,7 @@ Fresh current OA and leadership authorization is added by `W80-CA00Y-A.6`.
 
 - Deterministic subtree, ancestor, roster, and leadership reconstruction.
 - Exact query replay returns the same evidence hash.
+- Multi-page roster traversal is deterministic and invalid cursors fail closed.
 - Partial pre-foundation, unknown identity, future-time, invalid-selector, and
   cross-Tenant denials are covered.
 - Remote model providers are not used.

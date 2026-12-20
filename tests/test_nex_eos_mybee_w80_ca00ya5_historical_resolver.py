@@ -190,3 +190,79 @@ def test_resolver_does_not_leak_cross_tenant_history() -> None:
             observation_time=BASELINE + timedelta(days=1),
         )
     assert error.value.error_code == "HISTORICAL_ORGANIZATION_NOT_FOUND"
+
+
+def test_resolver_pages_roster_with_a_deterministic_opaque_cursor() -> None:
+    engine, repository = _runtime()
+    _seed_projection(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            EOS_ORG_MEMBERSHIP_TABLE.insert().values(
+                tenant_id=TENANT,
+                org_membership_id="50000000-0000-4000-8000-000000000007",
+                org_unit_id=PART_ID,
+                principal_ref_type="oa.user",
+                principal_id="member-b",
+                membership_kind="PRIMARY",
+                status="ACTIVE",
+                effective_from=BASELINE - timedelta(days=365),
+                effective_until=None,
+                version=1,
+                created_at=BASELINE - timedelta(days=365),
+                updated_at=BASELINE,
+            )
+        )
+    repository.backfill_current_projection(tenant_id=TENANT)
+
+    first = repository.resolve_observation(
+        tenant_id=TENANT,
+        root_org_unit_id=TEAM_ID,
+        observation_time=BASELINE + timedelta(days=1),
+        roster_limit=1,
+    )
+    second = repository.resolve_observation(
+        tenant_id=TENANT,
+        root_org_unit_id=TEAM_ID,
+        observation_time=BASELINE + timedelta(days=1),
+        roster_limit=1,
+        roster_cursor=first["next_roster_cursor"],
+    )
+
+    assert [first["roster"][0]["principal_id"], second["roster"][0]["principal_id"]] == [
+        "member-a",
+        "member-b",
+    ]
+    assert first["next_roster_cursor"] is not None
+    assert second["next_roster_cursor"] is None
+    assert first["evidence_hash"] != second["evidence_hash"]
+
+    with pytest.raises(EosOrganizationHistoryError) as invalid:
+        repository.resolve_observation(
+            tenant_id=TENANT,
+            root_org_unit_id=TEAM_ID,
+            observation_time=BASELINE + timedelta(days=1),
+            roster_cursor="not-a-cursor",
+        )
+    assert invalid.value.error_code == "HISTORICAL_ORGANIZATION_SELECTOR_INVALID"
+
+    for invalid_limit in (True, 0, 1.5, 101):
+        with pytest.raises(EosOrganizationHistoryError) as invalid:
+            repository.resolve_observation(
+                tenant_id=TENANT,
+                root_org_unit_id=TEAM_ID,
+                observation_time=BASELINE + timedelta(days=1),
+                roster_limit=invalid_limit,  # type: ignore[arg-type]
+            )
+        assert invalid.value.error_code == "HISTORICAL_ORGANIZATION_SELECTOR_INVALID"
+
+    with pytest.raises(EosOrganizationHistoryError) as malformed_base64:
+        repository.resolve_observation(
+            tenant_id=TENANT,
+            root_org_unit_id=TEAM_ID,
+            observation_time=BASELINE + timedelta(days=1),
+            roster_cursor="%%%%",
+        )
+    assert (
+        malformed_base64.value.error_code
+        == "HISTORICAL_ORGANIZATION_SELECTOR_INVALID"
+    )

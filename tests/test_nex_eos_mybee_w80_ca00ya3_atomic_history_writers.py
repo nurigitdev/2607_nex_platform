@@ -184,6 +184,63 @@ def test_history_append_failure_rolls_back_current_projection(monkeypatch) -> No
         )
 
 
+def test_exact_create_replay_preserves_one_projection_and_history_event() -> None:
+    engine, factory, repository = _runtime()
+    command = OrgUnitInput(TENANT, ROOT_ID, "ROOT", "Root", "COMPANY", AT)
+
+    created = repository.create_org_unit(command, actor_subject_id="admin-a")
+    replayed = repository.create_org_unit(command, actor_subject_id="admin-b")
+
+    assert replayed["org_unit_id"] == created["org_unit_id"]
+    assert replayed["org_unit_code"] == created["org_unit_code"]
+    assert replayed["name"] == created["name"]
+    assert replayed["version"] == created["version"] == 1
+    with engine.connect() as connection:
+        assert (
+            connection.scalar(select(func.count()).select_from(EOS_ORG_UNIT_TABLE))
+            == 1
+        )
+        assert (
+            connection.scalar(
+                select(func.count()).select_from(EOS_ORG_UNIT_HISTORY_TABLE)
+            )
+            == 1
+        )
+    history = SqlAlchemyEosOrganizationHistoryRepository(factory).list_unit_history(
+        tenant_id=TENANT, org_unit_id=ROOT_ID
+    )
+    assert history[0]["actor_subject_id"] == "admin-a"
+
+
+def test_changed_create_replay_conflicts_without_projection_or_history_mutation() -> None:
+    engine, factory, repository = _runtime()
+    repository.create_org_unit(
+        OrgUnitInput(TENANT, ROOT_ID, "ROOT", "Root", "COMPANY", AT)
+    )
+
+    with pytest.raises(EosOrganizationError) as error:
+        repository.create_org_unit(
+            OrgUnitInput(TENANT, ROOT_ID, "ROOT", "Changed", "COMPANY", AT)
+        )
+
+    assert error.value.error_code == "EOS_ORGANIZATION_CONFLICT"
+    with engine.connect() as connection:
+        assert (
+            connection.scalar(select(func.count()).select_from(EOS_ORG_UNIT_TABLE))
+            == 1
+        )
+        assert (
+            connection.scalar(
+                select(func.count()).select_from(EOS_ORG_UNIT_HISTORY_TABLE)
+            )
+            == 1
+        )
+    history = SqlAlchemyEosOrganizationHistoryRepository(factory).list_unit_history(
+        tenant_id=TENANT, org_unit_id=ROOT_ID
+    )
+    assert history[0]["name"] == "Root"
+
+
 def test_no_change_transition_is_rejected_without_new_history() -> None:
     _engine, factory, repository = _runtime()
     _seed(repository)

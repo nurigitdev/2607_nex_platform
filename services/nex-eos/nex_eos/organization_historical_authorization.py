@@ -53,6 +53,8 @@ class EosOrganizationObservationAuthorizationService:
         query_semantics: Mapping[str, Any],
         include_descendants: bool = True,
         membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
+        roster_limit: int = 100,
+        roster_cursor: str | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         authority = self._current_authority(
@@ -70,6 +72,8 @@ class EosOrganizationObservationAuthorizationService:
             observation_time=observation_time,
             include_descendants=include_descendants,
             membership_kinds=membership_kinds,
+            roster_limit=roster_limit,
+            roster_cursor=roster_cursor,
         )
         query_body = {
             "tenant_id": tenant_id,

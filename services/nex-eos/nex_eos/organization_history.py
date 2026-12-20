@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -622,6 +625,8 @@ class SqlAlchemyEosOrganizationHistoryRepository:
         observation_time: datetime,
         include_descendants: bool = True,
         membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
+        roster_limit: int = 100,
+        roster_cursor: str | None = None,
     ) -> dict[str, Any]:
         tenant = _required_text("tenant_id", tenant_id)
         root_id = _required_text("root_org_unit_id", root_org_unit_id)
@@ -639,6 +644,17 @@ class SqlAlchemyEosOrganizationHistoryRepository:
                 "membership_kinds must contain PRIMARY or SECONDARY",
                 status_code=422,
             )
+        if (
+            isinstance(roster_limit, bool)
+            or not isinstance(roster_limit, int)
+            or not 1 <= roster_limit <= 100
+        ):
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+                "roster_limit must be between 1 and 100",
+                status_code=422,
+            )
+        cursor_key = _decode_roster_cursor(roster_cursor)
 
         with self._session_factory() as session:
             self._require_no_partial_gap(session, tenant_id=tenant, observed_at=at)
@@ -730,7 +746,7 @@ class SqlAlchemyEosOrganizationHistoryRepository:
             (active_units[item] for item in scope_ids),
             key=lambda row: (str(row["org_unit_code"]), str(row["org_unit_id"])),
         )
-        roster = sorted(
+        full_roster = sorted(
             (
                 row
                 for row in membership_rows.values()
@@ -748,7 +764,18 @@ class SqlAlchemyEosOrganizationHistoryRepository:
                 str(row["org_unit_id"]),
                 str(row["principal_id"]),
                 str(row["membership_kind"]),
+                str(row["org_membership_id"]),
             ),
+        )
+        if cursor_key is not None:
+            full_roster = [
+                row for row in full_roster if _roster_key(row) > cursor_key
+            ]
+        roster = full_roster[:roster_limit]
+        next_roster_cursor = (
+            _encode_roster_cursor(_roster_key(roster[-1]))
+            if len(full_roster) > roster_limit and roster
+            else None
         )
         leadership = sorted(
             (
@@ -780,6 +807,9 @@ class SqlAlchemyEosOrganizationHistoryRepository:
             "observation_time": at.isoformat(timespec="microseconds"),
             "include_descendants": include_descendants,
             "membership_kinds": list(kinds),
+            "roster_limit": roster_limit,
+            "roster_cursor": roster_cursor,
+            "next_roster_cursor": next_roster_cursor,
             "root": _wire_history(root),
             "ancestors": [_wire_history(row) for row in ancestors],
             "subtree_units": [_wire_history(row) for row in scoped_units],
@@ -1041,3 +1071,46 @@ def _semantic(value: Any) -> Any:
     if isinstance(value, uuid.UUID):
         return str(value)
     return value
+
+
+def _roster_key(row: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    return (
+        str(row["org_unit_id"]),
+        str(row["principal_id"]),
+        str(row["membership_kind"]),
+        str(row["org_membership_id"]),
+    )
+
+
+def _encode_roster_cursor(key: tuple[str, str, str, str]) -> str:
+    payload = json.dumps(key, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_roster_cursor(value: str | None) -> tuple[str, str, str, str] | None:
+    if value is None:
+        return None
+    try:
+        normalized = str(value).strip()
+        if not normalized or len(normalized) > 2048:
+            raise ValueError
+        padded = normalized + "=" * (-len(normalized) % 4)
+        decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if (
+            not isinstance(decoded, list)
+            or len(decoded) != 4
+            or any(not isinstance(item, str) or not item for item in decoded)
+        ):
+            raise ValueError
+        return tuple(decoded)  # type: ignore[return-value]
+    except (
+        ValueError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        binascii.Error,
+    ) as exc:
+        raise EosOrganizationHistoryError(
+            "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+            "roster_cursor is invalid",
+            status_code=422,
+        ) from exc

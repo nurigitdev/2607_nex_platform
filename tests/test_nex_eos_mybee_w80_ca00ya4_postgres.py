@@ -18,7 +18,7 @@ from nex_eos import (
 from nex_runtime import psycopg_database_url
 from psycopg import sql
 from run_migrations import run_service_migrations
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
@@ -55,6 +55,12 @@ def test_legacy_projection_backfill_is_partial_and_restart_safe_on_postgres() ->
         now = datetime.now(UTC) - timedelta(days=1)
         with engine.begin() as connection:
             connection.execute(
+                text(
+                    "ALTER TABLE eos_org_unit DISABLE TRIGGER "
+                    "trg_eos_org_unit_history_required"
+                )
+            )
+            connection.execute(
                 EOS_ORG_UNIT_TABLE.insert().values(
                     tenant_id="Y4PG",
                     org_unit_id="40000000-0000-4000-8000-000000000001",
@@ -68,6 +74,12 @@ def test_legacy_projection_backfill_is_partial_and_restart_safe_on_postgres() ->
                     version=7,
                     created_at=now - timedelta(days=365),
                     updated_at=now,
+                )
+            )
+            connection.execute(
+                text(
+                    "ALTER TABLE eos_org_unit ENABLE TRIGGER "
+                    "trg_eos_org_unit_history_required"
                 )
             )
 

@@ -92,6 +92,10 @@ current EOS leadership are always evaluated at authorization time; historical
 organization structure and roster are resolved independently at observation
 time. Former leadership never revives access, incomplete pre-foundation history
 fails closed, and Stage A activates no NSL, Web query, process, worker, or queue.
+Stage A is now implemented and verified. `W80-CA00Y-B` may proceed against the
+query-bound, read-only observation receipt for the admitted current hierarchy;
+split/merge succession remains blocked until a separate lineage contract is
+approved.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

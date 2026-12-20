@@ -3,7 +3,7 @@
 ## 1. Status And Authority
 
 - Decision date: `2026-12-20`
-- Status: `DESIGN_FROZEN_IMPLEMENTATION_PENDING`
+- Status: `IMPLEMENTED_VERIFIED_STAGE_A_CLOSED`
 - Repository: `nurigitdev/2607_nex_platform`
 - Reviewed branch: `codex/mybee-w80-diagnostic-logging`
 - Entry baselines: `W80-CA00M`, `W80-CA00N`, `W80-CA00T`,
@@ -23,6 +23,16 @@ Historical leadership evidence never restores an old permission. Every read
 must separate the current authorization time from the historical observation
 time and must revalidate the current OA identity, Tenant, scope, and active
 leadership assignment before historical organization evidence is resolved.
+
+Implementation closed on `2026-12-20` through `W80-CA00Y-A.1~A.7`.
+Migrations `2579_eos_organization_history` and
+`2580_eos_organization_history_writer_guard` establish immutable history and
+require each current-projection INSERT/UPDATE to commit with a matching typed
+history version. Actual isolated EOS/OA PostgreSQL gates, restart/replay,
+concurrency, revocation, receipt, immutability, zero-business-mutation, and
+zero-residue checks passed. Stage B is admitted only for the current typed
+hierarchy and receipt contract; organization split/merge succession remains
+unsupported and must fail closed as unproven lineage.
 
 ## 2. Product Goal
 

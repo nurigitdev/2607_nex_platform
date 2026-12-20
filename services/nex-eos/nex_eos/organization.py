@@ -247,6 +247,24 @@ class SqlAlchemyEosOrganizationRepository:
     ) -> dict[str, Any]:
         record = _org_unit_record(value)
         with self._transaction() as transaction:
+            replay = _exact_create_replay(
+                transaction.db,
+                EOS_ORG_UNIT_TABLE,
+                id_column="org_unit_id",
+                record=record,
+                semantic_fields=(
+                    "org_unit_code",
+                    "name",
+                    "org_unit_type",
+                    "parent_org_unit_id",
+                    "status",
+                    "effective_from",
+                    "effective_until",
+                    "version",
+                ),
+            )
+            if replay is not None:
+                return replay
             if value.parent_org_unit_id is not None:
                 _require_reference(
                     transaction.db,
@@ -271,6 +289,15 @@ class SqlAlchemyEosOrganizationRepository:
     def create_position(self, value: PositionInput) -> dict[str, Any]:
         record = _position_record(value)
         with self._transaction() as transaction:
+            replay = _exact_create_replay(
+                transaction.db,
+                EOS_POSITION_TABLE,
+                id_column="position_id",
+                record=record,
+                semantic_fields=("position_type", "org_unit_id", "status"),
+            )
+            if replay is not None:
+                return replay
             _require_active_reference(
                 transaction.db,
                 EOS_ORG_UNIT_TABLE,
@@ -292,6 +319,23 @@ class SqlAlchemyEosOrganizationRepository:
     ) -> dict[str, Any]:
         record = _assignment_record(value)
         with self._transaction() as transaction:
+            replay = _exact_create_replay(
+                transaction.db,
+                EOS_POSITION_ASSIGNMENT_TABLE,
+                id_column="position_assignment_id",
+                record=record,
+                semantic_fields=(
+                    "position_id",
+                    "principal_ref_type",
+                    "principal_id",
+                    "effective_from",
+                    "effective_until",
+                    "status",
+                    "version",
+                ),
+            )
+            if replay is not None:
+                return replay
             position = (
                 transaction.db.execute(
                     select(EOS_POSITION_TABLE).where(
@@ -353,6 +397,24 @@ class SqlAlchemyEosOrganizationRepository:
     ) -> dict[str, Any]:
         record = _membership_record(value)
         with self._transaction() as transaction:
+            replay = _exact_create_replay(
+                transaction.db,
+                EOS_ORG_MEMBERSHIP_TABLE,
+                id_column="org_membership_id",
+                record=record,
+                semantic_fields=(
+                    "org_unit_id",
+                    "principal_ref_type",
+                    "principal_id",
+                    "membership_kind",
+                    "status",
+                    "effective_from",
+                    "effective_until",
+                    "version",
+                ),
+            )
+            if replay is not None:
+                return replay
             _require_active_reference(
                 transaction.db,
                 EOS_ORG_UNIT_TABLE,
@@ -604,7 +666,6 @@ class SqlAlchemyEosOrganizationRepository:
                     "Organization unit revision is stale",
                     status_code=409,
                 )
-            changed_name = False
             changed_parent = False
             changed_status = False
             now = datetime.now(UTC)
@@ -615,7 +676,6 @@ class SqlAlchemyEosOrganizationRepository:
             if name is not None:
                 normalized_name = _text("name", name, 256)
                 values["name"] = normalized_name
-                changed_name = normalized_name != current["name"]
             if parent_org_unit_id is not None:
                 parent_id = _uuid("parent_org_unit_id", parent_org_unit_id)
                 _require_active_reference(
@@ -640,13 +700,7 @@ class SqlAlchemyEosOrganizationRepository:
                 elif changed_status:
                     values["effective_from"] = now
                     values["effective_until"] = None
-            if not (changed_name or changed_parent or changed_status):
-                raise EosOrganizationError(
-                    "EOS_ORGANIZATION_NO_CHANGE",
-                    "Organization revision does not change admitted state",
-                    status_code=409,
-                )
-            transaction.db.execute(
+            update_result = transaction.db.execute(
                 EOS_ORG_UNIT_TABLE.update()
                 .where(
                     EOS_ORG_UNIT_TABLE.c.tenant_id == tenant,
@@ -655,6 +709,12 @@ class SqlAlchemyEosOrganizationRepository:
                 )
                 .values(**values)
             )
+            if update_result.rowcount != 1:
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_VERSION_CONFLICT",
+                    "Organization unit revision lost a concurrent update",
+                    status_code=409,
+                )
             updated = (
                 transaction.db.execute(
                     select(EOS_ORG_UNIT_TABLE).where(
@@ -789,7 +849,7 @@ class SqlAlchemyEosOrganizationRepository:
             else:
                 values["effective_from"] = now
                 values["effective_until"] = None
-            transaction.db.execute(
+            update_result = transaction.db.execute(
                 table.update()
                 .where(
                     table.c.tenant_id == tenant,
@@ -798,6 +858,12 @@ class SqlAlchemyEosOrganizationRepository:
                 )
                 .values(**values)
             )
+            if update_result.rowcount != 1:
+                raise EosOrganizationError(
+                    "EOS_ORGANIZATION_VERSION_CONFLICT",
+                    "Organization assignment transition lost a concurrent update",
+                    status_code=409,
+                )
             updated = (
                 transaction.db.execute(
                     select(table).where(
@@ -1294,6 +1360,46 @@ def _require_reference(
             "Referenced organization record was not found in tenant scope",
             status_code=422,
         )
+
+
+def _exact_create_replay(
+    session: Session,
+    table: Table,
+    *,
+    id_column: str,
+    record: dict[str, Any],
+    semantic_fields: tuple[str, ...],
+) -> dict[str, Any] | None:
+    existing = (
+        session.execute(
+            select(table).where(
+                table.c.tenant_id == record["tenant_id"],
+                table.c[id_column] == record[id_column],
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if existing is None:
+        return None
+    if all(
+        _semantic_value(existing[field]) == _semantic_value(record[field])
+        for field in semantic_fields
+    ):
+        return dict(existing)
+    raise EosOrganizationError(
+        "EOS_ORGANIZATION_CONFLICT",
+        "Organization create replay differs from existing semantics",
+        status_code=409,
+    )
+
+
+def _semantic_value(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return (value.replace(tzinfo=UTC) if value.tzinfo is None else value).astimezone(
+            UTC
+        )
+    return str(value) if isinstance(value, uuid.UUID) else value
 
 
 def _require_active_reference(

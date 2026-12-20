@@ -102,7 +102,8 @@ def run_audit(root: Path = ROOT) -> dict[str, Any]:
                 "def _transition_record(",
                 "table.update()",
                 '"version": expected + 1',
-                "version=expected + 1",
+                "EOS_ORG_UNIT_TABLE.c.version == expected",
+                "table.c.version == expected",
             )
         ),
         "no_direct_product_table_mutation": not product_mutations,

@@ -17,7 +17,7 @@ from nex_eos import (
 )
 from nex_runtime import psycopg_database_url
 from psycopg import sql
-from run_migrations import run_service_migrations
+from run_migrations import load_migrations, run_service_migrations
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
@@ -56,7 +56,7 @@ def test_organization_history_migration_and_immutability_on_postgres() -> None:
         migration = run_service_migrations(
             "nex-eos", database_url=scoped, profile="test"
         )
-        assert migration.applied[-1] == "2579_eos_organization_history"
+        assert migration.applied[-1] == load_migrations("nex-eos")[-1].version
         engine = create_engine(scoped, pool_pre_ping=True)
         factory = sessionmaker(bind=engine, expire_on_commit=False)
         unit = SqlAlchemyEosOrganizationRepository(factory).create_org_unit(
