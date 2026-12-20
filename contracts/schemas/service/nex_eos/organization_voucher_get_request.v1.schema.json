@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/organization-voucher-get-request.v1.json",
+  "title": "Organization Voucher Get Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["voucher_no", "resource_selector", "organization_scope"],
+  "properties": {
+    "voucher_no": {"type": "string", "minLength": 1, "maxLength": 64},
+    "resource_selector": {"type": "object"},
+    "organization_scope": {"$ref": "organization_scope_selector.v1.schema.json"}
+  }
+}

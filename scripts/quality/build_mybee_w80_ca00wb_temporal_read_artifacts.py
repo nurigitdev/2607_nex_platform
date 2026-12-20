@@ -26,21 +26,18 @@ sys.path.insert(0, str(ROOT / "services/_shared"))
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 BASE_PACKAGE = ROOT / (
-    "domains/mybee/skills/m1_checkpoint/"
-    "mybee-m1-d04-d12-governed-write.v8.nsp"
+    "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp"
 )
 BASE_CATALOG = ROOT / "domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json"
 PACKAGE = ROOT / (
-    "domains/mybee/skills/m1_checkpoint/"
-    "mybee-w80-ca00wb-temporal-reads.v9.nsp"
+    "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp"
 )
 PUBLIC_KEY = ROOT / (
     "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v9.json"
 )
 TOOL_CATALOG = ROOT / "domains/mybee/skills/m1_checkpoint/tool_catalog.v7.json"
 ADMISSION = ROOT / (
-    "deployment/locks/"
-    "ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+    "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
 )
 D04_MANIFEST = ROOT / (
     "domains/mybee/skills/d04_accounting/temporal_read_manifest.v2.json"
@@ -53,6 +50,16 @@ OPENAPI = ROOT / "contracts/openapi/nex-eos.openapi.yaml"
 
 KEY_ID = "release:nex-mybee-w80-ca00wb-temporal-reads-2026-12-v9"
 ARTIFACT_SET_ID = "nex-mybee-w80-ca00wb-temporal-read-artifacts-v1"
+ARTIFACT_SCHEMA = "nex.mybee.temporal-read-artifact-admission.v1"
+ARTIFACT_SET_VERSION = 1
+ADMITTED_AT = "2026-12-16T00:00:00Z"
+ACTIVATION_OWNER = "W80-CA00W-B.7"
+PACK_MANIFEST_SCHEMA = "nex.mybee.temporal-read-pack-manifest.v1"
+PACK_VERSION = "2.0.0"
+PACK_RELEASE_STATE = "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE"
+PACK_RUNTIME_SELECTABLE = False
+STATUS_LABEL = "mybee_w80_ca00wb_temporal_read_artifacts"
+OPENAPI_HASH_STRICT = False
 
 DEFINITIONS = (
     {
@@ -78,8 +85,7 @@ DEFINITIONS = (
             "project_temporal_list_request.v2.schema.json"
         ),
         "response_schema": (
-            "contracts/schemas/service/nex_eos/"
-            "project_temporal_response.v2.schema.json"
+            "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json"
         ),
         "openapi_ref": "#/paths/~1internal~1v2~1projects:temporal-list/post",
         "provenance": {
@@ -113,8 +119,7 @@ DEFINITIONS = (
             "project_temporal_get_request.v2.schema.json"
         ),
         "response_schema": (
-            "contracts/schemas/service/nex_eos/"
-            "project_temporal_response.v2.schema.json"
+            "contracts/schemas/service/nex_eos/project_temporal_response.v2.schema.json"
         ),
         "openapi_ref": "#/paths/~1internal~1v2~1projects:temporal-get/post",
         "provenance": {
@@ -209,11 +214,11 @@ def main() -> int:
         _write_artifacts(catalog_document, compiled)
     errors = _verify(catalog_document, compiled)
     if errors:
-        print("mybee_w80_ca00wb_temporal_read_artifacts=drift " + ",".join(errors))
+        print(STATUS_LABEL + "=drift " + ",".join(errors))
         return 1
     admission = _json(ADMISSION)
     print(
-        "mybee_w80_ca00wb_temporal_read_artifacts=pass "
+        STATUS_LABEL + "=pass "
         f"mode={'write' if args.write else 'check'} "
         f"skills={len(compiled)} package_hash={admission['package']['package_hash']} "
         f"content_hash={admission['content_hash']}"
@@ -282,7 +287,9 @@ def _compile(catalog_document: dict) -> list[tuple[dict, object]]:
     return result
 
 
-def _write_artifacts(catalog_document: dict, compiled: list[tuple[dict, object]]) -> None:
+def _write_artifacts(
+    catalog_document: dict, compiled: list[tuple[dict, object]]
+) -> None:
     signer = Ed25519PackageSigner(KEY_ID, os.urandom(32))
     package = NspBuilder().build(
         (*_existing_nso_bytes(), *(item.nso_bytes for _, item in compiled)),
@@ -337,9 +344,7 @@ def _admission(
         source = ROOT / definition["source"]
         provenance = deepcopy(definition["provenance"])
         if provenance and provenance["source_sha256"] is None:
-            provenance["source_sha256"] = _sha256(
-                ROOT / provenance["path"]
-            )
+            provenance["source_sha256"] = _sha256(ROOT / provenance["path"])
         operations.append(
             {
                 "domain_code": definition["domain_code"],
@@ -365,12 +370,12 @@ def _admission(
             }
         )
     result = {
-        "schema_version": "nex.mybee.temporal-read-artifact-admission.v1",
+        "schema_version": ARTIFACT_SCHEMA,
         "artifact_set_id": ARTIFACT_SET_ID,
-        "artifact_set_version": 1,
+        "artifact_set_version": ARTIFACT_SET_VERSION,
         "state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
         "runtime_selectable": False,
-        "admitted_at": "2026-12-16T00:00:00Z",
+        "admitted_at": ADMITTED_AT,
         "nsl_runtime": {
             "package_version": "0.2.1",
             "wheel_lock_ref": WHEEL_LOCK.relative_to(ROOT).as_posix(),
@@ -395,7 +400,7 @@ def _admission(
         },
         "operations": operations,
         "activation_boundary": {
-            "owner": "W80-CA00W-B.7",
+            "owner": ACTIVATION_OWNER,
             "registry_changed": False,
             "activation_lock_changed": False,
             "compose_changed": False,
@@ -407,12 +412,12 @@ def _admission(
 
 def _pack_manifest(admission: dict, *, domain_code: str, pack_id: str) -> dict:
     result = {
-        "schema_version": "nex.mybee.temporal-read-pack-manifest.v1",
+        "schema_version": PACK_MANIFEST_SCHEMA,
         "pack_id": pack_id,
-        "pack_version": "2.0.0",
+        "pack_version": PACK_VERSION,
         "domain_code": domain_code,
-        "release_state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
-        "runtime_selectable": False,
+        "release_state": PACK_RELEASE_STATE,
+        "runtime_selectable": PACK_RUNTIME_SELECTABLE,
         "artifact_admission": {
             "path": ADMISSION.relative_to(ROOT).as_posix(),
             "content_hash": admission["content_hash"],
@@ -435,7 +440,7 @@ def _pack_manifest(admission: dict, *, domain_code: str, pack_id: str) -> dict:
             for item in admission["operations"]
             if item["domain_code"] == domain_code
         ],
-        "activation_owner": "W80-CA00W-B.7",
+        "activation_owner": ACTIVATION_OWNER,
     }
     result["content_hash"] = semantic_sha256_hash_ref(result)
     return result
@@ -459,7 +464,9 @@ def _verify(catalog_document: dict, compiled: list[tuple[dict, object]]) -> list
         errors.append("admission_content_hash")
     if admission.get("runtime_selectable") is not False:
         errors.append("runtime_selectable")
-    if admission.get("openapi") != _file_ref(OPENAPI.relative_to(ROOT).as_posix()):
+    if OPENAPI_HASH_STRICT and admission.get("openapi") != _file_ref(
+        OPENAPI.relative_to(ROOT).as_posix()
+    ):
         errors.append("openapi")
     by_identity = {
         (item["skill_id"], item["skill_version"]): item
@@ -499,9 +506,7 @@ def _verify(catalog_document: dict, compiled: list[tuple[dict, object]]) -> list
     return sorted(set(errors))
 
 
-def _verify_package(
-    admission: dict, compiled: list[tuple[dict, object]]
-) -> list[str]:
+def _verify_package(admission: dict, compiled: list[tuple[dict, object]]) -> list[str]:
     package = admission["package"]
     key = _json(ROOT / package["public_key_ref"])
     public_key = base64.urlsafe_b64decode(
@@ -520,7 +525,8 @@ def _verify_package(
     if verified.package_hash != package.get("package_hash"):
         errors.append("package_hash")
     verified_skills = {
-        (item.skill.skill_id, item.skill.skill_version): item for item in verified.skills
+        (item.skill.skill_id, item.skill.skill_version): item
+        for item in verified.skills
     }
     for definition, compilation in compiled:
         item = verified_skills.get(

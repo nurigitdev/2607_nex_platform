@@ -137,7 +137,7 @@ def audit_product_runtime_deployment(root: Path = ROOT) -> dict[str, Any]:
     container = sources["deployment/oci/canonical-platform-ae-runtime.Containerfile"]
     if "COPY --chown=65532:65532 fixtures" in container:
         issues.append("business fixtures are packaged into the product runtime image")
-    if "ae-mybee-m1-runtime-admission.v10.json" not in container:
+    if "ae-mybee-m1-runtime-admission.v11.json" not in container:
         issues.append("generalized product runtime admission is not packaged")
     if "NEX_AE_NSL_BUNDLE_MANIFEST" in container or "golden-a" in container:
         issues.append("historical Golden A bundle remains in active image")
@@ -145,13 +145,15 @@ def audit_product_runtime_deployment(root: Path = ROOT) -> dict[str, Any]:
     registry = json.loads(
         (
             root
-            / "deployment/environments/ae-product-capability-registry.mybee-m1.v10.json"
+            / "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json"
         ).read_text(encoding="utf-8")
     )
     capability_ids = [
         item["capability"]["capability_id"] for item in registry["registrations"]
     ]
     if capability_ids != [
+        "BUSINESS.PROPOSAL.GET",
+        "BUSINESS.PROPOSAL.LIST",
         "FINANCE.COST_ALLOCATION.RUN",
         "FINANCE.COST_ALLOCATION.VERIFY",
         "FINANCE.FX_RATE.HISTORY",
@@ -160,6 +162,8 @@ def audit_product_runtime_deployment(root: Path = ROOT) -> dict[str, Any]:
         "FINANCE.PROJECT_PNL.LIST",
         "FINANCE.PROJECT_PNL.RECONCILE",
         "FINANCE.VOUCHER.APPROVE_AND_POST",
+        "FINANCE.VOUCHER.GET",
+        "FINANCE.VOUCHER.LIST",
         "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
         "PROJECT.BUSINESS_READINESS.GET",
         "PROJECT.PROJECT.GET",

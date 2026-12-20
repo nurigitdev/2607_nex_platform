@@ -65,6 +65,7 @@ ADMITTED_AT = "2026-12-16T06:00:00Z"
 DECISION_ID = "W80-CA00W-B.7-TEMPORAL-READ-ACTIVATION"
 ROLLBACK_ID = "W80-CA00W-B.7-TEMPORAL-READ-ROLLBACK"
 STATUS_LABEL = "mybee_w80_ca00wb7_temporal_read_release"
+COORDINATOR_RELEASE_VERSION = 10
 
 TEMPORAL_CAPABILITIES = frozenset(
     {
@@ -80,6 +81,13 @@ NEW_CAPABILITIES = frozenset(
         "PROJECT.PROJECT.GET",
         "FINANCE.PROJECT_PNL.LIST",
     }
+)
+REVERTED_CAPABILITIES = (
+    {
+        "capability_id": "FINANCE.PROJECT_PNL.GET",
+        "from_version": "2.0.0",
+        "to_version": "1.0.0",
+    },
 )
 
 
@@ -112,7 +120,7 @@ def main() -> int:
         build_product_coordinator_activation_documents(
             product_capabilities=capabilities,
             repository_root=ROOT,
-            release_version=10,
+            release_version=COORDINATOR_RELEASE_VERSION,
         )
     )
     allocation_activation, allocation_rollback = (
@@ -277,13 +285,7 @@ def _rollback() -> dict[str, object]:
         "target_runtime_activation_hash": activation["content_hash"],
         "retained_capabilities": admission["runtime_selectable_capabilities"],
         "removed_capabilities": sorted(NEW_CAPABILITIES),
-        "reverted_capabilities": [
-            {
-                "capability_id": "FINANCE.PROJECT_PNL.GET",
-                "from_version": "2.0.0",
-                "to_version": "1.0.0",
-            }
-        ],
+        "reverted_capabilities": list(REVERTED_CAPABILITIES),
         "database_rollback_required": False,
         "process_topology_change_required": False,
     }

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/project-temporal-get-request.v3.json",
+  "title": "Organization Temporal Project Get Request v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project_code", "selector", "organization_scope"],
+  "properties": {
+    "project_code": {"type": "string", "pattern": "^[A-Z0-9]{4}[DMSOIG][0-9]{6}$"},
+    "selector": {"type": "object"},
+    "organization_scope": {"$ref": "organization_scope_selector.v1.schema.json"}
+  }
+}

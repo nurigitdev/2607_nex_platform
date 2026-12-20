@@ -1,0 +1,29 @@
+language NSL "0.2";
+
+skill PROJECT.PROJECT.LIST {
+    version "3.0.0";
+    risk READ_ONLY;
+    requires { tool PROJECT.PROJECT.LIST version "3.0.0"; }
+    limits { tool_calls 1; loop_iterations 1; emitted_rows 1; collection_size 1; }
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification INTERNAL;
+        temporal_selector_json: String classification INTERNAL;
+        organization_scope_json: String classification INTERNAL;
+        limit: Int classification INTERNAL;
+        cursor: String classification INTERNAL;
+    }
+    output {
+        project_list_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+    let result = read PROJECT.PROJECT.LIST(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        temporal_selector_json: temporal_selector_json,
+        organization_scope_json: organization_scope_json,
+        limit: limit,
+        cursor: cursor
+    );
+    emit { project_list_result_json: result.project_list_result_json; result_hash: result.result_hash; }
+}

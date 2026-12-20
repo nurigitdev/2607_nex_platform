@@ -293,7 +293,9 @@ def test_temporal_adapter_fails_closed_for_non_object_selector(arguments: dict) 
     assert exc_info.value.error_code == "ae.nsl_eos_read.arguments_invalid"
 
 
-def test_temporal_adapter_admits_hash_bound_empty_owner_response_without_decision() -> None:
+def test_temporal_adapter_admits_hash_bound_empty_owner_response_without_decision() -> (
+    None
+):
     payload = _with_hash(
         {
             "schema_version": "eos.temporal-project-list.v1",
@@ -400,9 +402,9 @@ def test_canonical_deployment_uses_exact_temporal_release_set() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v9.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v10.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v10.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v10.json") == 2
-    assert compose.count("tool_catalog.v7.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v10.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v11.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v11.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v11.json") == 2
+    assert compose.count("tool_catalog.v8.json") == 2
     assert "ae-mybee-m1-signed-skill-checkpoint.v8.json" not in compose

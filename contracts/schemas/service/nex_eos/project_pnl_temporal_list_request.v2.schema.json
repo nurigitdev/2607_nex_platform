@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/project-pnl-temporal-list-request.v2.json",
+  "title": "Organization Temporal Project P&L List Request v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["selector", "organization_scope"],
+  "properties": {
+    "selector": {"type": "object"},
+    "organization_scope": {"$ref": "organization_scope_selector.v1.schema.json"},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+    "cursor": {"type": ["string", "null"], "minLength": 1, "maxLength": 8192}
+  }
+}

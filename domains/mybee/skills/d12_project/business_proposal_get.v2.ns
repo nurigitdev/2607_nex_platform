@@ -1,0 +1,27 @@
+language NSL "0.2";
+
+skill BUSINESS.PROPOSAL.GET {
+    version "2.0.0";
+    risk READ_ONLY;
+    requires { tool BUSINESS.PROPOSAL.GET version "2.0.0"; }
+    limits { tool_calls 1; loop_iterations 1; emitted_rows 1; collection_size 1; }
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification INTERNAL;
+        proposal_no: String classification INTERNAL;
+        resource_selector_json: String classification INTERNAL;
+        organization_scope_json: String classification INTERNAL;
+    }
+    output {
+        proposal_get_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+    let result = read BUSINESS.PROPOSAL.GET(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        proposal_no: proposal_no,
+        resource_selector_json: resource_selector_json,
+        organization_scope_json: organization_scope_json
+    );
+    emit { proposal_get_result_json: result.proposal_get_result_json; result_hash: result.result_hash; }
+}

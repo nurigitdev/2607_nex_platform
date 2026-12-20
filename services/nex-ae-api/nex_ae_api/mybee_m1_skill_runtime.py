@@ -17,7 +17,11 @@ from mybee_ax.integrations import (
     M1_PROJECT_PNL_GET_CAPABILITY_ID,
     M1_PROJECT_PNL_LIST_CAPABILITY_ID,
     M1_PROJECT_WORK_ASSIGNMENT_LIST_CAPABILITY_ID,
+    M1_PROPOSAL_GET_CAPABILITY_ID,
+    M1_PROPOSAL_LIST_CAPABILITY_ID,
     M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
+    M1_VOUCHER_GET_CAPABILITY_ID,
+    M1_VOUCHER_LIST_CAPABILITY_ID,
     load_m1_signed_skill_release,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -45,6 +49,7 @@ from nex_ae_api.nsl_eos_read_wave import (
     HttpEosCostAllocationVerifyAdapter,
     HttpEosFxRateHistoryAdapter,
     HttpEosFxRateResolveAdapter,
+    HttpEosOrganizationResourceReadAdapter,
     HttpEosProjectBusinessReadinessAdapter,
     HttpEosProjectPnlGetAdapter,
     HttpEosProjectWorkAssignmentListAdapter,
@@ -82,6 +87,7 @@ def build_mybee_m1_operation_adapter_registry(
     include_remaining_read_wave: bool = False,
     include_voucher_candidate_create: bool = False,
     include_temporal_read_wave: bool = False,
+    include_organization_read_wave: bool = False,
 ) -> ProductOperationAdapterRegistry:
     registrations = [
         ProductOperationAdapterRegistration(
@@ -235,6 +241,43 @@ def build_mybee_m1_operation_adapter_registry(
                 ),
             )
         )
+    if include_organization_read_wave:
+        registrations.extend(
+            (
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROPOSAL_LIST_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-organization-proposal-list-read:v1",
+                    operation_ids=(M1_PROPOSAL_LIST_CAPABILITY_ID,),
+                    factory=_build_organization_proposal_list_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_PROPOSAL_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-organization-proposal-get-read:v1",
+                    operation_ids=(M1_PROPOSAL_GET_CAPABILITY_ID,),
+                    factory=_build_organization_proposal_get_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_VOUCHER_LIST_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-organization-voucher-list-read:v1",
+                    operation_ids=(M1_VOUCHER_LIST_CAPABILITY_ID,),
+                    factory=_build_organization_voucher_list_adapters,
+                ),
+                ProductOperationAdapterRegistration(
+                    capability_id=M1_VOUCHER_GET_CAPABILITY_ID,
+                    operation_semantics="READ",
+                    backend_profile=MYBEE_M1_BACKEND_PROFILE,
+                    adapter_id="nex-ae:eos-organization-voucher-get-read:v1",
+                    operation_ids=(M1_VOUCHER_GET_CAPABILITY_ID,),
+                    factory=_build_organization_voucher_get_adapters,
+                ),
+            )
+        )
     return ProductOperationAdapterRegistry(registrations)
 
 
@@ -350,6 +393,81 @@ def _build_temporal_project_pnl_get_adapters(
     )
 
 
+def _organization_resource_adapter(
+    context: ProductOperationAdapterContext,
+    *,
+    operation_id: str,
+    path: str,
+    schema_version: str,
+    output_field: str,
+    identity_field: str | None = None,
+) -> ProductOperationAdapterSet:
+    base_url, token = _read_wave_configuration(context)
+    return ProductOperationAdapterSet(
+        tool_handlers={
+            operation_id: HttpEosOrganizationResourceReadAdapter(
+                base_url=base_url,
+                service_token=token,
+                operation_id=operation_id,
+                path=path,
+                schema_version=schema_version,
+                output_field=output_field,
+                identity_field=identity_field,
+            )
+        }
+    )
+
+
+def _build_organization_proposal_list_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    return _organization_resource_adapter(
+        context,
+        operation_id=M1_PROPOSAL_LIST_CAPABILITY_ID,
+        path="/internal/v2/business-proposals:temporal-list",
+        schema_version="eos.organization-proposal-list.v1",
+        output_field="proposal_list_result_json",
+    )
+
+
+def _build_organization_proposal_get_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    return _organization_resource_adapter(
+        context,
+        operation_id=M1_PROPOSAL_GET_CAPABILITY_ID,
+        path="/internal/v2/business-proposals:temporal-get",
+        schema_version="eos.organization-proposal-get.v1",
+        output_field="proposal_get_result_json",
+        identity_field="proposal_no",
+    )
+
+
+def _build_organization_voucher_list_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    return _organization_resource_adapter(
+        context,
+        operation_id=M1_VOUCHER_LIST_CAPABILITY_ID,
+        path="/internal/v2/vouchers:temporal-list",
+        schema_version="eos.organization-voucher-list.v1",
+        output_field="voucher_list_result_json",
+    )
+
+
+def _build_organization_voucher_get_adapters(
+    context: ProductOperationAdapterContext,
+) -> ProductOperationAdapterSet:
+    return _organization_resource_adapter(
+        context,
+        operation_id=M1_VOUCHER_GET_CAPABILITY_ID,
+        path="/internal/v2/vouchers:temporal-get",
+        schema_version="eos.organization-voucher-get.v1",
+        output_field="voucher_get_result_json",
+        identity_field="voucher_no",
+    )
+
+
 def _build_project_business_readiness_adapters(
     context: ProductOperationAdapterContext,
 ) -> ProductOperationAdapterSet:
@@ -453,6 +571,9 @@ def build_mybee_m1_verified_skill_catalog(
                 _release_has_voucher_candidate_create(release)
             ),
             include_temporal_read_wave=_release_has_temporal_read_wave(release),
+            include_organization_read_wave=(
+                _release_has_organization_read_wave(release)
+            ),
         ),
     )
 
@@ -469,6 +590,7 @@ def build_mybee_m1_runtime_admission(
         include_remaining_read_wave=_release_has_remaining_read_wave(release),
         include_voucher_candidate_create=_release_has_voucher_candidate_create(release),
         include_temporal_read_wave=_release_has_temporal_read_wave(release),
+        include_organization_read_wave=_release_has_organization_read_wave(release),
     )
     catalog = VerifiedProductSkillCatalog(
         release=release,
@@ -552,11 +674,31 @@ def _release_has_temporal_read_wave(release: object) -> bool:
         (skill.capability_id, skill.skill_id, skill.skill_version)
         for skill in getattr(release, "skills", ())
     }
-    return {
+    legacy = {
         (M1_PROJECT_LIST_CAPABILITY_ID, "PROJECT.PROJECT.LIST", "2.0.0"),
         (M1_PROJECT_GET_CAPABILITY_ID, "PROJECT.PROJECT.GET", "2.0.0"),
         (M1_PROJECT_PNL_LIST_CAPABILITY_ID, "FINANCE.PROJECT_PNL.LIST", "1.0.0"),
         (M1_PROJECT_PNL_GET_CAPABILITY_ID, "FINANCE.PROJECT_PNL.GET", "2.0.0"),
+    }
+    organization = {
+        (M1_PROJECT_LIST_CAPABILITY_ID, "PROJECT.PROJECT.LIST", "3.0.0"),
+        (M1_PROJECT_GET_CAPABILITY_ID, "PROJECT.PROJECT.GET", "3.0.0"),
+        (M1_PROJECT_PNL_LIST_CAPABILITY_ID, "FINANCE.PROJECT_PNL.LIST", "2.0.0"),
+        (M1_PROJECT_PNL_GET_CAPABILITY_ID, "FINANCE.PROJECT_PNL.GET", "3.0.0"),
+    }
+    return legacy <= identities or organization <= identities
+
+
+def _release_has_organization_read_wave(release: object) -> bool:
+    identities = {
+        (skill.capability_id, skill.skill_id, skill.skill_version)
+        for skill in getattr(release, "skills", ())
+    }
+    return {
+        (M1_PROPOSAL_LIST_CAPABILITY_ID, "BUSINESS.PROPOSAL.LIST", "2.0.0"),
+        (M1_PROPOSAL_GET_CAPABILITY_ID, "BUSINESS.PROPOSAL.GET", "2.0.0"),
+        (M1_VOUCHER_LIST_CAPABILITY_ID, "FINANCE.VOUCHER.LIST", "1.0.0"),
+        (M1_VOUCHER_GET_CAPABILITY_ID, "FINANCE.VOUCHER.GET", "1.0.0"),
     } <= identities
 
 

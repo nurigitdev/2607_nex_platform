@@ -1,0 +1,54 @@
+{
+  "schema_version": "nex.mybee.organization-read-pack-manifest.v1",
+  "pack_id": "MYBEE.D12.PROJECT",
+  "pack_version": "3.0.0",
+  "domain_code": "D12_PROJECT",
+  "release_state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
+  "runtime_selectable": false,
+  "artifact_admission": {
+    "path": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
+    "content_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
+    "file_sha256": "sha256:ab3924696937d35e6b107aa0594d97c991fdfc7d46a9fbd63c1d37b237a28df2",
+    "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
+    "signature_status": "VERIFIED"
+  },
+  "operations": [
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.LIST",
+      "skill_id": "PROJECT.PROJECT.LIST",
+      "skill_version": "3.0.0",
+      "semantic_hash": "sha256:53afd96bd3e44be6f0a8a058fa0c04def990874463cc2f8224d1c9ec55971399",
+      "artifact_hash": "sha256:a299d3f2ae3fb5af1183c715f7ca6f776c6ee0f899418ba54779653da278253c",
+      "source_sha256": "sha256:0bd5bd0e5b8ba45eafc98085232333f223679fd2aa3fdcfb539a9868cd797cbc"
+    },
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.GET",
+      "skill_id": "PROJECT.PROJECT.GET",
+      "skill_version": "3.0.0",
+      "semantic_hash": "sha256:f7f18c5b9cda6cd0985b8d5eb607795a530562d8a12807e41764952c6ac2b8d4",
+      "artifact_hash": "sha256:a27a54fb859aab5e754de44b9c8f838cdffb4351d83faaa94a5b10bb22c13425",
+      "source_sha256": "sha256:0d6d65015321744589fd567ef3ef01349cb81415cdaf8ba446f56c0d5378d8c1"
+    },
+    {
+      "canonical_operation_id": "BUSINESS.PROPOSAL.LIST",
+      "skill_id": "BUSINESS.PROPOSAL.LIST",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:e82f0f65fcc29b0e29fdb44bdd28c0b69a4290f7d1dbd328aadafebdaad4fe7b",
+      "artifact_hash": "sha256:b0c01070feb638e48b1c2f9af171084fe278b815a829698b1300fc7581ae6791",
+      "source_sha256": "sha256:d4ed03d5ee1028aae3b3385928403a7fc080d181898acd8ee88ad43217a7cc1e"
+    },
+    {
+      "canonical_operation_id": "BUSINESS.PROPOSAL.GET",
+      "skill_id": "BUSINESS.PROPOSAL.GET",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:5b36851ea4192c2423ff62a64995f4e4b17e05c77f6d07ef86ffacc54f755977",
+      "artifact_hash": "sha256:35275e524d6286dba490f2f1751287ea804b92a3f622d5ab8b6c8a09eabdabee",
+      "source_sha256": "sha256:90c38071667d432c006a565f6c66f2a15e4595fbab82ce0450b608d2c28a0430"
+    }
+  ],
+  "activation_owner": "W80-CA00Y-B.7",
+  "content_hash": "sha256:8e53ddd5645af8a22642fc4c5544e8005c9851e5a7340192b7dec0e7f4ec70c7"
+}

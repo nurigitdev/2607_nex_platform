@@ -701,11 +701,11 @@ def test_canonical_deployment_promotes_v8_release_and_v9_runtime() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v9.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v10.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v10.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v10.json") == 2
-    assert compose.count("tool_catalog.v7.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v10.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v11.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v11.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v11.json") == 2
+    assert compose.count("tool_catalog.v8.json") == 2
 
 
 def test_v9_runtime_activation_admits_versioned_v8_rollback() -> None:

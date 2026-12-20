@@ -453,7 +453,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporalProjectListRequest"
+              oneOf:
+                - $ref: "#/components/schemas/TemporalProjectListRequest"
+                - $ref: "#/components/schemas/OrganizationTemporalProjectListRequest"
       responses:
         "200":
           description: Bounded owner-authorized temporal Project collection.
@@ -484,7 +486,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporalProjectGetRequest"
+              oneOf:
+                - $ref: "#/components/schemas/TemporalProjectGetRequest"
+                - $ref: "#/components/schemas/OrganizationTemporalProjectGetRequest"
       responses:
         "200":
           description: One owner-authorized temporal Project projection.
@@ -2623,7 +2627,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporalProjectPnlListRequest"
+              oneOf:
+                - $ref: "#/components/schemas/TemporalProjectPnlListRequest"
+                - $ref: "#/components/schemas/OrganizationTemporalProjectPnlListRequest"
       responses:
         "200":
           description: Authorized latest Project P&L projections for the temporal selector.
@@ -2667,7 +2673,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporalProjectPnlGetRequest"
+              oneOf:
+                - $ref: "#/components/schemas/TemporalProjectPnlGetRequest"
+                - $ref: "#/components/schemas/OrganizationTemporalProjectPnlGetRequest"
       responses:
         "200":
           description: Authorized immutable Project P&L projection for one period.
@@ -2681,6 +2689,54 @@ paths:
         "404": {description: Projection is absent from the authorized temporal scope.}
         "409": {description: Selector is ambiguous or the projection is stale.}
         "503": {description: OA or EOS temporal evidence is unavailable.}
+  /internal/v2/vouchers:temporal-list:
+    post:
+      operationId: FINANCE.VOUCHER.LIST.TEMPORAL
+      tags: [Finance, Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:voucher:read
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationVoucherListRequest"
+      responses:
+        "200": {description: Bounded organization-authorized Voucher lifecycle summaries.}
+        "400": {description: Selector or cursor is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current organization or Voucher authority is denied.}
+        "409": {description: Authority or cursor binding changed.}
+        "503": {description: OA or EOS organization evidence is unavailable.}
+  /internal/v2/vouchers:temporal-get:
+    post:
+      operationId: FINANCE.VOUCHER.GET.TEMPORAL
+      tags: [Finance, Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: finance:voucher:read
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationVoucherGetRequest"
+      responses:
+        "200": {description: One organization-authorized Voucher lifecycle detail.}
+        "400": {description: Selector or Voucher number is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current organization or Voucher authority is denied.}
+        "404": {description: Voucher is absent from the authorized scope.}
+        "503": {description: OA or EOS organization evidence is unavailable.}
   /internal/v2/finance/projects/by-code/{project_code}/expense-lineage:
     get:
       operationId: FINANCE.PROJECT_EXPENSE_LINEAGE.GET
@@ -3672,6 +3728,54 @@ paths:
       responses:
         "200": {description: Owner draft cancelled before submission.}
         "409": {description: State or version conflicts.}
+  /internal/v2/business-proposals:temporal-list:
+    post:
+      operationId: BUSINESS.PROPOSAL.LIST.TEMPORAL
+      tags: [Business Proposal, Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: business:proposal:read
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationProposalListRequest"
+      responses:
+        "200": {description: Bounded organization-authorized proposal summaries.}
+        "400": {description: Selector or cursor is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current organization or proposal authority is denied.}
+        "409": {description: Authority or cursor binding changed.}
+        "503": {description: OA or EOS organization evidence is unavailable.}
+  /internal/v2/business-proposals:temporal-get:
+    post:
+      operationId: BUSINESS.PROPOSAL.GET.TEMPORAL
+      tags: [Business Proposal, Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call]
+      x-nex-business-scope: business:proposal:read
+      x-nex-side-effect-free: true
+      parameters:
+        - $ref: "#/components/parameters/TenantCodeHeader"
+        - $ref: "#/components/parameters/SubjectHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationProposalGetRequest"
+      responses:
+        "200": {description: One organization-authorized proposal detail.}
+        "400": {description: Selector or proposal number is malformed.}
+        "401": {description: Service claim is missing or invalid.}
+        "403": {description: Current organization or proposal authority is denied.}
+        "404": {description: Proposal is absent from the authorized scope.}
+        "503": {description: OA or EOS organization evidence is unavailable.}
   /internal/v2/business-proposals:
     get:
       operationId: BUSINESS.PROPOSAL.LIST
@@ -4477,21 +4581,48 @@ components:
     TemporalProjectListRequest:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_temporal_list_request.v2.schema.json
+    OrganizationTemporalProjectListRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_temporal_list_request.v3.schema.json
     TemporalProjectGetRequest:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_temporal_get_request.v2.schema.json
+    OrganizationTemporalProjectGetRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_temporal_get_request.v3.schema.json
     TemporalProjectResponse:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_temporal_response.v2.schema.json
     TemporalProjectPnlListRequest:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_list_request.v1.schema.json
+    OrganizationTemporalProjectPnlListRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_list_request.v2.schema.json
     TemporalProjectPnlGetRequest:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_get_request.v2.schema.json
+    OrganizationTemporalProjectPnlGetRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_get_request.v3.schema.json
     TemporalProjectPnlResponse:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json
+    OrganizationProposalListRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/organization_proposal_list_request.v1.schema.json
+    OrganizationProposalGetRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/organization_proposal_get_request.v1.schema.json
+    OrganizationVoucherListRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/organization_voucher_list_request.v1.schema.json
+    OrganizationVoucherGetRequest:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/organization_voucher_get_request.v1.schema.json
+    OrganizationResourceReadResponse:
+      type: object
+      x-nex-canonical-json-schema: schemas/service/nex_eos/organization_resource_read_response.v1.schema.json
     ProjectExpenseQuery:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_eos/project_expense_query.v1.schema.json

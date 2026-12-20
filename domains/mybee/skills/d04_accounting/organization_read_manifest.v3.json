@@ -1,0 +1,54 @@
+{
+  "schema_version": "nex.mybee.organization-read-pack-manifest.v1",
+  "pack_id": "MYBEE.D04.ACCOUNTING",
+  "pack_version": "3.0.0",
+  "domain_code": "D04_ACCOUNTING",
+  "release_state": "SIGNED_ARTIFACT_ADMITTED_NOT_ACTIVE",
+  "runtime_selectable": false,
+  "artifact_admission": {
+    "path": "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
+    "content_hash": "sha256:b7ac05aed74e92de14541aacf82805b60bde4ca9ad8aaf2e3ce348c0ab27f2ff"
+  },
+  "package": {
+    "path": "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
+    "file_sha256": "sha256:ab3924696937d35e6b107aa0594d97c991fdfc7d46a9fbd63c1d37b237a28df2",
+    "package_hash": "sha256:8c7a20be78e7f1117694dbb65322e77ab47a34321c36b67c4214d5e2c3f3e0e7",
+    "signature_status": "VERIFIED"
+  },
+  "operations": [
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "skill_id": "FINANCE.PROJECT_PNL.LIST",
+      "skill_version": "2.0.0",
+      "semantic_hash": "sha256:32125719ba7bd80fa9a0d2688379f7fcf328ef582d8cf79c5a5057b07042887b",
+      "artifact_hash": "sha256:cb7ae12b2983c561468bd9f5c493634c08f6b17aa285be84f9b889b8f3407a8a",
+      "source_sha256": "sha256:0ed1190d23689fc30ad95fad3bf0419e3fe6b4515d2627c64b2cb2a6df9c4cd0"
+    },
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "skill_id": "FINANCE.PROJECT_PNL.GET",
+      "skill_version": "3.0.0",
+      "semantic_hash": "sha256:283d289338a148c8fdf0abeee1df25cdedddaf0ebbaf153f99d28910330d52ce",
+      "artifact_hash": "sha256:0c179bd4e4bb65c97e7e7f2b42d0007f8f3a264d9a8810ee2dfc3dd8f3f5cee2",
+      "source_sha256": "sha256:000107116e127747529f4ee7d7879731109de7f8d27f76b5be6ee9c8abfc7104"
+    },
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER.LIST",
+      "skill_id": "FINANCE.VOUCHER.LIST",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:1142e3240fc196ba6c1e07e4dc33bc748482d281a3a95a98e12824ce453042a3",
+      "artifact_hash": "sha256:0c8235b115f8650eb6db5457fb2fd472f6f403426cbcba0f62cfbe284647a906",
+      "source_sha256": "sha256:3184c4ef7a5e135b7a42241a5e9fe65bb94f867ccf7fbf8349426f5565b82b4f"
+    },
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER.GET",
+      "skill_id": "FINANCE.VOUCHER.GET",
+      "skill_version": "1.0.0",
+      "semantic_hash": "sha256:6e3b891e8eca5b4458d51989f6815f80c8ec57dd7c3bc4b34e3a10edd123c763",
+      "artifact_hash": "sha256:f3449a12334ac325b4d1c33ab23cff6bd55c58d6c0c680408f1fe79f32207071",
+      "source_sha256": "sha256:3e8eb4f0492781f3726d4e3cc215c480647286372218ae7add917995cfa24ddb"
+    }
+  ],
+  "activation_owner": "W80-CA00Y-B.7",
+  "content_hash": "sha256:09c0a0bc819b256f4ef4cf45000331de923a6455428f6097deb7c924f419e128"
+}

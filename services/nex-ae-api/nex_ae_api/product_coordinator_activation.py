@@ -32,10 +32,10 @@ ROOT = Path(__file__).resolve().parents[3]
 ACTIVATION_SCHEMA_VERSION = "ae.product_coordinator_activation.v1"
 ROLLBACK_SCHEMA_VERSION = "ae.product_coordinator_rollback_receipt.v1"
 DEFAULT_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v10.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v11.json"
 )
 DEFAULT_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v10.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v11.json"
 )
 AUTHORITY_IMPLEMENTATION_REF = (
     "nex_ae_api.m1_preparation_authority_source:HttpM1PreparationAuthoritySource"

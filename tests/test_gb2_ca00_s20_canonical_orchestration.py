@@ -622,9 +622,7 @@ def test_s20_installed_runtime_helpers_cover_network_queue_and_image_contracts(
     monkeypatch.setattr(
         installed,
         "_compose",
-        lambda *_a, **_k: subprocess.CompletedProcess(
-            [], 0, stdout=blocked_log
-        ),
+        lambda *_a, **_k: subprocess.CompletedProcess([], 0, stdout=blocked_log),
     )
     startup = installed._capture_startup_failure(
         {}, root=tmp_path, services=("nex-ae-api",)
@@ -1172,6 +1170,16 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "domains/mybee/catalog/work_codes/schema.json": "{}\n",
     }
     promoted_release_files = (
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v11.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v11.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v11.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v11.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v5.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v5.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v10.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-rollback.v1.json",
         "contracts/admissions/nex_eos/w80_ca00v_remaining_read_operation_admission.v1.json",
         "contracts/admissions/nex_eos/w80_ca00v_voucher_candidate_write_operation_admission.v1.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v8.json",
@@ -1204,19 +1212,32 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "domains/mybee/skills/d04_accounting/project_pnl_get.v2.ns",
         "domains/mybee/skills/d04_accounting/project_pnl_list.v1.ns",
         "domains/mybee/skills/d04_accounting/temporal_read_manifest.v2.json",
+        "domains/mybee/skills/d04_accounting/organization_read_manifest.v3.json",
+        "domains/mybee/skills/d04_accounting/finance_voucher_get.v1.ns",
+        "domains/mybee/skills/d04_accounting/finance_voucher_list.v1.ns",
+        "domains/mybee/skills/d04_accounting/project_pnl_get.v3.ns",
+        "domains/mybee/skills/d04_accounting/project_pnl_list.v2.ns",
         "domains/mybee/skills/d04_accounting/voucher_candidate_create.v1.ns",
         "domains/mybee/skills/d12_project/project_project_get.v2.ns",
         "domains/mybee/skills/d12_project/project_project_list.v2.ns",
         "domains/mybee/skills/d12_project/temporal_read_manifest.v2.json",
+        "domains/mybee/skills/d12_project/organization_read_manifest.v3.json",
+        "domains/mybee/skills/d12_project/business_proposal_get.v2.ns",
+        "domains/mybee/skills/d12_project/business_proposal_list.v2.ns",
+        "domains/mybee/skills/d12_project/project_project_get.v3.ns",
+        "domains/mybee/skills/d12_project/project_project_list.v3.ns",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-governed-write.v8.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-d04-d12-read-wave.v7.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00wb-temporal-reads.v9.nsp",
+        "domains/mybee/skills/m1_checkpoint/mybee-w80-ca00yb-organization-reads.v10.nsp",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v7.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v8.json",
         "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v9.json",
+        "domains/mybee/skills/m1_checkpoint/mybee-m1-release-public-key.v10.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v5.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v6.json",
         "domains/mybee/skills/m1_checkpoint/tool_catalog.v7.json",
+        "domains/mybee/skills/m1_checkpoint/tool_catalog.v8.json",
     )
     for relative in promoted_release_files:
         files[relative] = (
@@ -1268,8 +1289,7 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         context / "repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v4.json"
     ).is_file()
     assert (
-        context
-        / "repository/deployment/locks/ae-mybee-m1-runtime-admission.v10.json"
+        context / "repository/deployment/locks/ae-mybee-m1-runtime-admission.v10.json"
     ).is_file()
     assert (
         context

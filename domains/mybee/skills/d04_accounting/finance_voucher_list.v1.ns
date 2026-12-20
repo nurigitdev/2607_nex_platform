@@ -1,0 +1,29 @@
+language NSL "0.2";
+
+skill FINANCE.VOUCHER.LIST {
+    version "1.0.0";
+    risk READ_ONLY;
+    requires { tool FINANCE.VOUCHER.LIST version "1.0.0"; }
+    limits { tool_calls 1; loop_iterations 1; emitted_rows 1; collection_size 1; }
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification INTERNAL;
+        resource_selector_json: String classification INTERNAL;
+        organization_scope_json: String classification INTERNAL;
+        limit: Int classification INTERNAL;
+        cursor: String classification INTERNAL;
+    }
+    output {
+        voucher_list_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+    let result = read FINANCE.VOUCHER.LIST(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        resource_selector_json: resource_selector_json,
+        organization_scope_json: organization_scope_json,
+        limit: limit,
+        cursor: cursor
+    );
+    emit { voucher_list_result_json: result.voucher_list_result_json; result_hash: result.result_hash; }
+}

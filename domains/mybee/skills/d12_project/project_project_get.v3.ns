@@ -1,0 +1,27 @@
+language NSL "0.2";
+
+skill PROJECT.PROJECT.GET {
+    version "3.0.0";
+    risk READ_ONLY;
+    requires { tool PROJECT.PROJECT.GET version "3.0.0"; }
+    limits { tool_calls 1; loop_iterations 1; emitted_rows 1; collection_size 1; }
+    input {
+        tenant_id: String classification INTERNAL;
+        requester_subject_id: String classification INTERNAL;
+        project_code: ProjectCode classification INTERNAL;
+        temporal_selector_json: String classification INTERNAL;
+        organization_scope_json: String classification INTERNAL;
+    }
+    output {
+        project_get_result_json: String classification CONFIDENTIAL;
+        result_hash: String classification CONFIDENTIAL;
+    }
+    let result = read PROJECT.PROJECT.GET(
+        tenant_id: tenant_id,
+        requester_subject_id: requester_subject_id,
+        project_code: project_code,
+        temporal_selector_json: temporal_selector_json,
+        organization_scope_json: organization_scope_json
+    );
+    emit { project_get_result_json: result.project_get_result_json; result_hash: result.result_hash; }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex-platform.local/schemas/nex-eos/organization-scope-selector.v1.json",
+  "title": "Organization Scope Selector v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope_mode", "roster_time_mode"],
+  "properties": {
+    "scope_mode": {"const": "LED_ORGANIZATION"},
+    "organization_hint": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+    "member_hint": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+    "include_descendants": {"type": "boolean", "default": true},
+    "roster_time_mode": {"enum": ["CURRENT", "AS_OF", "DURING"]},
+    "as_of": {"type": ["string", "null"], "format": "date-time"},
+    "period_start": {"type": ["string", "null"], "format": "date-time"},
+    "period_end": {"type": ["string", "null"], "format": "date-time"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"roster_time_mode": {"const": "AS_OF"}}},
+      "then": {"required": ["as_of"]}
+    },
+    {
+      "if": {"properties": {"roster_time_mode": {"const": "DURING"}}},
+      "then": {"required": ["period_start", "period_end"]}
+    }
+  ]
+}

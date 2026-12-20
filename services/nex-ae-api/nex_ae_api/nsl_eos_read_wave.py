@@ -29,6 +29,10 @@ FINANCE_FX_RATE_HISTORY_OPERATION = "FINANCE.FX_RATE.HISTORY"
 PROJECT_PROJECT_LIST_OPERATION = "PROJECT.PROJECT.LIST"
 PROJECT_PROJECT_GET_OPERATION = "PROJECT.PROJECT.GET"
 PROJECT_PNL_LIST_OPERATION = "FINANCE.PROJECT_PNL.LIST"
+BUSINESS_PROPOSAL_LIST_OPERATION = "BUSINESS.PROPOSAL.LIST"
+BUSINESS_PROPOSAL_GET_OPERATION = "BUSINESS.PROPOSAL.GET"
+FINANCE_VOUCHER_LIST_OPERATION = "FINANCE.VOUCHER.LIST"
+FINANCE_VOUCHER_GET_OPERATION = "FINANCE.VOUCHER.GET"
 TEMPORAL_OPTIONAL_NONE = "__NONE__"
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
@@ -151,7 +155,11 @@ class HttpEosTemporalProjectListAdapter:
             "limit",
             "cursor",
         }
-        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+        organization_expected = expected | {"organization_scope_json"}
+        if not isinstance(arguments, Mapping) or set(arguments) not in {
+            frozenset(expected),
+            frozenset(organization_expected),
+        }:
             raise _invalid(
                 "Temporal Project list arguments do not match the admitted contract."
             )
@@ -161,23 +169,36 @@ class HttpEosTemporalProjectListAdapter:
                 "requester_subject_id", arguments["requester_subject_id"]
             ),
         }
+        request_payload = {
+            "selector": _selector(arguments["temporal_selector_json"]),
+            "limit": _bounded_int("limit", arguments["limit"], 1, 100),
+            "cursor": _optional_temporal_text(arguments["cursor"]),
+        }
+        if "organization_scope_json" in arguments:
+            request_payload["organization_scope"] = _selector(
+                arguments["organization_scope_json"]
+            )
         payload = _http_post(
             self,
             "/internal/v2/projects:temporal-list",
             values,
-            payload={
-                "selector": _selector(arguments["temporal_selector_json"]),
-                "limit": _bounded_int("limit", arguments["limit"], 1, 100),
-                "cursor": _optional_temporal_text(arguments["cursor"]),
-            },
+            payload=request_payload,
         )
-        _validate_temporal_response(
-            payload,
-            operation_id=PROJECT_PROJECT_LIST_OPERATION,
-            schema_version="eos.temporal-project-list.v1",
-            collection=True,
-            selector_field="selector",
-        )
+        if "organization_scope_json" in arguments:
+            _validate_organization_response(
+                payload,
+                operation_id=PROJECT_PROJECT_LIST_OPERATION,
+                schema_version="eos.organization-project-list.v1",
+                collection=True,
+            )
+        else:
+            _validate_temporal_response(
+                payload,
+                operation_id=PROJECT_PROJECT_LIST_OPERATION,
+                schema_version="eos.temporal-project-list.v1",
+                collection=True,
+                selector_field="selector",
+            )
         return _json_result("project_list_result_json", payload)
 
 
@@ -200,7 +221,11 @@ class HttpEosTemporalProjectGetAdapter:
             "project_code",
             "temporal_selector_json",
         }
-        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+        organization_expected = expected | {"organization_scope_json"}
+        if not isinstance(arguments, Mapping) or set(arguments) not in {
+            frozenset(expected),
+            frozenset(organization_expected),
+        }:
             raise _invalid(
                 "Temporal Project get arguments do not match the admitted contract."
             )
@@ -213,23 +238,36 @@ class HttpEosTemporalProjectGetAdapter:
                 "requester_subject_id", arguments["requester_subject_id"]
             ),
         }
+        request_payload = {
+            "project_code": project_code,
+            "selector": _selector(arguments["temporal_selector_json"]),
+        }
+        if "organization_scope_json" in arguments:
+            request_payload["organization_scope"] = _selector(
+                arguments["organization_scope_json"]
+            )
         payload = _http_post(
             self,
             "/internal/v2/projects:temporal-get",
             values,
-            payload={
-                "project_code": project_code,
-                "selector": _selector(arguments["temporal_selector_json"]),
-            },
+            payload=request_payload,
         )
-        _validate_temporal_response(
-            payload,
-            operation_id=PROJECT_PROJECT_GET_OPERATION,
-            schema_version="eos.temporal-project-get.v1",
-            collection=False,
-            selector_field="selector",
-            allow_null_item=True,
-        )
+        if "organization_scope_json" in arguments:
+            _validate_organization_response(
+                payload,
+                operation_id=PROJECT_PROJECT_GET_OPERATION,
+                schema_version="eos.organization-project-get.v1",
+                collection=False,
+            )
+        else:
+            _validate_temporal_response(
+                payload,
+                operation_id=PROJECT_PROJECT_GET_OPERATION,
+                schema_version="eos.temporal-project-get.v1",
+                collection=False,
+                selector_field="selector",
+                allow_null_item=True,
+            )
         return _json_result("project_get_result_json", payload)
 
 
@@ -254,28 +292,45 @@ class HttpEosTemporalProjectPnlListAdapter:
             "limit",
             "cursor",
         }
-        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+        organization_expected = expected | {"organization_scope_json"}
+        if not isinstance(arguments, Mapping) or set(arguments) not in {
+            frozenset(expected),
+            frozenset(organization_expected),
+        }:
             raise _invalid(
                 "Temporal Project P&L list arguments do not match the admitted contract."
             )
         values = _temporal_pnl_scope(arguments)
+        request_payload = {
+            "selector": _selector(arguments["temporal_selector_json"]),
+            "limit": _bounded_int("limit", arguments["limit"], 1, 100),
+            "cursor": _optional_temporal_text(arguments["cursor"]),
+        }
+        if "organization_scope_json" in arguments:
+            request_payload["organization_scope"] = _selector(
+                arguments["organization_scope_json"]
+            )
         payload = _http_post(
             self,
             "/internal/v2/finance/project-pnl:temporal-list",
             values,
-            payload={
-                "selector": _selector(arguments["temporal_selector_json"]),
-                "limit": _bounded_int("limit", arguments["limit"], 1, 100),
-                "cursor": _optional_temporal_text(arguments["cursor"]),
-            },
+            payload=request_payload,
         )
-        _validate_temporal_response(
-            payload,
-            operation_id=PROJECT_PNL_LIST_OPERATION,
-            schema_version="eos.temporal-project-pnl-list.v1",
-            collection=True,
-            selector_field="applied_selector",
-        )
+        if "organization_scope_json" in arguments:
+            _validate_organization_response(
+                payload,
+                operation_id=PROJECT_PNL_LIST_OPERATION,
+                schema_version="eos.organization-project-pnl-list.v1",
+                collection=True,
+            )
+        else:
+            _validate_temporal_response(
+                payload,
+                operation_id=PROJECT_PNL_LIST_OPERATION,
+                schema_version="eos.temporal-project-pnl-list.v1",
+                collection=True,
+                selector_field="applied_selector",
+            )
         return _json_result("project_pnl_list_result_json", payload)
 
 
@@ -300,7 +355,11 @@ class HttpEosTemporalProjectPnlGetAdapter:
             "temporal_selector_json",
             "projection_version",
         }
-        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+        organization_expected = expected | {"organization_scope_json"}
+        if not isinstance(arguments, Mapping) or set(arguments) not in {
+            frozenset(expected),
+            frozenset(organization_expected),
+        }:
             raise _invalid(
                 "Temporal Project P&L get arguments do not match the admitted contract."
             )
@@ -308,26 +367,116 @@ class HttpEosTemporalProjectPnlGetAdapter:
         project_code = str(arguments["project_code"] or "")
         if _PROJECT_CODE.fullmatch(project_code) is None:
             raise _invalid("Temporal Project P&L project_code is invalid.")
+        request_payload = {
+            "selector": _selector(arguments["temporal_selector_json"]),
+            "project_code": project_code,
+            "projection_version": _optional_positive_int(
+                arguments["projection_version"]
+            ),
+        }
+        if "organization_scope_json" in arguments:
+            request_payload["organization_scope"] = _selector(
+                arguments["organization_scope_json"]
+            )
         payload = _http_post(
             self,
             "/internal/v2/finance/project-pnl:temporal-get",
             values,
-            payload={
-                "selector": _selector(arguments["temporal_selector_json"]),
-                "project_code": project_code,
-                "projection_version": _optional_positive_int(
-                    arguments["projection_version"]
-                ),
-            },
+            payload=request_payload,
         )
-        _validate_temporal_response(
-            payload,
-            operation_id=PROJECT_PNL_GET_OPERATION,
-            schema_version="eos.temporal-project-pnl-get.v2",
-            collection=False,
-            selector_field="applied_selector",
-        )
+        if "organization_scope_json" in arguments:
+            _validate_organization_response(
+                payload,
+                operation_id=PROJECT_PNL_GET_OPERATION,
+                schema_version="eos.organization-project-pnl-get.v1",
+                collection=False,
+            )
+        else:
+            _validate_temporal_response(
+                payload,
+                operation_id=PROJECT_PNL_GET_OPERATION,
+                schema_version="eos.temporal-project-pnl-get.v2",
+                collection=False,
+                selector_field="applied_selector",
+            )
         return _json_result("project_pnl_get_result_json", payload)
+
+
+@dataclass(frozen=True)
+class HttpEosOrganizationResourceReadAdapter:
+    """Strict adapter for organization-scoped proposal and Voucher reads."""
+
+    base_url: str
+    operation_id: str
+    path: str
+    schema_version: str
+    output_field: str
+    identity_field: str | None = None
+    service_token: str | None = None
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        _validate_configuration(self.base_url, self.timeout_seconds)
+        admitted = {
+            BUSINESS_PROPOSAL_LIST_OPERATION,
+            BUSINESS_PROPOSAL_GET_OPERATION,
+            FINANCE_VOUCHER_LIST_OPERATION,
+            FINANCE_VOUCHER_GET_OPERATION,
+        }
+        if self.operation_id not in admitted or not self.path.startswith(
+            "/internal/v2/"
+        ):
+            raise ValueError("Organization resource READ identity is invalid")
+        if self.identity_field not in {None, "proposal_no", "voucher_no"}:
+            raise ValueError("Organization resource identity field is invalid")
+
+    def __call__(self, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+        expected = {
+            "tenant_id",
+            "requester_subject_id",
+            "resource_selector_json",
+            "organization_scope_json",
+        }
+        if self.identity_field is None:
+            expected |= {"limit", "cursor"}
+        else:
+            expected.add(self.identity_field)
+        if not isinstance(arguments, Mapping) or set(arguments) != expected:
+            raise _invalid(
+                "Organization resource READ arguments do not match the admitted contract."
+            )
+        values = {
+            "tenant_id": _scoped("tenant_id", arguments["tenant_id"]),
+            "requester_subject_id": _scoped(
+                "requester_subject_id", arguments["requester_subject_id"]
+            ),
+        }
+        payload: dict[str, Any] = {
+            "resource_selector": _selector(arguments["resource_selector_json"]),
+            "organization_scope": _selector(arguments["organization_scope_json"]),
+        }
+        if self.identity_field is None:
+            payload.update(
+                {
+                    "limit": _bounded_int("limit", arguments["limit"], 1, 100),
+                    "cursor": _optional_temporal_text(arguments["cursor"]),
+                }
+            )
+        else:
+            payload[self.identity_field] = _scoped(
+                self.identity_field, arguments[self.identity_field]
+            )
+        result = _http_post(self, self.path, values, payload=payload)
+        _validate_organization_response(
+            result,
+            operation_id=self.operation_id,
+            schema_version=self.schema_version,
+            collection=self.identity_field is None,
+        )
+        return _json_result(self.output_field, result)
 
 
 @dataclass(frozen=True)
@@ -726,6 +875,37 @@ def _validate_temporal_response(
     item = payload.get("item")
     if not isinstance(item, Mapping) and not (allow_null_item and item is None):
         raise _response_invalid("Temporal READ item is invalid.")
+
+
+def _validate_organization_response(
+    payload: Mapping[str, Any],
+    *,
+    operation_id: str,
+    schema_version: str,
+    collection: bool,
+) -> None:
+    authority = payload.get("authority")
+    result = {
+        key: item
+        for key, item in payload.items()
+        if key not in {"schema_version", "query_hash", "result_hash"}
+    }
+    if (
+        payload.get("operation_id") != operation_id
+        or payload.get("schema_version") != schema_version
+        or payload.get("scope_mode") != "LED_ORGANIZATION"
+        or not isinstance(payload.get("organization_scope"), Mapping)
+        or not isinstance(authority, Mapping)
+        or authority.get("fresh") is not True
+        or not isinstance(payload.get("query_hash"), str)
+        or _HASH_REF.fullmatch(str(payload["query_hash"])) is None
+        or payload.get("result_hash") != semantic_sha256_hash_ref(result)
+    ):
+        raise _response_invalid("Organization READ authority or lineage is invalid.")
+    if collection and not isinstance(payload.get("items"), list):
+        raise _response_invalid("Organization READ collection is invalid.")
+    if not collection and not isinstance(payload.get("item"), Mapping):
+        raise _response_invalid("Organization READ item is invalid.")
 
 
 def _temporal_authority_valid(

@@ -44,6 +44,10 @@ M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID = "FINANCE.VOUCHER_CANDIDATE.CREATE_V2
 M1_PROJECT_LIST_CAPABILITY_ID = "PROJECT.PROJECT.LIST"
 M1_PROJECT_GET_CAPABILITY_ID = "PROJECT.PROJECT.GET"
 M1_PROJECT_PNL_LIST_CAPABILITY_ID = "FINANCE.PROJECT_PNL.LIST"
+M1_PROPOSAL_LIST_CAPABILITY_ID = "BUSINESS.PROPOSAL.LIST"
+M1_PROPOSAL_GET_CAPABILITY_ID = "BUSINESS.PROPOSAL.GET"
+M1_VOUCHER_LIST_CAPABILITY_ID = "FINANCE.VOUCHER.LIST"
+M1_VOUCHER_GET_CAPABILITY_ID = "FINANCE.VOUCHER.GET"
 
 _TEMPORAL_READ_CAPABILITY_IDS = frozenset(
     {
@@ -51,6 +55,10 @@ _TEMPORAL_READ_CAPABILITY_IDS = frozenset(
         M1_PROJECT_GET_CAPABILITY_ID,
         M1_PROJECT_PNL_LIST_CAPABILITY_ID,
         M1_PROJECT_PNL_GET_CAPABILITY_ID,
+        M1_PROPOSAL_LIST_CAPABILITY_ID,
+        M1_PROPOSAL_GET_CAPABILITY_ID,
+        M1_VOUCHER_LIST_CAPABILITY_ID,
+        M1_VOUCHER_GET_CAPABILITY_ID,
     }
 )
 _TEMPORAL_READ_SKILL_IDS = frozenset(
@@ -59,6 +67,10 @@ _TEMPORAL_READ_SKILL_IDS = frozenset(
         "PROJECT.PROJECT.GET",
         "FINANCE.PROJECT_PNL.LIST",
         "FINANCE.PROJECT_PNL.GET",
+        "BUSINESS.PROPOSAL.LIST",
+        "BUSINESS.PROPOSAL.GET",
+        "FINANCE.VOUCHER.LIST",
+        "FINANCE.VOUCHER.GET",
     }
 )
 
@@ -255,6 +267,16 @@ def load_m1_signed_skill_release(
                 M1_PROJECT_PNL_LIST_CAPABILITY_ID,
             )
             if int(lock.get("release_version") or 0) >= 9
+            else ()
+        ),
+        *(
+            (
+                M1_PROPOSAL_LIST_CAPABILITY_ID,
+                M1_PROPOSAL_GET_CAPABILITY_ID,
+                M1_VOUCHER_LIST_CAPABILITY_ID,
+                M1_VOUCHER_GET_CAPABILITY_ID,
+            )
+            if int(lock.get("release_version") or 0) >= 10
             else ()
         ),
     }
@@ -581,15 +603,24 @@ def _verify_candidate_bindings(
 def _verify_temporal_read_operation_admission(
     record: Mapping[str, Any], repository_root: Path
 ) -> None:
-    expected_path = (
-        "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json"
+    admitted_paths = (
+        "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
     )
-    prefix = expected_path + "#/operations/"
     admission_ref = _text(
         record.get("contract_admission_ref"), "contract_admission_ref"
     )
-    if not admission_ref.startswith(prefix):
+    expected_path = next(
+        (
+            path
+            for path in admitted_paths
+            if admission_ref.startswith(path + "#/operations/")
+        ),
+        None,
+    )
+    if expected_path is None:
         _fail("M1_TEMPORAL_READ_ADMISSION_REF_INVALID", admission_ref)
+    prefix = expected_path + "#/operations/"
     admission = _json(
         repository_root / expected_path,
         "M1_TEMPORAL_READ_ADMISSION_UNAVAILABLE",
