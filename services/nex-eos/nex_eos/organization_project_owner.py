@@ -20,6 +20,10 @@ from .project_temporal_query import (
 ORGANIZATION_PROJECT_LIST_SCHEMA = "eos.organization-project-list.v1"
 ORGANIZATION_PROJECT_GET_SCHEMA = "eos.organization-project-get.v1"
 ORGANIZATION_PROJECT_READ_SCOPE = "project:project:read"
+ORGANIZATION_PROJECT_PNL_READ_SCOPE = "project:pnl:read"
+ORGANIZATION_PROJECT_OPERATION_SCOPES = frozenset(
+    {ORGANIZATION_PROJECT_READ_SCOPE, ORGANIZATION_PROJECT_PNL_READ_SCOPE}
+)
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,255}$")
 _SCOPE_FIELDS = frozenset(
     {
@@ -99,7 +103,10 @@ class EosOrganizationProjectOwnerService:
             organization_selector=organization_selector,
         )
         authority_revision = self._admit_operation_authority(scope["receipt"])
-        if expected is not None and expected["authority_revision"] != authority_revision:
+        if (
+            expected is not None
+            and expected["authority_revision"] != authority_revision
+        ):
             raise EosOrganizationProjectOwnerError(
                 "ORGANIZATION_PROJECT_CURSOR_AUTHORITY_CHANGED",
                 "Current Project authority changed between pages",
@@ -248,6 +255,60 @@ class EosOrganizationProjectOwnerService:
             "result_hash": semantic_sha256_hash_ref(result),
         }
 
+    def authorize_projects(
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        selector: Mapping[str, Any] | None,
+        organization_selector: Mapping[str, Any],
+        operation_id: str,
+        required_scope: str,
+        projects: Sequence[Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        """Admit an owner-service Project set without creating a second grant."""
+        tenant = _scoped("tenant_id", tenant_id)
+        actor = _scoped("subject_id", subject_id)
+        scope_name = str(required_scope or "").strip()
+        if scope_name not in ORGANIZATION_PROJECT_OPERATION_SCOPES:
+            raise _invalid("required_scope is not an admitted Project read scope")
+        temporal = normalize_project_temporal_selector(
+            selector or {},
+            business_timezone=self.business_timezone,
+            server_now=_aware(self.clock()),
+            fiscal_year_start_month=self.fiscal_year_start_month,
+        )
+        scope = self._resolve_scope(
+            tenant_id=tenant,
+            actor_subject_id=actor,
+            operation_id=_scoped("operation_id", operation_id),
+            temporal=temporal,
+            organization_selector=organization_selector,
+        )
+        authority_revision = self._admit_operation_authority(
+            scope["receipt"], required_scope=scope_name
+        )
+        subject_ids = tuple(
+            dict.fromkeys(
+                str(item["subject_id"]) for item in scope["authorized_subjects"]
+            )
+        )
+        admitted, diagnostics = self._admit_projects(
+            tenant_id=tenant,
+            temporal=temporal,
+            authorized_subjects=scope["authorized_subjects"],
+            subject_ids=subject_ids,
+            projects=projects,
+        )
+        return {
+            "selector": temporal.to_projection(),
+            "organization_scope": _scope_projection(scope["receipt"]),
+            "organization_receipt": dict(scope["receipt"]),
+            "authority_revision": authority_revision,
+            "items": admitted,
+            "omission_reason_codes": sorted(set(diagnostics)),
+        }
+
     def _resolve_scope(
         self,
         *,
@@ -268,7 +329,12 @@ class EosOrganizationProjectOwnerService:
             **options,
         )
 
-    def _admit_operation_authority(self, receipt: Mapping[str, Any]) -> str:
+    def _admit_operation_authority(
+        self,
+        receipt: Mapping[str, Any],
+        *,
+        required_scope: str = ORGANIZATION_PROJECT_READ_SCOPE,
+    ) -> str:
         source = self.organization_scope.observation_authorizer.authorization_source
         try:
             authority = source.effective_authorization(
@@ -294,7 +360,7 @@ class EosOrganizationProjectOwnerService:
             or authority.get("tenant_id") != receipt["tenant_id"]
             or authority.get("subject_id") != receipt["actor_subject_id"]
             or not isinstance(scopes, (list, tuple, set, frozenset))
-            or ORGANIZATION_PROJECT_READ_SCOPE not in scopes
+            or required_scope not in scopes
         ):
             raise _denied("ORGANIZATION_PROJECT_SCOPE_DENIED")
         if revision != receipt["oa_current_authority_hash"]:
@@ -453,10 +519,7 @@ def _first_project_match(
             {
                 "subject_id": subject_id,
                 "member_roles": sorted(
-                    {
-                        str(item["project_role"])
-                        for item in membership["intervals"]
-                    }
+                    {str(item["project_role"]) for item in membership["intervals"]}
                 ),
                 "authorized_as_of": instant.isoformat(timespec="microseconds"),
                 "state": state,
@@ -494,7 +557,9 @@ def _first_overlap(
             (item for item in lifecycle_intervals if _contains(item, point)),
             None,
         )
-        return (point, str(lifecycle["state"])) if lifecycle is not None else (None, None)
+        return (
+            (point, str(lifecycle["state"])) if lifecycle is not None else (None, None)
+        )
     org_start = _aware(organization["interval_start"])
     org_end = _aware(organization["interval_end"])
     for project in project_intervals:
@@ -531,7 +596,9 @@ def _selector_contains(
     return selector.range_start <= point < selector.range_end
 
 
-def _public_project(project: Mapping[str, Any], match: Mapping[str, Any]) -> dict[str, Any]:
+def _public_project(
+    project: Mapping[str, Any], match: Mapping[str, Any]
+) -> dict[str, Any]:
     return {
         "project_code": str(project["project_code"]),
         "name": str(project["name"]),
@@ -623,6 +690,8 @@ def _denied(reason: str) -> EosOrganizationProjectOwnerError:
 __all__ = [
     "ORGANIZATION_PROJECT_GET_SCHEMA",
     "ORGANIZATION_PROJECT_LIST_SCHEMA",
+    "ORGANIZATION_PROJECT_OPERATION_SCOPES",
+    "ORGANIZATION_PROJECT_PNL_READ_SCOPE",
     "ORGANIZATION_PROJECT_READ_SCOPE",
     "EosOrganizationProjectOwnerError",
     "EosOrganizationProjectOwnerService",

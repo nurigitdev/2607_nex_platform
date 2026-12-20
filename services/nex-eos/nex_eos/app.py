@@ -178,6 +178,9 @@ def create_eos_app(
     app.state.eos_project_pnl_temporal_service = (
         dependencies.project_pnl_temporal_service
     )
+    app.state.eos_organization_project_pnl = (
+        dependencies.organization_project_pnl_service
+    )
     app.state.eos_project_pnl_reconcile_service = (
         dependencies.project_pnl_reconcile_service
     )

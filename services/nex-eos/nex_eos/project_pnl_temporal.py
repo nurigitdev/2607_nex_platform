@@ -134,9 +134,7 @@ class EosTemporalProjectPnlCursorCodec:
             ):
                 raise ValueError("binding mismatch")
             return {
-                "authority_revision": validate_hash_ref(
-                    payload["authority_revision"]
-                ),
+                "authority_revision": validate_hash_ref(payload["authority_revision"]),
                 "project_code": _project_code(payload["last_project_code"]),
                 "period_start": date.fromisoformat(
                     str(payload["last_period_start"])
@@ -164,17 +162,13 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
     ) -> tuple[dict[str, Any], ...]:
         temporal_predicate = (
             and_(
-                EOS_ACCOUNTING_PERIOD_TABLE.c.start_date
-                <= selector.range_start.date(),
-                EOS_ACCOUNTING_PERIOD_TABLE.c.end_date
-                >= selector.range_start.date(),
+                EOS_ACCOUNTING_PERIOD_TABLE.c.start_date <= selector.range_start.date(),
+                EOS_ACCOUNTING_PERIOD_TABLE.c.end_date >= selector.range_start.date(),
             )
             if selector.point_query
             else and_(
-                EOS_ACCOUNTING_PERIOD_TABLE.c.end_date
-                >= selector.range_start.date(),
-                EOS_ACCOUNTING_PERIOD_TABLE.c.start_date
-                < selector.range_end.date(),
+                EOS_ACCOUNTING_PERIOD_TABLE.c.end_date >= selector.range_start.date(),
+                EOS_ACCOUNTING_PERIOD_TABLE.c.start_date < selector.range_end.date(),
             )
         )
         statement = (
@@ -214,9 +208,9 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.company_id.label("company_id"),
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.project_id.label("project_id"),
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.period_id.label("period_id"),
-                func.max(
-                    EOS_PROJECT_PNL_PROJECTION_TABLE.c.projection_version
-                ).label("projection_version"),
+                func.max(EOS_PROJECT_PNL_PROJECTION_TABLE.c.projection_version).label(
+                    "projection_version"
+                ),
             )
             .where(
                 EOS_PROJECT_PNL_PROJECTION_TABLE.c.tenant_id == tenant_id,
@@ -241,6 +235,9 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
                 EOS_PROJECT_TABLE.c.name.label("project_name"),
                 EOS_PROJECT_TABLE.c.status,
                 EOS_PROJECT_TABLE.c.version,
+                EOS_PROJECT_TABLE.c.start_date,
+                EOS_PROJECT_TABLE.c.end_date,
+                EOS_PROJECT_TABLE.c.currency,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.fiscal_year,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.period_no,
                 EOS_ACCOUNTING_PERIOD_TABLE.c.start_date.label("period_start"),
@@ -249,14 +246,12 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
             .join(
                 latest,
                 and_(
-                    latest.c.tenant_id
-                    == EOS_PROJECT_PNL_PROJECTION_TABLE.c.tenant_id,
+                    latest.c.tenant_id == EOS_PROJECT_PNL_PROJECTION_TABLE.c.tenant_id,
                     latest.c.company_id
                     == EOS_PROJECT_PNL_PROJECTION_TABLE.c.company_id,
                     latest.c.project_id
                     == EOS_PROJECT_PNL_PROJECTION_TABLE.c.project_id,
-                    latest.c.period_id
-                    == EOS_PROJECT_PNL_PROJECTION_TABLE.c.period_id,
+                    latest.c.period_id == EOS_PROJECT_PNL_PROJECTION_TABLE.c.period_id,
                     latest.c.projection_version
                     == EOS_PROJECT_PNL_PROJECTION_TABLE.c.projection_version,
                 ),
@@ -306,7 +301,9 @@ class SqlAlchemyEosTemporalProjectPnlRepository:
             with self._session_factory() as session:
                 rows = session.execute(statement).mappings().all()
         except SQLAlchemyError as exc:
-            raise _unavailable("Project P&L candidate resolution is unavailable") from exc
+            raise _unavailable(
+                "Project P&L candidate resolution is unavailable"
+            ) from exc
         result = []
         for row in rows:
             try:
@@ -396,9 +393,7 @@ class EosTemporalProjectPnlService:
             after_period = decoded["period_start"]
             expected_revision = decoded["authority_revision"]
 
-        admitted: list[
-            tuple[dict[str, Any], dict[str, Any], dict[str, Any], str]
-        ] = []
+        admitted: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any], str]] = []
         decisions_seen: list[dict[str, Any]] = []
         scanned = 0
         scan_code, scan_period = after_code, after_period
@@ -457,9 +452,10 @@ class EosTemporalProjectPnlService:
                     decisions_seen.append(decision)
                     if decision["allowed"] is not True:
                         continue
-                    if decision.get("project_state_at_time") not in context[
-                        "selector"
-                    ]["status_filter"]:
+                    if (
+                        decision.get("project_state_at_time")
+                        not in context["selector"]["status_filter"]
+                    ):
                         continue
                     projection = self._protect(
                         candidate,
@@ -598,9 +594,10 @@ class EosTemporalProjectPnlService:
         )
         if decisions[0]["allowed"] is not True:
             raise _not_found()
-        if decisions[0].get("project_state_at_time") not in context["selector"][
-            "status_filter"
-        ]:
+        if (
+            decisions[0].get("project_state_at_time")
+            not in context["selector"]["status_filter"]
+        ):
             raise _not_found()
         protected = self._protect(
             selected,
@@ -627,9 +624,7 @@ class EosTemporalProjectPnlService:
                 cursor=None,
                 project_code=project_code,
                 projection_version=projection_version,
-                interval_evidence_hashes=(
-                    enriched[0]["authorization_interval_hash"],
-                ),
+                interval_evidence_hashes=(enriched[0]["authorization_interval_hash"],),
             ),
             "result_hash": semantic_sha256_hash_ref(result),
         }
@@ -736,7 +731,10 @@ class EosTemporalProjectPnlService:
                     period_end=end,
                 )
                 if bounds is None:
-                    if lifecycle_evidence.get("outcome") == "INCOMPLETE_LIFECYCLE_EVIDENCE":
+                    if (
+                        lifecycle_evidence.get("outcome")
+                        == "INCOMPLETE_LIFECYCLE_EVIDENCE"
+                    ):
                         raise EosTemporalProjectPnlError(
                             "PROJECT_PNL_LIFECYCLE_EVIDENCE_INCOMPLETE",
                             "Project P&L lifecycle evidence is incomplete.",
@@ -820,7 +818,10 @@ class EosTemporalProjectPnlService:
                         }
                     )
         by_key = {
-            (str(item["candidate"]["project_code"]), item["candidate"]["period_start"]): item
+            (
+                str(item["candidate"]["project_code"]),
+                item["candidate"]["period_start"],
+            ): item
             for item in result
         }
         return [
@@ -851,9 +852,7 @@ class EosTemporalProjectPnlService:
             project_status=str(decision["project_state_at_time"]),
             source_version=int(decision["membership_source_version"]),
             projection_event_hash=str(decision["oa_snapshot_hash"]),
-            authorization_revision_hash=str(
-                decision["current_authorization_revision"]
-            ),
+            authorization_revision_hash=str(decision["current_authorization_revision"]),
             decided_at=str(decision["decided_at"]),
         )
         try:
@@ -875,35 +874,7 @@ class EosTemporalProjectPnlService:
     def _public_projection(
         candidate: Mapping[str, Any], projection: Mapping[str, Any]
     ) -> dict[str, Any]:
-        return {
-            "project_code": candidate["project_code"],
-            "project_name": candidate["project_name"],
-            "period_id": str(candidate["period_id"]),
-            "period_start": candidate["period_start"].isoformat(),
-            "period_end": candidate["period_end"].isoformat(),
-            "fiscal_year": int(candidate["fiscal_year"]),
-            "period_no": int(candidate["period_no"]),
-            "currency": projection["functional_currency"],
-            "projection_version": projection["projection_version"],
-            "watermark": {
-                "posting": projection["posting_watermark"],
-                "allocation": projection["allocation_watermark"],
-                "budget": projection.get("budget_watermark"),
-                "as_of": projection["as_of"],
-            },
-            "freshness": projection["freshness_status"],
-            "reconciliation_status": projection["reconciliation_status"],
-            "posted_revenue": projection["posted_revenue"],
-            "posted_direct_cost": projection["posted_direct_cost"],
-            "posted_allocated_cost": projection["posted_allocated_cost"],
-            "posted_operating_result": projection["posted_operating_result"],
-            "operating_unallocated_cost": projection["operating_unallocated_cost"],
-            "planned_budget": projection["planned_budget"],
-            "budget_actual": projection["budget_actual"],
-            "budget_variance": projection["budget_variance"],
-            "approved_not_posted": projection["approved_not_posted"],
-            "forecast": projection["forecast"],
-        }
+        return project_pnl_public_projection(candidate, projection)
 
     @staticmethod
     def _query_hash(
@@ -1130,6 +1101,41 @@ def _positive_int(name: str, value: object) -> int:
     return parsed
 
 
+def project_pnl_public_projection(
+    candidate: Mapping[str, Any], projection: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Project the canonical public P&L shape for every admitted read path."""
+    return {
+        "project_code": candidate["project_code"],
+        "project_name": candidate["project_name"],
+        "period_id": str(candidate["period_id"]),
+        "period_start": candidate["period_start"].isoformat(),
+        "period_end": candidate["period_end"].isoformat(),
+        "fiscal_year": int(candidate["fiscal_year"]),
+        "period_no": int(candidate["period_no"]),
+        "currency": projection["functional_currency"],
+        "projection_version": projection["projection_version"],
+        "watermark": {
+            "posting": projection["posting_watermark"],
+            "allocation": projection["allocation_watermark"],
+            "budget": projection.get("budget_watermark"),
+            "as_of": projection["as_of"],
+        },
+        "freshness": projection["freshness_status"],
+        "reconciliation_status": projection["reconciliation_status"],
+        "posted_revenue": projection["posted_revenue"],
+        "posted_direct_cost": projection["posted_direct_cost"],
+        "posted_allocated_cost": projection["posted_allocated_cost"],
+        "posted_operating_result": projection["posted_operating_result"],
+        "operating_unallocated_cost": projection["operating_unallocated_cost"],
+        "planned_budget": projection["planned_budget"],
+        "budget_actual": projection["budget_actual"],
+        "budget_variance": projection["budget_variance"],
+        "approved_not_posted": projection["approved_not_posted"],
+        "forecast": projection["forecast"],
+    }
+
+
 def _bounded_limit(value: object) -> int:
     parsed = _positive_int("limit", value)
     if parsed > 100:
@@ -1176,4 +1182,5 @@ __all__ = [
     "EosTemporalProjectPnlError",
     "EosTemporalProjectPnlService",
     "SqlAlchemyEosTemporalProjectPnlRepository",
+    "project_pnl_public_projection",
 ]

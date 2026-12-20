@@ -606,11 +606,19 @@ from .organization_historical_authorization import (
     EosOrganizationObservationAuthorizationService,
 )
 from .organization_project_owner import (
+    ORGANIZATION_PROJECT_OPERATION_SCOPES,
     ORGANIZATION_PROJECT_GET_SCHEMA,
     ORGANIZATION_PROJECT_LIST_SCHEMA,
+    ORGANIZATION_PROJECT_PNL_READ_SCOPE,
     ORGANIZATION_PROJECT_READ_SCOPE,
     EosOrganizationProjectOwnerError,
     EosOrganizationProjectOwnerService,
+)
+from .organization_project_pnl import (
+    ORGANIZATION_PROJECT_PNL_GET_SCHEMA,
+    ORGANIZATION_PROJECT_PNL_LIST_SCHEMA,
+    EosOrganizationProjectPnlError,
+    EosOrganizationProjectPnlService,
 )
 from .organization_proposal_owner import (
     ORGANIZATION_PROPOSAL_GET_SCHEMA,
@@ -1250,6 +1258,10 @@ __all__ = (
     "ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA",
     "ORGANIZATION_PROJECT_GET_SCHEMA",
     "ORGANIZATION_PROJECT_LIST_SCHEMA",
+    "ORGANIZATION_PROJECT_OPERATION_SCOPES",
+    "ORGANIZATION_PROJECT_PNL_GET_SCHEMA",
+    "ORGANIZATION_PROJECT_PNL_LIST_SCHEMA",
+    "ORGANIZATION_PROJECT_PNL_READ_SCOPE",
     "ORGANIZATION_PROJECT_READ_SCOPE",
     "ORGANIZATION_PROPOSAL_GET_SCHEMA",
     "ORGANIZATION_PROPOSAL_LIST_SCHEMA",
@@ -1594,6 +1606,8 @@ __all__ = (
     "EosOrganizationObservationAuthorizationService",
     "EosOrganizationProjectOwnerError",
     "EosOrganizationProjectOwnerService",
+    "EosOrganizationProjectPnlError",
+    "EosOrganizationProjectPnlService",
     "EosOrganizationProposalOwnerError",
     "EosOrganizationProposalOwnerService",
     "EosOrganizationVoucherOwnerError",

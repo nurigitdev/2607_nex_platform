@@ -11,6 +11,13 @@ from nex_runtime import (
     request_id_from_headers,
 )
 
+from .organization_project_owner import EosOrganizationProjectOwnerError
+from .organization_project_pnl import (
+    EosOrganizationProjectPnlError,
+    EosOrganizationProjectPnlService,
+)
+from .organization_resource_cursor import EosOrganizationResourceCursorError
+from .organization_scope import EosOrganizationScopeError
 from .project_pnl_temporal import (
     EosTemporalProjectPnlError,
     EosTemporalProjectPnlService,
@@ -37,11 +44,33 @@ def register_project_pnl_temporal_routes(app: FastAPI) -> None:
         admitted = _admit(request, authorization)
         if isinstance(admitted, JSONResponse):
             return admitted
-        if set(payload) - {"selector", "limit", "cursor"}:
+        if set(payload) - {"selector", "organization_scope", "limit", "cursor"}:
             return _invalid(request)
         selector = payload.get("selector")
-        if selector is not None and not isinstance(selector, dict):
+        organization_scope = payload.get("organization_scope")
+        if (
+            selector is not None
+            and not isinstance(selector, dict)
+            or (
+                organization_scope is not None
+                and not isinstance(organization_scope, dict)
+            )
+        ):
             return _invalid(request)
+        if organization_scope is not None:
+            return _invoke_organization(
+                request,
+                lambda service: service.list_project_pnl(
+                    tenant_id=tenant_id,
+                    company_id=company_id,
+                    subject_id=subject_id,
+                    selector=selector,
+                    organization_selector=organization_scope,
+                    limit=payload.get("limit", 50),
+                    cursor=payload.get("cursor"),
+                    correlation_id=request_id_from_headers(request),
+                ),
+            )
         return _invoke(
             request,
             lambda service: service.list_project_pnl(
@@ -71,15 +100,37 @@ def register_project_pnl_temporal_routes(app: FastAPI) -> None:
         admitted = _admit(request, authorization)
         if isinstance(admitted, JSONResponse):
             return admitted
-        if set(payload) - {"selector", "project_code", "projection_version"}:
+        if set(payload) - {
+            "selector",
+            "organization_scope",
+            "project_code",
+            "projection_version",
+        }:
             return _invalid(request)
         selector = payload.get("selector")
+        organization_scope = payload.get("organization_scope")
         if (
             selector is not None
             and not isinstance(selector, dict)
             or not isinstance(payload.get("project_code"), str)
+            or organization_scope is not None
+            and not isinstance(organization_scope, dict)
         ):
             return _invalid(request)
+        if organization_scope is not None:
+            return _invoke_organization(
+                request,
+                lambda service: service.get_project_pnl(
+                    tenant_id=tenant_id,
+                    company_id=company_id,
+                    subject_id=subject_id,
+                    project_code=payload["project_code"],
+                    selector=selector,
+                    organization_selector=organization_scope,
+                    projection_version=payload.get("projection_version"),
+                    correlation_id=request_id_from_headers(request),
+                ),
+            )
         return _invoke(
             request,
             lambda service: service.get_project_pnl(
@@ -121,6 +172,31 @@ def _invoke(request: Request, operation):
     try:
         result = operation(service)
     except (EosTemporalProjectPnlError, EosTemporalProjectQueryError) as exc:
+        return _problem(request, exc)
+    return JSONResponse(result, headers=_NO_STORE)
+
+
+def _invoke_organization(request: Request, operation):
+    service = getattr(request.app.state, "eos_organization_project_pnl", None)
+    if not isinstance(service, EosOrganizationProjectPnlService):
+        return _problem(
+            request,
+            EosOrganizationProjectPnlError(
+                "ORGANIZATION_PROJECT_PNL_UNAVAILABLE",
+                "Organization Project P&L dependencies are not configured",
+                status_code=503,
+                retryable=True,
+            ),
+        )
+    try:
+        result = operation(service)
+    except (
+        EosOrganizationProjectPnlError,
+        EosOrganizationProjectOwnerError,
+        EosOrganizationResourceCursorError,
+        EosOrganizationScopeError,
+        EosTemporalProjectQueryError,
+    ) as exc:
         return _problem(request, exc)
     return JSONResponse(result, headers=_NO_STORE)
 

@@ -137,6 +137,7 @@ from .organization_historical_authorization import (
 )
 from .organization_history import SqlAlchemyEosOrganizationHistoryRepository
 from .organization_project_owner import EosOrganizationProjectOwnerService
+from .organization_project_pnl import EosOrganizationProjectPnlService
 from .organization_proposal_owner import (
     EosOrganizationProposalOwnerService,
     SqlAlchemyEosOrganizationProposalQueryRepository,
@@ -311,6 +312,7 @@ class EosDependencies:
     pnl_privacy_repository: SqlAlchemyEosPnlPrivacyRepository | None
     project_pnl_query_service: EosProjectPnlQueryService | None
     project_pnl_temporal_service: EosTemporalProjectPnlService | None
+    organization_project_pnl_service: EosOrganizationProjectPnlService | None
     project_pnl_reconcile_service: EosProjectPnlReconcileService | None
     project_expense_query_service: EosProjectExpenseQueryService | None
     payroll_labor_bridge_service: EosPayrollLaborBridgeService | None
@@ -1168,6 +1170,25 @@ def build_eos_dependencies(
         and oa_token
         else None
     )
+    organization_project_pnl_service = (
+        EosOrganizationProjectPnlService(
+            repository=SqlAlchemyEosTemporalProjectPnlRepository(
+                database_runtime.session_factory
+            ),
+            organization_projects=organization_project_owner_service,
+            privacy_guard=EosProjectPnlPrivacyGuard(pnl_privacy_repository),
+            cursor_codec=organization_resource_cursor_codec,
+            business_timezone=environ.get("NEX_EOS_BUSINESS_TIMEZONE", "Asia/Seoul"),
+            fiscal_year_start_month=int(
+                environ.get("NEX_EOS_FISCAL_YEAR_START_MONTH", "1")
+            ),
+        )
+        if database_runtime is not None
+        and organization_project_owner_service is not None
+        and organization_resource_cursor_codec is not None
+        and pnl_privacy_repository is not None
+        else None
+    )
     project_pnl_reconcile_service = (
         EosProjectPnlReconcileService(
             source=SqlAlchemyEosProjectPnlReconcileSource(
@@ -1586,6 +1607,7 @@ def build_eos_dependencies(
         pnl_privacy_repository=pnl_privacy_repository,
         project_pnl_query_service=project_pnl_query_service,
         project_pnl_temporal_service=project_pnl_temporal_service,
+        organization_project_pnl_service=organization_project_pnl_service,
         project_pnl_reconcile_service=project_pnl_reconcile_service,
         project_expense_query_service=project_expense_query_service,
         payroll_labor_bridge_service=payroll_labor_bridge_service,
