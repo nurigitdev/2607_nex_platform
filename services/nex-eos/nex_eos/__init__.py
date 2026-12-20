@@ -600,9 +600,18 @@ from .organization_history import (
 )
 from .organization_historical_authorization import (
     ORGANIZATION_HISTORY_READ_SCOPE,
+    ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA,
     ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA,
     EosOrganizationObservationAuthorizationError,
     EosOrganizationObservationAuthorizationService,
+)
+from .organization_scope import (
+    ORGANIZATION_SCOPE_RECEIPT_SCHEMA,
+    ORGANIZATION_SCOPE_SELECTOR_SCHEMA,
+    ORGANIZATION_SCOPE_TIME_MODES,
+    EosOrganizationScopeError,
+    EosOrganizationScopeService,
+    OrganizationMemberIdentitySource,
 )
 from .outbox_publication import (
     EosOutboxEvent,
@@ -1206,7 +1215,11 @@ __all__ = (
     "EOS_ORG_UNIT_TABLE",
     "EOS_ORG_UNIT_TYPES",
     "ORGANIZATION_HISTORY_READ_SCOPE",
+    "ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA",
     "ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA",
+    "ORGANIZATION_SCOPE_RECEIPT_SCHEMA",
+    "ORGANIZATION_SCOPE_SELECTOR_SCHEMA",
+    "ORGANIZATION_SCOPE_TIME_MODES",
     "EOS_OUTBOX_TABLE",
     "EOS_PAYROLL_POST_EVIDENCE_TABLE",
     "EOS_PAYROLL_PROJECT_ALLOCATION_TABLE",
@@ -1537,6 +1550,8 @@ __all__ = (
     "EosOrganizationHistoryError",
     "EosOrganizationObservationAuthorizationError",
     "EosOrganizationObservationAuthorizationService",
+    "EosOrganizationScopeError",
+    "EosOrganizationScopeService",
     "EosOutboxEvent",
     "EosOutboxPublicationError",
     "EosOutboxPublicationResult",
@@ -1614,6 +1629,7 @@ __all__ = (
     "NvtProjectUpdate",
     "ObjectRefResolver",
     "OrganizationMembershipInput",
+    "OrganizationMemberIdentitySource",
     "OrgUnitInput",
     "ParsedVoucherCandidateCreateCommand",
     "ParsedVoucherCandidateRevisionCommand",

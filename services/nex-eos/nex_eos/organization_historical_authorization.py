@@ -16,6 +16,9 @@ ORGANIZATION_HISTORY_READ_SCOPE = "tenant:organization:read"
 ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA = (
     "eos.organization-observation-receipt.v1"
 )
+ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA = (
+    "eos.organization-interval-observation-receipt.v1"
+)
 _HASH = re.compile(r"^(?:sha256:)?[0-9a-f]{64}$")
 
 
@@ -55,6 +58,7 @@ class EosOrganizationObservationAuthorizationService:
         membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
         roster_limit: int = 100,
         roster_cursor: str | None = None,
+        organization_hint: str | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         authority = self._current_authority(
@@ -65,6 +69,7 @@ class EosOrganizationObservationAuthorizationService:
             tenant_id=tenant_id,
             subject_id=actor_subject_id,
             effective_at=now,
+            organization_hint=organization_hint,
         )
         evidence = self.history.resolve_observation(
             tenant_id=tenant_id,
@@ -137,6 +142,103 @@ class EosOrganizationObservationAuthorizationService:
         }
         return {"receipt": receipt, "evidence": evidence}
 
+    def authorize_and_resolve_interval(
+        self,
+        *,
+        tenant_id: str,
+        actor_subject_id: str,
+        period_start: datetime,
+        period_end: datetime,
+        query_semantics: Mapping[str, Any],
+        include_descendants: bool = True,
+        membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
+        roster_limit: int = 100,
+        roster_cursor: str | None = None,
+        organization_hint: str | None = None,
+    ) -> dict[str, Any]:
+        now = self._now()
+        authority = self._current_authority(
+            tenant_id=tenant_id,
+            subject_id=actor_subject_id,
+        )
+        leadership = self._current_leadership(
+            tenant_id=tenant_id,
+            subject_id=actor_subject_id,
+            effective_at=now,
+            organization_hint=organization_hint,
+        )
+        evidence = self.history.resolve_interval_observation(
+            tenant_id=tenant_id,
+            root_org_unit_id=str(leadership["org_unit_id"]),
+            period_start=period_start,
+            period_end=period_end,
+            include_descendants=include_descendants,
+            membership_kinds=membership_kinds,
+            roster_limit=roster_limit,
+            roster_cursor=roster_cursor,
+        )
+        query_body = {
+            "tenant_id": tenant_id,
+            "actor_subject_id": actor_subject_id,
+            "period_start": evidence["period_start"],
+            "period_end": evidence["period_end"],
+            "root_org_unit_id": str(leadership["org_unit_id"]),
+            "query_semantics": dict(query_semantics),
+        }
+        query_digest = semantic_sha256_hash_ref(query_body)
+        roster_digest = semantic_sha256_hash_ref(
+            [
+                {
+                    "org_unit_id": item["org_unit_id"],
+                    "principal_ref_type": item["principal_ref_type"],
+                    "principal_id": item["principal_id"],
+                    "membership_kind": item["membership_kind"],
+                    "source_version": item["source_version"],
+                    "interval_start": item["interval_start"],
+                    "interval_end": item["interval_end"],
+                    "organization_graph_digest": item[
+                        "organization_graph_digest"
+                    ],
+                }
+                for item in evidence["roster_intervals"]
+            ]
+        )
+        receipt_body = {
+            "schema_version": ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA,
+            "tenant_id": tenant_id,
+            "actor_subject_id": actor_subject_id,
+            "authorization_time": now.isoformat(timespec="microseconds"),
+            "period_start": evidence["period_start"],
+            "period_end": evidence["period_end"],
+            "scope_kind": "CURRENT_LEADERSHIP_SUBTREE_INTERVAL",
+            "current_leadership_position_type": leadership["position_type"],
+            "current_leadership_assignment_ref": str(
+                leadership["position_assignment_id"]
+            ),
+            "current_leadership_assignment_version": int(
+                leadership["position_assignment_version"]
+            ),
+            "root_org_unit_id": str(leadership["org_unit_id"]),
+            "root_org_unit_code": str(leadership["org_unit_code"]),
+            "oa_current_authority_hash": authority["authority_hash"],
+            "organization_graph_digests": evidence["organization_graph_digests"],
+            "roster_digest": roster_digest,
+            "roster_interval_count": len(evidence["roster_intervals"]),
+            "history_completeness": evidence["history_completeness"],
+            "query_digest": query_digest,
+            "issued_at": now.isoformat(timespec="microseconds"),
+            "expires_at": (now + timedelta(seconds=self.ttl_seconds)).isoformat(
+                timespec="microseconds"
+            ),
+            "bearer_grant": False,
+            "write_allowed": False,
+        }
+        receipt = {
+            **receipt_body,
+            "receipt_hash": semantic_sha256_hash_ref(receipt_body),
+        }
+        return {"receipt": receipt, "evidence": evidence}
+
     def consume_receipt(
         self,
         receipt: Mapping[str, Any],
@@ -146,7 +248,11 @@ class EosOrganizationObservationAuthorizationService:
         admitted = dict(receipt)
         receipt_hash = admitted.pop("receipt_hash", None)
         if (
-            admitted.get("schema_version") != ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA
+            admitted.get("schema_version")
+            not in {
+                ORGANIZATION_OBSERVATION_RECEIPT_SCHEMA,
+                ORGANIZATION_INTERVAL_OBSERVATION_RECEIPT_SCHEMA,
+            }
             or admitted.get("bearer_grant") is not False
             or admitted.get("write_allowed") is not False
             or admitted.get("query_digest") != expected_query_digest
@@ -167,6 +273,7 @@ class EosOrganizationObservationAuthorizationService:
             tenant_id=str(admitted["tenant_id"]),
             subject_id=str(admitted["actor_subject_id"]),
             effective_at=now,
+            root_org_unit_id=str(admitted["root_org_unit_id"]),
         )
         if (
             str(leadership["position_assignment_id"])
@@ -215,7 +322,13 @@ class EosOrganizationObservationAuthorizationService:
         }
 
     def _current_leadership(
-        self, *, tenant_id: str, subject_id: str, effective_at: datetime
+        self,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        effective_at: datetime,
+        organization_hint: str | None = None,
+        root_org_unit_id: str | None = None,
     ) -> Mapping[str, Any]:
         assignments = self.organization.resolve_active_leadership_assignments(
             tenant_id=tenant_id,
@@ -224,10 +337,36 @@ class EosOrganizationObservationAuthorizationService:
         )
         if not assignments:
             raise _denied("ORGANIZATION_OBSERVATION_CURRENT_LEADERSHIP_MISSING")
+        if root_org_unit_id is not None:
+            assignments = [
+                item
+                for item in assignments
+                if str(item["org_unit_id"]) == str(root_org_unit_id)
+            ]
+        elif organization_hint is not None:
+            hint = str(organization_hint).strip().casefold()
+            assignments = [
+                item
+                for item in assignments
+                if hint
+                in {
+                    str(item["org_unit_code"]).casefold(),
+                    str(item["org_unit_name"]).casefold(),
+                }
+            ]
+        if not assignments:
+            raise _denied("ORGANIZATION_OBSERVATION_CURRENT_LEADERSHIP_MISSING")
         if len(assignments) != 1:
+            choices = ", ".join(
+                sorted(
+                    f"{item['org_unit_code']}:{item['org_unit_name']}"
+                    for item in assignments
+                )
+            )
             raise EosOrganizationObservationAuthorizationError(
                 "ORGANIZATION_OBSERVATION_CURRENT_LEADERSHIP_AMBIGUOUS",
-                "Current leadership resolves to more than one organization scope",
+                "Current leadership resolves to more than one organization scope: "
+                + choices,
                 status_code=409,
             )
         return assignments[0]

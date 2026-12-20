@@ -1041,6 +1041,7 @@ class SqlAlchemyEosOrganizationRepository:
                 EOS_POSITION_TABLE.c.position_type,
                 EOS_ORG_UNIT_TABLE.c.org_unit_id,
                 EOS_ORG_UNIT_TABLE.c.org_unit_code,
+                EOS_ORG_UNIT_TABLE.c.name.label("org_unit_name"),
                 EOS_ORG_UNIT_TABLE.c.version.label("org_unit_version"),
             )
             .select_from(

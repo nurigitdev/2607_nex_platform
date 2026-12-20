@@ -6,6 +6,7 @@ import json
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from itertools import pairwise
 from typing import Any
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -637,7 +638,9 @@ class SqlAlchemyEosOrganizationHistoryRepository:
                 "Organization history cannot be observed in the future",
                 status_code=422,
             )
-        kinds = tuple(dict.fromkeys(str(item).strip().upper() for item in membership_kinds))
+        kinds = tuple(
+            dict.fromkeys(str(item).strip().upper() for item in membership_kinds)
+        )
         if not kinds or any(item not in {"PRIMARY", "SECONDARY"} for item in kinds):
             raise EosOrganizationHistoryError(
                 "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
@@ -816,6 +819,205 @@ class SqlAlchemyEosOrganizationHistoryRepository:
             "roster": [_wire_history(row) for row in roster],
             "leadership": [_wire_history(row) for row in leadership],
             "history_completeness": completeness,
+        }
+        return {
+            **evidence_body,
+            "evidence_hash": semantic_sha256_hash_ref(evidence_body),
+        }
+
+    def resolve_interval_observation(
+        self,
+        *,
+        tenant_id: str,
+        root_org_unit_id: str,
+        period_start: datetime,
+        period_end: datetime,
+        include_descendants: bool = True,
+        membership_kinds: tuple[str, ...] = ("PRIMARY", "SECONDARY"),
+        roster_limit: int = 100,
+        roster_cursor: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _required_text("tenant_id", tenant_id)
+        root_id = _required_text("root_org_unit_id", root_org_unit_id)
+        start = _ensure_aware(period_start)
+        end = _ensure_aware(period_end)
+        now = datetime.now(UTC)
+        if start >= end:
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+                "period_start must be before period_end",
+                status_code=422,
+            )
+        if end > now:
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_FUTURE_TIME",
+                "Organization history interval cannot end in the future",
+                status_code=422,
+            )
+        kinds = tuple(dict.fromkeys(str(item).strip().upper() for item in membership_kinds))
+        if not kinds or any(item not in {"PRIMARY", "SECONDARY"} for item in kinds):
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+                "membership_kinds must contain PRIMARY or SECONDARY",
+                status_code=422,
+            )
+        if (
+            isinstance(roster_limit, bool)
+            or not isinstance(roster_limit, int)
+            or not 1 <= roster_limit <= 100
+        ):
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+                "roster_limit must be between 1 and 100",
+                status_code=422,
+            )
+        cursor_key = _decode_interval_cursor(roster_cursor)
+
+        with self._session_factory() as session:
+            unit_rows = list(
+                session.execute(
+                    select(EOS_ORG_UNIT_HISTORY_TABLE)
+                    .where(
+                        EOS_ORG_UNIT_HISTORY_TABLE.c.tenant_id == tenant,
+                        EOS_ORG_UNIT_HISTORY_TABLE.c.effective_at < end,
+                    )
+                    .order_by(
+                        EOS_ORG_UNIT_HISTORY_TABLE.c.org_unit_id,
+                        EOS_ORG_UNIT_HISTORY_TABLE.c.effective_at,
+                        EOS_ORG_UNIT_HISTORY_TABLE.c.source_version,
+                    )
+                ).mappings()
+            )
+            membership_rows = list(
+                session.execute(
+                    select(EOS_ORG_MEMBERSHIP_HISTORY_TABLE)
+                    .where(
+                        EOS_ORG_MEMBERSHIP_HISTORY_TABLE.c.tenant_id == tenant,
+                        EOS_ORG_MEMBERSHIP_HISTORY_TABLE.c.effective_at < end,
+                    )
+                    .order_by(
+                        EOS_ORG_MEMBERSHIP_HISTORY_TABLE.c.org_membership_id,
+                        EOS_ORG_MEMBERSHIP_HISTORY_TABLE.c.effective_at,
+                        EOS_ORG_MEMBERSHIP_HISTORY_TABLE.c.source_version,
+                    )
+                ).mappings()
+            )
+            boundaries = _interval_boundaries(
+                start,
+                end,
+                unit_rows,
+                membership_rows,
+            )
+            for boundary in boundaries[:-1]:
+                self._require_no_partial_gap(
+                    session, tenant_id=tenant, observed_at=boundary
+                )
+
+        intervals: list[dict[str, Any]] = []
+        root_seen = False
+        completeness: set[str] = set()
+        graph_digests: list[str] = []
+        for segment_start, segment_end in pairwise(boundaries):
+            latest_units = _latest_rows_at(
+                unit_rows, identity_column="org_unit_id", observed_at=segment_start
+            )
+            active_units = {
+                str(row["org_unit_id"]): row
+                for row in latest_units.values()
+                if _effective_at(
+                    row,
+                    status_field="org_status",
+                    from_field="unit_valid_from",
+                    to_field="unit_valid_to",
+                    observed_at=segment_start,
+                )
+            }
+            root = active_units.get(root_id)
+            if root is None:
+                continue
+            root_seen = True
+            ancestors = _organization_ancestors(active_units, root)
+            scope_ids = _organization_scope_ids(
+                active_units,
+                root_id=root_id,
+                include_descendants=include_descendants,
+            )
+            scoped_units = sorted(
+                (active_units[item] for item in scope_ids),
+                key=lambda row: (str(row["org_unit_code"]), str(row["org_unit_id"])),
+            )
+            graph_digest = semantic_sha256_hash_ref(
+                {
+                    "root": _wire_history(root),
+                    "ancestors": [_wire_history(row) for row in ancestors],
+                    "subtree_units": [_wire_history(row) for row in scoped_units],
+                }
+            )
+            graph_digests.append(graph_digest)
+            latest_memberships = _latest_rows_at(
+                membership_rows,
+                identity_column="org_membership_id",
+                observed_at=segment_start,
+            )
+            for row in latest_memberships.values():
+                if (
+                    str(row["org_unit_id"]) not in scope_ids
+                    or row["membership_kind"] not in kinds
+                    or not _effective_at(
+                        row,
+                        status_field="membership_status",
+                        from_field="membership_valid_from",
+                        to_field="membership_valid_to",
+                        observed_at=segment_start,
+                    )
+                ):
+                    continue
+                completeness.add(str(row["history_completeness"]))
+                interval = {
+                    **_wire_history(row),
+                    "interval_start": segment_start.isoformat(timespec="microseconds"),
+                    "interval_end": segment_end.isoformat(timespec="microseconds"),
+                    "organization_graph_digest": graph_digest,
+                }
+                intervals.append(interval)
+            completeness.update(
+                str(row["history_completeness"])
+                for row in (*scoped_units, *ancestors)
+            )
+
+        if not root_seen:
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE",
+                "Organization unit is not effective during the requested interval",
+                status_code=404,
+            )
+        ordered = sorted(_merge_intervals(intervals), key=_interval_roster_key)
+        if cursor_key is not None:
+            ordered = [
+                row
+                for row in ordered
+                if _interval_roster_key(row) > cursor_key
+            ]
+        page = ordered[:roster_limit]
+        next_cursor = (
+            _encode_interval_cursor(_interval_roster_key(page[-1]))
+            if len(ordered) > roster_limit and page
+            else None
+        )
+        evidence_body = {
+            "schema_version": "eos.organization-history-interval-observation.v1",
+            "tenant_id": tenant,
+            "root_org_unit_id": root_id,
+            "period_start": start.isoformat(timespec="microseconds"),
+            "period_end": end.isoformat(timespec="microseconds"),
+            "include_descendants": include_descendants,
+            "membership_kinds": list(kinds),
+            "roster_limit": roster_limit,
+            "roster_cursor": roster_cursor,
+            "next_roster_cursor": next_cursor,
+            "roster_intervals": page,
+            "organization_graph_digests": sorted(set(graph_digests)),
+            "history_completeness": sorted(completeness),
         }
         return {
             **evidence_body,
@@ -1112,5 +1314,171 @@ def _decode_roster_cursor(value: str | None) -> tuple[str, str, str, str] | None
         raise EosOrganizationHistoryError(
             "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
             "roster_cursor is invalid",
+            status_code=422,
+        ) from exc
+
+
+def _interval_boundaries(
+    start: datetime,
+    end: datetime,
+    unit_rows: list[Mapping[str, Any]],
+    membership_rows: list[Mapping[str, Any]],
+) -> list[datetime]:
+    values = {start, end}
+    candidates = [
+        *((row, "unit_valid_from", "unit_valid_to") for row in unit_rows),
+        *(
+            (row, "membership_valid_from", "membership_valid_to")
+            for row in membership_rows
+        ),
+    ]
+    for row, from_field, to_field in candidates:
+        for candidate in (row["effective_at"], row[from_field], row[to_field]):
+            if candidate is None:
+                continue
+            instant = _ensure_aware(candidate)
+            if start < instant < end:
+                values.add(instant)
+    return sorted(values)
+
+
+def _latest_rows_at(
+    rows: list[Mapping[str, Any]],
+    *,
+    identity_column: str,
+    observed_at: datetime,
+) -> dict[str, Mapping[str, Any]]:
+    return {
+        str(row[identity_column]): row
+        for row in rows
+        if _ensure_aware(row["effective_at"]) <= observed_at
+    }
+
+
+def _organization_ancestors(
+    active_units: Mapping[str, Mapping[str, Any]],
+    root: Mapping[str, Any],
+) -> list[Mapping[str, Any]]:
+    ancestors: list[Mapping[str, Any]] = []
+    current = root
+    visited = {str(root["org_unit_id"])}
+    while current["parent_org_unit_id"] is not None:
+        parent_id = str(current["parent_org_unit_id"])
+        if parent_id in visited or len(visited) > 32:
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORG_LINEAGE_UNPROVEN",
+                "Organization ancestry is cyclic or exceeds the supported depth",
+                status_code=409,
+            )
+        parent = active_units.get(parent_id)
+        if parent is None:
+            raise EosOrganizationHistoryError(
+                "HISTORICAL_ORG_LINEAGE_UNPROVEN",
+                "Organization parent identity is not proven during the interval",
+                status_code=409,
+            )
+        ancestors.append(parent)
+        visited.add(parent_id)
+        current = parent
+    return ancestors
+
+
+def _organization_scope_ids(
+    active_units: Mapping[str, Mapping[str, Any]],
+    *,
+    root_id: str,
+    include_descendants: bool,
+) -> set[str]:
+    scope_ids = {root_id}
+    if not include_descendants:
+        return scope_ids
+    frontier = [root_id]
+    while frontier:
+        parent_id = frontier.pop(0)
+        children = sorted(
+            str(row["org_unit_id"])
+            for row in active_units.values()
+            if row["parent_org_unit_id"] is not None
+            and str(row["parent_org_unit_id"]) == parent_id
+            and str(row["org_unit_id"]) not in scope_ids
+        )
+        scope_ids.update(children)
+        frontier.extend(children)
+    return scope_ids
+
+
+def _merge_intervals(intervals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    identity_fields = (
+        "org_membership_id",
+        "org_unit_id",
+        "principal_ref_type",
+        "principal_id",
+        "membership_kind",
+        "source_version",
+        "organization_graph_digest",
+    )
+    ordered = sorted(
+        intervals,
+        key=lambda row: (
+            *(str(row[field]) for field in identity_fields),
+            str(row["interval_start"]),
+        ),
+    )
+    merged: list[dict[str, Any]] = []
+    for interval in ordered:
+        if merged:
+            previous = merged[-1]
+            if previous["interval_end"] == interval["interval_start"] and all(
+                previous[field] == interval[field] for field in identity_fields
+            ):
+                previous["interval_end"] = interval["interval_end"]
+                continue
+        merged.append(dict(interval))
+    return merged
+
+
+def _interval_roster_key(row: Mapping[str, Any]) -> tuple[str, str, str, str, str, str]:
+    return (
+        str(row["principal_id"]),
+        str(row["interval_start"]),
+        str(row["org_unit_id"]),
+        str(row["membership_kind"]),
+        str(row["org_membership_id"]),
+        str(row["source_version"]),
+    )
+
+
+def _encode_interval_cursor(key: tuple[str, str, str, str, str, str]) -> str:
+    payload = json.dumps(key, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_interval_cursor(
+    value: str | None,
+) -> tuple[str, str, str, str, str, str] | None:
+    if value is None:
+        return None
+    try:
+        normalized = str(value).strip()
+        if not normalized or len(normalized) > 4096:
+            raise ValueError
+        padded = normalized + "=" * (-len(normalized) % 4)
+        decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if (
+            not isinstance(decoded, list)
+            or len(decoded) != 6
+            or any(not isinstance(item, str) or not item for item in decoded)
+        ):
+            raise ValueError
+        return tuple(decoded)  # type: ignore[return-value]
+    except (
+        ValueError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        binascii.Error,
+    ) as exc:
+        raise EosOrganizationHistoryError(
+            "HISTORICAL_ORGANIZATION_SELECTOR_INVALID",
+            "interval roster cursor is invalid",
             status_code=422,
         ) from exc
