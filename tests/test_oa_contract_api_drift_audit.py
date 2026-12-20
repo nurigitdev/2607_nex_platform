@@ -51,6 +51,11 @@ def test_repository_contract_api_audit_confirms_known_drift() -> None:
         set(operation) == {"method", "path"}
         for operation in result["missing_openapi_operations"]
     )
+    assert {
+        "method": "POST",
+        "path": "/internal/v1/identity/employees:resolve-candidates",
+    } not in result["missing_openapi_operations"]
+    assert summary["drift_count"] <= 21
 
 
 def test_inventory_baseline_matches_repository_minimum() -> None:

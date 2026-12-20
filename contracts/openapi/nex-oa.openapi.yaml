@@ -546,6 +546,30 @@ paths:
         "400": {description: "Batch envelope or structural bounds are invalid."}
         "401": {description: "Service token is missing, invalid, or lacks required scope."}
         "503": {description: "OA authority or persistence is unavailable; retry the operation."}
+  /internal/v1/identity/employees:resolve-candidates:
+    post:
+      operationId: resolveOaEmployeeCandidates
+      tags: [Identity Lifecycle]
+      security:
+        - signedServiceBearer: []
+      x-nex-required-scopes: [service:call, identity:employee:resolve]
+      x-nex-route-class: READ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeCandidateResolutionRequest"
+      responses:
+        "200":
+          description: Exact tenant-scoped employee identity candidates were resolved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeCandidateResolution"
+        "400": {description: "Tenant or exact employee hint is invalid."}
+        "401": {description: "Service token is missing, invalid, or lacks required scope."}
+        "503": {description: "OA identity authority or persistence is unavailable; retry the operation."}
   /internal/v1/identity/subjects:verify-batch:
     post:
       operationId: verifyOaSubjectsBatch
@@ -2171,6 +2195,43 @@ components:
     EmployeeBatchResolution:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_oa/employee_batch_resolution.v1.schema.json
+    EmployeeCandidateResolutionRequest:
+      type: object
+      additionalProperties: false
+      required: [tenant_id, member_hint]
+      properties:
+        tenant_id: {type: string, minLength: 1, maxLength: 128}
+        member_hint: {type: string, minLength: 1, maxLength: 200}
+    EmployeeCandidateResolution:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - tenant_id
+        - member_hint
+        - candidates
+        - candidate_count
+        - source_revision
+        - request_id
+        - trace_id
+      properties:
+        schema_version: {const: oa_employee_candidate_resolution.v1}
+        tenant_id: {type: string, minLength: 1, maxLength: 128}
+        member_hint: {type: string, minLength: 1, maxLength: 200}
+        candidates:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject_id, employee_id, display_name]
+            properties:
+              subject_id: {type: string, minLength: 1}
+              employee_id: {type: string, minLength: 1}
+              display_name: {type: string, minLength: 1}
+        candidate_count: {type: integer, minimum: 0}
+        source_revision: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        request_id: {type: string, minLength: 1}
+        trace_id: {type: string, minLength: 1}
     SubjectVerificationRequest:
       type: object
       x-nex-canonical-json-schema: schemas/service/nex_oa/subject_verification_request.v1.schema.json
