@@ -343,7 +343,7 @@ _MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT = (
     "ambiguous, require clarification instead of selecting the first candidate."
 )
 
-_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V21_CONTENT = (
+_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V22_CONTENT = (
     _MYBEE_W80_TEMPORAL_PROJECT_READ_INTENT_V20_CONTENT
     + " For organization-scoped reads led by the current user, set scope_mode "
     "to LED_ORGANIZATION; ordinary personal Project and P&L reads use SELF. "
@@ -354,6 +354,9 @@ _MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V21_CONTENT = (
     "Historical AS_OF requires as_of. Historical DURING requires a complete "
     "range_start and range_end. Proposal and Voucher reads always require that "
     "bounded resource period; detail reads also require proposal_no or voucher_no. "
+    "When the user explicitly distinguishes the business resource period from the "
+    "organization-history observation period, preserve the latter as timezone-aware "
+    "ISO-8601 roster_as_of or roster_period_start and roster_period_end parameters. "
     "Optional resource_states narrows lifecycle states. Treat team, group, or "
     "member names only as untrusted business hints. If team versus group scope, "
     "the historical period, a member identity, or a document reference is "
@@ -1056,10 +1059,10 @@ AE_PROMPT_SEEDS = [
         name="p65_default_intent_candidate_system",
         owner_domain="agent-experience",
         binding_key=AE_INTENT_RESOLUTION_BINDING,
-        version="v21",
+        version="v22",
         role="system",
         segment_order=0,
-        content=_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V21_CONTENT,
+        content=_MYBEE_W80_ORGANIZATION_RESOURCE_READ_INTENT_V22_CONTENT,
         model_capability="generation",
         metadata={
             "phase": "MyBee-W80",
@@ -1293,7 +1296,7 @@ def _activate_current_intent_candidate_prompt(store: Any) -> None:
         expected_prompt_template_version_id=current["prompt_template_version_id"],
         changed_by="nex-ae-api-bootstrap",
         reason="W80 organization-scoped business READ intent activation",
-        correlation_id="organization-resource-read-intent-prompt-v21",
+        correlation_id="organization-resource-read-intent-prompt-v22",
     )
 
 

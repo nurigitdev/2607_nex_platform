@@ -49,9 +49,7 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
         )
         assert migration.applied[-1] == load_migrations("nex-ae-api")[-1].version
         engine = create_engine(scoped_url, poolclass=NullPool, pool_pre_ping=True)
-        sessions = sessionmaker(
-            bind=engine, autoflush=False, expire_on_commit=False
-        )
+        sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
         store = SqlAlchemyAePromptRegistryStore(sessions)
         v18 = next(
             seed
@@ -61,15 +59,16 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
         )
         seed_prompt_registry(store, [v18])
         before = store.get_binding(AE_INTENT_RESOLUTION_BINDING)
-        assert store.get_template_version(before["prompt_template_version_id"])[
-            "version"
-        ] == "v18"
+        assert (
+            store.get_template_version(before["prompt_template_version_id"])["version"]
+            == "v18"
+        )
 
         seed_ae_prompt_registry(store)
         restarted = SqlAlchemyAePromptRegistryStore(sessions)
         binding = restarted.get_binding(AE_INTENT_RESOLUTION_BINDING)
         version = restarted.get_template_version(binding["prompt_template_version_id"])
-        assert version["version"] == "v21"
+        assert version["version"] == "v22"
         assert version["metadata"]["project_application_draft"] == (
             "PROJECT.APPLICATION.CREATE"
         )
@@ -78,21 +77,27 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
         )
         assert version["metadata"]["clarification_question_limit"] == 4
         with sessions() as session:
-            history = session.execute(
-                text(
-                    "SELECT old_prompt_template_version_id, "
-                    "new_prompt_template_version_id "
-                    "FROM ae_prompt_binding_history "
-                    "WHERE correlation_id = "
-                    "'organization-resource-read-intent-prompt-v21'"
+            history = (
+                session.execute(
+                    text(
+                        "SELECT old_prompt_template_version_id, "
+                        "new_prompt_template_version_id "
+                        "FROM ae_prompt_binding_history "
+                        "WHERE correlation_id = "
+                        "'organization-resource-read-intent-prompt-v22'"
+                    )
                 )
-            ).mappings().one()
-            assert str(history["old_prompt_template_version_id"]) == before[
-                "prompt_template_version_id"
-            ]
-            assert str(history["new_prompt_template_version_id"]) == binding[
-                "prompt_template_version_id"
-            ]
+                .mappings()
+                .one()
+            )
+            assert (
+                str(history["old_prompt_template_version_id"])
+                == before["prompt_template_version_id"]
+            )
+            assert (
+                str(history["new_prompt_template_version_id"])
+                == binding["prompt_template_version_id"]
+            )
     finally:
         if engine is not None:
             engine.dispose()
@@ -102,7 +107,10 @@ def test_project_application_prompt_upgrade_restart_and_zero_residue():
                     sql.Identifier(schema_name)
                 )
             )
-            assert connection.execute(
-                "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
-                (schema_name,),
-            ).fetchone() is None
+            assert (
+                connection.execute(
+                    "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
+                    (schema_name,),
+                ).fetchone()
+                is None
+            )

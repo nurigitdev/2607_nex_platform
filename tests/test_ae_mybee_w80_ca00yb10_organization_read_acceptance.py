@@ -117,6 +117,9 @@ def test_browser_environment_derives_leader_member_and_period_from_profile() -> 
     assert result["NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME"] == "기술연구소"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_START"] == "2026-12-08"
     assert result["NEX_MYBEE_W80_CA00YB10_PERIOD_END"] == "2026-12-20"
+    assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_FROM"] == (
+        "2026-12-20T09:29:55.000000+00:00"
+    )
     assert result["NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL"] == (
         "2026-12-20T09:30:00.000000+00:00"
     )
@@ -164,8 +167,12 @@ def test_runner_composes_existing_q7a_chain_and_restart_without_new_state(
         "_run_browser_with_diagnostics",
         lambda *_args, **_kwargs: next(browser_results),
     )
-    monkeypatch.setattr(journey.wb9, "_database_evidence", lambda *_args, **_kwargs: _database())
-    monkeypatch.setattr(journey.installed, "_write_report", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        journey.wb9, "_database_evidence", lambda *_args, **_kwargs: _database()
+    )
+    monkeypatch.setattr(
+        journey.installed, "_write_report", lambda *_args, **_kwargs: None
+    )
     monkeypatch.setattr(journey, "_source_revision", lambda _root: "revision-1")
     monkeypatch.setattr(journey.q7a, "_number_screenshot_evidence", lambda _path: {})
     monkeypatch.setattr(
@@ -195,9 +202,10 @@ def test_runner_composes_existing_q7a_chain_and_restart_without_new_state(
     assert result["status"] == "PASS"
     assert result["source_revision"] == "revision-1"
     assert result["zero_residue"] is True
-    assert result["live"]["extension"]["checks"][
-        "all_eight_operations_executed"
-    ] is True
-    assert result["post_restart"]["extension"]["checks"][
-        "owner_hash_restart_stable"
-    ] is True
+    assert (
+        result["live"]["extension"]["checks"]["all_eight_operations_executed"] is True
+    )
+    assert (
+        result["post_restart"]["extension"]["checks"]["owner_hash_restart_stable"]
+        is True
+    )

@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
 import httpx
@@ -26,7 +26,7 @@ BUSINESS_PROPOSAL_LIST_OPERATION = "BUSINESS.PROPOSAL.LIST"
 BUSINESS_PROPOSAL_GET_OPERATION = "BUSINESS.PROPOSAL.GET"
 FINANCE_VOUCHER_LIST_OPERATION = "FINANCE.VOUCHER.LIST"
 FINANCE_VOUCHER_GET_OPERATION = "FINANCE.VOUCHER.GET"
-TEMPORAL_INTENT_PROFILE_VERSION = "mybee-organization-resource-read-intent.v2"
+TEMPORAL_INTENT_PROFILE_VERSION = "mybee-organization-resource-read-intent.v3"
 TEMPORAL_OPERATIONS = frozenset(
     {
         PROJECT_LIST_OPERATION,
@@ -60,6 +60,9 @@ _PARAMETERS = frozenset(
         "organization_hint",
         "member_hint",
         "roster_time_mode",
+        "roster_as_of",
+        "roster_period_start",
+        "roster_period_end",
         "include_descendants",
         "resource_states",
         "proposal_no",
@@ -208,7 +211,9 @@ class HttpTemporalProjectAuthoritySource:
         except ValueError as exc:
             raise _invalid("EOS returned an invalid authority response.") from exc
         if response.status_code != 200 or not isinstance(body, Mapping):
-            error_code = str(body.get("error_code") or "") if isinstance(body, Mapping) else ""
+            error_code = (
+                str(body.get("error_code") or "") if isinstance(body, Mapping) else ""
+            )
             if response.status_code in {404, 409, 422}:
                 raise _clarification(
                     "Project name, status, or period is ambiguous. Please provide a canonical Project Code and a more specific period."
@@ -275,7 +280,9 @@ class TemporalProjectIntentActivator:
             FINANCE_VOUCHER_GET_OPERATION,
         }
         selector = (
-            _resource_selector(parameters) if resource_operation else _selector(parameters)
+            _resource_selector(parameters)
+            if resource_operation
+            else _selector(parameters)
         )
         organization_scope = _organization_scope(
             parameters,
@@ -284,7 +291,9 @@ class TemporalProjectIntentActivator:
         )
         project_authority = None
         project_code = _optional_project_code(parameters.get("project_code"))
-        project_name = _optional_text(parameters.get("project_name"), "project_name", 160)
+        project_name = _optional_text(
+            parameters.get("project_name"), "project_name", 160
+        )
         if self.capability_id in {PROJECT_GET_OPERATION, PROJECT_PNL_GET_OPERATION}:
             if project_code is None and project_name is None:
                 raise _clarification(
@@ -315,7 +324,10 @@ class TemporalProjectIntentActivator:
             project_code = resolved_code
 
         company_context = None
-        if self.capability_id in {PROJECT_PNL_LIST_OPERATION, PROJECT_PNL_GET_OPERATION}:
+        if self.capability_id in {
+            PROJECT_PNL_LIST_OPERATION,
+            PROJECT_PNL_GET_OPERATION,
+        }:
             company_context = dict(
                 self.authority.resolve_subject_company(
                     tenant_id=tenant_id, subject_id=principal_id
@@ -556,7 +568,9 @@ def _selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
     if mode is None:
         mode = inferred
     if mode not in _MODES:
-        raise _clarification("Please specify current, as-of, date-range, fiscal-year, or fiscal-month.")
+        raise _clarification(
+            "Please specify current, as-of, date-range, fiscal-year, or fiscal-month."
+        )
     allowed = {
         "CURRENT": set(),
         "AS_OF": {"as_of"},
@@ -565,7 +579,9 @@ def _selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
         "FISCAL_MONTH": {"fiscal_year", "fiscal_month"},
     }[mode]
     if present != allowed:
-        raise _clarification("The requested Project period is incomplete or conflicting.")
+        raise _clarification(
+            "The requested Project period is incomplete or conflicting."
+        )
     selector: dict[str, Any] = {"mode": mode}
     for name in sorted(allowed):
         if name in {"fiscal_year", "fiscal_month"}:
@@ -577,7 +593,9 @@ def _selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
             )
         else:
             selector[name] = _date_text(name, parameters[name])
-    if mode == "DATE_RANGE" and date.fromisoformat(selector["range_end"]) <= date.fromisoformat(selector["range_start"]):
+    if mode == "DATE_RANGE" and date.fromisoformat(
+        selector["range_end"]
+    ) <= date.fromisoformat(selector["range_start"]):
         raise _clarification("The end date must be later than the start date.")
     statuses = _status_filter(parameters.get("status_filter"))
     if statuses is not None:
@@ -599,8 +617,14 @@ def _resource_selector(parameters: Mapping[str, Any]) -> dict[str, Any]:
     raw_states = parameters.get("resource_states")
     states = []
     if raw_states is not None and raw_states != "":
-        values = raw_states if isinstance(raw_states, list) else str(raw_states).split(",")
-        states = list(dict.fromkeys(str(item).strip().upper() for item in values if str(item).strip()))
+        values = (
+            raw_states if isinstance(raw_states, list) else str(raw_states).split(",")
+        )
+        states = list(
+            dict.fromkeys(
+                str(item).strip().upper() for item in values if str(item).strip()
+            )
+        )
         if not states:
             raise _clarification("Please provide at least one resource state.")
     selector = {
@@ -656,13 +680,33 @@ def _organization_scope(
     if member_hint is not None:
         scope["member_hint"] = member_hint
     if roster_mode == "AS_OF":
-        as_of = parameters.get("as_of")
+        explicit_as_of = parameters.get("roster_as_of")
+        as_of = explicit_as_of or parameters.get("as_of")
         if as_of in {None, ""}:
-            raise _clarification("Historical organization scope requires as_of.")
-        scope["as_of"] = f"{_date_text('as_of', as_of)}T23:59:59+00:00"
+            raise _clarification(
+                "Historical organization scope requires roster_as_of or as_of."
+            )
+        scope["as_of"] = (
+            _organization_observation_timestamp(
+                as_of, name="roster_as_of", end_boundary=True
+            )
+            if explicit_as_of not in {None, ""}
+            else f"{_date_text('as_of', as_of)}T23:59:59+00:00"
+        )
     elif roster_mode == "DURING":
-        start = selector.get("range_start") or selector.get("period_start")
-        end = selector.get("range_end") or selector.get("period_end")
+        explicit_start = parameters.get("roster_period_start")
+        explicit_end = parameters.get("roster_period_end")
+        if (explicit_start in {None, ""}) != (explicit_end in {None, ""}):
+            raise _clarification(
+                "Historical organization scope requires both roster_period_start "
+                "and roster_period_end."
+            )
+        start = (
+            explicit_start
+            or selector.get("range_start")
+            or selector.get("period_start")
+        )
+        end = explicit_end or selector.get("range_end") or selector.get("period_end")
         if start is None and selector.get("mode") == "FISCAL_YEAR":
             year = int(selector["fiscal_year"])
             start = f"{year:04d}-01-01T00:00:00+00:00"
@@ -677,9 +721,41 @@ def _organization_scope(
             raise _clarification(
                 "Historical organization scope requires a complete bounded period."
             )
-        scope["period_start"] = _timestamp_text(start, end_boundary=False)
-        scope["period_end"] = _timestamp_text(end, end_boundary=True)
+        if explicit_start not in {None, ""}:
+            scope["period_start"] = _organization_observation_timestamp(
+                start, name="roster_period_start", end_boundary=False
+            )
+            scope["period_end"] = _organization_observation_timestamp(
+                end, name="roster_period_end", end_boundary=True
+            )
+        else:
+            scope["period_start"] = _timestamp_text(start, end_boundary=False)
+            scope["period_end"] = _timestamp_text(end, end_boundary=True)
+        if datetime.fromisoformat(scope["period_start"]) >= datetime.fromisoformat(
+            scope["period_end"]
+        ):
+            raise _clarification(
+                "roster_period_end must be later than roster_period_start."
+            )
     return scope
+
+
+def _organization_observation_timestamp(
+    value: object, *, name: str, end_boundary: bool
+) -> str:
+    text = str(value).strip()
+    if "T" not in text:
+        parsed_date = date.fromisoformat(_date_text(name, text))
+        if end_boundary:
+            parsed_date = date.fromordinal(parsed_date.toordinal() + 1)
+        return f"{parsed_date.isoformat()}T00:00:00+00:00"
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _clarification(f"{name} must be an ISO-8601 timestamp.") from exc
+    if parsed.tzinfo is None:
+        raise _clarification(f"{name} must include a timezone offset.")
+    return parsed.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def _timestamp_text(value: object, *, end_boundary: bool) -> str:
@@ -792,7 +868,10 @@ def _validate_company_context(
         "effective_at",
         "authority_hash",
     }
-    if set(value) != expected or value.get("schema_version") != "eos.subject-company-authority.v1":
+    if (
+        set(value) != expected
+        or value.get("schema_version") != "eos.subject-company-authority.v1"
+    ):
         raise _invalid("EOS Company authority response is invalid.")
     if value.get("tenant_id") != tenant_id or value.get("subject_id") != subject_id:
         raise _invalid("EOS Company authority scope is invalid.")
@@ -842,7 +921,9 @@ def _bounded_int(name: str, value: object, minimum: int, maximum: int) -> int:
 
 
 def _invalid(detail: str) -> TemporalProjectIntentActivationError:
-    return TemporalProjectIntentActivationError("TEMPORAL_PROJECT_INTENT_INVALID", detail)
+    return TemporalProjectIntentActivationError(
+        "TEMPORAL_PROJECT_INTENT_INVALID", detail
+    )
 
 
 def _clarification(detail: str) -> TemporalProjectIntentActivationError:
@@ -852,14 +933,14 @@ def _clarification(detail: str) -> TemporalProjectIntentActivationError:
 
 
 __all__ = [
-    "PROJECT_GET_OPERATION",
-    "PROJECT_LIST_OPERATION",
-    "PROJECT_PNL_GET_OPERATION",
-    "PROJECT_PNL_LIST_OPERATION",
     "BUSINESS_PROPOSAL_GET_OPERATION",
     "BUSINESS_PROPOSAL_LIST_OPERATION",
     "FINANCE_VOUCHER_GET_OPERATION",
     "FINANCE_VOUCHER_LIST_OPERATION",
+    "PROJECT_GET_OPERATION",
+    "PROJECT_LIST_OPERATION",
+    "PROJECT_PNL_GET_OPERATION",
+    "PROJECT_PNL_LIST_OPERATION",
     "TEMPORAL_INTENT_PROFILE_VERSION",
     "TEMPORAL_OPTIONAL_NONE",
     "HttpTemporalProjectAuthoritySource",

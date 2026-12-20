@@ -28,6 +28,7 @@ const ENV = Object.freeze({
   projectCode: "NEX_MYBEE_W80_CA00YB10_PROJECT_CODE",
   periodStart: "NEX_MYBEE_W80_CA00YB10_PERIOD_START",
   periodEnd: "NEX_MYBEE_W80_CA00YB10_PERIOD_END",
+  historyObservedFrom: "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_FROM",
   historyObservedUntil: "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL",
   fiscalYear: "NEX_MYBEE_W80_CA00YB10_FISCAL_YEAR",
   periodNo: "NEX_MYBEE_W80_CA00YB10_PERIOD_NO",
@@ -40,7 +41,11 @@ export function organizationReadCases(environ = process.env) {
   const projectCode = required(environ, ENV.projectCode);
   const periodStart = dateText(environ, ENV.periodStart);
   const periodEnd = dateText(environ, ENV.periodEnd);
+  const historyObservedFrom = timestampText(environ, ENV.historyObservedFrom);
   const historyObservedUntil = timestampText(environ, ENV.historyObservedUntil);
+  if (Date.parse(historyObservedFrom) >= Date.parse(historyObservedUntil)) {
+    throw new Error("OrganizationReadHistoryObservationIntervalInvalid");
+  }
   const fiscalYear = positiveInteger(environ, ENV.fiscalYear, 1900, 9999);
   const periodNo = positiveInteger(environ, ENV.periodNo, 1, 12);
   const currentScope = {
@@ -52,7 +57,7 @@ export function organizationReadCases(environ = process.env) {
     scope_mode: "LED_ORGANIZATION",
     organization_hint: organizationName,
     roster_time_mode: "DURING",
-    period_start: `${periodStart}T00:00:00Z`,
+    period_start: historyObservedFrom,
     period_end: historyObservedUntil
   };
   const resourceSelector = {
@@ -74,7 +79,7 @@ export function organizationReadCases(environ = process.env) {
     readCase({
       id: "historical-team-projects",
       operationId: "PROJECT.PROJECT.LIST",
-      prompt: `${periodStart}부터 ${periodEnd} 전까지 당시 내가 이끌던 ${organizationName} 구성원이 참여했던 Project 목록을 조회해줘.`,
+      prompt: `업무자료 기간은 ${periodStart}부터 ${periodEnd} 전까지이고, 조직 이력 관측 구간은 ${historyObservedFrom}부터 ${historyObservedUntil}까지야. 당시 내가 이끌던 ${organizationName} 구성원이 참여했던 Project 목록을 조회해줘.`,
       route: "/ae-api/api/v2/projects:temporal-list",
       payload: {
         selector: {
@@ -111,7 +116,7 @@ export function organizationReadCases(environ = process.env) {
     readCase({
       id: "team-proposals",
       operationId: "BUSINESS.PROPOSAL.LIST",
-      prompt: `${periodStart}부터 ${periodEnd} 전까지 내가 이끄는 ${organizationName} 구성원이 상신한 품의서 목록을 조회해줘.`,
+      prompt: `업무자료 기간은 ${periodStart}부터 ${periodEnd} 전까지이고, 조직 이력 관측 구간은 ${historyObservedFrom}부터 ${historyObservedUntil}까지야. 내가 이끄는 ${organizationName} 구성원이 상신한 품의서 목록을 조회해줘.`,
       route: "/ae-api/api/v2/business-proposals:temporal-list",
       payload: {
         resource_selector: resourceSelector,
@@ -133,7 +138,7 @@ export function organizationReadCases(environ = process.env) {
     readCase({
       id: "team-vouchers",
       operationId: "FINANCE.VOUCHER.LIST",
-      prompt: `${periodStart}부터 ${periodEnd} 전까지 내가 이끄는 ${organizationName} 구성원이 상신한 전표 목록을 조회해줘.`,
+      prompt: `업무자료 기간은 ${periodStart}부터 ${periodEnd} 전까지이고, 조직 이력 관측 구간은 ${historyObservedFrom}부터 ${historyObservedUntil}까지야. 내가 이끄는 ${organizationName} 구성원이 상신한 전표 목록을 조회해줘.`,
       route: "/ae-api/api/v2/vouchers:temporal-list",
       payload: {
         resource_selector: resourceSelector,
@@ -375,10 +380,16 @@ export function resultHeading(operationId) {
 function readFailure(prefix, item, payload, status) {
   const code = diagnosticText(
     payload?.error_code || payload?.detail?.error_code ||
-      payload?.generation?.semantic_planning?.failure_code,
+      payload?.generation?.semantic_planning?.failure_code ||
+      payload?.result?.failure_code || payload?.result?.status,
     96
   ) || "UNKNOWN";
-  return `${prefix}:${item.id}:${status}:${code}`;
+  const reason = diagnosticText(
+    payload?.detail?.detail || payload?.result?.failure_reason ||
+      payload?.result?.structured_result?.failure_reason,
+    160
+  );
+  return `${prefix}:${item.id}:${status}:${code}${reason ? `:${reason}` : ""}`;
 }
 
 function diagnosticText(value, maximum) {

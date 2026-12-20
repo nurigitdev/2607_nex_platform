@@ -142,7 +142,9 @@ def test_organization_resource_intents_bind_only_business_selectors(
         "resource_states": "SUBMITTED,APPROVED",
     }
     if identity_name is not None:
-        values[identity_name] = "BP-2026-0001" if "proposal" in identity_name else "VC-2026-0001"
+        values[identity_name] = (
+            "BP-2026-0001" if "proposal" in identity_name else "VC-2026-0001"
+        )
     result = TemporalProjectIntentActivator(_Authority(), operation).activate(
         candidate=_candidate(operation, values),
         work_intent=_work_intent(operation),
@@ -167,7 +169,9 @@ def test_organization_resource_intents_bind_only_business_selectors(
 
 
 def test_self_compatibility_and_organization_clarification_are_fail_closed() -> None:
-    self_result = TemporalProjectIntentActivator(_Authority(), PROJECT_LIST_OPERATION).activate(
+    self_result = TemporalProjectIntentActivator(
+        _Authority(), PROJECT_LIST_OPERATION
+    ).activate(
         candidate=_candidate(PROJECT_LIST_OPERATION, {"scope_mode": "SELF"}),
         work_intent=_work_intent(PROJECT_LIST_OPERATION),
         tenant_id=TENANT,
@@ -241,7 +245,9 @@ def _proposal_owner():
     }
 
 
-def test_public_facade_uses_session_scope_and_removes_authority_receipts(monkeypatch) -> None:
+def test_public_facade_uses_session_scope_and_removes_authority_receipts(
+    monkeypatch,
+) -> None:
     captured: list[dict[str, object]] = []
 
     class Client:
@@ -307,7 +313,10 @@ def test_http_projection_is_user_safe_and_workspace_ready(monkeypatch) -> None:
     assert result["items"][0]["title"] == "11월 비용 품의"
     assert "receipt_hash" not in str(result["organization_scope"])
     assert "submission_evidence_hash" not in str(result)
-    assert result["workspace_summary"]["summary"]["items"][0]["resource_kind"] == "BUSINESS_PROPOSAL"
+    assert (
+        result["workspace_summary"]["summary"]["items"][0]["resource_kind"]
+        == "BUSINESS_PROPOSAL"
+    )
 
 
 def test_organization_project_projection_hides_receipts_and_evidence() -> None:
@@ -353,17 +362,20 @@ def test_organization_project_projection_hides_receipts_and_evidence() -> None:
     assert "evidence_hash" not in str(result)
 
 
-def test_active_prompt_v21_covers_all_eight_operations_and_no_internal_authority() -> None:
+def test_active_prompt_v22_covers_all_eight_operations_and_no_internal_authority() -> (
+    None
+):
     seed = next(
         item
         for item in prompts.AE_PROMPT_SEEDS
         if item.binding_key == prompts.AE_INTENT_RESOLUTION_BINDING
     )
-    assert seed.version == "v21"
+    assert seed.version == "v22"
     assert len(seed.metadata["temporal_project_reads"]) == 8
     assert "BUSINESS.PROPOSAL.LIST" in seed.content
     assert "FINANCE.VOUCHER.GET" in seed.content
     assert "Never emit organization UUID" in seed.content
+    assert "roster_period_start" in seed.content
 
 
 def test_pnl_organization_intent_keeps_company_authority_server_derived() -> None:
@@ -418,9 +430,7 @@ def test_resource_period_and_timestamp_boundaries_are_fail_closed() -> None:
     with pytest.raises(TemporalProjectIntentActivationError):
         _resource_selector({"range_start": "2026-01-01"})
     with pytest.raises(TemporalProjectIntentActivationError):
-        _resource_selector(
-            {"range_start": "2026-02-01", "range_end": "2026-01-01"}
-        )
+        _resource_selector({"range_start": "2026-02-01", "range_end": "2026-01-01"})
     with pytest.raises(TemporalProjectIntentActivationError):
         _resource_selector(
             {
@@ -447,9 +457,7 @@ def test_temporal_selector_modes_cover_current_and_historical_periods() -> None:
     assert _selector({}) == {"mode": "CURRENT"}
     assert _selector({"as_of": "2026-01-31"})["mode"] == "AS_OF"
     assert _selector({"fiscal_year": 2026})["fiscal_year"] == 2026
-    assert _selector({"fiscal_year": 2026, "fiscal_month": 12})[
-        "fiscal_month"
-    ] == 12
+    assert _selector({"fiscal_year": 2026, "fiscal_month": 12})["fiscal_month"] == 12
     with pytest.raises(TemporalProjectIntentActivationError):
         _selector({"temporal_mode": "UNKNOWN"})
     with pytest.raises(TemporalProjectIntentActivationError):
@@ -490,6 +498,18 @@ def test_organization_scope_current_as_of_and_during_contracts() -> None:
         required=False,
     )
     assert during_month["period_end"] == "2027-01-01T00:00:00+00:00"
+    explicit = _organization_scope(
+        {
+            "scope_mode": "LED_ORGANIZATION",
+            "roster_time_mode": "DURING",
+            "roster_period_start": "2026-12-20T09:29:55Z",
+            "roster_period_end": "2026-12-20T09:30:00Z",
+        },
+        selector=_selector({"range_start": "2026-12-01", "range_end": "2026-12-20"}),
+        required=False,
+    )
+    assert explicit["period_start"] == "2026-12-20T09:29:55.000000+00:00"
+    assert explicit["period_end"] == "2026-12-20T09:30:00.000000+00:00"
 
 
 @pytest.mark.parametrize(
@@ -519,7 +539,9 @@ def test_work_intent_activation_rejects_invalid_constraint_storage() -> None:
         )
 
 
-def test_resource_projection_supports_voucher_detail_and_rejects_malformed_items() -> None:
+def test_resource_projection_supports_voucher_detail_and_rejects_malformed_items() -> (
+    None
+):
     voucher = _resource_item(
         FINANCE_VOUCHER_GET_OPERATION,
         {
@@ -568,4 +590,3 @@ def test_user_projection_rejects_mismatched_or_stale_owner_results(
     value.update(mutation)
     with pytest.raises((AeOrganizationResourceReadError, ValueError)):
         _user_projection(BUSINESS_PROPOSAL_LIST_OPERATION, value)
-

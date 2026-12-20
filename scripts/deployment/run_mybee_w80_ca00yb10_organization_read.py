@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +35,7 @@ BROWSER_REPORT = ROOT / (
     "reports/deployment/mybee-w80-ca00yb10-organization-read-browser.json"
 )
 SCREENSHOT_DIR = ROOT / "reports/mybee/w80-ca00yb10-organization-read"
-PRIVATE_FAILURE_LOG = ROOT / (
-    "reports/private/mybee-w80-ca00yb10-runtime-failure.log"
-)
+PRIVATE_FAILURE_LOG = ROOT / ("reports/private/mybee-w80-ca00yb10-runtime-failure.log")
 EXPECTED_OPERATIONS = frozenset(
     {
         "PROJECT.PROJECT.LIST",
@@ -132,9 +130,7 @@ def run_organization_read_acceptance(
     def post_restart_extension(**values: Any) -> Mapping[str, Any]:
         q7a_state = values["q7a_state"]
         browser = _run_browser_with_diagnostics(
-            _browser_environment(
-                values, q7a_state=q7a_state, phase="post-restart"
-            ),
+            _browser_environment(values, q7a_state=q7a_state, phase="post-restart"),
             values["runtime_env"],
             root=root,
         )
@@ -159,9 +155,7 @@ def run_organization_read_acceptance(
             "owner_hash_restart_stable": restart_current["source_result_hash"]
             == live_current["source_result_hash"],
             "fresh_interaction_after_restart": restart_current["interaction_id"]
-            not in {
-                item["interaction_id"] for item in state["browser"]["outcomes"]
-            },
+            not in {item["interaction_id"] for item in state["browser"]["outcomes"]},
             "cross_tenant_injection_denied": browser.get(
                 "cross_tenant_injection_denied"
             )
@@ -200,9 +194,7 @@ def run_organization_read_acceptance(
         **source,
         **q7a._rewrite_screenshot_references(result, references),
         "live": {
-            "extension": q7a._rewrite_screenshot_references(
-                live_evidence, references
-            )
+            "extension": q7a._rewrite_screenshot_references(live_evidence, references)
         },
         "post_restart": {
             "extension": q7a._rewrite_screenshot_references(
@@ -235,9 +227,7 @@ def run_organization_read_acceptance(
         "evidence_hash": semantic_sha256_hash_ref(
             {
                 "live": final_result["live"]["extension"]["browser"],
-                "post_restart": final_result["post_restart"]["extension"][
-                    "browser"
-                ],
+                "post_restart": final_result["post_restart"]["extension"]["browser"],
             }
         ),
         "secret_included": False,
@@ -261,7 +251,9 @@ def _browser_environment(
     organization = _profile_entry(
         profile["organizations"], alias=str(leader["organization_alias"])
     )
-    period_start = date.fromisoformat(str(profile["scenarios"]["project"]["start_date"]))
+    period_start = date.fromisoformat(
+        str(profile["scenarios"]["project"]["start_date"])
+    )
     fiscal_year = int(q7a_state["fiscal_year"])
     period_no = int(q7a_state["period_no"])
     accounting_period_end = _next_month_start(fiscal_year, period_no)
@@ -271,6 +263,7 @@ def _browser_environment(
             "Protected organization observation time must be timezone-aware"
         )
     observation_time = observation_time.astimezone(UTC)
+    history_observed_from = observation_time - timedelta(seconds=5)
     period_end = min(
         accounting_period_end,
         observation_time.date(),
@@ -284,17 +277,16 @@ def _browser_environment(
         "NEX_MYBEE_W80_CA00YB10_WEB_URL": "https://ae.nex-staging.test:8443",
         "NEX_MYBEE_W80_CA00YB10_SCREENSHOT_DIR": str(SCREENSHOT_DIR),
         "NEX_MYBEE_W80_CA00YB10_TENANT_ID": str(q7a_state["tenant_id"]),
-        "NEX_MYBEE_W80_CA00YB10_LEADER_EMPLOYEE_ID": str(
-            leader["employee_id"]
-        ),
+        "NEX_MYBEE_W80_CA00YB10_LEADER_EMPLOYEE_ID": str(leader["employee_id"]),
         "NEX_MYBEE_W80_CA00YB10_PASSWORD": admitted.initial_password,
-        "NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME": str(
-            organization["display_name"]
-        ),
+        "NEX_MYBEE_W80_CA00YB10_ORGANIZATION_NAME": str(organization["display_name"]),
         "NEX_MYBEE_W80_CA00YB10_MEMBER_NAME": str(member["display_name"]),
         "NEX_MYBEE_W80_CA00YB10_PROJECT_CODE": str(q7a_state["project_code"]),
         "NEX_MYBEE_W80_CA00YB10_PERIOD_START": period_start.isoformat(),
         "NEX_MYBEE_W80_CA00YB10_PERIOD_END": period_end.isoformat(),
+        "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_FROM": (
+            history_observed_from.isoformat(timespec="microseconds")
+        ),
         "NEX_MYBEE_W80_CA00YB10_HISTORY_OBSERVED_UNTIL": (
             observation_time.isoformat(timespec="microseconds")
         ),
@@ -304,7 +296,9 @@ def _browser_environment(
     }
 
 
-def _profile_entry(values: Sequence[Mapping[str, Any]], *, alias: str) -> Mapping[str, Any]:
+def _profile_entry(
+    values: Sequence[Mapping[str, Any]], *, alias: str
+) -> Mapping[str, Any]:
     matches = [item for item in values if item.get("alias") == alias]
     if len(matches) != 1:
         raise OrganizationReadAcceptanceError(
@@ -431,11 +425,13 @@ def _source_admission(root: Path) -> dict[str, Any]:
     required = (
         PLAYWRIGHT_RUNNER,
         root / "scripts/deployment/run_mybee_w80_ca00q7a_project_pnl.py",
-        root / "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json",
+        root
+        / "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json",
         root / "deployment/locks/ae-mybee-m1-runtime-admission.v11.json",
         root / "deployment/locks/ae-mybee-m1-runtime-activation.v11.json",
         root / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v10.json",
-        root / "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
+        root
+        / "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
     )
     missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
     if missing:
@@ -443,9 +439,7 @@ def _source_admission(root: Path) -> dict[str, Any]:
             "W80-CA00Y-B.10 source artifacts are missing: " + ",".join(missing)
         )
     package = json.loads((root / "apps/nex-ae-web/package.json").read_text())
-    if "smoke:mybee-w80-ca00yb10-organization-read" not in package.get(
-        "scripts", {}
-    ):
+    if "smoke:mybee-w80-ca00yb10-organization-read" not in package.get("scripts", {}):
         raise OrganizationReadAcceptanceError(
             "W80-CA00Y-B.10 Playwright command is not registered"
         )
@@ -477,11 +471,9 @@ def _source_admission(root: Path) -> dict[str, Any]:
 def summary_line(result: Mapping[str, Any]) -> str:
     return " ".join(
         (
-            "mybee_w80_ca00yb10_organization_read="
-            + str(result["status"]).lower(),
+            "mybee_w80_ca00yb10_organization_read=" + str(result["status"]).lower(),
             "operations=" + str(result.get("operation_count", 0)),
-            "actual_playwright="
-            + str(bool(result.get("actual_playwright"))).lower(),
+            "actual_playwright=" + str(bool(result.get("actual_playwright"))).lower(),
             "live_generation="
             + str(bool(result.get("actual_remote_generation"))).lower(),
             "zero_residue=" + str(bool(result.get("zero_residue"))).lower(),

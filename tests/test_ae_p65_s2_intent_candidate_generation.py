@@ -247,7 +247,7 @@ def _run(service: LiveIntentCandidateService, **overrides):
     return service.generate_and_resolve(**values)
 
 
-def test_prompt_registry_seeds_organization_resource_read_v21_and_keeps_history() -> (
+def test_prompt_registry_seeds_organization_resource_read_v22_and_keeps_history() -> (
     None
 ):
     store = _store()
@@ -255,7 +255,7 @@ def test_prompt_registry_seeds_organization_resource_read_v21_and_keeps_history(
     version = store.get_template_version(binding["prompt_template_version_id"])
 
     assert binding["purpose"] == "intent_resolution"
-    assert version["version"] == "v21"
+    assert version["version"] == "v22"
     assert version["role"] == "system"
     assert version["metadata"] == {
         "phase": "MyBee-W80",
@@ -396,7 +396,7 @@ def test_required_mode_generates_candidate_then_deterministic_work_intent() -> N
     assert result.prompt_provenance["prompt_binding_key"] == (
         AE_INTENT_RESOLUTION_BINDING
     )
-    assert result.prompt_provenance["prompt_template_version"] == "v21"
+    assert result.prompt_provenance["prompt_template_version"] == "v22"
     assert result.model_provenance["mo_generation_id"] == ("mo-generation-p65-s2")
 
     call = client.generation_calls[0]
@@ -915,7 +915,7 @@ def test_in_flight_binding_switch_keeps_captured_v21_snapshot() -> None:
     result = _run(_service(store=switching))
 
     assert switching.switched is True
-    assert result.prompt_provenance["prompt_template_version"] == "v21"
+    assert result.prompt_provenance["prompt_template_version"] == "v22"
     assert (
         base.get_binding(AE_INTENT_RESOLUTION_BINDING)["prompt_template_version_id"]
         == version["prompt_template_version_id"]
