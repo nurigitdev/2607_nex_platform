@@ -19,7 +19,11 @@ from mybee_ax.integrations import (
     M1_PROJECT_PNL_CAPABILITY_ID,
     M1_PROJECT_PNL_GET_CAPABILITY_ID,
     M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+    M1_PROPOSAL_GET_CAPABILITY_ID,
+    M1_PROPOSAL_LIST_CAPABILITY_ID,
     M1_VOUCHER_CANDIDATE_CREATE_CAPABILITY_ID,
+    M1_VOUCHER_GET_CAPABILITY_ID,
+    M1_VOUCHER_LIST_CAPABILITY_ID,
     HttpCostAllocationProviderTransport,
     HttpProjectPnlProviderTransport,
     HttpProjectPnlRefreshProviderTransport,
@@ -125,6 +129,26 @@ _PREPARATION_INPUT = "m1_preparation_checkpoint"
 _WORKER_ERROR_CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _JOURNAL_REQUEST_SCOPE = "finance:journal:request-approval"
 _JOURNAL_APPROVE_SCOPE = "finance:journal:approve"
+_PROJECT_NEUTRAL_READ_CAPABILITIES = frozenset(
+    {
+        M1_PROJECT_LIST_CAPABILITY_ID,
+        M1_PROJECT_PNL_LIST_CAPABILITY_ID,
+        M1_PROPOSAL_GET_CAPABILITY_ID,
+        M1_PROPOSAL_LIST_CAPABILITY_ID,
+        M1_VOUCHER_GET_CAPABILITY_ID,
+        M1_VOUCHER_LIST_CAPABILITY_ID,
+    }
+)
+_TEMPORAL_READ_RESULT_FIELDS = {
+    M1_PROJECT_LIST_CAPABILITY_ID: "project_list_result_json",
+    M1_PROJECT_GET_CAPABILITY_ID: "project_get_result_json",
+    M1_PROJECT_PNL_LIST_CAPABILITY_ID: "project_pnl_list_result_json",
+    M1_PROJECT_PNL_GET_CAPABILITY_ID: "project_pnl_get_result_json",
+    M1_PROPOSAL_LIST_CAPABILITY_ID: "proposal_list_result_json",
+    M1_PROPOSAL_GET_CAPABILITY_ID: "proposal_get_result_json",
+    M1_VOUCHER_LIST_CAPABILITY_ID: "voucher_list_result_json",
+    M1_VOUCHER_GET_CAPABILITY_ID: "voucher_get_result_json",
+}
 
 
 @dataclass(frozen=True)
@@ -664,10 +688,7 @@ class M1InstalledSkillRuntime:
                 execution_id=context.step["agent_execution_id"],
                 require_project=(
                     selection.capability.capability_id
-                    not in {
-                        M1_PROJECT_LIST_CAPABILITY_ID,
-                        M1_PROJECT_PNL_LIST_CAPABILITY_ID,
-                    }
+                    not in _PROJECT_NEUTRAL_READ_CAPABILITIES
                 ),
             ),
         )
@@ -791,13 +812,7 @@ class M1InstalledSkillRuntime:
                     json.loads(str(payload["project_pnl_result_json"]))
                 ),
             )
-        temporal_result_fields = {
-            M1_PROJECT_LIST_CAPABILITY_ID: "project_list_result_json",
-            M1_PROJECT_GET_CAPABILITY_ID: "project_get_result_json",
-            M1_PROJECT_PNL_LIST_CAPABILITY_ID: "project_pnl_list_result_json",
-            M1_PROJECT_PNL_GET_CAPABILITY_ID: "project_pnl_get_result_json",
-        }
-        temporal_field = temporal_result_fields.get(
+        temporal_field = _TEMPORAL_READ_RESULT_FIELDS.get(
             selection.capability.capability_id
         )
         if temporal_field is not None:
