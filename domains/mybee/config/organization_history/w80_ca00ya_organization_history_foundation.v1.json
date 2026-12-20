@@ -1,0 +1,164 @@
+{
+  "schema_version": "nex.mybee.w80.ca00ya.organization-history-foundation.v1",
+  "slice": "W80-CA00Y-A.1",
+  "status": "CONTRACT_ADMITTED_RUNTIME_UNCHANGED",
+  "source_baseline": {
+    "eos_migration_floor": "2578_eos_service_log_projection_foundation",
+    "oa_migration_floor": "2560_oa_administrative_session_authority",
+    "organization_source": "services/nex-eos/nex_eos/organization.py",
+    "organization_api": "services/nex-eos/nex_eos/organization_api.py",
+    "project_history_pattern": "services/nex-eos/nex_eos/project_membership_history.py",
+    "project_history_migration": "database/nex-eos/migrations/2577_eos_project_membership_history.sql",
+    "current_projections": [
+      "eos_org_unit",
+      "eos_org_membership",
+      "eos_position",
+      "eos_position_assignment"
+    ]
+  },
+  "writer_inventory": {
+    "repository_methods": [
+      "create_org_unit",
+      "revise_org_unit",
+      "create_position",
+      "assign_membership",
+      "transition_membership",
+      "assign_position",
+      "transition_position_assignment"
+    ],
+    "public_product_entry": "services/nex-eos/nex_eos/organization_api.py",
+    "provisioning_entry_kinds": [
+      "canonical_live_journey",
+      "installed_acceptance_support"
+    ],
+    "direct_product_table_mutation_allowed": false,
+    "tests_may_seed_current_projection": true
+  },
+  "temporal_contract": {
+    "interval_semantics": "HALF_OPEN",
+    "authorization_time": "CURRENT_SERVER_TIME",
+    "observation_time": "CALLER_REQUESTED_ADMITTED_INSTANT",
+    "historical_authority_revival_allowed": false,
+    "future_observation_allowed": false,
+    "name_or_code_continuity_inference_allowed": false,
+    "unproven_lineage_outcome": "HISTORICAL_ORG_LINEAGE_UNPROVEN",
+    "incomplete_history_outcome": "HISTORICAL_ORGANIZATION_EVIDENCE_INCOMPLETE"
+  },
+  "history_contracts": {
+    "organization_unit": {
+      "current_projection": "eos_org_unit",
+      "history_table": "eos_org_unit_history",
+      "source_identity": "org_unit_id",
+      "events": [
+        "BASELINE_ACTIVE",
+        "BASELINE_INACTIVE",
+        "CREATED",
+        "REVISED",
+        "REPARENTED",
+        "STATUS_CHANGED"
+      ]
+    },
+    "organization_membership": {
+      "current_projection": "eos_org_membership",
+      "history_table": "eos_org_membership_history",
+      "source_identity": "org_membership_id",
+      "events": [
+        "BASELINE_ACTIVE",
+        "BASELINE_INACTIVE",
+        "ASSIGNED",
+        "REVISED",
+        "ENDED",
+        "REACTIVATED"
+      ]
+    },
+    "leadership_assignment": {
+      "current_projection": "eos_position_assignment",
+      "history_table": "eos_position_assignment_history",
+      "source_identity": "position_assignment_id",
+      "events": [
+        "BASELINE_ACTIVE",
+        "BASELINE_INACTIVE",
+        "ASSIGNED",
+        "ENDED",
+        "REACTIVATED"
+      ]
+    }
+  },
+  "shared_history_mechanics": {
+    "reused": [
+      "DETERMINISTIC_EVENT_ID",
+      "SEMANTIC_SHA256_HASH",
+      "SOURCE_VERSION_REPLAY_IDENTITY",
+      "EXACT_REPLAY_NOOP",
+      "CHANGED_REPLAY_CONFLICT",
+      "LIVE_BACKFILL_ORIGIN",
+      "COMPLETENESS_CLASSIFICATION",
+      "ATOMIC_APPEND_WITH_CURRENT_PROJECTION",
+      "POINT_RANGE_TEMPORAL_REDUCTION",
+      "DB_UPDATE_DELETE_REJECTION"
+    ],
+    "not_reused": [
+      "PROJECT_MEMBER_ROLE_TAXONOMY",
+      "PROJECT_LIFECYCLE_EVENT",
+      "OA_PROJECT_ENTITLEMENT_INBOX_AS_ORG_HISTORY",
+      "PROJECT_CODE_AS_ORG_IDENTITY",
+      "HISTORICAL_SELF_AS_ORG_SCOPE"
+    ],
+    "history_origins": ["LIVE", "BACKFILL"],
+    "history_completeness": [
+      "COMPLETE",
+      "COMPLETE_FROM_FOUNDATION",
+      "PARTIAL_PRE_FOUNDATION"
+    ],
+    "mutability": "APPEND_ONLY_DB_PROTECTED"
+  },
+  "observation_receipt_contract": {
+    "authority_owner": "OA_CURRENT_AUTHORIZATION",
+    "organization_owner": "EOS_ORGANIZATION_HISTORY",
+    "receipt_owner": "EOS_QUERY_BOUND_OBSERVATION",
+    "required_fields": [
+      "schema_version",
+      "tenant_id",
+      "actor_subject_id",
+      "authorization_time",
+      "observation_time",
+      "scope_kind",
+      "current_leadership_position_type",
+      "current_leadership_assignment_ref",
+      "root_org_unit_id",
+      "root_org_unit_code",
+      "oa_current_authority_hash",
+      "organization_graph_digest",
+      "roster_digest",
+      "roster_count",
+      "history_completeness",
+      "query_digest",
+      "issued_at",
+      "expires_at",
+      "receipt_hash"
+    ],
+    "browser_or_model_authority_fields": [],
+    "write_allowed": false,
+    "bearer_grant": false
+  },
+  "migration_decisions": {
+    "eos_history_migration_expected": true,
+    "oa_history_migration_expected": false,
+    "migration_number_reserved": false,
+    "new_process_worker_queue": false,
+    "remote_provider_required": false
+  },
+  "prohibited_shortcuts": [
+    "FORMER_LEADER_AUTHORITY_REVIVAL",
+    "CURRENT_ROW_AS_HISTORICAL_TRUTH",
+    "MODEL_SUPPLIED_SUBJECT_OR_ORG",
+    "BROWSER_SUPPLIED_RECEIPT",
+    "NAME_BASED_ORG_CONTINUITY",
+    "CROSS_TENANT_GRAPH_TRAVERSAL",
+    "PARTIAL_HISTORY_AS_COMPLETE",
+    "HISTORICAL_WRITE",
+    "N_PLUS_ONE_SELF_QUERY",
+    "SECOND_ORGANIZATION_SOR"
+  ],
+  "next_slice": "W80-CA00Y-A.2"
+}
