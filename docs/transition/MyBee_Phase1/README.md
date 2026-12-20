@@ -105,7 +105,11 @@ and Project participation or business submission time, keeps list and detail
 privacy separate, and introduces canonical read-only Voucher lifecycle
 `FINANCE.VOUCHER.LIST/GET` operations. EOS performs one bounded set-based query;
 the browser, model, IA, and NSL never construct the trusted roster. Existing
-workers, queues, processes, owner-only APIs, and NSL runtime are reused.
+workers, queues, processes, owner-only APIs, and NSL runtime are reused. Stage B
+is now implemented and verified: all eight installed READ operations, current
+and historical organization scopes, restart/replay, privacy, numbered
+Playwright evidence, and the exact-head Repository Full Gate passed without a
+new process, queue, or source of truth.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
