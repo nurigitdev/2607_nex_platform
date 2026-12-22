@@ -39,10 +39,10 @@ def test_current_installation_admits_current_manifest_and_compose_layers() -> No
     result = admit_current_platform_installation(ROOT)
 
     assert result["status"] == "ADMITTED"
-    assert result["artifact_count"] == 9
-    assert result["process_count"] == 21
+    assert result["artifact_count"] == 10
+    assert result["process_count"] == 22
     assert result["journey_process_count"] == 10
-    assert result["additive_process_count"] == 2
+    assert result["additive_process_count"] == 3
     assert result["compose_layer_count"] == 4
     assert all(result["checks"].values())
     assert result["p8_demo_process_manifest_used"] is False
@@ -136,8 +136,8 @@ def test_s18_source_admission_is_current_and_nonexecuting() -> None:
 
     assert result["status"] == "SOURCE_ADMITTED"
     assert result["executed"] is False
-    assert result["current_artifact_count"] == 9
-    assert result["current_process_count"] == 21
+    assert result["current_artifact_count"] == 10
+    assert result["current_process_count"] == 22
     assert result["platform_integrated"] is True
     assert result["runtime_transition_fixture"] is False
     assert result["manual_domain_transition"] is False

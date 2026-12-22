@@ -15,7 +15,7 @@ FROZEN_AUTHORITY_PATH = Path(
     "NeX_Platform_v2.1_Architecture_Consistency_Closure_and_Unified_Change_Ledger_v1.0.md"
 )
 EXPECTED_OPENAPI_OWNERS = frozenset(
-    {"nex-oa", "nex-ae-api", "nex-wc", "nex-eos", "nex-wa"}
+    {"nex-oa", "nex-ae-api", "nex-wc", "nex-eos", "nex-wa", "nex-hr"}
 )
 
 

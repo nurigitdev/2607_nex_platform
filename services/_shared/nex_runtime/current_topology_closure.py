@@ -124,12 +124,12 @@ def build_current_topology_closure(
         current_runtime_profile_required_environment_names("test")
     )
     checks = {
-        "nine_artifacts_exact": len(catalog.artifacts) == 9,
-        "twenty_one_processes_exact": len(local_manifest.processes) == 21,
-        "nine_endpoints_exact": len(local_manifest.endpoints) == 9,
-        "artifact_binding_is_bijective": len(catalog.process_bindings) == 21
+        "ten_artifacts_exact": len(catalog.artifacts) == 10,
+        "twenty_two_processes_exact": len(local_manifest.processes) == 22,
+        "ten_endpoints_exact": len(local_manifest.endpoints) == 10,
+        "artifact_binding_is_bijective": len(catalog.process_bindings) == 22
         and set(binding_by_id) == set(process_by_id),
-        "packaged_entrypoint_is_bijective": projection["entrypoint_count"] == 21
+        "packaged_entrypoint_is_bijective": projection["entrypoint_count"] == 22
         and set(entry_by_id) == set(process_by_id),
         "all_command_sources_exist": all(command_sources.values()),
         "all_commands_are_package_native": all(
@@ -152,12 +152,12 @@ def build_current_topology_closure(
             "NEX_WC_TO_OA_SERVICE_TOKEN",
             "NEX_EOS_TO_AE_SERVICE_TOKEN",
         }.issubset(required_protected_names),
-        "local_startup_graph_covers_twenty_one": len(local_plan.ordered_process_ids)
-        == 21,
-        "protected_startup_graph_covers_twenty_one": len(
+        "local_startup_graph_covers_twenty_two": len(local_plan.ordered_process_ids)
+        == 22,
+        "protected_startup_graph_covers_twenty_two": len(
             test_plan.ordered_process_ids
         )
-        == 21,
+        == 22,
         "protected_dependencies_use_readiness": all(
             item.probe_mode == "readiness" for item in test_plan.dependency_probes
         ),
@@ -167,16 +167,16 @@ def build_current_topology_closure(
             for item in local_manifest.processes
             if item.kind in {"worker", "daemon"}
         },
-        "responsibility_inventory_complete": len(responsibilities) == 21
+        "responsibility_inventory_complete": len(responsibilities) == 22
         and all(item["artifact_id"] and item["owner"] for item in responsibilities),
-        "eight_database_owners_exact": len(
+        "nine_database_owners_exact": len(
             {
                 item["owner"]
                 for item in responsibilities
                 if item["database_environment"] is not None
             }
         )
-        == 8,
+        == 9,
     }
     return {
         "schema_version": CURRENT_TOPOLOGY_CLOSURE_SCHEMA_VERSION,

@@ -157,12 +157,12 @@ def test_canonical_inventory_covers_all_current_service_owners() -> None:
     projection = canonical_platform_trust_projection()
 
     assert projection["deployment_boundary"] == "CANONICAL_PLATFORM"
-    assert projection["owner_count"] == 8
-    assert projection["secret_binding_count"] == 41
-    assert projection["trust_grant_count"] == 25
-    assert projection["tls_host_count"] == 14
+    assert projection["owner_count"] == 9
+    assert projection["secret_binding_count"] == 50
+    assert projection["trust_grant_count"] == 33
+    assert projection["tls_host_count"] == 15
     assert projection["owner_secret_counts"]["nex-wa"] == 5
-    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 41
+    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 50
     assert canonical_startup_credential_bindings_for_owner("nex-oa") == ()
     assert len(canonical_startup_credential_bindings_for_owner("nex-wa")) == 2
     with pytest.raises(CanonicalPlatformTrustError, match="owner"):
@@ -182,12 +182,13 @@ def test_canonical_owner_materialization_is_scoped_deterministic_and_scrubbed() 
 
     assert result.configuration_digest == repeated.configuration_digest
     assert result.materialization_digest == repeated.materialization_digest
-    assert len(result.owner_environment.secrets) == 6
+    assert len(result.owner_environment.secrets) == 7
     assert set(result.owner_environment.process_environment()) == {
         "NEX_EOS_DATABASE_URL",
         "NEX_EOS_TO_WC_SERVICE_TOKEN",
         "NEX_EOS_TO_AE_SERVICE_TOKEN",
         "NEX_EOS_TO_OA_SERVICE_TOKEN",
+        "NEX_EOS_TO_HR_SERVICE_TOKEN",
         SERVICE_CREDENTIAL_ID_ENV,
         SERVICE_CLIENT_SECRET_ENV,
     }
@@ -206,7 +207,7 @@ def test_canonical_owner_materialization_is_scoped_deterministic_and_scrubbed() 
         owner="nex-eos",
         profile="staging_live",
     )
-    assert len(without_bootstrap.owner_environment.secrets) == 4
+    assert len(without_bootstrap.owner_environment.secrets) == 5
     with pytest.raises(CanonicalPlatformTrustError, match="profile"):
         materialize_canonical_owner_secrets(
             _environment(), Resolver(), owner="nex-eos", profile="development"
@@ -328,7 +329,7 @@ def test_startup_token_bootstrap_issues_scoped_tokens_and_scrubs_credentials() -
         "nex-eos", environment, requester=endpoint, clock=lambda: 500
     )
 
-    assert evidence.issued_token_count == 4
+    assert evidence.issued_token_count == 5
     assert evidence.token_ttl_seconds == 86_400
     assert SERVICE_CREDENTIAL_ID_ENV not in result
     assert SERVICE_CLIENT_SECRET_ENV not in result
@@ -449,7 +450,7 @@ def test_canonical_production_bootstrap_materializes_then_issues_tokens() -> Non
 
     assert resolver.revoked is True
     assert captured["owner"] == "nex-eos"
-    assert len(materialization.owner_environment.secrets) == 6
+    assert len(materialization.owner_environment.secrets) == 7
     assert process_environment["NEX_EOS_TO_AE_SERVICE_TOKEN"] == "issued-token"
     assert SERVICE_CREDENTIAL_ID_ENV not in process_environment
     assert process_environment["NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF"] == (
@@ -515,8 +516,8 @@ def test_canonical_principal_provisioning_covers_wa_and_replays() -> None:
     )
 
     assert {spec.owner for spec in specs} == set(CANONICAL_PLATFORM_OWNERS) - {"nex-oa"}
-    assert created.created_principal_count == 7
-    assert replayed.reused_credential_count == 7
+    assert created.created_principal_count == 8
+    assert replayed.reused_credential_count == 8
     assert created.evidence()["credential_values_included"] is False
     assert created.openbao_values_by_owner()["nex-wa"] == {
         SERVICE_CREDENTIAL_ID_ENV: "canonical-wa-v1",
@@ -547,6 +548,7 @@ def test_canonical_ag_owner_log_grants_admit_operations_read_for_all_services() 
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     }
     assert all(
         grant.scopes == ("service:call", "operations:read")

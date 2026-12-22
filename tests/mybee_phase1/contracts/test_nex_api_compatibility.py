@@ -27,7 +27,7 @@ def _write_lock(tmp_path: Path, value: object) -> Path:
 def test_mb0_02_exact_platform_lock_is_admitted() -> None:
     report = validate_platform_lock(ROOT, LOCK)
 
-    assert report.openapi_count == 5
+    assert report.openapi_count == 6
     assert report.nsl_package_version == "0.2.1"
     assert report.baseline_commit == "9fe6ddb151bd121c8fb66fbde62cc24cca29eddb"
 
@@ -117,7 +117,7 @@ def test_mb0_02_cli_reports_redacted_pass_and_typed_failure(tmp_path: Path) -> N
         text=True,
     )
     assert passed.returncode == 0
-    assert passed.stdout.startswith("mybee_platform_lock=pass openapi=5 nsl=0.2.1")
+    assert passed.stdout.startswith("mybee_platform_lock=pass openapi=6 nsl=0.2.1")
 
     failed = subprocess.run(
         [

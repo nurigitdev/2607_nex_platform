@@ -27,6 +27,10 @@
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",
       "sha256": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524"
+    },
+    "nex-hr": {
+      "path": "contracts/openapi/nex-hr.openapi.yaml",
+      "sha256": "sha256:fbe2693a68651b9af905488269dcc599abd7863e3124baff29759b0a725a0947"
     }
   },
   "nsl_runtime": {

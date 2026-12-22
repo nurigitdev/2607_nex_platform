@@ -12,4 +12,5 @@ CANONICAL_PLATFORM_OWNERS = (
     "nex-cx",
     "nex-mo",
     "nex-ag",
+    "nex-hr",
 )

@@ -65,7 +65,7 @@ def _manifest(inspections) -> dict:
         "schema_version": CURRENT_PLATFORM_BACKUP_SET_SCHEMA_VERSION,
         "backup_id": BACKUP_ID,
         "state": "CREATED",
-        "service_count": 8,
+        "service_count": 9,
         "targets": [
             {
                 "service_id": item.service_id,
@@ -80,7 +80,7 @@ def _manifest(inspections) -> dict:
     return {**payload, "set_hash": semantic_sha256_hash_ref(payload)}
 
 
-def test_current_platform_backup_is_exactly_eight_services_and_redacted(
+def test_current_platform_backup_is_exactly_nine_services_and_redacted(
     tmp_path: Path,
 ) -> None:
     targets = resolve_current_platform_database_targets(_environment())
@@ -104,16 +104,16 @@ def test_current_platform_backup_is_exactly_eight_services_and_redacted(
     )
 
     assert result.schema_version == CURRENT_PLATFORM_BACKUP_SET_SCHEMA_VERSION
-    assert len(result.targets) == len(calls) == 8
+    assert len(result.targets) == len(calls) == 9
     assert result.manifest_path.stat().st_mode & 0o777 == 0o600
     assert all("current-platform-" in command[1] for command, _env in calls)
     assert all("UNSAFE_SECRET" not in environment for _command, environment in calls)
     projection = current_platform_backup_set_public_projection(result)
-    assert projection["service_count"] == 8
+    assert projection["service_count"] == 9
     assert "secret" not in json.dumps(projection)
     manifest = load_current_platform_backup_set_manifest(result.manifest_path)
     assert manifest["set_hash"] == result.set_hash
-    assert manifest["targets"][-1]["service_id"] == "nex-wa"
+    assert manifest["targets"][-1]["service_id"] == "nex-hr"
 
 
 def test_current_platform_backup_rejects_old_or_incomplete_release_set() -> None:
@@ -128,7 +128,7 @@ def test_current_platform_backup_rejects_old_or_incomplete_release_set() -> None
 
     incomplete = _manifest(_inspections())
     incomplete["targets"] = incomplete["targets"][:-1]
-    incomplete["service_count"] = 7
+    incomplete["service_count"] = 8
     incomplete["set_hash"] = semantic_sha256_hash_ref(
         {key: value for key, value in incomplete.items() if key != "set_hash"}
     )
@@ -161,7 +161,7 @@ def test_current_platform_migration_is_ordered_and_requires_matching_backup(
         inspector=lambda *_args, **_kwargs: after,
     )
 
-    assert report["service_count"] == report["migration_current_count"] == 8
+    assert report["service_count"] == report["migration_current_count"] == 9
     assert [service_id for service_id, _kwargs in calls] == [
         target.service_id for target in CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS
     ]
@@ -193,11 +193,11 @@ def test_current_platform_guardrail_script_reports_without_credentials(
         _environment()
     )
 
-    assert result["admission"]["service_count"] == 8
+    assert result["admission"]["service_count"] == 9
     assert result["backup"] == {"state": "NOT_REQUESTED"}
     assert result["redaction"]["database_urls_included"] is False
     assert "secret" not in json.dumps(result)
-    assert "databases=8" in guardrail_script.summary_line(result)
+    assert "databases=9" in guardrail_script.summary_line(result)
 
 
 def test_current_platform_guardrail_script_backup_and_cli_branches(
@@ -228,7 +228,7 @@ def test_current_platform_guardrail_script_backup_and_cli_branches(
         lambda value: {
             "state": "CREATED",
             "backup_id": value.backup_id,
-            "service_count": 8,
+            "service_count": 9,
         },
     )
 
@@ -263,7 +263,7 @@ def test_current_platform_guardrail_script_backup_and_cli_branches(
         )
         == 0
     )
-    assert "databases=8" in capsys.readouterr().out
+    assert "databases=9" in capsys.readouterr().out
     assert cli_report.is_file()
 
     monkeypatch.setattr(
@@ -328,8 +328,8 @@ def test_canonical_migration_runner_uses_current_platform_contract(
     )
 
     assert result == {"status": "PASS"}
-    assert len(captured["targets"]) == len(captured["inspections"]) == 8
-    assert captured["manifest"]["service_count"] == 8
+    assert len(captured["targets"]) == len(captured["inspections"]) == 9
+    assert captured["manifest"]["service_count"] == 9
     assert captured["kwargs"]["confirmation"] == (
         CURRENT_PLATFORM_MIGRATION_CONFIRMATION
     )

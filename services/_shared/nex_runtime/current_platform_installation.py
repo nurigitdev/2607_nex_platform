@@ -35,6 +35,7 @@ CURRENT_JOURNEY_PROCESS_TO_SERVICE = {
 CURRENT_ADDITIVE_PROCESS_TO_SERVICE = {
     "nex-wa-api": "nex-wa",
     "nex-wa-evidence-consumer": "nex-wa-evidence-consumer",
+    "nex-hr-api": "nex-hr",
 }
 CURRENT_JOURNEY_WORKERS = {
     "nex-ae-agent-runtime-worker": (
@@ -86,8 +87,8 @@ def admit_current_platform_installation(root: Path) -> dict[str, Any]:
     }
     checks = {
         "current_topology_closed": closure["status"] == "PASS",
-        "nine_artifacts_exact": len(catalog.artifacts) == 9,
-        "twenty_one_processes_exact": len(process_by_id) == 21,
+        "ten_artifacts_exact": len(catalog.artifacts) == 10,
+        "twenty_two_processes_exact": len(process_by_id) == 22,
         "current_process_binding_exact": {
             item.process_id for item in catalog.process_bindings
         }
@@ -95,7 +96,7 @@ def admit_current_platform_installation(root: Path) -> dict[str, Any]:
         "journey_processes_installed": set(
             CURRENT_JOURNEY_PROCESS_TO_SERVICE.values()
         ).issubset(services),
-        "additive_wa_processes_installed": set(
+        "additive_owner_processes_installed": set(
             CURRENT_ADDITIVE_PROCESS_TO_SERVICE.values()
         ).issubset(services),
         "packaged_commands_aligned": all(
@@ -324,6 +325,7 @@ def _canonical_environment_contract(
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
         "nex-ae-agent-runtime-worker",
         "nex-wc-assignment-dispatch-worker",
         "nex-wc-event-delivery-worker",

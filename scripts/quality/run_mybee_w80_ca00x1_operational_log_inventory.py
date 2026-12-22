@@ -111,8 +111,12 @@ def run_inventory(root: Path = ROOT) -> dict[str, Any]:
 def collect_source_facts(root: Path = ROOT) -> dict[str, Any]:
     contract_schema = _read_json(root / CONTRACT_SCHEMA_PATH)
     public_service_ids = contract_schema["properties"]["service_id"]["enum"]
+    historical_service_ids = tuple(
+        item["service_id"]
+        for item in _read_json(root / INVENTORY_PATH)["owner_services"]
+    )
     owners = []
-    for service_id in SERVICE_IDS:
+    for service_id in historical_service_ids:
         service_dir = root / "services" / service_id
         migration_ref = _service_log_migration_ref(root, service_id)
         source_files = sorted(service_dir.rglob("*.py"))

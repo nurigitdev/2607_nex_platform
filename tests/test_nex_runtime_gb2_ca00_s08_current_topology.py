@@ -37,15 +37,15 @@ def test_current_topology_closure_is_exact_and_source_backed() -> None:
 
     assert result["status"] == "PASS"
     assert result["issues"] == []
-    assert result["artifact_count"] == 9
-    assert result["process_count"] == 21
-    assert result["endpoint_count"] == 9
+    assert result["artifact_count"] == 10
+    assert result["process_count"] == 22
+    assert result["endpoint_count"] == 10
     assert result["background_process_count"] == 12
     assert result["domain_work_process_count"] == 6
     assert result["lifecycle_only_process_count"] == 6
-    assert len(result["responsibilities"]) == 21
-    assert len(result["startup"]["local_order"]) == 21
-    assert len(result["startup"]["protected_order"]) == 21
+    assert len(result["responsibilities"]) == 22
+    assert len(result["startup"]["local_order"]) == 22
+    assert len(result["startup"]["protected_order"]) == 22
     assert all(result["command_source_checks"].values())
     assert result["content_included"] is False
     assert result["secret_included"] is False

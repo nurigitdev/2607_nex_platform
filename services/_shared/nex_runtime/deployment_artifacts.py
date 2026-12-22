@@ -180,6 +180,14 @@ CURRENT_DEPLOYMENT_ARTIFACTS = (
         "python-production",
         ("services/_shared/nex_runtime", "services/nex-wa/nex_wa"),
     ),
+    DeploymentArtifactDefinition(
+        "nex-hr-runtime",
+        "nex-hr",
+        "python-service",
+        "hr-runtime",
+        "python-production",
+        ("services/_shared/nex_runtime", "services/nex-hr/nex_hr"),
+    ),
     P8_DEMO_DEPLOYMENT_ARTIFACTS[-1],
 )
 
@@ -188,6 +196,7 @@ CURRENT_PROCESS_ARTIFACT_BINDINGS = (
     ProcessArtifactBinding("nex-wc-api", "nex-wc-runtime", "api"),
     ProcessArtifactBinding("nex-eos-api", "nex-eos-runtime", "api"),
     ProcessArtifactBinding("nex-wa-api", "nex-wa-runtime", "api"),
+    ProcessArtifactBinding("nex-hr-api", "nex-hr-runtime", "api"),
     *DEFAULT_PROCESS_ARTIFACT_BINDINGS[5:],
     ProcessArtifactBinding(
         "nex-wa-evidence-consumer", "nex-wa-runtime", "evidence-consumer"

@@ -100,6 +100,13 @@ SERVICE_SPECS: dict[str, ServiceSpec] = {
         database_env="NEX_WA_DATABASE_URL",
         default_port=8108,
     ),
+    "nex-hr": ServiceSpec(
+        service_id="nex-hr",
+        package_name="nex_hr",
+        display_name="NeX Human Resources",
+        database_env="NEX_HR_DATABASE_URL",
+        default_port=8109,
+    ),
 }
 
 # Only services that expose the shared job-control and service-log retention APIs

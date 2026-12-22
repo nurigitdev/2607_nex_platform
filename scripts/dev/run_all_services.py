@@ -18,6 +18,7 @@ SERVICES = [
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 ]
 
 

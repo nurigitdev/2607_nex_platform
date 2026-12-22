@@ -23,6 +23,7 @@ for service_directory in (
     "nex-mo",
     "nex-wc",
     "nex-eos",
+    "nex-hr",
 ):
     sys.path.insert(0, str(ROOT / "services" / service_directory))
 
@@ -54,6 +55,7 @@ CANONICAL_DIAGNOSTIC_SERVICES = (
     "nex-cx",
     "nex-mo",
     "nex-wa",
+    "nex-hr",
     "nex-wa-evidence-consumer",
     "nex-wc",
     "nex-eos",
@@ -300,6 +302,7 @@ def _admit_rendered_canonical_compose(
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
         "nex-ae-agent-runtime-worker",
         "nex-wc-assignment-dispatch-worker",
         "nex-wc-event-delivery-worker",
@@ -322,7 +325,7 @@ def _admit_rendered_canonical_compose(
         "status": "PASS",
         "service_count": len(services),
         "image_count": len(image_references),
-        "installed_process_count": 21,
+        "installed_process_count": 22,
         "canonical_runtime_environment_count": len(runtime_services),
         "secret_included": False,
         "database_url_included": False,

@@ -65,7 +65,7 @@ def test_assignment_dispatcher_is_a_product_job_claiming_process() -> None:
     )
     assert binding.artifact_id == "nex-wc-runtime"
     assert binding.entrypoint_id == "assignment-dispatch-worker"
-    assert len(catalog.artifacts) == 9
+    assert len(catalog.artifacts) == 10
 
 
 def test_assignment_dispatcher_start_order_and_compose_contract_are_canonical() -> None:

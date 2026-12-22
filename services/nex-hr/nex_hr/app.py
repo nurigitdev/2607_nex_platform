@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from fastapi import FastAPI
+from nex_runtime import (
+    SERVICE_SPECS,
+    build_service_app,
+    build_service_token_admission_runtime,
+    register_service_log_retention_routes,
+)
+
+from .config import HrSettings, load_hr_settings
+from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
+
+SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za2"
+PersistenceBuilder = Callable[..., HrPersistenceRuntime]
+
+
+def create_hr_app(
+    *,
+    environ: Mapping[str, str] | None = None,
+    settings: HrSettings | None = None,
+    persistence_builder: PersistenceBuilder = build_hr_persistence_runtime,
+) -> FastAPI:
+    env = dict(os.environ if environ is None else environ)
+    resolved = settings or load_hr_settings(env)
+    env.update(
+        {
+            "NEX_PROFILE": resolved.profile,
+            "NEX_VERSION": resolved.version,
+            "NEX_BUILD_SHA": resolved.build_sha,
+        }
+    )
+    token_admission = build_service_token_admission_runtime(
+        expected_audience=resolved.service_id,
+        environ=env,
+    )
+    persistence = (
+        persistence_builder(environ=env) if env.get(resolved.database_env) else None
+    )
+    readiness_checks: tuple[Callable[[], Mapping[str, Any]], ...] = (
+        (persistence.migration_readiness,) if persistence is not None else ()
+    )
+    app = build_service_app(
+        SERVICE_SPEC,
+        readiness_checks=readiness_checks,
+        include_oa_mock_auth_routes=False,
+        service_token_admission=token_admission,
+        environ=env,
+        contract_catalog_version=CONTRACT_CATALOG_VERSION,
+        description="NeX-HR attendance system-of-record service.",
+    )
+    app.state.hr_settings = resolved
+    app.state.hr_service_token_admission = token_admission
+    app.state.hr_persistence = persistence
+    app.state.nex_persistence = persistence
+    register_service_log_retention_routes(
+        app,
+        service_id=resolved.service_id,
+        store=getattr(persistence, "service_log_store", None),
+    )
+    return app

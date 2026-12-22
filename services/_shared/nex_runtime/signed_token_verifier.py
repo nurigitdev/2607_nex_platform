@@ -35,6 +35,7 @@ SIGNED_TOKEN_AUDIENCES = frozenset(
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     }
 )
 JWKS_CACHE_TTL_SECONDS = 300

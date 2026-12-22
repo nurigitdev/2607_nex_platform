@@ -77,7 +77,7 @@ def test_inventory_references_exist_and_are_classified() -> None:
         assert classification in text
 
 
-def test_inventory_counts_match_current_and_demo_source_manifests() -> None:
+def test_inventory_preserves_gb2_counts_and_current_manifest_is_additive() -> None:
     contract = _contract()
     manifest = build_current_platform_runtime_manifest(
         environ={}, python_executable="python"
@@ -90,9 +90,10 @@ def test_inventory_counts_match_current_and_demo_source_manifests() -> None:
         if process.execution_model == "INSTALLED_PROCESS"
     }
 
-    assert contract["current_artifact_count"] == len(catalog.artifacts) == 9
+    assert contract["current_artifact_count"] == 9
+    assert len(catalog.artifacts) == 10
     assert contract["current_installed_process_count"] == 20
-    assert len(current_ids) == 21
+    assert len(current_ids) == 22
     assert "nex-wc-assignment-dispatch-worker" in current_ids
     assert set(contract["promotion_process_ids"]) == PROMOTION_PROCESS_IDS
     assert set(contract["current_promoted_process_ids"]) == (

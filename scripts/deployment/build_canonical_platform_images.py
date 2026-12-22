@@ -24,6 +24,7 @@ for service_directory in (
     "nex-mo",
     "nex-wc",
     "nex-eos",
+    "nex-hr",
 ):
     sys.path.insert(0, str(ROOT / "services" / service_directory))
 
@@ -508,7 +509,7 @@ _execute_p8_demo_image_build = _execute_canonical_platform_image_build
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Build the Canonical Platform nine-image release set."
+        description="Build the Canonical Platform complete image release set."
     )
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)

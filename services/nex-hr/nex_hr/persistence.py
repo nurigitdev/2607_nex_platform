@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from nex_runtime import (
+    DatabaseConfigError,
+    DatabasePoolSettings,
+    DatabaseSettings,
+    SqlAlchemyServiceLogStore,
+    build_engine,
+    build_session_factory,
+    database_pool_settings,
+    service_database_settings,
+)
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
+
+from .config import DATABASE_ENV, SERVICE_ID
+
+HR_REQUIRED_MIGRATIONS = (
+    "2700_hr_schema_migrations_baseline",
+    "2701_hr_service_logs",
+    "2702_hr_service_log_retention_history",
+)
+
+EngineFactory = Callable[..., Engine]
+SessionFactoryBuilder = Callable[[Engine], sessionmaker[Session]]
+
+
+class HrPersistenceError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class HrPersistenceRuntime:
+    settings: DatabaseSettings
+    api_pool_settings: DatabasePoolSettings
+    engine: Engine
+    session_factory: sessionmaker[Session]
+    service_log_store: SqlAlchemyServiceLogStore
+
+    def migration_readiness(self) -> dict[str, Any]:
+        try:
+            with self.session_factory() as session:
+                rows = session.execute(text("SELECT version FROM schema_migrations")).all()
+            applied = {str(row[0]) for row in rows}
+        except SQLAlchemyError:
+            return {
+                "name": "hr_migrations",
+                "ok": False,
+                "error_code": "HR_MIGRATION_READINESS_FAILED",
+            }
+        missing = [item for item in HR_REQUIRED_MIGRATIONS if item not in applied]
+        return {
+            "name": "hr_migrations",
+            "ok": not missing,
+            "required_count": len(HR_REQUIRED_MIGRATIONS),
+            "missing_versions": missing,
+        }
+
+    def public_projection(self) -> dict[str, Any]:
+        return {
+            "service_id": self.settings.service_id,
+            "database_env": self.settings.database_env,
+            "redacted_database_url": self.settings.redacted_database_url,
+            "api_pool": asdict(self.api_pool_settings),
+            "service_log_store": self.service_log_store.__class__.__name__,
+        }
+
+    def dispose(self) -> None:
+        self.engine.dispose()
+
+
+def build_hr_persistence_runtime(
+    *,
+    environ: Mapping[str, str],
+    database_env: str = DATABASE_ENV,
+    engine_factory: EngineFactory = build_engine,
+    session_factory_builder: SessionFactoryBuilder = build_session_factory,
+) -> HrPersistenceRuntime:
+    engine: Engine | None = None
+    try:
+        settings = service_database_settings(
+            service_id=SERVICE_ID,
+            database_env=database_env,
+            environ=environ,
+        )
+        pool = database_pool_settings(SERVICE_ID, workload="api", environ=environ)
+        engine = engine_factory(settings.database_url, pool_settings=pool)
+        sessions = session_factory_builder(engine)
+    except (DatabaseConfigError, SQLAlchemyError) as exc:
+        if engine is not None:
+            engine.dispose()
+        raise HrPersistenceError("NeX-HR persistence configuration is invalid") from exc
+    return HrPersistenceRuntime(
+        settings=settings,
+        api_pool_settings=pool,
+        engine=engine,
+        session_factory=sessions,
+        service_log_store=SqlAlchemyServiceLogStore(sessions),
+    )

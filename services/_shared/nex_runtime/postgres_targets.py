@@ -93,6 +93,13 @@ PROMOTED_POSTGRES_TEST_TARGETS = (
         "nex_wa_test",
         "nex_wa_user",
     ),
+    PostgresTestTarget(
+        "nex-hr",
+        "NEX_HR_TEST_DATABASE_URL",
+        "NEX_HR_DATABASE_URL",
+        "nex_hr_test",
+        "nex_hr_user",
+    ),
 )
 CURRENT_POSTGRES_TEST_TARGETS = (
     *POSTGRES_TEST_TARGETS,

@@ -40,12 +40,12 @@ def test_canonical_entrypoints_and_compatibility_wrappers_are_exact() -> None:
     assert audit["legacy_deployment_wrappers"] == LEGACY_DEPLOYMENT_WRAPPERS
 
 
-def test_current_installation_uses_canonical_nine_image_topology() -> None:
+def test_current_installation_uses_canonical_ten_image_topology() -> None:
     result = admit_current_platform_installation(ROOT)
 
     assert result["status"] == "ADMITTED"
-    assert result["artifact_count"] == 9
-    assert result["process_count"] == 21
+    assert result["artifact_count"] == 10
+    assert result["process_count"] == 22
     assert "deployment/compose/canonical-platform.override.yaml" in (
         CURRENT_COMPOSE_PATHS
     )

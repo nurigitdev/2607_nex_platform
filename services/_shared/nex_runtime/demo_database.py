@@ -121,6 +121,7 @@ DEMO_DATABASE_TARGETS = (
 CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS = (
     *DEMO_DATABASE_TARGETS,
     DemoDatabaseTarget("nex-wa", "NEX_WA_DATABASE_URL", "nex_wa_dev", "nex_wa_user"),
+    DemoDatabaseTarget("nex-hr", "NEX_HR_DATABASE_URL", "nex_hr_dev", "nex_hr_user"),
 )
 
 

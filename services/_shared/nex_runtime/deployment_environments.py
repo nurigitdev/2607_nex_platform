@@ -38,6 +38,7 @@ CURRENT_ARTIFACT_REFERENCE_ENVIRONMENTS = {
     "nex-wc-runtime": "NEX_WC_RUNTIME_IMAGE",
     "nex-eos-runtime": "NEX_EOS_RUNTIME_IMAGE",
     "nex-wa-runtime": "NEX_WA_RUNTIME_IMAGE",
+    "nex-hr-runtime": "NEX_HR_RUNTIME_IMAGE",
 }
 COMPOSITION_STATUSES = ("LIMITED", "BLOCKED")
 

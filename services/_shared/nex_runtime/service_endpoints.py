@@ -17,6 +17,7 @@ CURRENT_SERVICE_ENDPOINTS = {
     "nex-wc": ("NEX_WC_BASE_URL", "http://" + "127.0.0.1:8106"),
     "nex-eos": ("NEX_EOS_BASE_URL", "http://" + "127.0.0.1:8107"),
     "nex-wa": ("NEX_WA_BASE_URL", "http://" + "127.0.0.1:8108"),
+    "nex-hr": ("NEX_HR_BASE_URL", "http://" + "127.0.0.1:8109"),
 }
 
 PROVIDER_TIMEOUT_SETTINGS = {

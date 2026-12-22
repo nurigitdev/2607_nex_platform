@@ -104,6 +104,7 @@ CURRENT_SERVICE_IDS = (
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 )
 SERVICE_DATABASE_INDEX = {
     "nex-oa": 0,
@@ -114,6 +115,7 @@ SERVICE_DATABASE_INDEX = {
     "nex-wc": 5,
     "nex-eos": 6,
     "nex-wa": 7,
+    "nex-hr": 8,
 }
 
 
@@ -235,6 +237,11 @@ def _runtime_processes(
             "nex-ae-api",
             "nex-wc-api",
             "nex-eos-api",
+        ),
+        "nex-hr": (
+            "nex-oa-api",
+            "nex-eos-api",
+            "nex-wc-api",
         ),
     }
     api_processes = tuple(

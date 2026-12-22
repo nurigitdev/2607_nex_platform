@@ -128,3 +128,8 @@ FROM python-source AS wa-runtime
 ENV PYTHONPATH=/app/services/_shared:/app/services/nex-wa
 RUN python -c "import importlib.util; assert importlib.util.find_spec('nex_wa')"
 CMD ["python", "-m", "uvicorn", "nex_wa.main:app", "--host", "0.0.0.0", "--port", "8108"]
+
+FROM python-source AS hr-runtime
+ENV PYTHONPATH=/app/services/_shared:/app/services/nex-hr
+RUN python -c "import importlib.util; assert importlib.util.find_spec('nex_hr')"
+CMD ["python", "-m", "uvicorn", "nex_hr.main:app", "--host", "0.0.0.0", "--port", "8109"]

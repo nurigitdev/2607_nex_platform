@@ -17,6 +17,7 @@ models or domain ownership.
 | `nex-wc` | `nex_wc` | 8106 | `NEX_WC_DATABASE_URL` |
 | `nex-eos` | `nex_eos` | 8107 | `NEX_EOS_DATABASE_URL` |
 | `nex-wa` | `nex_wa` | 8108 | `NEX_WA_DATABASE_URL` |
+| `nex-hr` | `nex_hr` | 8109 | `NEX_HR_DATABASE_URL` |
 
 Run one service:
 

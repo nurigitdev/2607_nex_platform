@@ -26,6 +26,7 @@ CANONICAL_PLATFORM_OWNERS = (
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 )
 CANONICAL_PLATFORM_TLS_HOSTS = (
     "oa.nex-staging.test",
@@ -36,6 +37,7 @@ CANONICAL_PLATFORM_TLS_HOSTS = (
     "wc.nex-staging.test",
     "eos.nex-staging.test",
     "wa.nex-staging.test",
+    "hr.nex-staging.test",
     "ae.nex-staging.test",
     "embedding.nex-staging.test",
     "reranker.nex-staging.test",
@@ -96,6 +98,7 @@ _SECRET_TARGETS_BY_OWNER = {
         "NEX_AE_TO_WC_SERVICE_TOKEN",
         "NEX_AE_TO_EOS_SERVICE_TOKEN",
         "NEX_AE_TO_WA_SERVICE_TOKEN",
+        "NEX_AE_TO_HR_SERVICE_TOKEN",
         "NEX_AE_OBJECT_STORAGE_ACCESS_KEY",
         "NEX_AE_OBJECT_STORAGE_SECRET_KEY",
     ),
@@ -121,17 +124,20 @@ _SECRET_TARGETS_BY_OWNER = {
         "NEX_AG_TO_WC_SERVICE_TOKEN",
         "NEX_AG_TO_EOS_SERVICE_TOKEN",
         "NEX_AG_TO_WA_SERVICE_TOKEN",
+        "NEX_AG_TO_HR_SERVICE_TOKEN",
     ),
     "nex-wc": (
         "NEX_WC_DATABASE_URL",
         "NEX_WC_TO_OA_SERVICE_TOKEN",
         "NEX_WC_TO_AE_SERVICE_TOKEN",
+        "NEX_WC_TO_HR_SERVICE_TOKEN",
     ),
     "nex-eos": (
         "NEX_EOS_DATABASE_URL",
         "NEX_EOS_TO_WC_SERVICE_TOKEN",
         "NEX_EOS_TO_AE_SERVICE_TOKEN",
         "NEX_EOS_TO_OA_SERVICE_TOKEN",
+        "NEX_EOS_TO_HR_SERVICE_TOKEN",
     ),
     "nex-wa": (
         "NEX_WA_DATABASE_URL",
@@ -139,6 +145,13 @@ _SECRET_TARGETS_BY_OWNER = {
         "NEX_WA_TO_WC_SERVICE_TOKEN",
         "NEX_WA_TO_OA_SERVICE_TOKEN",
         "NEX_WA_TO_EOS_SERVICE_TOKEN",
+    ),
+    "nex-hr": (
+        "NEX_HR_DATABASE_URL",
+        "NEX_HR_TO_OA_SERVICE_TOKEN",
+        "NEX_HR_TO_EOS_SERVICE_TOKEN",
+        "NEX_HR_TO_WC_SERVICE_TOKEN",
+        "NEX_HR_TO_AE_SERVICE_TOKEN",
     ),
 }
 
@@ -185,6 +198,9 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "nex-ae-api",
         "nex-wa",
         ("service:call", "work:evidence:ingest"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_AE_TO_HR_SERVICE_TOKEN", "nex-ae-api", "nex-hr", ("service:call",)
     ),
     CanonicalTrustGrant(
         "NEX_CX_TO_MO_SERVICE_TOKEN", "nex-cx", "nex-mo", ("service:call",)
@@ -238,6 +254,12 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         ("service:call", "operations:read"),
     ),
     CanonicalTrustGrant(
+        "NEX_AG_TO_HR_SERVICE_TOKEN",
+        "nex-ag",
+        "nex-hr",
+        ("service:call", "operations:read"),
+    ),
+    CanonicalTrustGrant(
         "NEX_WC_TO_OA_SERVICE_TOKEN",
         "nex-wc",
         "nex-oa",
@@ -245,6 +267,9 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
     ),
     CanonicalTrustGrant(
         "NEX_WC_TO_AE_SERVICE_TOKEN", "nex-wc", "nex-ae-api", ("service:call",)
+    ),
+    CanonicalTrustGrant(
+        "NEX_WC_TO_HR_SERVICE_TOKEN", "nex-wc", "nex-hr", ("service:call",)
     ),
     CanonicalTrustGrant(
         "NEX_EOS_TO_WC_SERVICE_TOKEN", "nex-eos", "nex-wc", ("service:call",)
@@ -262,6 +287,9 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "identity:employee:resolve",
             "project-entitlement:write",
         ),
+    ),
+    CanonicalTrustGrant(
+        "NEX_EOS_TO_HR_SERVICE_TOKEN", "nex-eos", "nex-hr", ("service:call",)
     ),
     CanonicalTrustGrant(
         "NEX_WA_TO_AE_SERVICE_TOKEN",
@@ -286,6 +314,24 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "nex-wa",
         "nex-eos",
         ("service:call", "project:verify"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_HR_TO_OA_SERVICE_TOKEN",
+        "nex-hr",
+        "nex-oa",
+        ("service:call", "authorization:read", "identity:employee:resolve"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_HR_TO_EOS_SERVICE_TOKEN",
+        "nex-hr",
+        "nex-eos",
+        ("service:call", "organization:read", "employee:read"),
+    ),
+    CanonicalTrustGrant(
+        "NEX_HR_TO_WC_SERVICE_TOKEN", "nex-hr", "nex-wc", ("service:call",)
+    ),
+    CanonicalTrustGrant(
+        "NEX_HR_TO_AE_SERVICE_TOKEN", "nex-hr", "nex-ae-api", ("service:call",)
     ),
 )
 

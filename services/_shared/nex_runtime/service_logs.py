@@ -28,6 +28,7 @@ SERVICE_IDS = (
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 )
 DEFAULT_SERVICE_LOG_LIMIT = 50
 MAX_SERVICE_LOG_LIMIT = 500

@@ -37,6 +37,7 @@ DEV_DATABASE_ENVS = {
     "nex-wc": "NEX_WC_DATABASE_URL",
     "nex-eos": "NEX_EOS_DATABASE_URL",
     "nex-wa": "NEX_WA_DATABASE_URL",
+    "nex-hr": "NEX_HR_DATABASE_URL",
 }
 
 TEST_DATABASE_ENVS = {
@@ -48,6 +49,7 @@ TEST_DATABASE_ENVS = {
     "nex-wc": "NEX_WC_TEST_DATABASE_URL",
     "nex-eos": "NEX_EOS_TEST_DATABASE_URL",
     "nex-wa": "NEX_WA_TEST_DATABASE_URL",
+    "nex-hr": "NEX_HR_TEST_DATABASE_URL",
 }
 
 PROFILE_DATABASE_ENVS = {

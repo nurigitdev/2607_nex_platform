@@ -41,6 +41,7 @@ x-canonical-platform-common-environment: &canonical-platform-common-environment
   NEX_WC_BASE_URL: https://wc.nex-staging.test:8443
   NEX_EOS_BASE_URL: https://eos.nex-staging.test:8443
   NEX_WA_BASE_URL: https://wa.nex-staging.test:8443
+  NEX_HR_BASE_URL: https://hr.nex-staging.test:8443
 
 x-canonical-platform-wc-environment: &canonical-platform-wc-environment
   <<: *canonical-platform-common-environment
@@ -49,6 +50,7 @@ x-canonical-platform-wc-environment: &canonical-platform-wc-environment
   NEX_WC_AE_BASE_URL: https://ae-api.nex-staging.test:8443
   NEX_WC_TO_OA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_OA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_WC_TO_AE_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_AE_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_WC_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
 
@@ -58,6 +60,7 @@ x-canonical-platform-eos-environment: &canonical-platform-eos-environment
   NEX_EOS_TO_WC_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_WC_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_EOS_TO_AE_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_AE_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_EOS_TO_OA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_OA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_EOS_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF: policy://nex-platform/project-agent-lifecycle/v1
   NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
@@ -72,6 +75,16 @@ x-canonical-platform-wa-environment: &canonical-platform-wa-environment
   NEX_WA_TO_EOS_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wa/NEX_WA_TO_EOS_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-wa/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-wa/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+
+x-canonical-platform-hr-environment: &canonical-platform-hr-environment
+  <<: *canonical-platform-common-environment
+  NEX_HR_DATABASE_URL_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_HR_DATABASE_URL@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_HR_TO_OA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_HR_TO_OA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_HR_TO_EOS_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_HR_TO_EOS_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_HR_TO_WC_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_HR_TO_WC_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_HR_TO_AE_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_HR_TO_AE_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-hr/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
 
 x-canonical-platform-service: &canonical-platform-service
   restart: unless-stopped
@@ -116,6 +129,7 @@ services:
           - wc.nex-staging.test
           - eos.nex-staging.test
           - wa.nex-staging.test
+          - hr.nex-staging.test
           - ae.nex-staging.test
           - embedding.nex-staging.test
           - reranker.nex-staging.test
@@ -165,6 +179,7 @@ services:
       NEX_AG_TO_WC_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_AG_TO_WC_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AG_TO_EOS_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_AG_TO_EOS_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AG_TO_WA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_AG_TO_WA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+      NEX_AG_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_AG_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-ag/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
     depends_on:
@@ -213,6 +228,7 @@ services:
       NEX_AE_TO_WC_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_WC_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_TO_EOS_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_EOS_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_TO_WA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_WA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+      NEX_AE_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
     depends_on:
@@ -305,6 +321,27 @@ services:
     volumes:
       - canonical_diagnostic_evidence:/var/lib/nex-platform/diagnostics
 
+  nex-hr:
+    <<: *canonical-platform-service
+    image: ${NEX_HR_RUNTIME_IMAGE:?immutable HR image is required}
+    entrypoint: [python, -m, nex_runtime.production_container_bootstrap, --owner, nex-hr, --]
+    command: [python, -m, uvicorn, nex_hr.main:app, --host, 0.0.0.0, --port, "8109"]
+    environment: *canonical-platform-hr-environment
+    volumes:
+      - canonical_diagnostic_evidence:/var/lib/nex-platform/diagnostics
+    secrets:
+      - openbao_ca
+      - platform_ca
+      - source: hr_role_id
+        target: openbao_role_id
+      - source: hr_secret_id
+        target: openbao_secret_id
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8109/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   nex-wc:
     <<: *canonical-platform-service
     image: ${NEX_WC_RUNTIME_IMAGE:?immutable WC image is required}
@@ -362,6 +399,7 @@ services:
       NEX_AE_TO_WC_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_WC_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_TO_EOS_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_EOS_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_TO_WA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_WA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+      NEX_AE_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_OBJECT_STORAGE_ACCESS_KEY_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_OBJECT_STORAGE_ACCESS_KEY@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_OBJECT_STORAGE_SECRET_KEY_REF: secret://openbao/nex-platform/staging/nex-ae-api/NEX_AE_OBJECT_STORAGE_SECRET_KEY@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
       NEX_AE_AGENT_WORKER_MODE: enabled
@@ -503,6 +541,10 @@ secrets:
     file: "${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/nex-eos.role-id"
   eos_secret_id:
     file: "${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/nex-eos.secret-id"
+  hr_role_id:
+    file: "${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/nex-hr.role-id"
+  hr_secret_id:
+    file: "${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/nex-hr.secret-id"
   oa_transit_role_id:
     file: "${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/nex-oa-transit.role-id"
   oa_transit_secret_id:

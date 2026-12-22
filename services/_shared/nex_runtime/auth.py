@@ -18,6 +18,7 @@ KNOWN_SERVICE_IDS = {
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 }
 DEFAULT_SERVICE_SCOPE = "service:call"
 DEFAULT_USER_SCOPE = "workspace:use"

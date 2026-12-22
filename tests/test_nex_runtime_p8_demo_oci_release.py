@@ -55,8 +55,8 @@ def test_canonical_catalog_and_packaged_entrypoints_cover_exact_release() -> Non
     )
     entries = build_packaged_entrypoint_definitions(manifest, catalog)
 
-    assert len(catalog.artifacts) == 9
-    assert len(entries) == 21
+    assert len(catalog.artifacts) == 10
+    assert len(entries) == 22
     assert {
         item.process_id for item in entries if item.kind in {"worker", "daemon"}
     } == set(CURRENT_BACKGROUND_PROCESS_IDS)
@@ -448,9 +448,9 @@ def test_full_canonical_build_orchestration_with_fake_docker(
 
     assert result["status"] == "PASS"
     assert result["summary"] == {
-        "artifact_count": 9,
-        "manifest_digest_count": 9,
-        "non_root_image_count": 9,
+        "artifact_count": 10,
+        "manifest_digest_count": 10,
+        "non_root_image_count": 10,
         "background_check_count": 12,
         "release_set_ready": True,
     }
@@ -652,16 +652,16 @@ def test_runner_report_summary_and_main(
     passing = {
         "status": "PASS",
         "summary": {
-            "artifact_count": 9,
-            "manifest_digest_count": 9,
-            "non_root_image_count": 9,
+            "artifact_count": 10,
+            "manifest_digest_count": 10,
+            "non_root_image_count": 10,
             "background_check_count": 12,
             "release_set_ready": True,
         },
     }
     assert build.summary_line({"status": "SKIPPED"}).endswith("skipped")
     assert "issues=1" in build.summary_line({"status": "FAIL", "issues": ["x"]})
-    assert "artifacts=9" in build.summary_line(passing)
+    assert "artifacts=10" in build.summary_line(passing)
 
     build._write_report(report, passing)
     assert json.loads(report.read_text(encoding="utf-8")) == passing

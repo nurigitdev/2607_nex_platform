@@ -21,6 +21,7 @@ def test_mb0_01_domain_package_identity_is_stable() -> None:
         "nex-cx",
         "nex-mo",
         "nex-ag",
+        "nex-hr",
     )
 
 

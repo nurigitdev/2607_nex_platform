@@ -23,6 +23,7 @@ SERVICE_MODULES = {
     "nex-wc": "nex_wc.main:app",
     "nex-eos": "nex_eos.main:app",
     "nex-wa": "nex_wa.main:app",
+    "nex-hr": "nex_hr.main:app",
 }
 SERVICE_EXTRA_PYTHONPATHS = {
     "nex-ae-api": (ROOT / "domains" / "mybee",),

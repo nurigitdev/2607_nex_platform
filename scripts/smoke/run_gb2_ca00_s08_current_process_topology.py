@@ -54,6 +54,7 @@ API_IMPORT_MODULES = (
     "nex_wc.main",
     "nex_eos.main",
     "nex_wa.main",
+    "nex_hr.main",
 )
 SERVICE_SOURCE_ROOTS = tuple(
     ROOT / "services" / service
@@ -66,6 +67,7 @@ SERVICE_SOURCE_ROOTS = tuple(
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     )
 )
 
@@ -173,11 +175,11 @@ def _execute_protected_topology(
         ),
         "all_migrations_current": all(item["current"] for item in migrations.values()),
         "closure_passed": closure["status"] == "PASS",
-        "nine_artifacts": closure["artifact_count"] == 9,
-        "twenty_one_processes": closure["process_count"] == 21,
+        "ten_artifacts": closure["artifact_count"] == 10,
+        "twenty_two_processes": closure["process_count"] == 22,
         "twelve_background_checks_passed": len(background_checks) == 12
         and all(item["passed"] for item in background_checks.values()),
-        "eight_api_imports_passed": len(api_imports) == 8 and all(api_imports.values()),
+        "nine_api_imports_passed": len(api_imports) == 9 and all(api_imports.values()),
         "three_promoted_work_loops_passed": all(
             item.get("status") == "PASS" for item in component_evidence.values()
         ),

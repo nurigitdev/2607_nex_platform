@@ -66,6 +66,7 @@ _API_MODULES = {
     "nex-wc-api": "nex_wc.main:app",
     "nex-eos-api": "nex_eos.main:app",
     "nex-wa-api": "nex_wa.main:app",
+    "nex-hr-api": "nex_hr.main:app",
 }
 _DOMAIN_PROCESS_CAPABILITY_BY_ID = dict(PACKAGED_DOMAIN_PROCESS_CAPABILITIES)
 _DIRECT_BACKGROUND_MODULES = {

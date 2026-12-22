@@ -61,10 +61,10 @@ def test_deployment_baselines_are_additive_and_exact() -> None:
 
     assert len(historical.artifacts) == 6
     assert len(demo.artifacts) == 8
-    assert len(current.artifacts) == 9
+    assert len(current.artifacts) == 10
     assert demo_ids - historical_ids == {"nex-wc-runtime", "nex-eos-runtime"}
-    assert current_ids - demo_ids == {"nex-wa-runtime"}
-    assert len(current.process_bindings) == 21
+    assert current_ids - demo_ids == {"nex-wa-runtime", "nex-hr-runtime"}
+    assert len(current.process_bindings) == 22
 
 
 def test_current_runtime_and_catalog_have_exact_process_coverage() -> None:
@@ -76,10 +76,12 @@ def test_current_runtime_and_catalog_have_exact_process_coverage() -> None:
     validate_deployment_artifact_catalog(catalog, manifest)
 
     process_ids = {item.process_id for item in manifest.processes}
-    assert len(manifest.endpoints) == 9
-    assert len(process_ids) == 21
+    assert len(manifest.endpoints) == 10
+    assert len(process_ids) == 22
     assert {item.process_id for item in catalog.process_bindings} == process_ids
-    assert {"nex-wc-api", "nex-eos-api", "nex-wa-api"}.issubset(process_ids)
+    assert {"nex-wc-api", "nex-eos-api", "nex-wa-api", "nex-hr-api"}.issubset(
+        process_ids
+    )
     assert "nex-wa-evidence-consumer" in process_ids
     assert "nex-ae-agent-runtime-worker" in process_ids
     assert "nex-wc-assignment-dispatch-worker" in process_ids
@@ -128,15 +130,18 @@ def test_current_packaged_entrypoints_reuse_promoted_service_modules() -> None:
     )
 
 
-def test_current_oci_set_has_ninth_wa_target_and_valid_containerfiles() -> None:
+def test_current_oci_set_has_wa_and_hr_targets_and_valid_containerfiles() -> None:
     definitions = build_current_oci_definitions()
 
     validate_oci_containerfiles(ROOT, definitions)
 
-    assert len(definitions) == 9
+    assert len(definitions) == 10
     wa = next(item for item in definitions if item.artifact_id == "nex-wa-runtime")
     assert wa.target == "wa-runtime"
     assert "services/nex-wa/nex_wa" in wa.context_paths
+    hr = next(item for item in definitions if item.artifact_id == "nex-hr-runtime")
+    assert hr.target == "hr-runtime"
+    assert "services/nex-hr/nex_hr" in hr.context_paths
 
 
 def test_current_protected_profile_and_environment_composition_are_complete() -> None:
@@ -152,8 +157,8 @@ def test_current_protected_profile_and_environment_composition_are_complete() ->
     assert current_runtime_profile_required_environment_names("test") == (
         profile.required_environment_names
     )
-    assert len(composition.required_artifact_environment_names) == 9
-    assert len(composition.artifact_references) == 9
+    assert len(composition.required_artifact_environment_names) == 10
+    assert len(composition.artifact_references) == 10
     assert composition.status == "LIMITED"
 
 
@@ -203,8 +208,8 @@ def test_current_postgres_inventory_is_additive_and_explicitly_selectable() -> N
 
     resolved = resolve_postgres_test_targets(environment, service_ids=service_ids)
 
-    assert len(resolved) == 8
-    assert service_ids[-3:] == ("nex-wc", "nex-eos", "nex-wa")
+    assert len(resolved) == 9
+    assert service_ids[-4:] == ("nex-wc", "nex-eos", "nex-wa", "nex-hr")
     assert current_service_ids_for_test_database_environments(
         ("NEX_WA_TEST_DATABASE_URL", "NEX_WC_TEST_DATABASE_URL")
     ) == ("nex-wc", "nex-wa")

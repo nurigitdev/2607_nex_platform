@@ -12,6 +12,7 @@ pythonpath = [
   "services/nex-wc",
   "services/nex-eos",
   "services/nex-wa",
+  "services/nex-hr",
   "providers/nex-compatible-provider",
   "scripts/db",
   "scripts/deployment",

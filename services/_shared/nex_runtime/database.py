@@ -27,6 +27,7 @@ SERVICE_DB_ENV_PREFIXES: dict[str, str] = {
     "nex-wc": "NEX_WC",
     "nex-eos": "NEX_EOS",
     "nex-wa": "NEX_WA",
+    "nex-hr": "NEX_HR",
 }
 
 DATABASE_WORKLOADS = ("api", "worker")
