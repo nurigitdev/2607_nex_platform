@@ -15,12 +15,14 @@ from nex_runtime import (
 from .config import HrSettings, load_hr_settings
 from .attendance_event_api import register_attendance_event_routes
 from .attendance_events import AttendanceEventService
+from .approval_effect_api import register_approval_effect_routes
+from .approval_effects import ApprovalEffectService
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
 
 SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za4"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za5"
 PersistenceBuilder = Callable[..., HrPersistenceRuntime]
 
 
@@ -72,8 +74,17 @@ def create_hr_app(
         if persistence is not None
         else None
     )
+    app.state.hr_approval_effect_service = (
+        ApprovalEffectService(
+            persistence.approval_effect_store,
+            app.state.hr_work_authority_service,
+        )
+        if persistence is not None
+        else None
+    )
     register_work_authority_routes(app)
     register_attendance_event_routes(app)
+    register_approval_effect_routes(app)
     register_service_log_retention_routes(
         app,
         service_id=resolved.service_id,

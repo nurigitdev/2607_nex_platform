@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import DATABASE_ENV, SERVICE_ID
 from .attendance_events import SqlAlchemyAttendanceEventStore
+from .approval_effects import SqlAlchemyApprovalEffectStore
 from .work_authority import SqlAlchemyWorkAuthorityStore
 
 HR_REQUIRED_MIGRATIONS = (
@@ -29,6 +30,7 @@ HR_REQUIRED_MIGRATIONS = (
     "2702_hr_service_log_retention_history",
     "2703_hr_work_calendar_schedule",
     "2704_hr_attendance_event_admission",
+    "2705_hr_leave_exception_effect",
 )
 
 EngineFactory = Callable[..., Engine]
@@ -48,6 +50,7 @@ class HrPersistenceRuntime:
     service_log_store: SqlAlchemyServiceLogStore
     work_authority_store: SqlAlchemyWorkAuthorityStore
     attendance_event_store: SqlAlchemyAttendanceEventStore
+    approval_effect_store: SqlAlchemyApprovalEffectStore
 
     def migration_readiness(self) -> dict[str, Any]:
         try:
@@ -110,4 +113,5 @@ def build_hr_persistence_runtime(
         service_log_store=SqlAlchemyServiceLogStore(sessions),
         work_authority_store=SqlAlchemyWorkAuthorityStore(sessions),
         attendance_event_store=SqlAlchemyAttendanceEventStore(sessions),
+        approval_effect_store=SqlAlchemyApprovalEffectStore(sessions),
     )
