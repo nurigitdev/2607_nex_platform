@@ -40,6 +40,7 @@ AG_OUTBOUND_TOKEN_ENV_BY_AUDIENCE = {
     "nex-wc": "NEX_AG_TO_WC_SERVICE_TOKEN",
     "nex-eos": "NEX_AG_TO_EOS_SERVICE_TOKEN",
     "nex-wa": "NEX_AG_TO_WA_SERVICE_TOKEN",
+    "nex-hr": "NEX_AG_TO_HR_SERVICE_TOKEN",
 }
 
 

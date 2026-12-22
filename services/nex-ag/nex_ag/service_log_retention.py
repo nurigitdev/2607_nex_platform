@@ -259,6 +259,7 @@ def ag_service_log_retention_token_env(service_id: str) -> str:
         "nex-wc": "WC",
         "nex-eos": "EOS",
         "nex-wa": "WA",
+            "nex-hr": "HR",
     }
     return f"NEX_AG_TO_{suffix_by_service[service_id]}_SERVICE_TOKEN"
 

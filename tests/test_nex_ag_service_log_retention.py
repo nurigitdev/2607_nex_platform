@@ -26,6 +26,9 @@ def test_ag_service_log_retention_env_helpers_match_service_conventions() -> Non
     assert ag_service_log_retention_token_env("nex-cx") == (
         "NEX_AG_TO_CX_SERVICE_TOKEN"
     )
+    assert ag_service_log_retention_token_env("nex-hr") == (
+        "NEX_AG_TO_HR_SERVICE_TOKEN"
+    )
 
     with pytest.raises(AgServiceLogRetentionError) as exc_info:
         ag_service_log_retention_base_url_env("unknown")

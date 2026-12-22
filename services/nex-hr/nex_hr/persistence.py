@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import DATABASE_ENV, SERVICE_ID
+from .attendance_events import SqlAlchemyAttendanceEventStore
 from .work_authority import SqlAlchemyWorkAuthorityStore
 
 HR_REQUIRED_MIGRATIONS = (
@@ -27,6 +28,7 @@ HR_REQUIRED_MIGRATIONS = (
     "2701_hr_service_logs",
     "2702_hr_service_log_retention_history",
     "2703_hr_work_calendar_schedule",
+    "2704_hr_attendance_event_admission",
 )
 
 EngineFactory = Callable[..., Engine]
@@ -45,6 +47,7 @@ class HrPersistenceRuntime:
     session_factory: sessionmaker[Session]
     service_log_store: SqlAlchemyServiceLogStore
     work_authority_store: SqlAlchemyWorkAuthorityStore
+    attendance_event_store: SqlAlchemyAttendanceEventStore
 
     def migration_readiness(self) -> dict[str, Any]:
         try:
@@ -106,4 +109,5 @@ def build_hr_persistence_runtime(
         session_factory=sessions,
         service_log_store=SqlAlchemyServiceLogStore(sessions),
         work_authority_store=SqlAlchemyWorkAuthorityStore(sessions),
+        attendance_event_store=SqlAlchemyAttendanceEventStore(sessions),
     )

@@ -34,7 +34,7 @@ class FakeConnection:
         return FakeCursor()
 
 
-def test_service_specs_cover_eight_backend_services() -> None:
+def test_service_specs_cover_nine_backend_owner_services() -> None:
     assert set(SERVICE_SPECS) == {
         "nex-oa",
         "nex-ag",
@@ -44,6 +44,7 @@ def test_service_specs_cover_eight_backend_services() -> None:
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     }
     assert SERVICE_SPECS["nex-oa"].default_port == 8101
     assert SERVICE_SPECS["nex-mo"].database_env == "NEX_MO_DATABASE_URL"
@@ -52,6 +53,8 @@ def test_service_specs_cover_eight_backend_services() -> None:
     assert SERVICE_SPECS["nex-eos"].database_env == "NEX_EOS_DATABASE_URL"
     assert SERVICE_SPECS["nex-wa"].default_port == 8108
     assert SERVICE_SPECS["nex-wa"].database_env == "NEX_WA_DATABASE_URL"
+    assert SERVICE_SPECS["nex-hr"].default_port == 8109
+    assert SERVICE_SPECS["nex-hr"].database_env == "NEX_HR_DATABASE_URL"
 
 
 def test_root_health_and_version_use_service_metadata(monkeypatch: pytest.MonkeyPatch) -> None:

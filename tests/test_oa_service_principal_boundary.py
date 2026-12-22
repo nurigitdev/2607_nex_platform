@@ -58,6 +58,8 @@ def test_s126_handoff_freezes_credential_and_storage_boundaries() -> None:
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
+        "nex-hr-attendance-collector",
     }
 
 

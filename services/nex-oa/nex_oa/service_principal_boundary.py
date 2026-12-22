@@ -17,6 +17,7 @@ KNOWN_SERVICE_IDS = frozenset(
         "nex-eos",
         "nex-wa",
         "nex-hr",
+        "nex-hr-attendance-collector",
     }
 )
 MAX_CREDENTIAL_LIFETIME_DAYS = 90
