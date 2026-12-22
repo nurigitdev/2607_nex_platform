@@ -1,0 +1,155 @@
+{
+  "schema_version": "nex.mybee.w80.ca00za1.hr-owner-entry.v1",
+  "slice": "W80-CA00Z-A.1",
+  "historical_baseline": {
+    "owner_service_count": 8,
+    "inventory_ref": "deployment/audits/mybee-w80-ca00x1-operational-log-inventory.v1.json",
+    "mutation_policy": "PRESERVE_IMMUTABLE"
+  },
+  "target_owner_service": {
+    "service_id": "nex-hr",
+    "package_name": "nex_hr",
+    "display_name": "NeX Human Resources",
+    "default_port": 8109,
+    "database_env": "NEX_HR_DATABASE_URL",
+    "database_principal": "nex_hr_user",
+    "development_database": "nex_hr_dev",
+    "test_database": "nex_hr_test",
+    "image_name": "nex-hr-runtime",
+    "api_process": "nex-hr",
+    "background_processes": [],
+    "runtime_role": "ATTENDANCE_SYSTEM_OF_RECORD"
+  },
+  "ownership": {
+    "owned": [
+      "work_calendar_release",
+      "work_schedule_policy",
+      "employee_schedule_assignment",
+      "attendance_event",
+      "leave_balance_event",
+      "attendance_exception",
+      "attendance_day_revision",
+      "attendance_period_close",
+      "monthly_attendance_capacity_snapshot"
+    ],
+    "referenced_authorities": {
+      "nex-oa": [
+        "identity",
+        "session",
+        "current_authorization",
+        "suspension_and_revocation"
+      ],
+      "nex-eos": [
+        "employee_directory_reference",
+        "organization_membership_history",
+        "leadership_history",
+        "electronic_approval_document"
+      ],
+      "nex-wc": [
+        "approval_routing",
+        "terminal_approval_proof",
+        "durable_event_delivery"
+      ],
+      "nex-ae-api": [
+        "employee_and_hr_operator_facade",
+        "owner_scoped_web_projection"
+      ],
+      "nex-ag": [
+        "redacted_health_logs_metrics_and_incident_projection"
+      ]
+    },
+    "forbidden": [
+      "cross_service_table_reads",
+      "raw_attendance_storage_in_eos",
+      "identity_or_authorization_issuance_by_nex_hr",
+      "project_effort_collection_in_stage_a",
+      "payroll_calculation_in_stage_a",
+      "remote_model_attendance_decisions"
+    ]
+  },
+  "privacy": {
+    "restricted": [
+      "raw_access_timestamp",
+      "leave_reason",
+      "medical_or_private_attachment",
+      "employee_level_capacity"
+    ],
+    "stage_b_projection": [
+      "employee_ref",
+      "period",
+      "project_claimable_minutes",
+      "approved_overtime_minutes",
+      "non_project_capacity_classes",
+      "snapshot_revision",
+      "completeness_hash",
+      "policy_hash",
+      "evidence_hash"
+    ],
+    "ordinary_log_exclusions": [
+      "raw_access_timestamp",
+      "leave_reason",
+      "document_body",
+      "employee_level_capacity"
+    ]
+  },
+  "trust": {
+    "service_peers": [
+      "nex-oa",
+      "nex-eos",
+      "nex-wc",
+      "nex-ae-api",
+      "nex-ag"
+    ],
+    "tenant_bound": true,
+    "signed_service_token_required": true,
+    "fresh_oa_authority_required_for_decisions": true
+  },
+  "electronic_approval_effects": [
+    {
+      "operation_id": "HR.LEAVE.REQUEST",
+      "materialization": "TYPED_LEAVE_EFFECT"
+    },
+    {
+      "operation_id": "HR.ATTENDANCE.ADJUST",
+      "materialization": "TYPED_ATTENDANCE_CORRECTION_EFFECT"
+    },
+    {
+      "operation_id": "HR.DIRECT_ATTENDANCE.REQUEST",
+      "materialization": "TYPED_OFFSITE_ATTENDANCE_EFFECT"
+    },
+    {
+      "operation_id": "HR.FLEXIBLE_SCHEDULE.REQUEST",
+      "materialization": "TYPED_SCHEDULE_ASSIGNMENT_EFFECT"
+    }
+  ],
+  "contract_reconciliation": [
+    "shared_service_registry",
+    "python_package_and_test_ownership",
+    "database_identity_migration_backup_restore",
+    "signed_service_trust_and_endpoint_registry",
+    "canonical_compose_traefik_oci_and_non_root_entrypoint",
+    "ag_health_log_metric_and_incident_projection",
+    "quality_coverage_and_full_gate_lanes",
+    "electronic_approval_post_approval_effect_delivery"
+  ],
+  "deployment": {
+    "target_owner_service_count": 9,
+    "single_host_compose": true,
+    "api_process_required": true,
+    "background_process_required": false,
+    "background_process_admission_rule": "ADD_ONLY_AFTER_INDEPENDENT_ASYNC_LIFECYCLE_IS_PROVEN",
+    "fail_closed_database_identity": true,
+    "non_root_container": true
+  },
+  "retention": {
+    "policy_state": "VERSIONED_POLICY_REQUIRED",
+    "hardcoded_duration_forbidden": true,
+    "legal_hr_review_required": true,
+    "append_only_authorities": [
+      "attendance_event",
+      "approved_leave_balance_event",
+      "attendance_day_revision",
+      "attendance_period_close"
+    ]
+  }
+}
