@@ -40,6 +40,7 @@ from nex_ae_api.artifacts import (
     SqlAlchemyArtifactRecordStore,
     register_artifact_handoff_routes,
 )
+from nex_ae_api.attendance_facade import register_attendance_facade_routes
 from nex_ae_api.auth_sessions import register_auth_session_routes
 from nex_ae_api.background_planning import build_installed_claim_handoff_admission
 from nex_ae_api.business_proposal_facade import (
@@ -170,6 +171,7 @@ register_service_log_retention_routes(
     store=SERVICE_PERSISTENCE.service_log_store,
 )
 register_auth_session_routes(app)
+register_attendance_facade_routes(app)
 register_administration_facade_routes(app)
 register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)

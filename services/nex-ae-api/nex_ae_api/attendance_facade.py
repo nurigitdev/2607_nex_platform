@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Header, Query, Request
+from fastapi.responses import JSONResponse
+from nex_runtime import DEFAULT_USER_SCOPE, problem_response, request_id_from_headers
+
+from nex_ae_api.oa_session_client import OaUserSessionClient
+from nex_ae_api.route_auth import authorize_ae_facade_route_request
+from nex_ae_api.service_auth import (
+    AeOutboundServiceTokenError,
+    resolve_ae_outbound_service_token,
+)
+
+DEFAULT_HR_BASE_URL = "http://127.0.0.1:8109"
+HR_OPERATOR_SCOPES = frozenset(
+    {
+        "hr:attendance:review",
+        "hr:attendance:team:read",
+        "hr:attendance-period:close",
+        "hr:attendance-period:reopen",
+    }
+)
+
+
+@dataclass(frozen=True)
+class AttendanceFacadeError(RuntimeError):
+    status_code: int
+    error_code: str
+    detail: str
+    retryable: bool = False
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+@dataclass(frozen=True)
+class HttpHrAttendanceClient:
+    base_url: str = DEFAULT_HR_BASE_URL
+    service_token: str | None = field(default=None, repr=False)
+    timeout_seconds: float = 15.0
+    transport: httpx.BaseTransport | None = field(default=None, repr=False, compare=False)
+
+    def project(
+        self,
+        path: str,
+        *,
+        tenant_id: str,
+        subject_id: str,
+        request_id: str,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            token = resolve_ae_outbound_service_token(
+                self.service_token, audience="nex-hr"
+            )
+            with httpx.Client(
+                transport=self.transport,
+                timeout=self.timeout_seconds,
+                follow_redirects=False,
+            ) as client:
+                response = client.post(
+                    self.base_url.rstrip("/") + path,
+                    json=dict(payload),
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                        "Cache-Control": "no-store, max-age=0",
+                        "X-NeX-Tenant-Id": tenant_id,
+                        "X-NeX-Subject-Id": subject_id,
+                        "X-Request-ID": request_id,
+                        "X-Service-ID": "nex-ae-api",
+                    },
+                )
+        except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
+            raise AttendanceFacadeError(
+                503,
+                "ae.attendance_unavailable",
+                "Attendance service is unavailable.",
+                True,
+            ) from exc
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise AttendanceFacadeError(
+                502,
+                "ae.attendance_response_invalid",
+                "Attendance service returned malformed JSON.",
+            ) from exc
+        if not isinstance(body, Mapping):
+            raise AttendanceFacadeError(
+                502,
+                "ae.attendance_response_invalid",
+                "Attendance service returned an invalid projection.",
+            )
+        if response.status_code != 200:
+            raise AttendanceFacadeError(
+                response.status_code,
+                str(body.get("title") or "ae.attendance_request_failed"),
+                str(body.get("detail") or "Attendance request failed."),
+                response.status_code >= 500,
+            )
+        return dict(body)
+
+
+def build_default_hr_attendance_client(
+    environ: Mapping[str, str] | None = None,
+) -> HttpHrAttendanceClient:
+    env = os.environ if environ is None else environ
+    return HttpHrAttendanceClient(
+        base_url=env.get("NEX_HR_BASE_URL", DEFAULT_HR_BASE_URL),
+        service_token=env.get("NEX_AE_TO_HR_SERVICE_TOKEN"),
+    )
+
+
+def register_attendance_facade_routes(
+    app: FastAPI,
+    *,
+    hr_client: HttpHrAttendanceClient | None = None,
+    oa_session_client: OaUserSessionClient | None = None,
+    session_mode: str | None = None,
+) -> None:
+    client = hr_client or build_default_hr_attendance_client()
+
+    @app.get("/api/v1/hr/attendance/self", response_model=None)
+    def self_overview(
+        request: Request,
+        company_id: str = Query(),
+        period_start: str = Query(),
+        period_end: str = Query(),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=25),
+        authorization: str | None = Header(default=None),
+    ):
+        return _with_browser(
+            request,
+            authorization,
+            oa_session_client,
+            session_mode,
+            client,
+            "/internal/v1/attendance-projections/self",
+            company_id,
+            period_start,
+            period_end,
+            page,
+            page_size,
+            owner_only=True,
+        )
+
+    @app.get("/api/v1/hr/attendance/review", response_model=None)
+    def review_queue(
+        request: Request,
+        company_id: str = Query(),
+        period_start: str = Query(),
+        period_end: str = Query(),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=25),
+        authorization: str | None = Header(default=None),
+    ):
+        return _with_browser(
+            request,
+            authorization,
+            oa_session_client,
+            session_mode,
+            client,
+            "/internal/v1/attendance-projections/review",
+            company_id,
+            period_start,
+            period_end,
+            page,
+            page_size,
+            operator_only=True,
+        )
+
+    @app.get("/api/v1/hr/attendance/period-closes", response_model=None)
+    def close_history(
+        request: Request,
+        company_id: str = Query(),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=25),
+        authorization: str | None = Header(default=None),
+    ):
+        return _with_browser(
+            request,
+            authorization,
+            oa_session_client,
+            session_mode,
+            client,
+            "/internal/v1/attendance-projections/period-closes",
+            company_id,
+            None,
+            None,
+            page,
+            page_size,
+            operator_only=True,
+        )
+
+
+def _with_browser(
+    request,
+    authorization,
+    oa_session_client,
+    session_mode,
+    client,
+    path,
+    company_id,
+    period_start,
+    period_end,
+    page,
+    page_size,
+    *,
+    owner_only=False,
+    operator_only=False,
+):
+    auth = authorize_ae_facade_route_request(
+        request,
+        authorization,
+        required_user_scopes=(DEFAULT_USER_SCOPE,),
+        oa_session_client=oa_session_client,
+        session_mode=session_mode,
+    )
+    if isinstance(auth, JSONResponse):
+        return auth
+    context = auth.browser_context
+    if context is None:
+        return _problem(
+            request,
+            AttendanceFacadeError(
+                403,
+                "ae.attendance_browser_session_required",
+                "Attendance interaction requires an authenticated user.",
+            ),
+        )
+    if operator_only and not HR_OPERATOR_SCOPES.intersection(context.scopes):
+        return _problem(
+            request,
+            AttendanceFacadeError(
+                403,
+                "ae.attendance_operator_authority_required",
+                "Current HR attendance authority is required.",
+            ),
+        )
+    payload: dict[str, Any] = {
+        "tenant_id": context.tenant_id,
+        "company_id": company_id,
+        "page": page,
+        "page_size": page_size,
+    }
+    if period_start is not None:
+        payload["period_start"] = period_start
+    if period_end is not None:
+        payload["period_end"] = period_end
+    if owner_only:
+        payload["employee_ref"] = context.user_id
+    try:
+        body = client.project(
+            path,
+            tenant_id=context.tenant_id,
+            subject_id=context.user_id,
+            request_id=request_id_from_headers(request),
+            payload=payload,
+        )
+    except AttendanceFacadeError as exc:
+        return _problem(request, exc)
+    return JSONResponse(
+        body,
+        headers={"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"},
+    )
+
+
+def _problem(request: Request, exc: AttendanceFacadeError) -> JSONResponse:
+    response = problem_response(
+        request,
+        status_code=exc.status_code,
+        error_code=exc.error_code,
+        title="AE attendance facade failed",
+        detail=exc.detail,
+        retryable=exc.retryable,
+        type_uri="https://nex-platform.local/problems/ae-attendance-facade",
+    )
+    response.headers.update({"Cache-Control": "no-store", "Pragma": "no-cache"})
+    return response
+
+
+__all__ = (
+    "AttendanceFacadeError",
+    "HttpHrAttendanceClient",
+    "register_attendance_facade_routes",
+)

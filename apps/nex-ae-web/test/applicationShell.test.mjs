@@ -7,6 +7,7 @@ import {
   admittedApplicationNavigation,
   allowedApplicationViews,
   buildApplicationShellSummary,
+  canAccessAttendanceOperations,
   canAccessPlatformAdministration,
   canAccessTenantAdministration,
   canAccessOperations,
@@ -46,17 +47,22 @@ test("employee sessions default to workspace and cannot enter operations", () =>
 test("navigation taxonomy assigns every view to one visible or hidden owner", () => {
   assert.deepEqual(validateApplicationNavigation(), {
     navigation_schema_version: AE_WEB_NAVIGATION_SCHEMA_VERSION,
-    navigable_view_count: 13,
+    navigable_view_count: 15,
     hidden_view_count: 2
   });
   const employeeNavigation = admittedApplicationNavigation(session());
   assert.deepEqual(employeeNavigation.map(item => item.id), [
     "workspace",
+    "attendance",
     "project",
     "electronic-approval",
     "accounting",
     "documents"
   ]);
+  assert.deepEqual(
+    employeeNavigation.find(item => item.id === "attendance").children.map(item => item.view),
+    ["attendance"]
+  );
   assert.deepEqual(
     employeeNavigation.find(item => item.id === "project").children.map(item => item.view),
     ["projects", "project-applications", "project-budgets"]
@@ -67,6 +73,19 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
   );
   assert.equal(employeeNavigation.some(item => item.id === "operations"), false);
   assert.equal(admittedApplicationNavigation(session("anonymous")).length, 0);
+});
+
+test("attendance operations require an explicit current HR scope", () => {
+  const employee = session();
+  const operator = session("authenticated", ["employee"], ["hr:attendance:review"]);
+  assert.equal(canAccessAttendanceOperations(employee), false);
+  assert.equal(canAccessAttendanceOperations(operator), true);
+  assert.deepEqual(
+    admittedApplicationNavigation(operator)
+      .find(item => item.id === "attendance")
+      .children.map(item => item.view),
+    ["attendance", "attendance-operations"]
+  );
 });
 
 test("server-issued scopes independently admit Platform and Tenant administration", () => {
@@ -114,10 +133,10 @@ test("shell summary contains routing metadata but no roles or identity", () => {
     requestedView: "operations"
   });
   assert.deepEqual(buildApplicationShellSummary(shell), {
-    application_shell_schema_version: "ae_web_application_shell.w80_ca00k.v1",
+    application_shell_schema_version: "ae_web_application_shell.w80_ca00za8.v1",
     authenticated: true,
     active_view: "operations",
-    allowed_view_count: 13,
+    allowed_view_count: 14,
     operations_visible: true,
     session_status: "authenticated"
   });

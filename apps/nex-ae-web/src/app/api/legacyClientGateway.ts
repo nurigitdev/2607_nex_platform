@@ -39,6 +39,7 @@ import { createProjectBudgetClient, type ProjectBudgetClientPort } from "./proje
 import { createAdministrationClient, type AdministrationClientPort } from "./administrationClientPort";
 import { createSpendExecutionClient, type SpendExecutionClientPort } from "./spendExecutionClientPort";
 import type { ProposalAttachmentClientPort } from "./proposalAttachmentClientPort";
+import { createAttendanceClient, type AttendanceClientPort } from "./attendanceClientPort";
 
 interface ClientGatewayOptions {
   readonly mode: LegacyClientMode;
@@ -60,6 +61,7 @@ export interface LegacyClientGateway {
   readonly projectBudget: ProjectBudgetClientPort;
   readonly administration: AdministrationClientPort;
   readonly spendExecution: SpendExecutionClientPort;
+  readonly attendance: AttendanceClientPort;
   readonly artifact: unknown;
   readonly documentDetail: unknown;
   readonly upload: unknown;
@@ -102,6 +104,7 @@ export function createLegacyClientGateway({
     projectBudget: createProjectBudgetClient({ mode, baseUrl, fetchImpl }),
     administration: createAdministrationClient({ mode, baseUrl, fetchImpl }),
     spendExecution: createSpendExecutionClient({ mode, baseUrl, fetchImpl }),
+    attendance: createAttendanceClient({ mode, baseUrl, fetchImpl }),
     artifact: registry.artifactClient,
     documentDetail: registry.documentDetailClient,
     upload: registry.uploadClient,

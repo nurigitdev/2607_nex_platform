@@ -1,0 +1,20 @@
+.page { display: grid; gap: var(--nex-space-5); min-width: 0; }
+.header { align-items: center; display: flex; gap: var(--nex-space-3); justify-content: space-between; }
+.header p { color: var(--nex-text-secondary); font: var(--nex-text-caption); margin: 0; }
+.header h1 { font: var(--nex-text-title); margin: var(--nex-space-1) 0 0; }
+.toolbar { align-items: end; display: grid; gap: var(--nex-space-3); grid-template-columns: minmax(150px, 1fr) repeat(2, minmax(160px, 1fr)) 140px; }
+.summary { border-block: 1px solid var(--nex-border-default); display: grid; gap: var(--nex-space-4); grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); padding-block: var(--nex-space-4); }
+.summary > div { border-inline-start: 3px solid var(--nex-accent); display: grid; gap: var(--nex-space-1); padding-inline: var(--nex-space-3); }
+.summary span, .summary small { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.summary strong { font: var(--nex-text-heading); }
+.section { display: grid; gap: var(--nex-space-3); }
+.section h2 { font: var(--nex-text-heading); margin: 0; }
+.tableFrame { inline-size: 100%; overflow-x: auto; }
+.tableFrame table { border-collapse: collapse; inline-size: 100%; min-inline-size: 780px; table-layout: fixed; }
+.tableFrame th, .tableFrame td { border-bottom: 1px solid var(--nex-border-default); padding: var(--nex-space-3); text-align: left; vertical-align: middle; }
+.tableFrame th { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.notice { color: var(--nex-text-secondary); margin: 0; padding-block: var(--nex-space-3); }
+.pagination { align-items: center; border-top: 1px solid var(--nex-border-default); display: flex; gap: var(--nex-space-3); justify-content: flex-end; padding-top: var(--nex-space-3); }
+.pagination span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+@media (max-width: 900px) { .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .toolbar { grid-template-columns: minmax(0, 1fr); } .header { align-items: flex-start; } .pagination { justify-content: space-between; } }

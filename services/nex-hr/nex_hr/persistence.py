@@ -19,9 +19,10 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from .config import DATABASE_ENV, SERVICE_ID
-from .attendance_events import SqlAlchemyAttendanceEventStore
 from .approval_effects import SqlAlchemyApprovalEffectStore
+from .attendance_events import SqlAlchemyAttendanceEventStore
+from .attendance_projection import SqlAlchemyAttendanceProjectionSource
+from .config import DATABASE_ENV, SERVICE_ID
 from .daily_attendance import SqlAlchemyDailyEvidenceSource, SqlAlchemyDayRevisionStore
 from .monthly_attendance import (
     SqlAlchemyMonthlyAttendanceEvidenceSource,
@@ -62,6 +63,7 @@ class HrPersistenceRuntime:
     day_revision_store: SqlAlchemyDayRevisionStore
     monthly_attendance_source: SqlAlchemyMonthlyAttendanceEvidenceSource
     monthly_attendance_store: SqlAlchemyMonthlyAttendanceStore
+    attendance_projection_source: SqlAlchemyAttendanceProjectionSource
 
     def migration_readiness(self) -> dict[str, Any]:
         try:
@@ -129,4 +131,5 @@ def build_hr_persistence_runtime(
         day_revision_store=SqlAlchemyDayRevisionStore(sessions),
         monthly_attendance_source=SqlAlchemyMonthlyAttendanceEvidenceSource(sessions),
         monthly_attendance_store=SqlAlchemyMonthlyAttendanceStore(sessions),
+        attendance_projection_source=SqlAlchemyAttendanceProjectionSource(sessions),
     )

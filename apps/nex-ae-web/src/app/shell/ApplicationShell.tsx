@@ -1,6 +1,8 @@
 import {
   Archive,
   BriefcaseBusiness,
+  CalendarClock,
+  CalendarDays,
   ChevronDown,
   FileCheck2,
   FileText,
@@ -39,6 +41,9 @@ const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.freeze({
   "my-projects": FolderKanban,
   "project-applications": ListPlus,
   "project-budgets": Landmark,
+  attendance: CalendarClock,
+  "my-attendance": CalendarDays,
+  "attendance-operations": CalendarClock,
   "electronic-approval": FileCheck2,
   proposals: FileSignature,
   "electronic-approval-documents": ListPlus,

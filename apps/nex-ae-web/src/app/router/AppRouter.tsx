@@ -5,6 +5,7 @@ import { ApprovalPage } from "../../features/approvals/ApprovalPage";
 import { ArtifactRuntimeRoute } from "../../features/artifacts/ArtifactRuntimeRoute";
 import { DocumentRuntimeRoute } from "../../features/documents/DocumentRuntimeRoute";
 import { ElectronicApprovalPage } from "../../features/electronic-approval/ElectronicApprovalPage";
+import { AttendancePage } from "../../features/attendance/AttendancePage";
 import { WorkspaceRuntimeRoute } from "../../features/workspace/WorkspaceRuntimeRoute";
 import { OperationsRuntimeRoute } from "../../features/operations/OperationsRuntimeRoute";
 import { ProposalPage } from "../../features/proposals/ProposalPage";
@@ -28,6 +29,8 @@ const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   projects: "내 Project",
   "project-applications": "Project 신청",
   "project-budgets": "Project 예산",
+  attendance: "내 근태",
+  "attendance-operations": "근태 운영",
   approvals: "승인함",
   proposals: "품의서",
   "electronic-approval": "전자결재",
@@ -111,6 +114,11 @@ function ProjectBudgetRoute() {
   return <ProjectBudgetPage client={runtime?.clients.projectBudget ?? null} />;
 }
 
+function AttendanceRoute({ view }: { readonly view: "self" | "operations" }) {
+  const runtime = useOptionalInstalledRuntime();
+  return <AttendancePage client={runtime?.clients.attendance ?? null} view={view} />;
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -120,6 +128,8 @@ export function AppRouter() {
         <Route path="/projects" element={<ProjectRoute />} />
         <Route path="/project-applications" element={<ProjectApplicationRoute />} />
         <Route path="/project-budgets" element={<ProjectBudgetRoute />} />
+        <Route path="/attendance" element={<AttendanceRoute view="self" />} />
+        <Route path="/attendance-operations" element={<AttendanceRoute view="operations" />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
         <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
@@ -131,7 +141,7 @@ export function AppRouter() {
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
         <Route path="/platform-administration" element={<PlatformAdministrationRuntimeRoute />} />
         <Route path="/tenant-administration" element={<TenantAdministrationRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "project-budgets", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "project-budgets", "attendance", "attendance-operations", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX AE API
-  version: 1.7.0
+  version: 1.8.0-w80-ca00za8
 tags:
   - name: Platform
   - name: Auth
@@ -20,6 +20,7 @@ tags:
   - name: Operations
   - name: Administration
   - name: Work Sources
+  - name: Attendance
 paths:
   /health:
     get:
@@ -153,6 +154,36 @@ paths:
           description: Revoked safe OA browser session snapshot and cleared session cookie.
         "401":
           description: Browser user session is already missing, expired, or invalid.
+  /api/v1/hr/attendance/self:
+    get:
+      operationId: getMyAttendanceProjection
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use]
+      responses:
+        "200": {description: Session-owner attendance and leave balance projection.}
+        "401": {description: Browser session is missing or invalid.}
+        "403": {description: Session tenant or owner binding is invalid.}
+        "503": {description: NeX-HR projection is unavailable.}
+  /api/v1/hr/attendance/review:
+    get:
+      operationId: getAttendanceReviewQueue
+      tags: [Attendance]
+      x-nex-required-user-scopes: [hr:attendance:review]
+      responses:
+        "200": {description: HR operator unresolved attendance review queue.}
+        "401": {description: Browser session is missing or invalid.}
+        "403": {description: HR operator authority is missing.}
+        "503": {description: NeX-HR projection is unavailable.}
+  /api/v1/hr/attendance/period-closes:
+    get:
+      operationId: getAttendancePeriodCloseHistory
+      tags: [Attendance]
+      x-nex-required-user-scopes: [hr:attendance-period:close]
+      responses:
+        "200": {description: Immutable attendance close and reopen history.}
+        "401": {description: Browser session is missing or invalid.}
+        "403": {description: HR operator authority is missing.}
+        "503": {description: NeX-HR projection is unavailable.}
   /api/v1/administration/capabilities:
     get:
       operationId: getAeAdministrationCapabilities

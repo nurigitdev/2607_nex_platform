@@ -200,7 +200,19 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         ("service:call", "work:evidence:ingest"),
     ),
     CanonicalTrustGrant(
-        "NEX_AE_TO_HR_SERVICE_TOKEN", "nex-ae-api", "nex-hr", ("service:call",)
+        "NEX_AE_TO_HR_SERVICE_TOKEN",
+        "nex-ae-api",
+        "nex-hr",
+        (
+            "service:call",
+            "hr:attendance-day:read",
+            "hr:leave-balance:read",
+            "hr:attendance-period:preview",
+            "hr:attendance-period:close",
+            "hr:attendance-period:reopen",
+            "hr:attendance-capacity:read",
+            "hr:attendance-projection:read",
+        ),
     ),
     CanonicalTrustGrant(
         "NEX_CX_TO_MO_SERVICE_TOKEN", "nex-cx", "nex-mo", ("service:call",)
@@ -269,7 +281,10 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "NEX_WC_TO_AE_SERVICE_TOKEN", "nex-wc", "nex-ae-api", ("service:call",)
     ),
     CanonicalTrustGrant(
-        "NEX_WC_TO_HR_SERVICE_TOKEN", "nex-wc", "nex-hr", ("service:call",)
+        "NEX_WC_TO_HR_SERVICE_TOKEN",
+        "nex-wc",
+        "nex-hr",
+        ("service:call", "hr:approval-effect:write"),
     ),
     CanonicalTrustGrant(
         "NEX_EOS_TO_WC_SERVICE_TOKEN", "nex-eos", "nex-wc", ("service:call",)
@@ -289,7 +304,16 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         ),
     ),
     CanonicalTrustGrant(
-        "NEX_EOS_TO_HR_SERVICE_TOKEN", "nex-eos", "nex-hr", ("service:call",)
+        "NEX_EOS_TO_HR_SERVICE_TOKEN",
+        "nex-eos",
+        "nex-hr",
+        (
+            "service:call",
+            "hr:approval-effect:write",
+            "hr:attendance-day:reconcile",
+            "hr:attendance-day:read",
+            "hr:attendance-capacity:read",
+        ),
     ),
     CanonicalTrustGrant(
         "NEX_WA_TO_AE_SERVICE_TOKEN",

@@ -1,7 +1,7 @@
 export const AE_WEB_APPLICATION_SHELL_SCHEMA_VERSION =
-  "ae_web_application_shell.w80_ca00k.v1";
+  "ae_web_application_shell.w80_ca00za8.v1";
 export const AE_WEB_NAVIGATION_SCHEMA_VERSION =
-  "ae_web_navigation.w80_ca00k.v1";
+  "ae_web_navigation.w80_ca00za8.v1";
 
 export const AE_WEB_DEFAULT_VIEW = "workspace";
 export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
@@ -9,6 +9,8 @@ export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
   "projects",
   "project-applications",
   "project-budgets",
+  "attendance",
+  "attendance-operations",
   "approvals",
   "proposals",
   "electronic-approval",
@@ -24,6 +26,15 @@ export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
 
 export const AE_WEB_NAVIGATION = deepFreeze([
   { kind: "LINK", id: "workspace", label: "워크스페이스", view: "workspace" },
+  {
+    kind: "GROUP",
+    id: "attendance",
+    label: "근태",
+    children: [
+      { kind: "LINK", id: "my-attendance", label: "내 근태", view: "attendance" },
+      { kind: "LINK", id: "attendance-operations", label: "근태 운영", view: "attendance-operations" }
+    ]
+  },
   {
     kind: "GROUP",
     id: "project",
@@ -91,6 +102,12 @@ const TENANT_ADMINISTRATION_SCOPES = new Set([
   "tenant:audit:read",
   "tenant:operations:observe"
 ]);
+const ATTENDANCE_OPERATIONS_SCOPES = new Set([
+  "hr:attendance:review",
+  "hr:attendance:team:read",
+  "hr:attendance-period:close",
+  "hr:attendance-period:reopen"
+]);
 
 export function isAuthenticatedSession(sessionState) {
   return sessionState?.status === "authenticated";
@@ -116,6 +133,11 @@ export function canAccessTenantAdministration(sessionState) {
     hasAnyScope(sessionState, TENANT_ADMINISTRATION_SCOPES);
 }
 
+export function canAccessAttendanceOperations(sessionState) {
+  return isAuthenticatedSession(sessionState) &&
+    hasAnyScope(sessionState, ATTENDANCE_OPERATIONS_SCOPES);
+}
+
 export function allowedApplicationViews(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return [];
   return AE_WEB_AUTHENTICATED_VIEWS.filter(view => {
@@ -125,6 +147,9 @@ export function allowedApplicationViews(sessionState) {
     }
     if (view === "tenant-administration") {
       return canAccessTenantAdministration(sessionState);
+    }
+    if (view === "attendance-operations") {
+      return canAccessAttendanceOperations(sessionState);
     }
     return true;
   });
