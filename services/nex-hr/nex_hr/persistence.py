@@ -20,11 +20,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import DATABASE_ENV, SERVICE_ID
+from .work_authority import SqlAlchemyWorkAuthorityStore
 
 HR_REQUIRED_MIGRATIONS = (
     "2700_hr_schema_migrations_baseline",
     "2701_hr_service_logs",
     "2702_hr_service_log_retention_history",
+    "2703_hr_work_calendar_schedule",
 )
 
 EngineFactory = Callable[..., Engine]
@@ -42,6 +44,7 @@ class HrPersistenceRuntime:
     engine: Engine
     session_factory: sessionmaker[Session]
     service_log_store: SqlAlchemyServiceLogStore
+    work_authority_store: SqlAlchemyWorkAuthorityStore
 
     def migration_readiness(self) -> dict[str, Any]:
         try:
@@ -102,4 +105,5 @@ def build_hr_persistence_runtime(
         engine=engine,
         session_factory=sessions,
         service_log_store=SqlAlchemyServiceLogStore(sessions),
+        work_authority_store=SqlAlchemyWorkAuthorityStore(sessions),
     )

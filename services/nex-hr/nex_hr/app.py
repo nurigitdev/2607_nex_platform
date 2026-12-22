@@ -14,9 +14,11 @@ from nex_runtime import (
 
 from .config import HrSettings, load_hr_settings
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
+from .work_authority import WorkAuthorityService
+from .work_authority_api import register_work_authority_routes
 
 SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za2"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za3"
 PersistenceBuilder = Callable[..., HrPersistenceRuntime]
 
 
@@ -58,6 +60,12 @@ def create_hr_app(
     app.state.hr_service_token_admission = token_admission
     app.state.hr_persistence = persistence
     app.state.nex_persistence = persistence
+    app.state.hr_work_authority_service = (
+        WorkAuthorityService(persistence.work_authority_store)
+        if persistence is not None
+        else None
+    )
+    register_work_authority_routes(app)
     register_service_log_retention_routes(
         app,
         service_id=resolved.service_id,

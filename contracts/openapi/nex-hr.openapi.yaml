@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: NeX-HR API
-  version: 2.1.0-w80-ca00za2
-  description: Attendance system-of-record service bootstrap contract.
+  version: 2.1.0-w80-ca00za3
+  description: Attendance system-of-record and effective work-authority contract.
 servers:
   - url: https://hr.nex-staging.test:8443
 paths:
@@ -36,6 +36,56 @@ paths:
           description: Signed service token accepted
         "401":
           description: Service token rejected
+  /internal/v1/work-calendars/releases:
+    post:
+      operationId: releaseWorkCalendar
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Calendar revision released or exactly replayed
+        "409":
+          description: Revision or operation conflict
+  /internal/v1/work-calendars/effective:
+    get:
+      operationId: getEffectiveWorkCalendar
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Effective calendar revision
+        "404":
+          description: No released calendar
+  /internal/v1/work-schedules/policies:
+    post:
+      operationId: releaseWorkSchedulePolicy
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Schedule policy revision released or exactly replayed
+        "409":
+          description: Revision or operation conflict
+  /internal/v1/work-schedules/assignments:
+    post:
+      operationId: assignEmployeeWorkSchedule
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Effective employee assignment created or exactly replayed
+        "409":
+          description: Assignment overlap or operation conflict
+  /internal/v1/work-schedules/effective:
+    get:
+      operationId: getEffectiveEmployeeWorkSchedule
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Effective assignment and exact policy revision
+        "404":
+          description: No effective assignment
 components:
   securitySchemes:
     bearerAuth:

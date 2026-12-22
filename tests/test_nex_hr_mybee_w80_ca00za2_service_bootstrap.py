@@ -62,7 +62,7 @@ def test_hr_api_is_live_but_not_ready_without_owner_database() -> None:
     assert readiness.json()["readiness_status"] == "NOT_READY"
     assert readiness.json()["checks"][0]["error_code"] == "DATABASE_URL_MISSING"
     assert client.get("/version").json()["contract_catalog_version"] == (
-        "mybee-w80-ca00za2"
+        "mybee-w80-ca00za3"
     )
 
 
