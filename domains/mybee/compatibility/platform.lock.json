@@ -30,7 +30,7 @@
     },
     "nex-hr": {
       "path": "contracts/openapi/nex-hr.openapi.yaml",
-      "sha256": "sha256:2ccaeedb63db756e2365413443e18a0f3526cf37a14b923b2cd1643cc33be12f"
+      "sha256": "sha256:547c38254b033f1341dbd6c92f2f82d7d95536c2190d01b4bcee63ffe4b46613"
     }
   },
   "nsl_runtime": {

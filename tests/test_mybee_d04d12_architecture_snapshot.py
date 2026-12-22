@@ -66,9 +66,14 @@ def test_s0_01_platform_lock_matches_canonical_contracts_and_nsl() -> None:
     manifest = _load(MANIFEST)
     platform_lock = _load(PLATFORM_LOCK)
 
-    assert set(platform_lock["openapi"]) == set(manifest["canonical_contracts"])
+    # The source manifest is an immutable Phase 1 entry snapshot. Canonical
+    # owner services admitted after that baseline extend, but never remove or
+    # rewrite, its contract set.
+    assert set(platform_lock["openapi"]) >= set(manifest["canonical_contracts"])
     for service_id, expected in platform_lock["openapi"].items():
-        assert expected["path"] == manifest["canonical_contracts"][service_id]
+        assert expected["path"] == f"contracts/openapi/{service_id}.openapi.yaml"
+        if service_id in manifest["canonical_contracts"]:
+            assert expected["path"] == manifest["canonical_contracts"][service_id]
         assert _sha256(ROOT / expected["path"]) == expected["sha256"]
 
     nsl = platform_lock["nsl_runtime"]
