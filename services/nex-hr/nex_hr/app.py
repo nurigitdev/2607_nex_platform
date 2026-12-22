@@ -19,12 +19,14 @@ from .approval_effect_api import register_approval_effect_routes
 from .approval_effects import ApprovalEffectService
 from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptResolver
 from .daily_attendance_api import register_daily_attendance_routes
+from .monthly_attendance import MonthlyAttendanceService
+from .monthly_attendance_api import register_monthly_attendance_routes
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
 
 SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za6"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za7"
 PersistenceBuilder = Callable[..., HrPersistenceRuntime]
 
 
@@ -93,10 +95,19 @@ def create_hr_app(
         if persistence is not None
         else None
     )
+    app.state.hr_monthly_attendance_service = (
+        MonthlyAttendanceService(
+            persistence.monthly_attendance_source,
+            persistence.monthly_attendance_store,
+        )
+        if persistence is not None
+        else None
+    )
     register_work_authority_routes(app)
     register_attendance_event_routes(app)
     register_approval_effect_routes(app)
     register_daily_attendance_routes(app)
+    register_monthly_attendance_routes(app)
     register_service_log_retention_routes(
         app,
         service_id=resolved.service_id,

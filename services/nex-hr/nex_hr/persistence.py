@@ -23,6 +23,10 @@ from .config import DATABASE_ENV, SERVICE_ID
 from .attendance_events import SqlAlchemyAttendanceEventStore
 from .approval_effects import SqlAlchemyApprovalEffectStore
 from .daily_attendance import SqlAlchemyDailyEvidenceSource, SqlAlchemyDayRevisionStore
+from .monthly_attendance import (
+    SqlAlchemyMonthlyAttendanceEvidenceSource,
+    SqlAlchemyMonthlyAttendanceStore,
+)
 from .work_authority import SqlAlchemyWorkAuthorityStore
 
 HR_REQUIRED_MIGRATIONS = (
@@ -33,6 +37,7 @@ HR_REQUIRED_MIGRATIONS = (
     "2704_hr_attendance_event_admission",
     "2705_hr_leave_exception_effect",
     "2706_hr_attendance_day_revision",
+    "2707_hr_attendance_period_close",
 )
 
 EngineFactory = Callable[..., Engine]
@@ -55,6 +60,8 @@ class HrPersistenceRuntime:
     approval_effect_store: SqlAlchemyApprovalEffectStore
     daily_evidence_source: SqlAlchemyDailyEvidenceSource
     day_revision_store: SqlAlchemyDayRevisionStore
+    monthly_attendance_source: SqlAlchemyMonthlyAttendanceEvidenceSource
+    monthly_attendance_store: SqlAlchemyMonthlyAttendanceStore
 
     def migration_readiness(self) -> dict[str, Any]:
         try:
@@ -120,4 +127,6 @@ def build_hr_persistence_runtime(
         approval_effect_store=SqlAlchemyApprovalEffectStore(sessions),
         daily_evidence_source=SqlAlchemyDailyEvidenceSource(sessions),
         day_revision_store=SqlAlchemyDayRevisionStore(sessions),
+        monthly_attendance_source=SqlAlchemyMonthlyAttendanceEvidenceSource(sessions),
+        monthly_attendance_store=SqlAlchemyMonthlyAttendanceStore(sessions),
     )
