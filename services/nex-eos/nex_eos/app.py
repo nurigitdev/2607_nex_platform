@@ -38,6 +38,7 @@ from .electronic_approval_api import register_electronic_approval_routes
 from .employee_directory_api import register_employee_directory_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
+from .hr_workforce_api import register_hr_workforce_routes
 from .legal_entity_api import register_legal_entity_routes
 from .organization_api import register_organization_routes
 from .project_api import register_project_routes
@@ -48,9 +49,9 @@ from .project_entitlement_reconciliation_api import (
 )
 from .project_expense_api import register_project_expense_routes
 from .project_pnl_api import register_project_pnl_routes
-from .project_pnl_temporal_api import register_project_pnl_temporal_routes
 from .project_pnl_reconcile_api import register_project_pnl_reconcile_routes
 from .project_pnl_refresh_api import register_project_pnl_refresh_routes
+from .project_pnl_temporal_api import register_project_pnl_temporal_routes
 from .project_temporal_api import register_project_temporal_routes
 from .project_work_assignment_api import register_project_work_assignment_routes
 from .reporting_map_api import register_reporting_map_routes
@@ -107,6 +108,7 @@ def create_eos_app(
     app.state.eos_business_transactions = dependencies.business_transactions
     app.state.eos_organization = dependencies.organization
     app.state.eos_employee_directory = dependencies.employee_directory
+    app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
     app.state.eos_tenant_business_foundation = dependencies.tenant_business_foundation
     app.state.eos_approver_resolution_service = dependencies.approver_resolution_service
     app.state.eos_projects = dependencies.projects
@@ -278,6 +280,7 @@ def create_eos_app(
     register_scoped_approval_routes(app)
     register_organization_routes(app)
     register_employee_directory_routes(app)
+    register_hr_workforce_routes(app)
     register_tenant_business_foundation_routes(app)
     register_project_application_routes(app)
     register_project_routes(app)

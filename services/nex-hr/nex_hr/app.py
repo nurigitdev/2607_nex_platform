@@ -23,6 +23,7 @@ from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptReso
 from .daily_attendance_api import register_daily_attendance_routes
 from .monthly_attendance import MonthlyAttendanceService
 from .monthly_attendance_api import register_monthly_attendance_routes
+from .owner_authority_client import build_hr_owner_authority_client
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
@@ -67,6 +68,7 @@ def create_hr_app(
         description="NeX-HR attendance system-of-record service.",
     )
     app.state.hr_settings = resolved
+    app.state.hr_owner_authority_client = build_hr_owner_authority_client(env)
     app.state.hr_service_token_admission = token_admission
     app.state.hr_persistence = persistence
     app.state.nex_persistence = persistence

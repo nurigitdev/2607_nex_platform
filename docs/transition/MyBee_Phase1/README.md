@@ -152,6 +152,16 @@ source-contract-only, not installed activation. Follow `.9B -> .9C -> Checkpoint
 -> .9D -> .9E -> .9F -> .9` at unchanged quality thresholds and two-owner-lane
 Full Gate settings. The detailed contract is required reading before `.9B`.
 
+W80-CA00Z-A.9B implements the restricted EOS workforce/attendance-roster owner
+APIs and strict HR consumer by reusing fresh OA, employee/company mapping and
+append-only organization history. SELF/TEAM/COMPANY isolation, bounded historical
+intervals and stable paginated sources are verified without a new process,
+queue, table or migration. Immutable effect GET is grouped with its `.9C`
+terminal producer rather than implemented as a stub. See the
+[A.9B owner API record](../../slices/mybee_phase1_w80_ca00za9b_authority_employee_roster_apis.md).
+Installed HR command activation and Stage-B entry remain blocked; next is `.9C`
+and its planned Checkpoint, not the parent Full Gate yet.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

@@ -4111,6 +4111,126 @@ paths:
         "409": {description: "Confirmation, revision, validation, policy, or authority binding is stale."}
         "422": {description: Submit command is invalid.}
         "503": {description: "EOS, OA, or WC authority is unavailable."}
+  /internal/v1/hr/workforce:resolve:
+    post:
+      summary: Hr Resolve Workforce
+      operationId: ORGANIZATION.WORKFORCE.RESOLVE
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrWorkforceQuery'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrRosterAuthority'
+        '401':
+          description: Missing or invalid service token or service scope.
+        '403':
+          description: Current user scope, active employee, company or leadership
+            denied.
+        '404':
+          description: No verified employee in the requested scope and period.
+        '409':
+          description: Unproven history, bounded selector or source version conflict.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Owner or current OA authority unavailable; no fallback.
+      tags:
+      - Organization
+      security:
+      - serviceBearer: []
+      x-nex-required-scopes:
+      - service:call
+      - organization:attendance:resolve
+      x-nex-caller-service-ids:
+      - nex-hr
+  /internal/v1/hr/attendance-roster:resolve:
+    post:
+      summary: Hr Resolve Roster
+      operationId: ORGANIZATION.ATTENDANCE_ROSTER.RESOLVE
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrRosterQuery'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrRosterAuthority'
+        '401':
+          description: Missing or invalid service token or service scope.
+        '403':
+          description: Current user scope, active employee, company or leadership
+            denied.
+        '404':
+          description: No verified employee in the requested scope and period.
+        '409':
+          description: Unproven history, bounded selector or source version conflict.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Owner or current OA authority unavailable; no fallback.
+      tags:
+      - Organization
+      security:
+      - serviceBearer: []
+      x-nex-required-scopes:
+      - service:call
+      - organization:attendance:resolve
+      x-nex-caller-service-ids:
+      - nex-hr
 components:
   securitySchemes:
     serviceBearer:
@@ -4148,6 +4268,348 @@ components:
       required: true
       schema: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
   schemas:
+    CurrentHrAuthorization:
+      properties:
+        revision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Revision Hash
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        company_authority_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Company Authority Hash
+      additionalProperties: false
+      type: object
+      required:
+      - revision_hash
+      - checked_at
+      - expires_at
+      - company_authority_hash
+      title: CurrentHrAuthorization
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HrRosterAuthority:
+      properties:
+        schema_version:
+          type: string
+          enum:
+          - eos.hr-roster-authority.v1
+          - eos.hr-workforce-authority.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        query_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Query Hash
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+        business_timezone:
+          type: string
+          title: Business Timezone
+        observed_until:
+          type: string
+          format: date-time
+          title: Observed Until
+        history_complete:
+          type: boolean
+          title: History Complete
+        period_complete:
+          type: boolean
+          title: Period Complete
+        authorization:
+          $ref: '#/components/schemas/CurrentHrAuthorization'
+        page:
+          type: integer
+          minimum: 1
+          title: Page
+        page_size:
+          type: integer
+          maximum: 100
+          minimum: 1
+          title: Page Size
+        total_count:
+          type: integer
+          minimum: 0
+          title: Total Count
+        has_next:
+          type: boolean
+          title: Has Next
+        items:
+          items:
+            $ref: '#/components/schemas/WorkforceEmployee'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - actor_subject_id
+      - company_id
+      - scope_kind
+      - action
+      - period_start
+      - period_end
+      - query_hash
+      - source_hash
+      - business_timezone
+      - observed_until
+      - history_complete
+      - period_complete
+      - authorization
+      - page
+      - page_size
+      - total_count
+      - has_next
+      - items
+      title: HrRosterAuthority
+    HrRosterQuery:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        employee_ref:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Employee Ref
+        organization_hint:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Organization Hint
+        observation_time:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Observation Time
+        page:
+          type: integer
+          minimum: 1
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          default: 50
+        source_hash:
+          anyOf:
+          - type: string
+            pattern: ^sha256:[0-9a-f]{64}$
+          - type: 'null'
+          title: Source Hash
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - scope_kind
+      - action
+      - period_start
+      - period_end
+      title: HrRosterQuery
+    HrWorkforceQuery:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+        business_date:
+          type: string
+          format: date
+          title: Business Date
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        organization_hint:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Organization Hint
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - scope_kind
+      - action
+      - business_date
+      - employee_ref
+      title: HrWorkforceQuery
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WorkforceEmployee:
+      properties:
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        employee_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Employee Id
+        profile_version:
+          type: integer
+          exclusiveMinimum: 0
+          title: Profile Version
+        intervals:
+          items:
+            $ref: '#/components/schemas/WorkforceInterval'
+          type: array
+          minItems: 1
+          title: Intervals
+      additionalProperties: false
+      type: object
+      required:
+      - employee_ref
+      - employee_id
+      - profile_version
+      - intervals
+      title: WorkforceEmployee
+    WorkforceInterval:
+      properties:
+        org_unit_id:
+          type: string
+          format: uuid
+          title: Org Unit Id
+        membership_id:
+          type: string
+          format: uuid
+          title: Membership Id
+        source_version:
+          type: integer
+          exclusiveMinimum: 0
+          title: Source Version
+        interval_start:
+          type: string
+          format: date-time
+          title: Interval Start
+        interval_end:
+          type: string
+          format: date-time
+          title: Interval End
+        source_event_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Event Hash
+      additionalProperties: false
+      type: object
+      required:
+      - org_unit_id
+      - membership_id
+      - source_version
+      - interval_start
+      - interval_end
+      - source_event_hash
+      title: WorkforceInterval
     BusinessProposalDraftCommand:
       type: object
       required: [proposal_id, revision_id, company_id, document_type, work_code, title, purpose, business_justification, transaction_type, requested_amount, original_currency, valid_from, scope_type, project_ids, project_codes]

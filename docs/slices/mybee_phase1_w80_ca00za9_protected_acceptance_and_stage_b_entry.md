@@ -21,6 +21,12 @@ Its source-only PASS does not clear any installed/coverage blocker above.
 The authoritative follow-up order is now `.9B -> .9C -> Checkpoint -> .9D ->
 .9E -> .9F -> .9`, as detailed in that amendment.
 
+The subsequent [A.9B owner API implementation](mybee_phase1_w80_ca00za9b_authority_employee_roster_apis.md)
+adds the restricted workforce/roster source and HR consumer. Immutable effect
+GET is explicitly grouped with its `.9C` producer. This does not activate
+hash-only day/monthly compatibility handlers or clear the installed/coverage
+blockers; the next implementation boundary is `.9C`.
+
 ## Actual Database Work
 
 Both `nex_hr_test` and `nex_hr_dev` accept the expected `nex_hr_user` identity.

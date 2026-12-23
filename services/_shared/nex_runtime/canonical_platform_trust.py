@@ -349,7 +349,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "NEX_HR_TO_EOS_SERVICE_TOKEN",
         "nex-hr",
         "nex-eos",
-        ("service:call", "organization:read", "employee:read"),
+        ("service:call", "organization:attendance:resolve"),
     ),
     CanonicalTrustGrant(
         "NEX_HR_TO_WC_SERVICE_TOKEN", "nex-hr", "nex-wc", ("service:call",)

@@ -115,6 +115,7 @@ from .electronic_approval_workflow import EosElectronicApprovalWorkflowService
 from .employee_directory import SqlAlchemyEosEmployeeDirectoryRepository
 from .fx_rates import EosFxRateService, SqlAlchemyEosFxRateRepository
 from .health import build_configuration_readiness_check
+from .hr_workforce_authority import EosHrWorkforceAuthorityService
 from .journal_operations import EosJournalOperationService
 from .journal_posting import EosJournalPostingService
 from .journal_verification import EosJournalQueryService
@@ -357,6 +358,7 @@ class EosDependencies:
     transaction_preparation_authority_service: (
         EosTransactionPreparationAuthorityService | None
     )
+    hr_workforce_authority_service: EosHrWorkforceAuthorityService | None = None
 
 
 def build_eos_dependencies(
@@ -1557,6 +1559,13 @@ def build_eos_dependencies(
         else None
     )
     return EosDependencies(
+        hr_workforce_authority_service=(
+            EosHrWorkforceAuthorityService(
+                database_runtime.session_factory, authorization_source
+            )
+            if database_runtime is not None and authorization_source is not None
+            else None
+        ),
         service_token_admission=build_service_token_admission_runtime(
             expected_audience=settings.service_id,
             environ=environ,
