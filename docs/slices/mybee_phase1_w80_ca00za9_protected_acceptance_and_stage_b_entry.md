@@ -15,6 +15,12 @@ effect materialization and A.8 read projections are not substitutes for actual
 electronic-approval delivery, manager-scoped review, or close/reopen commands.
 The parent attendance foundation remains open.
 
+The subsequent `W80-CA00Z-A.9A` source-backed contract reconciliation is recorded
+in [the active amendment](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9A_Installed_Authority_and_Effect_Delivery_Contract_Reconciliation_v1.0.md).
+Its source-only PASS does not clear any installed/coverage blocker above.
+The authoritative follow-up order is now `.9B -> .9C -> Checkpoint -> .9D ->
+.9E -> .9F -> .9`, as detailed in that amendment.
+
 ## Actual Database Work
 
 Both `nex_hr_test` and `nex_hr_dev` accept the expected `nex_hr_user` identity.

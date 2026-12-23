@@ -69,6 +69,7 @@ MyBee office-work AX Service Phase-1 program.
 62. `NeX_MyBee_W80_CA00Y_B_Organization_Scoped_Project_Proposal_Voucher_and_PnL_NSL_Activation_v1.0.md`
 63. `NeX_MyBee_W80_CA00Y_Final_Parent_Reconciliation_and_Closure_v1.0.md`
 64. `NeX_MyBee_W80_CA00Z_A_Work_Schedule_Access_Event_Leave_Exception_and_Attendance_Period_Close_Foundation_v1.0.md`
+65. `NeX_MyBee_W80_CA00Z_A_9A_Installed_Authority_and_Effect_Delivery_Contract_Reconciliation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -140,6 +141,16 @@ delivery, authoritative OA/EOS composition, manager/HR command activation and
 HR owner coverage remain open. See
 [`W80-CA00Z-A.9` acceptance and resume decision](../../slices/mybee_phase1_w80_ca00za9_protected_acceptance_and_stage_b_entry.md).
 Prior A.1-A.8 component closures are not installed product acceptance.
+
+W80-CA00Z-A.9A reconciles the source-backed authority and effect-delivery
+contracts before those gaps are implemented. It preserves the existing
+`WC -> AE -> EOS` approval relay and chooses an EOS terminal child-operation
+outbox delivered to HR by the existing EOS publisher. Fresh OA authorization,
+EOS employee/company/history proof, immutable typed effect provenance and
+atomic HR consumption remain separate responsibilities. Its audit PASS is
+source-contract-only, not installed activation. Follow `.9B -> .9C -> Checkpoint
+-> .9D -> .9E -> .9F -> .9` at unchanged quality thresholds and two-owner-lane
+Full Gate settings. The detailed contract is required reading before `.9B`.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

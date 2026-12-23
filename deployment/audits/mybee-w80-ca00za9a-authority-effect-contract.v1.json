@@ -1,0 +1,100 @@
+{
+  "schema_version": "mybee.w80.ca00za9a.authority-effect-contract.v1",
+  "slice_id": "W80-CA00Z-A.9A",
+  "status": "CONTRACT_RECONCILED_IMPLEMENTATION_REQUIRED",
+  "runtime_activation": false,
+  "stage_b_entry": "BLOCK",
+  "topology": {
+    "approval_chain": ["nex-wc", "nex-ae-api", "nex-eos"],
+    "effect_chain": ["nex-eos", "nex-hr"],
+    "effect_publisher": "nex-eos",
+    "effect_authority": "nex-eos",
+    "effect_consumer": "nex-hr",
+    "new_processes": [],
+    "new_queues": [],
+    "new_tables": []
+  },
+  "identity": {
+    "employee_ref": "VERIFIED_OA_SUBJECT_ID",
+    "company_id": "EOS_LEGAL_ENTITY_ID",
+    "employee_number": "DISPLAY_OR_RESOLUTION_INPUT_NOT_FOREIGN_KEY",
+    "legacy_mapping": "EXPLICIT_AUTHORITY_MAPPING_ONLY",
+    "historical_scope": "EFFECTIVE_ORGANIZATION_MEMBERSHIP_INTERVALS",
+    "historical_authority_restores_current_access": false
+  },
+  "authority": {
+    "decision_source": "FRESH_OA_EFFECTIVE_AUTHORIZATION",
+    "workforce_source": "AUTHENTICATED_EOS_API_RESPONSE",
+    "effect_source": "AUTHENTICATED_EOS_TERMINAL_DOCUMENT_RESPONSE",
+    "hash_is_authentication": false,
+    "browser_receipts_accepted": false,
+    "operator_context_is_signed": false,
+    "freshness_in_business_identity": false,
+    "historical_approver_reauthorized_on_effect_retry": false,
+    "team_scope_grants_company_access": false,
+    "ordinary_leave_may_issue_credit": false
+  },
+  "delivery": {
+    "emission_point": "EosDocumentSignoffService._advance_case",
+    "terminal_state": "APPROVED",
+    "requires_all_blocking_lines": true,
+    "reference_ack_blocks_effect": false,
+    "transaction": "DOCUMENT_FINALIZATION_AND_CHILD_OPERATION_OUTBOX_IN_ONE_EOS_TRANSACTION",
+    "operation_strategy": "DETERMINISTIC_CHILD_OPERATION_EXECUTE_IN_SESSION",
+    "append_second_outbox_to_original_operation": false,
+    "transport": "EXISTING_ROUTING_EOS_OUTBOX_TRANSPORT_WITH_EXPLICIT_HR_ROUTE",
+    "ack": "AFTER_ATOMIC_HR_RECEIPT_AND_EFFECT_COMMIT",
+    "committed_decision_replay": "CURRENT_SERVICE_TRUST_AND_PERSISTED_IDENTICAL_DECISION_NOT_NEW_HUMAN_AUTHORIZATION",
+    "poison_event_handling": "OBSERVABLE_BLOCKED_NO_FALSE_PUBLISHED_NO_INFINITE_HOT_LOOP",
+    "replay_identity_fields": ["tenant_id", "document_id", "document_revision", "canonical_operation_id", "effect_index"],
+    "receipt_binding_fields": ["event_id", "event_payload_hash", "effect_id", "effect_semantic_hash", "effect_receipt_id"]
+  },
+  "operations": [
+    "HR.LEAVE.REQUEST",
+    "HR.ATTENDANCE.ADJUST",
+    "HR.DIRECT_ATTENDANCE.REQUEST",
+    "HR.FLEXIBLE_SCHEDULE.REQUEST"
+  ],
+  "planned_owner_apis": [
+    {"owner": "nex-eos", "operation_id": "ORGANIZATION.WORKFORCE.RESOLVE", "status": "PROPOSED_NOT_OPENAPI_ADMITTED"},
+    {"owner": "nex-eos", "operation_id": "ORGANIZATION.ATTENDANCE_ROSTER.RESOLVE", "status": "PROPOSED_NOT_OPENAPI_ADMITTED"},
+    {"owner": "nex-eos", "operation_id": "GENERAL.ELECTRONIC_APPROVAL_EFFECT.GET", "status": "PROPOSED_NOT_OPENAPI_ADMITTED"}
+  ],
+  "source_bindings": [
+    {"id": "oa_authority", "path": "services/nex-oa/nex_oa/authorization_service.py", "symbols": ["OaAuthorizationService.effective_authorization"]},
+    {"id": "eos_oa_client", "path": "services/nex-eos/nex_eos/authorization.py", "symbols": ["AuthorizationSubjectDenied", "HttpOaAuthorizationSource.effective_authorization"]},
+    {"id": "eos_identity", "path": "services/nex-eos/nex_eos/employee_directory.py", "symbols": ["SqlAlchemyEosEmployeeDirectoryRepository.get_profile"], "tables": {"EOS_EMPLOYEE_PROFILE_TABLE": ["tenant_id", "subject_id", "employee_id", "org_unit_id", "status", "version"]}},
+    {"id": "eos_org_history", "path": "services/nex-eos/nex_eos/organization_history.py", "symbols": ["SqlAlchemyEosOrganizationHistoryRepository.resolve_observation", "SqlAlchemyEosOrganizationHistoryRepository.resolve_interval_observation"]},
+    {"id": "eos_org_scope", "path": "services/nex-eos/nex_eos/organization_historical_authorization.py", "symbols": ["EosOrganizationObservationAuthorizationService._current_authority", "EosOrganizationObservationAuthorizationService._current_leadership"]},
+    {"id": "eos_operator_context", "path": "services/nex-eos/nex_eos/organization_api.py", "symbols": ["_admit_admin", "_decode_context"]},
+    {"id": "wc_delivery", "path": "services/nex-wc/nex_wc/approval_event_delivery.py", "symbols": ["SqlAlchemyApprovalEventDeliveryStore.mark_delivered", "HttpAeApprovalEventClient.deliver"]},
+    {"id": "ae_relay", "path": "services/nex-ae-api/nex_ae_api/approval_decision_event_api.py", "symbols": ["EosProductApprovalReceiptAdmission.ingest", "ApprovalDecisionEventRouter.ingest"]},
+    {"id": "eos_signoff", "path": "services/nex-eos/nex_eos/document_signoff.py", "symbols": ["EosDocumentSignoffService.ingest_wc_delivery", "EosDocumentSignoffService._advance_case"]},
+    {"id": "eos_document", "path": "services/nex-eos/nex_eos/electronic_approval_documents.py", "symbols": ["SqlAlchemyEosElectronicApprovalDocumentRepository.apply_decision_in_session", "SqlAlchemyEosElectronicApprovalDocumentRepository.get_by_approval_case_in_session"]},
+    {"id": "eos_transaction", "path": "services/nex-eos/nex_eos/business_transactions.py", "symbols": ["SqlAlchemyEosBusinessTransactionCoordinator.execute_in_session", "_load_existing"], "tables": {"EOS_OUTBOX_TABLE": ["event_id", "tenant_id", "business_operation_id", "event_type", "event_payload_hash", "delivery_state"]}},
+    {"id": "eos_publication", "path": "services/nex-eos/nex_eos/outbox_publication.py", "symbols": ["SqlAlchemyEosOutboxPublisher.publish_next"]},
+    {"id": "eos_routing", "path": "services/nex-eos/nex_eos/oa_outbox_transport.py", "symbols": ["RoutingEosOutboxTransport.publish", "RoutingEosOutboxTransport.route_projection"]},
+    {"id": "eos_process", "path": "services/nex-eos/nex_eos/outbox_publisher_process.py", "symbols": ["build_installed_eos_outbox_publisher_process", "InstalledEosOutboxPublisherProcess.readiness"]},
+    {"id": "hr_effect", "path": "services/nex-hr/nex_hr/approval_effects.py", "symbols": ["ApprovalEffectService.apply", "ApprovalEffectService._validate_leave_conservation", "SqlAlchemyApprovalEffectStore.put_schedule_effect"]},
+    {"id": "hr_workforce", "path": "services/nex-hr/nex_hr/daily_attendance.py", "symbols": ["SignedWorkforceReceiptResolver.resolve", "DailyAttendanceService.reconcile"]},
+    {"id": "hr_monthly", "path": "services/nex-hr/nex_hr/monthly_attendance.py", "symbols": ["MonthlyAttendanceService._scope", "MonthlyAttendanceService.close", "_authority_receipt", "_roster_receipt"]}
+  ],
+  "implementation_sequence": [
+    {"slice_id": "W80-CA00Z-A.9B", "purpose": "AUTHORITY_AND_EMPLOYEE_ROSTER_OWNER_APIS"},
+    {"slice_id": "W80-CA00Z-A.9C", "purpose": "DURABLE_EOS_EFFECT_AND_ATOMIC_HR_ADMISSION"},
+    {"slice_id": "W80-CA00Z-A.9D", "purpose": "EFFECTIVE_DAY_AND_MONTHLY_CAPACITY_SEMANTICS"},
+    {"slice_id": "W80-CA00Z-A.9E", "purpose": "ROSTER_BOUND_REVIEW_AND_CLOSE_WEB_COMMANDS"},
+    {"slice_id": "W80-CA00Z-A.9F", "purpose": "OWNER_COVERAGE_AND_INSTALLED_COMPOSITION_ADMISSION"},
+    {"slice_id": "W80-CA00Z-A.9", "purpose": "RESUME_PROTECTED_INSTALLED_ACCEPTANCE_AND_FULL_GATE"}
+  ],
+  "validation_boundaries": {
+    "this_slice": "SOURCE_AND_CONTRACT_ONLY",
+    "remote_provider_required": false,
+    "full_gate_lanes": 2,
+    "threshold_reduction_allowed": false,
+    "db_mutations_in_this_slice": false,
+    "migrations_in_this_slice": false,
+    "future_migration_policy": "ADDITIVE_EXISTING_OWNER_TABLES_ONLY_WITH_SOURCE_BACKED_STORAGE_FIT",
+    "component_pass_is_installed_pass": false
+  }
+}
