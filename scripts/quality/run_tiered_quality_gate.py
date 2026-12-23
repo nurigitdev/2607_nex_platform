@@ -101,6 +101,10 @@ SERVICE_PROFILES = {
         test_patterns=("test_nex_wa_*.py", "test_wa_*.py"),
         coverage_targets=("services/nex-wa/nex_wa",),
     ),
+    "nex-hr": ServiceProfile(
+        test_patterns=("test_nex_hr_*.py", "test_hr_*.py"),
+        coverage_targets=("services/nex-hr/nex_hr",),
+    ),
     "nex-runtime": ServiceProfile(
         test_patterns=(
             "test_nex_runtime_*.py",

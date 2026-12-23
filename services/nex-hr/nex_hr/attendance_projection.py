@@ -161,11 +161,18 @@ class InMemoryAttendanceProjectionSource:
             if item["tenant_id"] == values["tenant_id"]
             and item["company_id"] == values["company_id"]
             and values["period_start"] <= item["business_date"] <= values["period_end"]
-            and (not unresolved_only or item["review_state"] == "UNRESOLVED")
             and ("employee_ref" not in values or item["employee_ref"] == values["employee_ref"])
         ]
-        rows.sort(key=lambda item: (item["business_date"], item["revision"]), reverse=True)
-        return rows
+        latest = {}
+        for item in rows:
+            key = item["employee_ref"], item["business_date"]
+            if key not in latest or item["revision"] > latest[key]["revision"]:
+                latest[key] = item
+        return sorted(
+            (item for item in latest.values()
+             if not unresolved_only or item["review_state"] == "UNRESOLVED"),
+            key=lambda item: (-item["business_date"].toordinal(), item["employee_ref"]),
+        )
 
 
 class SqlAlchemyAttendanceProjectionSource:
@@ -213,18 +220,17 @@ class SqlAlchemyAttendanceProjectionSource:
             AND business_date BETWEEN :period_start AND :period_end"""
         if "employee_ref" in values:
             where += " AND employee_ref=:employee_ref"
-        if unresolved_only:
-            where += " AND review_state='UNRESOLVED'"
         current = f"""SELECT DISTINCT ON (employee_ref,business_date) *
             FROM hr_attendance_day_revision WHERE {where}
             ORDER BY employee_ref,business_date,revision DESC"""
+        current_filter = " WHERE review_state='UNRESOLVED'" if unresolved_only else ""
         with self._sessions() as session:
             total = session.execute(
-                text(f"SELECT count(*) FROM ({current}) current_days"), values
+                text(f"SELECT count(*) FROM ({current}) current_days{current_filter}"), values
             ).scalar_one()
             rows = session.execute(
                 text(
-                    f"""SELECT * FROM ({current}) current_days
+                    f"""SELECT * FROM ({current}) current_days{current_filter}
                     ORDER BY business_date DESC,employee_ref
                     LIMIT :limit OFFSET :offset"""
                 ),

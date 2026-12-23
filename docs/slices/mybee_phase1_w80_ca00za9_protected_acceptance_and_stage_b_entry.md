@@ -1,0 +1,177 @@
+# W80-CA00Z-A.9 Protected Acceptance And Stage-B Entry
+
+## Decision
+
+- Date: `2026-12-23`
+- Status: `IN_PROGRESS_BLOCKED_BY_PRODUCT_GAPS_AND_OWNER_COVERAGE`
+- `W80-CA00Z-B` entry: `BLOCK`
+- Installed acceptance: `NOT_PASSED`
+- Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
+- Compose/OCI installed journey and Playwright: `NOT_RUN_IN_THIS_ATTEMPT`
+
+A.1-A.8 component implementations exist. Their earlier individual `CLOSED`
+records do not prove installed cross-service activation. In particular, A.5
+effect materialization and A.8 read projections are not substitutes for actual
+electronic-approval delivery, manager-scoped review, or close/reopen commands.
+The parent attendance foundation remains open.
+
+## Actual Database Work
+
+Both `nex_hr_test` and `nex_hr_dev` accept the expected `nex_hr_user` identity.
+The test database was empty before execution. A custom-format pre-migration
+backup was taken, then the existing migration runner applied `2700` through
+`2707` to test only. No new migration was added and dev was not migrated.
+
+Protected component tests each create a fresh generated schema within
+`nex_hr_test`. They verify database and role identity before creation, use real
+NeX-HR services and SQLAlchemy repositories for business writes, commit them,
+dispose/reconnect the engine, and remove only their own generated schema in
+`finally`. Migration replay is verified against the current file inventory.
+Triggers are never disabled. Public-schema business tables remain empty and
+temporary schema residue is zero after testing.
+
+The database role currently has `SUPERUSER`. This is recorded, not silently
+changed. Local component results do not demonstrate a least-privileged staging
+or production runtime. A dedicated non-superuser runtime/admission must be
+verified before installed acceptance.
+
+## Defects Reproduced And Corrected
+
+1. Open-ended schedule assignment built `effective_from <= None` and raised
+   a SQLAlchemy error. The overlap query now omits the upper-bound predicate
+   only when the candidate assignment is open-ended.
+2. Review queries filtered `UNRESOLVED` before selecting the latest revision,
+   resurrecting superseded unresolved records. Both PostgreSQL and in-memory
+   sources now select current employee/day revisions before filtering and
+   paginating.
+3. Reopening a month still exposed capacity from an older `CLOSED` revision.
+   Both stores now withhold it until the latest period revision is closed.
+   Historical snapshots remain immutable and are not deleted.
+
+No service-private business data was hardcoded into product handlers. No new
+queue, process, table, or permission bypass was added.
+
+## Completed Component Evidence
+
+| Check | Result | Evidence Level |
+|---|---|---|
+| Actual PostgreSQL migration and migration replay | PASS | database component |
+| Committed access-event/day replay after reconnect | PASS | database component, not process restart |
+| Cross-Tenant repository read isolation | PASS | database component, not fresh OA authorization |
+| Latest unresolved review projection | PASS | database component |
+| Close replay and reopen capacity invalidation | PASS | database component |
+| UPDATE/DELETE rejection on populated immutable records | PASS | database component |
+| Approved-effect input replay and leave conservation | PASS | synthetic receipt input, not WC delivery |
+| Actual `pg_dump`/`pg_restore` preserving hashes and replay | PASS | isolated schema, not deployment DR |
+| Temporary schema and public business row residue | ZERO | database inventory |
+
+The six protected PostgreSQL tests passed without skips. Combined A.2-A.9 and
+AE facade focused regression passed `52` tests. Owner-contract regression
+including parallel/tiered Gate, deployment baseline, database guardrails and
+OpenAPI compatibility passed `76` tests. These counts are separate runs, not
+distinct aggregate test totals.
+
+Final targeted regression (protected PostgreSQL plus admission, tiered and
+parallel Gate tests) passed `88` tests. Ruff passed for the new/changed HR,
+preflight, tiered-profile and test files. The parallel runner has ten pre-existing
+lint findings, reproduced unchanged from `HEAD`; its only source change here is
+the NeX-HR ownership token. Those findings were not suppressed or refactored as
+part of this acceptance attempt.
+
+The test data includes synthetic workforce/approval receipt bodies solely as
+component inputs. It does not call actual OA/EOS/WC authority services, use a
+signed installed service chain, or establish end-to-end approval provenance.
+Engine reconnect is not claimed as a container crash/restart test.
+
+## Owner-Service Gate Reconciliation
+
+NeX-HR was absent from `SERVICE_PROFILES` and repository owner source tokens.
+It now has its own test namespace and coverage target, reused by the existing
+two-worker Gate. No lane concurrency or threshold was changed.
+
+Actual HR Slice Gate results, with protected PostgreSQL enabled:
+
+```text
+tests:               49 passed
+statement coverage:  84.14% (required 95.00%)
+branch coverage:     65.38% (required 94.00%)
+Slice Gate:          FAIL
+```
+
+Low coverage is concentrated in API rejection/unavailable paths, persistence
+readiness/errors, monthly authority validation, and work-authority conflicts.
+Adding the owner profile deliberately makes this deficit visible rather than
+excluding HR from the product gate. Focused test success is not quality closure.
+
+## Remaining Product Boundaries
+
+1. **Electronic-approval delivery:** NeX-HR exposes the effect handler, but
+   EOS/WC has no product consumer that converts the final HR document revision
+   and terminal approval into that request. Wire existing owner outbox/delivery
+   with typed/hash-bound effects and durable ACK/replay. Do not call the HR
+   handler directly from an installed journey runner.
+2. **Authoritative receipts:** `SignedWorkforceReceiptResolver` currently
+   validates receipt fields/hash, not a signature. Monthly receipts similarly
+   validate hash/freshness without querying OA/EOS. A hash is not issuer
+   authentication. Resolve workforce/roster and current user authority from the
+   owning services; do not mint those receipts in Web or smoke code.
+3. **Review/close product commands:** A.8 exposes read projections only.
+   Manager roster binding, approved correction actions, close/reopen facade
+   commands and corresponding controls remain missing. In particular,
+   `hr:attendance:team:read` must not authorize a whole-company review queue.
+   Self-service OA subject to EOS employee reference mapping also needs real
+   identity reconciliation rather than assuming identical string formats.
+4. **Concurrency and semantics:** Leave conservation is checked before its
+   write transaction; flexible-schedule assignment/effect receipt use separate
+   commits. These require atomic/replay-safe handling and actual concurrent
+   tests. Daily schedule classification currently returns `ON_TIME` without
+   comparing policy start/end and uses a midnight-day event window; lateness,
+   early leave, overnight and correction effects need semantic completion.
+
+These are product implementation gaps, not external-provider or DB-access
+blockers. No DGX request was made or required in this attempt.
+
+## Recommended Resume Order
+
+1. `A.9A`: source-backed installed authority and effect-delivery contract
+   reconciliation, including OA subject/employee mapping and HR scopes.
+2. Implement reusable EOS/WC-to-HR effects and EOS/OA authority composition;
+   repair transactional conservation and deterministic daily classification.
+3. Complete roster-bound manager/HR review and close/reopen AE/Web commands,
+   preserving the existing electronic-approval and owner-service handlers.
+4. Close HR owner coverage at unchanged thresholds, reconcile Compose trust
+   and image admission, then resume A.9 signed installed E2E, process restart,
+   ACK loss, tenant/organization isolation, numbered Playwright screens and
+   Repository Full Gate.
+
+No Stage-B activation or broader HR/payroll implementation is authorized by
+this partial acceptance record.
+
+## Reproduction And Reports
+
+```bash
+export NEX_MYBEE_W80_CA00ZA9_POSTGRES_SMOKE=1
+# Supply NEX_HR_TEST_DATABASE_URL through the local secret environment.
+./.venv/bin/pytest -q tests/test_nex_hr_mybee_w80_ca00za9_postgres.py \
+  --junitxml=reports/mybee/w80-ca00za9/postgres-final.xml
+./.venv/bin/python scripts/quality/run_mybee_w80_ca00za9_preflight.py \
+  --junit reports/mybee/w80-ca00za9/postgres-final.xml \
+  --coverage reports/quality/w80-ca00za9-hr.json \
+  --output reports/mybee/w80-ca00za9/preflight.json
+```
+
+The preflight is read-only against public HR tables. It reports database role,
+migration, index, trigger, row-count and residue inventory without credentials.
+It deliberately returns nonzero while component, coverage, or installed gates
+remain open. The reviewed product-gap list is explicit, not an automated claim
+that source-path absence proves every possible integration missing.
+
+- `reports/mybee/w80-ca00za9/backups/hr-test-before-migration.dump`
+- `reports/mybee/w80-ca00za9/postgres-initial.xml`
+- `reports/mybee/w80-ca00za9/postgres-second.xml`
+- `reports/mybee/w80-ca00za9/postgres-final.xml`
+- `reports/mybee/w80-ca00za9/focused-regression.xml`
+- `reports/mybee/w80-ca00za9/owner-contract-regression.xml`
+- `reports/mybee/w80-ca00za9/final-targeted-regression.xml`
+- `reports/mybee/w80-ca00za9/preflight.json`
+- `reports/quality/w80-ca00za9-hr.json`

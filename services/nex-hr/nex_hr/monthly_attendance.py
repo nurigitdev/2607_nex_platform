@@ -438,6 +438,9 @@ class InMemoryMonthlyAttendanceStore:
         return {**deepcopy(close), "snapshots": deepcopy(snapshots)}
 
     def get_capacity(self, tenant_id, company_id, employee_ref, period_start, period_end):
+        latest = self.latest_close(tenant_id, company_id, period_start, period_end)
+        if latest is None or latest["close_state"] != "CLOSED":
+            return None
         values = [
             item
             for item in self.snapshots
@@ -449,6 +452,7 @@ class InMemoryMonthlyAttendanceStore:
                 item["period_end"],
             )
             == (tenant_id, company_id, employee_ref, period_start, period_end)
+            and item["close_id"] == latest["close_id"]
         ]
         return deepcopy(max(values, key=lambda value: value["close_revision"])) if values else None
 
@@ -582,6 +586,12 @@ class SqlAlchemyMonthlyAttendanceStore:
               AND s.employee_ref=:employee_ref
               AND s.period_start=:period_start AND s.period_end=:period_end
               AND c.close_state='CLOSED'
+              AND NOT EXISTS (
+                  SELECT 1 FROM hr_attendance_period_close newer
+                  WHERE newer.tenant_id=c.tenant_id AND newer.company_id=c.company_id
+                    AND newer.period_start=c.period_start AND newer.period_end=c.period_end
+                    AND newer.revision>c.revision
+              )
             ORDER BY s.close_revision DESC LIMIT 1""",
             locals(),
         )

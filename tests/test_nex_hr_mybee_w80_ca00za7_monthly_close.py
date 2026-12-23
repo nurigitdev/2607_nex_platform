@@ -243,3 +243,20 @@ def test_migration_protects_close_and_capacity_as_append_only() -> None:
     assert "BEFORE UPDATE OR DELETE ON hr_attendance_period_close" in migration
     assert "BEFORE UPDATE OR DELETE ON hr_monthly_attendance_capacity_snapshot" in migration
     assert "UNIQUE (tenant_id, company_id, period_start, period_end, revision)" in migration
+
+
+def test_reopened_period_withholds_historical_capacity_until_reclosed() -> None:
+    service, _source, store = _service()
+    service.close(_payload("HR.ATTENDANCE_PERIOD.CLOSE", "close:before-reopen"))
+    query = {
+        "tenant_id": "VO00", "company_id": "NURI", "employee_ref": EMPLOYEE,
+        "period_start": START, "period_end": END,
+    }
+    assert store.get_capacity(**query) is not None
+    service.reopen({
+        **_payload("HR.ATTENDANCE_PERIOD.REOPEN", "reopen:correction"),
+        "reason": "late evidence",
+    })
+    assert store.get_capacity(**query) is None
+    latest = service.close(_payload("HR.ATTENDANCE_PERIOD.CLOSE", "close:corrected"))
+    assert store.get_capacity(**query)["close_id"] == latest["close_id"]

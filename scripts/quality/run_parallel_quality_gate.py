@@ -90,6 +90,7 @@ REPOSITORY_OWNER_SOURCE_TOKENS: Mapping[str, tuple[str, ...]] = {
     "nex-oa": ("nex_oa", "services/nex-oa", "nex-oa"),
     "nex-runtime": ("nex_runtime", "services/_shared/nex_runtime"),
     "nex-wa": ("nex_wa", "services/nex-wa", "nex-wa"),
+    "nex-hr": ("nex_hr", "services/nex-hr", "nex-hr"),
     "nex-wc": ("nex_wc", "services/nex-wc", "nex-wc"),
 }
 

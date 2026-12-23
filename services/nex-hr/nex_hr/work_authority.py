@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import (
-    JSON,
     Column,
     Date,
     DateTime,
@@ -295,7 +294,19 @@ class SqlAlchemyWorkAuthorityStore:
             policy = session.execute(select(HR_WORK_SCHEDULE_POLICY).where(and_(HR_WORK_SCHEDULE_POLICY.c.policy_id == assignment["policy_id"], HR_WORK_SCHEDULE_POLICY.c.tenant_id == assignment["tenant_id"], HR_WORK_SCHEDULE_POLICY.c.company_id == assignment["company_id"]))).first()
             if policy is None:
                 raise HrWorkAuthorityError("SCHEDULE_POLICY_NOT_FOUND", "schedule policy is outside authority", 404)
-            overlap = session.execute(select(HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.assignment_id).where(and_(HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.tenant_id == assignment["tenant_id"], HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.company_id == assignment["company_id"], HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.employee_ref == assignment["employee_ref"], or_(HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.effective_until.is_(None), HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.effective_until >= assignment["effective_from"]), or_(assignment["effective_until"] is None, HR_EMPLOYEE_SCHEDULE_ASSIGNMENT.c.effective_from <= assignment["effective_until"]))).limit(1)).first()
+            table = HR_EMPLOYEE_SCHEDULE_ASSIGNMENT
+            predicates = [
+                table.c.tenant_id == assignment["tenant_id"],
+                table.c.company_id == assignment["company_id"],
+                table.c.employee_ref == assignment["employee_ref"],
+                or_(table.c.effective_until.is_(None),
+                    table.c.effective_until >= assignment["effective_from"]),
+            ]
+            if assignment["effective_until"] is not None:
+                predicates.append(table.c.effective_from <= assignment["effective_until"])
+            overlap = session.execute(
+                select(table.c.assignment_id).where(*predicates).limit(1)
+            ).first()
             if overlap is not None:
                 raise HrWorkAuthorityError("SCHEDULE_ASSIGNMENT_OVERLAP", "employee schedule assignment overlaps", 409)
             try:

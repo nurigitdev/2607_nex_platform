@@ -181,3 +181,17 @@ def test_projection_api_accepts_only_signed_ae_service_claim() -> None:
     assert accepted.status_code == 200
     assert denied.status_code == 403
 
+
+def test_memory_projection_selects_latest_revision_before_review_filter() -> None:
+    unresolved = _day("employee-1", date(2027, 4, 2), review_state="UNRESOLVED")
+    resolved = _day("employee-1", date(2027, 4, 2), revision=2)
+    source = InMemoryAttendanceProjectionSource(days=[unresolved, resolved])
+    query = {
+        "tenant_id": "VO00", "company_id": "NURI",
+        "period_start": date(2027, 4, 1), "period_end": date(2027, 4, 30),
+        "limit": 25, "offset": 0,
+    }
+    assert source.unresolved_days(**query) == ([], 0)
+    rows, count = source.self_days(**query, employee_ref="employee-1")
+    assert count == 1 and rows[0]["revision"] == 2
+

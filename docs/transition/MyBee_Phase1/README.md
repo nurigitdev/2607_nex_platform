@@ -133,6 +133,14 @@ only Stage-A downstream product is a privacy-filtered, hash-bound monthly
 attendance-capacity snapshot; Project effort entry and labor-cost allocation
 remain explicitly in W80-CA00Z-B and W80-CA00Z-C.
 
+W80-CA00Z-A.9 actual PostgreSQL preflight on `2026-12-23` remains blocked;
+Stage-B entry is not admitted. Database component checks passed and three
+persistence/projection defects were corrected, but installed approval-effect
+delivery, authoritative OA/EOS composition, manager/HR command activation and
+HR owner coverage remain open. See
+[`W80-CA00Z-A.9` acceptance and resume decision](../../slices/mybee_phase1_w80_ca00za9_protected_acceptance_and_stage_b_entry.md).
+Prior A.1-A.8 component closures are not installed product acceptance.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime
