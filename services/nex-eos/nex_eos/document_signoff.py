@@ -233,6 +233,7 @@ class EosDocumentSignoffService:
             SqlAlchemyEosElectronicApprovalDocumentRepository | None
         ) = None,
         terminal_observer=None,
+        electronic_terminal_observer=None,
         clock=None,
     ) -> None:
         self._session_factory = session_factory
@@ -241,6 +242,7 @@ class EosDocumentSignoffService:
         self._document_repository = document_repository
         self._electronic_document_repository = electronic_document_repository
         self._terminal_observer = terminal_observer
+        self._electronic_terminal_observer = electronic_terminal_observer
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def ingest_wc_delivery(self, delivery: Mapping[str, Any]) -> dict[str, Any]:
@@ -248,10 +250,10 @@ class EosDocumentSignoffService:
             admitted = _admit_delivery(delivery)
         except EosAccountingApprovalError as exc:
             raise _from_accounting_error(exc) from exc
-        authorization = self._authorize(admitted)
         replay = self._load_replay(admitted)
         if replay is not None:
             return self._receipt(admitted, replay, created=False)
+        authorization = self._authorize(admitted)
         recorded_at = _aware_datetime("clock", self._clock())
         try:
             with self._session_factory.begin() as session:
@@ -278,24 +280,6 @@ class EosDocumentSignoffService:
                     )
                 if context is not None and electronic_document is not None:
                     raise _conflict("Document signoff has ambiguous authority context")
-                _require_document_boundary(
-                    case,
-                    bindings,
-                    context,
-                    admitted,
-                )
-                current_stage = _policy_stage(
-                    session,
-                    tenant_id=str(case["tenant_id"]),
-                    approval_policy_id=str(case["approval_policy_id"]),
-                    stage_order=int(case["active_stage_order"]),
-                )
-                _require_current_authorization(
-                    authorization,
-                    case=case,
-                    decided_by=admitted["decided_by"],
-                    line_type=str(current_stage.get("line_type") or "APPROVAL"),
-                )
                 existing = _load_decision_by_identity(session, admitted)
                 if existing is not None:
                     if existing["decision_hash"] != admitted["decision_hash"]:
@@ -304,6 +288,19 @@ class EosDocumentSignoffService:
                         )
                     created = False
                 else:
+                    _require_document_boundary(case, bindings, context, admitted)
+                    current_stage = _policy_stage(
+                        session,
+                        tenant_id=str(case["tenant_id"]),
+                        approval_policy_id=str(case["approval_policy_id"]),
+                        stage_order=int(case["active_stage_order"]),
+                    )
+                    _require_current_authorization(
+                        authorization,
+                        case=case,
+                        decided_by=admitted["decided_by"],
+                        line_type=str(current_stage.get("line_type") or "APPROVAL"),
+                    )
                     _reject_conflicting_stage_decision(session, case, admitted)
                     session.execute(
                         EOS_SCOPED_APPROVAL_DECISION_TABLE.insert().values(
@@ -615,6 +612,23 @@ class EosDocumentSignoffService:
                 ),
                 decided_at=admitted["decided_at"],
             )
+            if self._electronic_terminal_observer is not None:
+                try:
+                    self._electronic_terminal_observer.apply_in_session(
+                        session,
+                        case={**case, **values},
+                        document=electronic_document,
+                        admitted=admitted,
+                    )
+                except SQLAlchemyError:
+                    raise
+                except Exception as exc:
+                    raise EosDocumentSignoffError(
+                        getattr(exc, "error_code", "EOS_HR_EFFECT_FINALIZATION_FAILED"),
+                        "HR effect authority finalization failed",
+                        status_code=getattr(exc, "status_code", 409),
+                        retryable=getattr(exc, "retryable", False),
+                    ) from exc
         if "state" in values and self._terminal_observer is not None:
             if context is None:
                 return

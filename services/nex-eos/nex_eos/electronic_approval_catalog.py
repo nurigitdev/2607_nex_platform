@@ -23,7 +23,6 @@ from sqlalchemy import (
     and_,
     or_,
     select,
-    text,
     update,
 )
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -758,6 +757,15 @@ def _require_activation_ready(
     for field in ("handler_key", "oa_action", "approval_policy_ref"):
         if not definition[field]:
             raise _admission_denied(f"{field} is required")
+    from nex_runtime.hr_effect_contracts import HR_EFFECT_HANDLER, HR_EFFECT_OPERATIONS
+    if definition["handler_key"] == HR_EFFECT_HANDLER:
+        if definition["document_type_code"] not in HR_EFFECT_OPERATIONS:
+            raise _admission_denied("Typed HR handler operation is not admitted")
+        from .hr_approval_effects import require_effect_template
+        try:
+            require_effect_template(dict(definition))
+        except ValueError as exc:
+            raise _admission_denied("Typed HR effect template is incomplete") from exc
 
 
 def _catalog_projection(

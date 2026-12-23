@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from nex_runtime import issue_mock_service_token
-
 from nex_hr.app import create_hr_app
 from nex_hr.approval_effects import (
     APPROVAL_EFFECT_WRITE_SCOPE,
@@ -16,6 +14,7 @@ from nex_hr.approval_effects import (
     approval_authority_hash,
 )
 from nex_hr.work_authority import InMemoryWorkAuthorityStore, WorkAuthorityService
+from nex_runtime import issue_mock_service_token
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2027, 1, 2, 0, 0, tzinfo=UTC)
@@ -215,6 +214,7 @@ def test_signed_effect_api_accepts_only_eos_or_wc_authority() -> None:
     service, _store, _authority = _services()
     app = create_hr_app(environ={})
     app.state.hr_approval_effect_service = service
+    app.state.hr_component_compatibility_enabled = True
     client = TestClient(app)
     token = issue_mock_service_token(
         service_id="nex-eos",

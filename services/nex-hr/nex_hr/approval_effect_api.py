@@ -22,6 +22,13 @@ def register_approval_effect_routes(app: FastAPI) -> None:
     def apply_effect(payload: dict[str, Any], request: Request, authorization: str | None = Header(default=None)):
         admitted = _admit(request, authorization, APPROVAL_EFFECT_WRITE_SCOPE, "WRITE")
         if isinstance(admitted, JSONResponse): return admitted
+        if not getattr(request.app.state,"hr_component_compatibility_enabled",False):
+            if admitted.service_id != "nex-eos": return _problem(ApprovalEffectError("APPROVAL_EFFECT_CALLER_FORBIDDEN","Only EOS may deliver terminal effects",403))
+            service=getattr(request.app.state,"hr_verified_approval_effect_service",None)
+            if service is None: return _problem(ApprovalEffectError("APPROVAL_EFFECT_UNAVAILABLE","Verified effect dependencies are unavailable",503))
+            try: return service.apply(payload)
+            except ApprovalEffectError as exc: return _problem(exc)
+            except ValueError: return _problem(ApprovalEffectError("APPROVAL_EFFECT_INVALID","Effect command is invalid",422))
         if admitted.service_id not in WRITE_CALLERS: return _problem(ApprovalEffectError("APPROVAL_EFFECT_CALLER_FORBIDDEN", "caller may not materialize approval effects", 403))
         service = _service(request)
         if isinstance(service, JSONResponse): return service

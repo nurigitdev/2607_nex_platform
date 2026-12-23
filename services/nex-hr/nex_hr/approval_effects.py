@@ -1,17 +1,31 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 from uuid import uuid4
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
-from sqlalchemy import text
+from sqlalchemy import JSON, Column, DateTime, Integer, String, Table, insert, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .work_authority import WorkAuthorityService
+from .work_authority import metadata as HR_METADATA
+
+HR_APPROVAL_EFFECT_RECEIPT = Table(
+    "hr_approval_effect_receipt",HR_METADATA,
+    Column("effect_receipt_id",String,primary_key=True),Column("operation_id",String,nullable=False,unique=True),
+    Column("tenant_id",String,nullable=False),Column("company_id",String,nullable=False),Column("employee_ref",String,nullable=False),
+    Column("canonical_operation_id",String,nullable=False),Column("approval_case_ref",String,nullable=False),
+    Column("approval_revision",Integer,nullable=False),Column("decision",String,nullable=False),Column("approver_ref",String,nullable=False),
+    Column("decided_at",DateTime(timezone=True),nullable=False),Column("authority_hash",String,nullable=False),
+    Column("effect_semantic_hash",String,nullable=False),Column("materialized_at",DateTime(timezone=True),nullable=False),
+    Column("source_schema_version",String,server_default="legacy.v1",nullable=False),
+    Column("effect_id",String),Column("event_id",String),Column("event_payload_hash",String),Column("authority_receipt_json",JSON),
+)
 
 APPROVAL_EFFECT_WRITE_SCOPE = "hr:approval-effect:write"
 LEAVE_BALANCE_READ_SCOPE = "hr:leave-balance:read"
@@ -105,7 +119,7 @@ class ApprovalEffectService:
     def get_leave_balance(self, *, tenant_id: str, company_id: str, employee_ref: str, leave_class: str) -> dict[str, Any]:
         normalized_class = _choice(leave_class, "leave_class", LEAVE_CLASSES)
         events = self.store.leave_events(_identity(tenant_id, "tenant_id"), _identity(company_id, "company_id"), _identity(employee_ref, "employee_ref"), normalized_class)
-        return _leave_projection(events, normalized_class)
+        return _leave_projection([event for event in events if _date(event["effective_date"],"effective_date") <= self.clock().date()], normalized_class)
 
     def _validate_leave_conservation(self, candidate: dict[str, Any]) -> None:
         events = self.store.leave_events(candidate["tenant_id"], candidate["company_id"], candidate["employee_ref"], candidate["leave_class"])
@@ -137,6 +151,10 @@ class SqlAlchemyApprovalEffectStore:
 
     def get_receipt_operation(self, operation_id):
         return self._one("SELECT * FROM hr_approval_effect_receipt WHERE operation_id = :value", {"value": operation_id})
+
+    def apply_verified(self, source, schedule_store, now):
+        from .verified_approval_effects import apply_verified_source
+        return apply_verified_source(self, source, schedule_store, now)
 
     def put_leave_effect(self, receipt, event):
         return self._put(receipt, """INSERT INTO hr_leave_balance_event
@@ -180,15 +198,7 @@ class SqlAlchemyApprovalEffectStore:
 
     @staticmethod
     def _insert_receipt(session: Session, receipt: dict[str, Any]) -> None:
-        session.execute(text("""INSERT INTO hr_approval_effect_receipt
-            (effect_receipt_id, operation_id, tenant_id, company_id, employee_ref,
-             canonical_operation_id, approval_case_ref, approval_revision,
-             decision, approver_ref, decided_at, authority_hash,
-             effect_semantic_hash, materialized_at)
-            VALUES (:effect_receipt_id, :operation_id, :tenant_id, :company_id,
-             :employee_ref, :canonical_operation_id, :approval_case_ref,
-             :approval_revision, :decision, :approver_ref, :decided_at,
-             :authority_hash, :effect_semantic_hash, :materialized_at)"""), receipt)
+        session.execute(insert(HR_APPROVAL_EFFECT_RECEIPT).values(**receipt))
 
     def _one(self, statement, values):
         with self._sessions() as session:

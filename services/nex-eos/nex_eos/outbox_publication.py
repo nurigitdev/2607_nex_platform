@@ -4,17 +4,18 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
+from nex_runtime.hr_effect_contracts import HR_EFFECT_EVENT_TYPE
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref, validate_hash_ref
-from sqlalchemy import Select, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .business_transactions import EOS_OUTBOX_TABLE
-from .project_lifecycle_events import PROJECT_LIFECYCLE_EVENT_TYPE
 from .project_entitlement_events import PROJECT_ENTITLEMENT_EVENT_TYPE
+from .project_lifecycle_events import PROJECT_LIFECYCLE_EVENT_TYPE
 from .projects import EOS_PROJECT_TABLE
 
 _SCOPED_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
@@ -89,21 +90,54 @@ class SqlAlchemyEosOutboxPublisher:
         session = self._session_factory()
         try:
             with session.begin():
+                observed_clock = self._clock()
                 row = (
                     session.execute(
-                        _claim_statement(session, tenant_id=normalized_tenant)
+                        _claim_statement(
+                            session, tenant_id=normalized_tenant, at=observed_clock
+                        )
                     )
                     .mappings()
                     .first()
                 )
                 if row is None:
                     return None
-                event = _event_from_row(row)
+                attempted_at = _aware_datetime(observed_clock)
                 attempt_count = _attempt_count(row["attempt_count"]) + 1
-                attempted_at = _aware_datetime(self._clock())
+                try:
+                    event = _event_from_row(row)
+                except EosOutboxPublicationError as exc:
+                    if row["event_type"] != HR_EFFECT_EVENT_TYPE:
+                        raise
+                    event = EosOutboxEvent(
+                        str(row["outbox_id"]),
+                        str(row["tenant_id"]),
+                        str(row["event_id"]),
+                        str(row["business_operation_id"]),
+                        HR_EFFECT_EVENT_TYPE,
+                        {},
+                        str(row["event_payload_hash"]),
+                    )
+                    return _record_failure(
+                        session,
+                        event,
+                        attempt_count,
+                        attempted_at,
+                        exc.error_code,
+                        False,
+                    )
                 try:
                     receipt = publish(event)
                 except EosOutboxPublicationError as exc:
+                    if event.event_type == HR_EFFECT_EVENT_TYPE:
+                        return _record_failure(
+                            session,
+                            event,
+                            attempt_count,
+                            attempted_at,
+                            exc.error_code,
+                            exc.retryable,
+                        )
                     _record_attempt(
                         session,
                         event,
@@ -122,6 +156,15 @@ class SqlAlchemyEosOutboxPublisher:
                         error_code=exc.error_code,
                     )
                 except (OSError, RuntimeError):
+                    if event.event_type == HR_EFFECT_EVENT_TYPE:
+                        return _record_failure(
+                            session,
+                            event,
+                            attempt_count,
+                            attempted_at,
+                            "EOS_OUTBOX_ACK_UNCONFIRMED",
+                            True,
+                        )
                     _record_attempt(
                         session,
                         event,
@@ -140,6 +183,15 @@ class SqlAlchemyEosOutboxPublisher:
                 try:
                     normalized_receipt = _receipt(receipt, event)
                 except EosOutboxPublicationError:
+                    if event.event_type == HR_EFFECT_EVENT_TYPE:
+                        return _record_failure(
+                            session,
+                            event,
+                            attempt_count,
+                            attempted_at,
+                            "EOS_OUTBOX_ACK_UNCONFIRMED",
+                            True,
+                        )
                     _record_attempt(
                         session,
                         event,
@@ -190,10 +242,17 @@ def _claim_statement(
     session: Session,
     *,
     tenant_id: str | None,
+    at: datetime | None = None,
 ) -> Select[tuple[object, ...]]:
     statement = (
         select(EOS_OUTBOX_TABLE)
         .where(EOS_OUTBOX_TABLE.c.delivery_state == "PENDING")
+        .where(
+            or_(
+                EOS_OUTBOX_TABLE.c.next_attempt_at.is_(None),
+                EOS_OUTBOX_TABLE.c.next_attempt_at <= (at or datetime.now(UTC)),
+            )
+        )
         .order_by(EOS_OUTBOX_TABLE.c.created_at, EOS_OUTBOX_TABLE.c.outbox_id)
         .limit(1)
     )
@@ -202,6 +261,41 @@ def _claim_statement(
     if session.bind is not None and session.bind.dialect.name == "postgresql":
         statement = statement.with_for_update(skip_locked=True)
     return statement
+
+
+def _record_failure(session, event, attempts, now, error_code, retryable):
+    blocked = not retryable or attempts >= 5
+    state = "BLOCKED" if blocked else "PENDING"
+    result = session.execute(
+        EOS_OUTBOX_TABLE.update()
+        .where(
+            EOS_OUTBOX_TABLE.c.outbox_id == event.outbox_id,
+            EOS_OUTBOX_TABLE.c.tenant_id == event.tenant_id,
+            EOS_OUTBOX_TABLE.c.delivery_state == "PENDING",
+        )
+        .values(
+            delivery_state=state,
+            attempt_count=attempts,
+            updated_at=now,
+            last_error_code=error_code,
+            next_attempt_at=None
+            if blocked
+            else now + timedelta(seconds=min(300, 2**attempts)),
+            blocked_at=now if blocked else None,
+        )
+    )
+    if int(result.rowcount or 0) != 1:
+        raise EosOutboxPublicationError(
+            "EOS_OUTBOX_CLAIM_CONFLICT", "Outbox delivery claim changed", retryable=True
+        )
+    return _result(
+        event,
+        delivery_state=state,
+        attempt_count=attempts,
+        retry_required=not blocked,
+        receipt_ref=None,
+        error_code=error_code,
+    )
 
 
 def _event_from_row(row: object) -> EosOutboxEvent:
@@ -277,6 +371,9 @@ def _record_attempt(
             attempt_count=attempt_count,
             updated_at=attempted_at,
             published_at=published_at,
+            next_attempt_at=None,
+            last_error_code=None,
+            blocked_at=None,
         )
     )
     if int(result.rowcount or 0) != 1:

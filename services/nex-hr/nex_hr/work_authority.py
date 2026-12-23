@@ -20,6 +20,7 @@ from sqlalchemy import (
     insert,
     or_,
     select,
+    text,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -290,29 +291,31 @@ class SqlAlchemyWorkAuthorityStore:
         return self._one(HR_WORK_SCHEDULE_POLICY, HR_WORK_SCHEDULE_POLICY.c.operation_id == operation_id)
 
     def put_assignment(self, assignment: dict[str, Any]) -> dict[str, Any]:
-        with self._sessions.begin() as session:
-            policy = session.execute(select(HR_WORK_SCHEDULE_POLICY).where(and_(HR_WORK_SCHEDULE_POLICY.c.policy_id == assignment["policy_id"], HR_WORK_SCHEDULE_POLICY.c.tenant_id == assignment["tenant_id"], HR_WORK_SCHEDULE_POLICY.c.company_id == assignment["company_id"]))).first()
-            if policy is None:
-                raise HrWorkAuthorityError("SCHEDULE_POLICY_NOT_FOUND", "schedule policy is outside authority", 404)
-            table = HR_EMPLOYEE_SCHEDULE_ASSIGNMENT
-            predicates = [
-                table.c.tenant_id == assignment["tenant_id"],
-                table.c.company_id == assignment["company_id"],
-                table.c.employee_ref == assignment["employee_ref"],
-                or_(table.c.effective_until.is_(None),
-                    table.c.effective_until >= assignment["effective_from"]),
-            ]
-            if assignment["effective_until"] is not None:
-                predicates.append(table.c.effective_from <= assignment["effective_until"])
-            overlap = session.execute(
-                select(table.c.assignment_id).where(*predicates).limit(1)
-            ).first()
-            if overlap is not None:
-                raise HrWorkAuthorityError("SCHEDULE_ASSIGNMENT_OVERLAP", "employee schedule assignment overlaps", 409)
-            try:
-                session.execute(insert(HR_EMPLOYEE_SCHEDULE_ASSIGNMENT).values(**assignment))
-            except IntegrityError as exc:
-                raise HrWorkAuthorityError("SCHEDULE_ASSIGNMENT_CONFLICT", "schedule assignment conflicts", 409) from exc
+        try:
+            with self._sessions.begin() as session:
+                return self.put_assignment_in_session(session, assignment)
+        except IntegrityError as exc:
+            raise HrWorkAuthorityError("SCHEDULE_ASSIGNMENT_CONFLICT", "schedule assignment conflicts", 409) from exc
+
+    def put_assignment_in_session(self, session: Session, assignment: dict[str, Any]) -> dict[str, Any]:
+        if session.get_bind().dialect.name == "postgresql":
+            session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                            {"key":semantic_sha256_hash_ref(["hr-schedule",assignment["tenant_id"],assignment["company_id"],assignment["employee_ref"]])})
+        policy = session.execute(select(HR_WORK_SCHEDULE_POLICY).where(and_(HR_WORK_SCHEDULE_POLICY.c.policy_id == assignment["policy_id"], HR_WORK_SCHEDULE_POLICY.c.tenant_id == assignment["tenant_id"], HR_WORK_SCHEDULE_POLICY.c.company_id == assignment["company_id"]))).first()
+        if policy is None:
+            raise HrWorkAuthorityError("SCHEDULE_POLICY_NOT_FOUND", "schedule policy is outside authority", 404)
+        table = HR_EMPLOYEE_SCHEDULE_ASSIGNMENT
+        predicates = [
+            table.c.tenant_id == assignment["tenant_id"],
+            table.c.company_id == assignment["company_id"],
+            table.c.employee_ref == assignment["employee_ref"],
+            or_(table.c.effective_until.is_(None), table.c.effective_until >= assignment["effective_from"]),
+        ]
+        if assignment["effective_until"] is not None:
+            predicates.append(table.c.effective_from <= assignment["effective_until"])
+        if session.execute(select(table.c.assignment_id).where(*predicates).limit(1)).first() is not None:
+            raise HrWorkAuthorityError("SCHEDULE_ASSIGNMENT_OVERLAP", "employee schedule assignment overlaps", 409)
+        session.execute(insert(table).values(**assignment))
         return {**assignment, "replayed": False}
 
     def get_assignment_operation(self, operation_id: str) -> dict[str, Any] | None:

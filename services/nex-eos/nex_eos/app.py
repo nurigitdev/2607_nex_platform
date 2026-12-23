@@ -109,6 +109,7 @@ def create_eos_app(
     app.state.eos_organization = dependencies.organization
     app.state.eos_employee_directory = dependencies.employee_directory
     app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
+    app.state.eos_hr_approval_effect_source = dependencies.hr_approval_effect_source
     app.state.eos_tenant_business_foundation = dependencies.tenant_business_foundation
     app.state.eos_approver_resolution_service = dependencies.approver_resolution_service
     app.state.eos_projects = dependencies.projects

@@ -115,6 +115,7 @@ from .electronic_approval_workflow import EosElectronicApprovalWorkflowService
 from .employee_directory import SqlAlchemyEosEmployeeDirectoryRepository
 from .fx_rates import EosFxRateService, SqlAlchemyEosFxRateRepository
 from .health import build_configuration_readiness_check
+from .hr_approval_effects import EosHrApprovalEffectObserver, EosHrEffectSource
 from .hr_workforce_authority import EosHrWorkforceAuthorityService
 from .journal_operations import EosJournalOperationService
 from .journal_posting import EosJournalPostingService
@@ -359,6 +360,7 @@ class EosDependencies:
         EosTransactionPreparationAuthorityService | None
     )
     hr_workforce_authority_service: EosHrWorkforceAuthorityService | None = None
+    hr_approval_effect_source: EosHrEffectSource | None = None
 
 
 def build_eos_dependencies(
@@ -1281,6 +1283,7 @@ def build_eos_dependencies(
                 database_runtime.session_factory
             ),
             electronic_document_repository=electronic_approval_documents,
+            electronic_terminal_observer=EosHrApprovalEffectObserver(business_transactions),
             terminal_observer=(
                 EosBusinessProposalSignoffObserver(business_proposals)
                 if business_proposals is not None
@@ -1559,6 +1562,7 @@ def build_eos_dependencies(
         else None
     )
     return EosDependencies(
+        hr_approval_effect_source=EosHrEffectSource(database_runtime.session_factory) if database_runtime is not None else None,
         hr_workforce_authority_service=(
             EosHrWorkforceAuthorityService(
                 database_runtime.session_factory, authorization_source

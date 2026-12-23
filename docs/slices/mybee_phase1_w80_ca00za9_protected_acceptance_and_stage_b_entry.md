@@ -25,7 +25,17 @@ The subsequent [A.9B owner API implementation](mybee_phase1_w80_ca00za9b_authori
 adds the restricted workforce/roster source and HR consumer. Immutable effect
 GET is explicitly grouped with its `.9C` producer. This does not activate
 hash-only day/monthly compatibility handlers or clear the installed/coverage
-blockers; the next implementation boundary is `.9C`.
+blockers.
+
+The subsequent [A.9C effect delivery foundation](mybee_phase1_w80_ca00za9c_terminal_effect_delivery.md)
+adds EOS terminal child/source, explicit publisher routing and atomic HR
+consumption. Four-owner PostgreSQL component evidence passes, but positive leave
+consumption requires separately admitted HR entitlement authority. Legacy
+hash-only credits are not accepted as that authority. EOS and HR owner coverage
+also remain below the unchanged Gate thresholds; `.9C` is open and its planned
+Checkpoint has not run. This progress does not clear parent installed acceptance
+or Stage-B blockers. Earlier findings and results below remain dated A.9
+baseline evidence, not a claim that the subsequent B/C sources are absent.
 
 ## Actual Database Work
 

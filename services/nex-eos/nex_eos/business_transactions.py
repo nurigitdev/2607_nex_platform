@@ -45,6 +45,7 @@ EOS_EVENT_TYPES = frozenset(
         "FINANCE.JOURNAL_POSTED.v1",
         "FINANCE.COST_ALLOCATION_COMMITTED.v1",
         "FINANCE.PAYROLL_PROJECT_ALLOCATION_ADJUSTED.v1",
+        "HR.APPROVAL_EFFECT_APPROVED.v1",
     }
 )
 
@@ -114,6 +115,9 @@ EOS_OUTBOX_TABLE = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("published_at", DateTime(timezone=True), nullable=True),
+    Column("next_attempt_at", DateTime(timezone=True), nullable=True),
+    Column("last_error_code", String(128), nullable=True),
+    Column("blocked_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("tenant_id", "event_id", name="ux_eos_outbox_event"),
     UniqueConstraint(
         "tenant_id",
@@ -639,6 +643,19 @@ def _event_payload(
     request: EosBusinessOperationRequest,
     result: Mapping[str, Any],
 ) -> dict[str, Any]:
+    from nex_runtime.hr_effect_contracts import (
+        HR_EFFECT_EVENT_TYPE,
+        HrEffectAuthority,
+        HrEffectReference,
+    )
+    if request.event_type == HR_EFFECT_EVENT_TYPE:
+        authority = HrEffectAuthority.model_validate(result["hr_effect_authority"])
+        if str(authority.effect_id) != request.business_operation_id or authority.tenant_id != request.tenant_id:
+            raise ValueError("HR child identity differs")
+        return HrEffectReference(
+            tenant_id=request.tenant_id, business_operation_id=authority.effect_id,
+            effect_id=authority.effect_id, effect_semantic_hash=authority.effect_semantic_hash,
+        ).model_dump(mode="json")
     if request.event_type == "FINANCE.JOURNAL_POSTED.v1":
         return build_journal_posted_event_payload(
             tenant_id=request.tenant_id,

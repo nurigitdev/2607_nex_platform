@@ -159,8 +159,17 @@ intervals and stable paginated sources are verified without a new process,
 queue, table or migration. Immutable effect GET is grouped with its `.9C`
 terminal producer rather than implemented as a stub. See the
 [A.9B owner API record](../../slices/mybee_phase1_w80_ca00za9b_authority_employee_roster_apis.md).
-Installed HR command activation and Stage-B entry remain blocked; next is `.9C`
-and its planned Checkpoint, not the parent Full Gate yet.
+Installed HR command activation and Stage-B entry remain blocked.
+
+W80-CA00Z-A.9C adds the terminal child effect source, explicit existing-publisher
+HR route, typed ACK and atomic verified HR consumer. Actual four-owner
+PostgreSQL verifies concurrent duplicate delivery and role-revoked ACK recovery,
+but this is not installed Compose/Web acceptance. Leave consumption remains
+blocked because legacy entitlement credits have no authenticated HR policy
+authority. EOS/HR owner coverage also fails the unchanged Gate thresholds.
+See the [A.9C implementation and blocking decision](../../slices/mybee_phase1_w80_ca00za9c_terminal_effect_delivery.md).
+C remains open; its planned two-lane Checkpoint, `.9D` and Stage-B entry are not
+admitted. No successful installed leave or Full Gate is claimed.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

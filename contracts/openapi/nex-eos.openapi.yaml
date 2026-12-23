@@ -4231,6 +4231,58 @@ paths:
       - organization:attendance:resolve
       x-nex-caller-service-ids:
       - nex-hr
+  /internal/v1/hr/approval-effects/{effect_id}:
+    get:
+      summary: Get Effect
+      operationId: GENERAL.ELECTRONIC_APPROVAL_EFFECT.GET
+      parameters:
+      - name: effect_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Effect Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrEffectSource'
+        '401':
+          description: Service trust was not admitted.
+        '403':
+          description: Only HR effect readers are admitted.
+        '404':
+          description: No committed tenant-scoped terminal effect exists.
+        '409':
+          description: Immutable source binding differs.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '503':
+          description: Owner source unavailable; no authority fallback.
+      security:
+      - serviceBearer: []
+      tags:
+      - Organization
+      x-nex-required-scopes:
+      - service:call
+      - electronic-approval-effect:read
+      x-nex-caller-service-ids:
+      - nex-hr
 components:
   securitySchemes:
     serviceBearer:
@@ -4268,6 +4320,374 @@ components:
       required: true
       schema: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
   schemas:
+    ApprovedHrDecision:
+      properties:
+        stage_order:
+          type: integer
+          exclusiveMinimum: 0
+          title: Stage Order
+        decision:
+          type: string
+          const: APPROVE
+          title: Decision
+        decided_by:
+          type: string
+          title: Decided By
+        decision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Decision Hash
+        wc_event_id:
+          type: string
+          format: uuid
+          title: Wc Event Id
+        wc_outbox_id:
+          type: string
+          format: uuid
+          title: Wc Outbox Id
+        wc_decision_id:
+          type: string
+          format: uuid
+          title: Wc Decision Id
+        authorization_revision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Authorization Revision Hash
+      additionalProperties: false
+      type: object
+      required:
+      - stage_order
+      - decision
+      - decided_by
+      - decision_hash
+      - wc_event_id
+      - wc_outbox_id
+      - wc_decision_id
+      - authorization_revision_hash
+      title: ApprovedHrDecision
+    ExceptionEffect:
+      properties:
+        kind:
+          type: string
+          const: EXCEPTION
+          title: Kind
+        exception_kind:
+          type: string
+          enum:
+          - DIRECT_TO_SITE
+          - BUSINESS_TRIP
+          - OFFSITE_WORK
+          - REMOTE_WORK
+          - MISSING_IN
+          - MISSING_OUT
+          - DEVICE_FAILURE
+          - ATTENDANCE_CORRECTION
+          title: Exception Kind
+        effective_from:
+          type: string
+          format: date-time
+          title: Effective From
+        effective_until:
+          type: string
+          format: date-time
+          title: Effective Until
+        recognized_minutes:
+          anyOf:
+          - type: integer
+            maximum: 1440
+            minimum: 0
+          - type: 'null'
+          title: Recognized Minutes
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - exception_kind
+      - effective_from
+      - effective_until
+      title: ExceptionEffect
+    HrEffectAuthority:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-approved-effect.v2
+          title: Schema Version
+          default: eos.hr-approved-effect.v2
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          title: Employee Ref
+        employee_profile_version:
+          type: integer
+          exclusiveMinimum: 0
+          title: Employee Profile Version
+        employee_company_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Employee Company Hash
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        effect_index:
+          type: integer
+          maximum: 365
+          minimum: 0
+          title: Effect Index
+        canonical_operation_id:
+          type: string
+          enum:
+          - HR.LEAVE.REQUEST
+          - HR.ATTENDANCE.ADJUST
+          - HR.DIRECT_ATTENDANCE.REQUEST
+          - HR.FLEXIBLE_SCHEDULE.REQUEST
+          title: Canonical Operation Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0
+          title: Document Revision
+        document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Document Content Hash
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Definition Digest
+        handler_key:
+          type: string
+          const: nex_hr.approval_effect.v2
+          title: Handler Key
+          default: nex_hr.approval_effect.v2
+        case_id:
+          type: string
+          format: uuid
+          title: Case Id
+        approval_policy_id:
+          type: string
+          format: uuid
+          title: Approval Policy Id
+        approval_policy_version:
+          type: integer
+          exclusiveMinimum: 0
+          title: Approval Policy Version
+        approval_policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Policy Hash
+        approval_line_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Line Hash
+        decided_at:
+          type: string
+          format: date-time
+          title: Decided At
+        decisions:
+          items:
+            $ref: '#/components/schemas/ApprovedHrDecision'
+          type: array
+          maxItems: 9
+          minItems: 1
+          title: Decisions
+        effect:
+          oneOf:
+          - $ref: '#/components/schemas/LeaveEffect'
+          - $ref: '#/components/schemas/ExceptionEffect'
+          - $ref: '#/components/schemas/ScheduleEffect'
+          title: Effect
+          discriminator:
+            propertyName: kind
+            mapping:
+              EXCEPTION: '#/components/schemas/ExceptionEffect'
+              LEAVE: '#/components/schemas/LeaveEffect'
+              SCHEDULE: '#/components/schemas/ScheduleEffect'
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - company_id
+      - employee_ref
+      - employee_profile_version
+      - employee_company_hash
+      - effect_id
+      - effect_index
+      - canonical_operation_id
+      - document_id
+      - document_revision
+      - document_content_hash
+      - definition_id
+      - definition_digest
+      - case_id
+      - approval_policy_id
+      - approval_policy_version
+      - approval_policy_hash
+      - approval_line_hash
+      - decided_at
+      - decisions
+      - effect
+      - effect_semantic_hash
+      title: HrEffectAuthority
+    HrEffectDelivery:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        tenant_id:
+          type: string
+          title: Tenant Id
+        business_operation_id:
+          type: string
+          format: uuid
+          title: Business Operation Id
+        event_type:
+          type: string
+          const: HR.APPROVAL_EFFECT_APPROVED.v1
+          title: Event Type
+        event_payload:
+          $ref: '#/components/schemas/HrEffectReference'
+        event_payload_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Event Payload Hash
+      additionalProperties: false
+      type: object
+      required:
+      - event_id
+      - tenant_id
+      - business_operation_id
+      - event_type
+      - event_payload
+      - event_payload_hash
+      title: HrEffectDelivery
+    HrEffectReference:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-effect-reference.v1
+          title: Schema Version
+          default: eos.hr-effect-reference.v1
+        tenant_id:
+          type: string
+          title: Tenant Id
+        business_operation_id:
+          type: string
+          format: uuid
+          title: Business Operation Id
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - business_operation_id
+      - effect_id
+      - effect_semantic_hash
+      title: HrEffectReference
+    HrEffectSource:
+      properties:
+        delivery:
+          $ref: '#/components/schemas/HrEffectDelivery'
+        authority:
+          $ref: '#/components/schemas/HrEffectAuthority'
+      additionalProperties: false
+      type: object
+      required:
+      - delivery
+      - authority
+      title: HrEffectSource
+    LeaveEffect:
+      properties:
+        kind:
+          type: string
+          const: LEAVE
+          title: Kind
+        leave_class:
+          type: string
+          enum:
+          - ANNUAL_LEAVE
+          - HALF_DAY_LEAVE
+          - HOURLY_LEAVE
+          - SUMMER_LEAVE
+          - CONGRATULATORY_LEAVE
+          - UNPAID_LEAVE
+          - OTHER_POLICY_LEAVE
+          title: Leave Class
+        effective_date:
+          type: string
+          format: date
+          title: Effective Date
+        reserve_from:
+          type: string
+          format: date
+          title: Reserve From
+        quantity_minutes:
+          type: integer
+          maximum: 1440
+          exclusiveMinimum: 0
+          title: Quantity Minutes
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - leave_class
+      - effective_date
+      - reserve_from
+      - quantity_minutes
+      title: LeaveEffect
+    ScheduleEffect:
+      properties:
+        kind:
+          type: string
+          const: SCHEDULE
+          title: Kind
+        policy_id:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Policy Id
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - policy_id
+      - effective_from
+      title: ScheduleEffect
     CurrentHrAuthorization:
       properties:
         revision_hash:

@@ -25,11 +25,12 @@ from .monthly_attendance import MonthlyAttendanceService
 from .monthly_attendance_api import register_monthly_attendance_routes
 from .owner_authority_client import build_hr_owner_authority_client
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
+from .verified_approval_effects import VerifiedHrApprovalEffectService
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
 
 SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za8"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za9c"
 PersistenceBuilder = Callable[..., HrPersistenceRuntime]
 
 
@@ -90,6 +91,11 @@ def create_hr_app(
         if persistence is not None
         else None
     )
+    app.state.hr_verified_approval_effect_service = (
+        VerifiedHrApprovalEffectService(app.state.hr_owner_authority_client,persistence.approval_effect_store,persistence.work_authority_store)
+        if persistence is not None and app.state.hr_owner_authority_client is not None else None
+    )
+    app.state.hr_component_compatibility_enabled = False
     app.state.hr_daily_attendance_service = (
         DailyAttendanceService(
             persistence.daily_evidence_source,

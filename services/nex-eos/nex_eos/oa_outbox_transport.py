@@ -6,6 +6,8 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from nex_runtime.hr_effect_contracts import HR_EFFECT_EVENT_TYPE
+
 from .outbox_publication import (
     EosOutboxEvent,
     EosOutboxPublicationError,
@@ -21,11 +23,21 @@ class RoutingEosOutboxTransport:
         *,
         ae_transport: EosOutboxTransport,
         oa_transport: EosOutboxTransport,
+        hr_transport: EosOutboxTransport | None = None,
     ) -> None:
         self._ae_transport = ae_transport
         self._oa_transport = oa_transport
+        self._hr_transport = hr_transport
 
     def publish(self, event: EosOutboxEvent) -> EosOutboxPublishReceipt:
+        if event.event_type == HR_EFFECT_EVENT_TYPE:
+            if self._hr_transport is None:
+                raise EosOutboxPublicationError(
+                    "EOS_HR_ROUTE_UNAVAILABLE",
+                    "Explicit HR effect route is unavailable",
+                    retryable=True,
+                )
+            return self._hr_transport.publish(event)
         if event.event_type == PROJECT_ENTITLEMENT_EVENT_TYPE:
             return self._oa_transport.publish(event)
         return self._ae_transport.publish(event)
@@ -34,6 +46,12 @@ class RoutingEosOutboxTransport:
         return {
             "schema_version": "eos.outbox_route_projection.v1",
             "routes": {
+                HR_EFFECT_EVENT_TYPE: {
+                    "destination_service_id": "nex-hr",
+                    "transport_type": self._hr_transport.__class__.__name__
+                    if self._hr_transport is not None
+                    else None,
+                },
                 PROJECT_ENTITLEMENT_EVENT_TYPE: {
                     "destination_service_id": "nex-oa",
                     "transport_type": self._oa_transport.__class__.__name__,

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from nex_runtime import (
@@ -13,11 +15,61 @@ from nex_runtime.hr_authority_contracts import (
     HrRosterQuery,
     HrWorkforceQuery,
 )
+from nex_runtime.hr_effect_contracts import HR_EFFECT_READ_SCOPE, HrEffectSource
 
+from .hr_approval_effects import EosHrEffectError
 from .hr_workforce_authority import HrWorkforceAuthorityError
 
 
 def register_hr_workforce_routes(app: FastAPI) -> None:
+    @app.get(
+        "/internal/v1/hr/approval-effects/{effect_id}",
+        response_model=HrEffectSource,
+        operation_id="GENERAL.ELECTRONIC_APPROVAL_EFFECT.GET",
+    )
+    def get_effect(
+        effect_id: UUID,
+        request: Request,
+        tenant_id: str = Header(alias="X-NeX-Tenant-Id", min_length=1, max_length=128),
+        authorization: str | None = Header(default=None),
+    ):
+        admitted = admit_service_token_from_request(
+            request,
+            authorization,
+            expected_audience="nex-eos",
+            required_scopes=(DEFAULT_SERVICE_SCOPE, HR_EFFECT_READ_SCOPE),
+            route_class="READ",
+        )
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        if admitted.service_id != "nex-hr":
+            return _problem(
+                request,
+                HrWorkforceAuthorityError(
+                    "HR_EFFECT_CALLER_DENIED",
+                    "Only HR may resolve effect authority",
+                    403,
+                ),
+            )
+        source = getattr(app.state, "eos_hr_approval_effect_source", None)
+        if source is None:
+            return _problem(
+                request,
+                HrWorkforceAuthorityError(
+                    "HR_EFFECT_SOURCE_UNAVAILABLE", "Effect owner is unavailable", 503
+                ),
+            )
+        try:
+            result = source.get(tenant_id=tenant_id, effect_id=effect_id)
+        except EosHrEffectError as exc:
+            return _problem(
+                request,
+                HrWorkforceAuthorityError(exc.error_code, exc.detail, exc.status_code),
+            )
+        return JSONResponse(
+            result.model_dump(mode="json"), headers={"Cache-Control": "no-store"}
+        )
+
     for path, model, method, operation in (
         (
             "/internal/v1/hr/workforce:resolve",

@@ -28,6 +28,7 @@ from nex_runtime import (
     database_pool_settings,
     required_database_url,
 )
+from nex_runtime.hr_effect_contracts import HR_EFFECT_EVENT_TYPE
 from nex_runtime.runtime_package_admission import (
     build_runtime_package_check,
     runtime_package_check_requested,
@@ -37,6 +38,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from nex_eos.ae_outbox_transport import HttpAeEosOutboxTransport
+from nex_eos.hr_outbox_transport import HttpHrApprovalEffectTransport
 from nex_eos.oa_outbox_transport import (
     HttpOaProjectEntitlementTransport,
     RoutingEosOutboxTransport,
@@ -103,6 +105,7 @@ class InstalledEosOutboxPublisherProcess:
     worker_id: str
     poll_interval_seconds: float
     service_log: InstalledProcessLogEmitter | None = None
+    hr_effect_delivery_enabled: bool = False
 
     def readiness(self) -> dict[str, Any]:
         database = _database_readiness(self.sessions)
@@ -130,6 +133,9 @@ class InstalledEosOutboxPublisherProcess:
             ),
             "heartbeat_available": self.heartbeat is not None,
         }
+        if self.hr_effect_delivery_enabled:
+            hr_route=routing.get("routes",{}).get(HR_EFFECT_EVENT_TYPE) if routing else None
+            checks["hr_effect_route_configured"] = bool(hr_route and hr_route.get("transport_type")=="HttpHrApprovalEffectTransport")
         ready = all(checks.values())
         return {
             "readiness_schema_version": PROCESS_READINESS_SCHEMA_VERSION,
@@ -141,7 +147,7 @@ class InstalledEosOutboxPublisherProcess:
             "database_environment": self.database_environment,
             "checks": checks,
             "database": database,
-            "publication_path": "EOS_OUTBOX_ROUTED_TO_AE_OR_OA",
+            "publication_path": "EOS_OUTBOX_ROUTED_TO_AE_OR_OA_OR_HR" if self.hr_effect_delivery_enabled else "EOS_OUTBOX_ROUTED_TO_AE_OR_OA",
             "routing": routing,
             "work_capability": "outbox_publishing",
             "content_included": False,
@@ -157,17 +163,19 @@ class InstalledEosOutboxPublisherProcess:
                         "count(*) FILTER (WHERE delivery_state = 'PENDING') "
                         "AS pending_count, "
                         "count(*) FILTER (WHERE delivery_state = 'PUBLISHED') "
-                        "AS published_count FROM eos_outbox"
+                        "AS published_count, "
+                        "count(*) FILTER (WHERE delivery_state = 'BLOCKED') AS blocked_count FROM eos_outbox"
                     )
                 )
                 .mappings()
                 .one()
             )
         return {
-            "status": "IDLE",
+            "status": "BLOCKED" if int(row.get("blocked_count") or 0) else "IDLE",
             "probe": probe,
             "pending_outbox_count": int(row["pending_count"] or 0),
             "published_outbox_count": int(row["published_count"] or 0),
+            "blocked_outbox_count": int(row.get("blocked_count") or 0),
         }
 
     def run_once(self) -> dict[str, Any]:
@@ -255,6 +263,10 @@ def build_installed_eos_outbox_publisher_process(
     )
     oa_base_url = _service_base_url(env, "NEX_OA_BASE_URL")
     oa_service_token = _required_environment(env, "NEX_EOS_TO_OA_SERVICE_TOKEN")
+    hr_enabled=env.get("NEX_EOS_HR_EFFECT_DELIVERY_ENABLED","0")
+    if hr_enabled not in {"0","1"}:
+        raise EosOutboxPublisherProcessError("HR effect activation must be 0 or 1")
+    hr_transport=(HttpHrApprovalEffectTransport(base_url=_service_base_url(env,"NEX_HR_BASE_URL"),service_token=_required_environment(env,"NEX_EOS_TO_HR_SERVICE_TOKEN")) if hr_enabled=="1" else None)
     oa_timeout_seconds = _bounded_float(
         env.get("NEX_EOS_OA_OUTBOX_TIMEOUT_SECONDS", "10"),
         "NEX_EOS_OA_OUTBOX_TIMEOUT_SECONDS",
@@ -298,6 +310,7 @@ def build_installed_eos_outbox_publisher_process(
             heartbeat=heartbeat,
             publisher=SqlAlchemyEosOutboxPublisher(sessions),
             transport=RoutingEosOutboxTransport(
+                hr_transport=hr_transport,
                 ae_transport=HttpAeEosOutboxTransport(
                     base_url=ae_base_url,
                     service_token=ae_service_token,
@@ -310,6 +323,7 @@ def build_installed_eos_outbox_publisher_process(
                 ),
             ),
             worker_id=worker_id,
+            hr_effect_delivery_enabled=hr_enabled=="1",
             poll_interval_seconds=poll_interval_seconds,
             service_log=InstalledProcessLogEmitter(
                 service_id=SERVICE_ID,

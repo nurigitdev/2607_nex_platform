@@ -316,7 +316,7 @@ def test_builder_never_synthesizes_a_token_and_hr_has_no_eos_repository_import()
         for grant in CANONICAL_PLATFORM_TRUST_GRANTS
         if grant.environment_name == "NEX_HR_TO_EOS_SERVICE_TOKEN"
     )
-    assert grant.scopes == ("service:call", "organization:attendance:resolve")
+    assert grant.scopes == ("service:call", "organization:attendance:resolve", "electronic-approval-effect:read")
 
 
 @pytest.mark.parametrize(

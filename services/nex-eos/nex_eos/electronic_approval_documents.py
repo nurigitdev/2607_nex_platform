@@ -641,6 +641,11 @@ def _revision_payload(
     project_code = _project_code(value.project_code)
     _require_project_policy(definition["project_policy"], project_code)
     payload = _typed_payload(value.payload, definition["template_definition"])
+    from .hr_approval_effects import effect_requests
+    try:
+        effect_requests(dict(definition),payload)
+    except (KeyError,ValueError,TypeError) as exc:
+        raise _invalid("payload", "does not match the admitted HR effect contract") from exc
     attachments = _attachments(value.attachment_manifest)
     normalized = {
         **identity,

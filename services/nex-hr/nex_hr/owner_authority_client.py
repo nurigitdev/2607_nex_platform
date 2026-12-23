@@ -12,6 +12,7 @@ from nex_runtime.hr_authority_contracts import (
     HrWorkforceQuery,
     hr_authority_query_hash,
 )
+from nex_runtime.hr_effect_contracts import HrEffectSource
 from pydantic import ValidationError
 
 
@@ -33,6 +34,49 @@ class HttpEosHrAuthorityClient:
     clock: Callable[[], datetime] = field(
         default=lambda: datetime.now(UTC), repr=False, compare=False
     )
+
+    def resolve_effect(self, delivery):
+        if not self.service_token.strip():
+            raise HrOwnerAuthorityError(
+                "HR_OWNER_TRUST_UNAVAILABLE", "EOS service trust is unavailable", 503
+            )
+        try:
+            with httpx.Client(
+                transport=self.transport,
+                timeout=self.timeout_seconds,
+                follow_redirects=False,
+            ) as client:
+                response = client.get(
+                    self.base_url.rstrip("/")
+                    + f"/internal/v1/hr/approval-effects/{delivery.event_payload.effect_id}",
+                    headers={
+                        "Authorization": f"Bearer {self.service_token}",
+                        "X-NeX-Tenant-Id": delivery.tenant_id,
+                        "Cache-Control": "no-store",
+                    },
+                )
+            if response.status_code != 200:
+                raise HrOwnerAuthorityError(
+                    "HR_EFFECT_OWNER_DENIED",
+                    "EOS effect source is unavailable",
+                    response.status_code
+                    if response.status_code in {403, 404, 409, 503}
+                    else 502,
+                )
+            source = HrEffectSource.model_validate(response.json())
+            if source.delivery != delivery:
+                raise HrOwnerAuthorityError(
+                    "HR_EFFECT_SOURCE_MISMATCH", "EOS effect source differs", 409
+                )
+            return source
+        except httpx.HTTPError as exc:
+            raise HrOwnerAuthorityError(
+                "HR_EFFECT_OWNER_UNAVAILABLE", "EOS effect source is unavailable", 503
+            ) from exc
+        except ValueError as exc:
+            raise HrOwnerAuthorityError(
+                "HR_EFFECT_SOURCE_INVALID", "EOS effect source is invalid", 502
+            ) from exc
 
     def resolve_workforce(
         self,
