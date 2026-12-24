@@ -5,6 +5,13 @@
 - HR owner coverage minimum: statement 98%, branch 96%.
 - Parent .9C/installed Stage-B admission remain separate.
 
+Subsequent [EOS coverage and Checkpoint follow-up](mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md)
+passes the complete EOS owner Gate and reruns the strict HR/protected owner
+acceptance. The two-lane Checkpoint fails on HR-expansion admission/contract/
+topology regressions outside the entitlement commands; parent `.9C` remains
+open pending reviewed reconciliation. The evidence below remains the dated
+manual API implementation receipt, not a claim of installed activation.
+
 ## Implementation Decision
 
 The first authoritative source is an explicit **manual HR owner decision**:

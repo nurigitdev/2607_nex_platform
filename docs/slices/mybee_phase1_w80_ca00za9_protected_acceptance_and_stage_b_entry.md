@@ -3,7 +3,7 @@
 ## Decision
 
 - Date: `2026-12-23`
-- Status: `IN_PROGRESS_BLOCKED_BY_PRODUCT_GAPS_AND_OWNER_COVERAGE`
+- Status: `IN_PROGRESS_BLOCKED_BY_PRODUCT_GAPS_AND_CHECKPOINT_BASELINE`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
 - Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
@@ -50,6 +50,16 @@ existing storage. HR now passes its stricter owner Gate at statement `99.17%` /
 branch `98.33%`; actual four-owner PostgreSQL passes. Automatic policy/import
 sources, EOS quality/Checkpoint, daily/UI expansion and installed acceptance
 remain distinct unfinished boundaries; parent A.9 and Stage B stay blocked.
+
+The subsequent [EOS coverage and Checkpoint follow-up](mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md)
+passes 395 strict HR/protected owner tests and runs the complete two-lane owner
+phase at `f8633a89`. Checkpoint FAIL (AE 19, WA 3, shared runtime 23) exposes
+unreconciled HR owner admission, OpenAPI/immutable artifact bindings and topology
+baselines. Serial integration and Checkpoint closure do not run after that
+failure. `.9C` stays open pending reviewed contract/admission reconciliation and
+a new Checkpoint PASS; `.9D` and Stage-B entry are not admitted by this attempt.
+The independent complete EOS Gate then passes at `96.73%` statement / `94.11%`
+branch (`3620 passed`, `91` opt-in skips); its owner coverage blocker is cleared.
 
 ## Actual Database Work
 

@@ -3,10 +3,21 @@
 ## Entry And Storage-Fit Decision
 
 - Date: `2026-12-24`
-- Status: `IN_PROGRESS_BLOCKED_BY_EOS_COVERAGE_AND_CHECKPOINT`
+- Status: `IN_PROGRESS_BLOCKED_BY_CHECKPOINT_CONTRACT_BASELINE`
 - Parent A.9 and Stage-B admission remain open/blocked.
 - Reuse EOS coordinator, signoff, outbox publisher and HR receipt/ledger/
   exception/schedule stores. No new table, queue or process.
+
+Current follow-up: [EOS hardening and Checkpoint reconciliation](mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md).
+The complete EOS Gate passes at statement `96.73%` / branch `94.11%`; the
+stricter HR Gate passes at `99.17%` / `98.33%` with actual PostgreSQL.
+The two-lane Checkpoint at
+`f8633a89` fails on 45 HR-expansion contract/admission/topology regressions in
+AE, WA and shared runtime. `.9C` remains open; no installed or Stage-B admission
+is granted. The results below are preserved historical implementation attempts,
+not a claim that A.9C-B's manual entitlement API is still absent.
+
+## Historical Entry Evidence
 
 Subsequent [A.9C-A contract and HR hardening](mybee_phase1_w80_ca00za9c_a_hr_coverage_hardening.md)
 on `2026-12-24` resolves the HR coverage deficit at statement `98.87%` / branch

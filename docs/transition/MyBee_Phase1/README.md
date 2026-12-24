@@ -191,6 +191,18 @@ HR owner Gate reaches statement `99.17%` / branch `98.33%` (`392 passed`, no
 skips). Automated policy/import sources and installed activation are not claimed.
 EOS branch coverage and the planned Checkpoint still precede `.9C` closure.
 
+The subsequent [A.9C EOS hardening and Checkpoint follow-up](../../slices/mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md)
+adds 64 boundary tests, isolates the legacy organization PostgreSQL smoke, and
+reconciles five stale ownership digests without reclassifying tests. The strict
+HR/protected owner Gate passes 395 tests at statement `99.17%` / branch `98.33%`.
+The complete EOS owner Gate passes 3620 tests (91 opt-in skips), at statement
+`96.73%` / branch `94.11%`, clearing its prior coverage blocker.
+The exact-code two-lane Checkpoint runs all ten owner lanes but FAILs on 45
+HR-expansion admission/contract/topology regressions in AE, WA and shared runtime.
+`.9C` remains OPEN; reviewed HR owner and immutable admission reconciliation,
+then a new Checkpoint PASS, must precede `.9D`. No installed/Stage-B acceptance
+or Repository Full Gate PASS is claimed.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime
