@@ -43,7 +43,7 @@ class RecordingRetentionClient:
         }
 
 
-def test_api_mode_retention_projects_all_eight_owner_services() -> None:
+def test_api_mode_retention_projects_all_nine_owner_services() -> None:
     source = RecordingRetentionClient()
     service_ids = tuple(sorted(SERVICE_IDS))
 
@@ -75,8 +75,10 @@ def test_api_mode_retention_projects_all_eight_owner_services() -> None:
     assert set(source.purge_service_ids) == set(SERVICE_IDS)
     assert set(source.history_service_ids) == set(SERVICE_IDS)
     assert dry_run["projection_status"] == "READY"
-    assert dry_run["summary"]["selected_service_count"] == 8
-    assert dry_run["summary"]["total_candidate_count"] == 8
+    assert len(SERVICE_IDS) == 9
+    assert "nex-hr" in source.purge_service_ids
+    assert dry_run["summary"]["selected_service_count"] == 9
+    assert dry_run["summary"]["total_candidate_count"] == 9
     assert history["projection_status"] == "READY"
-    assert history["summary"]["selected_service_count"] == 8
-    assert len(history["retention_history"]) == 8
+    assert history["summary"]["selected_service_count"] == 9
+    assert len(history["retention_history"]) == 9

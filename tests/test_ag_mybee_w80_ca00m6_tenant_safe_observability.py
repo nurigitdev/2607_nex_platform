@@ -287,6 +287,7 @@ def test_default_aggregator_uses_canonical_environment(monkeypatch) -> None:
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     }
 
 

@@ -22,6 +22,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from nex_runtime.service_endpoints import resolve_service_endpoint
 
 from nex_ag.service_auth import (
+    AG_OUTBOUND_TOKEN_ENV_BY_AUDIENCE,
     AgOutboundServiceTokenError,
     resolve_ag_outbound_service_token,
 )
@@ -742,17 +743,7 @@ def build_default_ag_service_log_api_aggregator(
 
 
 def _ag_outbound_token_env(service_id: str) -> str:
-    suffix = {
-        "nex-oa": "OA",
-        "nex-ag": "AG",
-        "nex-ae-api": "AE",
-        "nex-cx": "CX",
-        "nex-mo": "MO",
-        "nex-wc": "WC",
-        "nex-eos": "EOS",
-        "nex-wa": "WA",
-    }[service_id]
-    return f"NEX_AG_TO_{suffix}_SERVICE_TOKEN"
+    return AG_OUTBOUND_TOKEN_ENV_BY_AUDIENCE[service_id]
 
 
 def _safe_response_json(

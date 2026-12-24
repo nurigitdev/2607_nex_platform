@@ -821,11 +821,16 @@ def test_default_aggregator_resolves_all_owner_endpoints_and_env_guards() -> Non
             "NEX_AG_SERVICE_LOG_SOURCE_TIMEOUT_SECONDS": "2.5",
             "NEX_AG_SERVICE_LOG_MAX_WORKERS": "3",
             "NEX_WA_BASE_URL": "http://wa.internal:18108",
+            "NEX_HR_BASE_URL": "http://hr.internal:18109",
+            "NEX_AG_TO_HR_SERVICE_TOKEN": "unit-test-hr-token",
         }
     )
     assert tuple(aggregator.clients) == AG_SERVICE_LOG_SOURCE_IDS
     assert aggregator.max_workers == 3
     assert aggregator.clients["nex-wa"].base_url == "http://wa.internal:18108"
+    assert len(aggregator.clients) == 9
+    assert aggregator.clients["nex-hr"].base_url == "http://hr.internal:18109"
+    assert aggregator.clients["nex-hr"].service_token == "unit-test-hr-token"
 
     for env in (
         {"NEX_AG_SERVICE_LOG_SOURCE_TIMEOUT_SECONDS": "zero"},

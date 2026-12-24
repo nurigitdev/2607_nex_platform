@@ -53,6 +53,12 @@ migration, table, queue, process, business fixture or remote provider is needed.
    include HR and a ten-image release set. WA edges/identities are selected by
    identity, not by assuming they occupy the last array positions. Exact route,
    image, trust, missing-input and unexpected-owner checks remain enforced.
+9. The first committed-head replay exposed a second AG outbound-token map that
+   omitted HR even though AG's canonical audience map already included it.
+   The log aggregator now reuses that existing map; no new trust grant or token
+   fallback is introduced. Retention/tenant-safe projections assert the exact
+   nine-owner set, and the canonical Containerfile regression pins the new
+   activation paths while preserving its non-root/fixture-residue checks.
 
 ## Reproducible Admission
 
@@ -102,7 +108,7 @@ and business rows were not mutated by this acceptance.
 - Protected JUnit: `reports/mybee/w80-ca00za9c-c/protected-owner-regression.xml`.
 - HR coverage: `reports/quality/w80-ca00za9c-c-hr.json`.
 - Ownership preflight: `1971` files, zero resolved missing/duplicate assignments.
-  Only two reviewed source digests were refreshed; execution classes, owners
+  Only three reviewed source digests were refreshed; execution classes, owners
   and observed risk signals remain unchanged.
 - Both new immutable builders reproduce their checked-in artifacts; the prior
   lock/registry and signed Skill bytes remain unchanged. Contract validation
@@ -110,7 +116,17 @@ and business rows were not mutated by this acceptance.
 
 Expanded focused regression passes `649` tests with one opt-in protected
 journey skipped (`reports/mybee/w80-ca00za9c-c/focused-regression.xml`). The
-committed-head two-lane Checkpoint is pending.
+parallel runner regression passes `48` tests. The first committed-head two-lane
+Checkpoint (`a5d0b779`, `2047.541s`) FAILed with seven tests: AG five (three
+initialization failures and two eight-owner assertions), runtime one (the same
+AG initialization), AE one (old activation-path assertion). Seven other owner
+lanes passed. Serial lanes and combined coverage were not executed; this is not
+a partial PASS. Receipt:
+`reports/quality/parallel/w80-ca00za9c-c-checkpoint-a5d0b779-20261224/checkpoint.json`.
+
+The follow-up source fix and reviewed assertions require a fresh committed-head
+two-lane Checkpoint; its result is pending. Focused follow-up regression passes
+all `71` tests (`reports/mybee/w80-ca00za9c-c/owner-followup-regression.xml`).
 Prior failed receipts remain preserved in their original run directory
 and are not relabelled as successful evidence. Runs overlap and are not additive
 counts of distinct tests. This source/protected acceptance is not an OCI rebuild,

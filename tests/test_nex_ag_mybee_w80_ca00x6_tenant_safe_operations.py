@@ -190,6 +190,7 @@ def test_projector_cursor_is_window_and_tenant_bound() -> None:
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     )
 
     with pytest.raises(AgTenantSafeOperationsError, match="another scope"):
