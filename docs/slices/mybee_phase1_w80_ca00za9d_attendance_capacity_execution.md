@@ -13,7 +13,7 @@
 | Slice | Scope | State |
 |---|---|---|
 | `.9D.1` | Authenticated authority and runtime composition | CLOSED |
-| `.9D.2` | Effective schedule and business-date resolution | PENDING |
+| `.9D.2` | Effective schedule and business-date resolution | CLOSED |
 | `.9D.3` | Deterministic daily attendance | PENDING |
 | `.9D.4` | Approved effects and correction reconciliation | PENDING |
 | `.9D.5` | Employee-interval monthly capacity | PENDING |
@@ -69,3 +69,20 @@ OA/WC/EOS/HR test databases; this is not installed Compose/TLS evidence.
 Receipts: `reports/quality/w80-ca00za9d1-gate.json` and
 `reports/quality/w80-ca00za9d1.json`. Focused authority/API/legacy regressions:
 `148 passed`. D.2-D.7 remain pending; C-C locks/NSL artifacts are unchanged.
+
+## D.2 Result
+
+The existing policy fields determine UTC observation windows from the local
+business date, including START_DATE/END_DATE overnight attribution and core
+time. Calendar/assignment/policy effective ranges and matching timezone are
+mandatory. DST nonexistent/ambiguous boundaries fail closed. Required minutes
+are bounded by both calendar and schedule; holiday capacity remains zero.
+SQL now observes adjacent-date access evidence and validates the calendar's
+release interval and policy's tenant/company, rather than splitting at midnight.
+No assignment-overlap guard is relaxed; this Slice consumes already approved
+non-overlapping assignments and does not invent retroactive schedule authority.
+
+Strict HR Gate: `436 passed`, no skips, statement `99.27%`, branch `98.59%`.
+Receipts: `reports/quality/w80-ca00za9d2-gate.json` and
+`reports/quality/w80-ca00za9d2.json`. The 16 new window tests plus D.1 focused
+tests pass (`44`). No migration or new storage is required.

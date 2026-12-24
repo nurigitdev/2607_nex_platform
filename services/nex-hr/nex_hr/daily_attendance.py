@@ -223,17 +223,19 @@ class SqlAlchemyDayRevisionStore:
 class SqlAlchemyDailyEvidenceSource:
     def __init__(self, sessions: sessionmaker[Session]) -> None: self._sessions = sessions
     def collect(self, tenant_id, company_id, employee_ref, business_date):
+        from .attendance_schedule import schedule_window
         with self._sessions() as session:
-            calendar = session.execute(text("""SELECT r.*, d.calendar_date, d.day_kind, d.required_minutes AS day_required_minutes, d.semantic_hash AS day_semantic_hash FROM hr_work_calendar_release r JOIN hr_work_calendar_day d ON d.release_id=r.release_id WHERE r.tenant_id=:tenant_id AND r.company_id=:company_id AND d.calendar_date=:business_date ORDER BY r.revision DESC LIMIT 1"""), locals()).mappings().one_or_none()
+            calendar = session.execute(text("""SELECT r.*, d.calendar_date, d.day_kind, d.required_minutes AS day_required_minutes, d.semantic_hash AS day_semantic_hash FROM hr_work_calendar_release r JOIN hr_work_calendar_day d ON d.release_id=r.release_id WHERE r.tenant_id=:tenant_id AND r.company_id=:company_id AND d.calendar_date=:business_date AND r.effective_from<=:business_date AND r.effective_until>=:business_date ORDER BY r.revision DESC LIMIT 1"""), locals()).mappings().one_or_none()
             assignment = session.execute(text("""SELECT a.* FROM hr_employee_schedule_assignment a WHERE a.tenant_id=:tenant_id AND a.company_id=:company_id AND a.employee_ref=:employee_ref AND a.effective_from<=:business_date AND (a.effective_until IS NULL OR a.effective_until>=:business_date) LIMIT 1"""), locals()).mappings().one_or_none()
-            policy = None if assignment is None else session.execute(text("SELECT * FROM hr_work_schedule_policy WHERE policy_id=:policy_id"), {"policy_id": assignment["policy_id"]}).mappings().one_or_none()
-            if policy is None: return {"calendar": dict(calendar) if calendar else None, "schedule": None, "events": [], "leave_events": [], "exceptions": []}
-            zone = ZoneInfo(policy["timezone_name"]); start = datetime.combine(business_date, time.min, zone).astimezone(UTC); end = (datetime.combine(business_date, time.min, zone) + timedelta(days=1)).astimezone(UTC)
+            policy = None if assignment is None else session.execute(text("SELECT * FROM hr_work_schedule_policy WHERE policy_id=:policy_id AND tenant_id=:tenant_id AND company_id=:company_id"), {"policy_id": assignment["policy_id"], "tenant_id": tenant_id, "company_id": company_id}).mappings().one_or_none()
+            if policy is None or calendar is None: return {"calendar": dict(calendar) if calendar else None, "schedule": None, "events": [], "leave_events": [], "exceptions": []}
+            window = schedule_window(business_date, calendar, assignment, policy)
+            start, end = window["collection_start"], window["collection_end"]
             params = {"tenant_id": tenant_id, "company_id": company_id, "employee_ref": employee_ref, "start": start, "end": end, "business_date": business_date}
             events = session.execute(text("""SELECT event_id,event_type,occurred_at,semantic_hash,is_late,is_out_of_order FROM hr_attendance_event WHERE tenant_id=:tenant_id AND company_id=:company_id AND employee_ref=:employee_ref AND occurred_at>=:start AND occurred_at<:end ORDER BY occurred_at,event_id"""), params).mappings().all()
             leave = session.execute(text("""SELECT leave_event_id,leave_class,event_kind,quantity_minutes,effective_date,semantic_hash FROM hr_leave_balance_event WHERE tenant_id=:tenant_id AND company_id=:company_id AND employee_ref=:employee_ref AND effective_date=:business_date ORDER BY recorded_at,leave_event_id"""), params).mappings().all()
             exceptions = session.execute(text("""SELECT exception_id,exception_kind,effective_from,effective_until,recognized_minutes,semantic_hash FROM hr_attendance_exception WHERE tenant_id=:tenant_id AND company_id=:company_id AND employee_ref=:employee_ref AND effective_from<:end AND effective_until>:start ORDER BY effective_from,exception_id"""), params).mappings().all()
-        return {"calendar": dict(calendar) if calendar else None, "schedule": {"assignment": dict(assignment), "policy": dict(policy)}, "events": [dict(v) for v in events], "leave_events": [dict(v) for v in leave], "exceptions": [dict(v) for v in exceptions]}
+        return {"calendar": dict(calendar), "schedule": {"assignment": dict(assignment), "policy": dict(policy), "window": window}, "events": [dict(v) for v in events], "leave_events": [dict(v) for v in leave], "exceptions": [dict(v) for v in exceptions]}
 
 
 def _derive(evidence):
