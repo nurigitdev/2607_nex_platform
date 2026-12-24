@@ -333,7 +333,7 @@ def test_default_client_and_openapi_contract(monkeypatch) -> None:
             encoding="utf-8"
         )
     )
-    assert contract["info"]["version"] == "1.7.0"
+    assert contract["info"]["version"] == "1.8.0-w80-ca00za8"
     paths = contract["paths"]
     assert paths["/api/v1/administration/capabilities"]["get"][
         "operationId"

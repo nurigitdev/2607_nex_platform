@@ -48,6 +48,7 @@ DEMO_ROUTE_IDS = (
     "identity",
     "object-storage",
 )
+CANONICAL_ROUTE_IDS = (*DEMO_ROUTE_IDS[:8], "hr", *DEMO_ROUTE_IDS[8:])
 _IMAGE_ENV_BY_ARTIFACT = {
     "nex-oa-runtime": "NEX_OA_RUNTIME_IMAGE",
     "nex-ag-runtime": "NEX_AG_RUNTIME_IMAGE",
@@ -165,9 +166,9 @@ def admit_demo_compose_sources(
     http = _mapping(dynamic.get("http"), "Demo Traefik http")
     routers = _mapping(http.get("routers"), "Demo Traefik routers")
     route_services = _mapping(http.get("services"), "Demo Traefik services")
-    if tuple(routers) != DEMO_ROUTE_IDS or tuple(route_services) != DEMO_ROUTE_IDS:
+    if tuple(routers) != CANONICAL_ROUTE_IDS or tuple(route_services) != CANONICAL_ROUTE_IDS:
         errors.append("Demo Traefik route coverage or order drift")
-    for route_id, port in (("wc", 8106), ("eos", 8107), ("wa", 8108)):
+    for route_id, port in (("wc", 8106), ("eos", 8107), ("wa", 8108), ("hr", 8109)):
         router = _mapping(routers.get(route_id), f"router {route_id}")
         service = _mapping(route_services.get(route_id), f"route service {route_id}")
         if router.get("service") != route_id or router.get("tls") != {}:
@@ -185,7 +186,7 @@ def admit_demo_compose_sources(
         "dynamic_digest": _digest(dynamic_text),
         "added_service_count": len(DEMO_ADDED_SERVICE_IDS),
         "installed_process_count": len(DEMO_INSTALLED_PROCESS_IDS),
-        "route_count": len(DEMO_ROUTE_IDS),
+        "route_count": len(CANONICAL_ROUTE_IDS),
         "wc_eos_tls_routes": True,
         "raw_secret_included": False,
         "test_database_included": False,

@@ -1,8 +1,38 @@
 {
   "schema_version": "nex.mybee.agent-erp-operation-surface.v1",
   "surface_id": "mybee.w80.ca00v.installed-user-features",
-  "surface_version": "1.0.0",
+  "surface_version": "1.1.0",
   "feature_families": [
+    {
+      "feature_id": "HR.ATTENDANCE.SELF",
+      "web_routes": ["/attendance"],
+      "source_refs": ["apps/nex-ae-web/src/features/attendance/AttendancePage.tsx", "services/nex-ae-api/nex_ae_api/attendance_facade.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-hr",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "HR.ATTENDANCE.OPERATIONS",
+      "web_routes": ["/attendance-operations"],
+      "source_refs": ["apps/nex-ae-web/src/features/attendance/AttendancePage.tsx", "services/nex-hr/nex_hr/attendance_projection_api.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-hr",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": [],
+      "runtime_state": "INSTALLED"
+    },
+    {
+      "feature_id": "HR.LEAVE_ENTITLEMENT.MANUAL",
+      "web_routes": [],
+      "source_refs": ["services/nex-ae-api/nex_ae_api/attendance_facade.py", "services/nex-hr/nex_hr/leave_entitlement_api.py"],
+      "execution_class": "API_ONLY",
+      "owner_service": "nex-hr",
+      "wc_purpose": "NONE",
+      "canonical_operation_ids": ["HR.LEAVE_ENTITLEMENT.ISSUE", "HR.LEAVE_ENTITLEMENT.ADJUST"],
+      "runtime_state": "INSTALLED"
+    },
     {
       "feature_id": "WORKSPACE.CHAT_AND_PROGRESS",
       "web_routes": ["/workspace"],

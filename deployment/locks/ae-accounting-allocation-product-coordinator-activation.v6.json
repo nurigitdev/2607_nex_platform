@@ -1,0 +1,32 @@
+{
+  "schema_version": "ae.accounting_allocation_coordinator_activation.v1",
+  "activation_state": "ACTIVE",
+  "coordinator": {
+    "coordinator_id": "MYBEE.ACCOUNTING.ALLOCATION",
+    "coordinator_version": "1.0.0",
+    "registration_hash": "sha256:32b7d2ecfe2f4891de726bf9fbaea1433733be171bb86dcb0e9cbcdc5cff3ab9"
+  },
+  "product_capability_registry_hash": "sha256:6fe0eba818dd86e618ecf9f12f6897c896f132f242498a2f9c075262112ed16e",
+  "preparation_adapter_source_identity": "nex-ae:accounting-allocation-immediate-preparation:v1",
+  "materializer_source_identity": "nex-ae:accounting-allocation-plan-materializer:ae.accounting_allocation_plan.v1",
+  "skill_bundle_locks": [
+    {
+      "capability_id": "FINANCE.COST_ALLOCATION.RUN",
+      "capability_version": "1.0.0",
+      "capability_registration_hash": "sha256:f8143895f2368ccc31a2f6a0bf3baf391fc706f6fe313abaf21b94a57d8aa800",
+      "bundle_id": "nex-mybee-w80-ca00za9cc-read-contract-reconciliation-v11",
+      "bundle_manifest_ref": "deployment-lock://ae-mybee-m1-signed-skill-checkpoint.v11",
+      "skill_id": "MYBEE.D04.ACCOUNTING_ALLOCATION",
+      "exact_skill_version": "1.0.0",
+      "skill_semantic_hash": "sha256:622204f6f9f485114b6f028e7921fc4b3b51bada2b73eac085115bf21b1797bd"
+    }
+  ],
+  "runtime_assignment_handlers": [
+    "EXECUTABLE_STEP"
+  ],
+  "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
+  "rollback_receipt_hash": "sha256:9dc9c979ee663a62fcb1b7767721a999130a17f96e9e06f83be7ce729aa0ddb9",
+  "content_included": false,
+  "secret_included": false,
+  "content_hash": "sha256:a15cd2014d8d8181d84b0e64eb3d951e1e3cc3708af305979198142309ae7a2d"
+}

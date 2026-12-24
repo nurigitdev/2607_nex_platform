@@ -606,6 +606,7 @@ def _verify_temporal_read_operation_admission(
     admitted_paths = (
         "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
         "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v2.json",
     )
     admission_ref = _text(
         record.get("contract_admission_ref"), "contract_admission_ref"
@@ -634,6 +635,9 @@ def _verify_temporal_read_operation_admission(
         or record.get("contract_admission_hash") != observed_hash
     ):
         _fail("M1_TEMPORAL_READ_ADMISSION_HASH_MISMATCH", str(supplied_hash))
+    if expected_path.endswith("organization-read-artifact-admission.v2.json"):
+        _verify_ref(repository_root, admission["openapi"], "path", "sha256")
+        _verify_ref(repository_root, admission["equivalence_baseline"], "path", "sha256")
     try:
         index = int(admission_ref.removeprefix(prefix))
         operation = admission["operations"][index]
@@ -656,6 +660,9 @@ def _verify_temporal_read_operation_admission(
             "M1_TEMPORAL_READ_ADMISSION_OPERATION_INVALID",
             str(record.get("capability_id")),
         )
+    if expected_path.endswith("organization-read-artifact-admission.v2.json"):
+        for field in ("request_schema", "response_schema"):
+            _verify_ref(repository_root, operation[field], "path", "sha256")
     if operation.get("request_schema", {}).get("path") != record.get(
         "input_contract_ref"
     ) or operation.get("response_schema", {}).get("path") != record.get(

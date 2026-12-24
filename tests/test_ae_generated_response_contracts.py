@@ -157,7 +157,7 @@ def test_openapi_exposes_owner_response_and_metadata_only_lineage() -> None:
         "/api/v1/chat/interactions/{interaction_id}/response"
     ]["get"]
 
-    assert spec["info"]["version"] == "1.7.0"
+    assert spec["info"]["version"] == "1.8.0-w80-ca00za8"
     assert operation["operationId"] == "getAeGeneratedResponse"
     assert (
         operation["responses"]["200"]["content"]["application/json"]["schema"]

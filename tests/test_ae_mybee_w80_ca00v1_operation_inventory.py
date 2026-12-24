@@ -17,9 +17,9 @@ def test_repository_inventory_freezes_exact_installed_and_activation_truth() -> 
     assert result["status"] == "PASS"
     assert result["issues"] == []
     assert result["counts"] == {
-        "protected_web_routes": 15,
-        "feature_families": 15,
-        "owner_service_openapi_operations": 144,
+        "protected_web_routes": 17,
+        "feature_families": 18,
+        "owner_service_openapi_operations": 147,
         "finance_project_openapi_operations": 100,
         "frozen_w70_tools": 18,
         "current_canonical_tools": 19,
@@ -118,7 +118,8 @@ def test_activation_lock_drift_fails_closed(monkeypatch) -> None:
 def test_feature_surface_drift_is_reported_without_runtime_mutation() -> None:
     surface = json.loads((ROOT / inventory.SURFACE_PATH).read_text(encoding="utf-8"))
     surface = copy.deepcopy(surface)
-    surface["feature_families"][0]["canonical_operation_ids"] = [
+    feature = next(item for item in surface["feature_families"] if item["feature_id"] == "WORKSPACE.CHAT_AND_PROGRESS")
+    feature["canonical_operation_ids"] = [
         "FINANCE.NOT_INSTALLED.GET"
     ]
     openapi = inventory._openapi_operations(
@@ -136,7 +137,7 @@ def test_feature_surface_drift_is_reported_without_runtime_mutation() -> None:
 def test_summary_and_main_write_stable_evidence(tmp_path: Path, capsys) -> None:
     result = inventory.run_inventory()
     assert inventory.summary_line(result) == (
-        "mybee_w80_ca00v1_operation_inventory=pass features=15 owner_ops=144 "
+        "mybee_w80_ca00v1_operation_inventory=pass features=18 owner_ops=147 "
         "canonical_tools=19 active=11 issues=0"
     )
 

@@ -4,21 +4,12 @@ import importlib
 from collections.abc import Mapping
 from typing import Any
 
+from nex_runtime.canonical_platform_trust import CANONICAL_PLATFORM_OWNERS
+
 MYBEE_PRODUCT_ADMISSION_SCHEMA_VERSION = "ae.mybee_product_admission.v1"
 EXPECTED_DOMAIN_ID = "mybee"
 EXPECTED_PACKAGE_VERSION = "0.1.0"
-EXPECTED_PLATFORM_OWNERS = frozenset(
-    {
-        "nex-oa",
-        "nex-ae-api",
-        "nex-wc",
-        "nex-eos",
-        "nex-wa",
-        "nex-cx",
-        "nex-mo",
-        "nex-ag",
-    }
-)
+EXPECTED_PLATFORM_OWNERS = frozenset(CANONICAL_PLATFORM_OWNERS)
 REQUIRED_CONSUMER_EXPORTS = (
     "HttpVoucherCandidateProviderTransport",
     "NexVoucherCandidateClient",
@@ -59,7 +50,10 @@ def inspect_mybee_product_package() -> dict[str, Any]:
         issues.append("MYBEE_DOMAIN_ID_MISMATCH")
     if package_version != EXPECTED_PACKAGE_VERSION:
         issues.append("MYBEE_PACKAGE_VERSION_MISMATCH")
-    if set(platform_owners) != EXPECTED_PLATFORM_OWNERS:
+    if (
+        set(platform_owners) != EXPECTED_PLATFORM_OWNERS
+        or len(platform_owners) != len(EXPECTED_PLATFORM_OWNERS)
+    ):
         issues.append("MYBEE_PLATFORM_OWNER_SET_MISMATCH")
     if consumer_exports != REQUIRED_CONSUMER_EXPORTS:
         issues.append("MYBEE_VOUCHER_CONSUMER_EXPORT_MISSING")

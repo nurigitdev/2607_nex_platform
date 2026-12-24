@@ -27,6 +27,7 @@ TOKEN_AUDIENCES = frozenset(
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     }
 )
 COMMON_REQUIRED_HEADERS = ("alg", "typ", "kid")

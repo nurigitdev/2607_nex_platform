@@ -10,6 +10,7 @@ import pytest
 import yaml
 from nex_runtime import demo_compose
 from nex_runtime.demo_compose import (
+    CANONICAL_ROUTE_IDS,
     DEMO_ADDED_SERVICE_IDS,
     DEMO_INSTALLED_PROCESS_IDS,
     DEMO_ROUTE_IDS,
@@ -75,6 +76,14 @@ def _canonical_release_report() -> dict:
             "local_tag": "canonical/nex-wa-runtime:current",
         },
     )
+    hr_digest = "sha256:" + "a" * 64
+    report["image_build"]["artifacts"].insert(-1, {
+        "artifact_id": "nex-hr-runtime",
+        "image_reference": f"local/nex-hr-runtime@{hr_digest}",
+        "image_id": hr_digest,
+        "manifest_digest": hr_digest,
+        "local_tag": "canonical/nex-hr-runtime:current",
+    })
     return report
 
 
@@ -117,6 +126,7 @@ def _canonical_rendered() -> dict:
     rendered["name"] = "nex-platform-canonical"
     rendered["services"].update(
         {
+            "nex-hr": {"image": "local/nex-hr-runtime@sha256:" + "a" * 64, "restart": "unless-stopped"},
             "nex-wa": {"image": reference, "restart": "unless-stopped"},
             "nex-wa-evidence-consumer": {
                 "image": reference,
@@ -141,6 +151,7 @@ def _canonical_rendered() -> dict:
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
         "nex-ae-agent-runtime-worker",
         "nex-wc-assignment-dispatch-worker",
         "nex-wc-event-delivery-worker",
@@ -195,7 +206,7 @@ def test_demo_compose_sources_are_exact_and_secret_free() -> None:
     assert result["status"] == "ADMITTED"
     assert result["added_service_count"] == len(DEMO_ADDED_SERVICE_IDS)
     assert result["installed_process_count"] == len(DEMO_INSTALLED_PROCESS_IDS)
-    assert result["route_count"] == len(DEMO_ROUTE_IDS)
+    assert result["route_count"] == len(CANONICAL_ROUTE_IDS)
     assert result["wc_eos_tls_routes"] is True
     assert result["raw_secret_included"] is False
     assert (
@@ -549,7 +560,7 @@ def test_protected_render_runner_with_fake_compose(
 
     assert source["status"] == "SOURCE_ADMITTED"
     assert result["status"] == "PASS"
-    assert result["render"]["service_count"] == 18
+    assert result["render"]["service_count"] == 19
     assert result["secret_included"] is False
 
 

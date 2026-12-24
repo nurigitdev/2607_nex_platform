@@ -402,9 +402,9 @@ def test_canonical_deployment_uses_exact_temporal_release_set() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v10.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v11.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v11.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v11.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v11.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v12.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v12.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v12.json") == 2
     assert compose.count("tool_catalog.v8.json") == 2
     assert "ae-mybee-m1-signed-skill-checkpoint.v8.json" not in compose

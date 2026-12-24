@@ -1170,6 +1170,19 @@ def test_s20_image_builder_stages_product_runtime_bundle(
         "domains/mybee/catalog/work_codes/schema.json": "{}\n",
     }
     promoted_release_files = (
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v12.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v12.json",
+        "deployment/locks/ae-mybee-m1-runtime-admission.v12.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v12.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v12.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v6.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v6.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v11.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v2.json",
+        "deployment/locks/ae-mybee-w80-ca00za9cc-read-rollback.v1.json",
+        "contracts/admissions/nex_eos/w80_hr_owner_read_equivalence_baseline.v1.json",
+        "domains/mybee/skills/d04_accounting/organization_read_manifest.v4.json",
+        "domains/mybee/skills/d12_project/organization_read_manifest.v4.json",
         "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v11.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v11.json",
@@ -1255,6 +1268,8 @@ def test_s20_image_builder_stages_product_runtime_bundle(
     )
 
     assert (context / "wheel/nsl.whl").read_bytes() == b"wheel"
+    for relative in promoted_release_files:
+        assert (context / "repository" / relative).is_file(), relative
     assert not (context / "skill").exists()
     assert sorted(
         path.relative_to(context / "config").as_posix()

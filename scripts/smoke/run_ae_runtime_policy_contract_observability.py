@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 from typing import Any, Mapping
@@ -33,6 +34,15 @@ from scripts.quality.validate_contracts import validate_contract_tree  # noqa: E
 
 def _load_json(path: str) -> dict[str, Any]:
     return json.loads((ROOT / path).read_text(encoding="utf-8"))
+
+
+def _openapi_version_core(value: str) -> tuple[int, int, int] | None:
+    match = re.fullmatch(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+        r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+        r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?", value,
+    )
+    return tuple(int(part) for part in match.groups()) if match else None
 
 
 def run_ae_runtime_policy_contract_observability() -> dict[str, Any]:
@@ -112,6 +122,7 @@ def run_ae_runtime_policy_contract_observability() -> dict[str, Any]:
     validation = validate_contract_tree(ROOT / "contracts")
     serialized_event = json.dumps(event, sort_keys=True)
     details = event["details"]
+    version_core = _openapi_version_core(str(openapi["info"]["version"]))
     checks = {
         "contract_tree_valid": validation.ok,
         "schema_count_hardened": validation.schema_count >= 96,
@@ -127,10 +138,7 @@ def run_ae_runtime_policy_contract_observability() -> dict[str, Any]:
             "generation_policy_package_schema_version"
         ]
         == "ae_generation_policy_package.v1",
-        "openapi_version_hardened": tuple(
-            int(part) for part in str(openapi["info"]["version"]).split(".")
-        )
-        >= (1, 1, 0),
+        "openapi_version_hardened": version_core is not None and version_core >= (1, 1, 0),
         "runtime_routes_documented": all(
             route in openapi["paths"]
             for route in (

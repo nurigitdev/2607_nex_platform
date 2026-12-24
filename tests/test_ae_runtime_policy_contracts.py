@@ -152,7 +152,7 @@ def test_openapi_exposes_runtime_policy_contracts() -> None:
         )
     )
 
-    assert spec["info"]["version"] == "1.7.0"
+    assert spec["info"]["version"] == "1.8.0-w80-ca00za8"
     assert {
         "/api/v1/runtime-policies",
         "/api/v1/runtime-policies/resolve",

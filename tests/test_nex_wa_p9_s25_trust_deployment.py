@@ -25,6 +25,13 @@ from nex_runtime.runtime_profiles import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+WA_TRUST_EDGES = (
+    "NEX_AE_TO_WA_SERVICE_TOKEN",
+    "NEX_WA_TO_AE_SERVICE_TOKEN",
+    "NEX_WA_TO_WC_SERVICE_TOKEN",
+    "NEX_WA_TO_OA_SERVICE_TOKEN",
+    "NEX_WA_TO_EOS_SERVICE_TOKEN",
+)
 
 
 class Resolver:
@@ -78,13 +85,7 @@ def _yaml(path: str) -> dict:
 
 
 def test_current_signed_trust_inventory_closes_wa_inbound_and_outbound_edges() -> None:
-    assert CURRENT_SIGNED_TRUST_ENV_NAMES[-5:] == (
-        "NEX_AE_TO_WA_SERVICE_TOKEN",
-        "NEX_WA_TO_AE_SERVICE_TOKEN",
-        "NEX_WA_TO_WC_SERVICE_TOKEN",
-        "NEX_WA_TO_OA_SERVICE_TOKEN",
-        "NEX_WA_TO_EOS_SERVICE_TOKEN",
-    )
+    assert tuple(name for name in CURRENT_SIGNED_TRUST_ENV_NAMES if name in WA_TRUST_EDGES) == WA_TRUST_EDGES
     assert len(CURRENT_SIGNED_TRUST_ENV_NAMES) == len(
         set(CURRENT_SIGNED_TRUST_ENV_NAMES)
     )
@@ -98,7 +99,7 @@ def test_current_protected_profile_fails_closed_without_each_wa_trust_edge() -> 
     )
     baseline = {name: f"configured-{index}" for index, name in enumerate(required)}
 
-    for name in CURRENT_SIGNED_TRUST_ENV_NAMES[-5:]:
+    for name in WA_TRUST_EDGES:
         environment = dict(baseline)
         environment.pop(name)
         with pytest.raises(RuntimeProfileError, match=name):

@@ -40,6 +40,7 @@ SERVICE_IDS = (
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 )
 
 DEFAULT_WORKER_STALE_AFTER_SECONDS = 60

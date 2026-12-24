@@ -108,7 +108,7 @@ def test_historical_and_current_manifests_remain_compatible() -> None:
     assert historical_projection["job_claiming_background_count"] == 1
     assert historical_projection["lifecycle_only_background_count"] == 6
 
-    assert current_projection["entrypoint_count"] == 21
+    assert current_projection["entrypoint_count"] == 22
     assert current_projection["background_entrypoint_count"] == 12
     assert current_projection["domain_work_background_count"] == 6
     assert current_projection["job_claiming_background_count"] == 4
@@ -117,7 +117,7 @@ def test_historical_and_current_manifests_remain_compatible() -> None:
     assert current_projection["outbox_publishing_background_count"] == 1
     assert current_projection["scheduled_maintenance_background_count"] == 0
     assert current_projection["capability_counts"] == {
-        "request_serving": 8,
+        "request_serving": 9,
         "static_serving": 1,
         "job_claiming": 4,
         "event_delivering": 1,

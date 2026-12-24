@@ -266,8 +266,12 @@ def _feature_inventory(
         ]
         for ref in missing_sources:
             issues.append(f"source_missing:{feature_id}:{ref}")
+        feature_operations = openapi_operations
+        if raw["canonical_operation_ids"] and raw["owner_service"] != "nex-eos":
+            owner_path = root / "contracts/openapi" / (raw["owner_service"] + ".openapi.yaml")
+            feature_operations = _openapi_operations(_yaml(owner_path)) if owner_path.is_file() else {}
         missing_operations = sorted(
-            set(raw["canonical_operation_ids"]) - set(openapi_operations)
+            set(raw["canonical_operation_ids"]) - set(feature_operations)
         )
         for operation_id in missing_operations:
             issues.append(f"operation_missing:{feature_id}:{operation_id}")

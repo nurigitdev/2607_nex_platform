@@ -40,6 +40,7 @@ PLATFORM_BACKEND_IDS = {
     "nex-wc",
     "nex-eos",
     "nex-wa",
+    "nex-hr",
 }
 
 
@@ -189,9 +190,9 @@ def test_all_first_class_registries_include_wa_without_partial_registration() ->
     assert target_ids == PLATFORM_BACKEND_IDS
     assert set(HEARTBEAT_SERVICE_IDS) == PLATFORM_BACKEND_IDS
     assert set(SERVICE_LOG_IDS) == PLATFORM_BACKEND_IDS
-    assert KNOWN_SERVICE_IDS == PLATFORM_BACKEND_IDS
+    assert KNOWN_SERVICE_IDS == PLATFORM_BACKEND_IDS | {"nex-hr-attendance-collector"}
     assert SIGNED_TOKEN_AUDIENCES == PLATFORM_BACKEND_IDS
-    assert OA_SERVICE_IDS == PLATFORM_BACKEND_IDS
+    assert OA_SERVICE_IDS == PLATFORM_BACKEND_IDS | {"nex-hr-attendance-collector"}
     assert TOKEN_AUDIENCES == PLATFORM_BACKEND_IDS
     assert "nex-wa" not in SERVICE_RUNTIME_OPERATION_SPECS
 
@@ -205,7 +206,8 @@ def test_endpoint_database_and_developer_tool_registration_is_exact() -> None:
     assert endpoint.base_url == "http://127.0.0.1:8108"
     assert service_database_env_prefix("nex-wa") == "NEX_WA"
     assert run_service.SERVICE_MODULES["nex-wa"] == "nex_wa.main:app"
-    assert run_all_services.SERVICES[-1] == "nex-wa"
+    assert run_all_services.SERVICES.count("nex-wa") == 1
+    assert set(run_all_services.SERVICES) == PLATFORM_BACKEND_IDS
     assert "nex-wa" in run_tiered_quality_gate.SERVICE_PROFILES
 
 

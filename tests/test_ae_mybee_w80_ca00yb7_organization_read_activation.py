@@ -93,8 +93,11 @@ def _organization_result(*, operation_id: str, schema_version: str, item: bool) 
 
 
 def test_artifact_and_release_builders_are_reproducible() -> None:
+    historical = subprocess.run([sys.executable, str(ARTIFACT_BUILDER)], cwd=ROOT, check=False, capture_output=True, text=True)
+    assert historical.returncode == 1
+    assert historical.stdout.strip() == "mybee_w80_ca00yb7_organization_read_artifacts=drift openapi"
     for builder, marker in (
-        (ARTIFACT_BUILDER, "mybee_w80_ca00yb7_organization_read_artifacts=pass"),
+        (ROOT / "scripts/quality/build_mybee_w80_ca00za9cc_read_admission.py", "mybee_w80_ca00za9cc_read_admission=pass"),
         (RELEASE_BUILDER, "mybee_w80_ca00yb7_organization_read_release=pass"),
     ):
         completed = subprocess.run(
@@ -355,8 +358,8 @@ def test_canonical_deployment_uses_exact_organization_read_release_set() -> None
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v10.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v11.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v11.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v11.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v11.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v12.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v12.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v12.json") == 2
     assert compose.count("tool_catalog.v8.json") == 2

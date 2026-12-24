@@ -261,7 +261,7 @@ def test_source_admission_and_skip_are_metadata_only(tmp_path: Path) -> None:
     assert source["compose_source_count"] == 4
     assert skipped["status"] == "SOURCE_ADMITTED"
     assert skipped["executed"] is False
-    assert "owners=8" in summary_line(skipped)
+    assert "owners=9" in summary_line(skipped)
 
     for relative in (
         "deployment/compose/s143-staging.compose.yaml",

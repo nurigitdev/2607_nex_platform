@@ -15,19 +15,27 @@ for source in (
     sys.path.insert(0, str(source))
 
 from nex_ae_api.accounting_allocation_product_coordinator import (
-    CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH,
-    CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH,
     build_accounting_allocation_activation_documents,
 )
 from nex_ae_api.product_capabilities import load_product_capability_registry
 from nex_ae_api.product_coordinator_activation import (
-    DEFAULT_ACTIVATION_PATH,
-    DEFAULT_ROLLBACK_PATH,
     build_product_coordinator_activation_documents,
 )
 
 CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
-    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v11.json"
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v12.json"
+)
+DEFAULT_ACTIVATION_PATH = (
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v12.json"
+)
+DEFAULT_ROLLBACK_PATH = (
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v12.json"
+)
+CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v6.json"
+)
+CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v6.json"
 )
 
 
@@ -38,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=CANONICAL_PRODUCT_CAPABILITY_REGISTRY,
     )
-    parser.add_argument("--release-version", type=int, default=11)
+    parser.add_argument("--release-version", type=int, default=12)
     parser.add_argument(
         "--activation-output", type=Path, default=DEFAULT_ACTIVATION_PATH
     )
@@ -70,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         ),
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if json.loads(path.read_text(encoding="utf-8")) != value:
+                raise ValueError("Refusing to rewrite immutable coordinator lock")
+            continue
         path.write_text(
             json.dumps(value, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",

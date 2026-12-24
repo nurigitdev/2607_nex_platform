@@ -82,7 +82,7 @@ def test_openapi_freezes_protected_read_only_route_and_strict_projection() -> No
     operation = route["get"]
     schemas = contract["components"]["schemas"]
 
-    assert contract["info"]["version"] == "1.7.0"
+    assert contract["info"]["version"] == "1.8.0-w80-ca00za8"
     assert set(route) == {"get"}
     assert operation["operationId"] == "getAeMvpAcceptanceOperationsProjection"
     assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {

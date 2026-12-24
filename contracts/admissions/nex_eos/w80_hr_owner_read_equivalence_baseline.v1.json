@@ -1,0 +1,942 @@
+{
+  "schema_version": "nex.mybee.read-operation-equivalence-baseline.v1",
+  "source_revision": "52b253c5130dde663caad3367e295d8d5f7d6dcd",
+  "openapi": {
+    "path": "contracts/openapi/nex-eos.openapi.yaml",
+    "sha256": "sha256:33f39f6bd48ffed5fdaf41bc20ac7e06a72582552b825933d3ce82ee9c99347e"
+  },
+  "previous_admission_hash": "sha256:a022780e0be1d512b0600c1126ead5fbc19d01a376a353041acc7b0141a128aa",
+  "operations": [
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.LIST",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1projects:temporal-list/post",
+      "contract": {
+        "operation": {
+          "operationId": "PROJECT.PROJECT.LIST.TEMPORAL",
+          "tags": [
+            "Project"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "project:project:read",
+          "x-nex-side-effect-free": true,
+          "x-nex-user-facing-project-identity": "project_code",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TemporalProjectListRequest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrganizationTemporalProjectListRequest"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Bounded owner-authorized temporal Project collection.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TemporalProjectResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Selector or cursor is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "404": {
+              "description": "No Project is visible in the authorized temporal scope."
+            },
+            "409": {
+              "description": "Authority or cursor binding changed."
+            },
+            "503": {
+              "description": "OA or EOS temporal evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationTemporalProjectListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_list_request.v3.schema.json"
+          },
+          "#/components/schemas/TemporalProjectListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_list_request.v2.schema.json"
+          },
+          "#/components/schemas/TemporalProjectResponse": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_response.v2.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "PROJECT.PROJECT.GET",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1projects:temporal-get/post",
+      "contract": {
+        "operation": {
+          "operationId": "PROJECT.PROJECT.GET.TEMPORAL",
+          "tags": [
+            "Project"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "project:project:read",
+          "x-nex-side-effect-free": true,
+          "x-nex-user-facing-project-identity": "project_code",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TemporalProjectGetRequest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrganizationTemporalProjectGetRequest"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "One owner-authorized temporal Project projection.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TemporalProjectResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Selector or Project reference is malformed or ambiguous."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "404": {
+              "description": "Project is absent from the authorized temporal scope."
+            },
+            "409": {
+              "description": "Authority changed during resolution."
+            },
+            "503": {
+              "description": "OA or EOS temporal evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationTemporalProjectGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_get_request.v3.schema.json"
+          },
+          "#/components/schemas/TemporalProjectGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_get_request.v2.schema.json"
+          },
+          "#/components/schemas/TemporalProjectResponse": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_temporal_response.v2.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "BUSINESS.PROPOSAL.LIST",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1business-proposals:temporal-list/post",
+      "contract": {
+        "operation": {
+          "operationId": "BUSINESS.PROPOSAL.LIST.TEMPORAL",
+          "tags": [
+            "Business Proposal",
+            "Organization"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "business:proposal:read",
+          "x-nex-side-effect-free": true,
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationProposalListRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Bounded organization-authorized proposal summaries."
+            },
+            "400": {
+              "description": "Selector or cursor is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current organization or proposal authority is denied."
+            },
+            "409": {
+              "description": "Authority or cursor binding changed."
+            },
+            "503": {
+              "description": "OA or EOS organization evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationProposalListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/organization_proposal_list_request.v1.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "BUSINESS.PROPOSAL.GET",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1business-proposals:temporal-get/post",
+      "contract": {
+        "operation": {
+          "operationId": "BUSINESS.PROPOSAL.GET.TEMPORAL",
+          "tags": [
+            "Business Proposal",
+            "Organization"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "business:proposal:read",
+          "x-nex-side-effect-free": true,
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationProposalGetRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "One organization-authorized proposal detail."
+            },
+            "400": {
+              "description": "Selector or proposal number is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current organization or proposal authority is denied."
+            },
+            "404": {
+              "description": "Proposal is absent from the authorized scope."
+            },
+            "503": {
+              "description": "OA or EOS organization evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationProposalGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/organization_proposal_get_request.v1.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.LIST",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1finance~1project-pnl:temporal-list/post",
+      "contract": {
+        "operation": {
+          "operationId": "FINANCE.PROJECT_PNL.LIST.TEMPORAL",
+          "tags": [
+            "Finance",
+            "Project"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "project:pnl:read",
+          "x-nex-side-effect-free": true,
+          "x-nex-temporal-membership-rule": "FULL_ACCOUNTING_PERIOD_CONTAINMENT",
+          "x-nex-payroll-privacy-policy": "project-pnl-privacy.v1",
+          "x-nex-implicit-reconcile": false,
+          "parameters": [
+            {
+              "name": "X-NeX-Tenant-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            {
+              "name": "X-NeX-Company-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "X-NeX-Subject-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TemporalProjectPnlListRequest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrganizationTemporalProjectPnlListRequest"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Authorized latest Project P&L projections for the temporal selector.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TemporalProjectPnlResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Selector or cursor is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current OA or payroll privacy authority is denied."
+            },
+            "409": {
+              "description": "Authority changed or a projection is stale."
+            },
+            "503": {
+              "description": "OA or EOS temporal evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/schemas/OrganizationTemporalProjectPnlListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_list_request.v2.schema.json"
+          },
+          "#/components/schemas/TemporalProjectPnlListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_list_request.v1.schema.json"
+          },
+          "#/components/schemas/TemporalProjectPnlResponse": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.PROJECT_PNL.GET",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1finance~1project-pnl:temporal-get/post",
+      "contract": {
+        "operation": {
+          "operationId": "FINANCE.PROJECT_PNL.GET.TEMPORAL",
+          "tags": [
+            "Finance",
+            "Project"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "project:pnl:read",
+          "x-nex-side-effect-free": true,
+          "x-nex-user-facing-project-identity": "project_code",
+          "x-nex-temporal-membership-rule": "FULL_ACCOUNTING_PERIOD_CONTAINMENT",
+          "x-nex-payroll-privacy-policy": "project-pnl-privacy.v1",
+          "x-nex-implicit-reconcile": false,
+          "parameters": [
+            {
+              "name": "X-NeX-Tenant-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            {
+              "name": "X-NeX-Company-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "X-NeX-Subject-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TemporalProjectPnlGetRequest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrganizationTemporalProjectPnlGetRequest"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Authorized immutable Project P&L projection for one period.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TemporalProjectPnlResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Selector or Project Code is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current OA or payroll privacy authority is denied."
+            },
+            "404": {
+              "description": "Projection is absent from the authorized temporal scope."
+            },
+            "409": {
+              "description": "Selector is ambiguous or the projection is stale."
+            },
+            "503": {
+              "description": "OA or EOS temporal evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/schemas/OrganizationTemporalProjectPnlGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_get_request.v3.schema.json"
+          },
+          "#/components/schemas/TemporalProjectPnlGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_get_request.v2.schema.json"
+          },
+          "#/components/schemas/TemporalProjectPnlResponse": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/project_pnl_temporal_response.v1.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER.LIST",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1vouchers:temporal-list/post",
+      "contract": {
+        "operation": {
+          "operationId": "FINANCE.VOUCHER.LIST.TEMPORAL",
+          "tags": [
+            "Finance",
+            "Organization"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "finance:voucher:read",
+          "x-nex-side-effect-free": true,
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationVoucherListRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Bounded organization-authorized Voucher lifecycle summaries."
+            },
+            "400": {
+              "description": "Selector or cursor is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current organization or Voucher authority is denied."
+            },
+            "409": {
+              "description": "Authority or cursor binding changed."
+            },
+            "503": {
+              "description": "OA or EOS organization evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationVoucherListRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/organization_voucher_list_request.v1.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "canonical_operation_id": "FINANCE.VOUCHER.GET",
+      "openapi_operation_ref": "#/paths/~1internal~1v2~1vouchers:temporal-get/post",
+      "contract": {
+        "operation": {
+          "operationId": "FINANCE.VOUCHER.GET.TEMPORAL",
+          "tags": [
+            "Finance",
+            "Organization"
+          ],
+          "security": [
+            {
+              "serviceBearer": []
+            }
+          ],
+          "x-nex-required-scopes": [
+            "service:call"
+          ],
+          "x-nex-business-scope": "finance:voucher:read",
+          "x-nex-side-effect-free": true,
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/TenantCodeHeader"
+            },
+            {
+              "$ref": "#/components/parameters/SubjectHeader"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationVoucherGetRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "One organization-authorized Voucher lifecycle detail."
+            },
+            "400": {
+              "description": "Selector or Voucher number is malformed."
+            },
+            "401": {
+              "description": "Service claim is missing or invalid."
+            },
+            "403": {
+              "description": "Current organization or Voucher authority is denied."
+            },
+            "404": {
+              "description": "Voucher is absent from the authorized scope."
+            },
+            "503": {
+              "description": "OA or EOS organization evidence is unavailable."
+            }
+          }
+        },
+        "path_context": {},
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "security_schemes": {
+          "serviceBearer": {
+            "type": "http",
+            "scheme": "bearer"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:8107"
+          }
+        ],
+        "references": {
+          "#/components/parameters/SubjectHeader": {
+            "name": "X-NeX-Subject-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "#/components/parameters/TenantCodeHeader": {
+            "name": "X-NeX-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            }
+          },
+          "#/components/schemas/OrganizationVoucherGetRequest": {
+            "type": "object",
+            "x-nex-canonical-json-schema": "schemas/service/nex_eos/organization_voucher_get_request.v1.schema.json"
+          }
+        }
+      }
+    }
+  ],
+  "content_hash": "sha256:20f719ec0775d9ab6c2b5583ee169dd0da804850563c443609821518eba9898f"
+}

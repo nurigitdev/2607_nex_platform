@@ -161,8 +161,11 @@ def test_current_platform_targets_add_wa_without_changing_demo_baseline() -> Non
         "nex-wc",
         "nex-eos",
         "nex-wa",
+        "nex-hr",
     ]
-    assert resolved[-1].target.expected_database_name == "nex_wa_dev"
+    by_service = {item.target.service_id: item.target for item in resolved}
+    assert by_service["nex-wa"].expected_database_name == "nex_wa_dev"
+    assert by_service["nex-hr"].expected_database_name == "nex_hr_dev"
     assert "current-secret" not in repr(resolved)
     with pytest.raises(
         DemoDatabaseGuardError,

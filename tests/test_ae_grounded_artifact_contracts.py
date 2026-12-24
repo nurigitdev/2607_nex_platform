@@ -95,7 +95,7 @@ def test_openapi_exposes_grounded_artifact_admission() -> None:
     operation = route["post"]
     schemas = spec["components"]["schemas"]
 
-    assert spec["info"]["version"] == "1.7.0"
+    assert spec["info"]["version"] == "1.8.0-w80-ca00za8"
     assert operation["operationId"] == "createAeGroundedResponseArtifact"
     assert operation["responses"]["202"]["content"]["application/json"][
         "schema"
