@@ -116,8 +116,8 @@ SURFACES = (
     ),
     Surface(
         "leave-balances",
-        "hr_approval_effect_service",
-        "get_leave_balance",
+        "hr_leave_entitlement_service",
+        "get_balance",
         "hr:leave-balance:read",
         "nex-ae-api",
         ApprovalEffectError,

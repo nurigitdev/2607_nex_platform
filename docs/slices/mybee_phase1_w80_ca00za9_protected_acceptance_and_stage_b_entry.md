@@ -44,6 +44,13 @@ branch `97.61%` (`335 passed`, no skips), clearing the HR coverage deficit.
 Entitlement implementation, EOS branch coverage and installed activation remain
 open; prior failed HR figures below are preserved historical measurements.
 
+Subsequent [A.9C-B](mybee_phase1_w80_ca00za9c_b_entitlement_api.md) implements
+manual HR entitlement issuance/adjustment and proven period consumption using
+existing storage. HR now passes its stricter owner Gate at statement `99.17%` /
+branch `98.33%`; actual four-owner PostgreSQL passes. Automatic policy/import
+sources, EOS quality/Checkpoint, daily/UI expansion and installed acceptance
+remain distinct unfinished boundaries; parent A.9 and Stage B stay blocked.
+
 ## Actual Database Work
 
 Both `nex_hr_test` and `nex_hr_dev` accept the expected `nex_hr_user` identity.

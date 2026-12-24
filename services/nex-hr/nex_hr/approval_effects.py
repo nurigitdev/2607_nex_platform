@@ -8,7 +8,17 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
-from sqlalchemy import JSON, Column, DateTime, Integer, String, Table, insert, text
+from sqlalchemy import (
+    JSON,
+    Column,
+    Date,
+    DateTime,
+    Integer,
+    String,
+    Table,
+    insert,
+    text,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -25,6 +35,8 @@ HR_APPROVAL_EFFECT_RECEIPT = Table(
     Column("effect_semantic_hash",String,nullable=False),Column("materialized_at",DateTime(timezone=True),nullable=False),
     Column("source_schema_version",String,server_default="legacy.v1",nullable=False),
     Column("effect_id",String),Column("event_id",String),Column("event_payload_hash",String),Column("authority_receipt_json",JSON),
+    Column("leave_class",String),Column("entitlement_period_start",Date),Column("entitlement_period_end",Date),
+    Column("entitlement_source_reference",String),Column("entitlement_source_revision",Integer),
 )
 
 APPROVAL_EFFECT_WRITE_SCOPE = "hr:approval-effect:write"

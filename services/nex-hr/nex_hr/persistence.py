@@ -40,6 +40,7 @@ HR_REQUIRED_MIGRATIONS = (
     "2706_hr_attendance_day_revision",
     "2707_hr_attendance_period_close",
     "2708_hr_effect_source_authority",
+    "2709_hr_leave_entitlement_authority",
 )
 
 EngineFactory = Callable[..., Engine]

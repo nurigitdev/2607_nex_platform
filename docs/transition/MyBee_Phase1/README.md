@@ -181,6 +181,16 @@ The PostgreSQL-enabled full HR owner Gate now passes at statement `98.87%` /
 branch `97.61%` (`335 passed`, no skips). This clears the HR coverage deficit,
 not entitlement activation, EOS coverage or parent `.9C` closure.
 
+W80-CA00Z-A.9C-B implements the
+[manual HR entitlement API and authority source](../../slices/mybee_phase1_w80_ca00za9c_b_entitlement_api.md):
+AE session-bound ISSUE/ADJUST, fresh OA/EOS company/employee authority,
+period-bound proven credits and atomic consumption/corrections using existing
+receipt/ledger tables. API and attendance-self balances share the proven basis;
+legacy amounts cannot fund leave. Actual four-owner PostgreSQL passes and the
+HR owner Gate reaches statement `99.17%` / branch `98.33%` (`392 passed`, no
+skips). Automated policy/import sources and installed activation are not claimed.
+EOS branch coverage and the planned Checkpoint still precede `.9C` closure.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

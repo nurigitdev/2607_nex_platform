@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX-HR API
-  version: 2.1.0-w80-ca00za9c
+  version: 2.1.0-w80-ca00za9cb
   description: Attendance SoR, immutable evidence, deterministic close, and privacy-minimized employee and HR operations projections.
 servers:
   - url: https://hr.nex-staging.test:8443
@@ -251,8 +251,322 @@ paths:
           description: Immutable monthly close and reopen history projection
         "403":
           description: AE service claim or HR operator scope denied
+  /internal/v1/leave-entitlements:issue:
+    post:
+      summary: Hr Entitlement Issue
+      operationId: HR.LEAVE_ENTITLEMENT.ISSUE
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrEntitlementCommand'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrEntitlementResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current HR or company authority denied
+        '409':
+          description: Replay, source, period or conservation conflict
+        '503':
+          description: Owner authority or persistence unavailable
+      security:
+      - bearerAuth: []
+      x-nex-required-user-scope: hr:leave-entitlement:issue
+  /internal/v1/leave-entitlements:adjust:
+    post:
+      summary: Hr Entitlement Adjust
+      operationId: HR.LEAVE_ENTITLEMENT.ADJUST
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrEntitlementCommand'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrEntitlementResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current HR or company authority denied
+        '409':
+          description: Replay, source, period or conservation conflict
+        '503':
+          description: Owner authority or persistence unavailable
+      security:
+      - bearerAuth: []
+      x-nex-required-user-scope: hr:leave-entitlement:adjust
 components:
   schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HrEntitlementCommand:
+      properties:
+        command_id:
+          type: string
+          format: uuid
+          title: Command Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Employee Ref
+        leave_class:
+          type: string
+          enum:
+          - ANNUAL_LEAVE
+          - HALF_DAY_LEAVE
+          - HOURLY_LEAVE
+          - SUMMER_LEAVE
+          - CONGRATULATORY_LEAVE
+          - UNPAID_LEAVE
+          - OTHER_POLICY_LEAVE
+          title: Leave Class
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        effective_date:
+          type: string
+          format: date
+          title: Effective Date
+        quantity_minutes:
+          type: integer
+          maximum: 527040.0
+          minimum: -527040.0
+          title: Quantity Minutes
+        source_kind:
+          type: string
+          enum:
+          - OPENING_BALANCE
+          - CORRECTION
+          title: Source Kind
+        source_reference:
+          type: string
+          maxLength: 160
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Source Reference
+        source_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Source Revision
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+        policy_reference:
+          type: string
+          maxLength: 160
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Policy Reference
+        policy_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Policy Version
+        policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Policy Hash
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: ^\S(?:[\s\S]*\S)?$
+          title: Reason
+        prior_event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Prior Event Id
+      additionalProperties: false
+      type: object
+      required:
+      - command_id
+      - company_id
+      - employee_ref
+      - leave_class
+      - period_start
+      - period_end
+      - effective_date
+      - quantity_minutes
+      - source_kind
+      - source_reference
+      - source_revision
+      - source_hash
+      - policy_reference
+      - policy_version
+      - policy_hash
+      - reason
+      title: HrEntitlementCommand
+    HrEntitlementResult:
+      properties:
+        schema_version:
+          type: string
+          const: hr.leave-entitlement-result.v1
+          title: Schema Version
+          default: hr.leave-entitlement-result.v1
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          title: Employee Ref
+        command_id:
+          type: string
+          format: uuid
+          title: Command Id
+        canonical_operation_id:
+          type: string
+          enum:
+          - HR.LEAVE_ENTITLEMENT.ISSUE
+          - HR.LEAVE_ENTITLEMENT.ADJUST
+          title: Canonical Operation Id
+        effect_receipt_id:
+          type: string
+          format: uuid
+          title: Effect Receipt Id
+        leave_event_id:
+          type: string
+          format: uuid
+          title: Leave Event Id
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+        replayed:
+          type: boolean
+          title: Replayed
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - company_id
+      - employee_ref
+      - command_id
+      - canonical_operation_id
+      - effect_receipt_id
+      - leave_event_id
+      - effect_semantic_hash
+      - replayed
+      title: HrEntitlementResult
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
     HrEffectReference:
       additionalProperties: false
       properties:

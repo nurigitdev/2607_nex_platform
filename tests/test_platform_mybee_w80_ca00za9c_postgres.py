@@ -91,6 +91,40 @@ def owner_schema(service_id, record):
             record(service_id + "_schema_residue", 0)
 
 
+def persisted_wc_delivery(
+    wc_repo, claim_service, decision_service, item, principal, *, tenant_id=TENANT
+):
+    if item.get("routing_mode") == "AUTHORITY_ROLE_POOL":
+        claim_service.claim(
+            tenant_id=tenant_id,
+            approval_work_item_id=item["approval_work_item_id"],
+            claimed_by=principal,
+            client_command_id=str(uuid4()),
+        )
+    result = decision_service.decide(
+        tenant_id=tenant_id,
+        approval_work_item_id=item["approval_work_item_id"],
+        decision="APPROVE",
+        decided_by=principal,
+        decision_comment="Component approved input",
+    )
+    terminal = wc_repo.get(
+        tenant_id=tenant_id, approval_work_item_id=item["approval_work_item_id"]
+    )
+    outbox = next(
+        row
+        for row in wc_repo.list_pending_approval_events(limit=100)
+        if row["decision_id"] == result["decision"]["decision_id"]
+    )
+    return {
+        "schema_version": "wc_approval_delivery.v1",
+        "outbox_id": outbox["outbox_id"],
+        "work_item": terminal,
+        "decision": result["decision"],
+        "event": outbox["event_payload"],
+    }
+
+
 def test_actual_oa_wc_eos_hr_approval_effect_concurrent_replay_and_zero_residue(
     record_testsuite_property,
 ):
@@ -139,35 +173,9 @@ def test_actual_oa_wc_eos_hr_approval_effect_concurrent_replay_and_zero_residue(
         )
 
         def decide(item, principal):
-            if item.get("routing_mode") == "AUTHORITY_ROLE_POOL":
-                claim_service.claim(
-                    tenant_id=TENANT,
-                    approval_work_item_id=item["approval_work_item_id"],
-                    claimed_by=principal,
-                    client_command_id=str(uuid4()),
-                )
-            result = decision_service.decide(
-                tenant_id=TENANT,
-                approval_work_item_id=item["approval_work_item_id"],
-                decision="APPROVE",
-                decided_by=principal,
-                decision_comment="Component approved input",
+            return persisted_wc_delivery(
+                wc_repo, claim_service, decision_service, item, principal
             )
-            terminal = wc_repo.get(
-                tenant_id=TENANT, approval_work_item_id=item["approval_work_item_id"]
-            )
-            outbox = next(
-                row
-                for row in wc_repo.list_pending_approval_events(limit=100)
-                if row["decision_id"] == result["decision"]["decision_id"]
-            )
-            return {
-                "schema_version": "wc_approval_delivery.v1",
-                "outbox_id": outbox["outbox_id"],
-                "work_item": terminal,
-                "decision": result["decision"],
-                "event": outbox["event_payload"],
-            }
 
         first = runtime.finalizer.ingest_wc_delivery(
             decide(

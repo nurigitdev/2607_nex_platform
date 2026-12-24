@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
+from nex_runtime.hr_entitlement_contracts import ENTITLEMENT_SCHEMA
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
+
+from .leave_ledger import ledger_rows, proven_balance
 
 ATTENDANCE_PROJECTION_READ_SCOPE = "hr:attendance-projection:read"
 PAGE_SIZES = frozenset({25, 50, 100})
@@ -176,8 +180,9 @@ class InMemoryAttendanceProjectionSource:
 
 
 class SqlAlchemyAttendanceProjectionSource:
-    def __init__(self, sessions: sessionmaker[Session]) -> None:
+    def __init__(self, sessions: sessionmaker[Session], *, clock=None) -> None:
         self._sessions = sessions
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     def self_days(self, **values):
         return self._day_query(values, unresolved_only=False)
@@ -186,17 +191,19 @@ class SqlAlchemyAttendanceProjectionSource:
         return self._day_query(values, unresolved_only=True)
 
     def leave_balances(self, **values):
-        with self._sessions() as session:
-            rows = session.execute(
-                text(
-                    """SELECT leave_class,event_kind,quantity_minutes
-                    FROM hr_leave_balance_event
-                    WHERE tenant_id=:tenant_id AND company_id=:company_id
-                      AND employee_ref=:employee_ref"""
-                ),
-                values,
-            ).mappings().all()
-        return _leave_projection([dict(row) for row in rows])
+        try:
+            with self._sessions() as session:
+                rows = ledger_rows(session, values)
+            classes = sorted({row["leave_class"] for row in rows if row["source_schema_version"] == ENTITLEMENT_SCHEMA})
+            return [
+                proven_balance([row for row in rows if row["leave_class"] == leave_class], self._clock, leave_class)
+                for leave_class in classes
+            ]
+        except (SQLAlchemyError, KeyError, TypeError, ValueError) as exc:
+            raise AttendanceProjectionError(
+                "ATTENDANCE_LEAVE_BALANCE_UNAVAILABLE",
+                "Verified leave balance is unavailable", 503,
+            ) from exc
 
     def period_closes(self, **values):
         where = "tenant_id=:tenant_id AND company_id=:company_id"

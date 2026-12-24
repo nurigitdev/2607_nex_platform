@@ -9,6 +9,12 @@ import httpx
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
 from nex_runtime import DEFAULT_USER_SCOPE, problem_response, request_id_from_headers
+from nex_runtime.hr_entitlement_contracts import (
+    ENTITLEMENT_ACTIONS,
+    HrEntitlementCommand,
+    HrEntitlementResult,
+)
+from pydantic import ValidationError
 
 from nex_ae_api.oa_session_client import OaUserSessionClient
 from nex_ae_api.route_auth import authorize_ae_facade_route_request
@@ -127,6 +133,63 @@ def register_attendance_facade_routes(
     session_mode: str | None = None,
 ) -> None:
     client = hr_client or build_default_hr_attendance_client()
+
+    def entitlement_handler(operation):
+        def invoke(
+            payload: HrEntitlementCommand, request: Request,
+            authorization: str | None = Header(default=None),
+        ):
+            auth = authorize_ae_facade_route_request(
+                request, authorization,
+                required_user_scopes=(DEFAULT_USER_SCOPE,),
+                oa_session_client=oa_session_client, session_mode=session_mode,
+            )
+            if isinstance(auth, JSONResponse):
+                return auth
+            context = auth.browser_context
+            if context is None:
+                return _problem(request, AttendanceFacadeError(
+                    403, "ae.entitlement_browser_session_required",
+                    "Entitlement commands require an authenticated HR user.",
+                ))
+            if ENTITLEMENT_ACTIONS[operation] not in context.scopes:
+                return _problem(request, AttendanceFacadeError(
+                    403, "ae.entitlement_authority_required",
+                    "Explicit HR entitlement authority is required.",
+                ))
+            try:
+                result = HrEntitlementResult.model_validate(client.project(
+                    "/internal/v1/leave-entitlements:" + operation.lower(),
+                    tenant_id=context.tenant_id, subject_id=context.user_id,
+                    request_id=request_id_from_headers(request),
+                    payload=payload.model_dump(mode="json"),
+                ))
+                if (
+                    result.tenant_id != context.tenant_id
+                    or result.command_id != payload.command_id
+                    or result.company_id != payload.company_id
+                    or result.employee_ref != payload.employee_ref
+                    or result.canonical_operation_id != "HR.LEAVE_ENTITLEMENT." + operation
+                ):
+                    raise ValueError("HR result binding differs")
+            except AttendanceFacadeError as exc:
+                return _problem(request, exc)
+            except (ValueError, ValidationError):
+                return _problem(request, AttendanceFacadeError(
+                    502, "ae.entitlement_response_invalid",
+                    "HR entitlement result was not request-bound.",
+                ))
+            return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+        invoke.__name__ = "ae_hr_entitlement_" + operation.lower()
+        return invoke
+
+    for operation in ENTITLEMENT_ACTIONS:
+        app.add_api_route(
+            "/api/v1/hr/leave-entitlements:" + operation.lower(),
+            entitlement_handler(operation), methods=["POST"],
+            operation_id="AE.HR_LEAVE_ENTITLEMENT." + operation, response_model=HrEntitlementResult,
+        )
 
     @app.get("/api/v1/hr/attendance/self", response_model=None)
     def self_overview(

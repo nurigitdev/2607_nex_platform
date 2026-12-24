@@ -3,7 +3,7 @@
 ## Status And Scope
 
 - Date: `2026-12-24`
-- Contract: `DEFINED_IMPLEMENTATION_PENDING`
+- Contract: `MANUAL_SOURCE_IMPLEMENTED_AUTOMATED_SOURCES_DEFERRED`
 - HR coverage acceptance: statement at least `98%`, branch at least `96%`.
 - Parent `.9C`, installed activation and Stage-B entry remain open/blocked.
 
@@ -14,6 +14,15 @@ API, grant a live permission, migrate a database or admit legacy balances.
 Statutory entitlement calculation, payroll and a full HR policy engine remain
 outside this boundary; no automatic annual-leave formula is invented here.
 
+Subsequent implementation is recorded in
+[A.9C-B](../../slices/mybee_phase1_w80_ca00za9c_b_entitlement_api.md).
+It admits manual HR-owner ISSUE/OPENING_BALANCE and ADJUST/CORRECTION with fresh
+OA/EOS authority, existing receipt/ledger reuse and actual PostgreSQL evidence.
+Source/policy references in that command are audit attestations by the HR
+decision maker, not external policy/import authentication. POLICY_GRANT and
+VERIFIED_IMPORT remain unadmitted pending verified owner adapters. The original
+contract below describes the wider boundary, not completed automatic accrual.
+
 ## Ownership And Authority
 
 HR owns the immutable entitlement ledger and its conservation rules. OA owns
@@ -22,11 +31,11 @@ and approved policy/document evidence. WC routes human decisions but does not
 mint entitlement. AE derives the actor/tenant from the session and presents
 commands; Web cannot submit an authority receipt or arbitrary ledger event kind.
 
-Proposed canonical commands are `HR.LEAVE_ENTITLEMENT.ISSUE` and
-`HR.LEAVE_ENTITLEMENT.ADJUST`, separate from `HR.LEAVE.REQUEST`. Proposed OA
+Canonical commands are `HR.LEAVE_ENTITLEMENT.ISSUE` and
+`HR.LEAVE_ENTITLEMENT.ADJUST`, separate from `HR.LEAVE.REQUEST`. Explicit OA
 actions are `hr:leave-entitlement:issue` and `hr:leave-entitlement:adjust`.
-These are contract identities, not currently admitted operations/scopes. They
-must be registered with owner APIs, trust and role provisioning before use;
+The manual variant is now registered by A.9C-B with owner APIs and service
+trust. User-role provisioning is still explicit and required before use;
 neither Tenant Admin nor an HR-looking display role implicitly grants them.
 
 Every new command requires active, fresh OA authorization and an explicit

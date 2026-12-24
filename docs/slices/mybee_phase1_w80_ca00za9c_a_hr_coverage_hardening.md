@@ -5,6 +5,12 @@
 - Contract: [A.9C-A v1.0](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9C_A_Leave_Entitlement_Authority_and_HR_Coverage_Hardening_v1.0.md)
 - Entitlement API/runtime activation: `NOT_IMPLEMENTED_NOT_ADMITTED`
 
+This is the dated contract/coverage-only record. Subsequent
+[A.9C-B](mybee_phase1_w80_ca00za9c_b_entitlement_api.md) implements the manual
+ISSUE/ADJUST API, authority source and period-bound consumption. It supersedes
+the API-pending state above for that manual variant without changing these
+historical coverage figures or claiming installed activation.
+
 ## Execution Order
 
 1. Define separate HR entitlement issuance/adjustment authority and storage fit.

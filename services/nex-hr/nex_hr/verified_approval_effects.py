@@ -9,17 +9,22 @@ from nex_runtime.hr_effect_contracts import (
     HrEffectDelivery,
     HrEffectSource,
 )
-from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .approval_effects import (
     ApprovalEffectError,
-    _date,
     _exception,
     _leave_event,
-    _leave_projection,
 )
+from .leave_ledger import (
+    insert_leave_event,
+    ledger_rows,
+    lock_scope,
+    period_events,
+    resolve_period,
+)
+from .leave_ledger import require_conservation as _require_conservation
 from .owner_authority_client import HrOwnerAuthorityError
 from .work_authority import HrWorkAuthorityError, _assignment_semantics
 
@@ -73,21 +78,7 @@ def apply_verified_source(store, source: HrEffectSource, schedule_store, now):
     }
     try:
         with store._sessions.begin() as session:
-            if session.get_bind().dialect.name == "postgresql":
-                session.connection(
-                    execution_options={"isolation_level": "READ COMMITTED"}
-                )
-                key = semantic_sha256_hash_ref(
-                    [
-                        "hr-effect",
-                        *scope.values(),
-                        getattr(effect, "leave_class", effect.kind),
-                    ]
-                )
-                session.execute(
-                    text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-                    {"key": key},
-                )
+            lock_scope(session, scope, getattr(effect, "leave_class", effect.kind))
             existing = (
                 session.execute(
                     text(
@@ -151,36 +142,20 @@ def apply_verified_source(store, source: HrEffectSource, schedule_store, now):
                     )
                     event["leave_event_id"] = str(uuid5(authority.effect_id, kind))
                     events.append(event)
-                existing_events = (
-                    session.execute(
-                        text(
-                            "SELECT e.*,r.source_schema_version FROM hr_leave_balance_event e JOIN hr_approval_effect_receipt r ON r.effect_receipt_id=e.effect_receipt_id WHERE e.tenant_id=:tenant_id AND e.company_id=:company_id AND e.employee_ref=:employee_ref AND e.leave_class=:leave_class"
-                        ),
-                        {**scope, "leave_class": effect.leave_class},
-                    )
-                    .mappings()
-                    .all()
+                rows = ledger_rows(session, scope, effect.leave_class)
+                period = resolve_period(rows, effect.effective_date)
+                receipt.update(
+                    leave_class=effect.leave_class,
+                    entitlement_period_start=period[0],
+                    entitlement_period_end=period[1],
                 )
-                if any(
-                    row["event_kind"] in {"CREDIT", "ADJUST"} for row in existing_events
-                ):
-                    raise ApprovalEffectError(
-                        "HR_LEAVE_ENTITLEMENT_UNPROVEN",
-                        "Separately admitted HR entitlement is required; legacy credit is not authority",
-                        409,
-                    )
                 _require_conservation(
-                    [*[dict(row) for row in existing_events], *events],
+                    [*period_events(rows, period), *events],
                     effect.leave_class,
                 )
                 store._insert_receipt(session, receipt)
                 for event in events:
-                    session.execute(
-                        text("""INSERT INTO hr_leave_balance_event
-                    (leave_event_id,effect_receipt_id,tenant_id,company_id,employee_ref,leave_class,event_kind,quantity_minutes,effective_date,prior_event_ref,semantic_hash,recorded_at)
-                    VALUES (:leave_event_id,:effect_receipt_id,:tenant_id,:company_id,:employee_ref,:leave_class,:event_kind,:quantity_minutes,:effective_date,:prior_event_ref,:semantic_hash,:recorded_at)"""),
-                        event,
-                    )
+                    insert_leave_event(session, event)
             elif effect.kind == "EXCEPTION":
                 event = _exception(effect.model_dump(exclude={"kind"}), receipt)
                 event["exception_id"] = str(uuid5(authority.effect_id, "EXCEPTION"))
@@ -228,26 +203,3 @@ def _ack(source, receipt_id):
         effect_semantic_hash=source.authority.effect_semantic_hash,
         effect_receipt_id=receipt_id,
     )
-
-
-def _require_conservation(events, leave_class):
-    for day in sorted(
-        {_date(row["effective_date"], "effective_date") for row in events}
-    ):
-        balance = _leave_projection(
-            [
-                row
-                for row in events
-                if _date(row["effective_date"], "effective_date") <= day
-            ],
-            leave_class,
-        )
-        if any(
-            balance[field] < 0
-            for field in ("available_minutes", "reserved_minutes", "usable_minutes")
-        ):
-            raise ApprovalEffectError(
-                "LEAVE_BALANCE_INSUFFICIENT",
-                "Effective-dated leave conservation failed",
-                409,
-            )

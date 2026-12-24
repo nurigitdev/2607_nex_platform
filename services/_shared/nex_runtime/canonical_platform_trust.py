@@ -207,6 +207,8 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "service:call",
             "hr:attendance-day:read",
             "hr:leave-balance:read",
+            "hr:leave-entitlement:issue",
+            "hr:leave-entitlement:adjust",
             "hr:attendance-period:preview",
             "hr:attendance-period:close",
             "hr:attendance-period:reopen",

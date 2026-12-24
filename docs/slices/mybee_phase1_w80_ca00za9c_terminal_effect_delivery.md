@@ -3,7 +3,7 @@
 ## Entry And Storage-Fit Decision
 
 - Date: `2026-12-24`
-- Status: `IN_PROGRESS_BLOCKED_BY_ENTITLEMENT_AUTHORITY_AND_OWNER_COVERAGE`
+- Status: `IN_PROGRESS_BLOCKED_BY_EOS_COVERAGE_AND_CHECKPOINT`
 - Parent A.9 and Stage-B admission remain open/blocked.
 - Reuse EOS coordinator, signoff, outbox publisher and HR receipt/ledger/
   exception/schedule stores. No new table, queue or process.
@@ -14,6 +14,14 @@ on `2026-12-24` resolves the HR coverage deficit at statement `98.87%` / branch
 It defines the separate entitlement contract but does not implement/activate it.
 The original results below remain dated A.9C evidence; EOS branch coverage and
 entitlement implementation still block C closure and its Checkpoint.
+
+Subsequent [A.9C-B manual entitlement implementation](mybee_phase1_w80_ca00za9c_b_entitlement_api.md)
+resolves issuance/adjustment and positive leave consumption for the explicitly
+authorized manual HR source. Actual OA/WC/EOS/HR PostgreSQL verifies conservation,
+revocation, concurrency and replay; the HR Gate passes at `99.17%` statement /
+`98.33%` branch. Automated policy/import sources remain unadmitted. Earlier
+entitlement blockers below are historical for that manual path; EOS branch
+coverage and the planned Checkpoint remain required before C closure.
 
 Source inspection found that `execute_in_session()` can store the complete
 immutable typed authority in the child operation's existing `result_json`.
