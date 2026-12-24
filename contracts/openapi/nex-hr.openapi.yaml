@@ -183,6 +183,11 @@ paths:
   /internal/v1/attendance-periods:preview-close:
     post:
       operationId: previewAttendancePeriodClose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendancePeriodCommand'}
       parameters:
         - {$ref: '#/components/parameters/TenantContext'}
         - {$ref: '#/components/parameters/ActorContext'}
@@ -198,6 +203,15 @@ paths:
   /internal/v1/attendance-periods:close:
     post:
       operationId: closeAttendancePeriod
+      description: Explicit preview confirmation is checked under the month transaction lock. Policy/authority are owner-derived. Exact committed replay returns the frozen close.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/AttendancePeriodCommand'}
+                - required: [operation_id, expected_preview_hash]
       parameters:
         - {$ref: '#/components/parameters/TenantContext'}
         - {$ref: '#/components/parameters/ActorContext'}
@@ -213,6 +227,14 @@ paths:
   /internal/v1/attendance-periods:reopen:
     post:
       operationId: reopenAttendancePeriod
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/AttendancePeriodCommand'}
+                - required: [operation_id, expected_close_id, reason]
       parameters:
         - {$ref: '#/components/parameters/TenantContext'}
         - {$ref: '#/components/parameters/ActorContext'}
@@ -228,6 +250,14 @@ paths:
   /internal/v1/attendance-capacity:resolve:
     post:
       operationId: resolveMonthlyAttendanceCapacity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/AttendancePeriodCommand'}
+                - required: [employee_ref]
       parameters:
         - {$ref: '#/components/parameters/TenantContext'}
         - {$ref: '#/components/parameters/ActorContext'}
@@ -399,6 +429,21 @@ components:
       schema: {type: string, minLength: 1, maxLength: 128}
       description: Session-bound actor; HR queries fresh owner authorization.
   schemas:
+    AttendancePeriodCommand:
+      type: object
+      additionalProperties: false
+      required: [company_id, period_start, period_end]
+      description: One complete calendar month. No caller-authored policy, roster, scope or authority receipt is admitted.
+      properties:
+        tenant_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
+        company_id: {type: string, format: uuid}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        operation_id: {type: [string, 'null'], minLength: 1, maxLength: 160}
+        expected_preview_hash: {type: [string, 'null'], pattern: '^sha256:[0-9a-f]{64}$'}
+        expected_close_id: {type: [string, 'null'], minLength: 1, maxLength: 160}
+        employee_ref: {type: [string, 'null'], minLength: 1, maxLength: 128}
+        reason: {type: [string, 'null'], minLength: 1, maxLength: 1000}
     HTTPValidationError:
       properties:
         detail:

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time, timedelta
-from zoneinfo import ZoneInfo
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from nex_runtime.hr_authority_contracts import HrRosterQuery, HrWorkforceQuery
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
+from sqlalchemy.exc import SQLAlchemyError
 
+from .attendance_commands import AttendancePeriodCommand
 from .daily_attendance import DailyAttendanceError
 from .monthly_attendance import (
     MonthlyAttendanceError,
@@ -75,8 +77,16 @@ def workforce_basis(pages):
 @dataclass(frozen=True)
 class OwnerBoundWorkforce:
     basis: dict[str, Any]
+    expires_at: datetime
+    clock: object
 
     def resolve(self, tenant_id, company_id, employee_ref, business_date, receipt=None):
+        if self.clock() >= self.expires_at:
+            raise DailyAttendanceError(
+                "WORKFORCE_AUTHORITY_STALE",
+                "Owner authority expired before day commit",
+                403,
+            )
         # This binding is constructed only after the authenticated owner call.
         return {
             "active": True,
@@ -123,6 +133,7 @@ class AuthenticatedAttendanceCommands:
                 require_complete=method == "reconcile",
             )
             basis = workforce_basis((owner,))
+            expires_at = owner.authorization.expires_at
             if method == "reconcile":
                 from .attendance_capacity import clipped_intervals
 
@@ -158,6 +169,9 @@ class AuthenticatedAttendanceCommands:
                     require_complete=False,
                 )
                 basis = workforce_basis(pages)
+                expires_at = min(
+                    expires_at, *(page.authorization.expires_at for page in pages)
+                )
                 if (
                     not all(page.history_complete for page in pages)
                     or pages[0].observed_until < window["scheduled_end"]
@@ -178,7 +192,7 @@ class AuthenticatedAttendanceCommands:
             basis.pop("observed_until")
             engine = replace(
                 self.daily,
-                workforce=OwnerBoundWorkforce(basis),
+                workforce=OwnerBoundWorkforce(basis, expires_at, self.clock),
                 clock=self.clock,
             )
             if method == "reconcile":
@@ -198,6 +212,12 @@ class AuthenticatedAttendanceCommands:
             raise error(
                 exc.code, "Owner authority denied or unavailable", exc.status_code
             ) from exc
+        except SQLAlchemyError as exc:
+            raise error(
+                "HR_ATTENDANCE_UNAVAILABLE",
+                "Attendance persistence is unavailable",
+                503,
+            ) from exc
         except error:
             raise
         except (ValueError, KeyError, TypeError) as exc:
@@ -209,6 +229,23 @@ class AuthenticatedAttendanceCommands:
         error = MonthlyAttendanceError
         try:
             command = _command(payload, tenant_id, actor_subject_id, error)
+            command = AttendancePeriodCommand.model_validate(command).model_dump(
+                mode="json", exclude_none=True
+            )
+            if method == "close" and not command.get("expected_preview_hash"):
+                raise error(
+                    "PERIOD_PREVIEW_CONFIRMATION_REQUIRED",
+                    "Explicit current preview confirmation is required",
+                    422,
+                )
+            if method == "reopen" and not (
+                command.get("expected_close_id") and command.get("reason")
+            ):
+                raise error(
+                    "PERIOD_REOPEN_CONFIRMATION_REQUIRED",
+                    "Latest close identity and reason are required",
+                    422,
+                )
             operation, action = MONTH_ACTIONS[method]
             query = HrRosterQuery(
                 company_id=command["company_id"],
@@ -300,11 +337,19 @@ class AuthenticatedAttendanceCommands:
                     {"domain": "nex.hr.owner-bound-roster.v1", **basis}
                 ),
                 roster_basis=basis,
+                confirmed_preview_hash=command.get("expected_preview_hash"),
+                expected_close_id=command.get("expected_close_id"),
             )
             return getattr(engine, method)(command)
         except HrOwnerAuthorityError as exc:
             raise error(
                 exc.code, "Owner authority denied or unavailable", exc.status_code
+            ) from exc
+        except SQLAlchemyError as exc:
+            raise error(
+                "HR_ATTENDANCE_UNAVAILABLE",
+                "Attendance persistence is unavailable",
+                503,
             ) from exc
         except error:
             raise

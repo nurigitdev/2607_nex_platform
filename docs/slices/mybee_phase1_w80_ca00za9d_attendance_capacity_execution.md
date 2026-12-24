@@ -17,7 +17,7 @@
 | `.9D.3` | Deterministic daily attendance | CLOSED |
 | `.9D.4` | Approved effects and correction reconciliation | CLOSED |
 | `.9D.5` | Employee-interval monthly capacity | CLOSED |
-| `.9D.6` | Monthly close/reopen hardening | PENDING |
+| `.9D.6` | Monthly close/reopen hardening | CLOSED |
 | `.9D.7` | Actual PostgreSQL, strict HR Gate and closure | PENDING |
 
 ## Source/Storage Fit
@@ -137,3 +137,23 @@ branch `98.71%`. Receipts: `reports/quality/w80-ca00za9d5-gate.json` and
 `reports/quality/w80-ca00za9d5.json`. One initial test-only missing import was
 corrected before this fresh full Gate; its failed Gate receipt remains separate.
 Product logic contains no fixed company, employee set, calendar or allocation.
+
+## D.6 Result
+
+Installed period commands are strict typed inputs. Close requires the exact
+owner-derived preview hash; reopen requires the latest close ID and a reason.
+The server derives policy binding, not caller receipts or policy hashes. Day
+reconciliation and monthly close share a tenant/company/month PostgreSQL
+transaction advisory lock; source collection and writes use that same session.
+Fresh authority is checked again after acquiring the lock. Closed periods reject
+new daily revisions until explicit reopen. Atomic close/snapshot persistence,
+ACK-loss replay, stale-preview rejection and latest-close confirmation preserve
+immutable history. Replaying an earlier close does not reactivate reopened
+capacity. No new table, queue or migration is needed.
+
+Strict HR Gate: `520 passed`, no skips, `5/5`, `71.368s`, statement `99.34%`,
+branch `98.49%`. Receipts: `reports/quality/w80-ca00za9d6-gate.json` and
+`reports/quality/w80-ca00za9d6.json`. D.1/D.6 focused regression: `50 passed`.
+Legacy component compatibility is explicit only. AE/Web preview confirmation
+and review composition remain `.9E`; old caller-receipt inputs fail closed at
+the authenticated HR boundary rather than silently bypassing admission.

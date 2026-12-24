@@ -78,6 +78,8 @@ def wire_runtime(status=200, total=1):
         "tenant_id": TENANT,
         "company_id": str(COMPANY),
         "employee_ref": EMPLOYEE,
+        "calendar_release_id": "unit-calendar",
+        "schedule_policy_id": "unit-policy",
     }
     monthly = MonthlyAttendanceService(
         InMemoryMonthlyAttendanceEvidenceSource((DAY,), [row]),
@@ -85,6 +87,8 @@ def wire_runtime(status=200, total=1):
         clock=lambda: NOW,
     )
     calendar, assignment, policy = authorities()
+    calendar["release_id"] = "unit-calendar"
+    policy["policy_id"] = "unit-policy"
     calendar["semantic_hash"] = policy["semantic_hash"] = "sha256:" + "c" * 64
     monthly.source.calendar_days = [
         {
@@ -116,7 +120,6 @@ def month_payload():
         "period_start": "2026-11-01",
         "period_end": "2026-11-30",
         "operation_id": "unit-close",
-        "policy_hash": "sha256:" + "9" * 64,
     }
 
 
@@ -128,12 +131,22 @@ def invoke(commands, kind="day", payload=None, actor="actor"):
             actor_subject_id=actor,
             payload=day_payload() if payload is None else payload,
         )
+    if payload is None:
+        payload = confirmed_month_payload(commands, actor)
     return commands.month(
         "close",
         tenant_id=TENANT,
         actor_subject_id=actor,
-        payload=month_payload() if payload is None else payload,
+        payload=payload,
     )
+
+
+def confirmed_month_payload(commands, actor="actor"):
+    payload = month_payload()
+    preview = commands.month(
+        "preview", tenant_id=TENANT, actor_subject_id=actor, payload=payload
+    )
+    return {**payload, "expected_preview_hash": preview["preview_hash"]}
 
 
 @pytest.mark.parametrize("kind", ["day", "month"])
@@ -148,7 +161,7 @@ def test_owner_authority_is_fresh_but_business_replay_is_stable(kind):
     identity = "day_revision_id" if kind == "day" else "close_id"
     assert replay[identity] == first[identity]
     assert replay["replayed"] is True
-    assert len(calls) == (4 if kind == "day" else 2)
+    assert len(calls) == 4
     assert all(call.headers["X-NeX-Subject-Id"] == "actor" for call in calls)
     assert "Cache-Control" in calls[0].headers
 
@@ -214,7 +227,7 @@ def test_current_day_read_has_separate_user_scope_and_month_methods_reuse_engine
         "preview", tenant_id=TENANT, actor_subject_id="actor", payload=month_payload()
     )
     assert preview["ready_to_close"]
-    invoke(commands, "month")
+    closed = invoke(commands, "month")
     capacity = commands.month(
         "get_capacity",
         tenant_id=TENANT,
@@ -230,10 +243,11 @@ def test_current_day_read_has_separate_user_scope_and_month_methods_reuse_engine
             **month_payload(),
             "operation_id": "unit-reopen",
             "reason": "correction",
+            "expected_close_id": closed["close_id"],
         },
     )
     assert reopened["close_state"] == "REOPENED"
-    assert len(calls) == 7
+    assert len(calls) == 8
 
 
 @pytest.mark.parametrize(
@@ -270,6 +284,8 @@ def test_installed_http_has_no_legacy_fallback_and_binds_actor(
     }
     client = TestClient(app)
     payload = day_payload() if kind == "day" else month_payload()
+    if kind == "month":
+        payload = confirmed_month_payload(commands)
     assert client.post(path, json=payload, headers=headers).status_code == 503
     app.state.hr_authenticated_attendance_commands = commands
     accepted = client.post(path, json=payload, headers=headers)

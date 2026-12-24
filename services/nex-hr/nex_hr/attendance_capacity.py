@@ -39,7 +39,9 @@ def clipped_intervals(intervals, start, end):
 
 def covers_window(intervals, start, end):
     cursor = start
-    for row in sorted(intervals, key=lambda row: datetime.fromisoformat(row["interval_start"])):
+    for row in sorted(
+        intervals, key=lambda row: datetime.fromisoformat(row["interval_start"])
+    ):
         left, right = (
             datetime.fromisoformat(row["interval_start"]),
             datetime.fromisoformat(row["interval_end"]),
@@ -134,6 +136,20 @@ def employee_requirements(scope, evidence, basis):
                     incomplete.add(employee["employee_ref"])
                 minutes = window["required_minutes"]
                 policy_hash = policy["semantic_hash"]
+                row = next(
+                    (
+                        row
+                        for row in evidence["day_revisions"]
+                        if row["employee_ref"] == employee["employee_ref"]
+                        and date.fromisoformat(str(row["business_date"])) == day
+                    ),
+                    None,
+                )
+                if row is not None and (
+                    row.get("calendar_release_id") != cal["release_id"]
+                    or row.get("schedule_policy_id") != policy["policy_id"]
+                ):
+                    incomplete.add(employee["employee_ref"])
             else:
                 policy_hash = None
             days[day] = minutes

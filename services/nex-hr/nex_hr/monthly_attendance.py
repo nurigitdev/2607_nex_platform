@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from contextlib import contextmanager
+from threading import RLock
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
 from uuid import uuid4
@@ -88,22 +90,40 @@ class MonthlyAttendanceService:
     authority_binding_hash: str | None = None
     roster_binding_hash: str | None = None
     roster_basis: dict[str, Any] | None = None
+    confirmed_preview_hash: str | None = None
+    expected_close_id: str | None = None
+    serialized: bool = False
 
     def preview(self, payload: dict[str, Any]) -> dict[str, Any]:
         scope = self._scope(payload, "HR.ATTENDANCE_PERIOD.PREVIEW_CLOSE")
+        if not self.serialized:
+            from .attendance_transactions import bind_source
+            with self.store.transaction(scope) as store:
+                return replace(self, store=store, source=bind_source(self.source, store), serialized=True).preview(payload)
         return self._preview_scope(scope)
 
     def close(self, payload: dict[str, Any]) -> dict[str, Any]:
         operation_id = _identity(payload.get("operation_id"), "operation_id")
         scope = self._scope(payload, "HR.ATTENDANCE_PERIOD.CLOSE")
+        if not self.serialized:
+            from .attendance_transactions import bind_source
+            with self.store.transaction(scope) as store:
+                return replace(self, store=store, source=bind_source(self.source, store), serialized=True).close(payload)
+        existing = self.store.get_operation(operation_id)
+        if existing is not None and self.confirmed_preview_hash is not None:
+            if any(existing[key] != scope[key] for key in ("tenant_id", "company_id", "period_start", "period_end")) or existing["decided_by"] != scope["actor_ref"] or existing["close_state"] != "CLOSED" or preview_hash(existing) != self.confirmed_preview_hash:
+                raise MonthlyAttendanceError("ATTENDANCE_PERIOD_OPERATION_CONFLICT", "Persisted close differs from confirmed request", 409)
+            return {**existing, "replayed": True}
         preview = self._preview_scope(scope)
+        if self.confirmed_preview_hash is not None and preview["preview_hash"] != self.confirmed_preview_hash:
+            raise MonthlyAttendanceError("ATTENDANCE_PREVIEW_STALE", "Preview changed before close", 409)
         if not preview["ready_to_close"]:
             raise MonthlyAttendanceError(
                 "ATTENDANCE_PERIOD_UNRESOLVED",
                 "attendance period has unresolved employee-day evidence",
                 409,
             )
-        policy_hash = _hash_ref(payload.get("policy_hash"), "policy_hash")
+        policy_hash = preview["policy_hash"] if self.roster_basis is not None else _hash_ref(payload.get("policy_hash"), "policy_hash")
         existing = self.store.get_operation(operation_id)
         if existing is not None:
             expected = {
@@ -180,6 +200,10 @@ class MonthlyAttendanceService:
     def reopen(self, payload: dict[str, Any]) -> dict[str, Any]:
         operation_id = _identity(payload.get("operation_id"), "operation_id")
         scope = self._scope(payload, "HR.ATTENDANCE_PERIOD.REOPEN")
+        if not self.serialized:
+            from .attendance_transactions import bind_source
+            with self.store.transaction(scope) as store:
+                return replace(self, store=store, source=bind_source(self.source, store), serialized=True).reopen(payload)
         reason = _identity(payload.get("reason"), "reason")
         existing = self.store.get_operation(operation_id)
         if existing is not None:
@@ -193,6 +217,8 @@ class MonthlyAttendanceService:
                 "decided_by": scope["actor_ref"],
                 "decision_reason": reason,
             }
+            if self.expected_close_id is not None and existing["supersedes_close_id"] != self.expected_close_id:
+                raise MonthlyAttendanceError("ATTENDANCE_PERIOD_OPERATION_CONFLICT", "Reopen target differs from persisted request", 409)
             if any(existing.get(key) != value for key, value in expected.items()):
                 raise MonthlyAttendanceError(
                     "ATTENDANCE_PERIOD_OPERATION_CONFLICT",
@@ -212,6 +238,8 @@ class MonthlyAttendanceService:
                 "only the latest closed period may be reopened",
                 409,
             )
+        if self.expected_close_id is not None and latest["close_id"] != self.expected_close_id:
+            raise MonthlyAttendanceError("ATTENDANCE_REOPEN_STALE", "Latest close changed before reopen", 409)
         semantics = {
             key: latest[key]
             for key in (
@@ -388,7 +416,7 @@ class MonthlyAttendanceService:
             if row["employee_ref"] in scope["employee_refs"]
             and (employee_days is None or _date(row["business_date"], "business_date") in employee_days.get(row["employee_ref"], {}))
         )
-        return {
+        result = {
             "tenant_id": scope["tenant_id"],
             "company_id": scope["company_id"],
             "period_start": scope["period_start"],
@@ -406,6 +434,9 @@ class MonthlyAttendanceService:
             "totals": totals,
             "employee_snapshots": snapshots,
         }
+        result["policy_hash"] = semantic_sha256_hash_ref({"domain": "nex.hr.released-attendance-policy-set.v1", "roster_policy_binding": roster_hash})
+        result["preview_hash"] = preview_hash(result)
+        return result
 
 
 class InMemoryMonthlyAttendanceEvidenceSource:
@@ -434,10 +465,16 @@ class InMemoryMonthlyAttendanceEvidenceSource:
 class InMemoryMonthlyAttendanceStore:
     def __init__(self) -> None:
         self.closes: list[dict[str, Any]] = []
+        self._lock = RLock()
         self.snapshots: list[dict[str, Any]] = []
 
     def get_operation(self, operation_id):
-        return next((deepcopy(v) for v in self.closes if v["operation_id"] == operation_id), None)
+        value = next((deepcopy(v) for v in self.closes if v["operation_id"] == operation_id), None)
+        return None if value is None else {**value, "snapshots": deepcopy([item for item in self.snapshots if item["close_id"] == value["close_id"]])}
+
+    @contextmanager
+    def transaction(self, scope):
+        with self._lock: yield self
 
     def latest_close(self, tenant_id, company_id, period_start, period_end):
         values = [
@@ -481,6 +518,10 @@ class InMemoryMonthlyAttendanceStore:
 class SqlAlchemyMonthlyAttendanceEvidenceSource:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
+
+    def in_session(self, session):
+        from .attendance_transactions import BoundSessions
+        return type(self)(BoundSessions(session))
 
     def collect(self, tenant_id, company_id, employee_refs, period_start, period_end):
         if not employee_refs:
@@ -541,10 +582,18 @@ class SqlAlchemyMonthlyAttendanceStore:
         self._sessions = sessions
 
     def get_operation(self, operation_id):
-        return self._one(
+        value = self._one(
             "SELECT * FROM hr_attendance_period_close WHERE operation_id=:operation_id",
             {"operation_id": operation_id},
         )
+        if value is not None:
+            with self._sessions() as session:
+                value["snapshots"] = [dict(row) for row in session.execute(text("SELECT * FROM hr_monthly_attendance_capacity_snapshot WHERE close_id=:close_id ORDER BY employee_ref"), value).mappings().all()]
+        return value
+
+    def transaction(self, scope):
+        from .attendance_transactions import store_transaction
+        return store_transaction(self, scope)
 
     def latest_close(self, tenant_id, company_id, period_start, period_end):
         return self._one(
@@ -656,6 +705,13 @@ def period_authority_hash(value: dict[str, Any]) -> str:
     return semantic_sha256_hash_ref(
         {"domain": "nex.hr.attendance-period-authority.v1", **_jsonable(fields)}
     )
+
+
+def preview_hash(value):
+    fields = {key: _jsonable(value[key]) for key in ("tenant_id", "company_id", "period_start", "period_end", "roster_hash", "daily_revision_set_hash", "policy_hash", "employee_count", "unresolved_count")}
+    totals = value.get("totals", value)
+    return semantic_sha256_hash_ref({"domain": "nex.hr.confirmed-month-preview.v1", **fields,
+                                   "totals": {key: totals[key] for key in TOTAL_FIELDS}})
 
 
 def roster_authority_hash(value: dict[str, Any]) -> str:

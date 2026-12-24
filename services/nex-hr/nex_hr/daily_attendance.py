@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from calendar import monthrange
+from contextlib import contextmanager
+from threading import RLock
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Callable, Protocol
 from uuid import uuid4
@@ -57,12 +60,19 @@ class DailyAttendanceService:
     store: DayRevisionStore
     workforce: WorkforceAuthorityResolver
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    serialized: bool = False
 
     def reconcile(self, payload: dict[str, Any]) -> dict[str, Any]:
         tenant_id = _identity(payload.get("tenant_id"), "tenant_id")
         company_id = _identity(payload.get("company_id"), "company_id")
         employee_ref = _identity(payload.get("employee_ref"), "employee_ref")
         business_date = _date(payload.get("business_date"), "business_date")
+        if not self.serialized:
+            from .attendance_transactions import bind_source
+            scope = {"tenant_id": tenant_id, "company_id": company_id,
+                     "period_start": business_date.replace(day=1)}
+            with self.store.transaction(scope) as store:
+                return replace(self, store=store, source=bind_source(self.source, store), serialized=True).reconcile(payload)
         workforce = self.workforce.resolve(
             tenant_id,
             company_id,
@@ -193,7 +203,12 @@ class InMemoryDailyEvidenceSource:
 
 
 class InMemoryDayRevisionStore:
-    def __init__(self) -> None: self.values: list[dict[str, Any]] = []
+    def __init__(self) -> None:
+        self.values: list[dict[str, Any]] = []
+        self._lock = RLock()
+    @contextmanager
+    def transaction(self, scope):
+        with self._lock: yield self
     def get_by_evidence_hash(self, tenant_id, company_id, employee_ref, business_date, evidence_set_hash): return next((deepcopy(v) for v in self.values if (v["tenant_id"], v["company_id"], v["employee_ref"], v["business_date"], v["evidence_set_hash"]) == (tenant_id, company_id, employee_ref, business_date, evidence_set_hash)), None)
     def latest(self, tenant_id, company_id, employee_ref, business_date):
         values = [v for v in self.values if (v["tenant_id"], v["company_id"], v["employee_ref"], v["business_date"]) == (tenant_id, company_id, employee_ref, business_date)]
@@ -203,11 +218,21 @@ class InMemoryDayRevisionStore:
 
 class SqlAlchemyDayRevisionStore:
     def __init__(self, sessions: sessionmaker[Session]) -> None: self._sessions = sessions
+    def transaction(self, scope):
+        from .attendance_transactions import store_transaction
+        return store_transaction(self, scope)
     def get_by_evidence_hash(self, tenant_id, company_id, employee_ref, business_date, evidence_set_hash): return self._one("""SELECT * FROM hr_attendance_day_revision WHERE tenant_id=:tenant_id AND company_id=:company_id AND employee_ref=:employee_ref AND business_date=:business_date AND evidence_set_hash=:evidence_set_hash""", locals())
     def latest(self, tenant_id, company_id, employee_ref, business_date): return self._one("""SELECT * FROM hr_attendance_day_revision WHERE tenant_id=:tenant_id AND company_id=:company_id AND employee_ref=:employee_ref AND business_date=:business_date ORDER BY revision DESC LIMIT 1""", locals())
     def put(self, value):
         try:
             with self._sessions.begin() as session:
+                period_start = value["business_date"].replace(day=1)
+                period_end = period_start.replace(day=monthrange(period_start.year, period_start.month)[1])
+                closed = session.execute(text("""SELECT close_state FROM hr_attendance_period_close
+                    WHERE tenant_id=:tenant_id AND company_id=:company_id AND period_start=:period_start AND period_end=:period_end
+                    ORDER BY revision DESC LIMIT 1"""), {**value, "period_start": period_start, "period_end": period_end}).scalar_one_or_none()
+                if closed == "CLOSED":
+                    raise DailyAttendanceError("ATTENDANCE_PERIOD_CLOSED", "Reopen the month before appending a corrected day", 409)
                 session.execute(text("""INSERT INTO hr_attendance_day_revision
                     (day_revision_id, operation_id, tenant_id, company_id, employee_ref,
                      business_date, revision, supersedes_revision_id, calendar_release_id,
@@ -234,6 +259,9 @@ class SqlAlchemyDayRevisionStore:
 
 class SqlAlchemyDailyEvidenceSource:
     def __init__(self, sessions: sessionmaker[Session]) -> None: self._sessions = sessions
+    def in_session(self, session):
+        from .attendance_transactions import BoundSessions
+        return type(self)(BoundSessions(session))
     def collect(self, tenant_id, company_id, employee_ref, business_date):
         from .attendance_schedule import schedule_window
         from .attendance_effect_evidence import collect_day_effects
