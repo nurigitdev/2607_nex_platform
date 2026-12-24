@@ -3,7 +3,7 @@
 ## Decision
 
 - Date: `2026-12-23`
-- Status: `IN_PROGRESS_BLOCKED_BY_PRODUCT_GAPS_AND_CHECKPOINT_BASELINE`
+- Status: `IN_PROGRESS_INSTALLED_REVIEW_AND_DEPLOYMENT_PENDING`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
 - Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
@@ -60,6 +60,17 @@ failure. `.9C` stays open pending reviewed contract/admission reconciliation and
 a new Checkpoint PASS; `.9D` and Stage-B entry are not admitted by this attempt.
 The independent complete EOS Gate then passes at `96.73%` statement / `94.11%`
 branch (`3620 passed`, `91` opt-in skips); its owner coverage blocker is cleared.
+
+Subsequent [A.9C-C](mybee_phase1_w80_ca00za9c_c_hr_owner_contract_reconciliation.md)
+clears that dated contract/Checkpoint blocker while preserving immutable locks
+and quality floors (complete two-lane Checkpoint PASS at `ea7b58fb`). Subsequent
+[A.9D](mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md) closes all seven
+source/protected-component Slices. Its fresh strict HR Gate passes `525` tests
+without skips at `99.38%` statement / `98.63%` branch, including real four-owner
+approval/correction and close/reopen/restart/concurrency evidence with zero
+schema residue. `.9E` roster-bound AE/Web confirmation and `.9F` installed trust,
+role, readiness and packaging remain required. The original installed A.9 and
+Stage-B decisions above remain blocked; component PASS is not installed PASS.
 
 ## Actual Database Work
 

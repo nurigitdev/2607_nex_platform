@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+from calendar import monthrange
+from collections.abc import Callable
+from contextlib import AbstractContextManager, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from calendar import monthrange
-from contextlib import contextmanager
+from datetime import UTC, date, datetime
 from threading import RLock
-from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol, Self
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import text
@@ -49,6 +49,7 @@ class DailyEvidenceSource(Protocol):
 
 
 class DayRevisionStore(Protocol):
+    def transaction(self, scope: dict[str, Any]) -> AbstractContextManager[Self]: ...
     def get_by_evidence_hash(self, tenant_id: str, company_id: str, employee_ref: str, business_date: date, evidence_set_hash: str) -> dict[str, Any] | None: ...
     def latest(self, tenant_id: str, company_id: str, employee_ref: str, business_date: date) -> dict[str, Any] | None: ...
     def put(self, value: dict[str, Any]) -> dict[str, Any]: ...
@@ -263,8 +264,8 @@ class SqlAlchemyDailyEvidenceSource:
         from .attendance_transactions import BoundSessions
         return type(self)(BoundSessions(session))
     def collect(self, tenant_id, company_id, employee_ref, business_date):
-        from .attendance_schedule import schedule_window
         from .attendance_effect_evidence import collect_day_effects
+        from .attendance_schedule import schedule_window
         with self._sessions() as session:
             calendar = session.execute(text("""SELECT r.*, d.calendar_date, d.day_kind, d.required_minutes AS day_required_minutes, d.semantic_hash AS day_semantic_hash FROM hr_work_calendar_release r JOIN hr_work_calendar_day d ON d.release_id=r.release_id WHERE r.tenant_id=:tenant_id AND r.company_id=:company_id AND d.calendar_date=:business_date AND r.effective_from<=:business_date AND r.effective_until>=:business_date ORDER BY r.revision DESC LIMIT 1"""), locals()).mappings().one_or_none()
             assignment = session.execute(text("""SELECT a.* FROM hr_employee_schedule_assignment a WHERE a.tenant_id=:tenant_id AND a.company_id=:company_id AND a.employee_ref=:employee_ref AND a.effective_from<=:business_date AND (a.effective_until IS NULL OR a.effective_until>=:business_date) LIMIT 1"""), locals()).mappings().one_or_none()

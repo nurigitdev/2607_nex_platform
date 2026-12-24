@@ -211,9 +211,21 @@ two-lane Checkpoint PASSes all ten owner lanes, three post-owner lanes and six
 closure commands: `1971` files, `26692 passed`, `247` opt-in skips, statement
 `97.85%` / branch `95.97%`. Separate strict HR/four-owner actual PostgreSQL
 passes `395` tests without skips, at `99.17%` / `98.33%`, with zero schema residue.
-Parent `.9C` is CLOSED at component/Checkpoint level; `.9D` may proceed.
-`.9D/.9E/.9F`, A.9 installed acceptance and Stage-B entry remain open/blocked.
+Parent `.9C` is CLOSED at component/Checkpoint level and admitted `.9D` entry.
+`.9E/.9F`, A.9 installed acceptance and Stage-B entry remain open/blocked.
 No installed leave, OCI rebuild, live journey or Repository Full Gate is claimed.
+
+Current [W80-CA00Z-A.9D execution/closure](../../slices/mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md)
+closes `.9D.1` through `.9D.7` sequentially: authenticated owner composition,
+effective/overnight work windows, deterministic daily math, proven correction,
+employee-interval monthly capacity, explicit confirmed close/reopen and actual
+PostgreSQL recovery. Existing stores and shared hashes are reused; no new
+migration, table, queue, process or immutable-lock change. Strict HR Gate:
+`525 passed`, no skips, statement `99.38%` / branch `98.63%`; separate cross-owner
+regression `170 passed`, actual four-owner schema residue `0`. This admits `.9E`
+AE/Web review work, not installed A.9 or Stage B. Legacy receipt inputs fail
+closed until the new roster-bound review composition; no browser authority grant
+or static fallback is introduced. Full Gate and installed acceptance remain later.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

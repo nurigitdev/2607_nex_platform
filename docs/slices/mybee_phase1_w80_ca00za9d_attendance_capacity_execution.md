@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9D Attendance And Capacity Product Closure
 
 - Entry: C-C component/Checkpoint PASS at `ea7b58fb`.
-- Status: `IN_PROGRESS`.
+- Status: `CLOSED_SOURCE_AND_PROTECTED_POSTGRES_COMPONENT` (`2026-12-24`).
 - No DGX, new process, queue or second authority/attendance store.
 - Reuse authenticated EOS workforce/roster APIs (fresh OA inside EOS), HR
   calendar/schedule, approved effects, immutable day/close/capacity stores.
@@ -18,11 +18,11 @@
 | `.9D.4` | Approved effects and correction reconciliation | CLOSED |
 | `.9D.5` | Employee-interval monthly capacity | CLOSED |
 | `.9D.6` | Monthly close/reopen hardening | CLOSED |
-| `.9D.7` | Actual PostgreSQL, strict HR Gate and closure | PENDING |
+| `.9D.7` | Actual PostgreSQL, strict HR Gate and closure | CLOSED |
 
 ## Source/Storage Fit
 
-Current production factories instantiate the same hash-only day/month engines
+At entry, production factories instantiated the same hash-only day/month engines
 as component tests. They must instead expose an authenticated command boundary
 that obtains owner evidence itself and composes those engines. Service-token
 admission and user authority are separate checks. Identity headers are accepted
@@ -68,7 +68,8 @@ Strict HR Gate: `420 passed`, no skips, `5/5` commands, `66.635s`, statement
 OA/WC/EOS/HR test databases; this is not installed Compose/TLS evidence.
 Receipts: `reports/quality/w80-ca00za9d1-gate.json` and
 `reports/quality/w80-ca00za9d1.json`. Focused authority/API/legacy regressions:
-`148 passed`. D.2-D.7 remain pending; C-C locks/NSL artifacts are unchanged.
+`148 passed`. D.2-D.7 were pending at this checkpoint; C-C locks/NSL artifacts
+remain unchanged throughout D.1-D.7.
 
 ## D.2 Result
 
@@ -157,3 +158,69 @@ branch `98.49%`. Receipts: `reports/quality/w80-ca00za9d6-gate.json` and
 Legacy component compatibility is explicit only. AE/Web preview confirmation
 and review composition remain `.9E`; old caller-receipt inputs fail closed at
 the authenticated HR boundary rather than silently bypassing admission.
+
+## D.7 Result
+
+Actual OA/WC/EOS/HR PostgreSQL composition reuses the existing four-owner schema,
+membership, typed workforce/roster, WC approval delivery and HR effect transport
+helpers. Calendar/schedule/device inputs are authored as component inputs, not
+authority substitutes. Actual OA decides authority and EOS resolves historical
+employee intervals. HTTP forwarding and test tokens are explicitly component
+transport, not network/TLS/Compose evidence.
+
+Three protected cases pass (`25.58s`, no skips):
+
+- Missing punch stays unresolved until actual two-stage EOS/WC approval of a
+  full-window correction. Verified effect delivery/ACK replay creates one
+  correction; day revision appends and exact reconciliation replays.
+- Old preview is rejected after that revision. A fault after close/snapshot
+  INSERTs rolls back the entire real database transaction. Eight concurrent
+  close calls yield one close and two employee snapshots, with one first writer.
+- Rebuilt command services after engine reconnect return the same frozen close.
+  New daily evidence cannot append while closed. Explicit reopen withdraws
+  capacity; replaying the old close does not revive it. Eight concurrent daily
+  reconciliations append one correction revision, followed by close revision 3.
+- UPDATE and DELETE are rejected on all three existing immutable day/close/
+  capacity tables. Cross-tenant/body scope conflict, cross-company request and
+  current OA permission revocation reject access, including committed replay.
+- Bounded mid-month employee intervals are read from real EOS history. A full
+  work window can close; a partial work window remains unresolved and cannot
+  invent full-day Project capacity.
+
+Database/role identities are verified before isolated schema creation. Migration
+inventory/replay: OA `24`, WC `17`, EOS `83`, HR `10`; schema residue is `0` for
+each owner after every protected case. No public-schema business mutation, new
+migration, table, queue, process, default employee set or static owner fallback
+was added. This does not certify the pre-existing runtime role's least privilege.
+
+Final strict HR Gate: **`525 passed`, `0 skipped`, `5/5`, `128.512s`, statement
+`99.38%`, branch `98.63%`**, preserving the `98%/96%` floors. This includes the
+new protected cases, prior HR/entitlement PostgreSQL tests, the four-owner
+approval-effect PostgreSQL case and the EOS authority PostgreSQL case.
+Separate AE/EOS/platform contract regression: `170 passed`. Source authority
+audit: `17` bindings, `0` issues; Stage B remains `BLOCK`. Checkpoint ownership
+inventory resolves `1978` files with `0` missing and `0` duplicate assignments;
+this inventory check is not a Checkpoint execution.
+
+Evidence:
+
+- `reports/quality/w80-ca00za9d7-gate.json`, `w80-ca00za9d7.json` and
+  `w80-ca00za9d7.coverage` (strict Gate and isolated coverage).
+- `reports/quality/w80-ca00za9d7-protected.xml` (DB identities, migration replay,
+  concurrency and zero residue); `w80-ca00za9d-cross-owner.xml` (170 regressions).
+- `reports/quality/w80-ca00za9d-contract-audit.json` and
+  `reports/quality/parallel/w80-ca00za9d-inventory.json`.
+- Early test-authoring failures remain separately preserved as
+  `w80-ca00za9d7-input-fail.xml` (calendar enum) and
+  `w80-ca00za9d7-assertion-fail.xml` (snapshot response key); neither is PASS
+  evidence. Final protected and strict Gate runs are fresh complete passes.
+
+## Handoff
+
+All seven D Slices are closed at source/protected-component level. Next is
+**`.9E`: roster-bound AE/Web review and explicit preview/close/reopen confirmation**.
+Browser-provided receipts must not be restored as an installed fallback. Then
+`.9F` must verify signed trust, least-privileged runtime roles, readiness and
+Compose/OCI delivery before resuming parent A.9's installed journey/Full Gate.
+A.9 installed acceptance and `W80-CA00Z-B` remain **not admitted**. No DGX,
+Playwright, OCI rebuild, Checkpoint execution or Repository Full Gate ran in D.

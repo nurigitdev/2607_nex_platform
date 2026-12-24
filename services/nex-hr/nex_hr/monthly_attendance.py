@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from contextlib import contextmanager
-from threading import RLock
 from datetime import UTC, date, datetime
-from typing import Any, Protocol
+from threading import RLock
+from typing import Any, Protocol, Self
 from uuid import uuid4
 
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -58,6 +58,8 @@ class MonthlyAttendanceEvidenceSource(Protocol):
 
 
 class MonthlyAttendanceStore(Protocol):
+    def transaction(self, scope: dict[str, Any]) -> AbstractContextManager[Self]: ...
+
     def get_operation(self, operation_id: str) -> dict[str, Any] | None: ...
 
     def latest_close(

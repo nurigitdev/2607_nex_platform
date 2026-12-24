@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from nex_runtime import DEFAULT_SERVICE_SCOPE, admit_service_token_from_request
 
 from .daily_attendance import (

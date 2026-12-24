@@ -14,8 +14,8 @@ from nex_runtime import (
 
 from .approval_effect_api import register_approval_effect_routes
 from .approval_effects import ApprovalEffectService
-from .attendance_event_api import register_attendance_event_routes
 from .attendance_authority import AuthenticatedAttendanceCommands
+from .attendance_event_api import register_attendance_event_routes
 from .attendance_events import AttendanceEventService
 from .attendance_projection import AttendanceProjectionService
 from .attendance_projection_api import register_attendance_projection_routes
