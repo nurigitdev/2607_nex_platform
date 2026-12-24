@@ -1,5 +1,6 @@
 """Wire/component tests; real owner databases are verified in D.7."""
 
+from calendar import monthrange
 from dataclasses import replace
 from datetime import date, timedelta
 from uuid import NAMESPACE_URL, uuid5
@@ -9,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from nex_hr.app import create_hr_app
 from nex_hr.attendance_authority import AuthenticatedAttendanceCommands
+from nex_hr.attendance_schedule import schedule_window
 from nex_hr.daily_attendance import (
     DailyAttendanceError,
     DailyAttendanceService,
@@ -30,7 +32,6 @@ from test_nex_hr_mybee_w80_ca00za9b_owner_authority_client import (
     NOW,
     response_for,
 )
-from nex_hr.attendance_schedule import schedule_window
 from test_nex_hr_mybee_w80_ca00za9d2_schedule_windows import authorities
 
 TENANT = "authority-component"
@@ -83,6 +84,19 @@ def wire_runtime(status=200, total=1):
         InMemoryMonthlyAttendanceStore(),
         clock=lambda: NOW,
     )
+    calendar, assignment, policy = authorities()
+    calendar["semantic_hash"] = policy["semantic_hash"] = "sha256:" + "c" * 64
+    monthly.source.calendar_days = [
+        {
+            **calendar,
+            "calendar_date": date(2026, 11, index),
+            "day_required_minutes": 480 if index == DAY.day else 0,
+        }
+        for index in range(1, monthrange(2026, 11)[1] + 1)
+    ]
+    monthly.source.schedules = [
+        {"assignment": {**assignment, "employee_ref": EMPLOYEE}, "policy": policy}
+    ]
     commands = AuthenticatedAttendanceCommands(owner, daily, monthly, clock=lambda: NOW)
     return commands, calls
 
@@ -134,7 +148,7 @@ def test_owner_authority_is_fresh_but_business_replay_is_stable(kind):
     identity = "day_revision_id" if kind == "day" else "close_id"
     assert replay[identity] == first[identity]
     assert replay["replayed"] is True
-    assert len(calls) == 2
+    assert len(calls) == (4 if kind == "day" else 2)
     assert all(call.headers["X-NeX-Subject-Id"] == "actor" for call in calls)
     assert "Cache-Control" in calls[0].headers
 
@@ -219,7 +233,7 @@ def test_current_day_read_has_separate_user_scope_and_month_methods_reuse_engine
         },
     )
     assert reopened["close_state"] == "REOPENED"
-    assert len(calls) == 6
+    assert len(calls) == 7
 
 
 @pytest.mark.parametrize(

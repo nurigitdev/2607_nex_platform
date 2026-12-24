@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from nex_runtime.hr_authority_contracts import HrRosterQuery, HrWorkforceQuery
@@ -63,6 +64,7 @@ def workforce_basis(pages):
         "period_start": first.period_start.isoformat(),
         "period_end": first.period_end.isoformat(),
         "business_timezone": first.business_timezone,
+        "observed_until": first.observed_until.isoformat(),
         "employees": sorted(
             (item.model_dump(mode="json") for page in pages for item in page.items),
             key=lambda item: item["employee_ref"],
@@ -120,9 +122,63 @@ class AuthenticatedAttendanceCommands:
                 query=query,
                 require_complete=method == "reconcile",
             )
+            basis = workforce_basis((owner,))
+            if method == "reconcile":
+                from .attendance_capacity import clipped_intervals
+
+                evidence = self.daily.source.collect(
+                    tenant_id,
+                    str(query.company_id),
+                    query.employee_ref,
+                    query.business_date,
+                )
+                window = (
+                    evidence.get("schedule", {}).get("window")
+                    if evidence.get("schedule")
+                    else None
+                )
+                if window is None:
+                    raise error(
+                        "SCHEDULE_OWNER_BINDING_REQUIRED",
+                        "Effective schedule window is required",
+                        409,
+                    )
+                zone = ZoneInfo(owner.business_timezone)
+                pages = self.owner_client.resolve_roster(
+                    tenant_id=tenant_id,
+                    actor_subject_id=actor_subject_id,
+                    query=HrRosterQuery(
+                        company_id=query.company_id,
+                        scope_kind=scope,
+                        action=action,
+                        employee_ref=query.employee_ref,
+                        period_start=window["scheduled_start"].astimezone(zone).date(),
+                        period_end=window["scheduled_end"].astimezone(zone).date(),
+                    ),
+                    require_complete=False,
+                )
+                basis = workforce_basis(pages)
+                if (
+                    not all(page.history_complete for page in pages)
+                    or pages[0].observed_until < window["scheduled_end"]
+                    or pages[0].authorization.revision_hash
+                    != owner.authorization.revision_hash
+                ):
+                    raise error(
+                        "HR_AUTHORITY_INCOMPLETE",
+                        "Complete work-window history is required",
+                        409,
+                    )
+                for employee in basis["employees"]:
+                    employee["intervals"] = clipped_intervals(
+                        employee["intervals"],
+                        window["scheduled_start"],
+                        window["scheduled_end"],
+                    )
+            basis.pop("observed_until")
             engine = replace(
                 self.daily,
-                workforce=OwnerBoundWorkforce(workforce_basis((owner,))),
+                workforce=OwnerBoundWorkforce(basis),
                 clock=self.clock,
             )
             if method == "reconcile":
@@ -165,11 +221,33 @@ class AuthenticatedAttendanceCommands:
                 else None,
             )
             command["company_id"] = str(query.company_id)
+            owner_query = query.model_copy(
+                update={
+                    "period_start": query.period_start - timedelta(days=1),
+                    "period_end": query.period_end + timedelta(days=1),
+                }
+            )
             pages = self.owner_client.resolve_roster(
                 tenant_id=tenant_id,
                 actor_subject_id=actor_subject_id,
-                query=query,
+                query=owner_query,
+                require_complete=False,
             )
+            period_end = datetime.combine(
+                query.period_end + timedelta(days=1),
+                time.min,
+                ZoneInfo(pages[0].business_timezone),
+            )
+            if (
+                not all(page.history_complete for page in pages)
+                or not pages[0].items
+                or pages[0].observed_until < period_end
+            ):
+                raise error(
+                    "HR_AUTHORITY_INCOMPLETE",
+                    "Complete period history is required",
+                    409,
+                )
             basis = workforce_basis(pages)
             employees = [item["employee_ref"] for item in basis["employees"]]
             first = pages[0]

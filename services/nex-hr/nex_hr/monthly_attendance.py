@@ -112,7 +112,7 @@ class MonthlyAttendanceService:
                 "period_start": scope["period_start"],
                 "period_end": scope["period_end"],
                 "close_state": "CLOSED",
-                "roster_hash": scope["roster_hash"],
+                "roster_hash": preview["roster_hash"],
                 "daily_revision_set_hash": preview["daily_revision_set_hash"],
                 "policy_hash": policy_hash,
                 "authority_hash": scope["authority_hash"],
@@ -149,7 +149,7 @@ class MonthlyAttendanceService:
             "revision": revision,
             "supersedes_close_id": None if latest is None else latest["close_id"],
             "close_state": "CLOSED",
-            "roster_hash": scope["roster_hash"],
+            "roster_hash": preview["roster_hash"],
             "daily_revision_set_hash": preview["daily_revision_set_hash"],
             "policy_hash": policy_hash,
             "authority_hash": scope["authority_hash"],
@@ -341,6 +341,12 @@ class MonthlyAttendanceService:
             scope["period_end"],
         )
         required_days = _required_days(evidence.get("required_days"))
+        employee_days = None
+        roster_hash = scope["roster_hash"]
+        incomplete_employees = set()
+        if self.roster_basis is not None:
+            from .attendance_capacity import employee_requirements
+            employee_days, roster_hash, incomplete_employees = employee_requirements(scope, evidence, self.roster_basis)
         rows = evidence.get("day_revisions")
         if not isinstance(rows, list):
             raise MonthlyAttendanceError(
@@ -352,6 +358,14 @@ class MonthlyAttendanceService:
             (row["employee_ref"], _date(row["business_date"], "business_date")): row
             for row in rows
         }
+        if employee_days is not None:
+            for (employee, day), row in current.items():
+                expected = employee_days.get(employee, {}).get(day)
+                if expected is not None and (
+                    int(row["required_minutes"]) != expected
+                    or int(row["project_claimable_minutes"]) + int(row["non_project_paid_minutes"]) + int(row["unpaid_minutes"]) > expected
+                ):
+                    raise MonthlyAttendanceError("PERIOD_DAY_SOURCE_MISMATCH", "Day revision differs from effective capacity authority", 409)
         snapshots = [
             _employee_preview(
                 tenant_id=scope["tenant_id"],
@@ -359,10 +373,12 @@ class MonthlyAttendanceService:
                 employee_ref=employee_ref,
                 period_start=scope["period_start"],
                 period_end=scope["period_end"],
-                required_days=required_days,
+                required_days=required_days if employee_days is None else employee_days[employee_ref],
                 current=current,
+                force_unresolved=employee_ref in incomplete_employees,
             )
             for employee_ref in scope["employee_refs"]
+            if employee_days is None or employee_ref in employee_days
         ]
         totals = {field: sum(item[field] for item in snapshots) for field in TOTAL_FIELDS}
         unresolved = sum(1 for item in snapshots if item["completeness_state"] != "COMPLETE")
@@ -370,13 +386,14 @@ class MonthlyAttendanceService:
             row["semantic_hash"]
             for row in current.values()
             if row["employee_ref"] in scope["employee_refs"]
+            and (employee_days is None or _date(row["business_date"], "business_date") in employee_days.get(row["employee_ref"], {}))
         )
         return {
             "tenant_id": scope["tenant_id"],
             "company_id": scope["company_id"],
             "period_start": scope["period_start"],
             "period_end": scope["period_end"],
-            "roster_hash": scope["roster_hash"],
+            "roster_hash": roster_hash,
             "daily_revision_set_hash": semantic_sha256_hash_ref(
                 {
                     "domain": "nex.hr.attendance-period-day-set.v1",
@@ -401,6 +418,7 @@ class InMemoryMonthlyAttendanceEvidenceSource:
 
     def collect(self, tenant_id, company_id, employee_refs, period_start, period_end):
         return {
+            **({"calendar_days": deepcopy(self.calendar_days), "schedules": deepcopy(self.schedules)} if hasattr(self, "calendar_days") else {}),
             "required_days": deepcopy(self.required_days),
             "day_revisions": [
                 deepcopy(row)
@@ -471,16 +489,28 @@ class SqlAlchemyMonthlyAttendanceEvidenceSource:
             required = session.execute(
                 text(
                     """SELECT DISTINCT ON (d.calendar_date)
-                        d.calendar_date AS business_date, d.required_minutes
+                        d.calendar_date AS business_date, d.required_minutes,
+                        d.calendar_date, d.required_minutes AS day_required_minutes,
+                        d.semantic_hash, r.release_id, r.effective_from,
+                        r.effective_until, r.timezone_name
                     FROM hr_work_calendar_day d
                     JOIN hr_work_calendar_release r ON r.release_id=d.release_id
                     WHERE r.tenant_id=:tenant_id AND r.company_id=:company_id
                       AND d.calendar_date BETWEEN :period_start AND :period_end
-                      AND d.required_minutes > 0
+                      AND d.calendar_date BETWEEN r.effective_from AND r.effective_until
                     ORDER BY d.calendar_date, r.revision DESC"""
                 ),
                 locals(),
             ).mappings().all()
+            schedules = session.execute(text("""SELECT to_jsonb(a) AS assignment,to_jsonb(p) AS policy
+                FROM hr_employee_schedule_assignment a JOIN hr_work_schedule_policy p
+                ON p.policy_id=a.policy_id AND p.tenant_id=a.tenant_id AND p.company_id=a.company_id
+                WHERE a.tenant_id=:tenant_id AND a.company_id=:company_id
+                AND a.employee_ref=ANY(:employee_refs) AND a.effective_from<=:period_end
+                AND (a.effective_until IS NULL OR a.effective_until>=:period_start)
+                ORDER BY a.employee_ref,a.effective_from,a.assignment_id"""),
+                {"tenant_id": tenant_id, "company_id": company_id, "employee_refs": list(employee_refs),
+                 "period_start": period_start, "period_end": period_end}).mappings().all()
             rows = session.execute(
                 text(
                     """SELECT DISTINCT ON (employee_ref, business_date) *
@@ -499,7 +529,9 @@ class SqlAlchemyMonthlyAttendanceEvidenceSource:
                 },
             ).mappings().all()
         return {
-            "required_days": [dict(row) for row in required],
+            "required_days": [dict(row) for row in required if row["required_minutes"] > 0],
+            "calendar_days": [dict(row) for row in required],
+            "schedules": [dict(row) for row in schedules],
             "day_revisions": [dict(row) for row in rows],
         }
 
@@ -711,18 +743,18 @@ def _roster_receipt(value, *, tenant_id, company_id, period_start, period_end):
 
 
 def _employee_preview(
-    *, tenant_id, company_id, employee_ref, period_start, period_end, required_days, current
+    *, tenant_id, company_id, employee_ref, period_start, period_end, required_days, current, force_unresolved=False
 ):
     rows = [
         current[(employee_ref, day)]
         for day in required_days
         if (employee_ref, day) in current
     ]
-    missing_days = [day for day in required_days if (employee_ref, day) not in current]
+    missing_days = [day for day in required_days if required_days[day] > 0 and (employee_ref, day) not in current]
     totals = {field: 0 for field in TOTAL_FIELDS}
     totals["scheduled_regular_minutes"] = sum(required_days.values())
     hashes: list[str] = []
-    unresolved = bool(missing_days)
+    unresolved = bool(missing_days) or force_unresolved
     for row in rows:
         regular = 0 if row["capacity_class"] == "OVERTIME_SEPARATE" else int(row["recognized_minutes"])
         totals["recognized_regular_work_minutes"] += regular

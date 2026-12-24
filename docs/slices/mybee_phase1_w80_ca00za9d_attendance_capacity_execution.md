@@ -16,7 +16,7 @@
 | `.9D.2` | Effective schedule and business-date resolution | CLOSED |
 | `.9D.3` | Deterministic daily attendance | CLOSED |
 | `.9D.4` | Approved effects and correction reconciliation | CLOSED |
-| `.9D.5` | Employee-interval monthly capacity | PENDING |
+| `.9D.5` | Employee-interval monthly capacity | CLOSED |
 | `.9D.6` | Monthly close/reopen hardening | PENDING |
 | `.9D.7` | Actual PostgreSQL, strict HR Gate and closure | PENDING |
 
@@ -119,3 +119,21 @@ No new leave-cancellation/refund policy or payroll fact is synthesized.
 Strict HR Gate: `485 passed`, no skips, `5/5`, `72.832s`, statement `99.31%`,
 branch `98.61%`. Receipts: `reports/quality/w80-ca00za9d4-gate.json` and
 `reports/quality/w80-ca00za9d4.json`. D.3/D.4 focused regression: `49 passed`.
+
+## D.5 Result
+
+Monthly evidence batches released calendar days, employee schedule assignments
+and latest day revisions. Effective roster intervals are unioned per work
+window, not summed per organization. Join/leave/transfer, holidays, part-time
+policy bounds and day-source mismatch are checked per employee. Missing calendar,
+schedule, history or elapsed overnight observation blocks authoritative close.
+Partial employee work windows stay unresolved rather than receiving invented
+full-day capacity or payroll proration. Midnight buffers in owner queries prove
+cross-date shifts; stable business binding clips to actual work windows and
+excludes fresh observation/authorization timestamps. No new storage/migration.
+
+Strict HR Gate: `504 passed`, no skips, `5/5`, `82.212s`, statement `99.34%`,
+branch `98.71%`. Receipts: `reports/quality/w80-ca00za9d5-gate.json` and
+`reports/quality/w80-ca00za9d5.json`. One initial test-only missing import was
+corrected before this fresh full Gate; its failed Gate receipt remains separate.
+Product logic contains no fixed company, employee set, calendar or allocation.

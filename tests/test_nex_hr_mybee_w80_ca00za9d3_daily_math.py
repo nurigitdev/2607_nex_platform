@@ -190,5 +190,6 @@ def test_authenticated_day_never_falls_back_to_unbound_legacy_math(change):
     if change == "missing": value["schedule"].pop("window")
     else: value["schedule"]["policy"]["timezone_name"] = "UTC"
     from nex_hr.daily_attendance import DailyAttendanceError
-    with pytest.raises(DailyAttendanceError, match="timezone"):
+    with pytest.raises(DailyAttendanceError) as rejected:
         invoke(commands)
+    assert rejected.value.code == "SCHEDULE_OWNER_BINDING_REQUIRED"

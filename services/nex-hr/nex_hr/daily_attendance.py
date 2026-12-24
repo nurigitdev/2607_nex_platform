@@ -93,6 +93,13 @@ class DailyAttendanceService:
             return {**existing, "replayed": True}
         previous = self.store.latest(tenant_id, company_id, employee_ref, business_date)
         result = _derive(evidence)
+        if "business_evidence" in workforce:
+            from .attendance_capacity import covers_window
+            window = evidence["schedule"]["window"]
+            intervals = [item for employee in workforce["business_evidence"]["employees"] for item in employee["intervals"]]
+            if not covers_window(intervals, window["scheduled_start"], window["scheduled_end"]):
+                result["review_state"] = result["capacity_class"] = "UNRESOLVED"
+                result["unresolved_codes"] = sorted({*result["unresolved_codes"], "WORKFORCE_WINDOW_INCOMPLETE"})
         identity = {"tenant_id": tenant_id, "company_id": company_id, "employee_ref": employee_ref, "business_date": business_date, "revision": 1 if previous is None else previous["revision"] + 1, "supersedes_revision_id": None if previous is None else previous["day_revision_id"], "calendar_release_id": evidence["calendar"]["release_id"], "schedule_assignment_id": evidence["schedule"]["assignment"]["assignment_id"], "schedule_policy_id": evidence["schedule"]["policy"]["policy_id"], "workforce_authority_hash": workforce["authority_hash"], "evidence_set_hash": evidence_set_hash}
         value = {**identity, **result, "day_revision_id": str(uuid4()), "operation_id": _identity(payload.get("operation_id"), "operation_id"), "reconciled_at": self.clock()}
         value["semantic_hash"] = semantic_sha256_hash_ref({"domain": "nex.hr.attendance-day-revision.v1", **_jsonable({k: v for k, v in value.items() if k not in {"operation_id", "reconciled_at"}})})
