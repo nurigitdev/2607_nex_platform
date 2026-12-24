@@ -2,12 +2,13 @@
 
 ## Decision
 
-- Date: `2026-12-23`
+- Date: `2026-12-24`
 - Status: `IN_PROGRESS_INSTALLED_ACCEPTANCE_PENDING`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
 - Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
-- Compose/OCI installed journey and Playwright: `NOT_RUN_IN_THIS_ATTEMPT`
+- Installed trust/readiness (A.9F): `PASS_LOCAL_TEST`
+- Full installed attendance journey and Playwright: `PENDING`
 
 A.1-A.8 component implementations exist. Their earlier individual `CLOSED`
 records do not prove installed cross-service activation. In particular, A.5
@@ -84,6 +85,18 @@ AE owner Gate passes 8249 tests (60 existing opt-in skips), 6/6 commands at
 96.25%/94.03%; strict HR Gate passes 575 tests without skips at 99.40%/98.70%.
 E/E-A are CLOSED at source/protected-component level and admit F. Parent A.9
 installed acceptance, Repository Full Gate and Stage B are still not granted.
+
+Subsequent [A.9F installed trust/readiness acceptance](mybee_phase1_w80_ca00za9f_installed_trust_readiness.md)
+now passes on product source `8f19f664`: 10-image OCI release, non-root/package
+checks, 9 isolated owner DBs/264 migrations, actual signed OA/AE/WC/EOS/HR
+startup/restart and HR dependency failure/recovery, with zero schema/Docker
+residue. It repairs OA HR principal/revocation CHECK admission via migration
+2561 and shares canonical owner inventory in OpenBao resolution/provisioning.
+Final strict HR Gate remains 626 passed, no skips, 99.41%/98.72%. Existing
+immutable locks and 18 capabilities are unchanged; no DGX or registry push.
+F is CLOSED, but the parent full approval-to-capacity journey, installed browser
+evidence, backup/restore, Repository Full Gate and Stage-B decision remain open.
+This local test does not grant production least-privileged DB admission.
 
 ## Actual Database Work
 

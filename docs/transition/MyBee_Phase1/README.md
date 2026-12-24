@@ -254,6 +254,19 @@ source/protected-component level. Next is `.9F` installed trust/roles/readiness
 and current-source OCI/Compose reconciliation; parent A.9 and Stage B remain
 blocked. No installed image/journey or Repository Full Gate is claimed here.
 
+[W80-CA00Z-A.9F installed trust/readiness acceptance](../../slices/mybee_phase1_w80_ca00za9f_installed_trust_readiness.md)
+is now CLOSED at local installed-test scope on product source `8f19f664`.
+Complete OCI release: 10 images/non-root, 12 packaged checks; actual Compose:
+OA/AE/WC/EOS/HR plus existing 4 workers, 9 isolated owner DBs/264 migrations,
+fresh signed owner claims, restart and EOS-stop/HR-readiness recovery PASS.
+OA migration 2561 reconciles HR principal/revocation admission; shared OpenBao
+resolution/provisioning now uses canonical owner inventory. Both historical
+failed attempts are retained and final schema/container/volume/network residue
+is zero. Strict HR Gate: 626 passed without skips, 99.41%/98.72%. No DGX,
+registry push, new queue/process, or HR NSL activation. Resume parent A.9 full
+attendance journey/Playwright, backup/restore and Repository Full Gate next;
+Stage B and production least-privileged DB admission are not granted by F.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

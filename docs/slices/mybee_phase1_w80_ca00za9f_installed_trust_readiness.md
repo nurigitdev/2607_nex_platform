@@ -1,8 +1,10 @@
 # W80-CA00Z-A.9F Installed Trust, Roles, Readiness And Compose/OCI
 
-- Status: `IN_PROGRESS`.
-- Entry: A.9E/E-A source and protected-component closure; current worktree includes
-  those uncommitted changes. Existing immutable locks are retained.
+- Date: `2026-12-24`.
+- Status: `CLOSED_INSTALLED_TRUST_READINESS` (local isolated test admission).
+- Entry: A.9E/E-A source and protected-component closure. Their verified changes
+  were committed with F source wiring at `090316bc`. Existing immutable locks
+  are retained.
 - User approved committing verified E/E-A/F changes for a clean-source image
   build, without push. Canonical clean-source admission is not relaxed.
 - HR floors remain statement 98% / branch 96%.
@@ -52,7 +54,7 @@ capability is introduced. No DGX call is required.
    exact owner/target/version, AppRole policy and unknown-owner denial remain
    enforced. HR collector is not an owner secret namespace.
 
-## Planned Verification
+## Verification Boundaries
 
 - Focused HR readiness rejection/recovery matrix and role/trust/packaging tests.
 - Actual PostgreSQL regressions and strict HR 98%/96% Gate.
@@ -82,9 +84,9 @@ capability is introduced. No DGX call is required.
   `w80-ca00za9f-oa.json`.
 - Web focused attendance/administration tests: 19 passed; `typecheck:v2` and
   `build:v2` passed. Logs: `reports/quality/w80-ca00za9f-web*.log`.
-- Actual OCI/Compose proof remains pending at this source-verification commit.
-  No installed PASS has been issued. The dedicated Compose project and all nine
-  temporary schemas must be removed before installed acceptance can pass.
+- The earlier source-verification commit intentionally did not issue installed
+  PASS. The final execution below now proves F's narrower installed boundary;
+  it does not grant the parent approval-to-capacity journey or Stage B.
 - First installed attempt failed during real OA principal provisioning with
   `OaServicePrincipalError`; all nine schemas and the dedicated Docker project
   were removed. A protected PostgreSQL regression reproduced
@@ -101,3 +103,62 @@ capability is introduced. No DGX call is required.
   regression after canonical owner inventory reuse: `80 passed`;
   `reports/quality/w80-ca00za9f-openbao.xml`. Failure receipt retained as
   `reports/deployment/mybee-w80-ca00za9f-installed-trust-attempt2.json`.
+
+## Final Installed Acceptance
+
+Product code/image source: `8f19f6644b2d0888656aa2fd741f1bc3ff00ce5b`.
+OA constraint correction: `f8a4d26e`; shared OpenBao correction: `8f19f664`.
+The subsequent documentation-only closure commit does not relabel these images.
+
+| Boundary | Result |
+| --- | --- |
+| Complete canonical OCI release | PASS; 10 images, 10 manifest digests, 10 non-root images |
+| Existing packaged worker/daemon checks | PASS; 12 checks, no new process |
+| AE admitted product bundle | PASS; NSL 0.2.1, same 18 capabilities, strict v13 activation/admission |
+| Test DB identity and migration admission | PASS; 9 owner DBs, 264 migrations, 9/9 CURRENT |
+| Actual infrastructure | PASS; OpenBao/Transit/PKI, Traefik TLS, RustFS provisioning |
+| Actual APIs and workers | PASS; OA/AE/WC/EOS/HR and existing 4 journey workers |
+| Fresh signed service claims | PASS; HR-to-OA/EOS, EOS-to-HR, AE-to-HR before/after restart |
+| Negative authority | PASS; retired WC-to-HR audience, ungranted owner scope, mock token rejected |
+| HR fail-closed readiness | PASS; EOS stop causes NOT_READY, local liveness remains HEALTHY, readiness recovers |
+| Restart | PASS; 5 APIs and 4 workers; signed claims, HR readiness and heartbeats restored |
+| Queue continuity | PASS; AE jobs/EOS outbox/WC delivery remain zero before/after restart |
+| Cleanup | PASS; 9 temporary schemas removed; containers/volumes/networks all zero |
+| Final strict HR Gate | PASS; 626 passed, no skips; statement 99.41%, branch 98.72%, 5/5 commands |
+
+The four initial signed-claim checks are repeated after restart. Startup runtime
+tokens retain the existing bounded `STARTUP_24H` lifetime (86400 seconds).
+Provider contact, registry push and production contact are all false. This
+acceptance does not create employee attendance or electronic-approval fixtures.
+Database changes are limited to isolated schemas plus temporary operational
+trust records; neither dev nor existing public business schemas are migrated.
+
+Release-set digest:
+`sha256:c33b7d2690998b333c775797a0caac1e6c01f1bd32a1bdb1361012f957d0af17`.
+AE product image:
+`sha256:8a8d1b721fb44adfb4a2957bfd26b1b95eca93f634c26111cbd6f4a22172be88`.
+
+Final receipts:
+
+- `reports/deployment/mybee-w80-ca00za9f-oci-image-build.json`
+- `reports/deployment/mybee-w80-ca00za9f-ae-runtime-image.json`
+- `reports/deployment/mybee-w80-ca00za9f-installed-trust.json`
+- `reports/quality/w80-ca00za9f-final-hr-gate.json`
+- `reports/quality/w80-ca00za9f-final-hr.json`
+- `reports/quality/w80-ca00za9f-final-hr.xml`
+
+## Parent Handoff And Limits
+
+F is closed. Resume parent A.9 for the full governed approval-to-attendance/
+capacity journey, owner/tenant and roster isolation, restart/ACK-loss business
+replay, numbered installed Playwright evidence, backup/restore and Repository
+Full Gate. `parent_a9_installed_acceptance=NOT_GRANTED` and `stage_b_entry=BLOCK`
+are deliberately retained in the F receipt. The E browser evidence is protected
+component evidence, not an installed browser journey in this slice.
+
+Local DB roles retain the previously recorded administrative privileges. This
+test proves application authority and non-root containers, not least-privileged
+production PostgreSQL roles; no existing DB role privileges were silently changed.
+Manual entitlement and calendar/schedule/source writer activation remain subject
+to their explicit governed entry and are not conferred by the new attendance
+human profiles. No broader HR/payroll feature or NSL capability is activated.
