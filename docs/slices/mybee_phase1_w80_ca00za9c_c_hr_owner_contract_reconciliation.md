@@ -1,8 +1,8 @@
 # W80-CA00Z-A.9C-C HR Owner Admission And Contract Baseline Reconciliation
 
 - Date: `2026-12-24`
-- Status: `IMPLEMENTED_PROTECTED_AND_CHECKPOINT_VERIFICATION_PENDING`
-- Parent `.9C` remains open until the new two-lane Checkpoint passes.
+- Status: `CLOSED_SOURCE_PROTECTED_AND_CHECKPOINT`
+- Parent `.9C` is closed at component/Checkpoint level; `.9D` may proceed.
 - Parent A.9 installed acceptance and Stage-B entry are not admitted here.
 
 ## Approved Boundary
@@ -133,8 +133,8 @@ lanes passed. Serial lanes and combined coverage were not executed; this is not
 a partial PASS. Receipt:
 `reports/quality/parallel/w80-ca00za9c-c-checkpoint-a5d0b779-20261224/checkpoint.json`.
 
-The follow-up source fix and reviewed assertions require a fresh committed-head
-two-lane Checkpoint; its result is pending. Focused follow-up regression passes
+The follow-up source fix and reviewed assertions required a fresh committed-head
+two-lane Checkpoint. Focused follow-up regression passes
 all `71` tests (`reports/mybee/w80-ca00za9c-c/owner-followup-regression.xml`).
 
 The second attempt (`89e77ba9`, `2585.177s`) passed all ten owner lanes, but
@@ -151,7 +151,7 @@ TypeScript and Vite production build pass. Existing bundle-size and third-party
 `use client` warnings remain non-blocking; no warning threshold was relaxed.
 No browser/network/installed acceptance is implied by these build/unit checks.
 
-Before the next full replay, all `322` post-owner test files (serial integration,
+Before the final full replay, all `322` post-owner test files (serial integration,
 repository-concurrent and repository-protected) pass in a serial preflight:
 `2843 passed`, `46` opt-in skips, `280.82s`. Receipt:
 `reports/mybee/w80-ca00za9c-c/post-owner-preflight.xml`. This is diagnostic
@@ -160,3 +160,35 @@ Prior failed receipts remain preserved in their original run directory
 and are not relabelled as successful evidence. Runs overlap and are not additive
 counts of distinct tests. This source/protected acceptance is not an OCI rebuild,
 signed installed trust, real network TLS or browser acceptance.
+
+## Final Two-Lane Checkpoint And Parent Decision
+
+- Code revision: `ea7b58fbf2fb5e56ac0f86c577fc2bfe321240d8`.
+- Canonical wrapper: `scripts/quality/run_checkpoint_gate.sh`, parallel mode,
+  exactly `2` lanes. Protected PostgreSQL flags/URLs are not supplied to owner
+  lanes; the separate strict actual-DB receipt above remains required evidence.
+- Run ID: `w80-ca00za9c-c-checkpoint-ea7b58fb-20261224`.
+- Result: **PASS**, `2940.545s` (49m00.545s), `1971` files, zero resolved missing
+  or duplicate assignments. All ten owner lanes, all three post-owner lanes
+  and all six closure commands pass on this one code baseline.
+- JUnit totals: `26939` cases, `26692 passed`, `247` explicit opt-in skips,
+  zero failures/errors. Skips are not installed/live acceptance.
+- Combined statement: `97.8453%` (`167881/171578`, unchanged floor `95%`).
+- Combined branch: `95.9713%` (`48811/50860`, unchanged floor `94%`).
+- Contract, transition and product-dependency audits pass; no failed-run or
+  preflight coverage is reused. Independent HR floors remain `98%` / `96%`.
+
+Receipts under `reports/quality/parallel/`:
+
+- `w80-ca00za9c-c-checkpoint-ea7b58fb-20261224/checkpoint.json`
+- `w80-ca00za9c-c-checkpoint-ea7b58fb-20261224/inventory.json`
+- `w80-ca00za9c-c-checkpoint-ea7b58fb-20261224/closure/coverage.json`
+- Per-lane `junit.xml`, raw coverage and stdout/stderr retain exact evidence.
+
+This closes C-C and the parent's `.9C` component/Checkpoint blockers. Next is
+`.9D` effective schedule/day/correction and employee-interval monthly capacity,
+then `.9E/.9F` and the resumed A.9 installed acceptance. A.9/Stage B remain
+blocked pending those gates. No Full Gate, signed installed trust, least-privilege
+runtime, OCI rebuild, DGX request or Playwright journey is claimed by this Slice.
+The final documentation-only commit records this receipt; it is not labelled as
+an independently rerun code baseline.

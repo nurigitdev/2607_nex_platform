@@ -134,11 +134,12 @@ only Stage-A downstream product is a privacy-filtered, hash-bound monthly
 attendance-capacity snapshot; Project effort entry and labor-cost allocation
 remain explicitly in W80-CA00Z-B and W80-CA00Z-C.
 
-W80-CA00Z-A.9 actual PostgreSQL preflight on `2026-12-23` remains blocked;
+W80-CA00Z-A.9 initial PostgreSQL preflight on `2026-12-23` was blocked;
 Stage-B entry is not admitted. Database component checks passed and three
 persistence/projection defects were corrected, but installed approval-effect
 delivery, authoritative OA/EOS composition, manager/HR command activation and
-HR owner coverage remain open. See
+the parent installed gates remain open. HR coverage/component follow-ups are
+recorded below. See
 [`W80-CA00Z-A.9` acceptance and resume decision](../../slices/mybee_phase1_w80_ca00za9_protected_acceptance_and_stage_b_entry.md).
 Prior A.1-A.8 component closures are not installed product acceptance.
 
@@ -164,17 +165,17 @@ Installed HR command activation and Stage-B entry remain blocked.
 W80-CA00Z-A.9C adds the terminal child effect source, explicit existing-publisher
 HR route, typed ACK and atomic verified HR consumer. Actual four-owner
 PostgreSQL verifies concurrent duplicate delivery and role-revoked ACK recovery,
-but this is not installed Compose/Web acceptance. Leave consumption remains
+but this is not installed Compose/Web acceptance. Initially, leave consumption was
 blocked because legacy entitlement credits have no authenticated HR policy
-authority. EOS/HR owner coverage also fails the unchanged Gate thresholds.
+authority. EOS/HR owner coverage also failed the unchanged Gate thresholds.
 See the [A.9C implementation and blocking decision](../../slices/mybee_phase1_w80_ca00za9c_terminal_effect_delivery.md).
-C remains open; its planned two-lane Checkpoint, `.9D` and Stage-B entry are not
-admitted. No successful installed leave or Full Gate is claimed.
+C remained open at that attempt; the later C-C closure below supersedes those
+component/Checkpoint blockers, not installed/Stage-B acceptance.
 
 W80-CA00Z-A.9C-A defines the separate
 [HR entitlement issuance/adjustment contract](NeX_MyBee_W80_CA00Z_A_9C_A_Leave_Entitlement_Authority_and_HR_Coverage_Hardening_v1.0.md)
 and raises this HR hardening acceptance to statement `98%` / branch `96%`.
-Entitlement API/source-schema admission remains a subsequent implementation;
+At that step, entitlement API/source-schema admission was subsequent implementation;
 legacy credits stay unproven. See the [execution record](../../slices/mybee_phase1_w80_ca00za9c_a_hr_coverage_hardening.md)
 for actual owner Gate evidence, separately from parent installed acceptance.
 The PostgreSQL-enabled full HR owner Gate now passes at statement `98.87%` /
@@ -189,7 +190,7 @@ receipt/ledger tables. API and attendance-self balances share the proven basis;
 legacy amounts cannot fund leave. Actual four-owner PostgreSQL passes and the
 HR owner Gate reaches statement `99.17%` / branch `98.33%` (`392 passed`, no
 skips). Automated policy/import sources and installed activation are not claimed.
-EOS branch coverage and the planned Checkpoint still precede `.9C` closure.
+At that step, EOS coverage and the planned Checkpoint still preceded C closure.
 
 The subsequent [A.9C EOS hardening and Checkpoint follow-up](../../slices/mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md)
 adds 64 boundary tests, isolates the legacy organization PostgreSQL smoke, and
@@ -197,11 +198,22 @@ reconciles five stale ownership digests without reclassifying tests. The strict
 HR/protected owner Gate passes 395 tests at statement `99.17%` / branch `98.33%`.
 The complete EOS owner Gate passes 3620 tests (91 opt-in skips), at statement
 `96.73%` / branch `94.11%`, clearing its prior coverage blocker.
-The exact-code two-lane Checkpoint runs all ten owner lanes but FAILs on 45
+That exact-code two-lane Checkpoint ran all ten owner lanes but FAILed on 45
 HR-expansion admission/contract/topology regressions in AE, WA and shared runtime.
-`.9C` remains OPEN; reviewed HR owner and immutable admission reconciliation,
-then a new Checkpoint PASS, must precede `.9D`. No installed/Stage-B acceptance
-or Repository Full Gate PASS is claimed.
+It left C OPEN pending reviewed HR owner and immutable admission reconciliation.
+
+Current [W80-CA00Z-A.9C-C closure](../../slices/mybee_phase1_w80_ca00za9c_c_hr_owner_contract_reconciliation.md)
+preserves existing immutable locks, signed Skill bytes and all quality floors.
+The new admission/release/registry is promoted together; HR owner registration,
+AG log-token mapping, exact topology and Web composition are reconciled without
+new tables, processes, queues or HR NSL activation. At `ea7b58fb`, the complete
+two-lane Checkpoint PASSes all ten owner lanes, three post-owner lanes and six
+closure commands: `1971` files, `26692 passed`, `247` opt-in skips, statement
+`97.85%` / branch `95.97%`. Separate strict HR/four-owner actual PostgreSQL
+passes `395` tests without skips, at `99.17%` / `98.33%`, with zero schema residue.
+Parent `.9C` is CLOSED at component/Checkpoint level; `.9D` may proceed.
+`.9D/.9E/.9F`, A.9 installed acceptance and Stage-B entry remain open/blocked.
+No installed leave, OCI rebuild, live journey or Repository Full Gate is claimed.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

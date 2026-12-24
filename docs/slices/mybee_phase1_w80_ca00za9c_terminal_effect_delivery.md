@@ -3,19 +3,22 @@
 ## Entry And Storage-Fit Decision
 
 - Date: `2026-12-24`
-- Status: `IN_PROGRESS_BLOCKED_BY_CHECKPOINT_CONTRACT_BASELINE`
+- Status: `CLOSED_COMPONENT_AND_CHECKPOINT`
 - Parent A.9 and Stage-B admission remain open/blocked.
 - Reuse EOS coordinator, signoff, outbox publisher and HR receipt/ledger/
   exception/schedule stores. No new table, queue or process.
 
-Current follow-up: [EOS hardening and Checkpoint reconciliation](mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md).
-The complete EOS Gate passes at statement `96.73%` / branch `94.11%`; the
-stricter HR Gate passes at `99.17%` / `98.33%` with actual PostgreSQL.
-The two-lane Checkpoint at
-`f8633a89` fails on 45 HR-expansion contract/admission/topology regressions in
-AE, WA and shared runtime. `.9C` remains open; no installed or Stage-B admission
-is granted. The results below are preserved historical implementation attempts,
-not a claim that A.9C-B's manual entitlement API is still absent.
+Current closure: [A.9C-C HR owner and immutable contract reconciliation](mybee_phase1_w80_ca00za9c_c_hr_owner_contract_reconciliation.md).
+The two-lane Checkpoint at `ea7b58fb` passes all ten owner lanes, three post-owner
+lanes and six closure commands: `26692 passed`, `247` opt-in skips, statement
+`97.85%` / branch `95.97%`. Strict HR actual-PostgreSQL acceptance passes `395`
+tests without skips at `99.17%` / `98.33%`; the prior complete EOS Gate passes at
+`96.73%` / `94.11%`. Immutable old locks and signed Skill bytes are preserved.
+This closes `.9C` at component/Checkpoint level and admits `.9D`, not installed
+acceptance or Stage B. Parent A.9 remains open. Results below and the previous
+[EOS hardening/failed Checkpoint record](mybee_phase1_w80_ca00za9c_eos_coverage_and_checkpoint.md)
+are preserved dated attempts, not current claims that the manual entitlement API
+or Checkpoint PASS is absent.
 
 ## Historical Entry Evidence
 
