@@ -1,25 +1,9 @@
 import {
-  Archive,
-  BriefcaseBusiness,
-  CalendarClock,
-  CalendarDays,
   ChevronDown,
-  FileCheck2,
   FileText,
-  FileSignature,
   Files,
-  FolderKanban,
-  Landmark,
-  ListPlus,
-  ReceiptText,
-  Gauge,
-  Inbox,
-  Settings,
-  Building2,
-  UsersRound,
   LogOut,
   Menu,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -34,29 +18,7 @@ import {
 import { projectSessionIdentity } from "../legacyAdapters/sessionAdapter";
 import { useSession } from "../providers/SessionProvider";
 import styles from "./ApplicationShell.module.css";
-
-const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.freeze({
-  workspace: BriefcaseBusiness,
-  project: FolderKanban,
-  "my-projects": FolderKanban,
-  "project-applications": ListPlus,
-  "project-budgets": Landmark,
-  attendance: CalendarClock,
-  "my-attendance": CalendarDays,
-  "attendance-operations": CalendarClock,
-  "electronic-approval": FileCheck2,
-  proposals: FileSignature,
-  "electronic-approval-documents": ListPlus,
-  approvals: Inbox,
-  accounting: Landmark,
-  vouchers: ReceiptText,
-  documents: Files,
-  artifacts: Archive,
-  operations: Gauge,
-  administration: Settings,
-  "platform-administration": Building2,
-  "tenant-administration": UsersRound,
-});
+import { navigationIcons } from "./navigationIcons";
 
 export function ApplicationShell() {
   const { sessionState, employeeId, logout } = useSession();

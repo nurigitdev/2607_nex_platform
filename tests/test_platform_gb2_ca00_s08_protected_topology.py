@@ -47,9 +47,9 @@ def test_actual_postgres_current_topology_acceptance() -> None:
     assert result["status"] == "PASS", result
     assert result["evidence_classification"] == "PROTECTED_TOPOLOGY"
     assert result["actual_postgres"] is True
-    assert result["artifact_count"] == 9
-    assert result["process_count"] == 21
-    assert result["database_count"] == 8
+    assert result["artifact_count"] == 10
+    assert result["process_count"] == 22
+    assert result["database_count"] == 9
     assert result["cleanup_remaining"] == 0
     assert all(result["checks"].values())
 
@@ -72,9 +72,9 @@ def test_protected_topology_projects_sanitized_evidence(monkeypatch) -> None:
         lambda *_a, **_k: {
             "status": "PASS",
             "checks": {"closure": True, "postgres": True},
-            "artifact_count": 9,
-            "process_count": 21,
-            "database_count": 8,
+            "artifact_count": 10,
+            "process_count": 22,
+            "database_count": 9,
             "cleanup_remaining": 0,
         },
     )
@@ -86,12 +86,13 @@ def test_protected_topology_projects_sanitized_evidence(monkeypatch) -> None:
     assert result["status"] == "PASS"
     assert result["evidence_classification"] == "PROTECTED_TOPOLOGY"
     assert result["actual_postgres"] is True
-    assert len(result["database_targets"]) == 8
+    assert len(result["database_targets"]) == 9
+    assert "nex-hr" in {target["service_id"] for target in result["database_targets"]}
     assert "private@" not in str(result)
     assert result["secret_included"] is False
     assert smoke.summary_line(result) == (
         "gb2_ca00_s08_topology=pass classification=PROTECTED_TOPOLOGY "
-        "checks=2/2 artifacts=9 processes=21 databases=8 remaining=0"
+        "checks=2/2 artifacts=10 processes=22 databases=9 remaining=0"
     )
 
 

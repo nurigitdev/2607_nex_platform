@@ -47,6 +47,7 @@ EXPECTED_LOOPBACK_INVENTORY = (
     ("services/nex-ae-api/nex_ae_api/administration_facade.py", 3),
     ("services/nex-ae-api/nex_ae_api/approval_facade.py", 2),
     ("services/nex-ae-api/nex_ae_api/artifacts.py", 2),
+    ("services/nex-ae-api/nex_ae_api/attendance_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/business_proposal_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/business_voucher_facade.py", 1),
     ("services/nex-ae-api/nex_ae_api/chat.py", 4),

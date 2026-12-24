@@ -59,6 +59,15 @@ migration, table, queue, process, business fixture or remote provider is needed.
    fallback is introduced. Retention/tenant-safe projections assert the exact
    nine-owner set, and the canonical Containerfile regression pins the new
    activation paths while preserving its non-root/fixture-residue checks.
+10. Post-owner integration reached on the second attempt exposed current
+    topology assertions still pinned to 9 images/21 processes/8 databases.
+    They now require 10/22/9, including HR, while the historical 13-process
+    topology remains unchanged. Exact loopback inventory adds only the reviewed
+    attendance-facade local default (70 occurrences/42 files); production
+    endpoint requirements and unexpected-residue rejection remain unchanged.
+    Web navigation icon metadata moves out of shell rendering without changing
+    labels, icons, routes, permissions or layout. The composition-size rule is
+    still at most 500 lines, now 468 rather than 506. No guard threshold changed.
 
 ## Reproducible Admission
 
@@ -127,6 +136,26 @@ a partial PASS. Receipt:
 The follow-up source fix and reviewed assertions require a fresh committed-head
 two-lane Checkpoint; its result is pending. Focused follow-up regression passes
 all `71` tests (`reports/mybee/w80-ca00za9c-c/owner-followup-regression.xml`).
+
+The second attempt (`89e77ba9`, `2585.177s`) passed all ten owner lanes, but
+FAILed in serial integration: `2127 passed`, `6 failed`, `38 skipped`. The six
+failures were two Web composition-size assertions, two exact loopback-inventory
+checks and two current topology counts. Repository lanes, closure commands and
+combined coverage were not executed. Receipt:
+`reports/quality/parallel/w80-ca00za9c-c-checkpoint-89e77ba9-20261224/checkpoint.json`.
+These failed-run owner results are not combined with a subsequent PASS run.
+
+The serial follow-up focused regression passes `20` tests with one separate
+protected-topology opt-in skip. React passes `264` tests in `53` files;
+TypeScript and Vite production build pass. Existing bundle-size and third-party
+`use client` warnings remain non-blocking; no warning threshold was relaxed.
+No browser/network/installed acceptance is implied by these build/unit checks.
+
+Before the next full replay, all `322` post-owner test files (serial integration,
+repository-concurrent and repository-protected) pass in a serial preflight:
+`2843 passed`, `46` opt-in skips, `280.82s`. Receipt:
+`reports/mybee/w80-ca00za9c-c/post-owner-preflight.xml`. This is diagnostic
+preflight, not reused coverage or a substitute for the committed-head Checkpoint.
 Prior failed receipts remain preserved in their original run directory
 and are not relabelled as successful evidence. Runs overlap and are not additive
 counts of distinct tests. This source/protected acceptance is not an OCI rebuild,

@@ -128,7 +128,10 @@ def test_build_orchestrator_and_main_config_projection(monkeypatch, capsys) -> N
         environ={},
         launcher=object(),
     )
-    assert len(current.manifest.processes) == 21
+    assert len(current.manifest.processes) == 22
+    assert "nex-hr-api" in {
+        process.process_id for process in current.manifest.processes
+    }
     assert "nex-wc-assignment-dispatch-worker" in {
         process.process_id for process in current.manifest.processes
     }
