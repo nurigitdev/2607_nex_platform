@@ -74,10 +74,15 @@ class DailyAttendanceService:
             raise DailyAttendanceError("WORKFORCE_AUTHORITY_DENIED", "employee is outside effective workforce authority", 403)
         evidence = self.source.collect(tenant_id, company_id, employee_ref, business_date)
         _require_evidence(evidence)
+        if "business_evidence" in workforce and (
+            "window" not in evidence["schedule"]
+            or evidence["schedule"]["policy"]["timezone_name"] != workforce["business_evidence"]["business_timezone"]
+        ):
+            raise DailyAttendanceError("SCHEDULE_OWNER_BINDING_REQUIRED", "Effective schedule window must match owner timezone", 409)
         evidence_set_hash = semantic_sha256_hash_ref(
             _jsonable(
                 {
-                    "domain": "nex.hr.attendance-day-evidence.v1",
+                    "domain": "nex.hr.attendance-day-evidence.v2" if "window" in evidence["schedule"] else "nex.hr.attendance-day-evidence.v1",
                     "workforce": workforce.get("business_evidence", workforce),
                     "evidence": evidence,
                 }
@@ -239,6 +244,9 @@ class SqlAlchemyDailyEvidenceSource:
 
 
 def _derive(evidence):
+    if "window" in evidence["schedule"]:
+        from .attendance_day_math import derive_scheduled_day
+        return derive_scheduled_day(evidence)
     calendar = evidence["calendar"]; policy = evidence["schedule"]["policy"]; events = evidence["events"]; leave = evidence["leave_events"]; exceptions = evidence["exceptions"]
     required = int(calendar["day_required_minutes"] if "day_required_minutes" in calendar else calendar["required_minutes"])
     ins = [v for v in events if v["event_type"] == "ACCESS_IN"]; outs = [v for v in events if v["event_type"] == "ACCESS_OUT"]

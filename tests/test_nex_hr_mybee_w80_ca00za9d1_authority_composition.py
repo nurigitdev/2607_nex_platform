@@ -30,6 +30,8 @@ from test_nex_hr_mybee_w80_ca00za9b_owner_authority_client import (
     NOW,
     response_for,
 )
+from nex_hr.attendance_schedule import schedule_window
+from test_nex_hr_mybee_w80_ca00za9d2_schedule_windows import authorities
 
 TENANT = "authority-component"
 EMPLOYEE = "subject-0"
@@ -61,6 +63,7 @@ def wire_runtime(status=200, total=1):
         clock=lambda: NOW,
     )
     evidence = _evidence()
+    evidence["schedule"]["window"] = schedule_window(DAY, *authorities())
     for event in evidence["events"]:
         event["occurred_at"] = event["occurred_at"].replace(year=2026, month=11, day=2)
     daily = DailyAttendanceService(

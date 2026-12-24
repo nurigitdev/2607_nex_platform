@@ -14,7 +14,7 @@
 |---|---|---|
 | `.9D.1` | Authenticated authority and runtime composition | CLOSED |
 | `.9D.2` | Effective schedule and business-date resolution | CLOSED |
-| `.9D.3` | Deterministic daily attendance | PENDING |
+| `.9D.3` | Deterministic daily attendance | CLOSED |
 | `.9D.4` | Approved effects and correction reconciliation | PENDING |
 | `.9D.5` | Employee-interval monthly capacity | PENDING |
 | `.9D.6` | Monthly close/reopen hardening | PENDING |
@@ -86,3 +86,19 @@ Strict HR Gate: `436 passed`, no skips, statement `99.27%`, branch `98.59%`.
 Receipts: `reports/quality/w80-ca00za9d2-gate.json` and
 `reports/quality/w80-ca00za9d2.json`. The 16 new window tests plus D.1 focused
 tests pass (`44`). No migration or new storage is required.
+
+## D.3 Result
+
+Scheduled production math pairs IN/OUT chronologically, clips to the released
+window and deducts only remaining unobserved break time. Adjacent shifts do not
+become this day's capacity. Core-time late/early cases, conflicting sequences,
+missing punches, work/leave overlap and unknown holiday work remain review
+candidates, never automatic payroll/disciplinary decisions. Partial approved
+leave shares the same regular-capacity budget. v2 evidence hashing appends new
+revisions rather than selecting a v1 result for changed calculation semantics.
+Authenticated commands cannot fall back to missing-window/foreign-timezone
+component math. Prior component receipt behavior remains explicitly isolated.
+
+Strict HR Gate: `463 passed`, no skips, `5/5`, `73.414s`, statement `99.30%`,
+branch `98.39%`. Receipts: `reports/quality/w80-ca00za9d3-gate.json` and
+`reports/quality/w80-ca00za9d3.json`. D.1/D.3 focused tests: `55 passed`.
