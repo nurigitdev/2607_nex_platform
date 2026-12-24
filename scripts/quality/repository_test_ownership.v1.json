@@ -11,7 +11,7 @@
       "owner": null,
       "path": "tests/mybee_phase1/contracts/test_nex_api_compatibility.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:5b9281125f45ff7510a862e9fe09c32229f9a034221c72012b988044a45255cd"
+      "source_digest": "sha256:2925bb70d0f5c125bb56bf6f3a880de3adf9203a2f6c2db90b499249584863ee"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
@@ -19,7 +19,7 @@
       "owner": null,
       "path": "tests/mybee_phase1/test_bootstrap.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:a18b91518d844ac595df382590c6bff62838b045ae7a8755d0ffed08f454d3ee"
+      "source_digest": "sha256:5ff921a29d1088a094fb2c2d9f1b03b24e336bbef8bb16acb688d40327a197a1"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
@@ -270,7 +270,7 @@
       "owner": null,
       "path": "tests/test_gb2_ca00_s01_platformization_inventory.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:b2a485cf35b39baaf627f31c7d071af1df0de4f2af04cff4594506734318594f"
+      "source_digest": "sha256:b65aee2c9fd1eeed7c4bebe09ae40cc37334add2837e1b5a61fdc8bcf828be5b"
     },
     {
       "execution_class": "REPOSITORY_PROTECTED",
@@ -1079,7 +1079,7 @@
       "owner": null,
       "path": "tests/test_mybee_d04d12_architecture_snapshot.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:ec549e8f8e89ab42b97c5685bf32b55f16fd982c1675190858a4b72060054f7c"
+      "source_digest": "sha256:a7b978446839a9550411342d08099f304a16a40699a3b53f27c059df2f2b9661"
     },
     {
       "execution_class": "REPOSITORY_CONCURRENT",
@@ -1125,7 +1125,7 @@
       "owner": null,
       "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:ec9aba43f379cc6ee35edb37bf6900b4bc16d9d58c1d5b33e7c90d1e0c57fe51"
+      "source_digest": "sha256:2d852337d189249db7d2adc887ee4d1b8e8123178d42ae982cfe45b624c3e61d"
     },
     {
       "execution_class": "OWNER_SERVICE",
