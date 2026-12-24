@@ -37,6 +37,13 @@ Checkpoint has not run. This progress does not clear parent installed acceptance
 or Stage-B blockers. Earlier findings and results below remain dated A.9
 baseline evidence, not a claim that the subsequent B/C sources are absent.
 
+The subsequent [A.9C-A entitlement contract and HR coverage hardening](mybee_phase1_w80_ca00za9c_a_hr_coverage_hardening.md)
+defines separate entitlement ISSUE/ADJUST authority, without activating it.
+The full PostgreSQL-enabled HR owner Gate now passes at statement `98.87%` /
+branch `97.61%` (`335 passed`, no skips), clearing the HR coverage deficit.
+Entitlement implementation, EOS branch coverage and installed activation remain
+open; prior failed HR figures below are preserved historical measurements.
+
 ## Actual Database Work
 
 Both `nex_hr_test` and `nex_hr_dev` accept the expected `nex_hr_user` identity.

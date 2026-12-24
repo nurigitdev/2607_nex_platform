@@ -8,6 +8,13 @@
 - Reuse EOS coordinator, signoff, outbox publisher and HR receipt/ledger/
   exception/schedule stores. No new table, queue or process.
 
+Subsequent [A.9C-A contract and HR hardening](mybee_phase1_w80_ca00za9c_a_hr_coverage_hardening.md)
+on `2026-12-24` resolves the HR coverage deficit at statement `98.87%` / branch
+`97.61%` with the full PostgreSQL-enabled HR owner Gate (`335 passed`, no skips).
+It defines the separate entitlement contract but does not implement/activate it.
+The original results below remain dated A.9C evidence; EOS branch coverage and
+entitlement implementation still block C closure and its Checkpoint.
+
 Source inspection found that `execute_in_session()` can store the complete
 immutable typed authority in the child operation's existing `result_json`.
 Its one-outbox-per-operation replay contract is retained. Outbox references

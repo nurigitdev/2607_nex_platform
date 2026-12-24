@@ -171,6 +171,16 @@ See the [A.9C implementation and blocking decision](../../slices/mybee_phase1_w8
 C remains open; its planned two-lane Checkpoint, `.9D` and Stage-B entry are not
 admitted. No successful installed leave or Full Gate is claimed.
 
+W80-CA00Z-A.9C-A defines the separate
+[HR entitlement issuance/adjustment contract](NeX_MyBee_W80_CA00Z_A_9C_A_Leave_Entitlement_Authority_and_HR_Coverage_Hardening_v1.0.md)
+and raises this HR hardening acceptance to statement `98%` / branch `96%`.
+Entitlement API/source-schema admission remains a subsequent implementation;
+legacy credits stay unproven. See the [execution record](../../slices/mybee_phase1_w80_ca00za9c_a_hr_coverage_hardening.md)
+for actual owner Gate evidence, separately from parent installed acceptance.
+The PostgreSQL-enabled full HR owner Gate now passes at statement `98.87%` /
+branch `97.61%` (`335 passed`, no skips). This clears the HR coverage deficit,
+not entitlement activation, EOS coverage or parent `.9C` closure.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime
