@@ -6,8 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 import run_mybee_w80_ca00za9f_installed_trust as runner
-from nex_runtime.canonical_platform_trust import CANONICAL_PLATFORM_TRUST_GRANTS
+from nex_runtime.canonical_platform_trust import (
+    CANONICAL_PLATFORM_OWNERS,
+    CANONICAL_PLATFORM_SECRET_BINDINGS,
+    CANONICAL_PLATFORM_TRUST_GRANTS,
+)
 from nex_runtime.demo_database import CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS
+from nex_runtime.openbao_provisioning import _validate_inventory
 
 
 def test_test_database_identity_inventory_is_current_and_owner_scoped():
@@ -20,6 +25,15 @@ def test_test_database_identity_inventory_is_current_and_owner_scoped():
         "NEX_HR_TEST_DATABASE_URL",
         "nex_hr_test",
         "nex_hr_user",
+    )
+
+
+def test_openbao_provisioning_uses_the_same_current_owner_inventory():
+    assert (
+        _validate_inventory(
+            CANONICAL_PLATFORM_SECRET_BINDINGS, CANONICAL_PLATFORM_OWNERS
+        )
+        == CANONICAL_PLATFORM_OWNERS
     )
 
 

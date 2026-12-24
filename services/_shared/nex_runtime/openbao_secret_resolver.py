@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from .canonical_platform_trust import CANONICAL_PLATFORM_OWNERS
 from .production_secret_materialization import (
     ResolvedSecret,
     SecretResolutionContext,
@@ -21,7 +22,9 @@ OPENBAO_KV_MOUNT = "kv"
 _VERSION = re.compile(r"^v([1-9][0-9]*)$")
 _RESOURCE = re.compile(
     r"^/nex-platform/(?P<namespace>staging|production)/"
-    r"(?P<owner>nex-(?:oa|ae-api|cx|mo|ag|wc|eos|wa))/"
+    r"(?P<owner>"
+    + "|".join(re.escape(owner) for owner in CANONICAL_PLATFORM_OWNERS)
+    + r")/"
     r"(?P<target>NEX_[A-Z0-9_]+)@(?P<version>v[1-9][0-9]*)$"
 )
 
@@ -72,9 +75,7 @@ class UrllibOpenBaoTransport:
         if timeout_seconds <= 0:
             raise OpenBaoSecretResolverError("OpenBao timeout must be positive")
         try:
-            self._context = ssl.create_default_context(
-                cafile=str(ca_certificate_file)
-            )
+            self._context = ssl.create_default_context(cafile=str(ca_certificate_file))
         except (OSError, ssl.SSLError):
             raise OpenBaoSecretResolverError(
                 "OpenBao CA certificate is unavailable"
@@ -307,9 +308,7 @@ def _required_path(environ: Mapping[str, str], name: str) -> Path:
 def _read_credential(path: Path, label: str) -> str:
     try:
         if path.stat().st_size > 4096:
-            raise OpenBaoSecretResolverError(
-                f"OpenBao {label} credential is invalid"
-            )
+            raise OpenBaoSecretResolverError(f"OpenBao {label} credential is invalid")
         value = path.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
         raise OpenBaoSecretResolverError(

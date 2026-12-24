@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from .canonical_platform_trust import CANONICAL_PLATFORM_OWNERS
 from .dependency_readiness import (
     DependencyReadinessRequirement,
     PlatformDependencyReadiness,
@@ -33,7 +34,6 @@ OPENBAO_PROVISIONING_SCHEMA_VERSION = "openbao_provisioning.v1"
 OPENBAO_RUNTIME_RESOLUTION_SCHEMA_VERSION = "openbao_runtime_resolution.v1"
 OPENBAO_DEPENDENCY_ID = "openbao"
 OPENBAO_DEPENDENCY_OWNER = "deployment"
-_OWNER = re.compile(r"^nex-(?:oa|ae-api|cx|mo|ag|wc|eos)$")
 _TARGET = re.compile(r"^NEX_[A-Z0-9_]+$")
 _VERSION = re.compile(r"^v[1-9][0-9]*$")
 _GENERATION = re.compile(r"^secret:[A-Za-z0-9._:-]{1,127}$")
@@ -233,9 +233,7 @@ def reactivate_openbao_after_restart(
                     "/v1/sys/unseal",
                     payload={"key": session.unseal_key},
                 )
-            leader = client.request(
-                "GET", "/v1/sys/leader", token=session.root_token
-            )
+            leader = client.request("GET", "/v1/sys/leader", token=session.root_token)
             if leader.get("ha_enabled") is True and leader.get("is_self") is True:
                 return {
                     "schema_version": OPENBAO_PROVISIONING_SCHEMA_VERSION,
@@ -259,7 +257,10 @@ def _validate_inventory(
     if (
         not owner_tuple
         or len(owner_tuple) != len(set(owner_tuple))
-        or any(not isinstance(owner, str) or not _OWNER.fullmatch(owner) for owner in owner_tuple)
+        or any(
+            not isinstance(owner, str) or owner not in CANONICAL_PLATFORM_OWNERS
+            for owner in owner_tuple
+        )
     ):
         raise OpenBaoProvisioningError("OpenBao owner inventory is invalid")
     binding_tuple = tuple(bindings)
@@ -332,7 +333,9 @@ def _checked_at(value: str | None) -> str:
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError):
-        raise OpenBaoProvisioningError("OpenBao readiness timestamp is invalid") from None
+        raise OpenBaoProvisioningError(
+            "OpenBao readiness timestamp is invalid"
+        ) from None
     if parsed.tzinfo is None:
         raise OpenBaoProvisioningError("OpenBao readiness timestamp is invalid")
     return parsed.astimezone(UTC).isoformat().replace("+00:00", "Z")

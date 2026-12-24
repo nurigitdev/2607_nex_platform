@@ -46,6 +46,11 @@ capability is introduced. No DGX call is required.
    known service inventory (HR and its collector included). Previous entries and
    unknown-service rejection are retained; no principal, scope or credential is
    automatically granted by the migration. No existing migration is rewritten.
+8. Actual startup also exposed HR missing from the shared OpenBao reference
+   parser. Resolver and provisioning now consume `CANONICAL_PLATFORM_OWNERS`
+   instead of maintaining separate eight-/seven-owner regexes. Namespace,
+   exact owner/target/version, AppRole policy and unknown-owner denial remain
+   enforced. HR collector is not an owner secret namespace.
 
 ## Planned Verification
 
@@ -90,3 +95,9 @@ capability is introduced. No DGX call is required.
   administrative session regression and runner: `17 passed`; migration/database
   guardrail regression: `54 passed`. Reports:
   `reports/quality/w80-ca00za9f-{oa-admission,migrations}.xml`.
+- Second installed attempt reached real signed startup of the other services,
+  but HR failed closed on OpenBao reference admission. Zero Docker/schema
+  residue was again verified. Shared resolver/provisioning/bootstrap and runner
+  regression after canonical owner inventory reuse: `80 passed`;
+  `reports/quality/w80-ca00za9f-openbao.xml`. Failure receipt retained as
+  `reports/deployment/mybee-w80-ca00za9f-installed-trust-attempt2.json`.

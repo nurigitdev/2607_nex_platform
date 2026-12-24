@@ -4,6 +4,7 @@ import json
 from urllib.error import URLError
 
 import pytest
+from nex_runtime.canonical_platform_trust import CANONICAL_PLATFORM_OWNERS
 from nex_runtime.openbao_secret_resolver import (
     OpenBaoClientSettings,
     OpenBaoSecretResolver,
@@ -81,6 +82,31 @@ def test_wa_owner_secret_reference_is_admitted() -> None:
     assert transport.requests[0][1].endswith("NEX_WA_DATABASE_URL?version=1")
 
 
+@pytest.mark.parametrize("owner", CANONICAL_PLATFORM_OWNERS)
+def test_all_canonical_owners_share_exact_reference_admission(owner):
+    target = "NEX_PRIVATE_VALUE"
+    transport = Transport(({"data": {"data": {"value": "unit-private"}}},))
+    secret = OpenBaoSecretResolver(transport, "token-12345678").resolve(
+        f"secret://openbao/nex-platform/staging/{owner}/{target}@v1",
+        context=_context(owner=owner, target=target),
+    )
+    assert secret.owner == owner
+    assert (
+        transport.requests[0][1]
+        == f"/v1/kv/data/nex-platform/staging/{owner}/{target}?version=1"
+    )
+
+
+def test_unknown_owner_cannot_resolve_a_secret_even_with_matching_context():
+    transport = Transport()
+    with pytest.raises(OpenBaoSecretResolverError, match="reference"):
+        OpenBaoSecretResolver(transport, "token-12345678").resolve(
+            "secret://openbao/nex-platform/staging/nex-unknown/NEX_PRIVATE_VALUE@v1",
+            context=_context(owner="nex-unknown", target="NEX_PRIVATE_VALUE"),
+        )
+    assert transport.requests == []
+
+
 @pytest.mark.parametrize(
     "reference",
     [
@@ -138,7 +164,9 @@ def test_approle_authentication_is_fail_closed(role_id, secret_id, response) -> 
         OpenBaoSecretResolver(Transport(), "short")
 
 
-def test_environment_factory_reads_only_absolute_credential_files(tmp_path, monkeypatch) -> None:
+def test_environment_factory_reads_only_absolute_credential_files(
+    tmp_path, monkeypatch
+) -> None:
     role = tmp_path / "role"
     secret = tmp_path / "secret"
     ca = tmp_path / "ca.pem"
