@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -69,7 +70,15 @@ def test_actual_postgres_admin_login_projection_revocation_and_zero_residue() ->
         migration = run_service_migrations(
             "nex-oa", database_url=scoped_url, profile="test"
         )
-        assert migration.applied[-1] == "2560_oa_administrative_session_authority"
+        assert "2560_oa_administrative_session_authority" in migration.applied
+        assert (
+            migration.applied[-1]
+            == max(
+                (
+                    Path(__file__).resolve().parents[1] / "database/nex-oa/migrations"
+                ).glob("*.sql")
+            ).stem
+        )
         engine = create_engine(scoped_url, poolclass=NullPool, pool_pre_ping=True)
         factory = sessionmaker(engine, expire_on_commit=False)
         subjects = SqlAlchemyOaSubjectRegistry(factory)

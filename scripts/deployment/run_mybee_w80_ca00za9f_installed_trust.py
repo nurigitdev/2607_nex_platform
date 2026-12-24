@@ -14,6 +14,7 @@ sys.path[:0] = [str(ROOT / "services/_shared"), str(ROOT / "scripts/deployment")
 
 import run_canonical_platform_installed_acceptance as installed
 import run_mybee_w80_ca00m9_installed_administration as administration
+from nex_oa.service_principals import OaServicePrincipalError
 from nex_runtime import issue_mock_service_token, load_env_file
 from nex_runtime.canonical_platform_trust import CANONICAL_PLATFORM_TRUST_GRANTS
 from nex_runtime.demo_database import CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS
@@ -291,6 +292,8 @@ def run_acceptance(
             "secret_included": False,
             "parent_a9_installed_acceptance": "NOT_GRANTED",
         }
+        if isinstance(exc, OaServicePrincipalError):
+            result["failure_code"] = exc.error_code
     finally:
         cleanup = administration._drop_isolated_schemas(isolation["handles"])
         cleanup["docker"] = docker_residue(project)

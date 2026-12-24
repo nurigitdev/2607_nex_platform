@@ -40,6 +40,12 @@ capability is introduced. No DGX call is required.
    Shared test isolation accepts an explicit current database inventory while
    preserving historical callers, and tracks created schemas before migration
    so migration failure also cleans up.
+7. Installed provisioning exposed the historical OA database CHECK allowlist
+   still ending at WA. New migration `2561_oa_service_principal_hr` aligns both
+   principal identity and token-revocation audience constraints with OA's existing
+   known service inventory (HR and its collector included). Previous entries and
+   unknown-service rejection are retained; no principal, scope or credential is
+   automatically granted by the migration. No existing migration is rewritten.
 
 ## Planned Verification
 
@@ -74,3 +80,13 @@ capability is introduced. No DGX call is required.
 - Actual OCI/Compose proof remains pending at this source-verification commit.
   No installed PASS has been issued. The dedicated Compose project and all nine
   temporary schemas must be removed before installed acceptance can pass.
+- First installed attempt failed during real OA principal provisioning with
+  `OaServicePrincipalError`; all nine schemas and the dedicated Docker project
+  were removed. A protected PostgreSQL regression reproduced
+  `oa_service_principals_service_id_check` rejection before the migration.
+  Failure receipt: `reports/deployment/mybee-w80-ca00za9f-installed-trust-attempt1.json`;
+  pre-fix regression: `reports/quality/w80-ca00za9f-oa-admission-before.xml`.
+- Post-fix actual OA PostgreSQL principal provisioning/revocation allowlist,
+  administrative session regression and runner: `17 passed`; migration/database
+  guardrail regression: `54 passed`. Reports:
+  `reports/quality/w80-ca00za9f-{oa-admission,migrations}.xml`.
