@@ -53,7 +53,9 @@ def derive_scheduled_day(evidence):
         )
         break_budget = window["break_minutes"]
         if paid or unpaid:
-            break_budget = min(break_budget, max(0, span - max(0, required - paid - unpaid)))
+            break_budget = min(
+                break_budget, max(0, span - max(0, required - paid - unpaid))
+            )
         remaining_break = max(0, break_budget - (span - actual))
         recognized = max(0, actual - remaining_break)
         if required:
@@ -75,17 +77,55 @@ def derive_scheduled_day(evidence):
     offsite = [
         e for e in evidence["exceptions"] if e["exception_kind"] in OFFSITE_KINDS
     ]
+    corrected = False
+    corrections = [
+        e
+        for e in evidence["exceptions"]
+        if e["exception_kind"]
+        in {"MISSING_IN", "MISSING_OUT", "DEVICE_FAILURE", "ATTENDANCE_CORRECTION"}
+    ]
+    if corrections:
+        latest_time = max(e["decided_at"] for e in corrections)
+        latest = [e for e in corrections if e["decided_at"] == latest_time]
+        candidate = latest[0]
+        if len({e["recognized_minutes"] for e in latest}) != 1:
+            issues.add("APPROVED_CORRECTION_CONFLICT")
+        elif candidate["recognized_minutes"] is None:
+            issues.add("EXCEPTION_MINUTES_MISSING")
+        elif (
+            candidate["effective_from"] > window["scheduled_start"]
+            or candidate["effective_until"] < window["scheduled_end"]
+        ):
+            issues.add("PARTIAL_CORRECTION_REVIEW")
+        else:
+            recognized = (
+                min(required, int(candidate["recognized_minutes"]))
+                if required
+                else int(candidate["recognized_minutes"])
+            )
+            issues.difference_update(
+                {
+                    "INCOMPLETE_EVIDENCE",
+                    "AMBIGUOUS_ACCESS_SEQUENCE",
+                    "LATE_CANDIDATE",
+                    "EARLY_LEAVE_CANDIDATE",
+                }
+            )
+            schedule_class = "NOT_APPLICABLE"
+            corrected = True
     if offsite:
         if any(e.get("recognized_minutes") is None for e in offsite):
             issues.add("EXCEPTION_MINUTES_MISSING")
         else:
             approved = sum(int(e["recognized_minutes"]) for e in offsite)
+            if segments:
+                issues.add("OVERLAPPING_WORK_EVIDENCE")
             recognized = max(recognized, min(required, approved))
             if not segments:
                 presence = "APPROVED_OFFSITE"
     if recognized and (paid or unpaid) and paid + unpaid + recognized > required:
         issues.add("WORK_LEAVE_OVERLAP")
-    if required == 0 and recognized:
+    if required == 0 and recognized and not corrected:
         issues.add("NON_WORKDAY_ATTENDANCE_REVIEW")
     claimable = min(max(0, required - paid - unpaid), recognized)
     non_project = min(required, paid)
@@ -99,6 +139,10 @@ def derive_scheduled_day(evidence):
         capacity, review = "NON_PROJECT_PAID", "AUTOMATIC"
     else:
         capacity, review = "UNAVAILABLE", "AUTOMATIC"
+    if corrected and not issues:
+        review = "HR_CONFIRMED"
+        if required == 0 and recognized:
+            capacity = "OVERTIME_SEPARATE"
     pay = (
         "UNPAID"
         if unpaid

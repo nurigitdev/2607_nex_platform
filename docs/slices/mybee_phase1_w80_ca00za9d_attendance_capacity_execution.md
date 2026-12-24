@@ -15,7 +15,7 @@
 | `.9D.1` | Authenticated authority and runtime composition | CLOSED |
 | `.9D.2` | Effective schedule and business-date resolution | CLOSED |
 | `.9D.3` | Deterministic daily attendance | CLOSED |
-| `.9D.4` | Approved effects and correction reconciliation | PENDING |
+| `.9D.4` | Approved effects and correction reconciliation | CLOSED |
 | `.9D.5` | Employee-interval monthly capacity | PENDING |
 | `.9D.6` | Monthly close/reopen hardening | PENDING |
 | `.9D.7` | Actual PostgreSQL, strict HR Gate and closure | PENDING |
@@ -102,3 +102,20 @@ component math. Prior component receipt behavior remains explicitly isolated.
 Strict HR Gate: `463 passed`, no skips, `5/5`, `73.414s`, statement `99.30%`,
 branch `98.39%`. Receipts: `reports/quality/w80-ca00za9d3-gate.json` and
 `reports/quality/w80-ca00za9d3.json`. D.1/D.3 focused tests: `55 passed`.
+
+## D.4 Result
+
+Production SQL joins only v2 approved receipts and validates typed source,
+scope, effect identity/hash and every immutable event field using existing
+event-normalization helpers. Legacy v1 events remain stored but cannot confer
+automatic daily attendance authority. Leave reservation is not a second USE.
+Latest full-window approved corrections append a new day revision; tied
+conflicting decisions, partial corrections and unknown minutes stay unresolved.
+Onsite/offsite overlap is not blindly summed. Explicitly approved non-workday
+corrections remain separate from regular Project capacity; raw access alone
+cannot authorize overtime. Existing effect/receipt/ledger tables are reused.
+No new leave-cancellation/refund policy or payroll fact is synthesized.
+
+Strict HR Gate: `485 passed`, no skips, `5/5`, `72.832s`, statement `99.31%`,
+branch `98.61%`. Receipts: `reports/quality/w80-ca00za9d4-gate.json` and
+`reports/quality/w80-ca00za9d4.json`. D.3/D.4 focused regression: `49 passed`.
