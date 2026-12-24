@@ -78,7 +78,7 @@ class DailyAttendanceService:
             _jsonable(
                 {
                     "domain": "nex.hr.attendance-day-evidence.v1",
-                    "workforce": workforce,
+                    "workforce": workforce.get("business_evidence", workforce),
                     "evidence": evidence,
                 }
             )

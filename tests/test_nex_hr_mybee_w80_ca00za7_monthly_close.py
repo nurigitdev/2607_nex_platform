@@ -207,6 +207,7 @@ def test_stale_authority_and_semantic_operation_reuse_are_rejected() -> None:
 def test_signed_close_api_is_restricted_to_ae() -> None:
     service, _source, _store = _service()
     app = create_hr_app(environ={})
+    app.state.hr_component_compatibility_enabled = True
     app.state.hr_monthly_attendance_service = service
     client = TestClient(app)
     ae_token = issue_mock_service_token(

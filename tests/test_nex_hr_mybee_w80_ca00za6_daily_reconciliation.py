@@ -190,6 +190,7 @@ def test_signed_reconciliation_api_allows_only_eos() -> None:
         "authority_revision": 1,
     }
     app = create_hr_app(environ={})
+    app.state.hr_component_compatibility_enabled = True
     app.state.hr_daily_attendance_service = DailyAttendanceService(
         source, store, SignedWorkforceReceiptResolver()
     )

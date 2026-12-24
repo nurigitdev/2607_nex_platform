@@ -15,6 +15,7 @@ from nex_runtime import (
 from .approval_effect_api import register_approval_effect_routes
 from .approval_effects import ApprovalEffectService
 from .attendance_event_api import register_attendance_event_routes
+from .attendance_authority import AuthenticatedAttendanceCommands
 from .attendance_events import AttendanceEventService
 from .attendance_projection import AttendanceProjectionService
 from .attendance_projection_api import register_attendance_projection_routes
@@ -123,6 +124,15 @@ def create_hr_app(
             persistence.monthly_attendance_store,
         )
         if persistence is not None
+        else None
+    )
+    app.state.hr_authenticated_attendance_commands = (
+        AuthenticatedAttendanceCommands(
+            app.state.hr_owner_authority_client,
+            app.state.hr_daily_attendance_service,
+            app.state.hr_monthly_attendance_service,
+        )
+        if persistence is not None and app.state.hr_owner_authority_client is not None
         else None
     )
     app.state.hr_attendance_projection_service = (

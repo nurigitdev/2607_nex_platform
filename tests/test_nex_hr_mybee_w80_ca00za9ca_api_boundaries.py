@@ -245,6 +245,8 @@ def test_every_hr_http_boundary_preserves_admission_dependency_and_typed_failure
 ):
     app = create_hr_app(environ={})
     calls = []
+    if surface.state in {"hr_daily_attendance_service", "hr_monthly_attendance_service"}:
+        app.state.hr_component_compatibility_enabled = True
 
     def invoke(*args, **kwargs):
         calls.append((args, kwargs))

@@ -152,6 +152,10 @@ paths:
   /internal/v1/attendance-days:reconcile:
     post:
       operationId: reconcileAttendanceDay
+      description: HR resolves authenticated EOS workforce and current OA authority; caller-authored receipts are forbidden. Legacy hash-only requests are component compatibility only.
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -164,6 +168,9 @@ paths:
   /internal/v1/attendance-days/current:
     get:
       operationId: getCurrentAttendanceDay
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -176,6 +183,9 @@ paths:
   /internal/v1/attendance-periods:preview-close:
     post:
       operationId: previewAttendancePeriodClose
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -188,6 +198,9 @@ paths:
   /internal/v1/attendance-periods:close:
     post:
       operationId: closeAttendancePeriod
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -200,6 +213,9 @@ paths:
   /internal/v1/attendance-periods:reopen:
     post:
       operationId: reopenAttendancePeriod
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -212,6 +228,9 @@ paths:
   /internal/v1/attendance-capacity:resolve:
     post:
       operationId: resolveMonthlyAttendanceCapacity
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
       security:
         - bearerAuth: []
       responses:
@@ -366,6 +385,19 @@ paths:
       - bearerAuth: []
       x-nex-required-user-scope: hr:leave-entitlement:adjust
 components:
+  parameters:
+    TenantContext:
+      name: X-NeX-Tenant-Id
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+      description: Tenant asserted by an admitted caller, not browser authority.
+    ActorContext:
+      name: X-NeX-Subject-Id
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+      description: Session-bound actor; HR queries fresh owner authorization.
   schemas:
     HTTPValidationError:
       properties:

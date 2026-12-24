@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 from nex_runtime import DEFAULT_SERVICE_SCOPE, admit_service_token_from_request
 
 from .monthly_attendance import (
@@ -97,6 +98,18 @@ def register_monthly_attendance_routes(app: FastAPI) -> None:
 
 
 def _invoke(request: Request, method: str, payload: dict[str, Any]):
+    commands = getattr(request.app.state, "hr_authenticated_attendance_commands", None)
+    if commands is not None:
+        try:
+            result = commands.month(
+                method, tenant_id=request.headers.get("X-NeX-Tenant-Id"),
+                actor_subject_id=request.headers.get("X-NeX-Subject-Id"), payload=payload,
+            )
+            return JSONResponse(jsonable_encoder(result), headers={"Cache-Control": "no-store"})
+        except MonthlyAttendanceError as exc:
+            return _problem(exc)
+    if not getattr(request.app.state, "hr_component_compatibility_enabled", False):
+        return _problem(MonthlyAttendanceError("ATTENDANCE_PERIOD_UNAVAILABLE", "Authenticated owner dependencies are unavailable", 503))
     service = getattr(request.app.state, "hr_monthly_attendance_service", None)
     if service is None:
         return _problem(

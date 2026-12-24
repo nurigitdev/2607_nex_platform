@@ -85,6 +85,9 @@ class MonthlyAttendanceService:
     source: MonthlyAttendanceEvidenceSource
     store: MonthlyAttendanceStore
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    authority_binding_hash: str | None = None
+    roster_binding_hash: str | None = None
+    roster_basis: dict[str, Any] | None = None
 
     def preview(self, payload: dict[str, Any]) -> dict[str, Any]:
         scope = self._scope(payload, "HR.ATTENDANCE_PERIOD.PREVIEW_CLOSE")
@@ -324,8 +327,8 @@ class MonthlyAttendanceService:
             "period_end": period_end,
             "employee_refs": roster["employee_refs"],
             "permitted_employee_refs": authority["permitted_employee_refs"],
-            "roster_hash": roster["roster_hash"],
-            "authority_hash": authority["authority_hash"],
+            "roster_hash": self.roster_binding_hash or roster["roster_hash"],
+            "authority_hash": self.authority_binding_hash or authority["authority_hash"],
             "actor_ref": authority["actor_ref"],
         }
 
