@@ -16,6 +16,7 @@ from mybee_ax.integrations.nex_tool_bindings import (
     M1SkillAdmissionError,
     _verify_temporal_read_operation_admission,
 )
+from mybee_read_admission_history import historical_read_repository  # noqa: F401
 from nex_ae_api.accounting_allocation_product_coordinator import (
     load_accounting_allocation_coordinator_activation,
 )
@@ -42,12 +43,19 @@ REGISTRY = Path(
 )
 
 
+@pytest.fixture(autouse=True)
+def admitted_input_repository(request, monkeypatch):
+    historical_root = request.getfixturevalue("historical_read_repository")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", historical_root)
+
+
 def _json(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
 def _environment():
     return {
+        "NEX_AE_M1_REPOSITORY_ROOT": str(ROOT),
         "NEX_AE_M1_SIGNED_SKILL_LOCK": str(ROOT / LOCK),
         "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": str(ROOT / REGISTRY),
         "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH": str(
@@ -118,7 +126,7 @@ def test_observability_parses_admitted_version_suffix_without_accepting_malforme
 
 def test_new_admission_preserves_all_existing_skill_bytes_and_proofs():
     previous, current = _json(admission.PREVIOUS), _json(admission.ADMISSION)
-    assert current == admission.build_admission()
+    assert current == admission.build_admission(ROOT)
     assert current["supersedes"] == {
         "path": admission.PREVIOUS.as_posix(),
         "content_hash": previous["content_hash"],
@@ -300,7 +308,7 @@ def test_coordinator_writer_cannot_replace_existing_lock(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("builder", ["read_admission", "read_release"])
-def test_current_builders_are_reproducible_and_do_not_write_history(builder):
+def test_historical_builders_reproduce_original_inputs_without_rewriting(builder):
     paths = [
         admission.PREVIOUS,
         Path("deployment/locks/ae-mybee-m1-runtime-admission.v11.json"),

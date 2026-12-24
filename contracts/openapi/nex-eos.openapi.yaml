@@ -4171,6 +4171,29 @@ paths:
       - organization:attendance:resolve
       x-nex-caller-service-ids:
       - nex-hr
+  /internal/v1/hr/attendance-context:resolve:
+    post:
+      operationId: ORGANIZATION.ATTENDANCE_CONTEXT.RESOLVE
+      tags: [Organization]
+      security: [{serviceBearer: []}]
+      x-nex-required-scopes: [service:call, organization:attendance:resolve]
+      x-nex-caller-service-ids: [nex-hr]
+      parameters:
+        - {in: header, name: X-NeX-Tenant-Id, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+        - {in: header, name: X-NeX-Subject-Id, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HrAttendanceContextQuery'}
+      responses:
+        '200':
+          description: Fresh actor-bound current company and minimal employee labels, never a browser grant.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HrAttendanceContext'}
+        '403': {description: Current authority or active employee mapping denied.}
+        '503': {description: Owner dependencies unavailable.}
   /internal/v1/hr/attendance-roster:resolve:
     post:
       summary: Hr Resolve Roster
@@ -4964,6 +4987,91 @@ components:
       - msg
       - type
       title: ValidationError
+    HrAttendanceContext:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-attendance-context.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        company_code:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Company Code
+        company_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Company Name
+        business_timezone:
+          type: string
+          title: Business Timezone
+        employee_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Employee Id
+        display_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Display Name
+        authorization:
+          $ref: '#/components/schemas/CurrentHrAuthorization'
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - actor_subject_id
+      - scope_kind
+      - action
+      - company_id
+      - company_code
+      - company_name
+      - business_timezone
+      - employee_id
+      - display_name
+      - authorization
+      title: HrAttendanceContext
+    HrAttendanceContextQuery:
+      properties:
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+      additionalProperties: false
+      type: object
+      required:
+      - scope_kind
+      - action
+      title: HrAttendanceContextQuery
     WorkforceEmployee:
       properties:
         employee_ref:
@@ -4980,6 +5088,11 @@ components:
           type: integer
           exclusiveMinimum: 0
           title: Profile Version
+        display_name:
+          anyOf:
+          - {type: string, minLength: 1, maxLength: 200}
+          - {type: 'null'}
+          title: Display Name
         intervals:
           items:
             $ref: '#/components/schemas/WorkforceInterval'

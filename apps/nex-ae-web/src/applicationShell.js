@@ -106,6 +106,7 @@ const ATTENDANCE_OPERATIONS_SCOPES = new Set([
   "hr:attendance:review",
   "hr:attendance:team:read",
   "hr:attendance-period:close",
+  "hr:attendance-period:preview",
   "hr:attendance-period:reopen"
 ]);
 

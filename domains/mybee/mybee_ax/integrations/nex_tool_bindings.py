@@ -603,10 +603,14 @@ def _verify_candidate_bindings(
 def _verify_temporal_read_operation_admission(
     record: Mapping[str, Any], repository_root: Path
 ) -> None:
+    strict_admitted_paths = (
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v2.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v3.json",
+    )
     admitted_paths = (
         "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",
         "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v1.json",
-        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v2.json",
+        *strict_admitted_paths,
     )
     admission_ref = _text(
         record.get("contract_admission_ref"), "contract_admission_ref"
@@ -635,7 +639,8 @@ def _verify_temporal_read_operation_admission(
         or record.get("contract_admission_hash") != observed_hash
     ):
         _fail("M1_TEMPORAL_READ_ADMISSION_HASH_MISMATCH", str(supplied_hash))
-    if expected_path.endswith("organization-read-artifact-admission.v2.json"):
+    strict_contract = expected_path in strict_admitted_paths
+    if strict_contract:
         _verify_ref(repository_root, admission["openapi"], "path", "sha256")
         _verify_ref(repository_root, admission["equivalence_baseline"], "path", "sha256")
     try:
@@ -660,7 +665,7 @@ def _verify_temporal_read_operation_admission(
             "M1_TEMPORAL_READ_ADMISSION_OPERATION_INVALID",
             str(record.get("capability_id")),
         )
-    if expected_path.endswith("organization-read-artifact-admission.v2.json"):
+    if strict_contract:
         for field in ("request_schema", "response_schema"):
             _verify_ref(repository_root, operation[field], "path", "sha256")
     if operation.get("request_schema", {}).get("path") != record.get(

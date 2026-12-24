@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
@@ -71,6 +72,7 @@ class AttendanceProjectionService:
         page, page_size = _page(payload)
         items, total = self.source.self_days(
             **scope,
+            **_interval_selector(payload),
             employee_ref=employee_ref,
             limit=page_size,
             offset=(page - 1) * page_size,
@@ -92,7 +94,7 @@ class AttendanceProjectionService:
         scope = _scope(payload)
         page, page_size = _page(payload)
         items, total = self.source.unresolved_days(
-            **scope, limit=page_size, offset=(page - 1) * page_size
+            **scope, **_interval_selector(payload), limit=page_size, offset=(page - 1) * page_size
         )
         return {
             "schema_version": "hr.attendance-review-projection.v1",
@@ -108,6 +110,7 @@ class AttendanceProjectionService:
         items, total = self.source.period_closes(
             tenant_id=tenant_id,
             company_id=company_id,
+            **({"period_start": _date(payload["period_start"], "period_start"), "period_end": _date(payload["period_end"], "period_end")} if "period_start" in payload else {}),
             limit=page_size,
             offset=(page - 1) * page_size,
         )
@@ -154,6 +157,7 @@ class InMemoryAttendanceProjectionSource:
             for item in self.closes
             if item["tenant_id"] == values["tenant_id"]
             and item["company_id"] == values["company_id"]
+            and ("period_start" not in values or values["period_start"] <= item["period_start"] <= values["period_end"])
         ]
         rows.sort(key=lambda item: (item["period_start"], item["revision"]), reverse=True)
         return _slice(rows, values["offset"], values["limit"])
@@ -166,6 +170,7 @@ class InMemoryAttendanceProjectionSource:
             and item["company_id"] == values["company_id"]
             and values["period_start"] <= item["business_date"] <= values["period_end"]
             and ("employee_ref" not in values or item["employee_ref"] == values["employee_ref"])
+            and _authorized_day(item, values)
         ]
         latest = {}
         for item in rows:
@@ -207,6 +212,8 @@ class SqlAlchemyAttendanceProjectionSource:
 
     def period_closes(self, **values):
         where = "tenant_id=:tenant_id AND company_id=:company_id"
+        if "period_start" in values:
+            where += " AND period_start BETWEEN :period_start AND :period_end"
         with self._sessions() as session:
             total = session.execute(
                 text(f"SELECT count(*) FROM hr_attendance_period_close WHERE {where}"),
@@ -227,6 +234,12 @@ class SqlAlchemyAttendanceProjectionSource:
             AND business_date BETWEEN :period_start AND :period_end"""
         if "employee_ref" in values:
             where += " AND employee_ref=:employee_ref"
+        if "authorized_intervals" in values:
+            values = {**values, "authorized_intervals": json.dumps(values["authorized_intervals"])}
+            where += """ AND EXISTS (SELECT 1 FROM jsonb_to_recordset(CAST(:authorized_intervals AS jsonb))
+                AS permitted(employee_ref text,start_date date,end_date date)
+                WHERE permitted.employee_ref=hr_attendance_day_revision.employee_ref
+                  AND business_date BETWEEN permitted.start_date AND permitted.end_date)"""
         current = f"""SELECT DISTINCT ON (employee_ref,business_date) *
             FROM hr_attendance_day_revision WHERE {where}
             ORDER BY employee_ref,business_date,revision DESC"""
@@ -267,6 +280,18 @@ def _self_item(value):
             "semantic_hash",
         )
     }
+
+
+def _interval_selector(payload):
+    return {"authorized_intervals": payload["authorized_intervals"]} if "authorized_intervals" in payload else {}
+
+
+def _authorized_day(item, values):
+    return "authorized_intervals" not in values or any(
+        row["employee_ref"] == item["employee_ref"]
+        and date.fromisoformat(row["start_date"]) <= item["business_date"] <= date.fromisoformat(row["end_date"])
+        for row in values["authorized_intervals"]
+    )
 
 
 def _review_item(value):

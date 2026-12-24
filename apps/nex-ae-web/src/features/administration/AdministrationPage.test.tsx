@@ -108,6 +108,23 @@ describe("role-aware administration pages", () => {
     expect(screen.getByText(/물리 삭제가 아니라 접근 정지/)).toBeInTheDocument();
   });
 
+  it("offers explicit attendance profiles without upgrading the ordinary default", async () => {
+    const source = client();
+    const user = userEvent.setup();
+    render(<TenantAdministrationPage client={source} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    const profiles = screen.getByLabelText(/^권한 프로필/);
+    expect(profiles).toHaveValue("ORDINARY_USER");
+    expect(screen.getByRole("option", { name: "근태 본인 조회" })).toHaveValue("ATTENDANCE_EMPLOYEE");
+    expect(screen.getByRole("option", { name: "근태 조직 조회" })).toHaveValue("ATTENDANCE_MANAGER");
+    await user.selectOptions(profiles, "ATTENDANCE_OPERATOR");
+    await user.type(screen.getAllByLabelText(/^사번/)[0], "HR-OP");
+    await user.type(screen.getByLabelText(/^이름/), "근태 운영자");
+    await user.type(screen.getByLabelText(/Credential Bootstrap Ref/), "credential:hr-operator");
+    await user.click(screen.getByRole("button", { name: "사용자 추가" }));
+    await waitFor(() => expect(source.createUser).toHaveBeenCalledWith("VO00", expect.objectContaining({ authority_profile: "ATTENDANCE_OPERATOR" })));
+  });
+
   it("falls back to the subject reference for unmatched audit identities", async () => {
     const source = client({
       getAccessEvents: vi.fn(async () => [{ event_id: "event-legacy", occurred_at: "invalid", subject_ref: { type: "oa.user", id: "EMP-LEGACY" }, event_type: "LOGIN_FAILED", outcome: "BLOCKED" }]),

@@ -227,6 +227,33 @@ AE/Web review work, not installed A.9 or Stage B. Legacy receipt inputs fail
 closed until the new roster-bound review composition; no browser authority grant
 or static fallback is introduced. Full Gate and installed acceptance remain later.
 
+[W80-CA00Z-A.9E implementation/protected evidence](../../slices/mybee_phase1_w80_ca00za9e_ae_web_month_close.md)
+connects owner-derived employee/company labels, roster-filtered self/team/company
+projections, strict AE period commands and explicit Web preview/close/reopen.
+Actual OA/WC/EOS/HR PostgreSQL/public-AE tests and seven numbered Playwright
+captures pass; the browser has no route mocks (test JWT/in-process owner HTTP is
+component evidence, not signed Compose/TLS). No new migration/table/queue/process.
+Final strict HR Gate passes all five commands at `99.40%` statement / `98.70%`
+branch (575 selected cases); EOS owner Gate passes and Web regression passes
+272 tests. The full AE Gate failed seven tests: two inventory counts are now
+reconciled with canonical operation enumeration; five immutable admission/release
+assertions remain unresolved, without exclusions or weakened verification.
+That E checkpoint was blocked because the changed EOS OpenAPI was correctly
+rejected by C-C whole-file READ admission and signed-release hashes.
+
+[W80-CA00Z-A.9E-A contract admission/release reconciliation](../../slices/mybee_phase1_w80_ca00za9ea_attendance_contract_admission.md)
+now closes the blocker: READ admission v3, D04/D12 manifest v5, signed checkpoint
+metadata v12, registry file v13 (logical version 15), runtime/coordinator v13 and
+allocation coordinator v7. The same 18 Skills, package/signature/wheel and all
+historical locked bytes are preserved. Exact v3 verification keeps the same
+strict file checks as v2; no HR NSL capability is activated. Current AE Gate:
+8249 passed, 60 existing opt-in skips, 6/6 commands, 96.25%/94.03%. Strict HR:
+575 passed without skips, 5/5 commands, 99.40%/98.70%. Affected regression:
+436 passed/1 opt-in skip; OCI context: 15 passed. E/E-A are now CLOSED at
+source/protected-component level. Next is `.9F` installed trust/roles/readiness
+and current-source OCI/Compose reconciliation; parent A.9 and Stage B remain
+blocked. No installed image/journey or Repository Full Gate is claimed here.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

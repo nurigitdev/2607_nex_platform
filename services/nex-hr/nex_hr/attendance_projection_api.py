@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Header, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from nex_runtime import DEFAULT_SERVICE_SCOPE, admit_service_token_from_request
 
@@ -14,6 +15,8 @@ from .attendance_projection import (
 
 def register_attendance_projection_routes(app: FastAPI) -> None:
     routes = (
+        ("/internal/v1/attendance-projections/context", "context"),
+        ("/internal/v1/attendance-projections/employees", "roster"),
         ("/internal/v1/attendance-projections/self", "self_overview"),
         ("/internal/v1/attendance-projections/review", "review_queue"),
         ("/internal/v1/attendance-projections/period-closes", "close_history"),
@@ -24,7 +27,7 @@ def register_attendance_projection_routes(app: FastAPI) -> None:
             _handler(method),
             methods=["POST"],
             response_model=None,
-            operation_id="HR." + method.upper(),
+            operation_id={"context": "HR.ATTENDANCE_CONTEXT.GET", "roster": "HR.ATTENDANCE_EMPLOYEE.LIST"}.get(method, "HR." + method.upper()),
         )
 
 
@@ -51,7 +54,15 @@ def _handler(method: str):
                     403,
                 )
             )
-        service = getattr(request.app.state, "hr_attendance_projection_service", None)
+        review = getattr(request.app.state, "hr_authenticated_attendance_review", None)
+        if review is not None:
+            try:
+                result = review.invoke(method, tenant_id=request.headers.get("X-NeX-Tenant-Id"),
+                                      actor_subject_id=request.headers.get("X-NeX-Subject-Id"), payload=payload)
+                return JSONResponse(jsonable_encoder(result), headers={"Cache-Control": "no-store"})
+            except AttendanceProjectionError as exc:
+                return _problem(exc)
+        service = getattr(request.app.state, "hr_attendance_projection_service", None) if getattr(request.app.state, "hr_component_compatibility_enabled", False) and method != "context" else None
         if service is None:
             return _problem(
                 AttendanceProjectionError(
@@ -78,4 +89,5 @@ def _problem(error: AttendanceProjectionError) -> JSONResponse:
             "status": error.status_code,
         },
         status_code=error.status_code,
+        headers={"Cache-Control": "no-store"},
     )

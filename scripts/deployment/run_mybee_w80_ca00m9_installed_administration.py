@@ -397,6 +397,7 @@ def _prepare_test_database_isolation(
     *,
     schema_prefix: str = "w80_ca00m9",
     evidence_schema_version: str = "mybee_w80_ca00m9_test_database_set.v1",
+    test_databases: Sequence[tuple[str, str, str, str, str]] = TEST_DATABASES,
 ) -> tuple[dict[str, str], dict[str, Any]]:
     if not schema_prefix.replace("_", "").isalnum():
         raise InstalledAdministrationJourneyError(
@@ -414,7 +415,7 @@ def _prepare_test_database_isolation(
             test_name,
             expected_database,
             expected_user,
-        ) in TEST_DATABASES:
+        ) in test_databases:
             database_url = str(env.get(test_name) or "").strip()
             if not database_url:
                 raise InstalledAdministrationJourneyError(f"missing {test_name}")
@@ -438,6 +439,7 @@ def _prepare_test_database_isolation(
                 connection.execute(
                     sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema_name))
                 )
+                handles.append({"database_url": database_url, "schema_name": schema_name})
                 connection.execute(
                     sql.SQL(
                         "CREATE TABLE {}.schema_migrations (version TEXT PRIMARY KEY, description TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
@@ -468,7 +470,6 @@ def _prepare_test_database_isolation(
                     port=parsed.port or 5432,
                 )
             )
-            handles.append({"database_url": database_url, "schema_name": schema_name})
             migrations.append(
                 {"service_id": service_id, "migration_count": len(migration.applied)}
             )

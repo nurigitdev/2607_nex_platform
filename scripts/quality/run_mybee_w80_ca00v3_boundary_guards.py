@@ -34,7 +34,7 @@ TEMPORAL_ARTIFACT_ADMISSION_PATHS = (
     ),
 )
 SIGNED_RELEASE_PATH = Path(
-    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v11.json"
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json"
 )
 COMPOSE_PATH = Path("deployment/compose/canonical-platform.override.yaml")
 WEB_ROOTS = (

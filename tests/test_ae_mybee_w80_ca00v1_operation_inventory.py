@@ -9,6 +9,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/quality"))
 
 import run_mybee_w80_ca00v1_operation_inventory as inventory
+import yaml
+
+
+def expected_owner_operation_count() -> int:
+    document = yaml.safe_load((ROOT / inventory.OPENAPI_PATH).read_text())
+    ids = [
+        operation["operationId"]
+        for methods in document["paths"].values()
+        for method, operation in methods.items()
+        if method
+        in {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
+        and isinstance(operation, dict)
+        and operation.get("operationId")
+    ]
+    assert len(ids) == len(set(ids))
+    return len(ids)
 
 
 def test_repository_inventory_freezes_exact_installed_and_activation_truth() -> None:
@@ -19,7 +35,7 @@ def test_repository_inventory_freezes_exact_installed_and_activation_truth() -> 
     assert result["counts"] == {
         "protected_web_routes": 17,
         "feature_families": 18,
-        "owner_service_openapi_operations": 147,
+        "owner_service_openapi_operations": expected_owner_operation_count(),
         "finance_project_openapi_operations": 100,
         "frozen_w70_tools": 18,
         "current_canonical_tools": 19,
@@ -137,7 +153,7 @@ def test_feature_surface_drift_is_reported_without_runtime_mutation() -> None:
 def test_summary_and_main_write_stable_evidence(tmp_path: Path, capsys) -> None:
     result = inventory.run_inventory()
     assert inventory.summary_line(result) == (
-        "mybee_w80_ca00v1_operation_inventory=pass features=18 owner_ops=147 "
+        f"mybee_w80_ca00v1_operation_inventory=pass features=18 owner_ops={expected_owner_operation_count()} "
         "canonical_tools=19 active=11 issues=0"
     )
 

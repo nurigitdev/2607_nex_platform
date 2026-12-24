@@ -31,7 +31,7 @@ def _headers(*scopes: str, user_id: str = "employee-1") -> dict[str, str]:
         tenant_id="VO00",
         user_id=user_id,
         audience="nex-ae-api",
-        scopes=("workspace:use", *scopes),
+        scopes=("workspace:use", "hr:attendance:self:read", *scopes),
     ).access_token
     return {"Authorization": f"Bearer {token}"}
 
@@ -86,11 +86,11 @@ def test_operator_projection_requires_current_hr_authority_before_forwarding() -
 def test_close_history_requires_session_and_operator_scope() -> None:
     client, source = _client()
     anonymous = client.get(
-        "/api/v1/hr/attendance/period-closes", params={"company_id": "NURI"}
+        "/api/v1/hr/attendance/period-closes", params={"company_id": "NURI", "period_start": "2027-04-01", "period_end": "2027-04-30"}
     )
     accepted = client.get(
         "/api/v1/hr/attendance/period-closes",
-        params={"company_id": "NURI", "page_size": 50},
+        params={"company_id": "NURI", "page_size": 50, "period_start": "2027-04-01", "period_end": "2027-04-30"},
         headers=_headers("hr:attendance-period:close"),
     )
 
@@ -101,5 +101,9 @@ def test_close_history_requires_session_and_operator_scope() -> None:
         "company_id": "NURI",
         "page": 1,
         "page_size": 50,
+        "period_start": "2027-04-01",
+        "period_end": "2027-04-30",
+        "scope_kind": "COMPANY",
+        "action": "hr:attendance-period:close",
     }
 

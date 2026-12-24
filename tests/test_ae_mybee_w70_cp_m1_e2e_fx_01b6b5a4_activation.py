@@ -275,8 +275,8 @@ def test_canonical_compose_and_oci_admit_both_product_processes() -> None:
         "accounting-allocation-product-coordinator-activation.v5.json" in image_builder
     )
     assert "accounting-allocation-product-coordinator-rollback.v5.json" in image_builder
-    assert "product-coordinator-activation.v12.json" in compose
-    assert "product-coordinator-rollback.v12.json" in compose
+    assert "product-coordinator-activation.v13.json" in compose
+    assert "product-coordinator-rollback.v13.json" in compose
     assert "product-coordinator-activation.v9.json" not in compose
     assert "product-coordinator-rollback.v9.json" not in compose
     assert "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=" in containerfile
@@ -290,7 +290,7 @@ def test_lock_builder_targets_the_canonical_installed_registry() -> None:
         ROOT / "scripts/quality/build_mybee_w70_product_coordinator_activation.py"
     ).read_text(encoding="utf-8")
 
-    assert "ae-product-capability-registry.mybee-m1.v12.json" in source
+    assert "ae-product-capability-registry.mybee-m1.v13.json" in source
     assert "ae-product-capability-registry.mybee-m1.v6.json" not in source
     assert '"--registry"' in source
     assert '"--release-version"' in source

@@ -148,6 +148,7 @@ def test_operator_projections_include_only_unresolved_and_immutable_close_metada
 def test_projection_api_accepts_only_signed_ae_service_claim() -> None:
     app = create_hr_app(environ={})
     app.state.hr_attendance_projection_service = _service()
+    app.state.hr_component_compatibility_enabled = True
     client = TestClient(app)
     payload = {
         "tenant_id": "VO00",

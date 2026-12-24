@@ -3,7 +3,7 @@
 ## Decision
 
 - Date: `2026-12-23`
-- Status: `IN_PROGRESS_INSTALLED_REVIEW_AND_DEPLOYMENT_PENDING`
+- Status: `IN_PROGRESS_INSTALLED_ACCEPTANCE_PENDING`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
 - Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
@@ -71,6 +71,19 @@ approval/correction and close/reopen/restart/concurrency evidence with zero
 schema residue. `.9E` roster-bound AE/Web confirmation and `.9F` installed trust,
 role, readiness and packaging remain required. The original installed A.9 and
 Stage-B decisions above remain blocked; component PASS is not installed PASS.
+
+Subsequent [A.9E implementation/evidence](mybee_phase1_w80_ca00za9e_ae_web_month_close.md)
+connects roster-bound AE/Web review and confirmed month close/reopen, with actual
+owner PostgreSQL/public-AE and numbered browser component evidence. It exposes
+the next fail-closed contract boundary: existing immutable C-C READ admission
+binds the entire EOS OpenAPI file and rejects the new contract bytes.
+Subsequent [A.9E-A reconciliation](mybee_phase1_w80_ca00za9ea_attendance_contract_admission.md)
+closes that boundary with new versioned admission/release/registry and paired
+activation/rollback, preserving old bytes, the same 18 Skills and strict checks.
+AE owner Gate passes 8249 tests (60 existing opt-in skips), 6/6 commands at
+96.25%/94.03%; strict HR Gate passes 575 tests without skips at 99.40%/98.70%.
+E/E-A are CLOSED at source/protected-component level and admit F. Parent A.9
+installed acceptance, Repository Full Gate and Stage B are still not granted.
 
 ## Actual Database Work
 

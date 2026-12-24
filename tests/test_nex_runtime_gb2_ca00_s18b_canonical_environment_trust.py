@@ -158,11 +158,11 @@ def test_canonical_inventory_covers_all_current_service_owners() -> None:
 
     assert projection["deployment_boundary"] == "CANONICAL_PLATFORM"
     assert projection["owner_count"] == 9
-    assert projection["secret_binding_count"] == 50
-    assert projection["trust_grant_count"] == 33
+    assert projection["secret_binding_count"] == 49
+    assert projection["trust_grant_count"] == 32
     assert projection["tls_host_count"] == 15
     assert projection["owner_secret_counts"]["nex-wa"] == 5
-    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 50
+    assert len(CANONICAL_PLATFORM_SECRET_BINDINGS) == 49
     assert canonical_startup_credential_bindings_for_owner("nex-oa") == ()
     assert len(canonical_startup_credential_bindings_for_owner("nex-wa")) == 2
     with pytest.raises(CanonicalPlatformTrustError, match="owner"):

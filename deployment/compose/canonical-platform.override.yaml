@@ -50,7 +50,6 @@ x-canonical-platform-wc-environment: &canonical-platform-wc-environment
   NEX_WC_AE_BASE_URL: https://ae-api.nex-staging.test:8443
   NEX_WC_TO_OA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_OA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_WC_TO_AE_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_AE_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
-  NEX_WC_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_WC_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-wc/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
 
@@ -61,6 +60,7 @@ x-canonical-platform-eos-environment: &canonical-platform-eos-environment
   NEX_EOS_TO_AE_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_AE_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_EOS_TO_OA_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_OA_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_EOS_TO_HR_SERVICE_TOKEN_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_EOS_TO_HR_SERVICE_TOKEN@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
+  NEX_EOS_HR_EFFECT_DELIVERY_ENABLED: "1"
   NEX_EOS_PROJECT_AGENT_PROFILE_POLICY_REF: policy://nex-platform/project-agent-lifecycle/v1
   NEX_SERVICE_CREDENTIAL_ID_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_SERVICE_CREDENTIAL_ID@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
   NEX_SERVICE_CLIENT_SECRET_REF: secret://openbao/nex-platform/staging/nex-eos/NEX_SERVICE_CLIENT_SECRET@${NEX_CANONICAL_PLATFORM_SECRET_VERSION:-v1}
@@ -199,16 +199,16 @@ services:
       NEX_AE_AGENT_RUNTIME_MODE: required
       NEX_AE_AGENT_AUTHORITY_SYNC_MODE: required
       NEX_AE_PLANNING_MODE: required
-      NEX_AE_M1_SIGNED_SKILL_LOCK: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v11.json
-      NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH: /app/deployment/product/repository/deployment/environments/ae-product-capability-registry.mybee-m1.v12.json
-      NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v12.json
-      NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v12.json
-      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v6.json
-      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v6.json
+      NEX_AE_M1_SIGNED_SKILL_LOCK: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json
+      NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH: /app/deployment/product/repository/deployment/environments/ae-product-capability-registry.mybee-m1.v13.json
+      NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v13.json
+      NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v13.json
+      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v7.json
+      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v7.json
       NEX_AE_PRODUCT_RUNTIME_PROFILE: VERIFIED_PRODUCT_RELEASE
       NEX_AE_PRODUCT_REPOSITORY_ROOT: /app/deployment/product/repository
-      NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-admission.v12.json
-      NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-activation.v12.json
+      NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-admission.v13.json
+      NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-activation.v13.json
       NEX_AE_PRODUCT_TOOL_CATALOG_PATH: /app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v8.json
       NEX_AE_PRODUCT_RUNTIME_CONTEXT_PATH: /app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/context.json
       NEX_AE_AGENT_WORKER_NSL_WHEEL_LOCK: /app/deployment/product/repository/deployment/locks/nsl-v0.2.1-wheel.json
@@ -337,9 +337,9 @@ services:
       - source: hr_secret_id
         target: openbao_secret_id
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8109/ready', timeout=2)"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8109/ready', timeout=5)"]
       interval: 3s
-      timeout: 3s
+      timeout: 6s
       retries: 30
 
   nex-wc:
@@ -408,14 +408,14 @@ services:
       NEX_AE_PRODUCT_RUNTIME_PROFILE: VERIFIED_PRODUCT_RELEASE
       NEX_AE_PRODUCT_REPOSITORY_ROOT: /app/deployment/product/repository
       NEX_AE_M1_REPOSITORY_ROOT: /app/deployment/product/repository
-      NEX_AE_M1_SIGNED_SKILL_LOCK: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v11.json
-      NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-admission.v12.json
-      NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-activation.v12.json
-      NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v12.json
-      NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v12.json
-      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v6.json
-      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v6.json
-      NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH: /app/deployment/product/repository/deployment/environments/ae-product-capability-registry.mybee-m1.v12.json
+      NEX_AE_M1_SIGNED_SKILL_LOCK: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json
+      NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-admission.v13.json
+      NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-runtime-activation.v13.json
+      NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-activation.v13.json
+      NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-mybee-m1-product-coordinator-rollback.v13.json
+      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-activation.v7.json
+      NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH: /app/deployment/product/repository/deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v7.json
+      NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH: /app/deployment/product/repository/deployment/environments/ae-product-capability-registry.mybee-m1.v13.json
       NEX_AE_PRODUCT_TOOL_CATALOG_PATH: /app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/tool_catalog.v8.json
       NEX_AE_PRODUCT_RUNTIME_CONTEXT_PATH: /app/deployment/product/repository/domains/mybee/skills/m1_checkpoint/context.json
       NEX_AE_AGENT_WORKER_NSL_WHEEL_LOCK: /app/deployment/product/repository/deployment/locks/nsl-v0.2.1-wheel.json

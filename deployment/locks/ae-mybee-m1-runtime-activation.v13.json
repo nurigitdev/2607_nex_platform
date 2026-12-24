@@ -1,0 +1,48 @@
+{
+  "schema_version": "ae.verified_product_runtime_activation.v2",
+  "decision_id": "W80-CA00Z-A.9E-A-READ-CONTRACT-ADMISSION",
+  "decided_at": "2026-12-24T08:00:00Z",
+  "activation_state": "ACTIVE_GENERALIZED",
+  "runtime_profile": "VERIFIED_PRODUCT_RELEASE",
+  "runtime_admission_ref": "deployment/locks/ae-mybee-m1-runtime-admission.v13.json",
+  "runtime_admission_hash": "sha256:1e7777a21432b63231402c53bed20b4f6c1568dad5e8c989abf26aa5c782ac75",
+  "signed_release_ref": "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json",
+  "signed_release_hash": "sha256:ef454f3180a14f317923421007ff86e60806998707dc5557b57b27f17ed3b980",
+  "product_registry_ref": "deployment/environments/ae-product-capability-registry.mybee-m1.v13.json",
+  "product_registry_hash": "sha256:ada1eb5753838758d9b33388cbdc7aec16d45f5b8cbdcee6bb67a9d0c2b7e9a0",
+  "runtime_selectable_capabilities": [
+    "BUSINESS.PROPOSAL.GET",
+    "BUSINESS.PROPOSAL.LIST",
+    "FINANCE.COST_ALLOCATION.RUN",
+    "FINANCE.COST_ALLOCATION.VERIFY",
+    "FINANCE.FX_RATE.HISTORY",
+    "FINANCE.FX_RATE.RESOLVE",
+    "FINANCE.PROJECT_PNL.GET",
+    "FINANCE.PROJECT_PNL.LIST",
+    "FINANCE.PROJECT_PNL.RECONCILE",
+    "FINANCE.VOUCHER.APPROVE_AND_POST",
+    "FINANCE.VOUCHER.GET",
+    "FINANCE.VOUCHER.LIST",
+    "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
+    "PROJECT.BUSINESS_READINESS.GET",
+    "PROJECT.PROJECT.GET",
+    "PROJECT.PROJECT.LIST",
+    "PROJECT.WORK_ASSIGNMENT.LIST",
+    "PROJECT.WORK_CODE_SET.GET"
+  ],
+  "rollback_target": {
+    "profile": "VERIFIED_PRODUCT_RELEASE",
+    "receipt_ref": "deployment/locks/ae-mybee-w80-ca00za9ea-read-rollback.v1.json",
+    "receipt_sha256": "sha256:ac4d6aa83c5d75e1c8385592fd75f0bbba36e45987b3a526d674c27b028b873a",
+    "runtime_admission_hash": "sha256:7fec81ecdd968a1a507c6d968949e0fde632a9ea707f78ed5ee907ce47b0d890",
+    "golden_a_dependency": false
+  },
+  "readiness": {
+    "exact_signed_release_required": true,
+    "exact_registry_required": true,
+    "exact_operation_registry_required": true,
+    "actual_postgresql_gate_required": true,
+    "remote_provider_required": false
+  },
+  "content_hash": "sha256:831de6c8a9acf93b0b10aaa45961ba36667f48b7369235a0eb664580ceba0f18"
+}

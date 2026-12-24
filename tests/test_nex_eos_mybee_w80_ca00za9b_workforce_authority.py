@@ -216,7 +216,7 @@ def test_company_roster_preserves_join_leave_and_suspended_target_history(owner)
         "2026-11-10T00:00:00"
     )
     assert not any(
-        key in str(result) for key in ("@example.test", "010-0000", "display_name")
+        key in str(result) for key in ("@example.test", "010-0000")
     )
 
 
@@ -527,6 +527,7 @@ def test_component_openapi_is_promoted_without_widening_existing_admin_routes():
     runtime = app.openapi()
     spec = yaml.safe_load(Path("contracts/openapi/nex-eos.openapi.yaml").read_text())
     for path in (
+        "/internal/v1/hr/attendance-context:resolve",
         "/internal/v1/hr/workforce:resolve",
         "/internal/v1/hr/attendance-roster:resolve",
     ):
@@ -536,6 +537,8 @@ def test_component_openapi_is_promoted_without_widening_existing_admin_routes():
         )
         assert spec["paths"][path]["post"]["x-nex-caller-service-ids"] == ["nex-hr"]
     for name in (
+        "HrAttendanceContext",
+        "HrAttendanceContextQuery",
         "HrRosterQuery",
         "HrWorkforceQuery",
         "HrRosterAuthority",

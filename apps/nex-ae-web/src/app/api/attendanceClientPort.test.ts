@@ -20,7 +20,7 @@ describe("attendance client port", () => {
     await expect(client.getReviewQueue(query())).resolves.toMatchObject({
       items: [{ employeeRef: "employee-1", reviewState: "UNRESOLVED" }],
     });
-    await expect(client.getCloseHistory("NURI")).resolves.toMatchObject({
+    await expect(client.getCloseHistory(query())).resolves.toMatchObject({
       items: [{ closeId: "close-1", closeState: "CLOSED" }],
     });
     expect(fetchImpl).toHaveBeenCalledTimes(3);

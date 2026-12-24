@@ -10,6 +10,9 @@ OA_AUTHORITY_PROFILE_TENANT_OPERATOR = "TENANT_OPERATOR"
 OA_AUTHORITY_PROFILE_BUSINESS_APPROVER = "BUSINESS_APPROVER"
 OA_AUTHORITY_PROFILE_ACCOUNTING_APPROVER = "ACCOUNTING_APPROVER"
 OA_AUTHORITY_PROFILE_TENANT_ADMIN = "TENANT_ADMIN"
+OA_AUTHORITY_PROFILE_ATTENDANCE_EMPLOYEE = "ATTENDANCE_EMPLOYEE"
+OA_AUTHORITY_PROFILE_ATTENDANCE_MANAGER = "ATTENDANCE_MANAGER"
+OA_AUTHORITY_PROFILE_ATTENDANCE_OPERATOR = "ATTENDANCE_OPERATOR"
 OA_ORGANIZATION_LEADER_READ_SCOPES = (
     "tenant:organization:read",
     "business:proposal:read",
@@ -38,6 +41,36 @@ _TENANT_OPERATOR_SCOPES = tuple(
 )
 
 OA_HUMAN_AUTHORITY_PROFILES = {
+    OA_AUTHORITY_PROFILE_ATTENDANCE_EMPLOYEE: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_ATTENDANCE_EMPLOYEE,
+        DEFAULT_MEMBERSHIP_ROLES,
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:attendance:self:read",)),
+    ),
+    OA_AUTHORITY_PROFILE_ATTENDANCE_MANAGER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_ATTENDANCE_MANAGER,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("attendance_manager",)),
+        _merged(
+            DEFAULT_MEMBERSHIP_SCOPES,
+            (
+                "hr:attendance:self:read",
+                "hr:attendance:team:read",
+            ),
+        ),
+    ),
+    OA_AUTHORITY_PROFILE_ATTENDANCE_OPERATOR: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_ATTENDANCE_OPERATOR,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("attendance_operator",)),
+        _merged(
+            DEFAULT_MEMBERSHIP_SCOPES,
+            (
+                "hr:attendance:self:read",
+                "hr:attendance:review",
+                "hr:attendance-period:preview",
+                "hr:attendance-period:close",
+                "hr:attendance-period:reopen",
+            ),
+        ),
+    ),
     OA_AUTHORITY_PROFILE_ORDINARY_USER: OaHumanAuthorityProfile(
         OA_AUTHORITY_PROFILE_ORDINARY_USER,
         DEFAULT_MEMBERSHIP_ROLES,

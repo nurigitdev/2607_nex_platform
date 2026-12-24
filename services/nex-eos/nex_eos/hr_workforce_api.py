@@ -11,6 +11,8 @@ from nex_runtime import (
 )
 from nex_runtime.hr_authority_contracts import (
     HR_WORKFORCE_SERVICE_SCOPE,
+    HrAttendanceContext,
+    HrAttendanceContextQuery,
     HrRosterAuthority,
     HrRosterQuery,
     HrWorkforceQuery,
@@ -72,6 +74,12 @@ def register_hr_workforce_routes(app: FastAPI) -> None:
 
     for path, model, method, operation in (
         (
+            "/internal/v1/hr/attendance-context:resolve",
+            HrAttendanceContextQuery,
+            "resolve_context",
+            "ORGANIZATION.ATTENDANCE_CONTEXT.RESOLVE",
+        ),
+        (
             "/internal/v1/hr/workforce:resolve",
             HrWorkforceQuery,
             "resolve_workforce",
@@ -90,7 +98,7 @@ def register_hr_workforce_routes(app: FastAPI) -> None:
             path,
             handler,
             methods=["POST"],
-            response_model=HrRosterAuthority,
+            response_model=HrAttendanceContext if method == "resolve_context" else HrRosterAuthority,
             operation_id=operation,
         )
 

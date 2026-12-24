@@ -154,11 +154,70 @@ paths:
           description: Revoked safe OA browser session snapshot and cleared session cookie.
         "401":
           description: Browser user session is already missing, expired, or invalid.
+  /api/v1/hr/attendance/context:
+    get:
+      operationId: AE.ATTENDANCE_CONTEXT.GET
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use]
+      parameters:
+        - {in: query, name: scope_kind, schema: {type: string, enum: [SELF, TEAM, COMPANY], default: SELF}}
+      responses:
+        '200': {description: Current owner-derived legal entity and minimal employee labels; no authority receipt.}
+        '403': {description: Requested current attendance scope denied.}
+        '503': {description: Owner authority unavailable.}
+  /api/v1/hr/attendance/employees:
+    get:
+      operationId: AE.ATTENDANCE_EMPLOYEE.LIST
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use]
+      x-nex-any-user-scopes: [hr:attendance:team:read, hr:attendance:review]
+      responses:
+        '200': {description: Bounded historical roster labels within fresh current team/company authority.}
+        '403': {description: Scope or company denied.}
+  /api/v1/hr/attendance/periods:preview-close:
+    post:
+      operationId: AE.ATTENDANCE_PERIOD.PREVIEW_CLOSE
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use, hr:attendance-period:preview]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendancePeriodSelector'}
+      responses:
+        '200': {description: Owner-derived immutable preview hash and privacy-minimized employee capacity.}
+        '409': {description: Workforce/history or source is incomplete.}
+  /api/v1/hr/attendance/periods:close:
+    post:
+      operationId: AE.ATTENDANCE_PERIOD.CLOSE
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use, hr:attendance-period:close]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceCloseCommand'}
+      responses:
+        '200': {description: 'Committed or exact-replayed close summary, never an authority grant.'}
+        '409': {description: 'Preview stale, unresolved, or period already closed.'}
+  /api/v1/hr/attendance/periods:reopen:
+    post:
+      operationId: AE.ATTENDANCE_PERIOD.REOPEN
+      tags: [Attendance]
+      x-nex-required-user-scopes: [workspace:use, hr:attendance-period:reopen]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceReopenCommand'}
+      responses:
+        '200': {description: Explicitly reopened latest close; previous capacity is unavailable.}
+        '409': {description: Reopen target is not the latest closed revision.}
   /api/v1/hr/attendance/self:
     get:
       operationId: getMyAttendanceProjection
       tags: [Attendance]
-      x-nex-required-user-scopes: [workspace:use]
+      x-nex-required-user-scopes: [workspace:use, hr:attendance:self:read]
       responses:
         "200": {description: Session-owner attendance and leave balance projection.}
         "401": {description: Browser session is missing or invalid.}
@@ -168,7 +227,8 @@ paths:
     get:
       operationId: getAttendanceReviewQueue
       tags: [Attendance]
-      x-nex-required-user-scopes: [hr:attendance:review]
+      x-nex-required-user-scopes: [workspace:use]
+      x-nex-any-user-scopes: [hr:attendance:review, hr:attendance:team:read]
       responses:
         "200": {description: HR operator unresolved attendance review queue.}
         "401": {description: Browser session is missing or invalid.}
@@ -178,7 +238,8 @@ paths:
     get:
       operationId: getAttendancePeriodCloseHistory
       tags: [Attendance]
-      x-nex-required-user-scopes: [hr:attendance-period:close]
+      x-nex-required-user-scopes: [workspace:use]
+      x-nex-any-user-scopes: [hr:attendance:review, hr:attendance-period:preview, hr:attendance-period:close, hr:attendance-period:reopen]
       responses:
         "200": {description: Immutable attendance close and reopen history.}
         "401": {description: Browser session is missing or invalid.}
@@ -3870,6 +3931,96 @@ components:
         type: string
         format: uuid
   schemas:
+    AttendancePeriodSelector:
+      additionalProperties: false
+      properties:
+        company_id:
+          format: uuid
+          title: Company Id
+          type: string
+        period_start:
+          format: date
+          title: Period Start
+          type: string
+        period_end:
+          format: date
+          title: Period End
+          type: string
+      required:
+      - company_id
+      - period_start
+      - period_end
+      title: AttendancePeriodSelector
+      type: object
+    AttendanceCloseCommand:
+      additionalProperties: false
+      properties:
+        company_id:
+          format: uuid
+          title: Company Id
+          type: string
+        period_start:
+          format: date
+          title: Period Start
+          type: string
+        period_end:
+          format: date
+          title: Period End
+          type: string
+        operation_id:
+          format: uuid
+          title: Operation Id
+          type: string
+        expected_preview_hash:
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Expected Preview Hash
+          type: string
+      required:
+      - company_id
+      - period_start
+      - period_end
+      - operation_id
+      - expected_preview_hash
+      title: AttendanceCloseCommand
+      type: object
+    AttendanceReopenCommand:
+      additionalProperties: false
+      properties:
+        company_id:
+          format: uuid
+          title: Company Id
+          type: string
+        period_start:
+          format: date
+          title: Period Start
+          type: string
+        period_end:
+          format: date
+          title: Period End
+          type: string
+        operation_id:
+          format: uuid
+          title: Operation Id
+          type: string
+        expected_close_id:
+          format: uuid
+          title: Expected Close Id
+          type: string
+        reason:
+          maxLength: 1000
+          minLength: 1
+          pattern: \S
+          title: Reason
+          type: string
+      required:
+      - company_id
+      - period_start
+      - period_end
+      - operation_id
+      - expected_close_id
+      - reason
+      title: AttendanceReopenCommand
+      type: object
     HTTPValidationError:
       properties:
         detail:

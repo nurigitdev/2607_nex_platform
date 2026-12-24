@@ -116,7 +116,9 @@ function ProjectBudgetRoute() {
 
 function AttendanceRoute({ view }: { readonly view: "self" | "operations" }) {
   const runtime = useOptionalInstalledRuntime();
-  return <AttendancePage client={runtime?.clients.attendance ?? null} view={view} />;
+  const { sessionState } = useSession();
+  const sessionKey = sessionState.sessionId ?? "anonymous";
+  return <AttendancePage key={`${sessionKey}:${view}`} client={runtime?.clients.attendance ?? null} view={view} sessionKey={sessionKey} scopes={sessionState.scopes} />;
 }
 
 export function AppRouter() {

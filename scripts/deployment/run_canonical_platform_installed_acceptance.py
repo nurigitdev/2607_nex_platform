@@ -69,6 +69,7 @@ from nex_runtime.current_platform_installation import (
     admit_current_platform_installation,
 )
 from nex_runtime.demo_database import (
+    CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS,
     ResolvedDemoDatabaseTarget,
     current_platform_database_admission_public_projection,
     inspect_demo_database_targets,
@@ -590,14 +591,8 @@ def _secret_values(
     object_credentials: Mapping[str, str],
 ) -> dict[str, str]:
     database_by_target = {
-        "NEX_OA_DATABASE_URL": urls["nex-oa"],
-        "NEX_AG_DATABASE_URL": urls["nex-ag"],
-        "NEX_AE_DATABASE_URL": urls["nex-ae-api"],
-        "NEX_CX_DATABASE_URL": urls["nex-cx"],
-        "NEX_MO_DATABASE_URL": urls["nex-mo"],
-        "NEX_WC_DATABASE_URL": urls["nex-wc"],
-        "NEX_EOS_DATABASE_URL": urls["nex-eos"],
-        "NEX_WA_DATABASE_URL": urls["nex-wa"],
+        target.database_env: urls[target.service_id]
+        for target in CURRENT_PLATFORM_DEVELOPMENT_DATABASE_TARGETS
     }
     values = {
         target: _container_database_url(value)
@@ -1195,7 +1190,10 @@ def _compose(
     arguments: Sequence[str],
     check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
-    command: list[str] = ["docker", "compose", "--project-name", PROJECT_NAME]
+    project = str(env.get("NEX_CANONICAL_PLATFORM_COMPOSE_PROJECT") or PROJECT_NAME)
+    if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,95}", project) is None:
+        raise CanonicalPlatformInstalledAcceptanceError("canonical Compose project is invalid")
+    command: list[str] = ["docker", "compose", "--project-name", project]
     for path in COMPOSE_FILES:
         command.extend(("-f", str(path)))
     command.extend(arguments)

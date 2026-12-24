@@ -6,6 +6,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from nex_runtime.hr_authority_contracts import (
+    HrAttendanceContext,
+    HrAttendanceContextQuery,
     HrRosterAuthority,
     HrRosterQuery,
     HrWorkforceQuery,
@@ -56,6 +58,38 @@ class EosHrWorkforceAuthorityService:
         self._sessions = sessions
         self._authorization = authorization
         self._clock = clock
+
+    def resolve_context(self, *, tenant_id: str, actor_subject_id: str, query: HrAttendanceContextQuery):
+        now = self._clock()
+        revision = self._authorize(tenant_id, actor_subject_id, query.action)
+        try:
+            profile = SqlAlchemyEosEmployeeDirectoryRepository(self._sessions).get_profile(
+                tenant_id=tenant_id, subject_id=actor_subject_id,
+            )
+            if profile is None or profile["status"] != "ACTIVE":
+                raise HrWorkforceAuthorityError("HR_ACTOR_PROFILE_DENIED", "Active employee identity is required", 403)
+            context = SqlAlchemyEosOrganizationRepository(self._sessions).resolve_subject_company_context(
+                tenant_id=tenant_id, subject_id=actor_subject_id, effective_at=now,
+            )
+            company = SqlAlchemyEosLegalEntityRepository(self._sessions).get_legal_entity(
+                tenant_id=tenant_id, company_id=context["company_id"],
+            )
+            if company is None:
+                raise HrWorkforceAuthorityError("HR_COMPANY_UNPROVEN", "Company mapping is unavailable", 409)
+            return HrAttendanceContext(
+                schema_version="eos.hr-attendance-context.v1", tenant_id=tenant_id,
+                actor_subject_id=actor_subject_id, scope_kind=query.scope_kind, action=query.action,
+                company_id=context["company_id"], company_code=company["company_code"],
+                company_name=company["name"], business_timezone=company["business_timezone"],
+                employee_id=profile["employee_id"], display_name=profile["display_name"],
+                authorization={"revision_hash": revision, "checked_at": now,
+                               "expires_at": now + timedelta(seconds=60),
+                               "company_authority_hash": context["authority_hash"]},
+            ).model_dump(mode="json")
+        except (EosOrganizationError, EosEmployeeDirectoryError, EosLegalEntityError) as exc:
+            raise HrWorkforceAuthorityError(exc.error_code, exc.detail, exc.status_code) from exc
+        except (SQLAlchemyError, ValidationError) as exc:
+            raise HrWorkforceAuthorityError("HR_WORKFORCE_SOURCE_UNAVAILABLE", "Workforce authority is unavailable", 503) from exc
 
     def resolve_workforce(
         self, *, tenant_id: str, actor_subject_id: str, query: HrWorkforceQuery
@@ -309,6 +343,7 @@ class EosHrWorkforceAuthorityService:
                     "employee_ref": subject,
                     "employee_id": profile["employee_id"],
                     "profile_version": profile["version"],
+                    "display_name": profile["display_name"],
                     "intervals": intervals,
                 }
             )

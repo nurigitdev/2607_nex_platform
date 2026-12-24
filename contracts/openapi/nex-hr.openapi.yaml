@@ -270,6 +270,31 @@ paths:
           description: Employee is outside admitted projection scope
         "404":
           description: Closed capacity snapshot not found
+  /internal/v1/attendance-projections/context:
+    post:
+      operationId: HR.ATTENDANCE_CONTEXT.GET
+      security: [{bearerAuth: []}]
+      x-nex-required-scopes: [service:call, hr:attendance-projection:read]
+      x-nex-caller-service-ids: [nex-ae-api]
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
+      responses:
+        '200': {description: 'Current EOS company/employee labels after fresh OA authority, no browser receipt.'}
+        '403': {description: Current user authority denied.}
+        '503': {description: Owner dependencies missing; no compatibility fallback.}
+  /internal/v1/attendance-projections/employees:
+    post:
+      operationId: HR.ATTENDANCE_EMPLOYEE.LIST
+      security: [{bearerAuth: []}]
+      x-nex-required-scopes: [service:call, hr:attendance-projection:read]
+      x-nex-caller-service-ids: [nex-ae-api]
+      parameters:
+        - {$ref: '#/components/parameters/TenantContext'}
+        - {$ref: '#/components/parameters/ActorContext'}
+      responses:
+        '200': {description: 'Fresh scoped roster labels only; no contacts, leave reasons or raw events.'}
+        '403': {description: Current team/company authority denied.}
   /internal/v1/attendance-projections/self:
     post:
       operationId: getEmployeeAttendanceProjection

@@ -9,12 +9,14 @@ export function DateOnlyInput({
   onValueChange,
   required = false,
   disabled = false,
+  onValidityChange,
 }: {
   readonly label: string;
   readonly value: string;
   readonly onValueChange: (isoDate: string) => void;
   readonly required?: boolean;
   readonly disabled?: boolean;
+  readonly onValidityChange?: (valid: boolean) => void;
 }) {
   const [draft, setDraft] = useState(() => formatKoreanDateOnly(value));
   const parsed = parseKoreanDateOnly(draft);
@@ -37,6 +39,7 @@ export function DateOnlyInput({
       const next = event.target.value;
       setDraft(next);
       const nextParsed = parseKoreanDateOnly(next);
+      onValidityChange?.(nextParsed !== null && (!required || nextParsed !== ""));
       if (nextParsed !== null) onValueChange(nextParsed);
     }}
   />;

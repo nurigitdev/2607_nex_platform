@@ -23,6 +23,7 @@ def _urls() -> dict[str, str]:
         "nex-wc": "postgresql+psycopg://nex_wc_user:secret@127.0.0.1:5432/nex_wc_dev",
         "nex-eos": "postgresql+psycopg://nex_eos_user:secret@127.0.0.1:5432/nex_eos_dev",
         "nex-wa": "postgresql+psycopg://nex_wa_user:secret@127.0.0.1:5432/nex_wa_dev",
+        "nex-hr": "postgresql+psycopg://nex_hr_user:secret@127.0.0.1:5432/nex_hr_dev",
     }
 
 

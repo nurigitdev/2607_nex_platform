@@ -29,6 +29,7 @@ HR_OPERATOR_SCOPES = frozenset(
         "hr:attendance:review",
         "hr:attendance:team:read",
         "hr:attendance-period:close",
+        "hr:attendance-period:preview",
         "hr:attendance-period:reopen",
     }
 )
@@ -133,6 +134,8 @@ def register_attendance_facade_routes(
     session_mode: str | None = None,
 ) -> None:
     client = hr_client or build_default_hr_attendance_client()
+    from .attendance_period_facade import register_attendance_period_routes
+    register_attendance_period_routes(app, client=client, oa_session_client=oa_session_client, session_mode=session_mode)
 
     def entitlement_handler(operation):
         def invoke(
@@ -224,6 +227,8 @@ def register_attendance_facade_routes(
         period_end: str = Query(),
         page: int = Query(default=1, ge=1),
         page_size: int = Query(default=25),
+        scope_kind: str | None = Query(default=None),
+        employee_ref: str | None = Query(default=None),
         authorization: str | None = Header(default=None),
     ):
         return _with_browser(
@@ -239,12 +244,16 @@ def register_attendance_facade_routes(
             page,
             page_size,
             operator_only=True,
+            scope_kind=scope_kind,
+            employee_ref=employee_ref,
         )
 
     @app.get("/api/v1/hr/attendance/period-closes", response_model=None)
     def close_history(
         request: Request,
         company_id: str = Query(),
+        period_start: str = Query(),
+        period_end: str = Query(),
         page: int = Query(default=1, ge=1),
         page_size: int = Query(default=25),
         authorization: str | None = Header(default=None),
@@ -257,12 +266,18 @@ def register_attendance_facade_routes(
             client,
             "/internal/v1/attendance-projections/period-closes",
             company_id,
-            None,
-            None,
+            period_start,
+            period_end,
             page,
             page_size,
             operator_only=True,
         )
+
+    @app.get("/api/v1/hr/attendance/employees", response_model=None, operation_id="AE.ATTENDANCE_EMPLOYEE.LIST")
+    def employees(request: Request, company_id: str = Query(), period_start: str = Query(), period_end: str = Query(), scope_kind: str | None = Query(default=None), authorization: str | None = Header(default=None)):
+        return _with_browser(request, authorization, oa_session_client, session_mode, client,
+            "/internal/v1/attendance-projections/employees", company_id, period_start, period_end, 1, 100,
+            operator_only=True, scope_kind=scope_kind)
 
 
 def _with_browser(
@@ -280,6 +295,8 @@ def _with_browser(
     *,
     owner_only=False,
     operator_only=False,
+    scope_kind=None,
+    employee_ref=None,
 ):
     auth = authorize_ae_facade_route_request(
         request,
@@ -322,6 +339,16 @@ def _with_browser(
     if owner_only:
         payload["employee_ref"] = context.user_id
     try:
+        from .attendance_period_facade import read_authority
+        if owner_only:
+            if "hr:attendance:self:read" not in context.scopes:
+                raise AttendanceFacadeError(403, "ae.attendance_scope_denied", "Self attendance authority is required.")
+            payload.update(scope_kind="SELF", action="hr:attendance:self:read")
+        else:
+            scope, action = read_authority(context, scope_kind, history=path.endswith("period-closes"))
+            payload.update(scope_kind=scope, action=action)
+            if employee_ref is not None:
+                payload["employee_ref"] = employee_ref
         body = client.project(
             path,
             tenant_id=context.tenant_id,

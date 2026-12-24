@@ -19,6 +19,7 @@ from .attendance_event_api import register_attendance_event_routes
 from .attendance_events import AttendanceEventService
 from .attendance_projection import AttendanceProjectionService
 from .attendance_projection_api import register_attendance_projection_routes
+from .attendance_review import AuthenticatedAttendanceReview
 from .config import HrSettings, load_hr_settings
 from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptResolver
 from .daily_attendance_api import register_daily_attendance_routes
@@ -31,6 +32,7 @@ from .monthly_attendance import MonthlyAttendanceService
 from .monthly_attendance_api import register_monthly_attendance_routes
 from .owner_authority_client import build_hr_owner_authority_client
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
+from .readiness import HrRuntimeReadiness
 from .verified_approval_effects import VerifiedHrApprovalEffectService
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
@@ -67,7 +69,7 @@ def create_hr_app(
     )
     app = build_service_app(
         SERVICE_SPEC,
-        readiness_checks=readiness_checks,
+        readiness_checks=(*readiness_checks, lambda: HrRuntimeReadiness(app, env)()),
         include_oa_mock_auth_routes=False,
         service_token_admission=token_admission,
         environ=env,
@@ -139,6 +141,10 @@ def create_hr_app(
         AttendanceProjectionService(persistence.attendance_projection_source)
         if persistence is not None
         else None
+    )
+    app.state.hr_authenticated_attendance_review = (
+        AuthenticatedAttendanceReview(app.state.hr_owner_authority_client, app.state.hr_attendance_projection_service)
+        if persistence is not None and app.state.hr_owner_authority_client is not None else None
     )
     register_work_authority_routes(app)
     register_attendance_event_routes(app)

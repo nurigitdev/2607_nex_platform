@@ -23,19 +23,19 @@ from nex_ae_api.product_coordinator_activation import (
 )
 
 CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
-    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v12.json"
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v13.json"
 )
 DEFAULT_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v12.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v13.json"
 )
 DEFAULT_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v12.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v13.json"
 )
 CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v6.json"
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v7.json"
 )
 CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v6.json"
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v7.json"
 )
 
 
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=CANONICAL_PRODUCT_CAPABILITY_REGISTRY,
     )
-    parser.add_argument("--release-version", type=int, default=12)
+    parser.add_argument("--release-version", type=int, default=13)
     parser.add_argument(
         "--activation-output", type=Path, default=DEFAULT_ACTIVATION_PATH
     )

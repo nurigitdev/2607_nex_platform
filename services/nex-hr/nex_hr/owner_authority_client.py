@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from nex_runtime.hr_authority_contracts import (
+    HrAttendanceContext,
     HrRosterAuthority,
     HrRosterQuery,
     HrWorkforceQuery,
@@ -101,6 +102,22 @@ class HttpEosHrAuthorityClient:
         self._require_complete(result, require_complete)
         return result
 
+    def resolve_context(self, *, tenant_id, actor_subject_id, query):
+        response = self._post("/internal/v1/hr/attendance-context:resolve", tenant_id, actor_subject_id, query.model_dump(mode="json"))
+        try:
+            value = HrAttendanceContext.model_validate(response.json())
+            ZoneInfo(value.business_timezone)
+            now = self.clock().astimezone(UTC)
+            auth = value.authorization
+            if (value.tenant_id != tenant_id or value.actor_subject_id != actor_subject_id
+                or value.scope_kind != query.scope_kind or value.action != query.action
+                or auth.checked_at > now + timedelta(seconds=5) or auth.expires_at <= now
+                or auth.expires_at - auth.checked_at > timedelta(seconds=60)):
+                raise ValueError("Context is not fresh and actor-bound")
+            return value
+        except (ValueError, KeyError) as exc:
+            raise HrOwnerAuthorityError("HR_OWNER_CONTEXT_INVALID", "EOS context is malformed or mismatched", 502) from exc
+
     def resolve_roster(
         self,
         *,
@@ -161,7 +178,7 @@ class HttpEosHrAuthorityClient:
                 update={"page": current.page + 1, "source_hash": result.source_hash}
             )
 
-    def _request(self, path, tenant, actor, payload, query, schema):
+    def _post(self, path, tenant, actor, payload):
         if not self.service_token.strip():
             raise HrOwnerAuthorityError(
                 "HR_OWNER_TRUST_UNAVAILABLE", "EOS service trust is unavailable", 503
@@ -198,6 +215,10 @@ class HttpEosHrAuthorityClient:
                 "EOS authority request was denied or unavailable",
                 status,
             )
+        return response
+
+    def _request(self, path, tenant, actor, payload, query, schema):
+        response = self._post(path, tenant, actor, payload)
         try:
             value = HrRosterAuthority.model_validate(response.json())
         except (ValueError, ValidationError) as exc:

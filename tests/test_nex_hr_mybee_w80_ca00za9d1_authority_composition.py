@@ -52,6 +52,7 @@ def wire_runtime(status=200, total=1):
             commands.clock() + timedelta(seconds=60)
         ).isoformat()
         for item in value["items"]:
+            item["display_name"] = "Component employee"
             interval = item["intervals"][0]
             interval["org_unit_id"] = str(uuid5(NAMESPACE_URL, "unit-org"))
             interval["membership_id"] = str(uuid5(NAMESPACE_URL, item["employee_ref"]))

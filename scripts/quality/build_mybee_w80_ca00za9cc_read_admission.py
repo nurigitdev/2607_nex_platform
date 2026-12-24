@@ -98,10 +98,16 @@ def operation_projection(spec, reference):
     }
 
 
-def freeze_baseline(root=ROOT):
-    previous = _json(root / PREVIOUS)
+def freeze_baseline(
+    root=ROOT,
+    *,
+    previous_path=PREVIOUS,
+    baseline_path=BASELINE,
+    source_revision=SOURCE_REVISION,
+):
+    previous = _json(root / previous_path)
     raw = subprocess.check_output(
-        ["git", "show", f"{SOURCE_REVISION}:{previous['openapi']['path']}"], cwd=root
+        ["git", "show", f"{source_revision}:{previous['openapi']['path']}"], cwd=root
     )
     if _hash(raw) != previous["openapi"]["sha256"]:
         raise ValueError("Historical source does not match the immutable admission")
@@ -109,7 +115,7 @@ def freeze_baseline(root=ROOT):
     value = _seal(
         {
             "schema_version": "nex.mybee.read-operation-equivalence-baseline.v1",
-            "source_revision": SOURCE_REVISION,
+            "source_revision": source_revision,
             "openapi": previous["openapi"],
             "previous_admission_hash": previous["content_hash"],
             "operations": [
@@ -124,12 +130,21 @@ def freeze_baseline(root=ROOT):
             ],
         }
     )
-    _write_once(root / BASELINE, value)
+    _write_once(root / baseline_path, value)
 
 
-def build_admission(root=ROOT):
-    previous = _json(root / PREVIOUS)
-    baseline = _json(root / BASELINE)
+def build_admission(
+    root=ROOT,
+    *,
+    previous_path=PREVIOUS,
+    baseline_path=BASELINE,
+    artifact_set_id="nex-mybee-w80-ca00za9cc-organization-read-artifacts-v2",
+    artifact_set_version=2,
+    decided_at=DECIDED_AT,
+    activation_owner="W80-CA00Z-A.9C-C",
+):
+    previous = _json(root / previous_path)
+    baseline = _json(root / baseline_path)
     if _seal(previous) != previous or _seal(baseline) != baseline:
         raise ValueError("Immutable admission or equivalence baseline hash differs")
     if (
@@ -159,24 +174,24 @@ def build_admission(root=ROOT):
     value = deepcopy(previous)
     value.update(
         {
-            "artifact_set_id": "nex-mybee-w80-ca00za9cc-organization-read-artifacts-v2",
-            "artifact_set_version": 2,
-            "admitted_at": DECIDED_AT,
+            "artifact_set_id": artifact_set_id,
+            "artifact_set_version": artifact_set_version,
+            "admitted_at": decided_at,
             "openapi": {
                 "path": previous["openapi"]["path"],
                 "sha256": _hash(spec_path.read_bytes()),
             },
             "supersedes": {
-                "path": PREVIOUS.as_posix(),
+                "path": previous_path.as_posix(),
                 "content_hash": previous["content_hash"],
             },
             "equivalence_baseline": {
-                "path": BASELINE.as_posix(),
-                "sha256": _hash((root / BASELINE).read_bytes()),
+                "path": baseline_path.as_posix(),
+                "sha256": _hash((root / baseline_path).read_bytes()),
                 "content_hash": baseline["content_hash"],
             },
             "activation_boundary": {
-                "owner": "W80-CA00Z-A.9C-C",
+                "owner": activation_owner,
                 "registry_changed": False,
                 "activation_lock_changed": False,
                 "compose_changed": False,

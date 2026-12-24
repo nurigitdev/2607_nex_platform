@@ -30,6 +30,18 @@ class AuthorityModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class HrAttendanceContextQuery(AuthorityModel):
+    scope_kind: Literal["SELF", "TEAM", "COMPANY"]
+    action: str
+
+    @model_validator(mode="after")
+    def require_action(self):
+        allowed = {"SELF": {HR_SELF_SCOPE}, "TEAM": {HR_TEAM_SCOPE}, "COMPANY": HR_COMPANY_ACTIONS}
+        if self.action not in allowed[self.scope_kind]:
+            raise ValueError("action is not admitted for the requested scope")
+        return self
+
+
 class HrRosterQuery(AuthorityModel):
     company_id: UUID
     scope_kind: Literal["SELF", "TEAM", "COMPANY"]
@@ -106,6 +118,7 @@ class WorkforceEmployee(AuthorityModel):
     employee_ref: str = Field(min_length=1, max_length=128)
     employee_id: str = Field(min_length=1, max_length=64)
     profile_version: int = Field(gt=0)
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
     intervals: list[WorkforceInterval] = Field(min_length=1)
 
 
@@ -124,6 +137,21 @@ class CurrentHrAuthorization(AuthorityModel):
         ):
             raise ValueError("authorization lifetime is invalid")
         return self
+
+
+class HrAttendanceContext(AuthorityModel):
+    schema_version: Literal["eos.hr-attendance-context.v1"]
+    tenant_id: str
+    actor_subject_id: str
+    scope_kind: Literal["SELF", "TEAM", "COMPANY"]
+    action: str
+    company_id: UUID
+    company_code: str = Field(min_length=1, max_length=128)
+    company_name: str = Field(min_length=1, max_length=200)
+    business_timezone: str
+    employee_id: str = Field(min_length=1, max_length=64)
+    display_name: str = Field(min_length=1, max_length=200)
+    authorization: CurrentHrAuthorization
 
 
 class HrRosterAuthority(AuthorityModel):

@@ -68,7 +68,7 @@ def workforce_basis(pages):
         "business_timezone": first.business_timezone,
         "observed_until": first.observed_until.isoformat(),
         "employees": sorted(
-            (item.model_dump(mode="json") for page in pages for item in page.items),
+            (item.model_dump(mode="json", exclude={"display_name"}) for page in pages for item in page.items),
             key=lambda item: item["employee_ref"],
         ),
     }
@@ -340,7 +340,13 @@ class AuthenticatedAttendanceCommands:
                 confirmed_preview_hash=command.get("expected_preview_hash"),
                 expected_close_id=command.get("expected_close_id"),
             )
-            return getattr(engine, method)(command)
+            result = getattr(engine, method)(command)
+            if method == "preview":
+                employees = {item.employee_ref: item for page in pages for item in page.items}
+                for snapshot in result["employee_snapshots"]:
+                    employee = employees[snapshot["employee_ref"]]
+                    snapshot.update(employee_id=employee.employee_id, display_name=employee.display_name)
+            return result
         except HrOwnerAuthorityError as exc:
             raise error(
                 exc.code, "Owner authority denied or unavailable", exc.status_code

@@ -130,7 +130,6 @@ _SECRET_TARGETS_BY_OWNER = {
         "NEX_WC_DATABASE_URL",
         "NEX_WC_TO_OA_SERVICE_TOKEN",
         "NEX_WC_TO_AE_SERVICE_TOKEN",
-        "NEX_WC_TO_HR_SERVICE_TOKEN",
     ),
     "nex-eos": (
         "NEX_EOS_DATABASE_URL",
@@ -281,12 +280,6 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
     ),
     CanonicalTrustGrant(
         "NEX_WC_TO_AE_SERVICE_TOKEN", "nex-wc", "nex-ae-api", ("service:call",)
-    ),
-    CanonicalTrustGrant(
-        "NEX_WC_TO_HR_SERVICE_TOKEN",
-        "nex-wc",
-        "nex-hr",
-        ("service:call", "hr:approval-effect:write"),
     ),
     CanonicalTrustGrant(
         "NEX_EOS_TO_WC_SERVICE_TOKEN", "nex-eos", "nex-wc", ("service:call",)

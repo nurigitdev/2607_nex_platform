@@ -206,7 +206,7 @@ class MonthlyAttendanceService:
             from .attendance_transactions import bind_source
             with self.store.transaction(scope) as store:
                 return replace(self, store=store, source=bind_source(self.source, store), serialized=True).reopen(payload)
-        reason = _identity(payload.get("reason"), "reason")
+        reason = _identity(payload.get("reason"), "reason", max_length=1000)
         existing = self.store.get_operation(operation_id)
         if existing is not None:
             expected = {
@@ -867,8 +867,8 @@ def _closed_snapshot(value, *, close_id, close_revision):
     return result
 
 
-def _identity(value, field):
-    if not isinstance(value, str) or not value.strip() or value != value.strip() or len(value) > 160:
+def _identity(value, field, *, max_length=160):
+    if not isinstance(value, str) or not value.strip() or value != value.strip() or len(value) > max_length:
         raise MonthlyAttendanceError("ATTENDANCE_PERIOD_FIELD_INVALID", f"{field} is invalid")
     return value
 

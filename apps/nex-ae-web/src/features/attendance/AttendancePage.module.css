@@ -9,12 +9,20 @@
 .summary strong { font: var(--nex-text-heading); }
 .section { display: grid; gap: var(--nex-space-3); }
 .section h2 { font: var(--nex-text-heading); margin: 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--nex-space-2); }
+.confirm { display: flex; align-items: flex-start; gap: var(--nex-space-2); }
+.confirm input { flex: none; margin-block-start: 4px; }
 .tableFrame { inline-size: 100%; overflow-x: auto; }
 .tableFrame table { border-collapse: collapse; inline-size: 100%; min-inline-size: 780px; table-layout: fixed; }
 .tableFrame th, .tableFrame td { border-bottom: 1px solid var(--nex-border-default); padding: var(--nex-space-3); text-align: left; vertical-align: middle; }
 .tableFrame th { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
+.tableFrame td { overflow-wrap: anywhere; }
+.tableFrame .historyTable { min-inline-size: 1080px; }
+.historyTable th:last-child { width: 184px; }
+.historyTable time { white-space: nowrap; }
+.tableFrame td > span { white-space: nowrap; overflow-wrap: normal; }
 .notice { color: var(--nex-text-secondary); margin: 0; padding-block: var(--nex-space-3); }
 .pagination { align-items: center; border-top: 1px solid var(--nex-border-default); display: flex; gap: var(--nex-space-3); justify-content: flex-end; padding-top: var(--nex-space-3); }
 .pagination span { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 @media (max-width: 900px) { .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .toolbar { grid-template-columns: minmax(0, 1fr); } .header { align-items: flex-start; } .pagination { justify-content: space-between; } }
+@media (max-width: 600px) { .toolbar { grid-template-columns: minmax(0, 1fr); } .header { align-items: flex-start; flex-wrap: wrap; } .pagination { justify-content: space-between; flex-wrap: wrap; } }

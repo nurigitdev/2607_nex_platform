@@ -1,0 +1,15 @@
+{
+  "schema_version": "ae.product_coordinator_rollback_receipt.v1",
+  "receipt_id": "mybee-m1-product-coordinator-contract-only",
+  "receipt_version": 13,
+  "rollback_state": "CONTRACT_ONLY",
+  "coordinator_registry_hash": "sha256:d878901f65c2c1416a4b2fe25daa4ff4066d6a05942067fbf3efbebc0de44a31",
+  "coordinator_registration_hash": "sha256:daacc5b3eb64daa6d77de84b2fe2808bca253c22831b3ea8639bab29734635dd",
+  "product_capability_registry_hash": "sha256:ada1eb5753838758d9b33388cbdc7aec16d45f5b8cbdcee6bb67a9d0c2b7e9a0",
+  "checkpoint_schema_version": "ae.product_preparation_checkpoint.v1",
+  "migration_inventory_hash": "sha256:84bfeabb0f7310b43d3782844d4ce9d357186de1dab19faf2d32e40ef6ffddf7",
+  "history_preservation": "PRESERVE_CHECKPOINT_WAIT_EVENT_JOB_PLAN",
+  "content_included": false,
+  "secret_included": false,
+  "content_hash": "sha256:c7cf980f6381a60eba97dbf668b3ad1707aa0545c75fe590df6c4a72b28ec211"
+}
