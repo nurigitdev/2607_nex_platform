@@ -10,11 +10,11 @@
   "openapi": {
     "nex-oa": {
       "path": "contracts/openapi/nex-oa.openapi.yaml",
-      "sha256": "sha256:65c2e9e045235f33dc5c80ecaa7b361c03a5912e1e3610f2edb3a4b32becd72b"
+      "sha256": "sha256:a9a28149f99277ab75fdba9deead3f5c8cfff244835d98751bd6f3a54d0465d6"
     },
     "nex-ae-api": {
       "path": "contracts/openapi/nex-ae-api.openapi.yaml",
-      "sha256": "sha256:a9cf23f40335cd33479366f266ebcc3c3232060d5fa7b8be359b6ca26fd554c1"
+      "sha256": "sha256:86e2a00fdaaae7b7bf3ffe323eaec8888124330c42bf5c1f2e0ed36c2e1670d5"
     },
     "nex-wc": {
       "path": "contracts/openapi/nex-wc.openapi.yaml",
@@ -22,7 +22,7 @@
     },
     "nex-eos": {
       "path": "contracts/openapi/nex-eos.openapi.yaml",
-      "sha256": "sha256:20a3e9e1362431998a4a2f38bf4aae3bfbf9a04ef18dd2c271fefcb516e15f43"
+      "sha256": "sha256:7d4d60b6f6d599991deaf8abc619d7e5a9c4bfd6e49ea29ab2c8ac8dcb5b22f1"
     },
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",
@@ -30,7 +30,7 @@
     },
     "nex-hr": {
       "path": "contracts/openapi/nex-hr.openapi.yaml",
-      "sha256": "sha256:8237e5b8912dcba2185944f7590ad3fbb8782cc8a21db7b76ee0517fb741f3f5"
+      "sha256": "sha256:16b4876ffb2bbf6e0d3793913df226f3689f0fb705fbb98a612b31f17db6dfa5"
     }
   },
   "nsl_runtime": {
@@ -40,5 +40,14 @@
     "package_version": "0.2.1",
     "source_revision": "d53658ec2ab0b42e995fe0ebe80badd53218feec",
     "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
+  },
+  "compatibility_snapshot": {
+    "snapshot_id": "mybee-w80-ca00za9-ef-reviewed-contracts.v1",
+    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9-ef.v1.lock.json",
+    "predecessor_ref": "domains/mybee/compatibility/history/platform.pre-ca00za9e.v1.lock.json",
+    "admission_ref": "contracts/admissions/mybee/w80_attendance_platform_compatibility.v1.json",
+    "runtime_activation": false,
+    "installed_acceptance_passed": false,
+    "stage_b_entry": "BLOCK"
   }
 }

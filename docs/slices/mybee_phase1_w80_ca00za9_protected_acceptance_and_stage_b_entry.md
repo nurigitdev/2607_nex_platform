@@ -2,13 +2,13 @@
 
 ## Decision
 
-- Date: `2026-12-24`
-- Status: `IN_PROGRESS_INSTALLED_ACCEPTANCE_PENDING`
+- Date: `2026-12-27`
+- Status: `BLOCKED_PUBLIC_PRODUCT_ENTRY`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
-- Repository Full Gate: `NOT_RUN_IN_THIS_ATTEMPT`
+- Repository Full Gate: `FIRST_RUN_FAILED_COMPATIBILITY_RERUN_PENDING`
 - Installed trust/readiness (A.9F): `PASS_LOCAL_TEST`
-- Full installed attendance journey and Playwright: `PENDING`
+- Full installed attendance journey and Playwright: `BLOCKED_PUBLIC_INPUT_PATH_MISSING`
 
 A.1-A.8 component implementations exist. Their earlier individual `CLOSED`
 records do not prove installed cross-service activation. In particular, A.5
@@ -97,6 +97,37 @@ immutable locks and 18 capabilities are unchanged; no DGX or registry push.
 F is CLOSED, but the parent full approval-to-capacity journey, installed browser
 evidence, backup/restore, Repository Full Gate and Stage-B decision remain open.
 This local test does not grant production least-privileged DB admission.
+
+## Resumed Parent Entry Review (2026-12-27)
+
+The resumed attempt reconciles four stale ownership digests without changing
+execution classes, then runs the complete canonical two-lane Full Gate at
+`8cbd9f24`. All ten owner lanes pass, but serial integration finds five stale
+active MyBee Platform compatibility assertions. The approved narrow
+[compatibility reconciliation](mybee_phase1_w80_ca00za9_repository_compatibility_reconciliation.md)
+preserves prior lock bytes, records the exact reviewed E/F contract delta and
+promotes a versioned snapshot through the existing active alias. Focused
+regression passes 63 tests; a fresh Full Gate is pending. R1 is not a PASS.
+
+Independent source/contract entry audit confirms missing public preparation
+paths for calendar release, schedule policy/assignment and attendance-source
+registration/mapping. Catalog APIs expose reads, not governed HR definition
+publication/activation. Daily reconciliation is EOS-only; no admitted producer
+entry is wired. An absent AE grant is not permission to broaden that caller
+restriction. Existing component tests author these prerequisites through owner
+objects explicitly as component inputs; they must not be reused as installed
+public-facade state mutations or fabricated authority.
+
+Read-only identity checks pass for all nine test DBs with zero attendance-schema
+residue. WC/EOS/WA/HR test roles still have SUPERUSER; no role privileges or
+existing public business schema were changed. Supplemental strict HR Gate
+with actual owner PostgreSQL passes 628 tests at 99.41%/98.72%.
+
+Evidence: `reports/mybee/w80-ca00za9-parent-20261227/` (source-entry audit,
+structured contract delta, DB identity/privilege inventory). These findings
+block the full approval-to-capacity installed journey, its business recovery
+and browser evidence. They do not invalidate the narrower F trust/readiness
+acceptance, and a repository regression PASS will not authorize Stage B.
 
 ## Actual Database Work
 

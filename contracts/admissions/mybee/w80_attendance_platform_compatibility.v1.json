@@ -1,0 +1,234 @@
+{
+  "schema_version": "nex.mybee.attendance-platform-compatibility-admission.v1",
+  "decision": "ADMITTED_FOR_COMPATIBILITY_VALIDATION_ONLY",
+  "reviewed_source_revision": "8cbd9f243c638f2a93ba5bed9093a9f792f25029",
+  "predecessor_source_revision": "0598c24faaf9002e19ad8caecb0276817fd0187e",
+  "predecessor_ref": "domains/mybee/compatibility/history/platform.pre-ca00za9e.v1.lock.json",
+  "predecessor_sha256": "sha256:c297b3512e9589661ca20355400ed8523f908beb504f96d9e7e03b414eab1820",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9-ef.v1.lock.json",
+  "active_snapshot_sha256": "sha256:4849beae5221e17f22b87508aa30a385bced10b9f47851a022619168f0202ead",
+  "active_alias_ref": "domains/mybee/compatibility/platform.lock.json",
+  "immutable_deployment_locks_changed": false,
+  "nsl_identity_changed": false,
+  "existing_endpoints_removed": false,
+  "human_authority_change_basis": "APPROVED_A9E_ROSTER_BOUND_SELF_TEAM_COMPANY_AND_A9F_EXPLICIT_ATTENDANCE_PROFILES",
+  "old_or_unchanged_contracts_not_silently_reinterpreted": true,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "before_hash": "sha256:65c2e9e045235f33dc5c80ecaa7b361c03a5912e1e3610f2edb3a4b32becd72b",
+      "after_hash": "sha256:a9a28149f99277ab75fdba9deead3f5c8cfff244835d98751bd6f3a54d0465d6",
+      "changes": [
+        {
+          "kind": "CHANGED",
+          "pointer": "/components/schemas/TenantUserCreateRequest/properties/authority_profile/enum",
+          "before": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN"
+          ],
+          "after": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN",
+            "ATTENDANCE_EMPLOYEE",
+            "ATTENDANCE_MANAGER",
+            "ATTENDANCE_OPERATOR"
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "nex-ae-api",
+      "before_hash": "sha256:a9cf23f40335cd33479366f266ebcc3c3232060d5fa7b8be359b6ca26fd554c1",
+      "after_hash": "sha256:86e2a00fdaaae7b7bf3ffe323eaec8888124330c42bf5c1f2e0ed36c2e1670d5",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/AttendanceCloseCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/AttendancePeriodSelector"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/AttendanceReopenCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1context"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1employees"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1period-closes/get/x-nex-any-user-scopes"
+        },
+        {
+          "kind": "CHANGED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1period-closes/get/x-nex-required-user-scopes",
+          "before": [
+            "hr:attendance-period:close"
+          ],
+          "after": [
+            "workspace:use"
+          ]
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1periods:close"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1periods:preview-close"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1periods:reopen"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1review/get/x-nex-any-user-scopes"
+        },
+        {
+          "kind": "CHANGED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1review/get/x-nex-required-user-scopes",
+          "before": [
+            "hr:attendance:review"
+          ],
+          "after": [
+            "workspace:use"
+          ]
+        },
+        {
+          "kind": "CHANGED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance~1self/get/x-nex-required-user-scopes",
+          "before": [
+            "workspace:use"
+          ],
+          "after": [
+            "workspace:use",
+            "hr:attendance:self:read"
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "nex-wc",
+      "before_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "after_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "changes": []
+    },
+    {
+      "owner": "nex-eos",
+      "before_hash": "sha256:20a3e9e1362431998a4a2f38bf4aae3bfbf9a04ef18dd2c271fefcb516e15f43",
+      "after_hash": "sha256:7d4d60b6f6d599991deaf8abc619d7e5a9c4bfd6e49ea29ab2c8ac8dcb5b22f1",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrAttendanceContext"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrAttendanceContextQuery"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/WorkforceEmployee/properties/display_name"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1attendance-context:resolve"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wa",
+      "before_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "after_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "changes": []
+    },
+    {
+      "owner": "nex-hr",
+      "before_hash": "sha256:8237e5b8912dcba2185944f7590ad3fbb8782cc8a21db7b76ee0517fb741f3f5",
+      "after_hash": "sha256:16b4876ffb2bbf6e0d3793913df226f3689f0fb705fbb98a612b31f17db6dfa5",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/AttendancePeriodCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-capacity:resolve/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-capacity:resolve/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-days~1current/get/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-days:reconcile/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-days:reconcile/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:close/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:close/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:close/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:preview-close/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:preview-close/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:reopen/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-periods:reopen/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-projections~1context"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-projections~1employees"
+        }
+      ]
+    }
+  ],
+  "content_hash": "sha256:7f08f2a06c66ae21e1c681c18575836c83ad2ff02e4f7d4de8da124307d81c46"
+}

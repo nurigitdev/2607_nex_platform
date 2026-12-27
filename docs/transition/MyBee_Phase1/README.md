@@ -267,6 +267,18 @@ registry push, new queue/process, or HR NSL activation. Resume parent A.9 full
 attendance journey/Playwright, backup/restore and Repository Full Gate next;
 Stage B and production least-privileged DB admission are not granted by F.
 
+Parent A.9 re-entry on 2026-12-27 finds missing governed public HR setup/catalog
+and daily-reconciliation producer entry, so no fixture/owner-repository bypass
+is admitted for the installed journey. Read-only DB identities match all nine
+targets; WC/EOS/WA/HR test roles remain SUPERUSER. The first canonical Full Gate
+passes all ten owner lanes but fails five active compatibility-lock assertions.
+[Reviewed compatibility reconciliation](../../slices/mybee_phase1_w80_ca00za9_repository_compatibility_reconciliation.md)
+preserves old bytes and immutable deployment locks, admits the previously
+implemented E/F contract delta in a new snapshot and keeps the exact checker.
+Focused regression: 63 passed. Supplemental actual-PostgreSQL strict HR: 628
+passed, 99.41%/98.72%. A fresh Full Gate is pending; parent A.9 and Stage B stay
+blocked independently of its result.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime
