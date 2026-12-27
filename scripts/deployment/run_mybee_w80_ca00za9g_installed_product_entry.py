@@ -198,7 +198,7 @@ def run_acceptance(
                 root=ROOT,
                 image_report_path=image_report,
                 ae_image_report_path=ae_image_report,
-                additional_services=("nex-hr",),
+                additional_services=("nex-hr", "nex-ae-web"),
                 database_targets=isolation["targets"],
                 database_profile="test",
                 restart_services=(

@@ -57,6 +57,7 @@ def test_product_entry_orchestration_only_unit_not_installed(
     monkeypatch.setattr(entry, "browser_phase", browser)
 
     def installed(env, **kwargs):
+        assert kwargs["additional_services"] == ("nex-hr", "nex-ae-web")
         values = {"urls": {"nex-oa": "unit"}, "runtime_env": {}}
         kwargs["live_hook"](**values)
         kwargs["post_restart_hook"](**values)
