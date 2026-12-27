@@ -6,7 +6,7 @@
 - Status: `BLOCKED_PUBLIC_PRODUCT_ENTRY`
 - `W80-CA00Z-B` entry: `BLOCK`
 - Installed acceptance: `NOT_PASSED`
-- Repository Full Gate: `FIRST_RUN_FAILED_COMPATIBILITY_RERUN_PENDING`
+- Repository Full Gate: `FAIL_STATEMENT_COVERAGE_95_97_BELOW_96`
 - Installed trust/readiness (A.9F): `PASS_LOCAL_TEST`
 - Full installed attendance journey and Playwright: `BLOCKED_PUBLIC_INPUT_PATH_MISSING`
 
@@ -107,7 +107,13 @@ active MyBee Platform compatibility assertions. The approved narrow
 [compatibility reconciliation](mybee_phase1_w80_ca00za9_repository_compatibility_reconciliation.md)
 preserves prior lock bytes, records the exact reviewed E/F contract delta and
 promotes a versioned snapshot through the existing active alias. Focused
-regression passes 63 tests; a fresh Full Gate is pending. R1 is not a PASS.
+regression passes 63 tests; R1 remains recorded as FAIL.
+
+The fresh R2 at `7e6b89d5` subsequently passes all ten owner lanes and all three
+repository lanes: `27693 passed`, `254` opt-in skips, zero failures/errors.
+The five compatibility failures are resolved. The canonical runner nevertheless
+exits `1` at the unchanged coverage check: statement `95.97% < 96.00%`, branch
+`94.24% >= 94.00%`. Later shell/Web closure is not executed.
 
 Independent source/contract entry audit confirms missing public preparation
 paths for calendar release, schedule policy/assignment and attendance-source
@@ -128,6 +134,18 @@ structured contract delta, DB identity/privilege inventory). These findings
 block the full approval-to-capacity installed journey, its business recovery
 and browser evidence. They do not invalidate the narrower F trust/readiness
 acceptance, and a repository regression PASS will not authorize Stage B.
+
+Current-source OCI/AE bundle and the reused F signed Compose trust acceptance
+also pass at `7e6b89d5`: 10 images, 12 background checks, 9 isolated owner
+schemas/264 migrations, signed claims before/after restart and HR dependency
+failure/recovery, with zero schema/Docker residue. This is not full attendance
+business acceptance. A final read-only check confirms all nine test identities
+and zero attendance-schema residue; the four privileged roles are unchanged.
+
+The [parent execution and resume record](mybee_phase1_w80_ca00za9_parent_installed_entry_and_repository_gate.md)
+indexes the failed/successful evidence separately, explains the coverage gap
+and recommends governed setup/catalog/reconciliation product entry before the
+parent journey resumes. Parent A.9 remains open and Stage B remains blocked.
 
 ## Actual Database Work
 

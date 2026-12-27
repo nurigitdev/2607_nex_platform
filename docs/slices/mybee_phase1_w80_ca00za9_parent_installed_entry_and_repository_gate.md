@@ -1,0 +1,150 @@
+# W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
+
+- Date: `2026-12-27`.
+- Parent status: `BLOCKED_PUBLIC_PRODUCT_ENTRY`.
+- Repository Full Gate: `FAIL_STATEMENT_COVERAGE`.
+- Installed attendance business acceptance: `NOT_PASSED`.
+- Stage-B entry: `BLOCK`.
+- Image and R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
+- Verified reconciliation and evidence commits were approved; no push.
+
+## Executed Boundaries
+
+| Boundary | Result | Meaning |
+|---|---|---|
+| Ownership inventory | PASS | Four stale digests repaired; ownership/classes/risks unchanged |
+| Reviewed E/F compatibility admission | PASS | Prior bytes preserved, new snapshot and active alias, exact checker retained |
+| Focused compatibility regression | 63 PASS | Includes all five earlier failures and unchanged negative tests |
+| Supplemental actual owner PostgreSQL / strict HR Gate | 628 PASS, no skips | 5/5 commands; HR statement 99.41%, branch 98.72%; floors 98%/96% |
+| Current-source OCI release | PASS | 10 complete images/manifests/non-root checks and 12 background checks |
+| Packaged AE product runtime | PASS | Existing NSL 0.2.1, 18 admitted Skills and immutable registry/activation |
+| Actual signed Compose trust/restart/recovery | PASS | Existing F runner; not business journey acceptance |
+| R2 Python test phase | PASS | 27693 passed, 254 opt-in skips; zero failures/errors |
+| R2 combined coverage | FAIL | 95.967410% statement below 96%; branch 94.235913% above 94% |
+| Full Gate shell/Web closure | NOT RUN | Runner stops at the failed coverage check |
+| Full attendance business journey / browser / installed DR | BLOCKED | Governed public preparation entries are missing |
+
+R2 uses the unchanged canonical `ca00i7` profile, exactly two workers and the
+300-second post-owner warm-up. All ten owner lanes and serial-integration,
+repository-concurrent and repository-protected pass. There are 2104 test files,
+not 2104 individual tests. The Python phase takes 2752.930 seconds, including
+coverage combination; it is not a complete Full Gate duration/PASS.
+
+The separate strict HR/PostgreSQL run is not silently combined into R2 coverage.
+Its additional enabled component cases explain why its HR-specific result is
+different from default Full Gate coverage. Existing opt-in skips are reported
+as skips, not installed evidence. No quality floor, exclusion, test ownership
+class or immutable admission constraint was weakened.
+
+## Installed Trust And Residue
+
+The complete image set and AE product bundle were rebuilt from the same clean
+source used by R2. Actual Compose replays the existing F acceptance with OA,
+AE, WC, EOS, HR and four existing workers, OpenBao, managed TLS and RustFS.
+All nine isolated database schemas admit their current migration inventory:
+264 migrations total. This does not claim public `_test` schemas were upgraded.
+
+Four signed owner/audience pairs pass before and after restart. Mock tokens,
+retired WC-to-HR audience and ungranted scopes are denied. Stopping EOS makes
+HR readiness fail while liveness remains available; restoring EOS recovers HR.
+No DGX call or registry push occurs. Final containers, networks, volumes and
+generated database schemas are zero. The receipt explicitly retains
+`parent_a9_installed_acceptance=NOT_GRANTED` and `stage_b_entry=BLOCK`.
+
+Release-set digest:
+`sha256:29373827e4dcfb441421c92c42b3999597077bfba1371a27ce0ae1033b756a60`.
+AE product image:
+`sha256:57122e802b50077feefb00be2261672a403e612c440828990e343134e559c52b`.
+
+The final read-only database check confirms all nine expected test identities
+and zero attendance-schema residue. WC/EOS/WA/HR test roles remain SUPERUSER.
+No global role privileges, public business rows or triggers were modified by
+the entry audit. Local installed trust is not production least-privilege proof.
+
+## Product Entry Blockers
+
+1. Work calendar release, schedule policy/assignment and attendance-source
+   registration/identity mapping have HR internal POST handlers, but no admitted
+   public AE setup commands or configured writer grants. Their current service
+   scope checks alone are not fresh human/company authorization. Granting the
+   missing scopes without that authority contract would not close the gap.
+2. AE/EOS electronic-approval catalog routes expose GET, not governed
+   publication/activation of typed HR definitions/templates. Component tests
+   append/transition these through owner objects; this is not installed setup.
+3. HR daily reconciliation intentionally admits EOS only. The owner handler
+   exists, but the admitted EOS producer/public command is not composed.
+   Absence of an AE direct grant is not an authorization to broaden the caller.
+
+These are source/contract findings on unchanged product Python, not successful
+business commands. The source audit's candidate public paths are checks, not
+new API contracts. F verifies its required owner routes over actual TLS; it
+does not prove the missing public business entries work. A supplemental runtime
+OpenAPI observer failed during restart and produced no valid evidence; it is
+not used to establish these findings.
+
+Existing EOS terminal effect observation is already wired through
+`EosHrApprovalEffectObserver` in `nex_eos.dependencies`. It is not reported as
+absent. The open prerequisite entry is distinct from the completed effect,
+review/close, signed trust and readiness implementations in B-F.
+
+No prerequisite business state was authored directly in DB/owner repositories
+to manufacture an installed PASS. No new numbered attendance screenshots,
+business process restart/ACK-loss proof or installed backup/restore PASS is
+claimed. Earlier component browser/DR evidence retains its component scope.
+
+## Coverage Follow-Up
+
+The supplemental ownership hotspot report measures product code at
+97.83%/95.95%, smoke/test harness at 93.44%/90.63% and other runtime tooling at
+85.88%/76.44%. These are diagnostics, not replacement thresholds.
+
+Relevant recent uncovered statements include C-C READ admission builder (38),
+F installed trust runner (35), E-A admission builder (31), and default-profile
+HR work authority (37), attendance events (31), month close (30) and daily
+attendance (29). Review normal/denied/replay/error orchestration coverage and
+protected test ownership before choosing a small hardening change. The strict
+HR PostgreSQL result alone cannot repair canonical aggregate coverage. A future
+coverage follow-up must retain floors/classification boundaries and rerun the
+canonical Full Gate, rather than relabel this failed run.
+
+## Recommended Resume
+
+First freeze a short `.9G: Governed HR Setup, Catalog Activation, and
+Day-Reconciliation Product Entry Closure`. Reuse existing OA/EOS/HR ownership,
+generalized effect delivery, stores and processes. Define fresh human/company
+authority for setup and catalog commands, preserve EOS-only reconciliation,
+and add the appropriate public composition. No fixture-seeded business state,
+new queue or extra process is required by this recommendation.
+
+That boundary is recommended, not implemented/admitted by this record. Close
+the separate aggregate coverage deficit, then resume A.9 through public
+commands: real HR document approval/effects, daily/monthly capacity,
+restart/replay/ACK loss, tenant/roster denial, installed backup/restore and
+numbered Playwright evidence. Stage B remains blocked until those independent
+conditions and a complete Repository Full Gate PASS are recorded.
+
+## Evidence Index
+
+- Failed R1:
+  `reports/quality/w80-ca00za9-parent-full-gate-r1-20261227.log` and
+  `reports/quality/parallel/w80-ca00za9-parent-r1-20261227/full-test-phase.json`.
+- R2 runner/threshold failure:
+  `reports/quality/w80-ca00za9-parent-full-gate-r2-20261227.log`.
+- R2 Python phases:
+  `reports/quality/parallel/w80-ca00za9-parent-r2-20261227/full-test-phase.json`.
+- R2 combined JUnit, coverage and supplemental hotspots:
+  `reports/coverage/w80-ca00za9-parent-r2-20261227/`.
+- Strict HR gate:
+  `reports/quality/w80-ca00za9-parent-hr-gate.json`,
+  `reports/quality/w80-ca00za9-parent-hr.xml` and scoped coverage
+  `reports/quality/w80-ca00za9-parent-hr.json`.
+- OCI/AE image receipts:
+  `reports/deployment/mybee-w80-ca00za9-parent-oci-image-build.json` and
+  `reports/deployment/mybee-w80-ca00za9-parent-ae-runtime-image.json`.
+- Actual Compose trust/restart/residue:
+  `reports/mybee/w80-ca00za9-parent-20261227/installed-trust-replay.json`.
+- Source entry/semantic delta and read-only pre/post database inventories:
+  `reports/mybee/w80-ca00za9-parent-20261227/`.
+
+Reports are local ignored evidence. This tracked record preserves results and
+limits without committing credentials, raw logs, images or generated reports.

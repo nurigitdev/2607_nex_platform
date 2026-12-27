@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9 Repository Compatibility Reconciliation
 
 - Date: `2026-12-27`.
-- Status: `FOCUSED_VERIFIED_FULL_GATE_RERUN_PENDING`.
+- Status: `COMPATIBILITY_RECONCILED_FULL_GATE_BLOCKED_COVERAGE`.
 - Scope: MyBee consumer compatibility metadata, not HR runtime activation.
 - User approved reviewed snapshot reconciliation, verification, commit and a
   fresh Full Gate; no push.
@@ -66,5 +66,21 @@ catalog activation and admitted daily reconciliation producer remain separate.
   no skips, 5/5 commands; statement `99.41%`, branch `98.72%`, with unchanged
   98%/96% floors. `reports/quality/w80-ca00za9-parent-hr-gate.log` and scoped
   `w80-ca00za9-parent-hr.json`/JUnit `w80-ca00za9-parent-hr.xml`.
-- A fresh canonical Full Gate is required; R1 owner PASS is not reused to
-  manufacture an aggregate PASS. Its previous failure remains preserved.
+- Fresh canonical R2 at `7e6b89d5d7def9226dd48bce87b6781ad586e06f` passes all
+  ten owner lanes, serial integration, repository-concurrent and
+  repository-protected: `27693 passed`, `254` existing opt-in skips, zero
+  failures/errors across `2104` test files. The five R1 compatibility failures
+  are resolved. R1 evidence is preserved and was not reused for R2.
+- R2 still exits `1`: combined statement `95.967410%` is below the unchanged
+  `96.00%` floor; branch `94.235913%` exceeds the unchanged `94.00%` floor.
+  Python test phase PASS is not Repository Full Gate PASS. Shell closure and
+  Full Web Acceptance do not run after the coverage failure.
+- Full runner log:
+  `reports/quality/w80-ca00za9-parent-full-gate-r2-20261227.log`.
+  Test-phase/JUnit/coverage evidence is under
+  `reports/quality/parallel/w80-ca00za9-parent-r2-20261227/` and
+  `reports/coverage/w80-ca00za9-parent-r2-20261227/`.
+- Current-source image build and actual signed Compose restart/recovery also
+  pass independently, with zero residue. See the
+  [parent execution and resume record](mybee_phase1_w80_ca00za9_parent_installed_entry_and_repository_gate.md).
+  No installed business journey, Stage-B entry or Full Gate PASS is granted.

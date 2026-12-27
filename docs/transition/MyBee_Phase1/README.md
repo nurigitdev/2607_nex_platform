@@ -276,8 +276,15 @@ passes all ten owner lanes but fails five active compatibility-lock assertions.
 preserves old bytes and immutable deployment locks, admits the previously
 implemented E/F contract delta in a new snapshot and keeps the exact checker.
 Focused regression: 63 passed. Supplemental actual-PostgreSQL strict HR: 628
-passed, 99.41%/98.72%. A fresh Full Gate is pending; parent A.9 and Stage B stay
-blocked independently of its result.
+passed, 99.41%/98.72%. Fresh R2 at `7e6b89d5` passes all Python lanes with
+27693 passed/254 opt-in skips, including the five repaired compatibility checks.
+Repository Full Gate still FAILS at unchanged statement coverage 95.97% < 96%;
+branch is 94.24% >= 94%. Subsequent shell/Web closure did not run. Current-source
+10-image/12-check packaging and reused signed Compose restart/recovery PASS
+with zero residue, not full attendance business acceptance. See the
+[parent execution and resume record](../../slices/mybee_phase1_w80_ca00za9_parent_installed_entry_and_repository_gate.md).
+Parent A.9 and Stage B stay blocked by public product-entry gaps and repository
+coverage independently; no fixture or prior component coverage is substituted.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
