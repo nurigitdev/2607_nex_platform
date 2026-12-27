@@ -22,6 +22,380 @@ tags:
   - name: Work Sources
   - name: Attendance
 paths:
+  /api/v1/hr/work-calendars/releases:
+    post:
+      summary: Ae Hr Work Calendar Release
+      operationId: AE.HR.WORK_CALENDAR.RELEASE
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCalendarRelease'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:work-calendar:write
+  /api/v1/hr/work-schedules/policies:
+    post:
+      summary: Ae Hr Work Schedule Release
+      operationId: AE.HR.WORK_SCHEDULE.RELEASE
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrSchedulePolicy'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:work-schedule:write
+  /api/v1/hr/work-schedules/assignments:
+    post:
+      summary: Ae Hr Work Schedule Assign
+      operationId: AE.HR.WORK_SCHEDULE.ASSIGN
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrScheduleAssignment'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:work-schedule:write
+  /api/v1/hr/attendance-sources:
+    post:
+      summary: Ae Hr Attendance Source Register
+      operationId: AE.HR.ATTENDANCE_SOURCE.REGISTER
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrSourceRegistration'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:attendance-source:write
+  /api/v1/hr/attendance-sources/identity-mappings:
+    post:
+      summary: Ae Hr Attendance Source Map Identity
+      operationId: AE.HR.ATTENDANCE_SOURCE.MAP_IDENTITY
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrSourceIdentityMapping'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:attendance-source:write
+  /api/v1/hr/attendance-events:
+    post:
+      summary: Ae Hr Attendance Event Ingest
+      operationId: AE.HR.ATTENDANCE_EVENT.INGEST
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrOperatorEvent'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSetupResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:attendance-event:ingest
+  /api/v1/hr/document-definitions:
+    post:
+      summary: Publish
+      operationId: AE.HR.DOCUMENT_DEFINITION.PUBLISH
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogDefinition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:document-catalog:manage
+  /api/v1/hr/document-definitions/{definition_id}:transition:
+    post:
+      summary: Transition
+      operationId: AE.HR.DOCUMENT_DEFINITION.TRANSITION
+      parameters:
+      - name: definition_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Definition Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogTransition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:document-catalog:manage
+  /api/v1/hr/attendance-days:reconcile:
+    post:
+      summary: Reconcile
+      operationId: AE.HR.ATTENDANCE_DAY.RECONCILE
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrDayReconcile'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrDayReconciliationResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+      x-nex-required-user-scope: hr:attendance-day:reconcile
   /health:
     get:
       operationId: getAeHealth
@@ -3931,6 +4305,600 @@ components:
         type: string
         format: uuid
   schemas:
+    HrCalendarDay:
+      properties:
+        calendar_date:
+          type: string
+          format: date
+          title: Calendar Date
+        day_kind:
+          type: string
+          enum:
+          - WORKDAY
+          - WEEKEND
+          - PUBLIC_HOLIDAY
+          - COMPANY_HOLIDAY
+          title: Day Kind
+        required_minutes:
+          type: integer
+          maximum: 1440.0
+          minimum: 0.0
+          title: Required Minutes
+        label:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Label
+      additionalProperties: false
+      type: object
+      required:
+      - calendar_date
+      - day_kind
+      - required_minutes
+      title: HrCalendarDay
+    HrCalendarRelease:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        calendar_year:
+          type: integer
+          maximum: 2200.0
+          minimum: 2000.0
+          title: Calendar Year
+        revision:
+          type: integer
+          maximum: 1000000.0
+          minimum: 1.0
+          title: Revision
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_until:
+          type: string
+          format: date
+          title: Effective Until
+        days:
+          items:
+            $ref: '#/components/schemas/HrCalendarDay'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Days
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - calendar_year
+      - revision
+      - effective_from
+      - effective_until
+      - days
+      title: HrCalendarRelease
+    HrCatalogDefinition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        document_type_code:
+          type: string
+          enum:
+          - HR.LEAVE.REQUEST
+          - HR.ATTENDANCE.ADJUST
+          - HR.DIRECT_ATTENDANCE.REQUEST
+          - HR.FLEXIBLE_SCHEDULE.REQUEST
+          title: Document Type Code
+        catalog_version:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Catalog Version
+        definition_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Definition Version
+        template_definition:
+          additionalProperties: true
+          type: object
+          title: Template Definition
+        renderer_compatibility_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Renderer Compatibility Version
+          default: 1
+        approval_policy_ref:
+          type: string
+          format: uuid
+          title: Approval Policy Ref
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - definition_id
+      - document_type_code
+      - catalog_version
+      - definition_version
+      - template_definition
+      - approval_policy_ref
+      title: HrCatalogDefinition
+    HrCatalogTransition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        expected_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Version
+        target_state:
+          type: string
+          enum:
+          - REVIEWED
+          - ADMITTED_INACTIVE
+          - ACTIVE
+          - RETIRED
+          title: Target State
+        effective_from:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - expected_version
+      - target_state
+      title: HrCatalogTransition
+    HrDayReconcile:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        business_date:
+          type: string
+          format: date
+          title: Business Date
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - employee_ref
+      - business_date
+      title: HrDayReconcile
+    HrDayReconciliationResult:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-day-command-result.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        canonical_operation_id:
+          type: string
+          const: HR.ATTENDANCE_DAY.RECONCILE
+          title: Canonical Operation Id
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        employee_ref:
+          type: string
+          title: Employee Ref
+        business_date:
+          type: string
+          format: date
+          title: Business Date
+        day_revision_id:
+          type: string
+          format: uuid
+          title: Day Revision Id
+        revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Revision
+        evidence_set_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Evidence Set Hash
+        semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Semantic Hash
+        replayed:
+          type: boolean
+          title: Replayed
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - company_id
+      - actor_subject_id
+      - canonical_operation_id
+      - operation_id
+      - employee_ref
+      - business_date
+      - day_revision_id
+      - revision
+      - evidence_set_hash
+      - semantic_hash
+      - replayed
+      title: HrDayReconciliationResult
+    HrOperatorEvent:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_event_id:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Source Event Id
+        external_subject_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: External Subject Ref
+        event_type:
+          type: string
+          enum:
+          - ACCESS_IN
+          - ACCESS_OUT
+          title: Event Type
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        site_ref:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Site Ref
+        source_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Digest
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - source_id
+      - source_event_id
+      - external_subject_ref
+      - event_type
+      - occurred_at
+      - source_digest
+      title: HrOperatorEvent
+    HrScheduleAssignment:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        policy_id:
+          type: string
+          format: uuid
+          title: Policy Id
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - employee_ref
+      - policy_id
+      - effective_from
+      title: HrScheduleAssignment
+    HrSchedulePolicy:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        policy_code:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Policy Code
+        revision:
+          type: integer
+          maximum: 1000000.0
+          minimum: 1.0
+          title: Revision
+        schedule_kind:
+          type: string
+          enum:
+          - STANDARD
+          - FLEXIBLE
+          - SHIFT
+          title: Schedule Kind
+        required_minutes:
+          type: integer
+          maximum: 1440.0
+          exclusiveMinimum: 0.0
+          title: Required Minutes
+        start_time:
+          type: string
+          pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+          title: Start Time
+        end_time:
+          type: string
+          pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+          title: End Time
+        core_start:
+          anyOf:
+          - type: string
+            pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+          - type: 'null'
+          title: Core Start
+        core_end:
+          anyOf:
+          - type: string
+            pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+          - type: 'null'
+          title: Core End
+        break_minutes:
+          type: integer
+          maximum: 720.0
+          minimum: 0.0
+          title: Break Minutes
+          default: 0
+        overnight_rule:
+          type: string
+          enum:
+          - START_DATE
+          - END_DATE
+          title: Overnight Rule
+          default: START_DATE
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - policy_code
+      - revision
+      - schedule_kind
+      - required_minutes
+      - start_time
+      - end_time
+      - effective_from
+      title: HrSchedulePolicy
+    HrSetupResult:
+      properties:
+        schema_version:
+          type: string
+          const: hr.setup-command-result.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        canonical_operation_id:
+          type: string
+          title: Canonical Operation Id
+        entity_id:
+          type: string
+          format: uuid
+          title: Entity Id
+        semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Semantic Hash
+        command_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Command Hash
+        authority_revision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Authority Revision Hash
+        admission_state:
+          type: string
+          enum:
+          - APPLIED
+          - QUARANTINED
+          title: Admission State
+        replayed:
+          type: boolean
+          title: Replayed
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - company_id
+      - actor_subject_id
+      - operation_id
+      - canonical_operation_id
+      - entity_id
+      - semantic_hash
+      - command_hash
+      - authority_revision_hash
+      - admission_state
+      - replayed
+      title: HrSetupResult
+    HrSourceIdentityMapping:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        external_subject_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: External Subject Ref
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        effective_from:
+          type: string
+          format: date-time
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - source_id
+      - external_subject_ref
+      - employee_ref
+      - effective_from
+      title: HrSourceIdentityMapping
+    HrSourceRegistration:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        source_system:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Source System
+        caller_service_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Caller Service Id
+        site_ref:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Site Ref
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          title: Status
+          default: ACTIVE
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - source_system
+      - caller_service_id
+      title: HrSourceRegistration
     AttendancePeriodSelector:
       additionalProperties: false
       properties:

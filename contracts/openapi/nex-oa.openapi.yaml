@@ -1785,7 +1785,7 @@ components:
         credential_bootstrap_ref: {type: string, minLength: 1, maxLength: 128}
         authority_profile:
           type: string
-          enum: [ORDINARY_USER, BUSINESS_APPROVER, ACCOUNTING_APPROVER, TENANT_OPERATOR, TENANT_ADMIN, ATTENDANCE_EMPLOYEE, ATTENDANCE_MANAGER, ATTENDANCE_OPERATOR]
+          enum: [ORDINARY_USER, BUSINESS_APPROVER, ACCOUNTING_APPROVER, TENANT_OPERATOR, TENANT_ADMIN, ATTENDANCE_EMPLOYEE, ATTENDANCE_MANAGER, ATTENDANCE_OPERATOR, ATTENDANCE_ADMINISTRATOR]
           default: ORDINARY_USER
         metadata: {type: object}
     TenantUserUpdateRequest:

@@ -286,6 +286,16 @@ with zero residue, not full attendance business acceptance. See the
 Parent A.9 and Stage B stay blocked by public product-entry gaps and repository
 coverage independently; no fixture or prior component coverage is substituted.
 
+Current [A.9G governed product-entry design](NeX_MyBee_W80_CA00Z_A_9G_Governed_HR_Setup_Catalog_and_Day_Reconciliation_Product_Entry_v1.0.md)
+and [implementation record](../../slices/mybee_phase1_w80_ca00za9g_governed_hr_product_entry.md)
+add typed public calendar/schedule/source commands, HR catalog management and
+EOS-only day reconciliation with fresh human/company authority. The explicit
+attendance-administrator profile grants no implicit setup rights to existing
+users. New immutable compatibility/admission/activation versions preserve prior
+bytes and existing NSL capabilities. Protected actual four-owner PostgreSQL
+and HR regression: 638 PASS, HR 98.95% statement/97.85% branch. Clean-source
+OCI/Compose and fresh Full Gate are pending; parent A.9 and Stage B remain open.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

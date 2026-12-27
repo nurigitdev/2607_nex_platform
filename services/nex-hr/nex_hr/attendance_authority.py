@@ -118,6 +118,8 @@ class AuthenticatedAttendanceCommands:
                 "TEAM": "hr:attendance:team:read",
                 "COMPANY": "hr:attendance:review",
             }[scope]
+            if method == "reconcile":
+                action = "hr:attendance-day:reconcile"
             query = HrWorkforceQuery(
                 company_id=command["company_id"],
                 employee_ref=command["employee_ref"],

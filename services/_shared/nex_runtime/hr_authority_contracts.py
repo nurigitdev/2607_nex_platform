@@ -21,6 +21,12 @@ HR_COMPANY_ACTIONS = frozenset(
         "hr:attendance-capacity:read",
         "hr:leave-entitlement:issue",
         "hr:leave-entitlement:adjust",
+        "hr:work-calendar:write",
+        "hr:work-schedule:write",
+        "hr:attendance-source:write",
+        "hr:attendance-event:ingest",
+        "hr:document-catalog:manage",
+        "hr:attendance-day:reconcile",
     }
 )
 HASH_PATTERN = r"^sha256:[0-9a-f]{64}$"

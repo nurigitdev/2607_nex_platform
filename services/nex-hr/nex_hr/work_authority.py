@@ -139,7 +139,13 @@ class WorkAuthorityService:
         existing = self.store.get_calendar_operation(release["operation_id"])
         if existing is not None:
             return _replay(existing, release["semantic_hash"], "CALENDAR_OPERATION_CONFLICT")
-        return self.store.put_calendar(release, days)
+        try:
+            return self.store.put_calendar(release, days)
+        except HrWorkAuthorityError as exc:
+            existing = self.store.get_calendar_operation(release["operation_id"])
+            if exc.status_code == 409 and existing is not None:
+                return _replay(existing, release["semantic_hash"], "CALENDAR_OPERATION_CONFLICT")
+            raise
 
     def get_calendar(self, *, tenant_id: str, company_id: str, on_date: str) -> dict[str, Any]:
         resolved = self.store.resolve_calendar(
@@ -156,14 +162,26 @@ class WorkAuthorityService:
         existing = self.store.get_policy_operation(policy["operation_id"])
         if existing is not None:
             return _replay(existing, policy["semantic_hash"], "SCHEDULE_POLICY_OPERATION_CONFLICT")
-        return self.store.put_policy(policy)
+        try:
+            return self.store.put_policy(policy)
+        except HrWorkAuthorityError as exc:
+            existing = self.store.get_policy_operation(policy["operation_id"])
+            if exc.status_code == 409 and existing is not None:
+                return _replay(existing, policy["semantic_hash"], "SCHEDULE_POLICY_OPERATION_CONFLICT")
+            raise
 
     def assign_schedule(self, payload: dict[str, Any]) -> dict[str, Any]:
         assignment = _assignment_semantics(payload)
         existing = self.store.get_assignment_operation(assignment["operation_id"])
         if existing is not None:
             return _replay(existing, assignment["semantic_hash"], "SCHEDULE_ASSIGNMENT_OPERATION_CONFLICT")
-        return self.store.put_assignment(assignment)
+        try:
+            return self.store.put_assignment(assignment)
+        except HrWorkAuthorityError as exc:
+            existing = self.store.get_assignment_operation(assignment["operation_id"])
+            if exc.status_code == 409 and existing is not None:
+                return _replay(existing, assignment["semantic_hash"], "SCHEDULE_ASSIGNMENT_OPERATION_CONFLICT")
+            raise
 
     def get_schedule(self, *, tenant_id: str, company_id: str, employee_ref: str, on_date: str) -> dict[str, Any]:
         resolved = self.store.resolve_schedule(

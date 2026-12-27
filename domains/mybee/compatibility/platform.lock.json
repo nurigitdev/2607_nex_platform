@@ -10,11 +10,11 @@
   "openapi": {
     "nex-oa": {
       "path": "contracts/openapi/nex-oa.openapi.yaml",
-      "sha256": "sha256:a9a28149f99277ab75fdba9deead3f5c8cfff244835d98751bd6f3a54d0465d6"
+      "sha256": "sha256:81a98a33a42562d410dff44f5ef26d396f7798e2f7374d6161134831ba66dcd5"
     },
     "nex-ae-api": {
       "path": "contracts/openapi/nex-ae-api.openapi.yaml",
-      "sha256": "sha256:86e2a00fdaaae7b7bf3ffe323eaec8888124330c42bf5c1f2e0ed36c2e1670d5"
+      "sha256": "sha256:4b59c7d095c08b0ce9edf62597d43dcc2a1e3d37665a60576c74716b3e6da28f"
     },
     "nex-wc": {
       "path": "contracts/openapi/nex-wc.openapi.yaml",
@@ -22,7 +22,7 @@
     },
     "nex-eos": {
       "path": "contracts/openapi/nex-eos.openapi.yaml",
-      "sha256": "sha256:7d4d60b6f6d599991deaf8abc619d7e5a9c4bfd6e49ea29ab2c8ac8dcb5b22f1"
+      "sha256": "sha256:144d47104697e60a86b35eb111175c618d42c84e10d22478ed1f6c4d7bd75ac7"
     },
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",
@@ -30,7 +30,7 @@
     },
     "nex-hr": {
       "path": "contracts/openapi/nex-hr.openapi.yaml",
-      "sha256": "sha256:16b4876ffb2bbf6e0d3793913df226f3689f0fb705fbb98a612b31f17db6dfa5"
+      "sha256": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840"
     }
   },
   "nsl_runtime": {
@@ -42,10 +42,10 @@
     "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
   },
   "compatibility_snapshot": {
-    "snapshot_id": "mybee-w80-ca00za9-ef-reviewed-contracts.v1",
-    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9-ef.v1.lock.json",
-    "predecessor_ref": "domains/mybee/compatibility/history/platform.pre-ca00za9e.v1.lock.json",
-    "admission_ref": "contracts/admissions/mybee/w80_attendance_platform_compatibility.v1.json",
+    "snapshot_id": "mybee-w80-ca00za9g-reviewed-product-entry.v1",
+    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9g.v1.lock.json",
+    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9-ef.v1.lock.json",
+    "admission_ref": "contracts/admissions/mybee/w80_hr_product_entry_platform_compatibility.v1.json",
     "runtime_activation": false,
     "installed_acceptance_passed": false,
     "stage_b_entry": "BLOCK"

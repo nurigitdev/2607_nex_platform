@@ -39,6 +39,8 @@ from .employee_directory_api import register_employee_directory_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
 from .hr_workforce_api import register_hr_workforce_routes
+from .hr_product_api import register_hr_product_routes
+from .hr_product_commands import EosHrProductCommands
 from .legal_entity_api import register_legal_entity_routes
 from .organization_api import register_organization_routes
 from .project_api import register_project_routes
@@ -110,6 +112,17 @@ def create_eos_app(
     app.state.eos_employee_directory = dependencies.employee_directory
     app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
     app.state.eos_hr_approval_effect_source = dependencies.hr_approval_effect_source
+    app.state.eos_hr_product_commands = (
+        EosHrProductCommands(
+            dependencies.hr_workforce_authority_service,
+            dependencies.electronic_approval_catalog,
+            dependencies.approval_policies,
+            env.get("NEX_HR_BASE_URL", ""), env.get("NEX_EOS_TO_HR_SERVICE_TOKEN", ""),
+        )
+        if dependencies.hr_workforce_authority_service is not None
+        and dependencies.electronic_approval_catalog is not None
+        and dependencies.approval_policies is not None else None
+    )
     app.state.eos_tenant_business_foundation = dependencies.tenant_business_foundation
     app.state.eos_approver_resolution_service = dependencies.approver_resolution_service
     app.state.eos_projects = dependencies.projects
@@ -282,6 +295,7 @@ def create_eos_app(
     register_organization_routes(app)
     register_employee_directory_routes(app)
     register_hr_workforce_routes(app)
+    register_hr_product_routes(app)
     register_tenant_business_foundation_routes(app)
     register_project_application_routes(app)
     register_project_routes(app)

@@ -54,6 +54,7 @@ DAY = date(2026, 11, 12)
 EMPLOYEE = "employee-1004"
 ACTIONS = [
     "hr:attendance:review",
+    "hr:attendance-day:reconcile",
     "hr:attendance-period:preview",
     "hr:attendance-period:close",
     "hr:attendance-period:reopen",

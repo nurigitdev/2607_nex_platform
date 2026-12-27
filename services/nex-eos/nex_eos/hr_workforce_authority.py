@@ -334,9 +334,9 @@ class EosHrWorkforceAuthorityService:
                     "HR_EMPLOYEE_MAPPING_UNPROVEN",
                     "Roster employee mapping is incomplete",
                 )
-            if query.action in {"hr:leave-entitlement:issue", "hr:leave-entitlement:adjust"} and profile["status"] != "ACTIVE":
+            if query.action in {"hr:leave-entitlement:issue", "hr:leave-entitlement:adjust", "hr:work-schedule:write", "hr:attendance-source:write"} and profile["status"] != "ACTIVE":
                 raise HrWorkforceAuthorityError(
-                    "HR_EMPLOYEE_INACTIVE", "Active target employee is required for entitlement", 403,
+                    "HR_EMPLOYEE_INACTIVE", "Active target employee is required for this command", 403,
                 )
             items.append(
                 {

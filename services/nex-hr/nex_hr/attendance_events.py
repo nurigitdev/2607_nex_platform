@@ -52,7 +52,13 @@ class AttendanceEventService:
         existing = self.store.get_source_operation(value["operation_id"])
         if existing is not None:
             return _replay(existing, value["semantic_hash"], "ATTENDANCE_SOURCE_OPERATION_CONFLICT")
-        return self.store.put_source(value)
+        try:
+            return self.store.put_source(value)
+        except AttendanceEventError as exc:
+            existing = self.store.get_source_operation(value["operation_id"])
+            if exc.status_code == 409 and existing is not None:
+                return _replay(existing, value["semantic_hash"], "ATTENDANCE_SOURCE_OPERATION_CONFLICT")
+            raise
 
     def map_identity(self, payload: dict[str, Any]) -> dict[str, Any]:
         value = _mapping(payload, self.clock())
@@ -62,7 +68,13 @@ class AttendanceEventService:
         existing = self.store.get_mapping_operation(value["operation_id"])
         if existing is not None:
             return _replay(existing, value["semantic_hash"], "ATTENDANCE_IDENTITY_OPERATION_CONFLICT")
-        return self.store.put_mapping(value)
+        try:
+            return self.store.put_mapping(value)
+        except AttendanceEventError as exc:
+            existing = self.store.get_mapping_operation(value["operation_id"])
+            if exc.status_code == 409 and existing is not None:
+                return _replay(existing, value["semantic_hash"], "ATTENDANCE_IDENTITY_OPERATION_CONFLICT")
+            raise
 
     def ingest(self, payload: dict[str, Any], *, caller_service_id: str) -> dict[str, Any]:
         now = self.clock()

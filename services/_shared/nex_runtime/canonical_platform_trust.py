@@ -190,7 +190,8 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         "NEX_AE_TO_WC_SERVICE_TOKEN", "nex-ae-api", "nex-wc", ("service:call",)
     ),
     CanonicalTrustGrant(
-        "NEX_AE_TO_EOS_SERVICE_TOKEN", "nex-ae-api", "nex-eos", ("service:call",)
+        "NEX_AE_TO_EOS_SERVICE_TOKEN", "nex-ae-api", "nex-eos",
+        ("service:call", "hr:document-catalog:manage", "hr:attendance-day:reconcile")
     ),
     CanonicalTrustGrant(
         "NEX_AE_TO_WA_SERVICE_TOKEN",
@@ -213,6 +214,10 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "hr:attendance-period:reopen",
             "hr:attendance-capacity:read",
             "hr:attendance-projection:read",
+            "hr:work-calendar:write",
+            "hr:work-schedule:write",
+            "hr:attendance-source:write",
+            "hr:attendance-event:ingest",
         ),
     ),
     CanonicalTrustGrant(

@@ -14,6 +14,7 @@ from .attendance_review import AuthenticatedAttendanceReview
 from .leave_entitlements import HrLeaveEntitlementService
 from .owner_authority_client import HttpEosHrAuthorityClient
 from .verified_approval_effects import VerifiedHrApprovalEffectService
+from .setup_authority import AuthenticatedHrSetupCommands
 
 INSTALLED_PROFILES = frozenset({"local_live", "staging_live", "production"})
 REQUIRED_COMPONENTS = {
@@ -22,6 +23,7 @@ REQUIRED_COMPONENTS = {
     "hr_authenticated_attendance_review": AuthenticatedAttendanceReview,
     "hr_verified_approval_effect_service": VerifiedHrApprovalEffectService,
     "hr_leave_entitlement_service": HrLeaveEntitlementService,
+    "hr_authenticated_setup_commands": AuthenticatedHrSetupCommands,
 }
 
 

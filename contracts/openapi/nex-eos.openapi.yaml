@@ -13,6 +13,178 @@ tags:
   - name: Organization
   - name: Project
 paths:
+  /internal/v1/hr/document-definitions:
+    post:
+      summary: Hr Product Publish
+      operationId: HR.DOCUMENT_DEFINITION.PUBLISH
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogDefinition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+  /internal/v1/hr/document-definitions/{definition_id}:transition:
+    post:
+      summary: Hr Product Transition
+      operationId: HR.DOCUMENT_DEFINITION.TRANSITION
+      parameters:
+      - name: definition_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Definition Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogTransition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
+  /internal/v1/hr/attendance-days:reconcile:
+    post:
+      summary: Hr Product Reconcile
+      operationId: HR.ATTENDANCE_DAY.RECONCILE
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrDayReconcile'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Current actor/company authority denied
+        '409':
+          description: Revision, replay or source conflict
+        '503':
+          description: Authenticated owner unavailable
+      security:
+      - serviceBearer: []
   /:
     get:
       operationId: getEosServiceRoot
@@ -4343,6 +4515,121 @@ components:
       required: true
       schema: {type: string, pattern: "^[A-Z0-9]{4}R[0-9]{6}$"}
   schemas:
+    HrCatalogDefinition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        document_type_code:
+          type: string
+          enum:
+          - HR.LEAVE.REQUEST
+          - HR.ATTENDANCE.ADJUST
+          - HR.DIRECT_ATTENDANCE.REQUEST
+          - HR.FLEXIBLE_SCHEDULE.REQUEST
+          title: Document Type Code
+        catalog_version:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Catalog Version
+        definition_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Definition Version
+        template_definition:
+          additionalProperties: true
+          type: object
+          title: Template Definition
+        renderer_compatibility_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Renderer Compatibility Version
+          default: 1
+        approval_policy_ref:
+          type: string
+          format: uuid
+          title: Approval Policy Ref
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - definition_id
+      - document_type_code
+      - catalog_version
+      - definition_version
+      - template_definition
+      - approval_policy_ref
+      title: HrCatalogDefinition
+    HrCatalogTransition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        expected_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Version
+        target_state:
+          type: string
+          enum:
+          - REVIEWED
+          - ADMITTED_INACTIVE
+          - ACTIVE
+          - RETIRED
+          title: Target State
+        effective_from:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - expected_version
+      - target_state
+      title: HrCatalogTransition
+    HrDayReconcile:
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          title: Operation Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        business_date:
+          type: string
+          format: date
+          title: Business Date
+      additionalProperties: false
+      type: object
+      required:
+      - operation_id
+      - company_id
+      - employee_ref
+      - business_date
+      title: HrDayReconcile
     ApprovedHrDecision:
       properties:
         stage_order:

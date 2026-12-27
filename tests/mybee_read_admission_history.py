@@ -14,11 +14,21 @@ ADMITTED_REVISION = "342a903228f51ea552fd07b10e9d1e5c22704ef9"
 @pytest.fixture(scope="session")
 def historical_read_repository(tmp_path_factory):
     destination = tmp_path_factory.mktemp("mybee-read-admitted-history")
+    return _extract_repository(destination, ADMITTED_REVISION)
+
+
+@pytest.fixture(scope="session")
+def attendance_review_admitted_repository(tmp_path_factory):
+    destination = tmp_path_factory.mktemp("mybee-attendance-read-history")
+    return _extract_repository(destination, "2e81d0815a6165a41f7d14ec51b71e809dc23776")
+
+
+def _extract_repository(destination, revision):
     archive = subprocess.check_output(
         [
             "git",
             "archive",
-            ADMITTED_REVISION,
+            revision,
             "deployment",
             "contracts",
             "domains",

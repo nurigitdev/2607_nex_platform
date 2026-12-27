@@ -136,6 +136,8 @@ def register_attendance_facade_routes(
     client = hr_client or build_default_hr_attendance_client()
     from .attendance_period_facade import register_attendance_period_routes
     register_attendance_period_routes(app, client=client, oa_session_client=oa_session_client, session_mode=session_mode)
+    from .hr_setup_facade import register_hr_setup_facade
+    register_hr_setup_facade(app, hr_client=client, oa_session_client=oa_session_client, session_mode=session_mode)
 
     def entitlement_handler(operation):
         def invoke(

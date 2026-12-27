@@ -1,0 +1,358 @@
+{
+  "schema_version": "mybee.hr-product-entry-platform-compatibility.v1",
+  "slice_id": "W80-CA00Z-A.9G",
+  "reviewed_source_revision": "2e81d0815a6165a41f7d14ec51b71e809dc23776",
+  "predecessor_source_revision": "2e81d0815a6165a41f7d14ec51b71e809dc23776",
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9-ef.v1.lock.json",
+  "predecessor_sha256": "sha256:4849beae5221e17f22b87508aa30a385bced10b9f47851a022619168f0202ead",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9g.v1.lock.json",
+  "active_snapshot_sha256": "sha256:c9ac582ea47a53361a5044033d48def7c0917bb22e7aadd2371503b7ba15679e",
+  "decision": "ADMITTED_FOR_COMPATIBILITY_VALIDATION_ONLY",
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "before_hash": "sha256:a9a28149f99277ab75fdba9deead3f5c8cfff244835d98751bd6f3a54d0465d6",
+      "after_hash": "sha256:81a98a33a42562d410dff44f5ef26d396f7798e2f7374d6161134831ba66dcd5",
+      "changes": [
+        {
+          "kind": "CHANGED",
+          "pointer": "/components/schemas/TenantUserCreateRequest/properties/authority_profile/enum",
+          "before": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN",
+            "ATTENDANCE_EMPLOYEE",
+            "ATTENDANCE_MANAGER",
+            "ATTENDANCE_OPERATOR"
+          ],
+          "after": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN",
+            "ATTENDANCE_EMPLOYEE",
+            "ATTENDANCE_MANAGER",
+            "ATTENDANCE_OPERATOR",
+            "ATTENDANCE_ADMINISTRATOR"
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "nex-ae-api",
+      "before_hash": "sha256:86e2a00fdaaae7b7bf3ffe323eaec8888124330c42bf5c1f2e0ed36c2e1670d5",
+      "after_hash": "sha256:4b59c7d095c08b0ce9edf62597d43dcc2a1e3d37665a60576c74716b3e6da28f",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCalendarDay"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCalendarRelease"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogDefinition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogTransition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrDayReconcile"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrDayReconciliationResult"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrOperatorEvent"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrScheduleAssignment"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSchedulePolicy"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSetupResult"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSourceIdentityMapping"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSourceRegistration"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance-days:reconcile"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance-events"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance-sources"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1attendance-sources~1identity-mappings"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1document-definitions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1document-definitions~1{definition_id}:transition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1work-calendars~1releases"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1work-schedules~1assignments"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1hr~1work-schedules~1policies"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wc",
+      "before_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "after_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "changes": []
+    },
+    {
+      "owner": "nex-eos",
+      "before_hash": "sha256:7d4d60b6f6d599991deaf8abc619d7e5a9c4bfd6e49ea29ab2c8ac8dcb5b22f1",
+      "after_hash": "sha256:144d47104697e60a86b35eb111175c618d42c84e10d22478ed1f6c4d7bd75ac7",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogDefinition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogTransition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrDayReconcile"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1attendance-days:reconcile"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1document-definitions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1document-definitions~1{definition_id}:transition"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wa",
+      "before_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "after_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "changes": []
+    },
+    {
+      "owner": "nex-hr",
+      "before_hash": "sha256:16b4876ffb2bbf6e0d3793913df226f3689f0fb705fbb98a612b31f17db6dfa5",
+      "after_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCalendarDay"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCalendarRelease"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogDefinition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrCatalogTransition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrDayReconcile"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrDayReconciliationResult"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrOperatorEvent"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrScheduleAssignment"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSchedulePolicy"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSetupResult"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSourceIdentityMapping"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrSourceRegistration"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/responses/200/content"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/responses/403"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources/post/responses/503"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/responses/200/content"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/responses/403"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1attendance-sources~1identity-mappings/post/responses/503"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/responses/200/content"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/responses/403"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-calendars~1releases/post/responses/503"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/responses/200/content"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/responses/403"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1assignments/post/responses/503"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/description"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/parameters"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/requestBody"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/responses/200/content"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/responses/403"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1work-schedules~1policies/post/responses/503"
+        }
+      ]
+    }
+  ],
+  "content_hash": "sha256:7606398ba4a20bcc6a7b82d68abfb66654a2e108127cb44b4a4410960ba10e82"
+}

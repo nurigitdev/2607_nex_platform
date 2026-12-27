@@ -183,6 +183,8 @@ def test_shift_policy_preserves_overnight_business_date_rule() -> None:
 
 def test_signed_api_enforces_scope_caller_and_product_service() -> None:
     app = create_hr_app(environ={})
+    # Legacy authority strings are component inputs, never installed setup.
+    app.state.hr_component_compatibility_enabled = True
     app.state.hr_work_authority_service = WorkAuthorityService(
         InMemoryWorkAuthorityStore()
     )

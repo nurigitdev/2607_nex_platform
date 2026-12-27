@@ -52,7 +52,7 @@ def test_user_create_contract_admits_exact_current_profiles():
     assert set(profiles) == set(OA_HUMAN_AUTHORITY_PROFILES)
 
 
-def test_canonical_effect_producer_is_eos_not_wc_and_no_extra_writer_is_granted():
+def test_canonical_effect_and_setup_producers_are_exact_and_separate():
     assert not any(
         g.owner == "nex-wc" and g.audience == "nex-hr"
         for g in CANONICAL_PLATFORM_TRUST_GRANTS
@@ -63,7 +63,8 @@ def test_canonical_effect_producer_is_eos_not_wc_and_no_extra_writer_is_granted(
     )
     for grant in CANONICAL_PLATFORM_TRUST_GRANTS:
         if grant.audience == "nex-hr":
-            assert not any(
+            setup_scopes = {
+                scope for scope in grant.scopes if
                 scope.startswith(
                     (
                         "hr:work-calendar:",
@@ -72,7 +73,20 @@ def test_canonical_effect_producer_is_eos_not_wc_and_no_extra_writer_is_granted(
                         "hr:attendance-event:",
                     )
                 )
-                for scope in grant.scopes
-            )
+            }
+            expected = {"hr:work-calendar:write", "hr:work-schedule:write", "hr:attendance-source:write", "hr:attendance-event:ingest"} if grant.owner == "nex-ae-api" else set()
+            assert setup_scopes == expected
+            if grant.owner == "nex-ae-api":
+                assert "hr:attendance-day:reconcile" not in grant.scopes
             if "hr:approval-effect:write" in grant.scopes:
                 assert grant.owner == "nex-eos"
+
+
+def test_setup_administrator_is_explicit_and_not_inherited_by_other_profiles():
+    setup = resolve_human_authority_profile("ATTENDANCE_ADMINISTRATOR")
+    scopes = {"hr:work-calendar:write", "hr:work-schedule:write", "hr:attendance-source:write", "hr:attendance-event:ingest", "hr:document-catalog:manage", "hr:attendance-day:reconcile"}
+    assert scopes <= set(setup.scopes)
+    assert "tenant_admin" not in setup.roles and "finance_approver" not in setup.roles
+    for name, profile in OA_HUMAN_AUTHORITY_PROFILES.items():
+        if name != "ATTENDANCE_ADMINISTRATOR":
+            assert not scopes.intersection(profile.scopes)

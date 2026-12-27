@@ -36,8 +36,8 @@ DEFAULT_WHEEL = (
 )
 DEFAULT_NSL_SOURCE = Path("/home/tprover/2608_nsl")
 DEFAULT_REPORT = ROOT / "reports/deployment/canonical-platform-ae-runtime-image.json"
-M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v13.json"
-M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v13.json"
+M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v14.json"
+M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v14.json"
 
 
 class CanonicalPlatformAeImageBuildError(RuntimeError):
@@ -202,6 +202,19 @@ def _stage_context(
     )
     shutil.copy2(wheel_path, context / "wheel" / wheel_filename)
     for relative in (
+        "deployment/locks/ae-mybee-m1-runtime-admission.v14.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v14.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json",
+        "deployment/locks/ae-mybee-w80-ca00za9g-read-rollback.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v4.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v14.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v14.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v8.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v8.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v14.json",
+        "contracts/admissions/nex_eos/w80_hr_product_entry_read_equivalence_baseline.v1.json",
+        "domains/mybee/skills/d04_accounting/organization_read_manifest.v6.json",
+        "domains/mybee/skills/d12_project/organization_read_manifest.v6.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v13.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v13.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json",

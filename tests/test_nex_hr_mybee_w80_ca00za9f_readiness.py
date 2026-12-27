@@ -11,6 +11,7 @@ from nex_hr.leave_entitlements import HrLeaveEntitlementService
 from nex_hr.owner_authority_client import HttpEosHrAuthorityClient
 from nex_hr.readiness import REQUIRED_COMPONENTS, HrRuntimeReadiness
 from nex_hr.verified_approval_effects import VerifiedHrApprovalEffectService
+from nex_hr.setup_authority import AuthenticatedHrSetupCommands
 from nex_runtime.canonical_platform_trust import CANONICAL_PLATFORM_TRUST_GRANTS
 from nex_runtime.service_token_admission import build_service_token_admission_runtime
 
@@ -43,6 +44,7 @@ def runtime():
         client, None, None
     )
     app.state.hr_leave_entitlement_service = HrLeaveEntitlementService(None, None)
+    app.state.hr_authenticated_setup_commands = AuthenticatedHrSetupCommands(client, None, None)
     app.state.hr_service_token_admission = build_service_token_admission_runtime(
         expected_audience="nex-hr", environ=env
     )

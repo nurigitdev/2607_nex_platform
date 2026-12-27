@@ -14,6 +14,7 @@ from .attendance_events import (
     AttendanceEventError,
     AttendanceEventService,
 )
+from .setup_authority import HrSetupError
 
 AUTHORITY_CALLERS = frozenset({"nex-ae-api", "nex-eos"})
 READ_CALLERS = frozenset({"nex-ae-api"})
@@ -22,11 +23,11 @@ READ_CALLERS = frozenset({"nex-ae-api"})
 def register_attendance_event_routes(app: FastAPI) -> None:
     @app.post("/internal/v1/attendance-sources", response_model=None)
     def register_source(payload: dict[str, Any], request: Request, authorization: str | None = Header(default=None)):
-        return _authority_call(request, authorization, lambda service: service.register_source(payload))
+        return _authority_call(request, authorization, lambda service: service.register_source(payload), "HR.ATTENDANCE_SOURCE.REGISTER", payload)
 
     @app.post("/internal/v1/attendance-sources/identity-mappings", response_model=None)
     def map_identity(payload: dict[str, Any], request: Request, authorization: str | None = Header(default=None)):
-        return _authority_call(request, authorization, lambda service: service.map_identity(payload))
+        return _authority_call(request, authorization, lambda service: service.map_identity(payload), "HR.ATTENDANCE_SOURCE.MAP_IDENTITY", payload)
 
     @app.post("/internal/v1/attendance-events", response_model=None)
     def ingest_event(payload: dict[str, Any], request: Request, authorization: str | None = Header(default=None)):
@@ -37,9 +38,17 @@ def register_attendance_event_routes(app: FastAPI) -> None:
         if isinstance(service, JSONResponse):
             return service
         try:
+            commands = getattr(request.app.state, "hr_authenticated_setup_commands", None)
+            if commands is not None and admitted.service_id == "nex-ae-api":
+                return JSONResponse(commands.execute(
+                    "HR.ATTENDANCE_EVENT.INGEST", tenant_id=request.headers.get("X-NeX-Tenant-Id"),
+                    actor_subject_id=request.headers.get("X-NeX-Subject-Id"), payload=payload,
+                ), headers={"Cache-Control": "no-store"})
+            if admitted.service_id == "nex-ae-api" and not getattr(request.app.state, "hr_component_compatibility_enabled", False):
+                return _problem(HrSetupError("HR_SETUP_UNAVAILABLE", "Authenticated setup dependencies are unavailable", 503))
             result = service.ingest(payload, caller_service_id=admitted.service_id)
             return JSONResponse(_jsonable(result), status_code=202 if result["admission_state"] == "QUARANTINED" else 200)
-        except AttendanceEventError as exc:
+        except (AttendanceEventError, HrSetupError) as exc:
             return _problem(exc)
 
     @app.get("/internal/v1/attendance-events", response_model=None)
@@ -58,7 +67,7 @@ def register_attendance_event_routes(app: FastAPI) -> None:
             return _problem(exc)
 
 
-def _authority_call(request: Request, authorization: str | None, operation: Callable[[AttendanceEventService], dict[str, Any]]):
+def _authority_call(request: Request, authorization: str | None, operation: Callable[[AttendanceEventService], dict[str, Any]], operation_id, payload):
     admitted = _admit(request, authorization, ATTENDANCE_SOURCE_WRITE_SCOPE, "WRITE")
     if isinstance(admitted, JSONResponse):
         return admitted
@@ -68,8 +77,16 @@ def _authority_call(request: Request, authorization: str | None, operation: Call
     if isinstance(service, JSONResponse):
         return service
     try:
+        commands = getattr(request.app.state, "hr_authenticated_setup_commands", None)
+        if commands is not None:
+            return JSONResponse(commands.execute(
+                operation_id, tenant_id=request.headers.get("X-NeX-Tenant-Id"),
+                actor_subject_id=request.headers.get("X-NeX-Subject-Id"), payload=payload,
+            ), headers={"Cache-Control": "no-store"})
+        if not getattr(request.app.state, "hr_component_compatibility_enabled", False):
+            return _problem(HrSetupError("HR_SETUP_UNAVAILABLE", "Authenticated setup dependencies are unavailable", 503))
         return operation(service)
-    except AttendanceEventError as exc:
+    except (AttendanceEventError, HrSetupError) as exc:
         return _problem(exc)
 
 

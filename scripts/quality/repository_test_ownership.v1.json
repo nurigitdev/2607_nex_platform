@@ -286,7 +286,7 @@
       "owner": null,
       "path": "tests/test_gb2_ca00_s20_canonical_orchestration.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:ae1cc865931232dce6adb47b795a5ba407de99d8bfcf987808fbceb79d8b5629"
+      "source_digest": "sha256:6bc9e47dd358a1ea8a96e23857eb975db3a0a5025174bd3c0ad56de81b2108e3"
     },
     {
       "execution_class": "SERIAL_INTEGRATION",
@@ -1125,7 +1125,7 @@
       "owner": null,
       "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:a0bb587288369c7a64966654d79f7048b8786f0de472bf7e322bcbc20991f416"
+      "source_digest": "sha256:c5f29d477ad900055cacb778756487466694c6089ee56c4cde6b29c2cc620d1f"
     },
     {
       "execution_class": "OWNER_SERVICE",

@@ -15,6 +15,7 @@ from nex_runtime import (
 from .approval_effect_api import register_approval_effect_routes
 from .approval_effects import ApprovalEffectService
 from .attendance_authority import AuthenticatedAttendanceCommands
+from .setup_authority import AuthenticatedHrSetupCommands
 from .attendance_event_api import register_attendance_event_routes
 from .attendance_events import AttendanceEventService
 from .attendance_projection import AttendanceProjectionService
@@ -104,6 +105,15 @@ def create_hr_app(
         if persistence is not None and app.state.hr_owner_authority_client is not None else None
     )
     app.state.hr_component_compatibility_enabled = False
+    app.state.hr_authenticated_setup_commands = (
+        AuthenticatedHrSetupCommands(
+            app.state.hr_owner_authority_client,
+            app.state.hr_work_authority_service,
+            app.state.hr_attendance_event_service,
+        )
+        if persistence is not None and app.state.hr_owner_authority_client is not None
+        else None
+    )
     app.state.hr_leave_entitlement_service = (
         HrLeaveEntitlementService(
             persistence.approval_effect_store,

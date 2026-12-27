@@ -15,6 +15,7 @@ ACTIVE = ROOT / "domains/mybee/compatibility/platform.lock.json"
 RECEIPT = (
     ROOT / "contracts/admissions/mybee/w80_attendance_platform_compatibility.v1.json"
 )
+SNAPSHOT_REVISION = "2e81d0815a6165a41f7d14ec51b71e809dc23776"
 
 
 def _hash(value):
@@ -35,13 +36,15 @@ def _delta(before, after, pointer=""):
         yield {"kind": "CHANGED", "pointer": pointer, "before": before, "after": after}
 
 
-def test_active_alias_is_exact_reviewed_snapshot_and_preserves_old_bytes():
+def test_historical_reviewed_snapshot_preserves_its_original_bytes():
     receipt = json.loads(RECEIPT.read_text())
     payload = {key: value for key, value in receipt.items() if key != "content_hash"}
     assert receipt["content_hash"] == semantic_sha256_hash_ref(payload)
     snapshot = (ROOT / receipt["active_snapshot_ref"]).read_bytes()
     predecessor = (ROOT / receipt["predecessor_ref"]).read_bytes()
-    assert ACTIVE.read_bytes() == snapshot
+    assert snapshot == subprocess.check_output(
+        ["git", "show", SNAPSHOT_REVISION + ":" + receipt["active_snapshot_ref"]], cwd=ROOT,
+    )
     assert _hash(snapshot) == receipt["active_snapshot_sha256"]
     assert _hash(predecessor) == receipt["predecessor_sha256"]
     baseline = subprocess.check_output(
@@ -64,7 +67,7 @@ def test_active_alias_is_exact_reviewed_snapshot_and_preserves_old_bytes():
 
 def test_semantic_delta_is_exact_and_no_existing_endpoint_was_removed():
     receipt = json.loads(RECEIPT.read_text())
-    active = json.loads(ACTIVE.read_text())
+    active = json.loads((ROOT / receipt["active_snapshot_ref"]).read_text())
     changed = []
     for row in receipt["semantic_deltas"]:
         before = subprocess.check_output(
@@ -77,7 +80,9 @@ def test_semantic_delta_is_exact_and_no_existing_endpoint_was_removed():
             ],
             cwd=ROOT,
         )
-        after = (ROOT / active["openapi"][row["owner"]]["path"]).read_bytes()
+        after = subprocess.check_output(
+            ["git", "show", SNAPSHOT_REVISION + ":" + active["openapi"][row["owner"]]["path"]], cwd=ROOT,
+        )
         assert _hash(before) == row["before_hash"]
         assert (
             _hash(after)
