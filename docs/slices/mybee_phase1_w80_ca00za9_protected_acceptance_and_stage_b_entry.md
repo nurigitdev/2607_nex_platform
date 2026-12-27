@@ -1,6 +1,19 @@
 # W80-CA00Z-A.9 Protected Acceptance And Stage-B Entry
 
-## Decision
+## Current Follow-Up
+
+The [current parent execution record](mybee_phase1_w80_ca00za9_parent_installed_entry_and_repository_gate.md)
+supersedes the original blocker labels below. G now implements the missing
+public entries and its G-R3 Repository Full Gate passes. Installed attendance
+remains `NOT_PASSED` and Stage B `BLOCK`: a new organization's prior-month
+workforce is not proven. Read the design-only
+[A.9H reconciliation](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md)
+before further implementation or installed re-entry. It preserves existing
+append-only history and current OA authorization; it grants neither historical
+admission nor parent closure. The following dated results remain unchanged
+historical evidence, not the current quality/public-entry status.
+
+## Original Decision
 
 - Date: `2026-12-27`
 - Status: `BLOCKED_PUBLIC_PRODUCT_ENTRY`

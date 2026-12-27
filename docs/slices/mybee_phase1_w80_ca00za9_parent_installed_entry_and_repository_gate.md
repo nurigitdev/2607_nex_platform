@@ -31,6 +31,19 @@ workforce onboarding and full installed attendance remain separate open
 conditions. The original parent-run evidence below is historical and remains
 unchanged.
 
+## Historical Authority Design Handoff
+
+[A.9H historical organization/workforce reconciliation](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md)
+documents the next boundary at source `6970e6bb`. The prior-month refusal is
+preserved, not classified as permission to backdate existing history. Default
+prospective operation and explicitly governed historical onboarding are
+separate; both retain fresh current OA/company/leadership checks. Source
+authority, interval coverage, identity continuity and storage-fit must be
+decided before implementation. No historical source or new receipt is admitted
+by this documentation step. Resume `.9H.1` first, then the planned `.9H.2-.4`
+boundaries before the G and parent installed journeys. Parent/Stage-B status
+above is unchanged; prior gate results remain source-bound historical evidence.
+
 ## Original Executed Boundaries
 
 | Boundary | Result | Meaning |

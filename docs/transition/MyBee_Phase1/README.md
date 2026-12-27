@@ -70,6 +70,8 @@ MyBee office-work AX Service Phase-1 program.
 63. `NeX_MyBee_W80_CA00Y_Final_Parent_Reconciliation_and_Closure_v1.0.md`
 64. `NeX_MyBee_W80_CA00Z_A_Work_Schedule_Access_Event_Leave_Exception_and_Attendance_Period_Close_Foundation_v1.0.md`
 65. `NeX_MyBee_W80_CA00Z_A_9A_Installed_Authority_and_Effect_Delivery_Contract_Reconciliation_v1.0.md`
+66. `NeX_MyBee_W80_CA00Z_A_9G_Governed_HR_Setup_Catalog_and_Day_Reconciliation_Product_Entry_v1.0.md`
+67. `NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -311,6 +313,17 @@ closure. The earlier failed runs remain preserved as history. Statement margin
 is still narrow. Quality and packaging are closed; parent A.9/Stage B remain
 blocked only by the separate historical organization/workforce prerequisite
 and uncompleted installed attendance acceptance, not by a missing public API.
+
+Read [A.9H historical authority reconciliation](NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md)
+before resuming that installed journey. It is design-only: prospective facts
+remain the default; historical onboarding requires explicit authoritative
+evidence, current OA grants, stable identity mappings and bounded coverage.
+Existing append-only histories and current leadership authorization are not
+backdated or relaxed. The planned order is `.9H.1` source/time/storage-fit
+closure, `.9H.2` governed admission if authorized, `.9H.3` workforce/receipt
+reconciliation, `.9H.4` protected re-entry decision, then `.9G` and parent A.9.
+No new process/queue, historical admission, migration or Stage-B permission is
+granted by the document.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
