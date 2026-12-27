@@ -4,7 +4,7 @@
 - Source entry: `2e81d0815a6165a41f7d14ec51b71e809dc23776`.
 - Status: `IMPLEMENTED_INSTALLED_HISTORY_BLOCKED`.
 - Installed public preparation: verified; full attendance acceptance blocked.
-- Latest complete Python phase: PASS; Full Gate fails statement coverage.
+- Repository Full Gate: `PASS` at `55d8a970`; final shell exit code `0`.
 - Parent A.9: open. Stage B: `BLOCK`. Commit approved; push prohibited.
 
 ## Implemented Boundary
@@ -139,8 +139,36 @@ passes 678 tests, no skips, with HR 99.72% statement/98.92% branch (floors remai
 The full ownership inventory admits 2114 files with no missing/duplicate paths;
 existing classifications, exclusions and protected opt-ins remain unchanged.
 
-A fresh two-lane `ca00i7` Full Gate with unchanged 96%/94% floors remains pending
-after this test-only follow-up. This child grants neither the parent electronic
-approval/effect/ACK-loss/DR acceptance nor Stage-B admission. Next business
-decision is historical organization/workforce onboarding and its valid-time
-boundary, before resuming installed past-period attendance.
+## Final Repository Gate
+
+Fresh canonical `ca00i7` Full Gate at
+`55d8a970e3d64de9bcd78da4c3fd4e6985a724a4` completes with shell exit code **0**.
+All ten owner lanes and serial-integration/repository-concurrent/protected pass.
+There are 2114 files, 27916 passed tests, 255 opt-in skips, no failures/errors.
+The Python phase takes 2971.629 seconds; this is not the entire shell duration.
+Maximum workers remain two, with the admitted 300-second post-owner warm-up.
+Fresh aggregate statement coverage is **96.020310%** and branch **94.244434%**;
+unchanged floors are 96%/94%. No supplemental run is combined into this result.
+Remaining statement margin is narrow; no broader margin or production release
+admission is claimed.
+
+Subsequent contract, source/fixture/quarantine, default Web unit/React/browser
+and shell smoke checks all complete. Protected external provider/DB/production
+acceptance remains opt-in and its skips are not recast as live proof. No DGX
+request is made. Existing Starlette/httpx and SQLite date-adapter deprecation
+warnings remain non-blocking; no dependency upgrade is included here.
+
+Final local receipt: `reports/quality/w80-ca00za9g-final-receipt.json`.
+Full log: `reports/quality/w80-ca00za9g-55d8a970-full-r3-20261227.log`.
+Python lane evidence: the matching directory under `reports/quality/parallel/`.
+Fresh coverage/JUnit: the matching directory under `reports/coverage/`.
+Log SHA-256: `870a6f4aa42e8e77aada5e5bc477f65b1920fe4e9a8dab21f1641defc566e32e`.
+Packaging source remains `a92c3e35`; all later differences in executable owner,
+deployment, contract, domain and Web source are zero (test/docs-only follow-up).
+The final evidence commit is documentation-only. No push is performed.
+
+Quality/packaging are closed. Installed attendance business acceptance is still
+blocked by proved historical organization/workforce onboarding and valid-time
+authority. This child grants neither parent electronic approval/effect/ACK-loss/
+DR acceptance nor Stage-B admission. Resume that separate business boundary
+without backdating history, changing the installed clock or seeding owner rows.

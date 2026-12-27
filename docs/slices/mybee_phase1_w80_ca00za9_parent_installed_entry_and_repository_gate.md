@@ -1,8 +1,8 @@
 # W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
 
 - Date: `2026-12-27`.
-- Parent status: `BLOCKED_HISTORICAL_ORGANIZATION_AUTHORITY_AND_COVERAGE`.
-- Repository Full Gate: latest G-R2 `FAIL_STATEMENT_COVERAGE`.
+- Parent status: `BLOCKED_HISTORICAL_ORGANIZATION_AUTHORITY`.
+- Repository Full Gate: latest G-R3 `PASS`, shell exit `0`.
 - Installed attendance business acceptance: `NOT_PASSED`.
 - Stage-B entry: `BLOCK`.
 - Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
@@ -21,9 +21,15 @@ and DR acceptance are not granted.
 
 G-R2 at `f9da793e` passes every Python lane (27826 passed/255 opt-in skips) and
 fails the unchanged aggregate statement floor at 95.919419%; branch 94.123046%.
-Additional test-only hardening passes 179 focused cases. Fresh Full Gate is
-pending; no supplemental coverage is substituted for that run. The original
-parent-run evidence below is historical and remains unchanged.
+Additional test-only hardening passes 179 focused cases and a strict actual
+PostgreSQL/HR rerun passes 678 tests at 99.72%/98.92%. Fresh G-R3 at `55d8a970`
+now passes the complete canonical Full Gate with final shell exit 0: 27916
+passed/255 opt-in skips, statement 96.020310%, branch 94.244434%, followed by
+shell/Web closure. No supplemental coverage is substituted for that run.
+Repository quality and packaging are no longer blockers. Proved historical
+workforce onboarding and full installed attendance remain separate open
+conditions. The original parent-run evidence below is historical and remains
+unchanged.
 
 ## Original Executed Boundaries
 

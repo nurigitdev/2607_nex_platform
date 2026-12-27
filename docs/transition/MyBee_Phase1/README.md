@@ -300,9 +300,17 @@ the newly created organization's unproven history. Full attendance acceptance
 and Stage B remain blocked; no historical clock/DB workaround is admitted.
 The complete G-R2 Python phase passes (27826 passed/255 skips), but Full Gate
 fails statement coverage 95.92% < 96%; branch is 94.12% >= 94%. Additional
-test-only hardening passes 179 focused cases; a fresh Full Gate is pending.
+test-only hardening passes 179 focused cases; its final gate result is below.
 The strict HR/actual PostgreSQL rerun passes 678 tests with 99.72%/98.92%; Web
 unit/React regressions pass 458/273 cases. These do not replace the Full Gate.
+
+Final G-R3 Full Gate at `55d8a970` now PASSes with shell exit 0: 27916 tests
+passed/255 opt-in skips, all thirteen lanes, statement 96.020310% and branch
+94.244434% against unchanged 96%/94% floors, followed by complete shell/Web
+closure. The earlier failed runs remain preserved as history. Statement margin
+is still narrow. Quality and packaging are closed; parent A.9/Stage B remain
+blocked only by the separate historical organization/workforce prerequisite
+and uncompleted installed attendance acceptance, not by a missing public API.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

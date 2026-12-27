@@ -78,3 +78,6 @@ organization cannot prove the previous month's workforce: EOS returns
 change the installed clock to manufacture acceptance. The full business
 journey remains blocked pending an explicit historical-foundation/admission
 decision. See the Slice record for independent quality/packaging results.
+The final Repository Full Gate passes at `55d8a970` with 96.02% statement and
+94.24% branch; strict HR/actual PostgreSQL passes 678 cases at 99.72%/98.92%.
+Neither result grants the separate parent installed attendance acceptance.
