@@ -14,6 +14,7 @@ const hash = value => `sha256:${createHash("sha256").update(JSON.stringify(value
 const requireValue = (value, code) => { if (!value) throw new Error(code); };
 const stamp = date => `${date}T00:00:00+09:00`;
 const command = value => ({ operation_id: randomUUID(), company_id: config.company_id, ...value });
+const commandReceipts = [];
 const browser = await chromium.launch({
   headless: process.env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
   executablePath: process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/google-chrome",
@@ -25,6 +26,7 @@ const page = await context.newPage();
 async function post(path, payload, allowed = [200, 201]) {
   const result = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
   requireValue(allowed.includes(result.status), `PublicCommandDenied:${path}:${result.status}:${result.body?.error_code || result.body?.title || "unknown"}`);
+  commandReceipts.push({ path, status: result.status, response_hash: hash(result.body) });
   return result.body;
 }
 
@@ -78,10 +80,10 @@ async function execute() {
     await post(`${base}/organization/units`, { org_unit_id: config.org_id, org_unit_code: config.company_code, name: "HR Acceptance Company", org_unit_type: "COMPANY", parent_org_unit_id: null, effective_from: stamp(config.period_start) });
     await post(`${base}/users`, { command_id: config.hr_user_command_id, subject_id: config.hr_user, display_name: "Attendance Setup Administrator", credential_bootstrap_ref: `oa.invitation:${config.tenant_id}:${config.hr_user}`, authority_profile: "ATTENDANCE_ADMINISTRATOR" });
     await post(`${base}/organization/memberships`, { org_membership_id: config.membership_id, org_unit_id: config.org_id, principal_ref: { type: "oa.user", id: config.hr_user }, membership_kind: "PRIMARY", effective_from: stamp(config.period_start) });
-    await post(`${base}/employee-directory`, { subject_id: config.hr_user, employee_id: config.hr_user, display_name: "Attendance Setup Administrator", org_unit_id: config.org_id, position_name: "EMPLOYEE" });
+    await post(`${base}/employee-directory`, { subject_id: config.hr_user, employee_id: config.hr_user, display_name: "Attendance Setup Administrator", org_unit_id: config.org_id, position_name: "EMPLOYEE", contact: { email: "hr-setup@example.invalid", phone: "010-0000-0000" } });
     await post(`${base}/approval-policies`, { approval_policy_id: config.approval_policy_id, policy_key: "HR_DOCUMENT_REVIEW", name: "HR Document Review", approval_domain: "BUSINESS_FORMAL", transaction_type: "DOCUMENT_SIGNOFF", effective_from: stamp(config.period_start), stages: [{ position_type: "TEAM_LEAD", quorum_count: 1, separation_policy: "REQUESTER_EXCLUDED" }] });
-    const denied = await fetchJson(page, `${hr}/work-calendars/releases`, { method: "POST", body: JSON.stringify(command({})) });
-    requireValue([403, 422].includes(denied.status), "TenantAdminUnexpectedSetupAuthority");
+    const denied = await fetchJson(page, `${hr}/work-calendars/releases`, { method: "POST", body: JSON.stringify(command({ calendar_year: Number(config.period_start.slice(0, 4)), revision: 1, effective_from: config.period_start, effective_until: config.period_start, days: [{ calendar_date: config.period_start, day_kind: "WORKDAY", required_minutes: 480 }] })) });
+    requireValue(denied.status === 403, "TenantAdminUnexpectedSetupAuthority");
     return { status: "PASS", public_foundation_employee_profile: true, screenshots: [await capture("002_tenant-administration-session.png")] };
   }
   if (phase === "setup") {
@@ -97,6 +99,10 @@ async function execute() {
     await post(`${hr}/work-schedules/assignments`, command({ employee_ref: config.hr_user, policy_id: schedule.entity_id, effective_from: config.period_start }));
     const source = await post(`${hr}/attendance-sources`, command({ source_system: "OPERATOR_IMPORT", caller_service_id: "nex-ae-api" }));
     await post(`${hr}/attendance-sources/identity-mappings`, command({ source_id: source.entity_id, employee_ref: config.hr_user, external_subject_ref: config.hr_user, effective_from: stamp(config.period_start) }));
+    let definition = await post(`${hr}/document-definitions`, { company_id: config.company_id, definition_id: config.definition_id, document_type_code: "HR.LEAVE.REQUEST", catalog_version: "hr-product-entry-v1", definition_version: 1, approval_policy_ref: config.approval_policy_id, template_definition: { template_kind: "FIELD_LIST", title: { default: "Leave request", editable: true, required: true }, fields: [{ key: "leave_class", label: "Leave class", control: "SELECT", required: true, options: ["ANNUAL_LEAVE"] }, { key: "leave_dates", label: "Dates", control: "DATE_RANGE", required: true }, { key: "quantity_minutes", label: "Minutes", control: "NUMBER", required: true }] } });
+    for (const target of ["REVIEWED", "ADMITTED_INACTIVE", "ACTIVE"]) {
+      definition = await post(`${hr}/document-definitions/${config.definition_id}:transition`, { company_id: config.company_id, expected_version: definition.activation.version, target_state: target, ...(target === "ACTIVE" ? { effective_from: config.activation_time } : {}) });
+    }
     const evidence = [];
     for (const day of days.filter(value => value.day_kind === "WORKDAY")) {
       for (const [kind, time] of [["ACCESS_IN", "09:00"], ["ACCESS_OUT", "18:00"]]) {
@@ -107,10 +113,6 @@ async function execute() {
       const first = await post(`${hr}/attendance-days:reconcile`, input);
       requireValue((await post(`${hr}/attendance-days:reconcile`, input)).day_revision_id === first.day_revision_id, "DayReplayMismatch");
       evidence.push({ date: day.calendar_date, day_revision_id: first.day_revision_id });
-    }
-    let definition = await post(`${hr}/document-definitions`, { company_id: config.company_id, definition_id: config.definition_id, document_type_code: "HR.LEAVE.REQUEST", catalog_version: "hr-product-entry-v1", definition_version: 1, approval_policy_ref: config.approval_policy_id, template_definition: { template_kind: "FIELD_LIST", title: { default: "Leave request", editable: true, required: true }, fields: [{ key: "leave_class", label: "Leave class", control: "SELECT", required: true, options: ["ANNUAL_LEAVE"] }, { key: "leave_dates", label: "Dates", control: "DATE_RANGE", required: true }, { key: "quantity_minutes", label: "Minutes", control: "NUMBER", required: true }] } });
-    for (const target of ["REVIEWED", "ADMITTED_INACTIVE", "ACTIVE"]) {
-      definition = await post(`${hr}/document-definitions/${config.definition_id}:transition`, { company_id: config.company_id, expected_version: definition.activation.version, target_state: target, ...(target === "ACTIVE" ? { effective_from: config.activation_time } : {}) });
     }
     await attendance();
     const screenshot = await capture("003_attendance-product-review.png");
@@ -134,7 +136,7 @@ async function execute() {
 try {
   console.log(JSON.stringify(await execute()));
 } catch (error) {
-  console.log(JSON.stringify({ status: "FAIL", phase, error: error.message, secret_included: false }));
+  console.log(JSON.stringify({ status: "FAIL", phase, error: error.message, completed_commands: commandReceipts, secret_included: false }));
   process.exitCode = 1;
 } finally {
   await context.close();

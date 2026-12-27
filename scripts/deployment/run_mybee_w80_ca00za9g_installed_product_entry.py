@@ -52,6 +52,10 @@ def browser_phase(env, config, profile_file, phase, password):
     except (ValueError, IndexError) as exc:
         raise RuntimeError("HR_SETUP_BROWSER_RECEIPT_INVALID:" + phase) from exc
     if result.returncode or proof.get("status") != "PASS":
+        receipt = Path(config["screenshot_dir"]) / (phase + "-failure-receipt.json")
+        receipt.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        receipt.write_text(json.dumps(proof, indent=2), encoding="utf-8")
+        receipt.chmod(0o600)
         # Browser errors contain only public path/status/typed error, never bodies.
         raise RuntimeError(
             "HR_SETUP_BROWSER_FAILED:"

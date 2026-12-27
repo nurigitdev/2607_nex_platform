@@ -113,7 +113,11 @@ def test_product_entry_browser_receipt_is_bounded_and_private(
     else:
         with pytest.raises(RuntimeError, match="HR_SETUP_BROWSER_") as exc:
             entry.browser_phase(
-                {}, {}, tmp_path / "profile.json", "unit", "unit-private"
+                {},
+                {"screenshot_dir": str(tmp_path)},
+                tmp_path / "profile.json",
+                "unit",
+                "unit-private",
             )
         assert "unit-private" not in str(exc.value)
 
