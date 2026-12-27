@@ -103,7 +103,7 @@ def test_canonical_signed_trust_and_process_wiring_are_reused() -> None:
     assert grants["NEX_AE_TO_EOS_SERVICE_TOKEN"] == (
         "nex-ae-api",
         "nex-eos",
-        ("service:call",),
+        ("service:call", "hr:document-catalog:manage", "hr:attendance-day:reconcile"),
     )
     assert grants["NEX_EOS_TO_OA_SERVICE_TOKEN"] == (
         "nex-eos",
