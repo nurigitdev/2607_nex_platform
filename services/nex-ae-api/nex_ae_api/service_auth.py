@@ -14,6 +14,7 @@ AE_OUTBOUND_TOKEN_ENV_BY_AUDIENCE = {
     "nex-wc": "NEX_AE_TO_WC_SERVICE_TOKEN",
     "nex-eos": "NEX_AE_TO_EOS_SERVICE_TOKEN",
     "nex-wa": "NEX_AE_TO_WA_SERVICE_TOKEN",
+    "nex-hr": "NEX_AE_TO_HR_SERVICE_TOKEN",
 }
 
 

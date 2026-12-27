@@ -1,14 +1,20 @@
 """Mocked transports validate public composition, not installed acceptance."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from nex_ae_api.attendance_facade import HttpHrAttendanceClient
 from nex_ae_api.electronic_approval_facade import ElectronicApprovalFacadeError
 from nex_ae_api.hr_setup_facade import SETUP_PATHS, register_hr_setup_facade
+from nex_ae_api.service_auth import (
+    AeOutboundServiceTokenError,
+    resolve_ae_outbound_service_token,
+)
 from nex_hr.app import create_hr_app
 from nex_runtime import issue_mock_service_token, issue_mock_user_token
 from nex_runtime.hr_setup_contracts import (
@@ -26,6 +32,33 @@ from test_nex_eos_mybee_w80_ca00za9g_product_commands import (
 )
 from test_nex_hr_mybee_w80_ca00za9c_verified_effects import bridge
 from test_nex_hr_mybee_w80_ca00za9g_setup_commands import seeded_commands
+
+
+def test_installed_hr_address_and_signed_audience_are_explicit():
+    root = Path(__file__).resolve().parents[1]
+    compose = yaml.safe_load(
+        (root / "deployment/compose/canonical-platform.override.yaml").read_text()
+    )
+    env = compose["services"]["nex-ae-api"]["environment"]
+    assert env["NEX_HR_BASE_URL"] == "https://hr.nex-staging.test:8443"
+    assert env["NEX_AE_TO_HR_SERVICE_TOKEN_REF"].startswith("secret://openbao/")
+    assert (
+        resolve_ae_outbound_service_token(
+            None,
+            audience="nex-hr",
+            environ={
+                "NEX_SERVICE_TOKEN_ROLLOUT_PROFILE": "SIGNED_ONLY",
+                "NEX_AE_TO_HR_SERVICE_TOKEN": "unit-token",
+            },
+        )
+        == "unit-token"
+    )
+    with pytest.raises(AeOutboundServiceTokenError):
+        resolve_ae_outbound_service_token(
+            None,
+            audience="nex-hr",
+            environ={"NEX_SERVICE_TOKEN_ROLLOUT_PROFILE": "SIGNED_ONLY"},
+        )
 
 
 class EosClient:
