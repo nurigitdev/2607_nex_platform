@@ -1,11 +1,14 @@
 """DB-free builder/recovery orchestration, never a signed/installed PASS."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import run_mybee_w80_ca00za9f_installed_trust as trust
 import run_mybee_w80_ca00za9g_installed_product_entry as entry
+import run_product_runtime_deployment_audit as deployment_audit
+import yaml
 
 from scripts.quality import (
     build_mybee_w80_ca00yb7_organization_read_artifacts as artifacts,
@@ -15,6 +18,237 @@ from scripts.quality import build_mybee_w80_ca00za9ea_read_admission as ea
 from scripts.quality import build_mybee_w80_ca00za9ea_read_release as ea_release
 from scripts.quality import build_mybee_w80_ca00za9g_read_admission as current
 from scripts.quality import build_mybee_w80_ca00za9g_read_release as current_release
+
+
+def test_historical_baseline_freeze_binds_git_bytes_and_refuses_rewrite(
+    monkeypatch, tmp_path
+):
+    raw = json.dumps(
+        {"openapi": "3.1.0", "paths": {"/unit": {"get": {"operationId": "UNIT.READ"}}}}
+    ).encode()
+    previous = {
+        "openapi": {"path": "contracts/unit.openapi.yaml", "sha256": common._hash(raw)},
+        "content_hash": "sha256:" + "1" * 64,
+        "operations": [
+            {
+                "canonical_operation_id": "UNIT.READ",
+                "openapi_operation_ref": "#/paths/~1unit/get",
+            }
+        ],
+    }
+    (tmp_path / "old.json").write_text(json.dumps(previous))
+    commands = []
+
+    def git(command, **kwargs):
+        commands.append(command)
+        assert kwargs["cwd"] == tmp_path
+        return raw
+
+    monkeypatch.setattr(common.subprocess, "check_output", git)
+    arguments = {
+        "root": tmp_path,
+        "previous_path": Path("old.json"),
+        "baseline_path": Path("baseline.json"),
+        "source_revision": "immutable-unit",
+    }
+    common.freeze_baseline(**arguments)
+    before = (tmp_path / "baseline.json").read_bytes()
+    common.freeze_baseline(**arguments)
+    assert commands[0] == ["git", "show", "immutable-unit:contracts/unit.openapi.yaml"]
+    assert (tmp_path / "baseline.json").read_bytes() == before
+    with pytest.raises(ValueError, match="Refusing"):
+        common.freeze_baseline(**{**arguments, "source_revision": "changed-unit"})
+    previous["openapi"]["sha256"] = "sha256:" + "0" * 64
+    (tmp_path / "old.json").write_text(json.dumps(previous))
+    with pytest.raises(ValueError, match="Historical source"):
+        common.freeze_baseline(**arguments)
+
+
+@pytest.mark.parametrize("status", ["SOURCE_ADMITTED", "PASS", "FAIL"])
+def test_product_entry_cli_records_only_bounded_receipt(
+    monkeypatch, tmp_path, capsys, status
+):
+    report = tmp_path / "receipt.json"
+    loaded = []
+    monkeypatch.setattr(
+        entry.sys,
+        "argv",
+        [
+            "unit",
+            "--execute",
+            "--env-file",
+            str(tmp_path / "private.env"),
+            "--report",
+            str(report),
+        ],
+    )
+    monkeypatch.setattr(entry, "load_env_file", loaded.append)
+    monkeypatch.setattr(
+        entry,
+        "run_acceptance",
+        lambda *a, **k: {"status": status, "secret_included": False},
+    )
+    assert entry.main() == (1 if status == "FAIL" else 0)
+    assert json.loads(report.read_text())["status"] == status
+    assert loaded == [tmp_path / "private.env"]
+    assert status.lower() in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("mode", ["pass", "drift", "non-strict", "compile-error"])
+def test_prior_read_builder_cli_preserves_immutable_and_strict_contract(
+    monkeypatch, tmp_path, mode
+):
+    base = artifacts.base
+    for name in (
+        "ADMISSION",
+        "D04_MANIFEST",
+        "D12_MANIFEST",
+        "PACK_VERSION",
+        "ACTIVATION_OWNER",
+    ):
+        monkeypatch.setattr(base, name, getattr(base, name))
+    monkeypatch.setattr(common, "ROOT", tmp_path)
+    monkeypatch.setattr(common, "freeze_baseline", lambda: None)
+    monkeypatch.setattr(common, "build_admission", lambda: {"unit": "contract"})
+    monkeypatch.setattr(base, "_pack_manifest", lambda *a, **k: {"unit": k})
+    monkeypatch.setattr(base, "_tool_catalog", lambda: {})
+    monkeypatch.setattr(base, "_compile", lambda value: {})
+    monkeypatch.setattr(
+        base, "_verify", lambda *a: ["unit-invalid"] if mode == "compile-error" else []
+    )
+    monkeypatch.setattr(base, "OPENAPI_HASH_STRICT", mode != "non-strict")
+    for relative in (
+        common.ADMISSION,
+        Path("domains/mybee/skills/d04_accounting/input"),
+        Path("domains/mybee/skills/d12_project/input"),
+    ):
+        (tmp_path / relative).parent.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(common.sys, "argv", ["unit", "--write", "--freeze-baseline"])
+    if mode in {"non-strict", "compile-error"}:
+        with pytest.raises(ValueError, match="Strict|admission failed"):
+            common.main()
+    else:
+        assert common.main() == 0
+        monkeypatch.setattr(common.sys, "argv", ["unit"])
+        if mode == "drift":
+            (tmp_path / common.ADMISSION).write_text("{}")
+            with pytest.raises(ValueError, match="drift"):
+                common.main()
+        else:
+            assert common.main() == 0
+
+
+@pytest.mark.parametrize(
+    "mode,expected",
+    [
+        ("active-demo", "Demo runtime"),
+        ("active-env", "Demo AE environment"),
+        ("product-demo", "Demo boundary"),
+        ("empty", "entrypoint is empty"),
+        ("wrapper", "wrapper target drift"),
+        ("transparent", "not transparent"),
+        ("fixture", "fixture-like business input"),
+        ("command", "canonical product entrypoint"),
+        ("environment", "environment is unavailable"),
+        ("executors", "executor profile is incomplete"),
+        ("package-fixtures", "fixtures are packaged"),
+        ("admission", "admission is not packaged"),
+        ("historical", "historical Golden A"),
+        ("registry", "Registry has drifted"),
+    ],
+)
+def test_current_deployment_audit_rejects_independent_residue_and_configuration_drift(
+    tmp_path, mode, expected
+):
+    root = Path(__file__).resolve().parents[1]
+    registry = (
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v14.json"
+    )
+    for relative in dict.fromkeys(
+        (
+            *deployment_audit.ACTIVE_DEPLOYMENT_PATHS,
+            *deployment_audit.CANONICAL_DEPLOYMENT_ENTRYPOINTS,
+            *deployment_audit.LEGACY_DEPLOYMENT_WRAPPERS,
+            *deployment_audit.PRODUCT_RUNTIME_PATHS,
+            registry,
+        )
+    ):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / relative).read_bytes())
+    relative, text = None, None
+    if mode in {"active-demo", "active-env"}:
+        relative = deployment_audit.ACTIVE_DEPLOYMENT_PATHS[0]
+        text = (tmp_path / relative).read_text() + (
+            "\n# nex_ae_api.demo_runtime"
+            if mode == "active-demo"
+            else "\n# NEX_AE_DEMO_UNIT"
+        )
+    elif mode in {"product-demo", "fixture"}:
+        relative = deployment_audit.PRODUCT_RUNTIME_PATHS[0]
+        text = (tmp_path / relative).read_text() + (
+            "\n# nex_ae_api.demo_runtime"
+            if mode == "product-demo"
+            else "\n# protected_input"
+        )
+    elif mode == "empty":
+        relative, text = deployment_audit.CANONICAL_DEPLOYMENT_ENTRYPOINTS[0], ""
+    elif mode in {"wrapper", "transparent"}:
+        relative = next(iter(deployment_audit.LEGACY_DEPLOYMENT_WRAPPERS))
+        source = (tmp_path / relative).read_text()
+        text = (
+            source.replace("_TARGET =", "_OTHER =")
+            if mode == "wrapper"
+            else source.replace("sys.modules[__name__] =", "_result =")
+        )
+    elif mode in {"command", "environment", "executors"}:
+        relative = "deployment/compose/canonical-platform.override.yaml"
+        value = yaml.safe_load((tmp_path / relative).read_text())
+        worker = value["services"]["nex-ae-agent-runtime-worker"]
+        if mode == "command":
+            worker["command"] = ["python", "incorrect"]
+        elif mode == "environment":
+            worker["environment"] = None
+        else:
+            worker["environment"]["NEX_AE_AGENT_WORKER_EXECUTOR_KINDS"] = "LOCAL_SKILL"
+        text = yaml.safe_dump(value)
+    elif mode == "registry":
+        relative = registry
+        value = json.loads((tmp_path / relative).read_text())
+        value["registrations"] = []
+        text = json.dumps(value)
+    else:
+        relative = "deployment/oci/canonical-platform-ae-runtime.Containerfile"
+        source = (tmp_path / relative).read_text()
+        text = (
+            source.replace("ae-mybee-m1-runtime-admission.v14.json", "unadmitted.json")
+            if mode == "admission"
+            else source
+            + (
+                "\nCOPY --chown=65532:65532 fixtures /app/fixtures"
+                if mode == "package-fixtures"
+                else "\n# golden-a"
+            )
+        )
+    (tmp_path / relative).write_text(text)
+    proof = deployment_audit.audit_product_runtime_deployment(tmp_path)
+    assert proof["status"] == "FAIL" and any(
+        expected in issue for issue in proof["issues"]
+    )
+
+
+@pytest.mark.parametrize("error", [False, True])
+def test_deployment_audit_cli_has_atomic_failure_receipt(monkeypatch, tmp_path, error):
+    def audited():
+        if error:
+            raise ValueError("unit missing contract")
+        return {"status": "PASS"}
+
+    monkeypatch.setattr(deployment_audit, "audit_product_runtime_deployment", audited)
+    report = tmp_path / "audit.json"
+    assert deployment_audit.main(["--report", str(report)]) == int(error)
+    assert json.loads(report.read_text())["status"] == ("FAIL" if error else "PASS")
+    assert not report.with_suffix(".json.tmp").exists()
 
 
 @pytest.mark.parametrize("outcome", ["pass", "public-failure", "cleanup-failure"])

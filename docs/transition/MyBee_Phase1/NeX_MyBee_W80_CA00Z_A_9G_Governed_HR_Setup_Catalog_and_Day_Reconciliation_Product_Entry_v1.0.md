@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9G Governed HR Product Entry Closure
 
 - Date: `2026-12-27`.
-- Status: `IMPLEMENTING`.
+- Status: `IMPLEMENTED_INSTALLED_HISTORY_BLOCKED`.
 - Parent: A.9 remains open; Stage B remains blocked until installed acceptance.
 - Entry: `2e81d081`; prior Full Gate Python lanes pass, aggregate statement
   coverage is 95.967410% against the unchanged 96% floor.
@@ -68,3 +68,13 @@ acceptance remains serial; focused mocked transports remain component tests.
 Record screenshots only after real DOM assertions, numbered from `001_`.
 No DGX request is needed for attendance configuration or approval commands.
 No push is included in this task.
+
+## Execution Update
+
+Source, actual four-owner PostgreSQL and clean-source OCI are implemented.
+Installed public setup/catalog/event commands succeed, but a newly provisioned
+organization cannot prove the previous month's workforce: EOS returns
+`404 HISTORICAL_ORGANIZATION_NOT_EFFECTIVE`. Do not backdate history rows or
+change the installed clock to manufacture acceptance. The full business
+journey remains blocked pending an explicit historical-foundation/admission
+decision. See the Slice record for independent quality/packaging results.

@@ -1,14 +1,31 @@
 # W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
 
 - Date: `2026-12-27`.
-- Parent status: `BLOCKED_PUBLIC_PRODUCT_ENTRY`.
-- Repository Full Gate: `FAIL_STATEMENT_COVERAGE`.
+- Parent status: `BLOCKED_HISTORICAL_ORGANIZATION_AUTHORITY_AND_COVERAGE`.
+- Repository Full Gate: latest G-R2 `FAIL_STATEMENT_COVERAGE`.
 - Installed attendance business acceptance: `NOT_PASSED`.
 - Stage-B entry: `BLOCK`.
-- Image and R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
+- Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
 - Verified reconciliation and evidence commits were approved; no push.
 
-## Executed Boundaries
+## Current G Follow-Up
+
+[A.9G implementation and execution](mybee_phase1_w80_ca00za9g_governed_hr_product_entry.md)
+implements the previously missing governed public entries. Actual installed
+setup/catalog/event calls pass after correcting the AE-to-HR URL wiring. The
+remaining business prerequisite is proved historical organization/workforce
+authority: the day command rejects a new organization's prior-month selector
+with `HISTORICAL_ORGANIZATION_NOT_EFFECTIVE`. No history/clock bypass is made.
+Packaging and zero-residue checks pass, but full installed attendance, restart
+and DR acceptance are not granted.
+
+G-R2 at `f9da793e` passes every Python lane (27826 passed/255 opt-in skips) and
+fails the unchanged aggregate statement floor at 95.919419%; branch 94.123046%.
+Additional test-only hardening passes 179 focused cases. Fresh Full Gate is
+pending; no supplemental coverage is substituted for that run. The original
+parent-run evidence below is historical and remains unchanged.
+
+## Original Executed Boundaries
 
 | Boundary | Result | Meaning |
 |---|---|---|
@@ -61,7 +78,7 @@ and zero attendance-schema residue. WC/EOS/WA/HR test roles remain SUPERUSER.
 No global role privileges, public business rows or triggers were modified by
 the entry audit. Local installed trust is not production least-privilege proof.
 
-## Product Entry Blockers
+## Original Product Entry Blockers
 
 1. Work calendar release, schedule policy/assignment and attendance-source
    registration/identity mapping have HR internal POST handlers, but no admitted
@@ -107,7 +124,7 @@ HR PostgreSQL result alone cannot repair canonical aggregate coverage. A future
 coverage follow-up must retain floors/classification boundaries and rerun the
 canonical Full Gate, rather than relabel this failed run.
 
-## Recommended Resume
+## Original Resume Recommendation
 
 First freeze a short `.9G: Governed HR Setup, Catalog Activation, and
 Day-Reconciliation Product Entry Closure`. Reuse existing OA/EOS/HR ownership,

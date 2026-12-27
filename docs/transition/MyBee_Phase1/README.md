@@ -293,8 +293,16 @@ EOS-only day reconciliation with fresh human/company authority. The explicit
 attendance-administrator profile grants no implicit setup rights to existing
 users. New immutable compatibility/admission/activation versions preserve prior
 bytes and existing NSL capabilities. Protected actual four-owner PostgreSQL
-and HR regression: 638 PASS, HR 98.95% statement/97.85% branch. Clean-source
-OCI/Compose and fresh Full Gate are pending; parent A.9 and Stage B remain open.
+and HR regression initially: 638 PASS, HR 98.95% statement/97.85% branch.
+Clean-source ten-image OCI/AE bundle PASS; actual installed preparation records
+twelve successful public calls. Past-period reconciliation correctly refuses
+the newly created organization's unproven history. Full attendance acceptance
+and Stage B remain blocked; no historical clock/DB workaround is admitted.
+The complete G-R2 Python phase passes (27826 passed/255 skips), but Full Gate
+fails statement coverage 95.92% < 96%; branch is 94.12% >= 94%. Additional
+test-only hardening passes 179 focused cases; a fresh Full Gate is pending.
+The strict HR/actual PostgreSQL rerun passes 678 tests with 99.72%/98.92%; Web
+unit/React regressions pass 458/273 cases. These do not replace the Full Gate.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

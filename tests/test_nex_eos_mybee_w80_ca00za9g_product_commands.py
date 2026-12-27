@@ -13,6 +13,7 @@ from nex_eos import EOS_METADATA
 from nex_eos.approval_policies import (
     ApprovalPolicyInput,
     ApprovalPolicyStageInput,
+    EosApprovalPolicyError,
     SqlAlchemyEosApprovalPolicyRepository,
 )
 from nex_eos.electronic_approval_catalog import (
@@ -25,9 +26,65 @@ from nex_eos.hr_workforce_authority import HrWorkforceAuthorityError
 from nex_runtime import issue_mock_service_token
 from nex_runtime.hr_setup_contracts import HR_CATALOG_SCOPE, HR_DAY_RECONCILE_SCOPE
 from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from test_nex_hr_mybee_w80_ca00za9g_setup_commands import NOW
+
+
+@pytest.mark.parametrize(
+    "failure,status",
+    [
+        ("missing", 503),
+        ("caller", 403),
+        ("unauthenticated", 401),
+        ("storage", 503),
+        ("value", 422),
+        ("catalog", 409),
+        ("policy", 409),
+    ],
+)
+def test_product_command_api_rejects_missing_authority_and_dependency_failures(
+    product, failure, status
+):
+    service, _, company, policy = product
+    app = FastAPI()
+    register_hr_product_routes(app)
+    if failure != "missing":
+        app.state.eos_hr_product_commands = service
+    if failure in {"storage", "value", "catalog", "policy"}:
+
+        def failed(**kwargs):
+            raise {
+                "storage": SQLAlchemyError("private connection detail"),
+                "value": ValueError("private malformed storage"),
+                "catalog": EosElectronicApprovalCatalogError(
+                    "UNIT_CATALOG_CONFLICT", "catalog conflict", status_code=409
+                ),
+                "policy": EosApprovalPolicyError(
+                    "UNIT_POLICY_CONFLICT", "policy conflict", status_code=409
+                ),
+            }[failure]
+
+        service.publish = failed
+    token = issue_mock_service_token(
+        service_id="nex-wc" if failure == "caller" else "nex-ae-api",
+        audience="nex-eos",
+        scopes=("service:call", HR_CATALOG_SCOPE),
+    ).access_token
+    headers = {
+        "Authorization": "Bearer "
+        + ("invalid" if failure == "unauthenticated" else token),
+        "X-NeX-Tenant-Id": "T100",
+        "X-NeX-Subject-Id": "admin",
+    }
+    response = TestClient(app).post(
+        "/internal/v1/hr/document-definitions",
+        headers=headers,
+        json=definition(company, policy),
+    )
+    assert response.status_code == status, response.text
+    assert "private" not in response.text
 
 
 @pytest.fixture

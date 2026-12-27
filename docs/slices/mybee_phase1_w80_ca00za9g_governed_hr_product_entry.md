@@ -2,8 +2,9 @@
 
 - Date: `2026-12-27`.
 - Source entry: `2e81d0815a6165a41f7d14ec51b71e809dc23776`.
-- Status: `SOURCE_AND_PROTECTED_POSTGRES_VERIFIED`.
-- Installed acceptance and fresh Repository Full Gate: pending clean-source run.
+- Status: `IMPLEMENTED_INSTALLED_HISTORY_BLOCKED`.
+- Installed public preparation: verified; full attendance acceptance blocked.
+- Latest complete Python phase: PASS; Full Gate fails statement coverage.
 - Parent A.9: open. Stage B: `BLOCK`. Commit approved; push prohibited.
 
 ## Implemented Boundary
@@ -74,8 +75,72 @@ Local ignored evidence: `reports/quality/w80-ca00za9g-*` and
 logs. Separate strict HR coverage must not be combined to relabel the failed
 parent R2 Full Gate.
 
-Next: verified-source commit, complete ten-image OCI set and AE NSL bundle,
-actual installed public commands/restart/residue, then a fresh canonical
-two-lane `ca00i7` Full Gate with the unchanged 96%/94% floors. Record each final
-result independently. This setup child does not grant the parent electronic
-approval/effect/ACK-loss/DR acceptance or Stage-B admission.
+## Clean-Source Packaging And Installed Execution
+
+Product source: `a92c3e3572aa1e3fe418a0abdbaf30b38b5a4655`.
+All ten OCI images, ten manifest digests/non-root checks and twelve background
+package checks PASS. AE NSL bundle verification PASS; wheel and 18 capabilities
+are unchanged. No registry push or DGX request occurs. Release-set digest:
+`sha256:113e0b4dfd321dbac31f3d084c63a99f854234fe7d4155155e104adbf72d1be2`.
+AE image: `sha256:63b07ca58eafc93930a2d6559221ada0ce1e8e134372e46449aba333d283916e`.
+
+Installed attempts are preserved, not relabeled. R1 finds the test runner's Web
+startup omission; R2 rejects missing employee contact input. R3 finds a real
+Compose wiring defect: AE lacks an explicit HR URL and uses localhost. The
+explicit AE HR endpoint and outbound audience mapping are corrected, with 46
+focused regressions PASS, then all images are rebuilt from clean product source.
+
+R4 logs in actual Platform/Tenant/attendance administrators, creates Tenant,
+foundation, organization, employee and approval policy through public AE APIs.
+Twelve subsequent public calls return 200: calendar release/replay, policy,
+assignment, source, mapping, catalog publication/three activation stages and two
+operator events. The day command reaches EOS authority and returns
+`404 HISTORICAL_ORGANIZATION_NOT_EFFECTIVE`: organization creation history has
+`effective_at=created_at`, so a newly created Tenant cannot establish the prior
+month's roster merely by entering an earlier membership valid-from date.
+
+This is a historical-authority prerequisite, not permission to seed owner rows
+or forge past OA/workforce receipts. No installed clock/history adjustment is
+made. Month close/restart business acceptance is NOT PASSED. All four attempts
+finish with zero generated schemas, containers, networks and volumes. Two real
+login-session screenshots (`001_`, `002_`) are retained; no nonexistent day or
+month-close screen is claimed. The only DB bootstrap is operational root and
+invitation credentials, as in the existing administration runner.
+
+Receipts: `reports/deployment/mybee-w80-ca00za9g-r4-oci-image-build.json`,
+`mybee-w80-ca00za9g-r4-ae-runtime-image.json`, and
+`mybee-w80-ca00za9g-installed-product-entry-r{1,2,3,4}.json` in that directory.
+The bounded command receipt/screenshots are under
+`reports/mybee/w80-ca00za9g-nex-hr-product-entry-9a15ee60f797/`.
+
+## Repository Coverage Follow-Up
+
+The first Full Gate is stopped after two stale current-deployment assertions
+fail in AE; its partial evidence is not an aggregate PASS. Their exact current
+grant/lock expectations and one ownership digest are reconciled, 77 regressions
+PASS. The next complete Python phase at `f9da793e9f772843d08016cf392cad70f8ab03bb`
+passes all ten owner and all three post-owner lanes: 27826 passed, 255 opt-in
+skips, no failures/errors, 2111 files, 2956.634 seconds. Full Gate then FAILS:
+statement 95.919419% < 96%; branch 94.123046% >= 94%. Shell/Web closure is not
+executed by that failed run.
+
+Additional test-only hardening covers query tenant/company binding, SQL bind
+parameters, month-closed write denial, conflict mapping, bounded insert replay,
+malformed authority/effect/catalog contracts, immutable historical admission,
+deployment residue rejection and coverage-evidence guards. SQL transport unit
+tests are explicitly NOT engine/concurrency/installed proof; the protected
+actual PostgreSQL tests and opt-in boundaries remain separate and unchanged.
+Focused hardening: 179 PASS. Diagnostic recovered-line analysis is planning
+evidence only, never a substitute for a fresh canonical Full Gate.
+
+After test-only hardening, the strict actual four-owner PostgreSQL/HR rerun
+passes 678 tests, no skips, with HR 99.72% statement/98.92% branch (floors remain
+98%/96%). Default Web unit tests pass 458/458 and React tests pass 273/273.
+The full ownership inventory admits 2114 files with no missing/duplicate paths;
+existing classifications, exclusions and protected opt-ins remain unchanged.
+
+A fresh two-lane `ca00i7` Full Gate with unchanged 96%/94% floors remains pending
+after this test-only follow-up. This child grants neither the parent electronic
+approval/effect/ACK-loss/DR acceptance nor Stage-B admission. Next business
+decision is historical organization/workforce onboarding and its valid-time
+boundary, before resuming installed past-period attendance.

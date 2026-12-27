@@ -8,7 +8,7 @@ import pytest
 import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from nex_ae_api.attendance_facade import HttpHrAttendanceClient
+from nex_ae_api.attendance_facade import AttendanceFacadeError, HttpHrAttendanceClient
 from nex_ae_api.electronic_approval_facade import ElectronicApprovalFacadeError
 from nex_ae_api.hr_setup_facade import SETUP_PATHS, register_hr_setup_facade
 from nex_ae_api.service_auth import (
@@ -59,6 +59,51 @@ def test_installed_hr_address_and_signed_audience_are_explicit():
             audience="nex-hr",
             environ={"NEX_SERVICE_TOKEN_ROLLOUT_PROFILE": "SIGNED_ONLY"},
         )
+
+
+@pytest.mark.parametrize("failure", ["identity", "shape", "owner-error"])
+def test_public_setup_owner_response_fails_closed(failure):
+    class HrClient:
+        def project(self, *args, **kwargs):
+            if failure == "owner-error":
+                raise AttendanceFacadeError(
+                    503, "unit.owner_unavailable", "Owner unavailable", True
+                )
+            payload = kwargs["payload"]
+            return {
+                "schema_version": "hr.setup-command-result.v1",
+                "tenant_id": "foreign-tenant" if failure == "identity" else "T100",
+                "actor_subject_id": "owner",
+                "company_id": payload["company_id"],
+                "operation_id": payload["operation_id"],
+                "canonical_operation_id": "HR.ATTENDANCE_SOURCE.REGISTER",
+                "entity_id": str(uuid4()) if failure == "identity" else "malformed",
+                "semantic_hash": "sha256:" + "1" * 64,
+                "command_hash": "sha256:" + "2" * 64,
+                "authority_revision_hash": "sha256:" + "3" * 64,
+                "admission_state": "APPLIED",
+                "replayed": False,
+            }
+
+    app = FastAPI()
+    register_hr_setup_facade(app, hr_client=HrClient())
+    token = issue_mock_user_token(
+        tenant_id="T100",
+        user_id="owner",
+        audience="nex-ae-api",
+        scopes=("workspace:use", "hr:attendance-source:write"),
+    ).access_token
+    response = TestClient(app).post(
+        "/api/v1/hr/attendance-sources",
+        headers={"Authorization": "Bearer " + token},
+        json={
+            "operation_id": str(uuid4()),
+            "company_id": str(uuid4()),
+            "source_system": "OPERATOR_IMPORT",
+            "caller_service_id": "nex-ae-api",
+        },
+    )
+    assert response.status_code == (503 if failure == "owner-error" else 502)
 
 
 class EosClient:
