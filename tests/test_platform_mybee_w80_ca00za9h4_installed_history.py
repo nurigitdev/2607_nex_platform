@@ -1,6 +1,7 @@
 """DB-free orchestration only, never a signed/installed acceptance receipt."""
 
 import json
+import subprocess
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
@@ -40,6 +41,33 @@ def test_profile_is_input_only_and_preserves_g_contract():
         "009_attendance-month-closed.png",
         "010_attendance-after-restart.png",
     ]
+
+
+def test_browser_gate_selection_uses_case_identity_not_generic_or_duplicate_titles():
+    result = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+import assert from 'node:assert/strict';
+import {selectDocumentApprovalGate as select} from './apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9h4History.mjs';
+const document={approval_case_id:'case-A'};
+const gate={gate_id:'gate-A',title:'generic list title',approval_target_ref:'eos.scoped-approval-case:case-A',approval_domain:'BUSINESS_FORMAL',approval_provider_type:'EOS',state:'PENDING',participation_type:'DECISION'};
+assert.equal(select([{...gate,approval_target_ref:'eos.scoped-approval-case:case-B'},gate],document).index,1);
+assert.equal(select([{...gate,participation_type:'REFERENCE'}],document),null);
+assert.equal(select([{...gate,state:'APPROVED'}],document),null);
+assert.throws(()=>select([gate,gate],document),/AMBIGUOUS/);
+assert.throws(()=>select([],{}),/INVALID/);
+console.log('case_selector_unit=pass');
+""",
+        ],
+        cwd=history.ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "case_selector_unit=pass"
 
 
 @pytest.mark.parametrize(
@@ -292,9 +320,12 @@ def test_signed_denial_checks_owner_reason_not_just_public_status(
         lambda *a: (actual_status, {"error_code": actual_code}),
     )
     if valid:
-        assert history.signed_workforce_denial(
-            {}, {}, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"
-        )["error_code"] == actual_code
+        assert (
+            history.signed_workforce_denial(
+                {}, {}, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"
+            )["error_code"]
+            == actual_code
+        )
     else:
         with pytest.raises(RuntimeError, match="SIGNED_OWNER_DENIAL_DIFFERED"):
             history.signed_workforce_denial(

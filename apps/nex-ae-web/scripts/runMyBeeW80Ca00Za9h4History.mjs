@@ -25,6 +25,14 @@ export function historicalSource(config, { correction = false } = {}) {
   };
 }
 
+export function selectDocumentApprovalGate(gates, document) {
+  if (!Array.isArray(gates) || typeof document.approval_case_id !== "string" || !document.approval_case_id) throw new Error("HR_HISTORY_CASE_SELECTION_INVALID");
+  const target = `eos.scoped-approval-case:${document.approval_case_id}`;
+  const candidates = gates.map((gate, index) => ({ gate, index })).filter(({ gate }) => gate.approval_target_ref === target && gate.approval_domain === "BUSINESS_FORMAL" && gate.approval_provider_type === "EOS" && gate.state === "PENDING" && gate.participation_type === "DECISION");
+  if (candidates.length > 1) throw new Error("HR_HISTORY_CASE_SELECTION_AMBIGUOUS");
+  return candidates[0] ?? null;
+}
+
 export async function runHistoryBrowser(config, phase, env = process.env) {
   const browser = await chromium.launch({
     headless: env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
@@ -93,16 +101,25 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     });
     return request(page, "POST", path + ":submit", { effective_at: at, expected_version: draft.version, expected_revision: draft.current_revision_no, content_hash: draft.current_revision.content_hash, preview_hash: preview.preview_hash, selected_approvers: selected });
   }
-  async function decide(page, title, decision, screenshot) {
+  async function decide(page, document, decision, screenshot) {
     await page.goto(origin + "/approvals", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "승인함", exact: true })).toBeVisible();
-    let item;
+    let selected, gates;
     await expect.poll(async () => {
+      const inbox = await request(page, "GET", "/ae-api/api/v1/approval-gates");
+      gates = inbox.gates;
+      selected = selectDocumentApprovalGate(gates, document);
       await page.getByRole("button", { name: "새로고침", exact: true }).click();
-      item = page.getByLabel("대기 중인 승인 요청").getByRole("button").filter({ hasText: title }).first();
-      return item.count();
-    }, { timeout: 120_000 }).toBe(1);
-    await item.click();
+      return Boolean(selected);
+    }, { timeout: 120_000 }).toBe(true);
+    const items = page.getByLabel("대기 중인 승인 요청").getByRole("button");
+    await expect(items).toHaveCount(gates.length);
+    await items.nth(selected.index).click();
+    const projection = await request(page, "GET", `/ae-api/api/v1/approval-gates/${selected.gate.gate_id}/user-projection`);
+    requireValue(projection.gate_id === selected.gate.gate_id && projection.approval_target_ref === selected.gate.approval_target_ref && projection.title === document.current_revision.title, "REVIEW_CASE_BINDING_DIFFERED");
+    await expect(page.getByRole("heading", { name: document.current_revision.title, exact: true })).toBeVisible();
+    requireValue(typeof projection.summary === "string" && projection.summary.length > 0, "REVIEW_CONTENT_MISSING");
+    await expect(page.getByText(projection.summary, { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "승인 결정", exact: true })).toBeVisible();
     await capture(page, screenshot);
     const response = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/decisions"));
@@ -163,7 +180,7 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
       await documentScreen(page, config.history_title, "결재 중");
       await capture(page, "005_history-awaiting-independent-review.png");
       const reviewer = await session("reviewer");
-      const decisionId = await decide(reviewer, config.history_title, "APPROVE", "006_independent-wc-history-review.png");
+      const decisionId = await decide(reviewer, submitted, "APPROVE", "006_independent-wc-history-review.png");
       const approved = await terminal(page, config.history_document_id, "APPROVED");
       await documentScreen(page, config.history_title, "승인");
       await capture(page, "007_approved-historical-source.png");
@@ -180,14 +197,14 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     await capture(page, "011_source-proof-after-restart.png");
     const rejectedTitle = config.history_title + " rejected input";
     const rejected = await createSource(page, config.rejected_document_id, rejectedTitle, historicalSource(config));
-    await submit(page, rejected);
+    const rejectedSubmission = await submit(page, rejected);
     const reviewer = await session("reviewer");
-    await decide(reviewer, rejectedTitle, "REJECT", "012_source-rejection-review.png");
+    await decide(reviewer, rejectedSubmission, "REJECT", "012_source-rejection-review.png");
     await terminal(page, config.rejected_document_id, "REJECTED");
     const correctionTitle = config.history_title + " reviewed correction";
     const correction = await createSource(page, config.correction_document_id, correctionTitle, historicalSource(config, { correction: true }));
-    await submit(page, correction);
-    await decide(reviewer, correctionTitle, "APPROVE", "013_correction-independent-review.png");
+    const correctionSubmission = await submit(page, correction);
+    await decide(reviewer, correctionSubmission, "APPROVE", "013_correction-independent-review.png");
     const corrected = await terminal(page, config.correction_document_id, "APPROVED");
     requireValue(corrected.admission.admission_hash !== approved.admission.admission_hash, "CORRECTION_NOT_VERSIONED");
     const hr = await session("hr");

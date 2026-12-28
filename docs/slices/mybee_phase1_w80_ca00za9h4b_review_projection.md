@@ -66,3 +66,29 @@ locks and source-bound failure evidence remain preserved.
   existing ownership rules and immutable locks remain unchanged.
 - Ruff/whitespace checks pass. Clean-source packaging, installed re-entry and
   Full Gate are pending; no installed/parent PASS is inferred from source gates.
+
+## Installed R6
+
+- Clean source `7398906c00825597450f4286f1156a523b939b9d` passes ten-image and
+  composed AE packaging and signed startup. Actual EOS review-display and AE
+  user-projection now return 200 with the exact source title and readable
+  1,103-character content. Five numbered screenshots and private diagnostics
+  are preserved in the R6 installed receipt/evidence directory.
+- The runner incorrectly required the raw WC inbox card to contain the source
+  title. That bounded list uses an existing generic title; detail uses the
+  separate owner projection. Do not alter WC publication identity or infer
+  financial context simply to satisfy a title selector.
+- Select the real PENDING decision item by the public submission receipt's
+  exact EOS case reference, rejecting ambiguous matches and reference-only
+  participation. Verify the fresh public projection's gate/case/title and
+  visible full content before any browser decision. A pure selector regression
+  covers duplicate titles, wrong case, terminal/reference items and ambiguity.
+- Selector/runner regression: 28 passed; no network mock or title-based
+  authority assumption is used in installed selection.
+- Cleanup passes: nine schemas removed; Docker containers/networks/volumes
+  zero; public data/index/trigger/migration snapshots unchanged.
+
+Raw WC inbox title enrichment for non-financial electronic documents remains a
+separate usability follow-up. H.4B does not claim to change that list contract
+or introduce unbounded per-item owner queries. Full source details must remain
+available through the protected owner projection in the meantime.
