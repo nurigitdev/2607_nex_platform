@@ -307,9 +307,13 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `IN_PROGRESS`, reusing G/canonical setup and actual WC delivery. The user
-  authorized validated H.3/H.4 commit and clean-source packaging/Full Gate,
-  without push. Installed/parent PASS is not yet granted.
+  is `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`. Clean-source packaging passes, but
+  actual public document preview proves a missing requester argument at the
+  generic workflow-to-organization-resolver boundary. H.4A is proposed for
+  a minimal generic correction and real-resolver regression, not fixture
+  authority. Nine schemas and Docker resources are removed; public inventory
+  is unchanged. The authorized Full Gate is deferred until installed re-entry.
+  Installed/parent PASS remains ungranted, and no push is performed.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.

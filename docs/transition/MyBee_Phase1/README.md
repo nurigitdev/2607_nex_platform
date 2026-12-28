@@ -340,9 +340,14 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is in progress with validated-source commit/packaging authorized and no push.
-Installed acceptance remains open. Component fixtures and the current directory are not
-substituted for historical authority; no new installed/Full Gate PASS is claimed.
+is `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`: clean-source packaging passes, but
+real document preview proves that the generic electronic approval workflow
+omits requester identity when calling the installed organization resolver.
+H.4A is proposed as a minimal generic correction; no authority fixture bypass
+is allowed. All nine generated schemas and Docker resources are removed, and
+public inventory is unchanged. Full Gate is deferred until installed re-entry.
+G/parent acceptance remains open; no new installed/Full Gate PASS or push is
+claimed.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

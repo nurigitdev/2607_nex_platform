@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `IN_PROGRESS`.
+- Status: `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -123,3 +123,69 @@ PASS is claimed by this in-progress record.
 - Preserve `mybee-w80-ca00za9h4-installed-history-r3.json`, screenshot/failure
   evidence and private diagnostics. Cleanup passed with unchanged public
   inventory and zero isolated-schema/container/network/volume residue.
+
+## Installed Attempt R4 And Product Blocker
+
+- Packaging passed at clean source
+  `9b0c975e4ebbe8efaa8702e9fd78dcecdf023026`; ten OCI images, their existing
+  background-process checks and the separately composed AE runtime passed.
+- Actual signed/public Tenant, organization, independent actor provisioning,
+  missing-history denial, definition activation, four concurrent DRAFT creates,
+  exact replay and changed-command refusal reached the real DRAFT screen.
+- Public document approval preview then returns HTTP 503,
+  `EOS_EA_WORKFLOW_UNAVAILABLE`, with detail `OA approver candidate authority
+  is unavailable`. This is a product composition gap, not a browser selector
+  or an OA network failure.
+- `EosElectronicApprovalWorkflowService._eligible_candidates()` receives the
+  owner/requester subject but omits `requester_subject_id` from the call to its
+  candidate source. Installed dependencies use
+  `EosOrganizationApprovalAuthoritySource`, which requires that identity to
+  resolve the current organization ancestry before any OA candidate request.
+  It raises `requester_subject_id is invalid`, wrapped as the observed 503.
+- The actual component composition reproduces the same failure without a DB,
+  network call, mocked positive authority or changed product source. The H.2
+  component candidate helper accepted arbitrary keyword inputs and did not
+  exercise this installed requester requirement. Its historical results remain
+  component-scoped; they are not recast as installed acceptance.
+- Source locations: `electronic_approval_workflow.py:369`,
+  `business_proposal_approval.py:266`, `dependencies.py:919` under NeX-EOS.
+
+Evidence:
+
+- `reports/deployment/mybee-w80-ca00za9h4-installed-history-r4.json`.
+- `reports/quality/w80-ca00za9h4-blocker-r4.json` includes the bounded component
+  reproduction, exact source, failure and cleanup decision.
+- Four numbered screenshots under
+  `reports/mybee/w80-ca00za9h4-nex-hr-history-f98f02bef39d/`; `004_` proves the
+  typed, unapproved source DRAFT. No pending/approved/month-close/restart
+  screenshot or PASS is claimed.
+- Private DEBUG API/Docker evidence under
+  `reports/private/nex-hr-history-f98f02bef39d/`; no credentials are included
+  in source or public receipts.
+- Cleanup passes: all nine generated schemas removed; Docker containers,
+  networks and volumes zero; public row/index/trigger/migration inventory
+  unchanged.
+
+## Proposed H.4A Corrective Boundary
+
+`W80-CA00Z-A.9H.4A: Requester-Scoped Electronic Approval Candidate Authority
+Closure` is proposed for explicit approval before changing the owner handler.
+
+1. Forward the actual document owner's `requester_subject_id` to the existing
+   generic organization candidate source; never substitute a reviewer, tenant
+   default, fixture or historical leader.
+2. Add regression coverage using the real organization candidate resolver and
+   repository composition, including distinct requesters, ancestry, current OA
+   authority, missing requester, SoD and cross-Tenant denial. Do not merely
+   widen a permissive test double.
+3. Preserve history-specific current reviewer filtering, existing non-history
+   electronic approval behavior, immutable revisions and the error boundary.
+4. No new API field, table, migration, queue or process is anticipated. Any
+   additional structural finding requires a separate scope decision.
+5. After validated-source commit, rebuild clean-source images and resume H.4
+   actual independent WC delivery, day/month/restart/retirement acceptance.
+6. Run the authorized two-lane `ca00i7` Full Gate after that installed blocker
+   is resolved. It has not been invoked against this blocked H.4 attempt.
+
+G re-entry and parent A.9 acceptance remain `NOT_GRANTED`; Stage B remains
+`BLOCK`. No push or new installed/Full Gate PASS is claimed.
