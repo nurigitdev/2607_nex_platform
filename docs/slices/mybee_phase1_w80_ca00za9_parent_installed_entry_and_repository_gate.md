@@ -1,14 +1,49 @@
 # W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
 
 - Date: `2026-12-27`.
-- Latest evidence date: `2026-12-28`.
-- Parent status: `H4_CLOSED_PARENT_ACCEPTANCE_RECONCILIATION_REQUIRED`.
+- Latest evidence date: `2026-12-29`.
+- Parent status: `ACCEPTANCE_EVIDENCE_RECONCILED_PARENT_OPEN`.
 - Repository Full Gate: latest H.4 R5 `PASS` at `b7ff5c45`, shell exit `0`.
 - Full parent installed attendance acceptance: `NOT_GRANTED`;
   H.4 historical-authority/day/month/restart installed subset: `PASS`.
 - Stage-B entry: `BLOCK`.
 - Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
 - Verified reconciliation and evidence commits were approved; no push.
+
+## Current Acceptance Reconciliation
+
+The [eighteen-row parent evidence matrix](mybee_phase1_w80_ca00za9_acceptance_evidence_reconciliation.md)
+reuses H.4 I12/F5 after checking source/release/image identity and all fifteen
+screen hashes. No product, contract, migration, lock, permission or installed
+runner change is made. Fresh actual OA/WC/EOS/HR PostgreSQL component checks pass
+11/11, with forty zero-schema observations and all nine public snapshots
+unchanged. Explicit five-class leave/seven-exception variants pass 74 cases;
+authority/orchestration regression passes 79. Strict HR passes 738 without skips,
+5/5 commands, 99.615653%/98.574822%, above unchanged 98%/96%. Ownership remains
+2,131 files exactly once. Original failed receipts are retained.
+
+One requirement is a **product contract gap**, not merely absent installed
+evidence: approved-leave cancellation/release. The v2 approved effect currently
+creates RESERVE/USE, while legacy RELEASE arithmetic and entitlement ADJUST do
+not provide governed cancellation authority. Do not replace it with a fixture or
+declare original acceptance item 9 waived. Freeze that narrow contract before
+implementing cancellation and resuming the remaining installed supplements.
+
+[A.9I governed cancellation](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md)
+now documents that additive contract and six sequential implementation Slices.
+The source persists future USE at approval, so compensation must address both
+reservation and use; a RELEASE-only patch is insufficient. Existing tables and
+processes are reused, with a planned CHECK-extension migration, current OA/SoD,
+explicit reopen and same-event operational recovery. This is design only, not
+an implemented cancellation path or a new parent acceptance receipt.
+
+Other remaining proofs are actual HR-document/effect and ACK-loss delivery,
+self/manager/group/privacy review with explicit reopen/reclose, installed
+consistent backup/restore and explicit AG HR log/metric observation. The full
+matrix specifies reuse versus each missing boundary. No new installed/Full Gate
+execution is claimed; F5 remains the product-baseline quality proof, not a new
+exact-head gate for test-only additions. Parent A.9 stays `NOT_GRANTED`; Stage B
+stays `BLOCK`. No DGX or push.
 
 ## Current H.4 Handoff
 

@@ -1,0 +1,184 @@
+# W80-CA00Z-A.9 Acceptance Evidence Reconciliation
+
+- Date: `2026-12-29`.
+- Status: `EVIDENCE_RECONCILED_PARENT_ACCEPTANCE_OPEN`.
+- Parent installed acceptance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
+- Executable baseline: `b7ff5c450a206d5edbcf075035b786c893a84be6`.
+- Reconciliation base: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`.
+- Scope: reuse existing evidence, supplement test variants and reconcile only
+  missing acceptance. No product handler, migration, queue, worker, lock,
+  permission grant, deployment configuration or runtime threshold is changed.
+
+## Evidence Rules
+
+The canonical requirements remain [Stage A Section 18 and A.9](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_Work_Schedule_Access_Event_Leave_Exception_and_Attendance_Period_Close_Foundation_v1.0.md).
+No requirement is waived by this record. `REUSED` means the named source-bound
+proof remains usable, not that every parent requirement is installed PASS.
+
+- `UNIT`: deterministic/SQLite/transport-isolated branch verification.
+- `PG_COMPONENT`: actual owner databases with explicitly component setup,
+  in-process forwarding and test tokens. Not Compose/TLS installed acceptance.
+- `INSTALLED`: actual signed Compose/public AE/Web and existing owner processes.
+- `FULL`: repository regression/coverage/shell/Web quality, not business authority.
+
+Fixture data may supply test inputs. It cannot inject positive authority into
+installed acceptance. The existing root/invitation credential bootstrap remains
+separate from public creation of Tenant, employees, organization and review.
+SQL business mutation and history rewriting remain prohibited in installed
+acceptance. Component setup is never silently relabelled as public provisioning.
+
+## Reusable Receipts
+
+| Key | Source and receipt | Actual scope |
+|---|---|---|
+| I12 | `b7ff5c45`; `reports/deployment/mybee-w80-ca00za9h4-installed-history-r12.json` | Public setup/catalog, governed historical source, 21 day revisions with replay, month close, actual owner/worker restart, source rejection/correction/retirement, current revocation, zero residue |
+| ACK12 | Same source; `reports/quality/w80-ca00za9h4d-wc-ack-r12.json` | Three history-review events persisted as `DELIVERED`; not HR-effect ACK loss |
+| OCI12 | Same source; `reports/deployment/mybee-w80-ca00za9h4-r12-oci-image-build.json` and `mybee-w80-ca00za9h4-r12-ae-runtime-image.json` | Ten images and packaged runtime, not new parent business proofs |
+| F5 | Same source; `reports/quality/w80-ca00za9h4c-full-r5-receipt.json`, corresponding `full-test-phase.json`, JUnit, coverage and final shell log | Final exit 0; 28,211 passed, 288 explicit opt-in skips, 2,131 files exactly once; aggregate 96.028759%/94.227489%, HR 99.650594%/98.574822% |
+| H4E | `reports/quality/w80-ca00za9h4e-closure.json` | Derived index; original receipts remain authoritative |
+| E-Web | `reports/mybee/w80-ca00za9e-attendance-review/receipt.json` | Seven real-browser component images; ASGI forwarding/test JWTs, not installed TLS |
+
+I12 preserves fifteen consecutive `001_` through `015_` screenshots under
+`reports/mybee/w80-ca00za9h4-nex-hr-history-60f72e0cf96d/`. Their bytes, sequence
+and recorded hashes must match before reuse. The separate Full Web suite's
+six journeys/sixteen images are not these fifteen installed HR images.
+
+F5 is reused as the executable-baseline Full Gate, not relabelled as a new
+exact-head Full Gate after test-only supplements. Its 288 skips do not prove
+any opted-in PostgreSQL or installed case. No coverage is merged from these
+supplements into F5. The standalone shared-runtime Slice coverage FAIL and its
+approved fresh Full Gate fallback remain separately visible in H4E.
+
+## Parent Acceptance Matrix
+
+Numbers match the original eighteen requirements. The table distinguishes
+algorithm/authority coverage from the still-required installed boundaries.
+
+| # | Requirement | Existing or supplemented evidence | Remaining boundary |
+|---|---|---|---|
+| 1 | Calendar/schedule release, replay, conflict | I12 public release/replay; A.3 unit conflict cases in F5 | Reuse; do not repeat full provisioning solely for this row |
+| 2 | Standard/flexible/overnight resolution | D.2/D.3 schedule-window/math tests in F5; I12 standard profile | Reuse component algorithm proofs; no all-profile installed claim |
+| 3 | Duplicate/changed/late/out-of-order access | A.4 unit branches in F5; I12 actual access admission | Reuse; installed normal ingestion is not changed-duplicate proof |
+| 4 | Annual/half-day/hourly/summer/unpaid leave | Supplement five named classes through existing v2 approved effect and proven entitlement, funded/insufficient paths | Actual public HR-document approval-to-effect journey remains open |
+| 5 | Direct/trip/remote/missing-punch/device failure | Supplement seven named exceptions through existing v2 source/transport/materialization/replay; D.7 actual correction | Actual installed HR-effect path remains open |
+| 6 | No-event candidate before confirmed absence | D.3/A.6 unit branches in F5; D.7 unresolved missing punch | Reuse; raw absence is not an approved disciplinary/payroll fact |
+| 7 | Transfer/manager replacement/effective organization | B/D.5 temporal cases, E owner/team SQL; I12 independently reviewed historical source | Reuse component history; installed source onboarding does not itself exercise every transfer |
+| 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
+| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B real ISSUE/consume/ADJUST/concurrency; supplement proven class balances; legacy RELEASE arithmetic unit test | **Governed cancellation/release authority and public path unproved/absent in current v2 contract** |
+| 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
+| 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
+| 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
+| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy and OA attendance-profile unit cases; E actual team SQL | Installed role matrix must distinguish positive grants and explicit denials; never infer HR authority from admin title |
+| 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5 negative branches; actual C-B/D.7/E owner denials; I12 custodian revocation and source retirement | Reuse existing denials, add only missing installed HR-role cases |
+| 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR plus four existing processes; D.7 reconnect; C-B delivery | Restart PASS is reusable; HR-effect delivery ACK loss is not proved by ACK12 |
+| 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen | Installed employee-self, manager review and reopen evidence remains open |
+| 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
+| 18 | Full Gate, no authority fixture/DB mutation | F5 source-bound Full PASS; I12 public creation/independent review/unchanged public snapshots | Reuse executable baseline; test supplements are separate, no new exact-head Full PASS claimed |
+
+Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md),
+[E review](mybee_phase1_w80_ca00za9e_ae_web_month_close.md),
+[C-B entitlement](mybee_phase1_w80_ca00za9c_b_entitlement_api.md),
+[H.4 final evidence](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
+
+## Narrow Supplements
+
+1. Reuse the existing C-B approved-leave test with five explicit leave classes,
+   positive and insufficient proven balances, exact replay, protected projection
+   and negative adjustment. Legacy component credits still cannot fund usage.
+2. Reuse the existing v2 exception transport test with direct-to-site, business
+   trip, remote work, missing IN, missing OUT, device failure and correction.
+   Verify the owner-derived source, immutable receipt and stored typed exception.
+3. Re-execute existing actual PostgreSQL C/C-B/D.7/E and schema-restore cases,
+   without pretending their component transport is signed installed traffic.
+4. Reconcile D/E component organization input with the monthly adjacent-shift
+   observation window. A November-1 foundation cannot prove October-31 coverage.
+   Supply an earlier native organization input at creation, not a history update
+   or fabricated receipt. Add a pre-foundation negative control with aligned
+   component observation clocks; current owner authority must still reject it.
+5. Revalidate HR at unchanged `98%/96%`, test ownership exact-once and original
+   receipt/screenshot integrity. Do not rebuild unchanged product images or
+   rerun one hour of Full Gate solely to change evidence labels.
+
+### Verified Results
+
+| Check | Result and receipt |
+|---|---|
+| Leave/exception component variants | 74 passed; `reports/quality/w80-ca00za9-acceptance-variants-r1.xml`; fourteen additional parametrized cases, not seventy-four new cases |
+| EOS/native-history/OA/parent-admission/orchestration regression | 79 passed; `reports/quality/w80-ca00za9-acceptance-authority-regression-r1.xml` |
+| Actual OA/WC/EOS/HR PostgreSQL component replay | 11 passed, no skips; `reports/quality/w80-ca00za9-acceptance-reconciliation-postgres-r4.xml` |
+| Public database snapshots | All nine owner snapshots unchanged; `reports/quality/w80-ca00za9-acceptance-reconciliation-db-r4.json` |
+| Generated schema cleanup | Forty owner-schema observations are zero; schema-restore test also asserts final teardown |
+| Strict HR owner Gate | 738 passed, no skips; 5/5 commands; 131.762 seconds; statement 99.615653%, branch 98.574822%; original 98%/96% floors unchanged |
+| HR Gate receipts | `reports/quality/w80-ca00za9-acceptance-hr-receipt.json` and coverage `w80-ca00za9-acceptance-hr-gate.json` |
+| Full ownership inventory | 2,131 files exactly once, zero missing/duplicate; `reports/quality/parallel/w80-ca00za9-acceptance-ownership.json`; no class/manifest change |
+| Existing release/image/source identity | OCI12 source, release-set digest and packaged AE image match I12; services/apps/contracts/database/deployment/domains/scripts unchanged from `b7ff5c45` |
+| Existing screenshot integrity | All fifteen I12 PNG signatures, consecutive sequence and H4E byte hashes match |
+| Derived read-only evidence index | `reports/quality/w80-ca00za9-acceptance-reconciliation.json`, status `RECONCILED_PARENT_BLOCKED`; original receipts remain unchanged |
+| Ruff and whitespace | Changed tests pass Ruff; `git diff --check` passes |
+
+The original PostgreSQL R1 has five failures from insufficient component
+foundation coverage. After input correction, R2/R3 have ten passing cases and
+one failure in the newly added negative test's clock/expectation setup. R4 aligns
+both observation clocks, observes genuinely incomplete history and asserts
+strict `HR_AUTHORITY_INCOMPLETE`/409 refusal; all eleven cases pass. Every failed
+receipt remains separate; no expected result, product guard or failed test is
+removed to manufacture PASS. Native history is appended only by existing owner
+commands, not rewritten. Component JWTs and setup remain explicitly component.
+
+No new installed run, screenshot capture, OCI build or Repository Full Gate was
+executed. I12 and F5 are reused at their original source/scope. The fresh HR Gate
+and supplemental tests do not grant parent A.9 or Stage-B entry.
+
+## Structural Gap: Governed Leave Cancellation
+
+The additive [A.9I cancellation contract](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md)
+now records source-backed policy, compensation, storage and I.1-I.6 sequencing.
+It is design only: implementation, migration/admission and installed proof remain
+open. Do not treat the documented USE_REVERSAL as an already supported event.
+
+Original requirement 9 includes cancellation. Current
+`nex_runtime.hr_effect_contracts.HR_EFFECT_OPERATIONS` admits request, adjustment,
+direct-attendance and flexible-schedule operations, but no leave cancellation.
+`VerifiedHrApprovalEffectService` materializes approved leave as `RESERVE` and
+`USE`; `HrEntitlementCommand` ISSUE/ADJUST is an entitlement decision, not an
+approved leave-document cancellation. A legacy `RELEASE` event and its arithmetic
+test do not supply the missing current OA/WC/EOS authority contract.
+
+Do not add a positive authority fixture, call legacy component APIs, issue an
+arbitrary compensating entitlement, or mark the requirement deferred without an
+approved amendment. A small separate product contract is required before coding:
+
+- original approved document/revision/effect and immutable cancellation lineage;
+- current requester/HR rights, independent approval and SoD;
+- whether cancellation is allowed before the date, after partial use, or after
+  month close, and which periods require explicit reopen/correction;
+- separate reserved RELEASE versus already-used compensation, with conservation;
+- deterministic child effect, existing EOS outbox/HR receipt/ledger replay and
+  restart/ACK-loss handling, retaining historical effects;
+- public AE/UI entry and owner-derived authority, no new queue/process by default.
+
+This reconciliation neither invents that policy nor weakens the existing typed
+effect contract. A.9 cannot close on the strength of raw ledger support alone.
+
+## Remaining Installed Work, In Reuse Order
+
+1. **Resolve the cancellation contract first**, then extend the existing H.4/G
+   installed journey at phase boundaries. Reuse its public Tenant/organization,
+   independent history review, signed trust and cleanup. Add public entitlement,
+   HR document approval/rejection/effect and eventual governed cancellation.
+2. Add employee SELF and current manager/group review, outsider/former-manager
+   denial, explicit operator reopen/reclose, a post-HR-commit ACK-loss fault and
+   worker/container restart. Retain one receipt/effect per identity and all
+   prior closed revisions. Do not replace these with component reconnect tests.
+3. Add consistent isolated installed backup/restore using existing operational
+   backup/restore guards, SELECT-only hash comparison and public replay after
+   recovery. Observe HR through AG logs/metrics, not just Docker DEBUG capture.
+   Never restore over pre-existing public/test business schemas.
+4. Reconcile all eighteen rows and current-source/contract equivalence, retain
+   numbered authenticated images/private logs and zero residue, and issue an
+   explicit parent/Stage-B decision only once every required proof exists.
+
+These are missing proofs or a separately identified contract, not permission
+to implement new owner services or recreate completed A.1-H.4 components.
+DGX is unnecessary. Test-role SUPERUSER observations remain visible and do not
+certify production least privilege. No push is performed.

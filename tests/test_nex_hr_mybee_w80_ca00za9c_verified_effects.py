@@ -136,9 +136,35 @@ def count(sessions, table):
         return session.scalar(text(f"SELECT count(*) FROM {table}"))
 
 
-def test_owner_http_cycle_has_durable_ack_replay_and_no_private_document_body():
+@pytest.mark.parametrize(
+    "operation,exception_kind",
+    [
+        ("HR.DIRECT_ATTENDANCE.REQUEST", "DIRECT_TO_SITE"),
+        ("HR.DIRECT_ATTENDANCE.REQUEST", "BUSINESS_TRIP"),
+        ("HR.DIRECT_ATTENDANCE.REQUEST", "REMOTE_WORK"),
+        ("HR.ATTENDANCE.ADJUST", "MISSING_IN"),
+        ("HR.ATTENDANCE.ADJUST", "MISSING_OUT"),
+        ("HR.ATTENDANCE.ADJUST", "DEVICE_FAILURE"),
+        ("HR.ATTENDANCE.ADJUST", "ATTENDANCE_CORRECTION"),
+    ],
+)
+def test_owner_http_cycle_has_durable_ack_replay_and_no_private_document_body(
+    operation, exception_kind
+):
     runtime = setup_product()
-    approve(runtime, submit_document(runtime))
+    approve(
+        runtime,
+        submit_document(
+            runtime,
+            operation,
+            {
+                "exception_kind": exception_kind,
+                "effective_from": "2026-11-12T09:00:00+09:00",
+                "effective_until": "2026-11-12T18:00:00+09:00",
+                "recognized_minutes": "420",
+            },
+        ),
+    )
     engine, sessions = hr_database()
     try:
         wired = wire(runtime, sessions)
@@ -167,8 +193,18 @@ def test_owner_http_cycle_has_durable_ack_replay_and_no_private_document_body():
             and stored["definition_digest"]
             and len(stored["decisions"]) == 2
         )
+        assert stored["canonical_operation_id"] == operation
+        assert stored["effect"]["exception_kind"] == exception_kind
+        with sessions() as session:
+            row = session.execute(
+                text(
+                    "SELECT exception_kind,recognized_minutes FROM hr_attendance_exception"
+                )
+            ).one()
+            assert tuple(row) == (exception_kind, 420)
     finally:
         engine.dispose()
+        runtime.sessions.kw["bind"].dispose()
 
 
 def test_ack_loss_keeps_pending_until_replay_then_published():
@@ -370,5 +406,3 @@ def test_legacy_credit_cannot_be_used_as_installed_entitlement():
         )
     finally:
         engine.dispose()
-
-

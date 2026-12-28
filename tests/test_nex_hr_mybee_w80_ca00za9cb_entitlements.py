@@ -411,9 +411,19 @@ def test_historical_grant_requires_same_fresh_oa_revision(runtime):
     assert count(runtime.sessions, "hr_leave_balance_event") == 0
 
 
-@pytest.mark.parametrize("quantity,expected", [(600, True), (200, False)])
+@pytest.mark.parametrize(
+    "leave_class,minutes",
+    [
+        ("ANNUAL_LEAVE", 300),
+        ("HALF_DAY_LEAVE", 240),
+        ("HOURLY_LEAVE", 60),
+        ("SUMMER_LEAVE", 480),
+        ("UNPAID_LEAVE", 480),
+    ],
+)
+@pytest.mark.parametrize("expected", [True, False])
 def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
-    runtime, quantity, expected
+    runtime, leave_class, minutes, expected
 ):
     from nex_hr.approval_effects import ApprovalEffectService, approval_authority_hash
     from nex_hr.work_authority import WorkAuthorityService
@@ -435,23 +445,26 @@ def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
                 eos,
                 "HR.LEAVE.REQUEST",
                 {
-                    "leave_class": "ANNUAL_LEAVE",
+                    "leave_class": leave_class,
                     "leave_dates": {"start": "2026-11-12", "end": "2026-11-12"},
-                    "quantity_minutes": "300",
+                    "quantity_minutes": str(minutes),
                 },
             ),
         )
         opening = command(
             company_id=COMPANY_ID,
             employee_ref="employee-1004",
+            leave_class=leave_class,
             effective_date="2026-11-11",
-            quantity_minutes=quantity,
+            quantity_minutes=minutes + 300 if expected else minutes - 1,
         )
         receipt = execute(runtime, opening, tenant=TENANT)
         wired = wire(eos, runtime.sessions)
         wired.service.clock = lambda: NOW
         legacy = _payload(
-            "legacy-component", "HR.LEAVE.REQUEST", _leave("CREDIT", 9000)
+            "legacy-component",
+            "HR.LEAVE.REQUEST",
+            {**_leave("CREDIT", 9000), "leave_class": leave_class},
         )
         legacy.update(
             tenant_id=TENANT, company_id=COMPANY_ID, employee_ref="employee-1004"
@@ -472,6 +485,7 @@ def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
                     tenant_id=TENANT,
                     company_id=COMPANY_ID,
                     employee_ref="employee-1004",
+                    leave_class=leave_class,
                 )["usable_minutes"]
                 == 300
             )
@@ -487,6 +501,7 @@ def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
                 employee_ref="employee-1004",
             )
             assert len(projected) == 1 and projected[0]["usable_minutes"] == 300
+            assert projected[0]["leave_class"] == leave_class
             assert projected[0]["basis"] == "PROVEN_ENTITLEMENT_ONLY"
             with pytest.raises(ApprovalEffectError) as insufficient:
                 execute(
@@ -494,6 +509,7 @@ def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
                     command(
                         company_id=COMPANY_ID,
                         employee_ref="employee-1004",
+                        leave_class=leave_class,
                         source_kind="CORRECTION",
                         source_reference="cannot-revoke-used-leave",
                         prior_event_id=receipt["leave_event_id"],

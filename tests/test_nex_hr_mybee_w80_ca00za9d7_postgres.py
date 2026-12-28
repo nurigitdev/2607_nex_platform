@@ -31,9 +31,13 @@ from nex_hr.monthly_attendance import (
     SqlAlchemyMonthlyAttendanceEvidenceSource,
     SqlAlchemyMonthlyAttendanceStore,
 )
-from nex_hr.owner_authority_client import HttpEosHrAuthorityClient
+from nex_hr.owner_authority_client import (
+    HrOwnerAuthorityError,
+    HttpEosHrAuthorityClient,
+)
 from nex_hr.work_authority import SqlAlchemyWorkAuthorityStore, WorkAuthorityService
 from nex_runtime import issue_mock_service_token
+from nex_runtime.hr_authority_contracts import HrRosterQuery
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from test_nex_eos_mybee_document_signoff_finalization import COMPANY_ID, TENANT
@@ -128,6 +132,37 @@ def reconcile(commands, employee=EMPLOYEE):
             "operation_id": uuid4().hex,
         },
     )
+
+
+def test_pre_foundation_native_roster_is_not_invented_for_month_authority(request):
+    runtime = request.getfixturevalue("owner_component")
+    set_scopes(runtime, ACTIONS)
+    runtime.wired.eos.state.eos_hr_workforce_authority = EosHrWorkforceAuthorityService(
+        runtime.eos.sessions, runtime.eos.auth, clock=lambda: NOW
+    )
+    commands = compose(runtime)
+    query = HrRosterQuery(
+        company_id=COMPANY_ID,
+        scope_kind="COMPANY",
+        action="hr:attendance:review",
+        period_start=date(2026, 10, 1),
+        period_end=date(2026, 11, 30),
+    )
+    observed = commands.owner_client.resolve_roster(
+        tenant_id=TENANT,
+        actor_subject_id=ISSUER,
+        query=query,
+        require_complete=False,
+    )
+    assert observed and not all(page.history_complete for page in observed)
+    with pytest.raises(HrOwnerAuthorityError) as denied:
+        commands.owner_client.resolve_roster(
+            tenant_id=TENANT,
+            actor_subject_id=ISSUER,
+            query=query,
+        )
+    assert denied.value.code == "HR_AUTHORITY_INCOMPLETE"
+    assert denied.value.status_code == 409
 
 
 def author_inputs(runtime, *, employees=(EMPLOYEE, ISSUER), missing_out=True):

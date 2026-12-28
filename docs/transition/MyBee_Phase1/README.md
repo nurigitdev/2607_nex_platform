@@ -72,6 +72,7 @@ MyBee office-work AX Service Phase-1 program.
 65. `NeX_MyBee_W80_CA00Z_A_9A_Installed_Authority_and_Effect_Delivery_Contract_Reconciliation_v1.0.md`
 66. `NeX_MyBee_W80_CA00Z_A_9G_Governed_HR_Setup_Catalog_and_Day_Reconciliation_Product_Entry_v1.0.md`
 67. `NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md`
+68. `NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md`
 
 The Markdown Slice Plan and its Execution Matrix JSON are one planning set.
 The JSON is machine-readable traceability input, not runtime configuration or
@@ -404,6 +405,33 @@ See [H.4E](../../slices/mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
 G re-entry is ready for separate reconciliation; parent A.9 remains NOT_GRANTED
 and Stage B BLOCK pending its broader document/effect, review/reopen, ACK-loss
 and installed backup/restore matrix. No implicit grant or push.
+
+**A.9 acceptance reconciliation (2026-12-29):** the
+[eighteen-row evidence matrix](../../slices/mybee_phase1_w80_ca00za9_acceptance_evidence_reconciliation.md)
+verifies reuse of I12/F5 source/release/image and all fifteen screen hashes.
+Fresh four-owner PostgreSQL passes 11 cases; leave/exception variants 74 and
+authority regression 79 pass. HR Gate passes 738 without skips at
+99.615653%/98.574822%, preserving 98%/96%; all nine public snapshots remain
+unchanged and ownership has zero missing/duplicate files. No product/migration/
+lock/installed-runner change or new installed/Full Gate PASS is claimed.
+Parent A.9 remains `NOT_GRANTED`, Stage B `BLOCK`. Original requirement 9 exposes
+a separate governed leave cancellation/release contract gap: current v2
+RESERVE/USE, legacy RELEASE arithmetic and entitlement ADJUST cannot substitute
+for it. Freeze that narrow contract before the remaining actual HR-effect/
+ACK-loss, self/manager/reclose, installed DR and AG observation supplements.
+The matrix retains all earlier evidence and failed receipts; no DGX or push.
+
+**A.9I governed leave cancellation:** read the
+[source-backed additive contract](NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md)
+before implementing parent item 9. Status is design-reconciled, implementation
+not started. A separate independently approved cancellation document preserves
+the original leave; paired RELEASE/USE_REVERSAL offsets the already-persisted
+future USE. Reuse current EOS/WC/HR authority/outbox/ledger, explicitly guard
+closed months and distinguish approval from restoration. An additive HR CHECK
+migration is expected; no new table/process/queue is planned. I.1-I.6 cover typed
+contracts, EOS approval, HR net evidence, AE/Web/recovery, actual PostgreSQL and
+reused installed acceptance. Old v2 receipts/locks remain unchanged; A.9 and
+Stage B remain blocked, and no runtime activation or new PASS is implied.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

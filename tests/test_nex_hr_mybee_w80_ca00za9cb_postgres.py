@@ -112,7 +112,11 @@ def owner_component(monkeypatch, record_testsuite_property):
         authorization = OaAuthorizationAdapter(oa)
         wc = SqlAlchemyApprovalWorkItemRepository(owners["nex-wc"][1])
         eos = setup_product(
-            engine=owners["nex-eos"][0], auth=authorization, wc=RepositoryWcClient(wc)
+            engine=owners["nex-eos"][0],
+            auth=authorization,
+            wc=RepositoryWcClient(wc),
+            # Native input must cover November plus the adjacent-shift buffer.
+            organization_effective_from=NOW - timedelta(days=20),
         )
         profiles = SqlAlchemyEosEmployeeDirectoryRepository(eos.sessions)
         team = profiles.get_profile(tenant_id=TENANT, subject_id="employee-1004")[

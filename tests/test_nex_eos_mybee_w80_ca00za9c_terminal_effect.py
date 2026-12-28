@@ -49,7 +49,7 @@ from test_nex_eos_mybee_document_signoff_finalization import (
 )
 
 
-def setup_product(engine=None, auth=None, wc=None):
+def setup_product(engine=None, auth=None, wc=None, *, organization_effective_from=None):
     stages = (
         ApprovalPolicyStageInput("TEAM_LEAD"),
         ApprovalPolicyStageInput(
@@ -68,11 +68,14 @@ def setup_product(engine=None, auth=None, wc=None):
             "scopes": ["approval:decide", "approval:consent", "document:leave:submit"],
         }
     org = SqlAlchemyEosOrganizationRepository(sessions)
+    organization_start = (
+        NOW - timedelta(days=10)
+        if organization_effective_from is None
+        else organization_effective_from
+    )
     root, team = str(uuid4()), str(uuid4())
     org.create_org_unit(
-        OrgUnitInput(
-            TENANT, root, "NURI", "Company", "COMPANY", NOW - timedelta(days=10)
-        )
+        OrgUnitInput(TENANT, root, "NURI", "Company", "COMPANY", organization_start)
     )
     org.create_org_unit(
         OrgUnitInput(
@@ -81,7 +84,7 @@ def setup_product(engine=None, auth=None, wc=None):
             "UNIT-A",
             "Team",
             "TEAM",
-            NOW - timedelta(days=10),
+            organization_start,
             parent_org_unit_id=root,
         )
     )
@@ -91,7 +94,7 @@ def setup_product(engine=None, auth=None, wc=None):
             str(uuid4()),
             team,
             {"type": "oa.user", "id": "employee-1004"},
-            NOW - timedelta(days=10),
+            organization_start,
         )
     )
     SqlAlchemyEosEmployeeDirectoryRepository(sessions).create_or_replay(

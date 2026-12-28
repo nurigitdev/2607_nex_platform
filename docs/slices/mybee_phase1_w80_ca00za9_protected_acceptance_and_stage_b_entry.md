@@ -2,6 +2,19 @@
 
 ## Current Follow-Up
 
+The [2026-12-29 acceptance reconciliation](mybee_phase1_w80_ca00za9_acceptance_evidence_reconciliation.md)
+maps all eighteen original requirements without upgrading component proofs to
+installed PASS. H.4 I12/F5 and fifteen screen hashes are reusable. Fresh actual
+four-owner PostgreSQL passes 11 cases; strict HR passes 738 without skips at
+99.62%/98.57%. Test input coverage is corrected without relaxing historical
+completeness; five leave classes and seven exception kinds receive explicit
+component verification. Parent acceptance remains `NOT_GRANTED`, Stage B `BLOCK`:
+the existing v2 contract has no governed leave cancellation/release path, and
+installed effect/ACK loss, role review/reclose, DR and AG observations remain
+unproved. A legacy RELEASE arithmetic test or manual entitlement adjustment is
+not cancellation authority. No product API, migration or immutable lock changes,
+new installed/Full Gate run, DGX call or push are implied by this reconciliation.
+
 The [current parent execution record](mybee_phase1_w80_ca00za9_parent_installed_entry_and_repository_gate.md)
 supersedes the original blocker labels below. G implements the public entries;
 H.4 R12 now verifies historical authority, public day/month/restart, independent
