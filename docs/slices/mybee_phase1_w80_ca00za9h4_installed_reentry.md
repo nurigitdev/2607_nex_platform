@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `IN_PROGRESS_H4B_CORRECTION`.
+- Status: `BLOCKED_CURRENT_EMPLOYEE_SETUP_AUTHORITY`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -208,3 +208,35 @@ R5's five numbered screenshots and private API evidence prove this is a
 review projection failure, not missing WC publication. All nine isolated
 schemas and Docker resources are removed; public inventory is unchanged.
 Installed approval/month/restart and Full Gate remain pending.
+
+## Installed R7 And Current Setup Boundary
+
+H.4A/H.4B pass installed preview, submit, exact case-bound browser review,
+independent approval/replay, real WC worker delivery and EOS historical source
+admission at `7f102ea7`. The original source's signed v2 roster is complete.
+Seven numbered screenshots include actual review and approved source.
+
+G's next work-schedule assignment is refused with `HR_SETUP_EMPLOYEE_DENIED`.
+`AuthenticatedHrSetupCommands` requests a workforce receipt for today's date
+and requires whole-day `history_complete`, even though current setup authority
+and interval completeness are distinct. R7's correct single employee only has
+native intervals from today's onboarding through the fresh observation point;
+its current-day v1 receipt correctly declares incomplete day/history coverage.
+No historical receipt may revive present permission, and no incomplete period
+may be accepted for daily/monthly calculation to bypass this check.
+
+Proposed `W80-CA00Z-A.9H.4C: Current Employee Setup Authority and Temporal
+Completeness Boundary` must source-audit existing owner receipts and prove a
+fresh actor/company/employee-bound current point before admitting configuration.
+Keep strict period/history completeness at attendance calculation/close. Reuse
+existing storage and owner mechanisms; do not backdate native history or add
+a fixture grant. Explicit approval was requested before further HR changes.
+
+R7 receipt and private diagnostics are preserved. All nine schemas and Docker
+resources are removed and public inventory is unchanged. Full Gate, G re-entry
+and parent installed acceptance remain pending; Stage B is still `BLOCK`.
+
+The authorized Full Gate will now run as a separate current-source regression
+for H.4A/H.4B while H.4C approval is pending. Its outcome cannot satisfy the
+blocked installed HR boundary or grant G/parent admission. Preserve the
+standard two lanes, `ca00i7`, 300-second warm-up and unchanged coverage floors.

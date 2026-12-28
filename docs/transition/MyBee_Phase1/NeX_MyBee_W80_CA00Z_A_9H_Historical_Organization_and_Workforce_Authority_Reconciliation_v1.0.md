@@ -307,7 +307,7 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `IN_PROGRESS_H4B_CORRECTION`. The user approved
+  is `BLOCKED_CURRENT_EMPLOYEE_SETUP_AUTHORITY`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
   authority. Its 144 focused regressions and installed R5 preview/submit pass;
@@ -317,8 +317,13 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   in progress with 209 final focused passes and one existing PostgreSQL opt-in
   skip. The EOS owner lane passes 3,933 tests with 91 opt-in skips, but complete
   coverage/installed acceptance is still pending.
-  Nine R5 schemas and Docker resources are removed; public inventory is
-  unchanged. Full Gate follows successful installed re-entry.
+  Installed R7 at `7f102ea7` passes independent browser review/approval, actual
+  WC worker delivery and EOS historical admission. Work-schedule setup then
+  refuses a newly onboarded current employee because it requires whole-day
+  history completeness. H.4C is proposed to separate fresh current-point setup
+  authority from strict attendance period completeness, without a fixture
+  bypass. Nine R7 schemas and Docker resources are removed; public inventory is
+  unchanged. Full Gate remains deferred at that structural blocker.
   Installed/parent PASS remains ungranted, and no push is performed.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.

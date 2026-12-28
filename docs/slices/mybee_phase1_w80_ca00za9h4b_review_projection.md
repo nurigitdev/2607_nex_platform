@@ -1,6 +1,7 @@
 # W80-CA00Z-A.9H.4B Electronic Document Review Projection Closure
 
-- Status: `IN_PROGRESS`; explicitly approved after installed R5.
+- Status: `IMPLEMENTED_INSTALLED_REVIEW_AND_APPROVAL_VERIFIED`; the parent
+  H.4 gate remains open at a separate current-employee setup boundary.
 - H.4A source/component and installed preview/submit pass at `de97ca34`.
 - R5 proves a real WC PENDING item exists, but the generic document-signoff
   display reader only loads financial contexts. Electronic document detail
@@ -92,3 +93,35 @@ Raw WC inbox title enrichment for non-financial electronic documents remains a
 separate usability follow-up. H.4B does not claim to change that list contract
 or introduce unbounded per-item owner queries. Full source details must remain
 available through the protected owner projection in the meantime.
+
+## Installed R7
+
+- Clean source `7f102ea7ac56695fcaacad109d0fa382ceaae1c4` passes OCI/AE
+  packaging, signed Compose, case-bound browser selection, visible source
+  title/full content, independent approval and decision replay.
+- The existing WC event-delivery worker delivers the real decision; EOS reaches
+  APPROVED and issues the v2 historical roster receipt with the original
+  approved source admission. No internal event delivery or authority injection
+  is used. Screens `006_` and `007_` prove review and approved source.
+- The next G setup command fails at work-schedule assignment with HTTP 403,
+  `HR_SETUP_EMPLOYEE_DENIED`. Its current-day workforce reply contains the
+  correct single employee but `history_complete=false`; the newly created
+  native membership only covers the current observation interval. The current
+  setup consumer incorrectly requires whole-day history completeness.
+- Do not remove completeness checks indiscriminately or substitute the past
+  source as present authority. A separate H.4C current-point-versus-period
+  authority decision is proposed before changing HR setup behavior.
+- Preserve `reports/deployment/mybee-w80-ca00za9h4-installed-history-r7.json`,
+  seven numbered screenshots and restricted DEBUG evidence. Nine schemas,
+  containers, networks and volumes are removed; public inventory is unchanged.
+- Full Gate remains deferred at the new structural blocker. H.4A/H.4B success
+  does not grant HR day/month/restart, G re-entry or parent A.9 acceptance.
+
+## Separate Source Regression Decision
+
+The user already authorized Repository Full Gate. While H.4C's additional HR
+change awaits approval, execute that gate separately for the current validated
+H.4A/H.4B source. Keep the canonical two lanes, `ca00i7`, 300-second warm-up,
+96%/94% aggregate floors and HR 98%/96% verification. Do not combine the owner
+precheck report or interpret a source-regression PASS as installed closure.
+Any later executable correction requires a fresh source-bound gate.

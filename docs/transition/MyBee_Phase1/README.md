@@ -340,7 +340,7 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `IN_PROGRESS_H4B_CORRECTION`.
+is `BLOCKED_CURRENT_EMPLOYEE_SETUP_AUTHORITY`.
 [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
 requester propagation; its 144 focused regressions and actual installed
 preview/submit pass, with a real WC PENDING item. R5 exposes a separate
@@ -350,8 +350,11 @@ explicitly approved and in progress; 209 final focused cases pass with one
 existing PostgreSQL opt-in skip, and 3,933 EOS owner tests pass with 91 opt-in
 skips. These are not complete coverage/installed acceptance. No authority fixture
 bypass is allowed.
-All R5 schemas and Docker resources are removed; public inventory is unchanged.
-Full Gate follows a successful installed re-entry.
+Installed R7 at `7f102ea7` proves real case-bound review, independent approval,
+WC worker delivery and EOS historical admission. The next schedule assignment
+exposes a separate current-point versus whole-day workforce completeness gap;
+H.4C is proposed before changing HR setup checks. All R7 schemas and Docker
+resources are removed; public inventory is unchanged. Full Gate remains deferred.
 G/parent acceptance remains open; no new installed/Full Gate PASS or push is
 claimed.
 
