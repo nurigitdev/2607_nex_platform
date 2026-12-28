@@ -34,7 +34,7 @@ async function capture(name) {
   await mkdir(config.screenshot_dir, { recursive: true, mode: 0o700 });
   await page.locator("body").click({ position: { x: 900, y: 100 } });
   await expect(page.getByRole("link", { name: "본문으로 건너뛰기", exact: true })).not.toBeVisible();
-  const path = resolve(config.screenshot_dir, name);
+  const path = resolve(config.screenshot_dir, config.screenshot_names?.[name] ?? name);
   await page.screenshot({ path, fullPage: true, animations: "disabled" });
   await chmod(path, 0o600);
   return path;

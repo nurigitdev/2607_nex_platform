@@ -13,8 +13,8 @@ from nex_runtime.organization_history_contracts import (
     HISTORY_PAYLOAD_LIMIT,
     HISTORY_READ_SCOPE,
     HISTORY_REVIEW_SCOPE,
+    HISTORY_SOURCE_INPUT_ADAPTER,
     HISTORY_SUBMIT_SCOPE,
-    OrganizationHistoryInput,
     history_document_template,
 )
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
@@ -70,7 +70,7 @@ def parse_history_payload(payload):
     raw = payload[HISTORY_PAYLOAD_FIELD]
     if not isinstance(raw, str) or len(raw) > HISTORY_PAYLOAD_LIMIT:
         raise ValueError("Historical input exceeds the admitted document bound")
-    return OrganizationHistoryInput.model_validate_json(raw)
+    return HISTORY_SOURCE_INPUT_ADAPTER.validate_json(raw)
 
 
 def history_payload(source):
@@ -600,7 +600,8 @@ class EosOrganizationHistoryAdmissionService:
             "write_allowed": False,
         }
 
-    def approved_authority(self, session, document, definition, source):
+    @staticmethod
+    def approved_authority(session, document, definition, source):
         case = (
             session.execute(
                 select(EOS_SCOPED_APPROVAL_CASE_TABLE).where(

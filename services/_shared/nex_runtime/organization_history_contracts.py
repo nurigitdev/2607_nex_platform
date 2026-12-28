@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    TypeAdapter,
     field_validator,
     model_validator,
 )
@@ -111,6 +112,35 @@ class OrganizationHistoryInput(HistoryInterval):
         return self
 
 
+class HistoricalPopulationCoverage(HistoryModel):
+    scope: Literal["EXPLICIT_POPULATION", "COMPANY_ROSTER"]
+    primary_membership_windows: Literal["EXHAUSTIVE"]
+
+
+class OrganizationHistoryInputV2(OrganizationHistoryInput):
+    schema_version: Literal["eos.organization-history-input.v2"]
+    coverage: HistoricalPopulationCoverage
+
+    @model_validator(mode="after")
+    def primary_population(self):
+        if {
+            item.subject_id
+            for item in self.memberships
+            if item.membership_kind == "PRIMARY"
+        } != set(self.population_subject_ids):
+            raise ValueError(
+                "exhaustive population requires PRIMARY membership evidence"
+            )
+        return self
+
+
+HistorySourceInput = Annotated[
+    OrganizationHistoryInput | OrganizationHistoryInputV2,
+    Field(discriminator="schema_version"),
+]
+HISTORY_SOURCE_INPUT_ADAPTER = TypeAdapter(HistorySourceInput)
+
+
 class HistoryDefinitionCommand(HistoryModel):
     company_id: UUID
     definition_id: UUID
@@ -133,7 +163,7 @@ class HistoryDraftCommand(HistoryModel):
     document_id: UUID
     revision_id: UUID
     title: Annotated[str, Field(min_length=1, max_length=300)]
-    source_input: OrganizationHistoryInput
+    source_input: HistorySourceInput
 
 
 class HistoryRevisionCommand(HistoryDraftCommand):

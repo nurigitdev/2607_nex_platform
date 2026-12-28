@@ -14,6 +14,10 @@ from nex_runtime.hr_authority_contracts import (
     hr_authority_query_hash,
 )
 from nex_runtime.hr_effect_contracts import HrEffectSource
+from nex_runtime.hr_historical_authority_contracts import (
+    HrHistoricalRosterAuthority,
+    validate_hr_roster_receipt,
+)
 from pydantic import ValidationError
 
 
@@ -151,7 +155,8 @@ class HttpEosHrAuthorityClient:
                     "HR_ROSTER_LIMIT_EXCEEDED", "Narrow the workforce selector", 409
                 )
             if pages and (
-                result.source_hash != pages[0].source_hash
+                result.schema_version != pages[0].schema_version
+                or result.source_hash != pages[0].source_hash
                 or result.authorization.revision_hash
                 != pages[0].authorization.revision_hash
                 or result.total_count != pages[0].total_count
@@ -220,7 +225,7 @@ class HttpEosHrAuthorityClient:
     def _request(self, path, tenant, actor, payload, query, schema):
         response = self._post(path, tenant, actor, payload)
         try:
-            value = HrRosterAuthority.model_validate(response.json())
+            value = validate_hr_roster_receipt(response.json())
         except (ValueError, ValidationError) as exc:
             raise HrOwnerAuthorityError(
                 "HR_OWNER_RESPONSE_INVALID", "EOS authority response is malformed", 502
@@ -237,7 +242,7 @@ class HttpEosHrAuthorityClient:
         ).astimezone(UTC)
         observation_end = min(end, query.observation_time or now)
         if (
-            value.schema_version != schema
+            value.schema_version not in (schema, schema.replace(".v1", ".v2"))
             or value.tenant_id != tenant
             or value.actor_subject_id != actor
             or value.company_id != query.company_id
@@ -283,6 +288,18 @@ class HttpEosHrAuthorityClient:
             raise HrOwnerAuthorityError(
                 "HR_OWNER_RESPONSE_MISMATCH",
                 "EOS authority response is not query-bound and fresh",
+                502,
+            )
+        if isinstance(value, HrHistoricalRosterAuthority) and (
+            value.coverage.interval_start != start
+            or any(
+                proof.admitted_at > now + timedelta(seconds=5)
+                for proof in value.source_admissions
+            )
+        ):
+            raise HrOwnerAuthorityError(
+                "HR_OWNER_RESPONSE_MISMATCH",
+                "Historical authority coverage is not query-bound",
                 502,
             )
         return value

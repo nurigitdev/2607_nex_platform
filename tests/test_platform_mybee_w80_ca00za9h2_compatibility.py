@@ -11,6 +11,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from test_platform_mybee_w80_ca00za9_compatibility_admission import _delta
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT_REVISION = "ae1da63af0cc46cc9a35f413860ab0264f223b9f"
 
 
 def test_history_admission_snapshot_preserves_predecessor_and_exact_contract_delta():
@@ -39,7 +40,9 @@ def test_history_admission_snapshot_preserves_predecessor_and_exact_contract_del
     current = (ROOT / receipt["active_snapshot_ref"]).read_bytes()
     assert (
         current
-        == (ROOT / "domains/mybee/compatibility/platform.lock.json").read_bytes()
+        == subprocess.check_output(
+            ["git", "show", SNAPSHOT_REVISION + ":" + receipt["active_snapshot_ref"]], cwd=ROOT
+        )
     )
     assert (
         "sha256:" + hashlib.sha256(current).hexdigest()
@@ -55,7 +58,7 @@ def test_history_admission_snapshot_preserves_predecessor_and_exact_contract_del
             ["git", "show", receipt["predecessor_source_revision"] + ":" + path],
             cwd=ROOT,
         )
-        new = (ROOT / path).read_bytes()
+        new = subprocess.check_output(["git", "show", SNAPSHOT_REVISION + ":" + path], cwd=ROOT)
         assert "sha256:" + hashlib.sha256(old).hexdigest() == row["before_hash"]
         assert (
             "sha256:" + hashlib.sha256(new).hexdigest()

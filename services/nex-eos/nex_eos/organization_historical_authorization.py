@@ -246,6 +246,30 @@ class EosOrganizationObservationAuthorizationService:
         }
         return {"receipt": receipt, "evidence": evidence}
 
+    def resolve_current_scope(
+        self, *, tenant_id, actor_subject_id, organization_hint=None
+    ):
+        now = self._now()
+        authority = self._current_authority(
+            tenant_id=tenant_id, subject_id=actor_subject_id
+        )
+        leadership = self._current_leadership(
+            tenant_id=tenant_id,
+            subject_id=actor_subject_id,
+            effective_at=now,
+            organization_hint=organization_hint,
+        )
+        return {
+            "root_org_unit_id": str(leadership["org_unit_id"]),
+            "current_leadership_assignment_ref": str(
+                leadership["position_assignment_id"]
+            ),
+            "current_leadership_assignment_version": int(
+                leadership["position_assignment_version"]
+            ),
+            "oa_current_authority_hash": authority["authority_hash"],
+        }
+
     def consume_receipt(
         self,
         receipt: Mapping[str, Any],

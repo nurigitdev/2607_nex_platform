@@ -1,0 +1,499 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex.example/contracts/nex_eos/hr_historical_roster_authority.v2.schema.json",
+  "$defs": {
+    "CurrentHrAuthorization": {
+      "additionalProperties": false,
+      "properties": {
+        "revision_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Revision Hash",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "company_authority_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Company Authority Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_hash",
+        "checked_at",
+        "expires_at",
+        "company_authority_hash"
+      ],
+      "title": "CurrentHrAuthorization",
+      "type": "object"
+    },
+    "GovernedMembershipSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source_kind": {
+          "const": "GOVERNED_HISTORY",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "document_id": {
+          "format": "uuid",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "document_revision": {
+          "exclusiveMinimum": 0,
+          "title": "Document Revision",
+          "type": "integer"
+        },
+        "source_record_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source Record Ref",
+          "type": "string"
+        },
+        "record_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Record Hash",
+          "type": "string"
+        },
+        "admission_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Admission Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_kind",
+        "document_id",
+        "document_revision",
+        "source_record_ref",
+        "record_hash",
+        "admission_hash"
+      ],
+      "title": "GovernedMembershipSource",
+      "type": "object"
+    },
+    "HistoricalAdmissionProof": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "eos.organization-history-admission.v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        },
+        "company_id": {
+          "format": "uuid",
+          "title": "Company Id",
+          "type": "string"
+        },
+        "document_id": {
+          "format": "uuid",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "document_revision": {
+          "exclusiveMinimum": 0,
+          "title": "Document Revision",
+          "type": "integer"
+        },
+        "document_content_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Document Content Hash",
+          "type": "string"
+        },
+        "definition_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Definition Digest",
+          "type": "string"
+        },
+        "case_id": {
+          "format": "uuid",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "policy_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Policy Hash",
+          "type": "string"
+        },
+        "source_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Source Hash",
+          "type": "string"
+        },
+        "decision_chain_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Decision Chain Hash",
+          "type": "string"
+        },
+        "admitted_at": {
+          "format": "date-time",
+          "title": "Admitted At",
+          "type": "string"
+        },
+        "bearer_grant": {
+          "const": false,
+          "title": "Bearer Grant",
+          "type": "boolean"
+        },
+        "write_allowed": {
+          "const": false,
+          "title": "Write Allowed",
+          "type": "boolean"
+        },
+        "admission_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Admission Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "tenant_id",
+        "company_id",
+        "document_id",
+        "document_revision",
+        "document_content_hash",
+        "definition_digest",
+        "case_id",
+        "policy_hash",
+        "source_hash",
+        "decision_chain_hash",
+        "admitted_at",
+        "bearer_grant",
+        "write_allowed",
+        "admission_hash"
+      ],
+      "title": "HistoricalAdmissionProof",
+      "type": "object"
+    },
+    "HistoricalWorkforceEmployee": {
+      "additionalProperties": false,
+      "properties": {
+        "employee_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Employee Ref",
+          "type": "string"
+        },
+        "employee_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Employee Id",
+          "type": "string"
+        },
+        "profile_version": {
+          "exclusiveMinimum": 0,
+          "title": "Profile Version",
+          "type": "integer"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "intervals": {
+          "items": {
+            "$ref": "#/$defs/HistoricalWorkforceInterval"
+          },
+          "minItems": 1,
+          "title": "Intervals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "employee_ref",
+        "employee_id",
+        "profile_version",
+        "intervals"
+      ],
+      "title": "HistoricalWorkforceEmployee",
+      "type": "object"
+    },
+    "HistoricalWorkforceInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "org_unit_id": {
+          "format": "uuid",
+          "title": "Org Unit Id",
+          "type": "string"
+        },
+        "interval_start": {
+          "format": "date-time",
+          "title": "Interval Start",
+          "type": "string"
+        },
+        "interval_end": {
+          "format": "date-time",
+          "title": "Interval End",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "GOVERNED_HISTORY": "#/$defs/GovernedMembershipSource",
+                "LIVE_HISTORY": "#/$defs/LiveMembershipSource"
+              },
+              "propertyName": "source_kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/LiveMembershipSource"
+              },
+              {
+                "$ref": "#/$defs/GovernedMembershipSource"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "org_unit_id",
+        "interval_start",
+        "interval_end",
+        "sources"
+      ],
+      "title": "HistoricalWorkforceInterval",
+      "type": "object"
+    },
+    "LiveMembershipSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source_kind": {
+          "const": "LIVE_HISTORY",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "membership_id": {
+          "format": "uuid",
+          "title": "Membership Id",
+          "type": "string"
+        },
+        "source_version": {
+          "exclusiveMinimum": 0,
+          "title": "Source Version",
+          "type": "integer"
+        },
+        "source_event_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Source Event Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_kind",
+        "membership_id",
+        "source_version",
+        "source_event_hash"
+      ],
+      "title": "LiveMembershipSource",
+      "type": "object"
+    },
+    "WorkforceCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_start": {
+          "format": "date-time",
+          "title": "Interval Start",
+          "type": "string"
+        },
+        "interval_end": {
+          "format": "date-time",
+          "title": "Interval End",
+          "type": "string"
+        },
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "evidence_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Evidence Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interval_start",
+        "interval_end",
+        "complete",
+        "evidence_digest"
+      ],
+      "title": "WorkforceCoverage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "eos.hr-roster-authority.v2",
+        "eos.hr-workforce-authority.v2"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "actor_subject_id": {
+      "title": "Actor Subject Id",
+      "type": "string"
+    },
+    "company_id": {
+      "format": "uuid",
+      "title": "Company Id",
+      "type": "string"
+    },
+    "scope_kind": {
+      "enum": [
+        "SELF",
+        "TEAM",
+        "COMPANY"
+      ],
+      "title": "Scope Kind",
+      "type": "string"
+    },
+    "action": {
+      "title": "Action",
+      "type": "string"
+    },
+    "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+    },
+    "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+    },
+    "query_hash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Query Hash",
+      "type": "string"
+    },
+    "source_hash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Source Hash",
+      "type": "string"
+    },
+    "business_timezone": {
+      "title": "Business Timezone",
+      "type": "string"
+    },
+    "observed_until": {
+      "format": "date-time",
+      "title": "Observed Until",
+      "type": "string"
+    },
+    "history_complete": {
+      "title": "History Complete",
+      "type": "boolean"
+    },
+    "period_complete": {
+      "title": "Period Complete",
+      "type": "boolean"
+    },
+    "authorization": {
+      "$ref": "#/$defs/CurrentHrAuthorization"
+    },
+    "page": {
+      "minimum": 1,
+      "title": "Page",
+      "type": "integer"
+    },
+    "page_size": {
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Page Size",
+      "type": "integer"
+    },
+    "total_count": {
+      "minimum": 0,
+      "title": "Total Count",
+      "type": "integer"
+    },
+    "has_next": {
+      "title": "Has Next",
+      "type": "boolean"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/HistoricalWorkforceEmployee"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "source_admissions": {
+      "items": {
+        "$ref": "#/$defs/HistoricalAdmissionProof"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Source Admissions",
+      "type": "array"
+    },
+    "coverage": {
+      "$ref": "#/$defs/WorkforceCoverage"
+    },
+    "display_name_basis": {
+      "const": "CURRENT_DIRECTORY",
+      "title": "Display Name Basis",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "actor_subject_id",
+    "company_id",
+    "scope_kind",
+    "action",
+    "period_start",
+    "period_end",
+    "query_hash",
+    "source_hash",
+    "business_timezone",
+    "observed_until",
+    "history_complete",
+    "period_complete",
+    "authorization",
+    "page",
+    "page_size",
+    "total_count",
+    "has_next",
+    "items",
+    "source_admissions",
+    "coverage",
+    "display_name_basis"
+  ],
+  "title": "HrHistoricalRosterAuthority",
+  "type": "object"
+}

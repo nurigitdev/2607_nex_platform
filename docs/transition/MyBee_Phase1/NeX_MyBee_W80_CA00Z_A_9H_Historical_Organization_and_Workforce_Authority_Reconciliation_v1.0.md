@@ -297,10 +297,22 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   limits. Component/owner gates pass. Actual OA/WC/EOS PostgreSQL approval,
   rejection, revision/resubmission and multistage approval pass all four cases;
   12 generated schemas are removed and public snapshots remain unchanged.
-  H.2 is `CLOSED_COMPONENT_AND_POSTGRES`. `.9H.3-.4` remain not started; HR
-  historical consumption is not active.
+  H.2 is `CLOSED_COMPONENT_AND_POSTGRES` and committed at `ae1da63` with H.1;
+  no push was performed.
+- [H.3 workforce/receipt reconciliation](../../slices/mybee_phase1_w80_ca00za9h3_workforce_receipt_reconciliation.md)
+  is `CLOSED_COMPONENT_AND_POSTGRES`: EOS 3,765 tests, HR 678 tests and two
+  actual three-owner PostgreSQL cases pass; six generated schemas are removed
+  and public snapshots remain unchanged. Explicit v2 source coverage and
+  provenance preserve strict v1 contracts and existing LIVE history. Current
+  OA/company/leadership remains the access boundary; historical leadership
+  cannot revive a grant.
+- [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
+  is `IN_PROGRESS`, reusing G/canonical setup and actual WC delivery. The user
+  authorized validated H.3/H.4 commit and clean-source packaging/Full Gate,
+  without push. Installed/parent PASS is not yet granted.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
-- No commit/push, migration, Compose/OCI execution, Full Gate or new installed
-  acceptance is claimed by this H.1/H.2 work.
+- H.3/H.4 commit is authorized for validated source. No push is authorized.
+  H.3 itself claims no new migration, Compose/OCI execution, Full Gate or
+  installed acceptance; H.4 records those separate outcomes.

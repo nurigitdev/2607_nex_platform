@@ -18,6 +18,7 @@ from nex_runtime.hr_authority_contracts import (
     HrWorkforceQuery,
 )
 from nex_runtime.hr_effect_contracts import HR_EFFECT_READ_SCOPE, HrEffectSource
+from nex_runtime.hr_historical_authority_contracts import HrHistoricalRosterAuthority
 
 from .hr_approval_effects import EosHrEffectError
 from .hr_workforce_authority import HrWorkforceAuthorityError
@@ -98,7 +99,9 @@ def register_hr_workforce_routes(app: FastAPI) -> None:
             path,
             handler,
             methods=["POST"],
-            response_model=HrAttendanceContext if method == "resolve_context" else HrRosterAuthority,
+            response_model=HrAttendanceContext
+            if method == "resolve_context"
+            else HrRosterAuthority | HrHistoricalRosterAuthority,
             operation_id=operation,
         )
 

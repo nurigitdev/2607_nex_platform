@@ -14,7 +14,7 @@
     },
     "nex-ae-api": {
       "path": "contracts/openapi/nex-ae-api.openapi.yaml",
-      "sha256": "sha256:cbff330217e1fc6eaee8aea4e1e308e1045c851b6cd815ecea24c1a08b986b3f"
+      "sha256": "sha256:9fb72a9cf3bce081795aec249707dd2a7e4fa6de6b60974eff379653069cd935"
     },
     "nex-wc": {
       "path": "contracts/openapi/nex-wc.openapi.yaml",
@@ -22,7 +22,7 @@
     },
     "nex-eos": {
       "path": "contracts/openapi/nex-eos.openapi.yaml",
-      "sha256": "sha256:2337fdc142a278f2f502db2144957411cd5281788f7bcd8da3bc044b9eb7c0e0"
+      "sha256": "sha256:a760687bda6d1fc0b98d4ae79b4a40f7db4ea6a0e2de4a17eb76a39d4f37551d"
     },
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",
@@ -42,10 +42,10 @@
     "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
   },
   "compatibility_snapshot": {
-    "snapshot_id": "mybee-w80-ca00za9h2-reviewed-history-admission.v1",
-    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9h2.v1.lock.json",
-    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9g.v1.lock.json",
-    "admission_ref": "contracts/admissions/mybee/w80_organization_history_platform_compatibility.v1.json",
+    "snapshot_id": "mybee-w80-ca00za9h3-reviewed-workforce.v1",
+    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9h3.v1.lock.json",
+    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9h2.v1.lock.json",
+    "admission_ref": "contracts/admissions/mybee/w80_historical_workforce_platform_compatibility.v1.json",
     "runtime_activation": false,
     "installed_acceptance_passed": false,
     "stage_b_entry": "BLOCK"

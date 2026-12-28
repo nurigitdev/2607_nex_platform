@@ -7,10 +7,11 @@ import os
 import secrets
 import subprocess
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [
@@ -31,11 +32,11 @@ REPORT = ROOT / "reports/deployment/mybee-w80-ca00za9g-installed-product-entry.j
 RUNNER = ROOT / "apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9gHrSetup.mjs"
 
 
-def browser_phase(env, config, profile_file, phase, password):
+def browser_phase(env, config, profile_file, phase, password, *, runner=RUNNER):
     profile_file.write_text(json.dumps(config), encoding="utf-8")
     profile_file.chmod(0o600)
     result = subprocess.run(
-        ["node", str(RUNNER)],
+        ["node", str(runner)],
         cwd=ROOT / "apps/nex-ae-web",
         env={
             **env,
@@ -46,6 +47,7 @@ def browser_phase(env, config, profile_file, phase, password):
         capture_output=True,
         text=True,
         timeout=600,
+        check=False,
     )
     try:
         proof = json.loads(result.stdout.strip().splitlines()[-1])
@@ -66,35 +68,13 @@ def browser_phase(env, config, profile_file, phase, password):
     return proof
 
 
-def run_acceptance(
-    env,
-    *,
-    execute=False,
-    image_report=installed.DEFAULT_IMAGE_REPORT,
-    ae_image_report=installed.DEFAULT_AE_IMAGE_REPORT,
-):
-    if not execute or env.get(EXECUTION_ENV) != "1":
-        return {
-            "status": "SOURCE_ADMITTED",
-            "executed": False,
-            "provider_contacted": False,
-        }
-    project = "nex-hr-product-entry-" + secrets.token_hex(6)
-    env = {
-        **env,
-        "NEX_CANONICAL_PLATFORM_COMPOSE_PROJECT": project,
-        "NEX_AE_WEB_TENANT_ID": "platform-home",
-    }
-    runtime_env, isolation = administration._prepare_test_database_isolation(
-        env,
-        schema_prefix="w80_ca00za9g",
-        evidence_schema_version="mybee_w80_ca00za9g_test_databases.v1",
-        test_databases=trust.current_test_databases(),
+def build_profile(project):
+    previous = datetime.now(ZoneInfo("Asia/Seoul")).date().replace(day=1) - timedelta(
+        days=1
     )
-    previous = date.today().replace(day=1) - timedelta(days=1)
     first = previous.replace(day=1)
     profile = load_tenant_business_foundation_profile(ROOT)
-    config = {
+    return {
         "tenant_id": "G" + secrets.token_hex(2).upper()[:3],
         "company_code": "HRCO",
         "platform_user": "HR-ROOT",
@@ -123,6 +103,34 @@ def run_acceptance(
             )
         },
     }
+
+
+def run_acceptance(
+    env,
+    *,
+    execute=False,
+    image_report=installed.DEFAULT_IMAGE_REPORT,
+    ae_image_report=installed.DEFAULT_AE_IMAGE_REPORT,
+):
+    if not execute or env.get(EXECUTION_ENV) != "1":
+        return {
+            "status": "SOURCE_ADMITTED",
+            "executed": False,
+            "provider_contacted": False,
+        }
+    project = "nex-hr-product-entry-" + secrets.token_hex(6)
+    env = {
+        **env,
+        "NEX_CANONICAL_PLATFORM_COMPOSE_PROJECT": project,
+        "NEX_AE_WEB_TENANT_ID": "platform-home",
+    }
+    runtime_env, isolation = administration._prepare_test_database_isolation(
+        env,
+        schema_prefix="w80_ca00za9g",
+        evidence_schema_version="mybee_w80_ca00za9g_test_databases.v1",
+        test_databases=trust.current_test_databases(),
+    )
+    config = build_profile(project)
     passwords = {key: secrets.token_urlsafe(28) for key in ("platform", "admin", "hr")}
     state, result = {}, None
     try:

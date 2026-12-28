@@ -13,6 +13,7 @@ from nex_runtime.hr_authority_contracts import (
     HrWorkforceQuery,
     hr_authority_query_hash,
 )
+from nex_runtime.hr_historical_authority_contracts import HrHistoricalRosterAuthority
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,6 +23,11 @@ from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .employee_directory import (
     EosEmployeeDirectoryError,
     SqlAlchemyEosEmployeeDirectoryRepository,
+)
+from .hr_governed_history import (
+    GovernedWorkforceHistory,
+    HistoricalWorkforceError,
+    native_root_covers_interval,
 )
 from .legal_entities import EosLegalEntityError, SqlAlchemyEosLegalEntityRepository
 from .organization import EosOrganizationError, SqlAlchemyEosOrganizationRepository
@@ -99,7 +105,10 @@ class EosHrWorkforceAuthorityService:
             actor_subject_id=actor_subject_id,
             query=query.roster_query(),
         )
-        return {**result, "schema_version": "eos.hr-workforce-authority.v1"}
+        version = (
+            "v2" if result["schema_version"] == "eos.hr-roster-authority.v2" else "v1"
+        )
+        return {**result, "schema_version": "eos.hr-workforce-authority." + version}
 
     def resolve_roster(
         self, *, tenant_id: str, actor_subject_id: str, query: HrRosterQuery
@@ -139,6 +148,10 @@ class EosHrWorkforceAuthorityService:
                 )
         except HrWorkforceAuthorityError:
             raise
+        except HistoricalWorkforceError as exc:
+            raise HrWorkforceAuthorityError(
+                exc.code, exc.detail, exc.status_code
+            ) from exc
         except (
             EosOrganizationError,
             EosOrganizationHistoryError,
@@ -248,9 +261,33 @@ class EosHrWorkforceAuthorityService:
                 "Observation must be past and inside the period",
                 422,
             )
-        rows, graphs, completeness = self._collect(
-            history, tenant, root, start, observation_end
+        joined = GovernedWorkforceHistory(
+            sessions,
+            history,
+            tenant,
+            query.company_id,
+            root,
+            start,
+            observation_end,
+            actor if query.scope_kind == "SELF" else query.employee_ref,
+            checked_at=now,
         )
+        if not joined.enabled:
+            joined = None
+
+        def collect(selected_root):
+            if joined is not None:
+                return joined.collect(selected_root, start, observation_end)
+            rows, graphs, completeness = self._collect(
+                history, tenant, selected_root, start, observation_end
+            )
+            if not native_root_covers_interval(
+                sessions, tenant, selected_root, start, observation_end
+            ):
+                completeness.add("UNPROVEN_GAPS")
+            return rows, graphs, completeness
+
+        rows, graphs, completeness = collect(root)
         team_rows = None
         scope_binding = {
             "actor_profile_version": actor_profile["version"],
@@ -268,15 +305,25 @@ class EosHrWorkforceAuthorityService:
                 required_scope=query.action,
                 clock=lambda: now,
             )
-            team = observer.authorize_and_resolve_interval(
-                tenant_id=tenant,
-                actor_subject_id=actor,
-                period_start=start,
-                period_end=observation_end,
-                query_semantics={
-                    "operation_id": "ORGANIZATION.ATTENDANCE_ROSTER.RESOLVE"
-                },
-                organization_hint=query.organization_hint,
+            team = (
+                observer.authorize_and_resolve_interval(
+                    tenant_id=tenant,
+                    actor_subject_id=actor,
+                    period_start=start,
+                    period_end=observation_end,
+                    query_semantics={
+                        "operation_id": "ORGANIZATION.ATTENDANCE_ROSTER.RESOLVE"
+                    },
+                    organization_hint=query.organization_hint,
+                )
+                if joined is None
+                else {
+                    "receipt": observer.resolve_current_scope(
+                        tenant_id=tenant,
+                        actor_subject_id=actor,
+                        organization_hint=query.organization_hint,
+                    )
+                }
             )
             if team["receipt"]["oa_current_authority_hash"] != revision:
                 raise HrWorkforceAuthorityError(
@@ -305,9 +352,7 @@ class EosHrWorkforceAuthorityService:
                     "Leadership belongs to another company",
                     403,
                 )
-            team_rows, team_graphs, team_complete = self._collect(
-                history, tenant, team_root, start, observation_end
-            )
+            team_rows, team_graphs, team_complete = collect(team_root)
             graphs += team_graphs
             completeness.update(team_complete)
         grouped = {}
@@ -334,9 +379,20 @@ class EosHrWorkforceAuthorityService:
                     "HR_EMPLOYEE_MAPPING_UNPROVEN",
                     "Roster employee mapping is incomplete",
                 )
-            if query.action in {"hr:leave-entitlement:issue", "hr:leave-entitlement:adjust", "hr:work-schedule:write", "hr:attendance-source:write"} and profile["status"] != "ACTIVE":
+            if (
+                query.action
+                in {
+                    "hr:leave-entitlement:issue",
+                    "hr:leave-entitlement:adjust",
+                    "hr:work-schedule:write",
+                    "hr:attendance-source:write",
+                }
+                and profile["status"] != "ACTIVE"
+            ):
                 raise HrWorkforceAuthorityError(
-                    "HR_EMPLOYEE_INACTIVE", "Active target employee is required for this command", 403,
+                    "HR_EMPLOYEE_INACTIVE",
+                    "Active target employee is required for this command",
+                    403,
                 )
             items.append(
                 {
@@ -354,19 +410,20 @@ class EosHrWorkforceAuthorityService:
                 404,
             )
         query_hash = hr_authority_query_hash(tenant, actor, query)
-        source_hash = semantic_sha256_hash_ref(
-            {
-                "domain": "eos.hr-workforce-source.v1",
-                "query_hash": query_hash,
-                "company_version": company["version"],
-                "current_scope_binding": scope_binding,
-                "observed_until": observation_end.isoformat(),
-                "items": items,
-                "graphs": sorted(set(graphs)),
-                "history_completeness": sorted(completeness),
-                "period_complete": end <= observation_end,
-            }
-        )
+        source_body = {
+            "domain": "eos.hr-workforce-source.v1",
+            "query_hash": query_hash,
+            "company_version": company["version"],
+            "current_scope_binding": scope_binding,
+            "observed_until": observation_end.isoformat(),
+            "items": items,
+            "graphs": sorted(set(graphs)),
+            "history_completeness": sorted(completeness),
+            "period_complete": end <= observation_end,
+        }
+        if joined is not None:
+            source_body["governed_history"] = joined.source_binding
+        source_hash = semantic_sha256_hash_ref(source_body)
         if query.source_hash is not None and query.source_hash != source_hash:
             raise HrWorkforceAuthorityError(
                 "HR_ROSTER_SOURCE_CHANGED", "Roster source changed; restart pagination"
@@ -400,6 +457,25 @@ class EosHrWorkforceAuthorityService:
             "has_next": offset + query.page_size < len(items),
             "items": items[offset : offset + query.page_size],
         }
+        if joined is not None:
+            if self._authorize(tenant, actor, query.action) != revision:
+                raise HrWorkforceAuthorityError(
+                    "HR_AUTHORITY_CHANGED", "OA authority changed during resolution"
+                )
+            result.update(
+                schema_version="eos.hr-roster-authority.v2",
+                source_admissions=joined.proofs,
+                display_name_basis="CURRENT_DIRECTORY",
+                coverage={
+                    "interval_start": start,
+                    "interval_end": observation_end,
+                    "complete": result["history_complete"],
+                    "evidence_digest": semantic_sha256_hash_ref(source_body),
+                },
+            )
+            return HrHistoricalRosterAuthority.model_validate(result).model_dump(
+                mode="json"
+            )
         return HrRosterAuthority.model_validate(result).model_dump(mode="json")
 
     @staticmethod
@@ -442,6 +518,11 @@ class EosHrWorkforceAuthorityService:
 
 
 def _interval(row):
+    if "sources" in row:
+        return {
+            key: row[key]
+            for key in ("org_unit_id", "interval_start", "interval_end", "sources")
+        }
     return {
         "org_unit_id": row["org_unit_id"],
         "membership_id": row["org_membership_id"],
@@ -457,9 +538,10 @@ def _intersect(row, team_rows):
     start = datetime.fromisoformat(row["interval_start"])
     end = datetime.fromisoformat(row["interval_end"])
     for team in team_rows:
-        if (
-            team["principal_id"] != row["principal_id"]
-            or team["org_membership_id"] != row["org_membership_id"]
+        if team["principal_id"] != row["principal_id"] or (
+            team.get("org_unit_id") != row["org_unit_id"]
+            if "sources" in row
+            else team["org_membership_id"] != row["org_membership_id"]
         ):
             continue
         left = max(start, datetime.fromisoformat(team["interval_start"]))

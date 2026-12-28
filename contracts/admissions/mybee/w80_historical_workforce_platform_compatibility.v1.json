@@ -1,0 +1,188 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "slice": "W80-CA00Z-A.9H.3",
+  "decision": "ADMITTED_FOR_COMPATIBILITY_VALIDATION_ONLY",
+  "reviewed_source_revision": "ae1da63af0cc46cc9a35f413860ab0264f223b9f",
+  "predecessor_source_revision": "ae1da63af0cc46cc9a35f413860ab0264f223b9f",
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9h2.v1.lock.json",
+  "predecessor_sha256": "sha256:036edad40356e3da20c5e28c1e5037ce29143155410adf416dc0a0d5c71efd49",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9h3.v1.lock.json",
+  "active_snapshot_sha256": "sha256:238b6dac4b43e456270a77759ec4f015297a27b17557c720c3c0b618491e74e2",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "before_hash": "sha256:401a8bb9686b20ef8a0538012ea5cddc22ef5a8b28d524d9204082eb8b0442c9",
+      "after_hash": "sha256:401a8bb9686b20ef8a0538012ea5cddc22ef5a8b28d524d9204082eb8b0442c9",
+      "changes": []
+    },
+    {
+      "owner": "nex-ae-api",
+      "before_hash": "sha256:cbff330217e1fc6eaee8aea4e1e308e1045c851b6cd815ecea24c1a08b986b3f",
+      "after_hash": "sha256:9fb72a9cf3bce081795aec249707dd2a7e4fa6de6b60974eff379653069cd935",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoricalPopulationCoverage"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/discriminator"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/oneOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/title"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/discriminator"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/oneOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/title"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryInputV2"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wc",
+      "before_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "after_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "changes": []
+    },
+    {
+      "owner": "nex-eos",
+      "before_hash": "sha256:2337fdc142a278f2f502db2144957411cd5281788f7bcd8da3bc044b9eb7c0e0",
+      "after_hash": "sha256:a760687bda6d1fc0b98d4ae79b4a40f7db4ea6a0e2de4a17eb76a39d4f37551d",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/GovernedMembershipSource"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoricalAdmissionProof"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoricalPopulationCoverage"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoricalWorkforceEmployee"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoricalWorkforceInterval"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/discriminator"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/oneOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand/properties/source_input/title"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/discriminator"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/oneOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand/properties/source_input/title"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrHistoricalRosterAuthority"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/LiveMembershipSource"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryInputV2"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/WorkforceCoverage"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/paths/~1internal~1v1~1hr~1attendance-roster:resolve/post/responses/200/content/application~1json/schema/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1attendance-roster:resolve/post/responses/200/content/application~1json/schema/anyOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1attendance-roster:resolve/post/responses/200/content/application~1json/schema/title"
+        },
+        {
+          "kind": "REMOVED",
+          "pointer": "/paths/~1internal~1v1~1hr~1workforce:resolve/post/responses/200/content/application~1json/schema/$ref"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1workforce:resolve/post/responses/200/content/application~1json/schema/anyOf"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1hr~1workforce:resolve/post/responses/200/content/application~1json/schema/title"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wa",
+      "before_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "after_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "changes": []
+    },
+    {
+      "owner": "nex-hr",
+      "before_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "after_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "changes": []
+    }
+  ],
+  "v1_models_preserved": true,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:a99e7ebcce1c44c1eca0e415837a862d51d35ffbc4918b18c7c639c4057b76b6"
+}

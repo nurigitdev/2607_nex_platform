@@ -18,6 +18,16 @@ from scripts.quality import build_mybee_w80_ca00za9ea_read_admission as ea
 from scripts.quality import build_mybee_w80_ca00za9ea_read_release as ea_release
 from scripts.quality import build_mybee_w80_ca00za9g_read_admission as current
 from scripts.quality import build_mybee_w80_ca00za9g_read_release as current_release
+from scripts.quality import build_mybee_w80_ca00za9h2_read_admission as history_source
+from scripts.quality import (
+    build_mybee_w80_ca00za9h2_read_release as history_source_release,
+)
+from scripts.quality import (
+    build_mybee_w80_ca00za9h3_read_admission as history_workforce,
+)
+from scripts.quality import (
+    build_mybee_w80_ca00za9h3_read_release as history_workforce_release,
+)
 
 
 def test_historical_baseline_freeze_binds_git_bytes_and_refuses_rewrite(
@@ -162,7 +172,7 @@ def test_current_deployment_audit_rejects_independent_residue_and_configuration_
 ):
     root = Path(__file__).resolve().parents[1]
     registry = (
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json"
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v16.json"
     )
     for relative in dict.fromkeys(
         (
@@ -221,7 +231,7 @@ def test_current_deployment_audit_rejects_independent_residue_and_configuration_
         relative = "deployment/oci/canonical-platform-ae-runtime.Containerfile"
         source = (tmp_path / relative).read_text()
         text = (
-            source.replace("ae-mybee-m1-runtime-admission.v15.json", "unadmitted.json")
+            source.replace("ae-mybee-m1-runtime-admission.v16.json", "unadmitted.json")
             if mode == "admission"
             else source
             + (
@@ -356,7 +366,7 @@ def test_product_entry_browser_receipt_is_bounded_and_private(
         assert "unit-private" not in str(exc.value)
 
 
-@pytest.mark.parametrize("builder", [ea, current])
+@pytest.mark.parametrize("builder", [ea, current, history_source, history_workforce])
 @pytest.mark.parametrize("mode", ["pass", "drift", "non-strict", "compile-error"])
 def test_read_builder_orchestration_preserves_strictness_and_write_once(
     monkeypatch, tmp_path, builder, mode
@@ -413,14 +423,17 @@ def test_read_builder_orchestration_preserves_strictness_and_write_once(
     assert calls == ["freeze"]
 
 
-@pytest.mark.parametrize("builder", [ea_release, current_release])
+@pytest.mark.parametrize(
+    "builder",
+    [ea_release, current_release, history_source_release, history_workforce_release],
+)
 def test_release_configuration_uses_immutable_writer_and_no_new_capability(
     monkeypatch, tmp_path, builder
 ):
     fake = SimpleNamespace()
     monkeypatch.setattr(builder, "ROOT", tmp_path)
-    if builder is current_release:
-        monkeypatch.setattr(ea_release, "configured_builder", lambda: fake)
+    if builder is not ea_release:
+        monkeypatch.setattr(builder.previous, "configured_builder", lambda: fake)
     else:
         from scripts.quality import build_mybee_w80_ca00za9cc_read_release as old
 

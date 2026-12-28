@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nex.example/contracts/nex_eos/organization_history_input.v2.schema.json",
+  "$defs": {
+    "HistoricalPopulationCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "enum": [
+            "EXPLICIT_POPULATION",
+            "COMPANY_ROSTER"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "primary_membership_windows": {
+          "const": "EXHAUSTIVE",
+          "title": "Primary Membership Windows",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "primary_membership_windows"
+      ],
+      "title": "HistoricalPopulationCoverage",
+      "type": "object"
+    },
+    "LeadershipHistoryFact": {
+      "additionalProperties": false,
+      "properties": {
+        "valid_from": {
+          "format": "date-time",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date-time",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "source_record_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Source Record Ref",
+          "type": "string"
+        },
+        "org_unit_id": {
+          "format": "uuid",
+          "title": "Org Unit Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "position_type": {
+          "enum": [
+            "PART_LEAD",
+            "TEAM_LEAD",
+            "GROUP_LEAD",
+            "CEO"
+          ],
+          "title": "Position Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "valid_from",
+        "valid_until",
+        "source_record_ref",
+        "org_unit_id",
+        "subject_id",
+        "position_type"
+      ],
+      "title": "LeadershipHistoryFact",
+      "type": "object"
+    },
+    "MembershipHistoryFact": {
+      "additionalProperties": false,
+      "properties": {
+        "valid_from": {
+          "format": "date-time",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date-time",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "source_record_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Source Record Ref",
+          "type": "string"
+        },
+        "org_unit_id": {
+          "format": "uuid",
+          "title": "Org Unit Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "membership_kind": {
+          "default": "PRIMARY",
+          "enum": [
+            "PRIMARY",
+            "SECONDARY"
+          ],
+          "title": "Membership Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "valid_from",
+        "valid_until",
+        "source_record_ref",
+        "org_unit_id",
+        "subject_id"
+      ],
+      "title": "MembershipHistoryFact",
+      "type": "object"
+    },
+    "OrganizationHistoryFact": {
+      "additionalProperties": false,
+      "properties": {
+        "valid_from": {
+          "format": "date-time",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date-time",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "org_unit_id": {
+          "format": "uuid",
+          "title": "Org Unit Id",
+          "type": "string"
+        },
+        "parent_org_unit_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Org Unit Id"
+        },
+        "org_unit_type": {
+          "enum": [
+            "COMPANY",
+            "GROUP",
+            "TEAM",
+            "PART"
+          ],
+          "title": "Org Unit Type",
+          "type": "string"
+        },
+        "status": {
+          "default": "ACTIVE",
+          "enum": [
+            "ACTIVE",
+            "INACTIVE"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "valid_from",
+        "valid_until",
+        "org_unit_id",
+        "org_unit_type"
+      ],
+      "title": "OrganizationHistoryFact",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "valid_from": {
+      "format": "date-time",
+      "title": "Valid From",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "eos.organization-history-input.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_kind": {
+      "enum": [
+        "CUSTODIAN_LEDGER",
+        "ORGANIZATION_CHANGE_RECORD"
+      ],
+      "title": "Source Kind",
+      "type": "string"
+    },
+    "source_ref": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Source Ref",
+      "type": "string"
+    },
+    "custodian_attestation": {
+      "maxLength": 2000,
+      "minLength": 12,
+      "title": "Custodian Attestation",
+      "type": "string"
+    },
+    "root_org_unit_id": {
+      "format": "uuid",
+      "title": "Root Org Unit Id",
+      "type": "string"
+    },
+    "supersedes_document_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes Document Id"
+    },
+    "population_subject_ids": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^\\S+$",
+        "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Population Subject Ids",
+      "type": "array"
+    },
+    "organizations": {
+      "items": {
+        "$ref": "#/$defs/OrganizationHistoryFact"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Organizations",
+      "type": "array"
+    },
+    "memberships": {
+      "items": {
+        "$ref": "#/$defs/MembershipHistoryFact"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Memberships",
+      "type": "array"
+    },
+    "leadership": {
+      "items": {
+        "$ref": "#/$defs/LeadershipHistoryFact"
+      },
+      "maxItems": 100,
+      "title": "Leadership",
+      "type": "array"
+    },
+    "coverage": {
+      "$ref": "#/$defs/HistoricalPopulationCoverage"
+    }
+  },
+  "required": [
+    "valid_from",
+    "valid_until",
+    "schema_version",
+    "source_kind",
+    "source_ref",
+    "custodian_attestation",
+    "root_org_unit_id",
+    "population_subject_ids",
+    "organizations",
+    "memberships",
+    "coverage"
+  ],
+  "title": "OrganizationHistoryInputV2",
+  "type": "object"
+}

@@ -334,9 +334,15 @@ expand ordinary admin rights. See the
 [H.2 implementation and verification record](../../slices/mybee_phase1_w80_ca00za9h2_governed_history_admission.md).
 H.2 now closes its component/PostgreSQL boundary: four actual OA/WC/EOS cases
 pass, all 12 generated schemas are removed and public snapshots are unchanged.
-H.3 workforce resolution and H.4 installed acceptance remain open. LIVE histories are
-unchanged. Component fixtures and the current directory are not substituted
-for historical authority, and no new installed/Full Gate PASS is claimed.
+[H.3 workforce resolution and receipt reconciliation](../../slices/mybee_phase1_w80_ca00za9h3_workforce_receipt_reconciliation.md)
+is `CLOSED_COMPONENT_AND_POSTGRES`: EOS 3,765 tests, HR 678 tests and two actual
+OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
+snapshots unchanged. Explicit v2 coverage/provenance retains
+v1 contracts, LIVE history and current OA/leadership authorization.
+[H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
+is in progress with validated-source commit/packaging authorized and no push.
+Installed acceptance remains open. Component fixtures and the current directory are not
+substituted for historical authority; no new installed/Full Gate PASS is claimed.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

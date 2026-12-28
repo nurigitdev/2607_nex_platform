@@ -8,6 +8,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from nex_runtime.hr_authority_contracts import HrRosterQuery, HrWorkforceQuery
+from nex_runtime.hr_historical_authority_contracts import workforce_source_revision
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -291,7 +292,7 @@ class AuthenticatedAttendanceCommands:
             employees = [item["employee_ref"] for item in basis["employees"]]
             first = pages[0]
             revision = max(
-                i.source_version
+                workforce_source_revision(i)
                 for page in pages
                 for item in page.items
                 for i in item.intervals

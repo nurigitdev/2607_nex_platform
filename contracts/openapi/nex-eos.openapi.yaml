@@ -4585,7 +4585,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HrRosterAuthority'
+                anyOf:
+                - $ref: '#/components/schemas/HrRosterAuthority'
+                - $ref: '#/components/schemas/HrHistoricalRosterAuthority'
+                title: Response Organization.Workforce.Resolve
         '401':
           description: Missing or invalid service token or service scope.
         '403':
@@ -4668,7 +4671,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HrRosterAuthority'
+                anyOf:
+                - $ref: '#/components/schemas/HrRosterAuthority'
+                - $ref: '#/components/schemas/HrHistoricalRosterAuthority'
+                title: Response Organization.Attendance Roster.Resolve
         '401':
           description: Missing or invalid service token or service scope.
         '403':
@@ -4877,7 +4883,15 @@ components:
           minLength: 1
           title: Title
         source_input:
-          $ref: '#/components/schemas/OrganizationHistoryInput'
+          oneOf:
+          - $ref: '#/components/schemas/OrganizationHistoryInput'
+          - $ref: '#/components/schemas/OrganizationHistoryInputV2'
+          title: Source Input
+          discriminator:
+            propertyName: schema_version
+            mapping:
+              eos.organization-history-input.v1: '#/components/schemas/OrganizationHistoryInput'
+              eos.organization-history-input.v2: '#/components/schemas/OrganizationHistoryInputV2'
       additionalProperties: false
       type: object
       required:
@@ -4912,7 +4926,15 @@ components:
           minLength: 1
           title: Title
         source_input:
-          $ref: '#/components/schemas/OrganizationHistoryInput'
+          oneOf:
+          - $ref: '#/components/schemas/OrganizationHistoryInput'
+          - $ref: '#/components/schemas/OrganizationHistoryInputV2'
+          title: Source Input
+          discriminator:
+            propertyName: schema_version
+            mapping:
+              eos.organization-history-input.v1: '#/components/schemas/OrganizationHistoryInput'
+              eos.organization-history-input.v2: '#/components/schemas/OrganizationHistoryInputV2'
         expected_version:
           type: integer
           minimum: 1.0
@@ -7545,3 +7567,469 @@ components:
               authorization_scope_hash:
                 type: string
                 pattern: "^sha256:[0-9a-f]{64}$"
+    GovernedMembershipSource:
+      properties:
+        source_kind:
+          type: string
+          const: GOVERNED_HISTORY
+          title: Source Kind
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        source_record_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Source Record Ref
+        record_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Record Hash
+        admission_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Admission Hash
+      additionalProperties: false
+      type: object
+      required:
+      - source_kind
+      - document_id
+      - document_revision
+      - source_record_ref
+      - record_hash
+      - admission_hash
+      title: GovernedMembershipSource
+    HistoricalAdmissionProof:
+      properties:
+        schema_version:
+          type: string
+          const: eos.organization-history-admission.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Document Content Hash
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Definition Digest
+        case_id:
+          type: string
+          format: uuid
+          title: Case Id
+        policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Policy Hash
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+        decision_chain_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Decision Chain Hash
+        admitted_at:
+          type: string
+          format: date-time
+          title: Admitted At
+        bearer_grant:
+          type: boolean
+          const: false
+          title: Bearer Grant
+        write_allowed:
+          type: boolean
+          const: false
+          title: Write Allowed
+        admission_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Admission Hash
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - company_id
+      - document_id
+      - document_revision
+      - document_content_hash
+      - definition_digest
+      - case_id
+      - policy_hash
+      - source_hash
+      - decision_chain_hash
+      - admitted_at
+      - bearer_grant
+      - write_allowed
+      - admission_hash
+      title: HistoricalAdmissionProof
+    HistoricalPopulationCoverage:
+      properties:
+        scope:
+          type: string
+          enum:
+          - EXPLICIT_POPULATION
+          - COMPANY_ROSTER
+          title: Scope
+        primary_membership_windows:
+          type: string
+          const: EXHAUSTIVE
+          title: Primary Membership Windows
+      additionalProperties: false
+      type: object
+      required:
+      - scope
+      - primary_membership_windows
+      title: HistoricalPopulationCoverage
+    HistoricalWorkforceEmployee:
+      properties:
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Employee Ref
+        employee_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Employee Id
+        profile_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Profile Version
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Display Name
+        intervals:
+          items:
+            $ref: '#/components/schemas/HistoricalWorkforceInterval'
+          type: array
+          minItems: 1
+          title: Intervals
+      additionalProperties: false
+      type: object
+      required:
+      - employee_ref
+      - employee_id
+      - profile_version
+      - intervals
+      title: HistoricalWorkforceEmployee
+    HistoricalWorkforceInterval:
+      properties:
+        org_unit_id:
+          type: string
+          format: uuid
+          title: Org Unit Id
+        interval_start:
+          type: string
+          format: date-time
+          title: Interval Start
+        interval_end:
+          type: string
+          format: date-time
+          title: Interval End
+        sources:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/LiveMembershipSource'
+            - $ref: '#/components/schemas/GovernedMembershipSource'
+            discriminator:
+              propertyName: source_kind
+              mapping:
+                GOVERNED_HISTORY: '#/components/schemas/GovernedMembershipSource'
+                LIVE_HISTORY: '#/components/schemas/LiveMembershipSource'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Sources
+      additionalProperties: false
+      type: object
+      required:
+      - org_unit_id
+      - interval_start
+      - interval_end
+      - sources
+      title: HistoricalWorkforceInterval
+    HrHistoricalRosterAuthority:
+      properties:
+        schema_version:
+          type: string
+          enum:
+          - eos.hr-roster-authority.v2
+          - eos.hr-workforce-authority.v2
+          title: Schema Version
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        scope_kind:
+          type: string
+          enum:
+          - SELF
+          - TEAM
+          - COMPANY
+          title: Scope Kind
+        action:
+          type: string
+          title: Action
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        query_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Query Hash
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+        business_timezone:
+          type: string
+          title: Business Timezone
+        observed_until:
+          type: string
+          format: date-time
+          title: Observed Until
+        history_complete:
+          type: boolean
+          title: History Complete
+        period_complete:
+          type: boolean
+          title: Period Complete
+        authorization:
+          $ref: '#/components/schemas/CurrentHrAuthorization'
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+        total_count:
+          type: integer
+          minimum: 0.0
+          title: Total Count
+        has_next:
+          type: boolean
+          title: Has Next
+        items:
+          items:
+            $ref: '#/components/schemas/HistoricalWorkforceEmployee'
+          type: array
+          title: Items
+        source_admissions:
+          items:
+            $ref: '#/components/schemas/HistoricalAdmissionProof'
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Source Admissions
+        coverage:
+          $ref: '#/components/schemas/WorkforceCoverage'
+        display_name_basis:
+          type: string
+          const: CURRENT_DIRECTORY
+          title: Display Name Basis
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - tenant_id
+      - actor_subject_id
+      - company_id
+      - scope_kind
+      - action
+      - period_start
+      - period_end
+      - query_hash
+      - source_hash
+      - business_timezone
+      - observed_until
+      - history_complete
+      - period_complete
+      - authorization
+      - page
+      - page_size
+      - total_count
+      - has_next
+      - items
+      - source_admissions
+      - coverage
+      - display_name_basis
+      title: HrHistoricalRosterAuthority
+    LiveMembershipSource:
+      properties:
+        source_kind:
+          type: string
+          const: LIVE_HISTORY
+          title: Source Kind
+        membership_id:
+          type: string
+          format: uuid
+          title: Membership Id
+        source_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Source Version
+        source_event_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Event Hash
+      additionalProperties: false
+      type: object
+      required:
+      - source_kind
+      - membership_id
+      - source_version
+      - source_event_hash
+      title: LiveMembershipSource
+    OrganizationHistoryInputV2:
+      properties:
+        valid_from:
+          type: string
+          format: date-time
+          title: Valid From
+        valid_until:
+          type: string
+          format: date-time
+          title: Valid Until
+        schema_version:
+          type: string
+          const: eos.organization-history-input.v2
+          title: Schema Version
+        source_kind:
+          type: string
+          enum:
+          - CUSTODIAN_LEDGER
+          - ORGANIZATION_CHANGE_RECORD
+          title: Source Kind
+        source_ref:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Source Ref
+        custodian_attestation:
+          type: string
+          maxLength: 2000
+          minLength: 12
+          title: Custodian Attestation
+        root_org_unit_id:
+          type: string
+          format: uuid
+          title: Root Org Unit Id
+        supersedes_document_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Supersedes Document Id
+        population_subject_ids:
+          items:
+            type: string
+            maxLength: 128
+            minLength: 1
+            pattern: ^\S+$
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Population Subject Ids
+        organizations:
+          items:
+            $ref: '#/components/schemas/OrganizationHistoryFact'
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Organizations
+        memberships:
+          items:
+            $ref: '#/components/schemas/MembershipHistoryFact'
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Memberships
+        leadership:
+          items:
+            $ref: '#/components/schemas/LeadershipHistoryFact'
+          type: array
+          maxItems: 100
+          title: Leadership
+        coverage:
+          $ref: '#/components/schemas/HistoricalPopulationCoverage'
+      additionalProperties: false
+      type: object
+      required:
+      - valid_from
+      - valid_until
+      - schema_version
+      - source_kind
+      - source_ref
+      - custodian_attestation
+      - root_org_unit_id
+      - population_subject_ids
+      - organizations
+      - memberships
+      - coverage
+      title: OrganizationHistoryInputV2
+    WorkforceCoverage:
+      properties:
+        interval_start:
+          type: string
+          format: date-time
+          title: Interval Start
+        interval_end:
+          type: string
+          format: date-time
+          title: Interval End
+        complete:
+          type: boolean
+          title: Complete
+        evidence_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Evidence Digest
+      additionalProperties: false
+      type: object
+      required:
+      - interval_start
+      - interval_end
+      - complete
+      - evidence_digest
+      title: WorkforceCoverage
