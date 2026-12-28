@@ -1,0 +1,68 @@
+# W80-CA00Z-A.9H.4B Electronic Document Review Projection Closure
+
+- Status: `IN_PROGRESS`; explicitly approved after installed R5.
+- H.4A source/component and installed preview/submit pass at `de97ca34`.
+- R5 proves a real WC PENDING item exists, but the generic document-signoff
+  display reader only loads financial contexts. Electronic document detail
+  therefore returns 404 and the inbox falls back to a generic title.
+- No push; parent A.9 acceptance remains `NOT_GRANTED`, Stage B `BLOCK`.
+
+## Boundary
+
+Reuse the existing protected review-display route and AE/WC authorization,
+electronic document repository, immutable submitted revision and versioned
+definition. Share the finalizer's case/subject/hash validation with the reader.
+Preserve financial context behavior and never create a financial context,
+ApprovedDocument, amount or work code for a non-financial document.
+
+The non-financial review has no `approved_document_id`; the nullable field is
+not approval authority. Case, submitted revision, definition/template digest,
+subject hash and deterministic projection hash provide the binding. Render
+typed template fields as readable text rather than a raw JSON blob. Reject
+oversized or inconsistent content rather than silently truncate it.
+
+Existing minimal immutable attachment manifests remain authoritative. Any
+attachment identifiers in this read model are deterministic presentation
+references, not newly minted stored evidence or grants. Reuse the existing
+gate-scoped download route and storage gateway; never expose object references
+to the browser or add an unguarded download route.
+
+No new table/migration, queue, process or provider is needed. Existing immutable
+locks and source-bound failure evidence remain preserved.
+
+## Gates
+
+1. Public component submit/read projection and real OA/WC/EOS checks; current
+   permission removal, owner/tenant isolation, immutable replay and hash drift.
+2. Financial review/finalization and H.1-H.4A regressions remain intact.
+3. Validated-source commit, exact-source OCI/Compose and H.4 re-run with real
+   independent review, worker delivery, HR close/restart/retirement and cleanup.
+4. Then the authorized two-lane `ca00i7` Full Gate. Stop on any new structural
+   product gap; do not approve a generic item without its source content.
+
+## Source Verification
+
+- Existing revision hash bytes/domains are unchanged. A shared pure helper is
+  reused by the writer and review reader to recompute payload/manifest/content
+  hashes; review also validates the immutable definition/template digest.
+- Protected review and finalization share the existing case/subject binding
+  validator. Financial-context behavior remains intact.
+- Real in-process OA/WC/EOS and public AE review, current permission removal,
+  cross-Tenant denial, immutable replay, eight storage-corruption variants,
+  readable nested input and gate-scoped attachment references are exercised.
+  Corruption injection is confined to disposable SQLite negative tests, not
+  installed authority creation or public acceptance.
+- Final expanded focused regression: **209 passed, 1 existing PostgreSQL
+  opt-in skip**, `reports/quality/w80-ca00za9h4b-final-focused.xml`. This includes
+  ordinary `GENERAL.MEMO.PROPOSE` variants, not only historical source input.
+- EOS owner lane: **3,933 passed, 91 existing opt-in skips**, 511.947 seconds;
+  `reports/quality/parallel/w80-ca00za9h4b-eos-entry-r1/`. This is a test-lane
+  precheck, not a complete Checkpoint/Full Gate or standalone coverage-floor
+  acceptance. Its partial EOS-prefix coverage is 96.3112% statement/93.05%
+  branch; three ordinary EOS Slice-profile cross-owner tests execute in other
+  canonical lanes. Do not combine supplemental runs into this report or lower
+  thresholds. Fresh Full Gate must validate its admitted complete lane set.
+- Final ownership inventory: **2,126 files**, resolved missing/duplicate zero;
+  existing ownership rules and immutable locks remain unchanged.
+- Ruff/whitespace checks pass. Clean-source packaging, installed re-entry and
+  Full Gate are pending; no installed/parent PASS is inferred from source gates.

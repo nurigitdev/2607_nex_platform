@@ -340,13 +340,17 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`: clean-source packaging passes, but
-real document preview proves that the generic electronic approval workflow
-omits requester identity when calling the installed organization resolver.
-[H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) is now
-approved and in progress as a minimal generic correction. Its 144 focused
-regressions pass; no authority fixture bypass is allowed. All R4 generated
-schemas and Docker resources are removed, and public inventory is unchanged.
+is `IN_PROGRESS_H4B_CORRECTION`.
+[H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
+requester propagation; its 144 focused regressions and actual installed
+preview/submit pass, with a real WC PENDING item. R5 exposes a separate
+financial-only review-display gap for electronic documents.
+[H.4B](../../slices/mybee_phase1_w80_ca00za9h4b_review_projection.md) is
+explicitly approved and in progress; 209 final focused cases pass with one
+existing PostgreSQL opt-in skip, and 3,933 EOS owner tests pass with 91 opt-in
+skips. These are not complete coverage/installed acceptance. No authority fixture
+bypass is allowed.
+All R5 schemas and Docker resources are removed; public inventory is unchanged.
 Full Gate follows a successful installed re-entry.
 G/parent acceptance remains open; no new installed/Full Gate PASS or push is
 claimed.

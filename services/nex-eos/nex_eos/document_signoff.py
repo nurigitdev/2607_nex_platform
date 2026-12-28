@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from collections.abc import Mapping, Sequence
@@ -47,11 +48,13 @@ from .approved_documents import (
 from .authorization import AuthorizationSource, AuthorizationSubjectDenied
 from .business_formal_wc import WcApprovalWorkItemClient
 from .business_transactions import EOS_METADATA
+from .electronic_approval_catalog import EOS_EA_DOCUMENT_DEFINITION_TABLE
 from .electronic_approval_documents import (
     ElectronicApprovalDocumentDecisionInput,
     EosElectronicApprovalDocumentError,
     SqlAlchemyEosElectronicApprovalDocumentRepository,
     electronic_document_decision_receipt_hash,
+    electronic_document_revision_hashes,
     electronic_document_subject_hash,
 )
 from .projects import EOS_PROJECT_TABLE
@@ -196,13 +199,43 @@ class SqlAlchemyDocumentSignoffContextRepository:
         return document_signoff_context_projection(record)
 
     def get_review_display(self, *, tenant_id: str, case_id: str) -> dict[str, Any]:
+        tenant_id = _scoped_id("tenant_id", tenant_id, 128)
+        case_id = _uuid("case_id", case_id)
         try:
             with self._session_factory() as session:
                 context = _load_context(
                     session,
-                    tenant_id=_scoped_id("tenant_id", tenant_id, 128),
-                    case_id=_uuid("case_id", case_id),
+                    tenant_id=tenant_id,
+                    case_id=case_id,
                 )
+                if context is None:
+                    case = (
+                        session.execute(
+                            select(EOS_SCOPED_APPROVAL_CASE_TABLE).where(
+                                EOS_SCOPED_APPROVAL_CASE_TABLE.c.tenant_id == tenant_id,
+                                EOS_SCOPED_APPROVAL_CASE_TABLE.c.case_id == case_id,
+                            )
+                        )
+                        .mappings()
+                        .one_or_none()
+                    )
+                    if case is None or case["purpose"] != "DOCUMENT_SIGNOFF":
+                        raise _not_found(
+                            "Document signoff review display was not found"
+                        )
+                    document = _electronic_document_for_case(
+                        session,
+                        case=case,
+                        repository=SqlAlchemyEosElectronicApprovalDocumentRepository(
+                            self._session_factory
+                        ),
+                        for_update=False,
+                    )
+                    if document is None:
+                        raise _not_found(
+                            "Document signoff review display was not found"
+                        )
+                    return _electronic_review_display(session, case, document)
         except SQLAlchemyError as exc:
             raise _unavailable() from exc
         if context is None or not context.get("display_snapshot"):
@@ -380,37 +413,12 @@ class EosDocumentSignoffService:
         case: Mapping[str, Any],
         for_update: bool,
     ) -> dict[str, Any] | None:
-        if not str(case.get("subject_ref", "")).startswith("mybee.ea-document:"):
-            return None
-        if self._electronic_document_repository is None:
-            raise _unavailable(
-                "Electronic approval document authority is unavailable"
-            )
-        document = self._electronic_document_repository.get_by_approval_case_in_session(
+        return _electronic_document_for_case(
             session,
-            tenant_id=str(case["tenant_id"]),
-            approval_case_id=str(case["case_id"]),
+            case=case,
+            repository=self._electronic_document_repository,
             for_update=for_update,
         )
-        if document is None:
-            raise _not_found("Electronic approval document was not found")
-        expected_subject = (
-            f"mybee.ea-document:{document['document_id']}:revision:"
-            f"{document['submitted_revision_no']}"
-        )
-        expected_subject_hash = electronic_document_subject_hash(
-            {**document, "tenant_id": case["tenant_id"]},
-            case["approval_policy_hash"],
-        )
-        if (
-            case["subject_ref"] != expected_subject
-            or int(case["subject_revision"]) != int(document["submitted_revision_no"])
-            or case["subject_hash"] != expected_subject_hash
-        ):
-            raise _conflict(
-                "Electronic approval document authority differs from the scoped case"
-            )
-        return document
 
     def _authorize(self, admitted: Mapping[str, Any]) -> dict[str, Any]:
         try:
@@ -1132,6 +1140,150 @@ def _context_wire(value):
     if value.get("display_snapshot"):
         wire["display_snapshot"] = dict(value["display_snapshot"])
     return wire
+
+
+def _electronic_document_for_case(session, *, case, repository, for_update):
+    if not str(case.get("subject_ref", "")).startswith("mybee.ea-document:"):
+        return None
+    if repository is None:
+        raise _unavailable("Electronic approval document authority is unavailable")
+    document = repository.get_by_approval_case_in_session(
+        session,
+        tenant_id=str(case["tenant_id"]),
+        approval_case_id=str(case["case_id"]),
+        for_update=for_update,
+    )
+    if document is None:
+        raise _not_found("Electronic approval document was not found")
+    expected_subject = (
+        f"mybee.ea-document:{document['document_id']}:revision:"
+        f"{document['submitted_revision_no']}"
+    )
+    expected_hash = electronic_document_subject_hash(
+        {**document, "tenant_id": case["tenant_id"]}, case["approval_policy_hash"]
+    )
+    if (
+        case["subject_ref"] != expected_subject
+        or int(case["subject_revision"]) != int(document["submitted_revision_no"])
+        or case["subject_hash"] != expected_hash
+    ):
+        raise _conflict(
+            "Electronic approval document authority differs from the scoped case"
+        )
+    return document
+
+
+def _electronic_review_display(session, case, document):
+    revision = document["current_revision"]
+    definition = (
+        session.execute(
+            select(EOS_EA_DOCUMENT_DEFINITION_TABLE).where(
+                EOS_EA_DOCUMENT_DEFINITION_TABLE.c.tenant_id == case["tenant_id"],
+                EOS_EA_DOCUMENT_DEFINITION_TABLE.c.definition_id
+                == document["definition_id"],
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    hashes = electronic_document_revision_hashes({**document, **revision})
+    if (
+        definition is None
+        or definition["definition_digest"] != revision["definition_digest"]
+        or definition["template_digest"] != revision["template_digest"]
+        or str(document["company_id"]) != str(case["company_id"])
+        or document["owner_subject_id"] != case["requester_id"]
+        or document["current_revision_no"] != document["submitted_revision_no"]
+        or revision["revision_no"] != document["submitted_revision_no"]
+        or revision["content_hash"] != document["submitted_content_hash"]
+        or any(revision[key] != digest for key, digest in hashes.items())
+        or semantic_sha256_hash_ref(
+            {
+                "domain": "EOS-EA-DOCUMENT-TEMPLATE-V1",
+                "template": definition["template_definition"],
+            }
+        )
+        != revision["template_digest"]
+    ):
+        raise _conflict("Submitted electronic review content or definition differs")
+    lines = []
+    for field in definition["template_definition"]["fields"]:
+        value = revision["payload"].get(field["key"])
+        if value is None:
+            continue
+        if isinstance(value, str):
+            try:
+                structured = json.loads(value)
+            except (ValueError, RecursionError):
+                structured = value
+            value = structured if isinstance(structured, (dict, list)) else value
+        lines.extend(_review_lines(field["label"], value))
+    content = _bounded("electronic_review.content", "\n".join(lines) or "-", 16002)
+    attachments = []
+    for index, item in enumerate(revision["attachment_manifest"], 1):
+        identity = str(
+            uuid5(
+                NAMESPACE_URL,
+                f"ea-review:{case['tenant_id']}:{case['case_id']}:{index}:{item['object_ref']}:{item['content_hash']}",
+            )
+        )
+        attachments.append(
+            {
+                **item,
+                "attachment_id": identity,
+                "display_name": f"Attachment {index}",
+            }
+        )
+    snapshot = {
+        "title": _bounded("electronic_review.title", revision["title"], 300),
+        "content": content,
+        "attachments": attachments,
+    }
+    return {
+        "schema_version": "eos_document_signoff_review_display.v1",
+        "tenant_id": document["tenant_id"],
+        "case_id": str(case["case_id"]),
+        "approved_document_id": None,
+        "document_revision": document["submitted_revision_no"],
+        **snapshot,
+        "project_codes": [revision["project_code"]] if revision["project_code"] else [],
+        "attachment_manifest_hash": revision["attachment_manifest_hash"],
+        "context_hash": semantic_sha256_hash_ref(
+            {
+                "domain": "EOS-EA-DOCUMENT-REVIEW-DISPLAY-V1",
+                "tenant_id": document["tenant_id"],
+                "case_id": str(case["case_id"]),
+                "subject_hash": case["subject_hash"],
+                **hashes,
+                **snapshot,
+            }
+        ),
+    }
+
+
+def _review_lines(label, value, depth=0):
+    if depth > 12:
+        raise _invalid("Electronic review nesting exceeds the display boundary")
+    prefix = "  " * depth + str(label).replace("_", " ") + ":"
+    if isinstance(value, Mapping):
+        return [
+            prefix,
+            *(
+                line
+                for key, item in sorted(value.items())
+                for line in _review_lines(key, item, depth + 1)
+            ),
+        ]
+    if isinstance(value, list):
+        return [
+            prefix,
+            *(
+                line
+                for index, item in enumerate(value, 1)
+                for line in _review_lines(index, item, depth + 1)
+            ),
+        ]
+    return [prefix + " " + ("-" if value is None else str(value))]
 
 
 def _display_snapshot(value: object) -> dict[str, Any]:

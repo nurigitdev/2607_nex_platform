@@ -307,14 +307,18 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`. Clean-source packaging passes, but
-  actual public document preview proves a missing requester argument at the
-  generic workflow-to-organization-resolver boundary. The user approved
+  is `IN_PROGRESS_H4B_CORRECTION`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
-  authority. Its 144 focused regressions pass; installed re-entry is pending.
-  Nine R4 schemas and Docker resources are removed; public inventory is
-  unchanged. The authorized Full Gate follows successful installed re-entry.
+  authority. Its 144 focused regressions and installed R5 preview/submit pass;
+  a real WC PENDING item exists. R5 exposes a separate electronic document
+  review-display gap. The user approved
+  [H.4B](../../slices/mybee_phase1_w80_ca00za9h4b_review_projection.md), now
+  in progress with 209 final focused passes and one existing PostgreSQL opt-in
+  skip. The EOS owner lane passes 3,933 tests with 91 opt-in skips, but complete
+  coverage/installed acceptance is still pending.
+  Nine R5 schemas and Docker resources are removed; public inventory is
+  unchanged. Full Gate follows successful installed re-entry.
   Installed/parent PASS remains ungranted, and no push is performed.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.

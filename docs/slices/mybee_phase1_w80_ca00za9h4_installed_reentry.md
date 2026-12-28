@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `IN_PROGRESS_H4A_CORRECTION`.
+- Status: `IN_PROGRESS_H4B_CORRECTION`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -192,3 +192,19 @@ failure remains preserved; no new installed PASS is claimed yet.
 
 G re-entry and parent A.9 acceptance remain `NOT_GRANTED`; Stage B remains
 `BLOCK`. No push or new installed/Full Gate PASS is claimed.
+
+## Installed R5 And H.4B
+
+[H.4A](mybee_phase1_w80_ca00za9h4a_requester_authority.md) corrects the
+requester propagation at clean source `de97ca34`. OCI/AE packaging and signed
+startup pass; actual public preview and submit now publish the independent
+reviewer's real WC PENDING item. R5 stops because the existing financial-only
+review-display reader has no projection for that immutable electronic case.
+The user explicitly approved
+[H.4B](mybee_phase1_w80_ca00za9h4b_review_projection.md) to fill this generic
+read boundary without new financial context, table, queue or process.
+
+R5's five numbered screenshots and private API evidence prove this is a
+review projection failure, not missing WC publication. All nine isolated
+schemas and Docker resources are removed; public inventory is unchanged.
+Installed approval/month/restart and Full Gate remain pending.

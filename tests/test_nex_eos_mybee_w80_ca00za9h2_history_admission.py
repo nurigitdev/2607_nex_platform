@@ -32,6 +32,7 @@ from nex_eos import (
     OrgUnitInput,
     PositionAssignmentInput,
     PositionInput,
+    SqlAlchemyDocumentSignoffContextRepository,
     SqlAlchemyEosApprovalPolicyRepository,
     SqlAlchemyEosApprovedDocumentRepository,
     SqlAlchemyEosBusinessTransactionCoordinator,
@@ -57,6 +58,7 @@ from nex_eos.organization_history_admission import (
 from nex_eos.organization_history_admission_api import (
     register_organization_history_admission_routes,
 )
+from nex_eos.scoped_approval_api import register_scoped_approval_routes
 from nex_oa.authorization import OaAuthorizationError
 from nex_oa.authorization_repository import InMemoryOaAuthorizationRepository
 from nex_oa.authorization_resolver import OaEffectiveAuthorizationResolver
@@ -69,6 +71,7 @@ from nex_wc.approval_api import register_approval_routes
 from nex_wc.approvals import (
     ApprovalDecisionAuthorizer,
     ApprovalDecisionService,
+    ApprovalDetailService,
     ApprovalInboxService,
     ApprovalWorkItemService,
     InMemoryApprovalWorkItemRepository,
@@ -235,6 +238,7 @@ def build_runtime(
         wc_app,
         work_item_service=wc_work,
         inbox_service=ApprovalInboxService(wc_repository, authorization_source=oa),
+        detail_service=ApprovalDetailService(wc_repository, authorization_source=oa),
         decision_service=ApprovalDecisionService(
             wc_repository, authorizer=ApprovalDecisionAuthorizer(oa)
         ),
@@ -319,12 +323,30 @@ def build_runtime(
     eos_app.state.eos_electronic_approval_documents = documents
     eos_app.state.eos_electronic_approval_workflow = workflow
     eos_app.state.eos_scoped_approval_decision_router = router
+    eos_app.state.eos_document_signoff_contexts = (
+        SqlAlchemyDocumentSignoffContextRepository(sessions)
+    )
     register_organization_history_admission_routes(eos_app)
     register_electronic_approval_routes(eos_app)
     register_approval_decision_routes(eos_app)
+    register_scoped_approval_routes(eos_app)
     eos_http = TestClient(eos_app)
 
     class EosTransport:
+        def get_document_signoff_display(self, case_id, **context):
+            response = eos_http.get(
+                f"/internal/v2/finance/document-signoff-cases/{case_id}/review-display",
+                headers=service_headers(
+                    "nex-ae-api", "nex-eos", context["tenant_id"], "nex-ae-api"
+                ),
+            )
+            if response.status_code >= 400:
+                value = response.json()
+                raise ApprovalFacadeError(
+                    response.status_code, value["error_code"], value["detail"]
+                )
+            return response.json()
+
         def request(self, method, path, **kwargs):
             response = eos_http.request(
                 method,
@@ -343,6 +365,35 @@ def build_runtime(
             return response.json(), response.status_code
 
     class WcTransport:
+        def get_gate(self, identity, **kwargs):
+            response = wc_http.get(
+                f"/api/v1/approval-gates/{identity}",
+                headers=service_headers(
+                    "nex-ae-api", "nex-wc", kwargs["tenant_id"], kwargs["subject_id"]
+                ),
+            )
+            if response.status_code >= 400:
+                value = response.json()
+                raise ApprovalFacadeError(
+                    response.status_code, value["error_code"], value["detail"]
+                )
+            return response.json()
+
+        def list_gates(self, **kwargs):
+            response = wc_http.get(
+                "/api/v1/approval-gates",
+                headers=service_headers(
+                    "nex-ae-api", "nex-wc", kwargs["tenant_id"], kwargs["subject_id"]
+                ),
+                params={"limit": kwargs["limit"]},
+            )
+            if response.status_code >= 400:
+                value = response.json()
+                raise ApprovalFacadeError(
+                    response.status_code, value["error_code"], value["detail"]
+                )
+            return response.json()
+
         def decide_gate(self, identity, payload, **kwargs):
             response = wc_http.post(
                 f"/api/v1/approval-gates/{identity}/decisions",
@@ -361,7 +412,9 @@ def build_runtime(
     ae_app = FastAPI()
     register_organization_history_admission_facade(ae_app, eos_client=EosTransport())
     register_electronic_approval_facade_routes(ae_app, eos_client=EosTransport())
-    register_approval_facade_routes(ae_app, wc_client=WcTransport())
+    register_approval_facade_routes(
+        ae_app, wc_client=WcTransport(), eos_accounting_client=EosTransport()
+    )
     return SimpleNamespace(
         engine=engine,
         sessions=sessions,

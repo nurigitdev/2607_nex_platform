@@ -617,6 +617,44 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
             raise _unavailable() from exc
 
 
+def electronic_document_revision_hashes(revision):
+    payload_hash = semantic_sha256_hash_ref(
+        {"domain": "EOS-EA-DOCUMENT-PAYLOAD-V1", "payload": revision["payload"]}
+    )
+    attachment_hash = semantic_sha256_hash_ref(
+        {
+            "domain": "EOS-EA-DOCUMENT-ATTACHMENTS-V1",
+            "items": revision["attachment_manifest"],
+        }
+    )
+    content_hash = semantic_sha256_hash_ref(
+        {
+            "domain": "EOS-EA-DOCUMENT-REVISION-V1",
+            **{
+                key: revision[key]
+                for key in (
+                    "tenant_id",
+                    "document_id",
+                    "definition_id",
+                    "company_id",
+                    "owner_subject_id",
+                    "definition_digest",
+                    "template_digest",
+                    "title",
+                    "project_code",
+                )
+            },
+            "payload_hash": payload_hash,
+            "attachment_manifest_hash": attachment_hash,
+        }
+    )
+    return {
+        "payload_hash": payload_hash,
+        "attachment_manifest_hash": attachment_hash,
+        "content_hash": content_hash,
+    }
+
+
 def electronic_document_subject_hash(document, policy_hash):
     revision = document["current_revision"]
     return semantic_sha256_hash_ref(
@@ -702,33 +740,7 @@ def _revision_payload(
         "attachment_manifest": attachments,
         "created_by_subject_id": identity["owner_subject_id"],
     }
-    normalized["payload_hash"] = semantic_sha256_hash_ref(
-        {"domain": "EOS-EA-DOCUMENT-PAYLOAD-V1", "payload": payload}
-    )
-    normalized["attachment_manifest_hash"] = semantic_sha256_hash_ref(
-        {"domain": "EOS-EA-DOCUMENT-ATTACHMENTS-V1", "items": attachments}
-    )
-    normalized["content_hash"] = semantic_sha256_hash_ref(
-        {
-            "domain": "EOS-EA-DOCUMENT-REVISION-V1",
-            **{
-                key: normalized[key]
-                for key in (
-                    "tenant_id",
-                    "document_id",
-                    "definition_id",
-                    "company_id",
-                    "owner_subject_id",
-                    "definition_digest",
-                    "template_digest",
-                    "title",
-                    "project_code",
-                    "payload_hash",
-                    "attachment_manifest_hash",
-                )
-            },
-        }
-    )
+    normalized.update(electronic_document_revision_hashes(normalized))
     return normalized
 
 

@@ -52,8 +52,7 @@ class ComponentMembershipAuthority:
         return {**authority, "authority_hash": semantic_sha256_hash_ref(authority)}
 
 
-@pytest.fixture
-def owner():
+def build_owner():
     runtime = build_runtime()
     membership = ComponentMembershipAuthority(runtime)
     workflow = runtime.eos.app.state.eos_electronic_approval_workflow
@@ -62,6 +61,12 @@ def owner():
     )
     runtime.workflow = workflow
     runtime.current_membership = membership
+    return runtime
+
+
+@pytest.fixture
+def owner():
+    runtime = build_owner()
     try:
         yield runtime
     finally:

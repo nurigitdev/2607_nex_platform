@@ -1,6 +1,7 @@
 # W80-CA00Z-A.9H.4A Requester-Scoped Candidate Authority Closure
 
-- Status: `IN_PROGRESS`; explicitly approved after H.4 installed attempt R4.
+- Status: `IMPLEMENTED_INSTALLED_PREVIEW_SUBMIT_VERIFIED`; overall H.4 remains
+  open on the separately approved H.4B projection correction.
 - H.4/parent A.9 installed acceptance: `NOT_GRANTED`; Stage B: `BLOCK`.
 - Validated-source commit, clean-source OCI/Compose and Full Gate are approved.
   No push is authorized.
@@ -44,3 +45,20 @@ this correction or weaken installed acceptance.
   exclusion or ownership override.
 - Clean-source packaging, installed re-run and Full Gate are pending. These
   source/component results grant no installed or parent acceptance.
+
+## Installed R5
+
+- Clean source `de97ca34ca11510aa529b7829636957b38505643` passes ten-image
+  OCI and composed AE runtime packaging and signed Compose startup.
+- Actual public history preview now resolves the selected independent reviewer
+  and explicit submit succeeds. A real WC PENDING work item is published.
+- R5 then exposes a separate existing read-model gap: the electronic case has
+  no financial signoff context, and the old review-display reader returns 404.
+  The browser cannot obtain source title/content through user projection.
+  Do not treat it as missing WC delivery or approve a generic item blindly.
+- [H.4B](mybee_phase1_w80_ca00za9h4b_review_projection.md) is explicitly
+  approved to close that generic immutable electronic document projection.
+- R5 receipt: `reports/deployment/mybee-w80-ca00za9h4-installed-history-r5.json`;
+  five numbered screenshots and private DEBUG evidence remain preserved.
+  All nine generated schemas and Docker resources are removed, with unchanged
+  public inventory. No new installed/Full Gate/parent PASS or push is claimed.
