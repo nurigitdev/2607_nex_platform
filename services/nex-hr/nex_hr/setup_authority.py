@@ -92,15 +92,30 @@ class AuthenticatedHrSetupCommands:
                     query=query,
                     require_complete=False,
                 )
+                # Setup needs a current point, not full-day attendance coverage.
+                point = workforce.observed_until
+                point_auth = workforce.authorization
+                point_now = self.clock()
                 if (
-                    not workforce.history_complete
-                    or workforce.authorization.revision_hash != auth.revision_hash
+                    point_auth.revision_hash != auth.revision_hash
+                    or point != point_auth.checked_at
+                    or point > point_now + timedelta(seconds=5)
+                    or point <= point_now - timedelta(seconds=60)
+                    or point_auth.expires_at <= point_now
+                    or point_auth.expires_at - point_auth.checked_at
+                    > timedelta(seconds=60)
+                    or point.astimezone(ZoneInfo(context.business_timezone)).date()
+                    != query.business_date
                     or len(workforce.items) != 1
                     or workforce.items[0].employee_ref != command.employee_ref
+                    or not any(
+                        interval.interval_start < point == interval.interval_end
+                        for interval in workforce.items[0].intervals
+                    )
                 ):
                     raise HrSetupError(
                         "HR_SETUP_EMPLOYEE_DENIED",
-                        "Current employee authority is incomplete",
+                        "Fresh current employee membership is required",
                         403,
                     )
             value = command.model_dump(mode="json")

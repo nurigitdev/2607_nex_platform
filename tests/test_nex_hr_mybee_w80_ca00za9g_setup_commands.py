@@ -19,7 +19,11 @@ from nex_hr.work_authority import (
     WorkAuthorityService,
 )
 from nex_runtime import issue_mock_service_token
-from nex_runtime.hr_authority_contracts import HrAttendanceContext
+from nex_runtime.hr_authority_contracts import (
+    HrAttendanceContext,
+    HrRosterAuthority,
+    hr_authority_query_hash,
+)
 from nex_runtime.hr_setup_contracts import HR_SETUP_ACTIONS
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -58,14 +62,50 @@ def setup_commands(tenant="T100"):
 
     def workforce(**kwargs):
         value = context(**kwargs)
-        return SimpleNamespace(
+        query = kwargs["query"].roster_query()
+        return HrRosterAuthority(
+            schema_version="eos.hr-workforce-authority.v1",
+            tenant_id=kwargs["tenant_id"],
+            actor_subject_id=kwargs["actor_subject_id"],
+            company_id=company,
+            scope_kind=query.scope_kind,
+            action=query.action,
+            period_start=query.period_start,
+            period_end=query.period_end,
+            query_hash=hr_authority_query_hash(
+                kwargs["tenant_id"], kwargs["actor_subject_id"], query
+            ),
+            source_hash="sha256:" + "e" * 64,
+            business_timezone=value.business_timezone,
+            observed_until=NOW,
             history_complete=owner.history_complete,
+            period_complete=False,
             authorization=value.authorization.model_copy(
                 update={"revision_hash": "sha256:" + "c" * 64}
             )
             if owner.changed
             else value.authorization,
-            items=[SimpleNamespace(employee_ref=kwargs["query"].employee_ref)],
+            page=1,
+            page_size=50,
+            total_count=1,
+            has_next=False,
+            items=[
+                {
+                    "employee_ref": query.employee_ref,
+                    "employee_id": "EMP001",
+                    "profile_version": 1,
+                    "intervals": [
+                        {
+                            "org_unit_id": str(uuid4()),
+                            "membership_id": str(uuid4()),
+                            "source_version": 1,
+                            "interval_start": NOW - timedelta(seconds=10),
+                            "interval_end": NOW,
+                            "source_event_hash": "sha256:" + "f" * 64,
+                        }
+                    ],
+                }
+            ],
         )
 
     owner.resolve_context, owner.resolve_workforce = context, workforce
@@ -245,10 +285,9 @@ def test_missing_actor_context_is_not_component_authority(actor, tenant):
     assert error.value.status_code == 403 and not owner.calls
 
 
-@pytest.mark.parametrize("changed,complete", [(True, True), (False, False)])
-def test_employee_authority_must_be_complete_and_same_revision(changed, complete):
+def test_employee_authority_must_have_same_current_oa_revision():
     commands, owner, payloads = seeded_commands()
-    owner.changed, owner.history_complete = changed, complete
+    owner.changed = True
     with pytest.raises(HrSetupError) as error:
         execute(
             commands, "HR.WORK_SCHEDULE.ASSIGN", payloads["HR.WORK_SCHEDULE.ASSIGN"]
@@ -257,6 +296,121 @@ def test_employee_authority_must_be_complete_and_same_revision(changed, complete
         error.value.code == "HR_SETUP_EMPLOYEE_DENIED"
         and not commands.work.store.assignments
     )
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_current_point_allows_setup_without_certifying_full_day_history(complete):
+    commands, owner, payloads = seeded_commands()
+    owner.history_complete = complete
+    payload = payloads["HR.WORK_SCHEDULE.ASSIGN"]
+    first = execute(commands, "HR.WORK_SCHEDULE.ASSIGN", payload)
+    replay = execute(commands, "HR.WORK_SCHEDULE.ASSIGN", payload)
+    assert replay["replayed"] and replay["entity_id"] == first["entity_id"]
+    query = owner.calls[-1]
+    receipt = owner.resolve_workforce(**query)
+    assert receipt.history_complete is complete and not receipt.period_complete
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "different_check",
+        "future",
+        "old",
+        "expired",
+        "long",
+        "empty",
+        "wrong_employee",
+        "ended",
+        "no_intervals",
+        "starts_at_point",
+    ],
+)
+def test_employee_setup_rejects_invalid_point_evidence_before_mutation(change):
+    commands, owner, payloads = seeded_commands()
+    native = owner.resolve_workforce
+
+    def resolve(**kwargs):
+        value = native(**kwargs)
+        point = value.observed_until
+        auth = value.authorization
+        item = value.items[0]
+        if change == "different_check":
+            return value.model_copy(
+                update={"observed_until": point - timedelta(seconds=1)}
+            )
+        if change in {"future", "old"}:
+            point += timedelta(seconds=6 if change == "future" else -60)
+            return value.model_copy(
+                update={
+                    "observed_until": point,
+                    "authorization": auth.model_copy(update={"checked_at": point}),
+                }
+            )
+        if change in {"expired", "long"}:
+            return value.model_copy(
+                update={
+                    "authorization": auth.model_copy(
+                        update={
+                            "expires_at": NOW
+                            if change == "expired"
+                            else NOW + timedelta(seconds=61)
+                        }
+                    )
+                }
+            )
+        if change == "empty":
+            return value.model_copy(update={"items": []})
+        if change == "wrong_employee":
+            item = item.model_copy(update={"employee_ref": "someone-else"})
+        else:
+            interval = item.intervals[0].model_copy(
+                update={
+                    "ended": {"interval_end": point - timedelta(seconds=1)},
+                    "no_intervals": {},
+                    "starts_at_point": {"interval_start": point},
+                }[change]
+            )
+            item = item.model_copy(
+                update={"intervals": [] if change == "no_intervals" else [interval]}
+            )
+        return value.model_copy(update={"items": [item]})
+
+    owner.resolve_workforce = resolve
+    with pytest.raises(HrSetupError) as error:
+        execute(
+            commands, "HR.WORK_SCHEDULE.ASSIGN", payloads["HR.WORK_SCHEDULE.ASSIGN"]
+        )
+    assert error.value.code == "HR_SETUP_EMPLOYEE_DENIED"
+    assert not commands.work.store.assignments
+
+
+def test_employee_setup_does_not_cross_company_local_midnight(monkeypatch):
+    monkeypatch.setitem(
+        globals(), "NOW", datetime(2026, 12, 27, 14, 59, 59, tzinfo=UTC)
+    )
+    commands, owner, payloads = seeded_commands()
+    native = owner.resolve_workforce
+
+    def resolve(**kwargs):
+        value = native(**kwargs)
+        point = NOW + timedelta(seconds=2)
+        return value.model_copy(
+            update={
+                "observed_until": point,
+                "authorization": value.authorization.model_copy(
+                    update={"checked_at": point}
+                ),
+            }
+        )
+
+    owner.resolve_workforce = resolve
+    with pytest.raises(HrSetupError) as error:
+        execute(
+            commands, "HR.WORK_SCHEDULE.ASSIGN", payloads["HR.WORK_SCHEDULE.ASSIGN"]
+        )
+    assert error.value.code == "HR_SETUP_EMPLOYEE_DENIED"
+    assert not commands.work.store.assignments
 
 
 @pytest.mark.parametrize(

@@ -394,6 +394,27 @@ class EosHrWorkforceAuthorityService:
                     "Active target employee is required for this command",
                     403,
                 )
+            if query.action in {
+                "hr:work-schedule:write",
+                "hr:attendance-source:write",
+            }:
+                # Historical membership cannot authorize current employee setup.
+                target = organization.resolve_subject_company_context(
+                    tenant_id=tenant, subject_id=subject, effective_at=now
+                )
+                if target["company_id"] != str(query.company_id):
+                    raise HrWorkforceAuthorityError(
+                        "HR_CURRENT_EMPLOYEE_SCOPE_DENIED",
+                        "Target employee is outside current company authority",
+                        403,
+                    )
+                scope_binding.setdefault("current_targets", []).append(
+                    {
+                        key: value
+                        for key, value in target.items()
+                        if key not in {"effective_at", "authority_hash"}
+                    }
+                )
             items.append(
                 {
                     "employee_ref": subject,

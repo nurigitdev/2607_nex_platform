@@ -119,9 +119,10 @@ available through the protected owner projection in the meantime.
 
 ## Separate Source Regression Decision
 
-The user already authorized Repository Full Gate. While H.4C's additional HR
-change awaits approval, execute that gate separately for the current validated
-H.4A/H.4B source. Keep the canonical two lanes, `ca00i7`, 300-second warm-up,
-96%/94% aggregate floors and HR 98%/96% verification. Do not combine the owner
-precheck report or interpret a source-regression PASS as installed closure.
-Any later executable correction requires a fresh source-bound gate.
+The user authorized Repository Full Gate. A separate H.4A/H.4B source run began
+at `2f4bdc5e`, then was interrupted (exit 130) when the user approved H.4C,
+before its source changed. Preserve the interrupted receipt and partial files,
+but do not reuse their coverage or claim PASS. After H.4C, run a fresh canonical
+two-lane `ca00i7` gate with 300-second warm-up, 96%/94% aggregate floors and HR
+98%/96% verification. Do not combine the owner precheck or interpret source
+regression as installed/parent closure.

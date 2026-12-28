@@ -320,10 +320,12 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   Installed R7 at `7f102ea7` passes independent browser review/approval, actual
   WC worker delivery and EOS historical admission. Work-schedule setup then
   refuses a newly onboarded current employee because it requires whole-day
-  history completeness. H.4C is proposed to separate fresh current-point setup
-  authority from strict attendance period completeness, without a fixture
+  history completeness. The user approved
+  [H.4C](../../slices/mybee_phase1_w80_ca00za9h4c_current_setup_authority.md)
+  to separate fresh current-point setup authority from strict attendance period completeness, without a fixture
   bypass. Nine R7 schemas and Docker resources are removed; public inventory is
-  unchanged. Full Gate remains deferred at that structural blocker.
+  unchanged. The pre-H.4C source Full Gate was interrupted (exit 130); no partial
+  coverage is reused. Fresh installed re-entry and Full Gate remain required.
   Installed/parent PASS remains ungranted, and no push is performed.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.

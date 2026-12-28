@@ -353,8 +353,12 @@ bypass is allowed.
 Installed R7 at `7f102ea7` proves real case-bound review, independent approval,
 WC worker delivery and EOS historical admission. The next schedule assignment
 exposes a separate current-point versus whole-day workforce completeness gap;
-H.4C is proposed before changing HR setup checks. All R7 schemas and Docker
-resources are removed; public inventory is unchanged. Full Gate remains deferred.
+The user approved [H.4C](../../slices/mybee_phase1_w80_ca00za9h4c_current_setup_authority.md)
+to bind setup to fresh current native membership without relaxing period
+completeness. All R7 schemas and Docker resources are removed; public inventory
+is unchanged. The pre-H.4C source Full Gate was interrupted (exit 130) before
+this correction; its partial coverage is not reused. A fresh source-bound
+Full Gate and installed re-entry remain required.
 G/parent acceptance remains open; no new installed/Full Gate PASS or push is
 claimed.
 
