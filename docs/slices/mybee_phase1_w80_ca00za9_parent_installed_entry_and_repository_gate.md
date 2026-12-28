@@ -1,14 +1,39 @@
 # W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
 
 - Date: `2026-12-27`.
-- Parent status: `BLOCKED_HISTORICAL_ORGANIZATION_AUTHORITY`.
-- Repository Full Gate: latest G-R3 `PASS`, shell exit `0`.
-- Installed attendance business acceptance: `NOT_PASSED`.
+- Latest evidence date: `2026-12-28`.
+- Parent status: `H4_CLOSED_PARENT_ACCEPTANCE_RECONCILIATION_REQUIRED`.
+- Repository Full Gate: latest H.4 R5 `PASS` at `b7ff5c45`, shell exit `0`.
+- Full parent installed attendance acceptance: `NOT_GRANTED`;
+  H.4 historical-authority/day/month/restart installed subset: `PASS`.
 - Stage-B entry: `BLOCK`.
 - Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
 - Verified reconciliation and evidence commits were approved; no push.
 
-## Current G Follow-Up
+## Current H.4 Handoff
+
+[H.4E and H.4](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md) close the
+historical-source prerequisite using real public AE/WC/EOS approval and current
+OA authority. Same-source `b7ff5c45` R12 OCI/signed installed acceptance and fresh
+R5 Full Gate PASS. Public setup/catalog, 21 day revisions/replay, month close,
+restart, rejection/correction, three persisted delivery ACKs, retained audit
+after source retirement and zero-residue cleanup pass across nine isolated test
+DBs/264 existing migrations. Fifteen numbered installed screenshots are retained.
+
+Full R5: 28,211 passed/288 opt-in skipped, 2,131 files exactly once; aggregate
+96.03%/94.23%, HR 99.65%/98.57%, shared 98.45%/97.53%; React 274 and final
+shell/Web closure pass. Standalone runtime Slice's coverage FAIL is preserved,
+with its unchanged-floor fresh Full Gate fallback now PASS. Earlier R4's Web
+timeout/replay and failed installed runs remain separate historical receipts.
+
+Historical authority is no longer the current blocker. G re-entry is granted
+for separate reconciliation. The original parent matrix still requires an
+explicit actual HR document/effect, manager review/reopen, ACK-loss and installed
+backup/restore evidence reconciliation; do not declare these implementations
+missing or assume they passed from the day/month subset. Stage B stays BLOCK.
+No new table/queue, authority fixture, public-schema mutation, DGX request or push.
+
+## Historical G Follow-Up
 
 [A.9G implementation and execution](mybee_phase1_w80_ca00za9g_governed_hr_product_entry.md)
 implements the previously missing governed public entries. Actual installed

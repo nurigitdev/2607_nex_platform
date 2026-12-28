@@ -1,12 +1,16 @@
 # W80-CA00Z-A.9H.4B Electronic Document Review Projection Closure
 
-- Status: `IMPLEMENTED_INSTALLED_REVIEW_AND_APPROVAL_VERIFIED`; the parent
-  H.4 gate remains open at a separate current-employee setup boundary.
+- Status: `CLOSED_WITH_H4_R12_AND_FULL_R5`.
 - H.4A source/component and installed preview/submit pass at `de97ca34`.
 - R5 proves a real WC PENDING item exists, but the generic document-signoff
   display reader only loads financial contexts. Electronic document detail
   therefore returns 404 and the inbox falls back to a generic title.
 - No push; parent A.9 acceptance remains `NOT_GRANTED`, Stage B `BLOCK`.
+
+Latest H.4 R12 and fresh Full R5 at `b7ff5c45` PASS the real protected review,
+independent decisions and later installed sequence. See the
+[H.4 closure](mybee_phase1_w80_ca00za9h4_installed_reentry.md); previous dated
+failures remain history. No component test is relabeled as installed proof.
 
 ## Boundary
 

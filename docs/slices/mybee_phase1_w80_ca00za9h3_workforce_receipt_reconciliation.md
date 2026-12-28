@@ -4,7 +4,11 @@
 - Entry: H.1/H.2 committed at `ae1da63af0cc46cc9a35f413860ab0264f223b9f`;
   H.2 actual OA/WC/EOS PostgreSQL gate: four PASS, 12 schemas removed, no public
   snapshot change. That commit excludes H.3 work; no push was performed.
-- Parent A.9 installed acceptance: `NOT_GRANTED`; H.4: `NOT_STARTED`; Stage B: `BLOCK`.
+- Parent A.9 installed acceptance: `NOT_GRANTED`; H.4: `CLOSED_INSTALLED_AND_FULL_GATE`; Stage B: `BLOCK`.
+
+The [H.4 installed closure](mybee_phase1_w80_ca00za9h4_installed_reentry.md)
+subsequently passes R12 and fresh Full R5 at `b7ff5c45`. This does not broaden
+H.3's original component/PostgreSQL claims or implicitly grant parent A.9.
 
 ## Contract Decisions
 

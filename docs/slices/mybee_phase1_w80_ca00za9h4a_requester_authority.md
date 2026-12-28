@@ -1,10 +1,13 @@
 # W80-CA00Z-A.9H.4A Requester-Scoped Candidate Authority Closure
 
-- Status: `IMPLEMENTED_INSTALLED_PREVIEW_SUBMIT_VERIFIED`; overall H.4 remains
-  open on the separately approved H.4B projection correction.
-- H.4/parent A.9 installed acceptance: `NOT_GRANTED`; Stage B: `BLOCK`.
+- Status: `CLOSED_WITH_H4_R12_AND_FULL_R5`.
+- H.4's installed boundary is closed; parent A.9 remains `NOT_GRANTED`, Stage B `BLOCK`.
 - Validated-source commit, clean-source OCI/Compose and Full Gate are approved.
   No push is authorized.
+
+Latest verification: H.4 R12 and fresh Full R5 at `b7ff5c45` PASS. See the
+[H.4 closure](mybee_phase1_w80_ca00za9h4_installed_reentry.md); earlier failures
+below remain source-bound history, not current blockers. No parent grant.
 
 ## Minimal Product Change
 

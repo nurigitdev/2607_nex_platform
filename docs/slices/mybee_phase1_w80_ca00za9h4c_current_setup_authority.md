@@ -1,8 +1,14 @@
 # W80-CA00Z-A.9H.4C Current Setup Authority and Period Completeness
 
-- Status: `CURRENT_SETUP_INSTALLED_VERIFIED_FULL_RECONCILIATION_PENDING`.
+- Status: `CLOSED_WITH_H4_R12_AND_FULL_R5`.
 - R7 source: `7f102ea7ac56695fcaacad109d0fa382ceaae1c4`.
 - No push. Parent A.9 remains `NOT_GRANTED`; Stage B remains `BLOCK`.
+
+Latest H.4 R12 and complete fresh Full R5 at `b7ff5c45` PASS. Current native
+setup authority and truthful completeness flags remain distinct; month close,
+restart and retired-source audit now pass through the separately approved H.4E
+correction. See [H.4](mybee_phase1_w80_ca00za9h4_installed_reentry.md). Earlier
+failed executions below are preserved, not relabeled.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4E Closed-Period Audit Read and Snapshot Admission
 
-- Status: `FOCUSED_AND_POSTGRES_VERIFIED_FULL_GATE_REQUIRED`.
+- Status: `CLOSED_INSTALLED_WITH_FULL_GATE_FALLBACK`.
 - User approved after H.4D installed R11.
 - Parent H.4/A.9: `NOT_GRANTED`; Stage B: `BLOCK`. No push.
 
@@ -84,6 +84,70 @@ H.4E does not implicitly close G, parent A.9, leave/effect/ACK-loss/DR acceptanc
   pass; shared database.py retains the same four pre-existing Ruff findings
   reproduced against HEAD, with no new finding in the changed hook.
 
-Next: source commit for clean-source OCI/installed validation, then the required
+Next at that source checkpoint: commit for clean-source OCI/installed validation, then the required
 fresh Full Gate fallback. This commit is not a claim that the failed standalone
 runtime gate or complete installed/parent acceptance has passed. No push.
+
+## Final Installed And Repository Closure
+
+- Executable/test source: `b7ff5c450a206d5edbcf075035b786c893a84be6`.
+  Clean-source R12 OCI (ten images, twelve background/package checks), composed
+  AE runtime and actual signed Compose all PASS. No immutable admission bytes,
+  public API/schema, migration, table, queue or process are added.
+- R12 admits nine isolated test DB identities and the existing 264 migrations.
+  Public Tenant/organization/actors, independent historical-source review,
+  schedule/source/catalog commands, 21 daily revisions with exact replay,
+  month close and OA/AE/WC/EOS/HR restart recovery PASS.
+- Normal approval, rejection and reviewed correction all receive real AE ACK:
+  SELECT-only WC observation ends with three `DELIVERED` rows. No manual event
+  delivery, financial envelope fabrication or authority SQL injection is used.
+- After source retirement, new calculation is correctly denied while the
+  stored CLOSED history remains readable with unchanged projection/snapshot.
+  Native append-only history also remains unchanged. Present custodian session
+  revocation and cross-Tenant denial pass. Current audit-action revocation and
+  cross-company refusal additionally retain their real OA/EOS component tests;
+  those are not relabeled as extra installed HR-user suspension journeys.
+- EOS diagnostic snapshot initialization errors and 500 responses are both
+  zero, versus the preserved R11 errors. All nine generated schemas and Docker
+  containers/networks/volumes are removed; public snapshots are unchanged.
+- Fifteen `001_`-`015_` installed screenshots are retained in
+  `reports/mybee/w80-ca00za9h4-nex-hr-history-60f72e0cf96d/`. Screenshot `014_`
+  was visually inspected: stored history is visible; the existing generic
+  warning for unavailable new roster/review data remains. Refining that warning
+  is not part of this backend correction. The separate Full Web UI suite has
+  sixteen screenshots; it is not substituted for these installed images.
+- Fresh two-worker `ca00i7` Full Gate R5, with admitted 300-second warm-up,
+  PASSes through final shell exit **0**. It executes 2,131 files exactly once:
+  **28,211 passed, 288 explicit opt-in skips, zero failures/errors**. Python
+  test-phase closure is 3,492.258 seconds, not a claim about total shell time.
+  No prior partial/supplemental coverage is merged into this execution.
+- React 274/274, production cutover, Full Web (six journeys, 73 checks,
+  sixteen screenshots), contract/dependency audits and all later smoke/closure
+  commands PASS. Existing deprecation/bundle warnings are not new blockers.
+
+| Fresh Full Scope | Statement | Branch | Unchanged Floor |
+|---|---:|---:|---|
+| Aggregate | 96.03% | 94.23% | 96% / 94% |
+| HR | 99.65% | 98.57% | 98% / 96% |
+| EOS | 96.96% | 94.15% | 95% / 94% |
+| Shared runtime | 98.45% | 97.53% | 95% / 94% |
+
+The standalone runtime Slice's FAIL receipt is preserved. Its required fallback
+is now resolved by this fresh complete Full Gate plus explicit shared-package
+scope checks, not by lowered/excluded coverage or relabeling the failed Slice.
+Likewise R11 and earlier installed failures, R4's Web timeout and its separate
+replay remain historical failures; R12/R5 are distinct successful executions.
+
+Evidence: `reports/quality/w80-ca00za9h4e-closure.json`,
+`reports/deployment/mybee-w80-ca00za9h4-installed-history-r12.json`,
+`reports/quality/w80-ca00za9h4d-wc-ack-r12.json`,
+`reports/quality/w80-ca00za9h4c-full-r5-receipt.json`, and
+`reports/coverage/w80-ca00za9h4c-b7ff5c45-full-r5-20261228/`.
+
+H.4E and H.4's historical authority installed boundary are CLOSED. G re-entry is
+`GRANTED_FOR_SEPARATE_RECONCILIATION`; parent A.9 remains `NOT_GRANTED`, Stage B
+`BLOCK`. Reconcile remaining actual HR document/effect, manager review/reopen,
+ACK-loss and installed backup/restore acceptance before a separate parent
+decision; component implementations are not reported missing. No DGX call or
+push was performed. Subsequent closing documentation does not change the
+validated executable/test source.

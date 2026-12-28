@@ -2,10 +2,28 @@
 
 - Date: `2026-12-27`.
 - Source entry: `2e81d0815a6165a41f7d14ec51b71e809dc23776`.
-- Status: `IMPLEMENTED_INSTALLED_HISTORY_BLOCKED`.
-- Installed public preparation: verified; full attendance acceptance blocked.
-- Repository Full Gate: `PASS` at `55d8a970`; final shell exit code `0`.
+- Status: `H4_REENTRY_VERIFIED_PARENT_RECONCILIATION_PENDING`.
+- Installed public preparation/day/month/restart: verified through H.4 R12;
+  complete parent attendance acceptance remains ungranted.
+- Latest Repository Full Gate: R5 `PASS` at `b7ff5c45`, final shell exit `0`.
 - Parent A.9: open. Stage B: `BLOCK`. Commit approved; push prohibited.
+
+## Latest H.4 Re-entry
+
+[H.4E/H.4 closure](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md) removes
+the historical-source/setup/read/delivery blockers through actual public source
+review, not backdated LIVE history or fixture authority. Installed R12 reuses
+G's same calendar/schedule/source/catalog/day/month commands and verifies 21
+day revisions/replay and service restart. All three WC decisions are delivered;
+retired source blocks new calculation but not stored audit. Fifteen screenshots,
+unchanged native/public snapshots and nine-schema/Docker zero residue pass.
+
+Fresh Full R5 at the same clean source passes all 2,131 files, 28,211 tests
+with 288 opt-in skips, final shell/Web and unchanged scope thresholds. Original
+G executions and values below remain source-bound history. G re-entry is
+`GRANTED_FOR_SEPARATE_RECONCILIATION`; do not infer actual parent leave/effect,
+manager review/reopen, ACK-loss or backup/restore acceptance from this reused
+day/month sequence. No parent A.9/Stage-B grant or push.
 
 ## Implemented Boundary
 

@@ -289,6 +289,17 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
 
 ## 9. Current Handoff
 
+Latest H.4 installed R12 and complete fresh Full R5 at `b7ff5c45` PASS; H.4 is
+`CLOSED_INSTALLED_AND_FULL_GATE`. See [H.4E final evidence](../../slices/mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
+Nine test DBs/264 existing migrations, actual independent source review, public
+day/month/restart, three ACKs, retired-source calculation denial with preserved
+stored audit, fifteen screenshots and zero residue pass. Full shell exit 0:
+28,211 passed/288 opt-in skips; aggregate 96.03%/94.23%, HR 99.65%/98.57%,
+shared 98.45%/97.53%. Runtime's standalone coverage failure remains historical;
+the required fresh Full Gate fallback passes without threshold changes.
+The chronological records below retain their original scope/failures. G re-entry
+is ready for separate reconciliation, not parent A.9 or Stage-B approval.
+
 - [H.1 reconciliation](../../slices/mybee_phase1_w80_ca00za9h1_historical_authority_entry.md)
   closes review policy, explicit grants, temporal semantics and storage reuse.
   Synthetic development input is allowed; fixture authority is not.
@@ -307,7 +318,7 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `PENDING_H4E_INSTALLED_AND_FULL_GATE`. The user approved
+  is `CLOSED_INSTALLED_AND_FULL_GATE`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
   authority. Its 144 focused regressions and installed R5 preview/submit pass;

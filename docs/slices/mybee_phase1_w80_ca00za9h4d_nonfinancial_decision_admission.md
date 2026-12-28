@@ -1,9 +1,14 @@
 # W80-CA00Z-A.9H.4D Non-Financial Decision Admission Closure
 
-- Status: `SOURCE_AND_INSTALLED_DELIVERY_VERIFIED_PARENT_BLOCKED`.
+- Status: `CLOSED_WITH_H4_R12_AND_FULL_R5`.
 - User approved H.4D after the frozen-source Full Gate.
 - No new table, queue, process, financial evidence, provider call or push.
 - Parent A.9: `NOT_GRANTED`; Stage B: `BLOCK`.
+
+Latest [H.4E](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md) and H.4 R12/
+Full R5 at `b7ff5c45` PASS, including all three actual delivery ACKs and the
+complete installed historical-authority sequence. Earlier R11's failure remains
+preserved. The parent A.9/Stage-B boundary is still not granted.
 
 ## Source-Backed Boundary
 

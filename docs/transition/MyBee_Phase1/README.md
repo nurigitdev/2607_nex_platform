@@ -340,7 +340,8 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `PENDING_H4E_INSTALLED_AND_FULL_GATE`.
+is `CLOSED_INSTALLED_AND_FULL_GATE`. The source/failed-run sequence below is
+historical; the final R12/R5 result following it is the current entry decision.
 [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
 requester propagation; its 144 focused regressions and actual installed
 preview/submit pass, with a real WC PENDING item. R5 exposes a separate
@@ -373,7 +374,7 @@ focused 54/113 cases and AE Slice (8,355 passed/60 opt-in skips; 96.28%/94.05%)
 pass without a fake financial envelope, new table/queue or weakened lock.
 Clean-source installed re-entry and fresh Full Gate remain pending; no push.
 
-Latest R11 (`e2f1eebf`) verifies H.4D's actual non-financial decision ACKs:
+Historical R11 (`e2f1eebf`) verifies H.4D's actual non-financial decision ACKs:
 all three WC rows are `DELIVERED`. Day replay, month close, restart and
 independent rejection/correction approval pass. Overall installed status is
 still FAIL: source retirement correctly blocks recalculation but also blocks
@@ -389,6 +390,20 @@ Actual nine-owner SELECT-only regression passes 27 cases; HR Slice passes
 whole-package coverage gate FAILS; retain that evidence and use the fresh Full
 Gate fallback with unchanged thresholds. Installed/Full/parent closure is still
 pending; no push.
+
+**Final H.4E/H.4 closure:** clean source `b7ff5c45` PASSes actual installed R12
+and complete fresh Full R5 (shell exit 0). Public setup, independent review/
+rejection/correction, three WC ACKs, 21 daily revisions/replay, month close,
+restart and retired-source audit all pass. Snapshot errors are zero; fifteen
+numbered installed screenshots and nine-schema/Docker zero residue are retained.
+Full: 28,211 passed/288 opt-in skipped, 2,131 files exactly once, aggregate
+96.03%/94.23%, HR 99.65%/98.57%, shared runtime 98.45%/97.53%. React 274 and
+Full Web six journeys/73 checks pass. Runtime Slice's failed standalone coverage
+receipt remains preserved; its fresh Full Gate fallback passes unchanged floors.
+See [H.4E](../../slices/mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
+G re-entry is ready for separate reconciliation; parent A.9 remains NOT_GRANTED
+and Stage B BLOCK pending its broader document/effect, review/reopen, ACK-loss
+and installed backup/restore matrix. No implicit grant or push.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

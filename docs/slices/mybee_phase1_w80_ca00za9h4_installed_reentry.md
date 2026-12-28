@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `PENDING_H4E_INSTALLED_AND_FULL_GATE`.
+- Status: `CLOSED_INSTALLED_AND_FULL_GATE`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -296,3 +296,28 @@ The standalone shared runtime tests pass, but its whole-package coverage gate
 fails and is preserved; the existing fresh Full Gate fallback is mandatory,
 including explicit shared-scope thresholds. Clean-source installed validation
 is next, not a parent or Full Gate PASS.
+
+## Final R12 And R5 Closure
+
+[H.4E](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md) closes the two read
+boundaries at clean source `b7ff5c45`. Installed R12 PASSes actual independent
+approval/rejection/correction, three persisted WC ACKs, public setup/day replay,
+month close, restart, retired-source calculation denial with readable immutable
+audit, current custodian revocation and zero residue. Fifteen numbered browser
+images and restricted DEBUG evidence are retained; snapshot initialization
+errors and EOS 500 responses are zero. Nine test DBs use 264 existing migrations;
+public data/index/trigger/migration inventory is unchanged.
+
+Fresh Full Gate R5 at the identical source PASSes final shell exit 0: 28,211
+passed/288 opt-in skipped, 2,131 files exactly once, aggregate 96.03%/94.23%,
+HR 99.65%/98.57%, EOS 96.96%/94.15%, shared 98.45%/97.53%. All original floors
+remain enforced. Runtime's standalone Slice FAIL is preserved and resolved for
+this change by its complete fresh Full Gate fallback, not partial-coverage
+reuse. React 274 and Full Web six journeys/73 checks also PASS.
+
+H.4 and its A-E corrective boundaries are closed for their stated scope; the
+earlier failed receipts and component/installed distinctions remain intact.
+G re-entry is granted for separate reconciliation. Parent A.9 acceptance is
+still `NOT_GRANTED`, Stage B `BLOCK`, pending its broader actual HR document/
+effect, manager review/reopen, ACK-loss and backup/restore matrix. No implicit
+parent or Stage-B grant, business fixture injection, new table/queue or push.
