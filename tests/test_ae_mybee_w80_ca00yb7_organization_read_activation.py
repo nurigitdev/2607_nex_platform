@@ -360,8 +360,8 @@ def test_canonical_deployment_uses_exact_organization_read_release_set() -> None
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v13.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v14.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v14.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v14.json") == 2
+    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v14.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-admission.v15.json") == 2
+    assert compose.count("ae-mybee-m1-runtime-activation.v15.json") == 2
+    assert compose.count("ae-product-capability-registry.mybee-m1.v15.json") == 2
     assert compose.count("tool_catalog.v8.json") == 2

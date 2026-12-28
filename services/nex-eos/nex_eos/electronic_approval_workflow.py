@@ -16,6 +16,7 @@ from .electronic_approval_documents import (
     ElectronicApprovalDocumentSubmissionInput,
     EosElectronicApprovalDocumentError,
     SqlAlchemyEosElectronicApprovalDocumentRepository,
+    electronic_document_subject_hash,
 )
 from .projects import SqlAlchemyEosProjectRepository
 from .scoped_approvals import EosScopedApprovalService, scoped_approval_payload_hash
@@ -56,6 +57,7 @@ class EosElectronicApprovalWorkflowService:
         candidates: ApprovalCandidateAuthoritySource,
         scoped_approvals: EosScopedApprovalService,
         projects: SqlAlchemyEosProjectRepository,
+        authorization_source=None,
     ) -> None:
         self._documents = documents
         self._catalog = catalog
@@ -63,6 +65,7 @@ class EosElectronicApprovalWorkflowService:
         self._candidates = candidates
         self._scoped_approvals = scoped_approvals
         self._projects = projects
+        self._authorization_source = authorization_source
 
     def preview(
         self,
@@ -112,6 +115,50 @@ class EosElectronicApprovalWorkflowService:
                     stage=stage,
                     effective_at=at,
                 )
+                from nex_runtime.organization_history_contracts import (
+                    HISTORY_DOCUMENT_TYPE,
+                    HISTORY_REVIEW_SCOPE,
+                )
+
+                if document.get("document_type_code") == HISTORY_DOCUMENT_TYPE:
+                    if self._authorization_source is None:
+                        raise _unavailable(
+                            "Current historical review authority is unavailable"
+                        )
+                    allowed = []
+                    for candidate in candidates:
+                        try:
+                            authority = (
+                                self._authorization_source.effective_authorization(
+                                    tenant_id=tenant_id,
+                                    subject_id=candidate["subject_id"],
+                                )
+                            )
+                        except Exception as exc:
+                            from .authorization import AuthorizationSubjectDenied
+
+                            if isinstance(exc, AuthorizationSubjectDenied):
+                                continue
+                            raise _unavailable(
+                                "Current historical review authority is unavailable"
+                            ) from exc
+                        if (
+                            not isinstance(authority, Mapping)
+                            or authority.get("tenant_id") != tenant_id
+                            or authority.get("subject_id") != candidate["subject_id"]
+                            or not isinstance(
+                                authority.get("scopes"), (list, tuple, set, frozenset)
+                            )
+                        ):
+                            raise _unavailable(
+                                "Current historical review authority is invalid"
+                            )
+                        if (
+                            authority.get("active") is True
+                            and HISTORY_REVIEW_SCOPE in authority["scopes"]
+                        ):
+                            allowed.append(candidate)
+                    candidates = allowed
                 if not candidates:
                     raise _unavailable(
                         "No active OA candidate is eligible for stage "
@@ -362,22 +409,13 @@ class EosElectronicApprovalWorkflowService:
         preview: Mapping[str, Any],
         line: Mapping[str, Any],
     ) -> dict[str, Any]:
-        revision = document["current_revision"]
         tenant_id = str(document["tenant_id"])
         document_id = str(document["document_id"])
         revision_no = int(document["submitted_revision_no"])
         project_ids = self._project_ids(document)
-        subject_hash = semantic_sha256_hash_ref(
-            {
-                "schema_version": "eos_ea_document_signoff_subject.v1",
-                "tenant_id": tenant_id,
-                "document_id": document_id,
-                "revision_no": revision_no,
-                "content_hash": revision["content_hash"],
-                "definition_digest": revision["definition_digest"],
-                "approval_policy_hash": preview["approval_policy_hash"],
-                "approval_line_hash": line["approval_line_hash"],
-            }
+        subject_hash = electronic_document_subject_hash(
+            {**document, "approval_line_hash": line["approval_line_hash"]},
+            preview["approval_policy_hash"],
         )
         payload = {
             "schema_version": "eos_scoped_approval_request.v2",

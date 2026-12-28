@@ -36,8 +36,8 @@ DEFAULT_WHEEL = (
 )
 DEFAULT_NSL_SOURCE = Path("/home/tprover/2608_nsl")
 DEFAULT_REPORT = ROOT / "reports/deployment/canonical-platform-ae-runtime-image.json"
-M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v14.json"
-M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v14.json"
+M1_ADMISSION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v15.json"
+M1_ACTIVATION_LOCK = ROOT / "deployment/locks/ae-mybee-m1-runtime-activation.v15.json"
 
 
 class CanonicalPlatformAeImageBuildError(RuntimeError):
@@ -202,6 +202,19 @@ def _stage_context(
     )
     shutil.copy2(wheel_path, context / "wheel" / wheel_filename)
     for relative in (
+        "deployment/locks/ae-mybee-m1-runtime-admission.v15.json",
+        "deployment/locks/ae-mybee-m1-runtime-activation.v15.json",
+        "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v14.json",
+        "deployment/locks/ae-mybee-w80-ca00za9h2-read-rollback.v1.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v5.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v15.json",
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v15.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v9.json",
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v9.json",
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json",
+        "contracts/admissions/nex_eos/w80_history_source_read_equivalence_baseline.v1.json",
+        "domains/mybee/skills/d04_accounting/organization_read_manifest.v7.json",
+        "domains/mybee/skills/d12_project/organization_read_manifest.v7.json",
         "deployment/locks/ae-mybee-m1-runtime-admission.v14.json",
         "deployment/locks/ae-mybee-m1-runtime-activation.v14.json",
         "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json",
@@ -397,6 +410,7 @@ def _stage_context(
         "contracts/admissions/nex_eos/w80_ca00v_remaining_read_operation_admission.v1.json",
         "contracts/admissions/nex_eos/w80_ca00v_voucher_candidate_write_operation_admission.v1.json",
         "contracts/openapi/nex-eos.openapi.yaml",
+        "contracts/schemas/service/nex_ae/voucher_candidate_create_execution.v1.schema.json",
         "domains/mybee/catalog/work_codes/catalog.v1.json",
         "domains/mybee/catalog/work_codes/schema.json",
     ):

@@ -650,10 +650,15 @@ def _definition_payload(value: ElectronicApprovalDefinitionInput) -> dict[str, A
 
 
 def _require_inventory_compatibility(payload: Mapping[str, Any]) -> None:
+    from .electronic_approval_inventory import GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS
+
     expected = next(
         (
             item
-            for item in ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY
+            for item in (
+                *ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY,
+                *GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS,
+            )
             if item.document_type_code == payload["document_type_code"]
         ),
         None,
@@ -766,6 +771,47 @@ def _require_activation_ready(
             require_effect_template(dict(definition))
         except ValueError as exc:
             raise _admission_denied("Typed HR effect template is incomplete") from exc
+    from nex_runtime.organization_history_contracts import (
+        HISTORY_DOCUMENT_TYPE,
+        HISTORY_HANDLER,
+    )
+
+    if (
+        definition["handler_key"] == HISTORY_HANDLER
+        or definition["document_type_code"] == HISTORY_DOCUMENT_TYPE
+    ):
+        from .organization_history_admission import require_history_definition
+
+        try:
+            require_history_definition(definition)
+        except ValueError as exc:
+            raise _admission_denied(
+                "Typed organization history definition differs"
+            ) from exc
+
+
+def catalog_transition_is_replay(value, command, actor):
+    current = value["activation"]
+
+    def instant(value):
+        return (
+            None
+            if value is None
+            else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        )
+
+    return (
+        current["version"] == command.expected_version + 1
+        and current["state"] == command.target_state
+        and current["updated_by_subject_id"] == actor
+        and (
+            command.target_state not in {"ACTIVE", "RETIRED"}
+            or (
+                instant(current["effective_from"]) == command.effective_from
+                and instant(current["effective_until"]) == command.effective_until
+            )
+        )
+    )
 
 
 def _catalog_projection(

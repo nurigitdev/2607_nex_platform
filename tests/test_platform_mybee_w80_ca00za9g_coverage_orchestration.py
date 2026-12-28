@@ -162,7 +162,7 @@ def test_current_deployment_audit_rejects_independent_residue_and_configuration_
 ):
     root = Path(__file__).resolve().parents[1]
     registry = (
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v14.json"
+        "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json"
     )
     for relative in dict.fromkeys(
         (
@@ -221,7 +221,7 @@ def test_current_deployment_audit_rejects_independent_residue_and_configuration_
         relative = "deployment/oci/canonical-platform-ae-runtime.Containerfile"
         source = (tmp_path / relative).read_text()
         text = (
-            source.replace("ae-mybee-m1-runtime-admission.v14.json", "unadmitted.json")
+            source.replace("ae-mybee-m1-runtime-admission.v15.json", "unadmitted.json")
             if mode == "admission"
             else source
             + (

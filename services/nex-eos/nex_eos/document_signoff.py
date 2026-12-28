@@ -51,6 +51,8 @@ from .electronic_approval_documents import (
     ElectronicApprovalDocumentDecisionInput,
     EosElectronicApprovalDocumentError,
     SqlAlchemyEosElectronicApprovalDocumentRepository,
+    electronic_document_decision_receipt_hash,
+    electronic_document_subject_hash,
 )
 from .projects import EOS_PROJECT_TABLE
 from .scoped_approvals import (
@@ -301,6 +303,31 @@ class EosDocumentSignoffService:
                         decided_by=admitted["decided_by"],
                         line_type=str(current_stage.get("line_type") or "APPROVAL"),
                     )
+                    from .organization import EosOrganizationError
+                    from .organization_history import EosOrganizationHistoryError
+                    from .organization_history_admission import (
+                        HistoryAdmissionError,
+                        require_history_reviewer,
+                    )
+
+                    try:
+                        require_history_reviewer(
+                            session,
+                            document=electronic_document,
+                            authorization=authorization,
+                            actor=admitted["decided_by"],
+                            now=recorded_at,
+                            case=case,
+                            stage=current_stage,
+                        )
+                    except (
+                        HistoryAdmissionError,
+                        EosOrganizationError,
+                        EosOrganizationHistoryError,
+                    ) as exc:
+                        raise EosDocumentSignoffError(
+                            exc.error_code, exc.detail, status_code=exc.status_code
+                        ) from exc
                     _reject_conflicting_stage_decision(session, case, admitted)
                     session.execute(
                         EOS_SCOPED_APPROVAL_DECISION_TABLE.insert().values(
@@ -371,24 +398,13 @@ class EosDocumentSignoffService:
             f"mybee.ea-document:{document['document_id']}:revision:"
             f"{document['submitted_revision_no']}"
         )
-        expected_subject_hash = semantic_sha256_hash_ref(
-            {
-                "schema_version": "eos_ea_document_signoff_subject.v1",
-                "tenant_id": case["tenant_id"],
-                "document_id": document["document_id"],
-                "revision_no": document["submitted_revision_no"],
-                "content_hash": document["current_revision"]["content_hash"],
-                "definition_digest": document["current_revision"][
-                    "definition_digest"
-                ],
-                "approval_policy_hash": case["approval_policy_hash"],
-                "approval_line_hash": document["approval_line_hash"],
-            }
+        expected_subject_hash = electronic_document_subject_hash(
+            {**document, "tenant_id": case["tenant_id"]},
+            case["approval_policy_hash"],
         )
         if (
             case["subject_ref"] != expected_subject
-            or int(case["subject_revision"])
-            != int(document["submitted_revision_no"])
+            or int(case["subject_revision"]) != int(document["submitted_revision_no"])
             or case["subject_hash"] != expected_subject_hash
         ):
             raise _conflict(
@@ -591,14 +607,11 @@ class EosDocumentSignoffService:
                 raise _unavailable(
                     "Electronic approval document authority is unavailable"
                 )
-            receipt_hash = semantic_sha256_hash_ref(
-                {
-                    "schema_version": "eos_ea_document_decision_receipt.v1",
-                    "tenant_id": case["tenant_id"],
-                    "case_id": str(case["case_id"]),
-                    "decision_hash": admitted["decision_hash"],
-                    "state": values["state"],
-                }
+            receipt_hash = electronic_document_decision_receipt_hash(
+                case["tenant_id"],
+                case["case_id"],
+                admitted["decision_hash"],
+                values["state"],
             )
             self._electronic_document_repository.apply_decision_in_session(
                 session,

@@ -23,6 +23,12 @@ def attendance_review_admitted_repository(tmp_path_factory):
     return _extract_repository(destination, "2e81d0815a6165a41f7d14ec51b71e809dc23776")
 
 
+@pytest.fixture(scope="session")
+def hr_product_entry_admitted_repository(tmp_path_factory):
+    destination = tmp_path_factory.mktemp("mybee-hr-product-entry-history")
+    return _extract_repository(destination, "05c698f1b2d2b242ba79474450cf84c3b8ee4bc6")
+
+
 def _extract_repository(destination, revision):
     archive = subprocess.check_output(
         [

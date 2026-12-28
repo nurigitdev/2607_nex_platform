@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9H Historical Organization/Workforce Authority Reconciliation
 
 - Date: `2026-12-27`.
-- Status: `DESIGN_DOCUMENTED_IMPLEMENTATION_NOT_STARTED`.
+- Status: `H1_H2_CLOSED_H3_NOT_STARTED`; reconciled `2026-12-28`.
 - Source audit: `6970e6bb143823c7128962cf14c4ded5caf5da54`.
 - Parent: `W80-CA00Z-A.9`; predecessor: `.9G`.
 - Installed attendance acceptance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
@@ -127,9 +127,12 @@ membership. No payroll, medical or unrelated personal data is required. Use
 existing protected evidence storage if source documents are needed; ordinary
 logs contain references, counts and digests, not raw personnel documents.
 
-No source bundle is admitted by this design document. If authoritative source
-material is unavailable, retain `UNPROVEN`/blocked historical operation rather
-than generating a synthetic legacy roster to pass the installed test.
+No source bundle is admitted by this design document. For development, synthetic
+historical input is allowed in an isolated test Tenant, provided public AE
+commands and actual independent WC/EOS review create the authority. Such a test
+does not certify a real company's historical employment. The fixture must not
+provide an approved receipt, mutate LIVE history, change the installed clock or
+replace review. Without actual approval, retain `UNPROVEN`/blocked operation.
 
 ## 5. Ownership And Storage-Fit Gate
 
@@ -150,14 +153,24 @@ The current history schema is not a generic import log. Its unique
 checks, foreign keys and writer guards must be audited together. Do not reserve
 fake current versions or change a projection solely to make an import fit.
 
-`.9H.1` must record a storage decision before `.9H.2`: either a demonstrated
-compatible reuse or a minimal additive EOS-owned evidence/admission extension.
-Prefer reuse, but do not promise migration-free admission when the current
-schema cannot represent its independent provenance and revision semantics.
-Any new table/column/constraint requires an explicit reviewed persistence
-decision and migration inventory update before implementation. Do not edit
-old migrations, immutable locks or disable triggers. This document chooses no
-new table and performs no migration.
+The reconciled `.9H.1` decision reuses immutable electronic-document revisions,
+DOCUMENT_SIGNOFF scoped cases and persisted WC/EOS decisions. A typed governed
+catalog extension holds the input; deterministic admission is derived only from
+the final approved revision/content/definition/case/policy/decision chain.
+No new table or migration is needed. LIVE source versions and current projection
+writers remain independent and unchanged. A correction is a new independently
+reviewed document linked to its approved predecessor, not a rewritten history.
+Resolver conflict/coverage precedence belongs to `.9H.3`, not an implicit latest
+approval rule. Do not edit immutable locks, old migrations or disable triggers.
+
+The review policy is current ACTIVE BUSINESS_FORMAL document signoff with at
+least one APPROVAL and REQUESTER_EXCLUDED on every blocking stage. Explicit
+custodian manage/submit/read and reviewer admit/read actions do not follow from
+ordinary admin roles. All reviewers need current same-company identity and
+history-admit authority; APPROVAL also needs current matching EOS leadership.
+The public entry is `/api/v1/organization/history-admissions`, reusing existing
+document preview/submit and WC human decisions. The strict workforce v1 receipt
+is not replaced by the separate historical-source admission read model.
 
 ## 6. Resolution, Receipts And Recovery
 
@@ -276,11 +289,18 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
 
 ## 9. Current Handoff
 
-- Documentation/source review only; no product behavior or history semantics
-  changed and no historical source has been approved or admitted.
-- Next boundary: `.9H.1`, including the storage and current-grant decision.
+- [H.1 reconciliation](../../slices/mybee_phase1_w80_ca00za9h1_historical_authority_entry.md)
+  closes review policy, explicit grants, temporal semantics and storage reuse.
+  Synthetic development input is allowed; fixture authority is not.
+- [H.2 implementation/evidence](../../slices/mybee_phase1_w80_ca00za9h2_governed_history_admission.md)
+  records the governed public API, actual component approval and verification
+  limits. Component/owner gates pass. Actual OA/WC/EOS PostgreSQL approval,
+  rejection, revision/resubmission and multistage approval pass all four cases;
+  12 generated schemas are removed and public snapshots remain unchanged.
+  H.2 is `CLOSED_COMPONENT_AND_POSTGRES`. `.9H.3-.4` remain not started; HR
+  historical consumption is not active.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
-- Commit/push, migration, Compose/OCI execution and live acceptance are outside
-  this documentation step.
+- No commit/push, migration, Compose/OCI execution, Full Gate or new installed
+  acceptance is claimed by this H.1/H.2 work.

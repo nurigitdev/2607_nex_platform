@@ -138,6 +138,7 @@ from .organization_historical_authorization import (
     EosOrganizationObservationAuthorizationService,
 )
 from .organization_history import SqlAlchemyEosOrganizationHistoryRepository
+from .organization_history_admission import EosOrganizationHistoryAdmissionService
 from .organization_member_identity import HttpOaOrganizationMemberIdentitySource
 from .organization_project_owner import EosOrganizationProjectOwnerService
 from .organization_project_pnl import EosOrganizationProjectPnlService
@@ -361,6 +362,7 @@ class EosDependencies:
     )
     hr_workforce_authority_service: EosHrWorkforceAuthorityService | None = None
     hr_approval_effect_source: EosHrEffectSource | None = None
+    organization_history_admissions: EosOrganizationHistoryAdmissionService | None = None
 
 
 def build_eos_dependencies(
@@ -917,6 +919,7 @@ def build_eos_dependencies(
             candidates=approval_candidate_authority,
             scoped_approvals=scoped_approval_service,
             projects=projects,
+            authorization_source=authorization_source,
         )
         if electronic_approval_documents is not None
         and electronic_approval_catalog is not None
@@ -1562,6 +1565,16 @@ def build_eos_dependencies(
         else None
     )
     return EosDependencies(
+        organization_history_admissions=(
+            EosOrganizationHistoryAdmissionService(
+                database_runtime.session_factory, authorization_source,
+                catalog=electronic_approval_catalog, documents=electronic_approval_documents,
+                policies=approval_policies,
+            )
+            if database_runtime is not None and authorization_source is not None
+            and electronic_approval_catalog is not None and electronic_approval_documents is not None
+            and approval_policies is not None else None
+        ),
         hr_approval_effect_source=EosHrEffectSource(database_runtime.session_factory) if database_runtime is not None else None,
         hr_workforce_authority_service=(
             EosHrWorkforceAuthorityService(

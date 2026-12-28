@@ -66,6 +66,9 @@ from nex_ae_api.interaction_execution_progress import (
 )
 from nex_ae_api.mvp_acceptance_api import register_ae_mvp_acceptance_routes
 from nex_ae_api.nsl_approval_events import SqlAlchemyNslApprovalEventService
+from nex_ae_api.organization_history_admission_facade import (
+    register_organization_history_admission_facade,
+)
 from nex_ae_api.organization_resource_read import (
     HttpEosOrganizationResourceReadClient,
     register_organization_resource_read_routes,
@@ -175,6 +178,7 @@ register_attendance_facade_routes(app)
 register_administration_facade_routes(app)
 register_business_proposal_facade_routes(app)
 register_electronic_approval_facade_routes(app)
+register_organization_history_admission_facade(app)
 register_spend_execution_facade_routes(app)
 register_project_facade_routes(app)
 register_project_temporal_read_routes(

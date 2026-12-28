@@ -23,19 +23,19 @@ from nex_ae_api.product_coordinator_activation import (
 )
 
 CANONICAL_PRODUCT_CAPABILITY_REGISTRY = (
-    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v14.json"
+    ROOT / "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json"
 )
 DEFAULT_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v14.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-activation.v15.json"
 )
 DEFAULT_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v14.json"
+    ROOT / "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v15.json"
 )
 CURRENT_ACCOUNTING_ALLOCATION_ACTIVATION_PATH = (
-    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v8.json"
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v9.json"
 )
 CURRENT_ACCOUNTING_ALLOCATION_ROLLBACK_PATH = (
-    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v8.json"
+    ROOT / "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v9.json"
 )
 
 

@@ -6,7 +6,6 @@ import subprocess
 from pathlib import Path
 
 import yaml
-from mybee_ax.compatibility import validate_platform_lock
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from test_platform_mybee_w80_ca00za9_compatibility_admission import _delta
 
@@ -17,14 +16,18 @@ RECEIPT = (
 )
 
 
-def test_current_alias_and_reviewed_delta_are_content_bound_without_rewriting_history():
+SNAPSHOT_REVISION = "05c698f1b2d2b242ba79474450cf84c3b8ee4bc6"
+
+
+def test_historical_reviewed_delta_remains_content_bound_without_rewriting_history():
     receipt = json.loads(RECEIPT.read_text())
     assert receipt["content_hash"] == semantic_sha256_hash_ref(
         {k: v for k, v in receipt.items() if k != "content_hash"}
     )
     active = (ROOT / receipt["active_snapshot_ref"]).read_bytes()
-    assert (
-        active == (ROOT / "domains/mybee/compatibility/platform.lock.json").read_bytes()
+    assert active == subprocess.check_output(
+        ["git", "show", SNAPSHOT_REVISION + ":" + receipt["active_snapshot_ref"]],
+        cwd=ROOT,
     )
     assert (
         "sha256:" + hashlib.sha256(active).hexdigest()
@@ -54,7 +57,10 @@ def test_current_alias_and_reviewed_delta_are_content_bound_without_rewriting_hi
             ["git", "show", receipt["predecessor_source_revision"] + ":" + path],
             cwd=ROOT,
         )
-        new = (ROOT / path).read_bytes()
+        new = subprocess.check_output(
+            ["git", "show", SNAPSHOT_REVISION + ":" + path],
+            cwd=ROOT,
+        )
         assert "sha256:" + hashlib.sha256(old).hexdigest() == row["before_hash"]
         assert (
             "sha256:" + hashlib.sha256(new).hexdigest()
@@ -71,10 +77,4 @@ def test_current_alias_and_reviewed_delta_are_content_bound_without_rewriting_hi
         not receipt["runtime_activation"]
         and not receipt["installed_acceptance_passed"]
         and receipt["stage_b_entry"] == "BLOCK"
-    )
-    assert (
-        validate_platform_lock(
-            ROOT, ROOT / "domains/mybee/compatibility/platform.lock.json"
-        ).openapi_count
-        == 6
     )

@@ -617,6 +617,34 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
             raise _unavailable() from exc
 
 
+def electronic_document_subject_hash(document, policy_hash):
+    revision = document["current_revision"]
+    return semantic_sha256_hash_ref(
+        {
+            "schema_version": "eos_ea_document_signoff_subject.v1",
+            "tenant_id": document["tenant_id"],
+            "document_id": document["document_id"],
+            "revision_no": int(document["submitted_revision_no"]),
+            "content_hash": revision["content_hash"],
+            "definition_digest": revision["definition_digest"],
+            "approval_policy_hash": policy_hash,
+            "approval_line_hash": document["approval_line_hash"],
+        }
+    )
+
+
+def electronic_document_decision_receipt_hash(tenant, case_id, decision_hash, state):
+    return semantic_sha256_hash_ref(
+        {
+            "schema_version": "eos_ea_document_decision_receipt.v1",
+            "tenant_id": tenant,
+            "case_id": str(case_id),
+            "decision_hash": decision_hash,
+            "state": state,
+        }
+    )
+
+
 def _revision_identity(
     value: ElectronicApprovalDocumentRevisionInput,
 ) -> dict[str, str]:
@@ -643,9 +671,26 @@ def _revision_payload(
     payload = _typed_payload(value.payload, definition["template_definition"])
     from .hr_approval_effects import effect_requests
     try:
-        effect_requests(dict(definition),payload)
-    except (KeyError,ValueError,TypeError) as exc:
-        raise _invalid("payload", "does not match the admitted HR effect contract") from exc
+        effect_requests(dict(definition), payload)
+    except (KeyError, ValueError, TypeError) as exc:
+        raise _invalid(
+            "payload", "does not match the admitted HR effect contract"
+        ) from exc
+    from nex_runtime.organization_history_contracts import HISTORY_DOCUMENT_TYPE
+
+    if definition["document_type_code"] == HISTORY_DOCUMENT_TYPE:
+        from .organization_history_admission import (
+            parse_history_payload,
+            require_history_definition,
+        )
+
+        try:
+            require_history_definition(definition)
+            parse_history_payload(payload)
+        except (KeyError, ValueError, TypeError) as exc:
+            raise _invalid(
+                "payload", "does not match the organization history input contract"
+            ) from exc
     attachments = _attachments(value.attachment_manifest)
     normalized = {
         **identity,

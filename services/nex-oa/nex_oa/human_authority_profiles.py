@@ -42,6 +42,22 @@ _TENANT_OPERATOR_SCOPES = tuple(
 )
 
 OA_HUMAN_AUTHORITY_PROFILES = {
+    "ORGANIZATION_HISTORY_CUSTODIAN": OaHumanAuthorityProfile(
+        "ORGANIZATION_HISTORY_CUSTODIAN",
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("organization_history_custodian",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, (
+            "tenant:organization-history:manage", "tenant:organization-history:submit",
+            "tenant:organization-history:read",
+        )),
+    ),
+    "ORGANIZATION_HISTORY_REVIEWER": OaHumanAuthorityProfile(
+        "ORGANIZATION_HISTORY_REVIEWER",
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("business_approver", "organization_history_reviewer")),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, (
+            "approval:read", "approval:decide", "approval:consent",
+            "tenant:organization-history:admit", "tenant:organization-history:read",
+        )),
+    ),
     OA_AUTHORITY_PROFILE_ATTENDANCE_ADMINISTRATOR: OaHumanAuthorityProfile(
         OA_AUTHORITY_PROFILE_ATTENDANCE_ADMINISTRATOR,
         _merged(DEFAULT_MEMBERSHIP_ROLES, ("attendance_administrator",)),

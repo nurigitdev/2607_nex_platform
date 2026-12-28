@@ -315,7 +315,7 @@ blocked only by the separate historical organization/workforce prerequisite
 and uncompleted installed attendance acceptance, not by a missing public API.
 
 Read [A.9H historical authority reconciliation](NeX_MyBee_W80_CA00Z_A_9H_Historical_Organization_and_Workforce_Authority_Reconciliation_v1.0.md)
-before resuming that installed journey. It is design-only: prospective facts
+before resuming that installed journey. Prospective facts
 remain the default; historical onboarding requires explicit authoritative
 evidence, current OA grants, stable identity mappings and bounded coverage.
 Existing append-only histories and current leadership authorization are not
@@ -324,6 +324,19 @@ closure, `.9H.2` governed admission if authorized, `.9H.3` workforce/receipt
 reconciliation, `.9H.4` protected re-entry decision, then `.9G` and parent A.9.
 No new process/queue, historical admission, migration or Stage-B permission is
 granted by the document.
+
+[A.9H.1 source/temporal entry reconciliation](../../slices/mybee_phase1_w80_ca00za9h1_historical_authority_entry.md)
+closes the review/grant/storage contract: synthetic test input is permitted,
+but authority must come from public AE submission and actual WC/EOS approval.
+Existing immutable electronic-document revisions and scoped decisions are reused;
+no new history table or migration is needed. Explicit history profiles do not
+expand ordinary admin rights. See the
+[H.2 implementation and verification record](../../slices/mybee_phase1_w80_ca00za9h2_governed_history_admission.md).
+H.2 now closes its component/PostgreSQL boundary: four actual OA/WC/EOS cases
+pass, all 12 generated schemas are removed and public snapshots are unchanged.
+H.3 workforce resolution and H.4 installed acceptance remain open. LIVE histories are
+unchanged. Component fixtures and the current directory are not substituted
+for historical authority, and no new installed/Full Gate PASS is claimed.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

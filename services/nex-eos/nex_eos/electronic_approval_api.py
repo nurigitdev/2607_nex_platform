@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from nex_runtime import (
     DEFAULT_SERVICE_SCOPE,
@@ -366,7 +367,7 @@ def _call(
             detail=exc.detail,
             retryable=exc.retryable,
         )
-    return JSONResponse(result, status_code=status_code)
+    return JSONResponse(jsonable_encoder(result), status_code=status_code)
 
 
 def _revision_input(

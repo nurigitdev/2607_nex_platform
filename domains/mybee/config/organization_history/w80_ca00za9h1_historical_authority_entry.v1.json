@@ -1,0 +1,129 @@
+{
+  "schema_version": "nex.mybee.w80.ca00za9h1.historical-authority-entry.v1",
+  "slice": "W80-CA00Z-A.9H.1",
+  "status": "CONTRACT_CLOSED_H2_ADMITTED",
+  "source_baseline": "05c698f1b2d2b242ba79474450cf84c3b8ee4bc6",
+  "runtime_configuration": false,
+  "authority_receipt": false,
+  "source_inventory": [
+    {
+      "kind": "LIVE_ORGANIZATION_HISTORY",
+      "source": "services/nex-eos/nex_eos/organization.py",
+      "admissible_from": "ACTUAL_RECORDED_CHANGE_BOUNDARY",
+      "proves_pre_foundation_history": false
+    },
+    {
+      "kind": "CURRENT_PROJECTION_BACKFILL",
+      "source": "services/nex-eos/nex_eos/organization_history.py",
+      "admissible_from": "CURRENT_ROW_UPDATED_AT",
+      "history_completeness": "PARTIAL_PRE_FOUNDATION",
+      "proves_pre_foundation_history": false
+    },
+    {
+      "kind": "INSTALLED_G_PROVISIONING_INPUT",
+      "source": "scripts/deployment/run_mybee_w80_ca00za9g_installed_product_entry.py",
+      "observation_selector": "PREVIOUS_CALENDAR_MONTH",
+      "organization_creation": "CURRENT_SERVER_TIME",
+      "historical_source_bundle_ref": null,
+      "proves_pre_foundation_history": false
+    },
+    {
+      "kind": "COMPONENT_TEST_HISTORIES",
+      "source": "tests/test_nex_eos_mybee_w80_ca00za9b_workforce_authority.py",
+      "classification": "SIMULATED_COMPONENT_CLOCK_NOT_INSTALLED_AUTHORITY",
+      "proves_pre_foundation_history": false
+    }
+  ],
+  "source_availability": {
+    "scope": "REPOSITORY_INPUTS_AND_RECORDED_G_TARGET_JOURNEY",
+    "database_or_external_hr_sources_scanned": false,
+    "supplied_authoritative_bundle_ref": null,
+    "confirmed_source_custodian": null,
+    "approved_source_policy_ref": null,
+    "external_historical_source_required_for_product_test": false,
+    "synthetic_input_allowed": true,
+    "synthetic_input_may_supply_authority": false,
+    "authority_creation": "PUBLIC_AE_DOCUMENT_REVIEW_AND_REAL_WC_EOS_TERMINAL_APPROVAL",
+    "admitted_historical_sources": []
+  },
+  "temporal_contract": {
+    "default_mode": "PROSPECTIVE_ONLY",
+    "historical_mode": "GOVERNED_ADMISSION_NOT_ACTIVATED",
+    "business_intervals": "HALF_OPEN",
+    "authorization_time": "CURRENT_SERVER_TIME",
+    "recorded_and_admitted_time": "ACTUAL_SERVER_TIME",
+    "existing_effective_at_reinterpretation_allowed": false,
+    "complete_live_event_proves_earlier_history": false,
+    "requested_period_silent_rewrite_allowed": false,
+    "historical_authority_revival_allowed": false,
+    "future_or_partial_period_as_closed_allowed": false,
+    "coverage": "PROVEN_GRAPH_POPULATION_AND_MEMBERSHIP_INTERVALS",
+    "conflict": "FAIL_CLOSED_NO_IMPLICIT_SOURCE_PRECEDENCE",
+    "missing_history": "RETAIN_EXISTING_TYPED_REFUSAL"
+  },
+  "authority_contract": {
+    "current_authority_owner": "nex-oa",
+    "history_and_workforce_owner": "nex-eos",
+    "attendance_consumer": "nex-hr",
+    "current_organization_admin_scope": "tenant:organization:admin",
+    "current_organization_admin_implies_historical_admission": false,
+    "attendance_admin_implies_historical_admission": false,
+    "platform_or_tenant_admin_label_implies_historical_admission": false,
+    "team_requires_current_eos_leadership": true,
+    "service_authentication_replaces_human_authorization": false,
+    "admission_scope": "tenant:organization-history:admit",
+    "custodian_scopes": ["tenant:organization-history:manage", "tenant:organization-history:submit", "tenant:organization-history:read"],
+    "review_policy": "BUSINESS_FORMAL_DOCUMENT_SIGNOFF_CURRENT_ROLE_AND_HISTORY_ADMIT_REQUESTER_EXCLUDED",
+    "blocking_stage_sod": "REQUESTER_EXCLUDED",
+    "minimum_independent_approval_stages": 1,
+    "source_hash_is_authority": false,
+    "browser_or_model_may_inject_authority": false
+  },
+  "storage_fit": {
+    "existing_typed_history": "REUSE_LIVE_STREAM_AND_IMMUTABILITY_NOT_INDEPENDENT_IMPORT_VERSIONS",
+    "existing_business_operation_and_idempotency": "REUSE_COMMAND_TRANSACTION_AND_REPLAY_NOT_FACT_AUTHORITY",
+    "existing_outbox": "REUSE_DELIVERY_IF_NEEDED_NOT_FACT_AUTHORITY",
+    "existing_electronic_approval_revision": "POSSIBLE_SOURCE_REVIEW_EVIDENCE_NOT_AUTOMATIC_WORKFORCE_AUTHORITY",
+    "existing_approval_proof": "REUSE_ONLY_REAL_ADMITTED_POLICY_DECISION_NOT_RAW_CALLER_HASH",
+    "recommendation": "REUSE_IMMUTABLE_EA_REVISION_AND_SCOPED_APPROVAL_CASE_DECISIONS",
+    "persistence_review_status": "REUSE_DECISION_CLOSED_NO_NEW_TABLE_OR_MIGRATION",
+    "admission_identity": "TENANT_DOCUMENT_SUBMITTED_REVISION_CONTENT_DEFINITION_CASE_POLICY_DECISION_CHAIN",
+    "admission_storage": "DERIVED_FROM_EXISTING_PERSISTED_FINAL_APPROVAL_NOT_CALLER_RECEIPT",
+    "new_table_or_migration_implemented": false,
+    "migration_number_reserved": false,
+    "fake_projection_versions_allowed": false,
+    "existing_history_update_delete_allowed": false,
+    "existing_projection_history_atomicity_retained": true
+  },
+  "receipt_contract": {
+    "existing_v1_strictness_retained": true,
+    "source_bound_pagination_retained": true,
+    "history_complete_is_elapsed_period_complete": false,
+    "completeness_labels_alone_prove_full_interval_coverage": false,
+    "ttl_seconds": 60,
+    "new_workforce_schema_admitted": false,
+    "source_admission_schema": "eos.organization-history-admission.v1",
+    "bearer_grant": false,
+    "write_allowed": false
+  },
+  "productization": {
+    "installed_business_mutation": "AUTHENTICATED_PUBLIC_AE_TO_OWNER_HANDLER_ONLY",
+    "fixture_use": "INPUT_AND_COMPONENT_EXPECTATIONS_ONLY_NOT_AUTHORITY",
+    "direct_installed_database_mutation_allowed": false,
+    "installed_clock_override_allowed": false,
+    "trigger_bypass_allowed": false,
+    "new_service_process_worker_queue": false,
+    "model_provider_required": false,
+    "existing_immutable_lock_changed": false,
+    "active_compatibility_alias_updated": true
+  },
+  "entry_decision": {
+    "h1_contract_closure": "CLOSED",
+    "h2": "CLOSED_COMPONENT_AND_POSTGRES",
+    "h3": "NOT_STARTED",
+    "h4": "NOT_STARTED",
+    "parent_a9_installed_acceptance": "NOT_GRANTED",
+    "stage_b_entry": "BLOCK",
+    "blockers": []
+  }
+}

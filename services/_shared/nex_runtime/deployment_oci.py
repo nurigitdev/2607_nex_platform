@@ -34,6 +34,19 @@ NODE_BASE_IMAGE = (
 PYTHON_CONTAINERFILE = "deployment/oci/python-service.Containerfile"
 NODE_CONTAINERFILE = "deployment/oci/ae-web.Containerfile"
 AE_PRODUCT_RUNTIME_CONTEXT_PATHS = (
+    "deployment/locks/ae-mybee-m1-runtime-admission.v15.json",
+    "deployment/locks/ae-mybee-m1-runtime-activation.v15.json",
+    "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v14.json",
+    "deployment/locks/ae-mybee-w80-ca00za9h2-read-rollback.v1.json",
+    "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v5.json",
+    "deployment/locks/ae-mybee-m1-product-coordinator-activation.v15.json",
+    "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v15.json",
+    "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v9.json",
+    "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v9.json",
+    "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json",
+    "contracts/admissions/nex_eos/w80_history_source_read_equivalence_baseline.v1.json",
+    "domains/mybee/skills/d04_accounting/organization_read_manifest.v7.json",
+    "domains/mybee/skills/d12_project/organization_read_manifest.v7.json",
     "deployment/locks/ae-mybee-m1-runtime-admission.v14.json",
     "deployment/locks/ae-mybee-m1-runtime-activation.v14.json",
     "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json",

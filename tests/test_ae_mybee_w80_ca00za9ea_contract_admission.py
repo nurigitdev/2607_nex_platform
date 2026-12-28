@@ -14,7 +14,9 @@ from mybee_ax.integrations.nex_tool_bindings import (
     M1SkillAdmissionError,
     _verify_temporal_read_operation_admission,
 )
-from mybee_read_admission_history import attendance_review_admitted_repository  # noqa: F401
+from mybee_read_admission_history import (
+    hr_product_entry_admitted_repository,  # noqa: F401
+)
 from nex_ae_api.accounting_allocation_product_coordinator import (
     load_accounting_allocation_coordinator_activation,
 )
@@ -29,32 +31,32 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.quality import build_mybee_w80_ca00za9cc_read_admission as previous
-from scripts.quality import build_mybee_w80_ca00za9g_read_admission as admission
+from scripts.quality import build_mybee_w80_ca00za9h2_read_admission as admission
 
-LOCK = Path("deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json")
+LOCK = Path("deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v14.json")
 REGISTRY = Path(
-    "deployment/environments/ae-product-capability-registry.mybee-m1.v14.json"
+    "deployment/environments/ae-product-capability-registry.mybee-m1.v15.json"
 )
-RUNTIME = Path("deployment/locks/ae-mybee-m1-runtime-admission.v14.json")
-ROLLBACK = Path("deployment/locks/ae-mybee-w80-ca00za9g-read-rollback.v1.json")
+RUNTIME = Path("deployment/locks/ae-mybee-m1-runtime-admission.v15.json")
+ROLLBACK = Path("deployment/locks/ae-mybee-w80-ca00za9h2-read-rollback.v1.json")
 BINDINGS = {
     "NEX_AE_M1_SIGNED_SKILL_LOCK": LOCK,
     "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": REGISTRY,
     "NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH": RUNTIME,
     "NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH": Path(
-        "deployment/locks/ae-mybee-m1-runtime-activation.v14.json"
+        "deployment/locks/ae-mybee-m1-runtime-activation.v15.json"
     ),
     "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH": Path(
-        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v14.json"
+        "deployment/locks/ae-mybee-m1-product-coordinator-activation.v15.json"
     ),
     "NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH": Path(
-        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v14.json"
+        "deployment/locks/ae-mybee-m1-product-coordinator-rollback.v15.json"
     ),
     "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH": Path(
-        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v8.json"
+        "deployment/locks/ae-accounting-allocation-product-coordinator-activation.v9.json"
     ),
     "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ROLLBACK_PATH": Path(
-        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v8.json"
+        "deployment/locks/ae-accounting-allocation-product-coordinator-rollback.v9.json"
     ),
 }
 
@@ -72,7 +74,7 @@ def environment(root=ROOT):
 def test_exact_admission_preserves_operation_package_source_and_security():
     before, current = document(admission.PREVIOUS), document(admission.ADMISSION)
     assert current == admission.build_admission()
-    assert current["artifact_set_version"] == 4
+    assert current["artifact_set_version"] == 5
     assert current["runtime_selectable"] is False
     assert current["supersedes"] == {
         "path": admission.PREVIOUS.as_posix(),
@@ -93,17 +95,17 @@ def test_exact_admission_preserves_operation_package_source_and_security():
         manifest = document(relative)
         assert manifest["runtime_selectable"] is False
         assert manifest["domain_code"] == domain
-        assert manifest["pack_version"] == "3.0.3"
+        assert manifest["pack_version"] == "3.0.4"
 
 
 def test_same_signed_skills_registry_admission_and_coordinator_pair(
     request,
 ):
-    historical_root = request.getfixturevalue("attendance_review_admitted_repository")
+    historical_root = request.getfixturevalue("hr_product_entry_admitted_repository")
     release = load_m1_signed_skill_release(ROOT / LOCK, repository_root=ROOT)
     old = load_m1_signed_skill_release(
         historical_root
-        / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json",
+        / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json",
         repository_root=historical_root,
     )
     assert len(release.skills) == len(old.skills) == 18
@@ -116,13 +118,13 @@ def test_same_signed_skills_registry_admission_and_coordinator_pair(
     }
     assert (
         document(LOCK)["package"]
-        == document("deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v12.json")[
+        == document("deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v13.json")[
             "package"
         ]
     )
     assert build_mybee_m1_runtime_admission(environment()) == document(RUNTIME)
     registry = load_product_capability_registry(environment())
-    assert registry.registry_version == 16
+    assert registry.registry_version == 17
     load_product_coordinator_activation(
         product_capabilities=registry, environ=environment()
     )
@@ -135,7 +137,7 @@ def test_same_signed_skills_registry_admission_and_coordinator_pair(
 def test_rollback_requires_the_original_contract_not_a_lock_only_swap(
     request,
 ):
-    historical_root = request.getfixturevalue("attendance_review_admitted_repository")
+    historical_root = request.getfixturevalue("hr_product_entry_admitted_repository")
     rollback = document(ROLLBACK)
     old_runtime = document(rollback["target_runtime_admission_ref"])
     old_activation = document(rollback["target_runtime_activation_ref"])
@@ -286,7 +288,7 @@ def test_unknown_admission_version_is_not_inferred_from_a_filename():
         if row["skill_id"] == "PROJECT.PROJECT.LIST"
     )
     record["contract_admission_ref"] = record["contract_admission_ref"].replace(
-        "v4.json", "v9999.json"
+        "v5.json", "v9999.json"
     )
     with pytest.raises(
         M1SkillAdmissionError, match="M1_TEMPORAL_READ_ADMISSION_REF_INVALID"
@@ -302,7 +304,7 @@ def test_new_builders_check_and_repeat_write_without_touching_history(builder):
     }
     command = [
         sys.executable,
-        f"scripts/quality/build_mybee_w80_ca00za9g_{builder}.py",
+        f"scripts/quality/build_mybee_w80_ca00za9h2_{builder}.py",
     ]
     for flags in ([], ["--write"]):
         result = subprocess.run(
@@ -324,7 +326,7 @@ def test_new_builders_check_and_repeat_write_without_touching_history(builder):
 )
 def test_old_builder_rejects_current_contract_without_rewriting(builder, expected_error):
     result = subprocess.run(
-        [sys.executable, f"scripts/quality/build_mybee_w80_ca00za9cc_{builder}.py"],
+        [sys.executable, f"scripts/quality/build_mybee_w80_ca00za9g_{builder}.py"],
         cwd=ROOT,
         capture_output=True,
         text=True,

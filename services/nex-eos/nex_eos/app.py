@@ -38,11 +38,14 @@ from .electronic_approval_api import register_electronic_approval_routes
 from .employee_directory_api import register_employee_directory_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
-from .hr_workforce_api import register_hr_workforce_routes
 from .hr_product_api import register_hr_product_routes
 from .hr_product_commands import EosHrProductCommands
+from .hr_workforce_api import register_hr_workforce_routes
 from .legal_entity_api import register_legal_entity_routes
 from .organization_api import register_organization_routes
+from .organization_history_admission_api import (
+    register_organization_history_admission_routes,
+)
 from .project_api import register_project_routes
 from .project_application_api import register_project_application_routes
 from .project_business_api import register_project_business_routes
@@ -112,6 +115,9 @@ def create_eos_app(
     app.state.eos_employee_directory = dependencies.employee_directory
     app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
     app.state.eos_hr_approval_effect_source = dependencies.hr_approval_effect_source
+    app.state.eos_organization_history_admissions = (
+        dependencies.organization_history_admissions
+    )
     app.state.eos_hr_product_commands = (
         EosHrProductCommands(
             dependencies.hr_workforce_authority_service,
@@ -293,6 +299,7 @@ def create_eos_app(
     register_accounting_display_routes(app)
     register_scoped_approval_routes(app)
     register_organization_routes(app)
+    register_organization_history_admission_routes(app)
     register_employee_directory_routes(app)
     register_hr_workforce_routes(app)
     register_hr_product_routes(app)

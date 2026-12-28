@@ -44,6 +44,16 @@ by this documentation step. Resume `.9H.1` first, then the planned `.9H.2-.4`
 boundaries before the G and parent installed journeys. Parent/Stage-B status
 above is unchanged; prior gate results remain source-bound historical evidence.
 
+[H.1 reconciliation](mybee_phase1_w80_ca00za9h1_historical_authority_entry.md)
+closes review policy and storage reuse. Synthetic development input may be
+submitted through public AE APIs; only actual independent WC/EOS approval can
+create authority. [H.2 implementation](mybee_phase1_w80_ca00za9h2_governed_history_admission.md)
+does not activate historical HR consumption or close installed acceptance.
+H.2 component/PostgreSQL verification is closed: four actual owner-DB cases pass
+with zero generated-schema residue and unchanged public snapshots.
+H.3/H.4 remain open. No LIVE history rewrite or implicit OA grant is allowed.
+Parent A.9 and Stage-B entry remain blocked, not quality-failed.
+
 ## Original Executed Boundaries
 
 | Boundary | Result | Meaning |

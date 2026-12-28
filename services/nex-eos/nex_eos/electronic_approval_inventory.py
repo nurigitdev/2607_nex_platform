@@ -506,6 +506,19 @@ ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY = (
     ),
 )
 
+# Extensions are published explicitly; the frozen 46-item seed/digest stays intact.
+GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS = (
+    _item(
+        47,
+        "ORGANIZATION.HISTORY_ADMISSION.PROPOSE",
+        "조직·소속 과거 이력 심의",
+        "NON_FINANCIAL_APPROVAL",
+        "ORGANIZATION",
+        project_policy="FORBIDDEN",
+        privacy_classification="RESTRICTED",
+    ),
+)
+
 
 def validate_electronic_approval_inventory(
     inventory: Sequence[ElectronicApprovalInventoryItem],

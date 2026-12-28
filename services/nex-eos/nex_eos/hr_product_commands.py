@@ -22,6 +22,7 @@ from .electronic_approval_catalog import (
     EosElectronicApprovalCatalogError,
     _definition_payload,
     candidate_definition_input,
+    catalog_transition_is_replay,
 )
 from .electronic_approval_inventory import ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY
 from .hr_approval_effects import require_effect_template
@@ -189,27 +190,7 @@ class EosHrProductCommands:
 
     @staticmethod
     def _same_transition(value, command, actor):
-        current = value["activation"]
-
-        def instant(v):
-            return (
-                None
-                if v is None
-                else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
-            )
-
-        return (
-            current["version"] == command.expected_version + 1
-            and current["state"] == command.target_state
-            and current["updated_by_subject_id"] == actor
-            and (
-                command.target_state not in {"ACTIVE", "RETIRED"}
-                or (
-                    instant(current["effective_from"]) == command.effective_from
-                    and instant(current["effective_until"]) == command.effective_until
-                )
-            )
-        )
+        return catalog_transition_is_replay(value, command, actor)
 
     def reconcile(self, *, tenant_id, actor_subject_id, payload):
         command = HrDayReconcile.model_validate(payload)

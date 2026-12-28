@@ -1,0 +1,185 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "slice": "W80-CA00Z-A.9H.2",
+  "decision": "ADMITTED_FOR_COMPATIBILITY_VALIDATION_ONLY",
+  "reviewed_source_revision": "05c698f1b2d2b242ba79474450cf84c3b8ee4bc6",
+  "predecessor_source_revision": "05c698f1b2d2b242ba79474450cf84c3b8ee4bc6",
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9g.v1.lock.json",
+  "predecessor_sha256": "sha256:c9ac582ea47a53361a5044033d48def7c0917bb22e7aadd2371503b7ba15679e",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9h2.v1.lock.json",
+  "active_snapshot_sha256": "sha256:036edad40356e3da20c5e28c1e5037ce29143155410adf416dc0a0d5c71efd49",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "before_hash": "sha256:81a98a33a42562d410dff44f5ef26d396f7798e2f7374d6161134831ba66dcd5",
+      "after_hash": "sha256:401a8bb9686b20ef8a0538012ea5cddc22ef5a8b28d524d9204082eb8b0442c9",
+      "changes": [
+        {
+          "kind": "CHANGED",
+          "pointer": "/components/schemas/TenantUserCreateRequest/properties/authority_profile/enum",
+          "before": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN",
+            "ATTENDANCE_EMPLOYEE",
+            "ATTENDANCE_MANAGER",
+            "ATTENDANCE_OPERATOR",
+            "ATTENDANCE_ADMINISTRATOR"
+          ],
+          "after": [
+            "ORDINARY_USER",
+            "BUSINESS_APPROVER",
+            "ACCOUNTING_APPROVER",
+            "TENANT_OPERATOR",
+            "TENANT_ADMIN",
+            "ATTENDANCE_EMPLOYEE",
+            "ATTENDANCE_MANAGER",
+            "ATTENDANCE_OPERATOR",
+            "ATTENDANCE_ADMINISTRATOR",
+            "ORGANIZATION_HISTORY_CUSTODIAN",
+            "ORGANIZATION_HISTORY_REVIEWER"
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "nex-ae-api",
+      "before_hash": "sha256:4b59c7d095c08b0ce9edf62597d43dcc2a1e3d37665a60576c74716b3e6da28f",
+      "after_hash": "sha256:cbff330217e1fc6eaee8aea4e1e308e1045c851b6cd815ecea24c1a08b986b3f",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDefinitionCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDefinitionTransition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/LeadershipHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/MembershipHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryInput"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1organization~1history-admissions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1organization~1history-admissions~1definitions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1organization~1history-admissions~1definitions~1{definition_id}:transition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1api~1v1~1organization~1history-admissions~1{document_id}"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wc",
+      "before_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "after_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "changes": []
+    },
+    {
+      "owner": "nex-eos",
+      "before_hash": "sha256:144d47104697e60a86b35eb111175c618d42c84e10d22478ed1f6c4d7bd75ac7",
+      "after_hash": "sha256:2337fdc142a278f2f502db2144957411cd5281788f7bcd8da3bc044b9eb7c0e0",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDefinitionCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDefinitionTransition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryDraftCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HistoryRevisionCommand"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/LeadershipHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/MembershipHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryFact"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/OrganizationHistoryInput"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1organization~1history-admissions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1organization~1history-admissions~1definitions"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1organization~1history-admissions~1definitions~1{definition_id}:transition"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1organization~1history-admissions~1{document_id}"
+        }
+      ]
+    },
+    {
+      "owner": "nex-wa",
+      "before_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "after_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "changes": []
+    },
+    {
+      "owner": "nex-hr",
+      "before_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "after_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "changes": []
+    }
+  ],
+  "review_scope": [
+    "Explicit OA custodian/reviewer profiles; no implicit administrator grant",
+    "Typed public AE and internal EOS history-admission commands; legacy endpoints retained",
+    "No NSL, LIVE history, workforce receipt, database migration or installed activation change"
+  ],
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:771c972587e911b0597a8cd691bef5f18c576277e698ac78611d2328bb9b5206"
+}
