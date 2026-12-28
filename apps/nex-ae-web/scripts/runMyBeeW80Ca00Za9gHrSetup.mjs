@@ -54,8 +54,8 @@ async function attendance() {
   await page.goto("https://ae.nex-staging.test:8443/attendance-operations", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "근태 운영", exact: true })).toBeVisible();
   await expect(page.getByLabel("법인", { exact: true })).toHaveValue(new RegExp(config.company_code));
-  await page.getByLabel("시작일", { exact: true }).fill(config.period_start.replaceAll("-", "/"));
-  await page.getByLabel("종료일", { exact: true }).fill(config.period_end.replaceAll("-", "/"));
+  await page.getByRole("textbox", { name: "시작일", exact: true }).fill(config.period_start.replaceAll("-", "/"));
+  await page.getByRole("textbox", { name: "종료일", exact: true }).fill(config.period_end.replaceAll("-", "/"));
   await page.getByRole("button", { name: "새로고침", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 }

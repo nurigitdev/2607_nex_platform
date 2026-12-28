@@ -219,8 +219,8 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     requireValue(digest(before) === digest(after), "ROLLBACK_CHANGED_CLOSE");
     await hr.goto(origin + "/attendance-operations", { waitUntil: "domcontentloaded" });
     await expect(hr.getByRole("heading", { name: "근태 운영", exact: true })).toBeVisible();
-    await hr.getByLabel("시작일", { exact: true }).fill(config.period_start.replaceAll("-", "/"));
-    await hr.getByLabel("종료일", { exact: true }).fill(config.period_end.replaceAll("-", "/"));
+    await hr.getByRole("textbox", { name: "시작일", exact: true }).fill(config.period_start.replaceAll("-", "/"));
+    await hr.getByRole("textbox", { name: "종료일", exact: true }).fill(config.period_end.replaceAll("-", "/"));
     await hr.getByRole("button", { name: "새로고침", exact: true }).click();
     await expect(hr.getByRole("cell", { name: "마감", exact: true }).first()).toBeVisible();
     await capture(hr, "014_closed-history-survives-source-retirement.png");

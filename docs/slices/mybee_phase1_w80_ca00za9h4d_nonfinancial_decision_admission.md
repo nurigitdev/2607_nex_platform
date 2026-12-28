@@ -76,3 +76,33 @@ matrix and malformed replay refusals, then run a fresh Slice Gate.
   approval; do not manually deliver/ack an event or mutate installed state.
 
 No installed, fresh Repository Full Gate or parent PASS is claimed yet. No push.
+
+## Installed R10 And Harness Reconciliation
+
+- Clean source `173a04be829833b070ee753142ad9ca59ab9c995`: ten-image OCI,
+  twelve background/package checks and composed AE image PASS.
+- Actual independent approval and EOS admission pass. SELECT-only WC evidence
+  observes its real outbox row `DELIVERED`; no manual event delivery/ACK or
+  business SQL mutation. The final three-decision ACK matrix remains ungranted
+  because the later reject/correction phases are not reached.
+- Public HR setup executes 94 successful commands, including all prior-month
+  operator events and daily reconciliation/replay. Browser network failures
+  are empty in this run; no network-causality inference is needed.
+- Overall installed receipt remains FAIL: the harness's exact `getByLabel`
+  selector for required `시작일` includes neither the existing `*` label text
+  nor its exact accessible-role contract. The product's DateOnlyInput is
+  unchanged. G and H.4 scripts must use the exact textbox accessible name;
+  preserve required fields, YYYY/MM/DD, waits and assertions.
+- Add a regression against the real AttendancePage/DateOnlyInput component,
+  classified as focused UI testing, not installed acceptance. No mocked UI
+  result replaces the next signed/public installed attempt.
+- Preserve `mybee-w80-ca00za9h4-installed-history-r10.json`,
+  `w80-ca00za9h4d-wc-ack-r10.json`, seven numbered screenshots and the bounded
+  setup failure receipt. All nine schemas and Docker resources are removed;
+  public snapshots are unchanged. Parent A.9 remains NOT_GRANTED.
+- The harness-only correction passes all 274 React tests (53 files), including
+  the exact required date textbox contract, and 84 G/H.4 orchestration cases
+  (`w80-ca00za9h4d-harness-r4.xml`). Both Node syntax and whitespace checks pass.
+  Product Python/UI source, the AE Slice-verified module and timeout budgets are
+  unchanged. Commit this source and rebuild/re-run as a separate R11 attempt;
+  never rewrite R10's failed receipt or single-decision ACK observation.

@@ -9,6 +9,18 @@ import { AttendancePage } from "./AttendancePage";
 afterEach(cleanup);
 
 describe("Attendance page", () => {
+  it("exposes required period inputs by exact accessible textbox name", async () => {
+    renderPage(client(), "operations");
+    await screen.findByRole("cell", { name: "E-2 · 검토 직원" });
+    for (const name of ["시작일", "종료일"]) {
+      const input = screen.getByRole("textbox", { name, exact: true });
+      expect(input).toBeRequired();
+      expect(input).toHaveAttribute("placeholder", "YYYY/MM/DD");
+      fireEvent.change(input, { target: { value: "2027/04/15" } });
+      expect(input).toHaveValue("2027/04/15");
+    }
+  });
+
   it("shows owner-safe daily attendance and leave balances", async () => {
     const source = client();
     renderPage(source, "self");
