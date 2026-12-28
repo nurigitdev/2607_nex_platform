@@ -135,12 +135,16 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
         await request(page, "POST", base + "/users", { command_id: config[`${actor}_command_id`], subject_id: subject, display_name: name, credential_bootstrap_ref: `oa.invitation:${config.tenant_id}:${subject}`, authority_profile: profile });
         await request(page, "POST", base + "/organization/memberships", { org_membership_id: config[`${actor}_membership_id`], org_unit_id: config.org_id, principal_ref: { type: "oa.user", id: subject }, membership_kind: "PRIMARY", effective_from: config.activation_time });
         await request(page, "POST", base + "/employee-directory", { subject_id: subject, employee_id: subject, display_name: name, org_unit_id: config.org_id, position_name: actor === "reviewer" ? "TEAM_LEAD" : "EMPLOYEE", contact: { email: `${actor}@example.invalid`, phone: "010-0000-0000" } });
+        const stored = await request(page, "GET", `${base}/users/${subject}`);
+        requireValue(stored.user?.display_name === name, "ACTOR_IDENTITY_DIFFERED");
       }
       await request(page, "POST", base + "/organization/positions", { position_id: config.reviewer_position_id, org_unit_id: config.org_id, position_type: "TEAM_LEAD" });
       await request(page, "POST", base + "/organization/position-assignments", { position_assignment_id: config.reviewer_assignment_id, position_id: config.reviewer_position_id, principal_ref: { type: "oa.user", id: config.reviewer_user }, effective_from: config.activation_time });
       await page.goto(origin + "/tenant-administration", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("과거자료 담당자", { exact: true }).first()).toBeVisible();
-      await expect(page.getByText("독립 검토자", { exact: true }).first()).toBeVisible();
+      await page.getByRole("tab", { name: "조직도", exact: true }).click();
+      const memberships = page.getByRole("table", { name: "조직 소속", exact: true });
+      await expect(memberships.getByRole("cell", { name: config.custodian_user, exact: true })).toBeVisible();
+      await expect(memberships.getByRole("cell", { name: config.reviewer_user, exact: true })).toBeVisible();
       await capture(page, "003_separate-history-actors.png");
       return { status: "PASS", public_history_actors: true, screenshots, commands };
     }

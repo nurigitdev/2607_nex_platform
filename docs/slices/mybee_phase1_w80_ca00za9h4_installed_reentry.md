@@ -1,8 +1,8 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
 - Status: `IN_PROGRESS`.
-- Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; source is an uncommitted worktree
-  over `ae1da63`. The user authorized validated H.3/H.4 commit, clean-source
+- Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
+  committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
 - Parent A.9 installed acceptance: `NOT_GRANTED`; Stage B: `BLOCK`.
 
@@ -76,5 +76,22 @@ Source implementation is ready for clean-source packaging:
   `w80-ca00za9h4-database-preflight.json`. Credentials and raw DSNs are not
   written to source/receipts.
 
-OCI, installed evidence and Full Gate are pending. No new installed, Full Gate
-or parent PASS is claimed by this source entry record.
+## Installed Attempt R1
+
+- Ten canonical OCI images and the separately composed AE runtime image passed
+  packaging at clean source `51c321c1569ffe0cb2a3869ecd6653bc8de43b1a`.
+- The first AE build attempt could not write the host Docker configuration.
+  Re-running with a private temporary `DOCKER_CONFIG` passed; no source, image
+  admission or immutable artifact was weakened.
+- Actual signed Compose passed startup and public Tenant/actor provisioning.
+  Browser acceptance then failed because the harness looked for names on the
+  default Tenant account-command tab, which has no user-list projection.
+  Fix the harness to verify names through public user GET and membership cells
+  on the existing Organization tab; no product UI change is required.
+- Preserve `mybee-w80-ca00za9h4-installed-history-r1.json` and its two numbered
+  screenshots, failure receipt and private API/Docker diagnostic evidence.
+- Cleanup passed: nine isolated schemas removed; Docker containers/networks/
+  volumes zero; public row/index/trigger/migration snapshots unchanged.
+
+Installed re-run and Full Gate are pending. No installed, Full Gate or parent
+PASS is claimed by this in-progress record.
