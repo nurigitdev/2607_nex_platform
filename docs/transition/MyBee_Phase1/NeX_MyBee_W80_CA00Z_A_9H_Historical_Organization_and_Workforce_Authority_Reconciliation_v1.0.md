@@ -307,7 +307,7 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `PENDING_INSTALLED_H4D_REENTRY`. The user approved
+  is `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
   authority. Its 144 focused regressions and installed R5 preview/submit pass;
@@ -336,6 +336,13 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   Final 54/113 focused cases and AE Slice (8,355 passed/60 opt-in skips;
   96.28%/94.05%) pass. No fake financial envelope, new table/queue, migration or
   lock change is introduced. Clean-source installed re-entry is pending.
+  Latest R11 at `e2f1eebf` verifies three actual WC delivery ACKs, day replay,
+  month close, restart and independent rejection/correction. Overall FAIL is
+  preserved: source retirement also blocks stored CLOSED-period audit reads;
+  EOS pooled snapshot admission separately shows DBAPI `INTRANS` errors.
+  Thirteen screenshots and complete nine-schema/Docker zero-residue evidence
+  are retained. Proposed H.4E requires separate scope approval before further
+  product changes, installed re-entry and the final Full Gate. No parent grant.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.

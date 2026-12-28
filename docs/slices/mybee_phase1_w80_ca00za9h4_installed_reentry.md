@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `PENDING_INSTALLED_H4D_REENTRY`.
+- Status: `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -264,3 +264,26 @@ skips; 96.28%/94.05%) pass. Clean-source installed re-entry is next.
 
 H.4, G and parent A.9 remain open; Stage B is BLOCK. No new installed/Full Gate
 PASS or push is claimed by this source-verification record.
+
+## Installed R11: Delivery Verified, New Read Boundaries
+
+[H.4D](mybee_phase1_w80_ca00za9h4d_nonfinancial_decision_admission.md) passes
+actual signed approval/rejection/correction delivery at `e2f1eebf`; SELECT-only
+WC observations prove all three rows `DELIVERED`. Public day replay, month close
+and service restart recovery also pass. A harness-only accessible-name fix is
+verified by 274 React and 84 orchestration tests without changing product UI,
+Python, timeouts or the 8,355-case AE Slice-verified admission source.
+
+Overall R11 remains FAIL: after retiring the source, the expected refusal of
+new calculation also blocks immutable CLOSED-period history reads, because
+the read path first requires live historical roster. Separately, actual EOS
+pooled snapshot reads show `read_only` admission while DBAPI is `INTRANS`.
+The latter's full root cause needs investigation, not protection removal.
+
+Thirteen numbered screenshots, restricted DEBUG logs, failed original receipt,
+three-delivery observations and a bounded R11 summary are retained. All nine
+schemas and Docker resources are removed; public inventory is unchanged.
+No provider call, authority SQL mutation or push. The proposed H.4E scope is
+recorded in H.4D and requires separate approval. H.4/G/parent acceptance remains
+open; the next Full Gate is deferred until those new boundaries are reconciled,
+not claimed from the failed R4 plus its successful Web replay.

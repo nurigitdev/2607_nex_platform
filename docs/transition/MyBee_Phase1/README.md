@@ -340,7 +340,7 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `PENDING_INSTALLED_H4D_REENTRY`.
+is `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`.
 [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
 requester propagation; its 144 focused regressions and actual installed
 preview/submit pass, with a real WC PENDING item. R5 exposes a separate
@@ -372,6 +372,15 @@ for the separately confirmed non-financial WC-to-AE receipt boundary. Final
 focused 54/113 cases and AE Slice (8,355 passed/60 opt-in skips; 96.28%/94.05%)
 pass without a fake financial envelope, new table/queue or weakened lock.
 Clean-source installed re-entry and fresh Full Gate remain pending; no push.
+
+Latest R11 (`e2f1eebf`) verifies H.4D's actual non-financial decision ACKs:
+all three WC rows are `DELIVERED`. Day replay, month close, restart and
+independent rejection/correction approval pass. Overall installed status is
+still FAIL: source retirement correctly blocks recalculation but also blocks
+stored closed-period audit reads. EOS pooled read-only snapshot admission also
+shows DBAPI `INTRANS` errors. Thirteen screenshots and zero-residue cleanup are
+recorded in H.4D. Stop at the proposed H.4E scope decision; do not close H.4/G/A.9
+or claim a new Full Gate PASS. No new table/queue, fixture authority or push.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

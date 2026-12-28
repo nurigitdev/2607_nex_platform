@@ -1,6 +1,7 @@
 # W80-CA00Z-A.9H.4D Non-Financial Decision Admission Closure
 
-- Status: `SOURCE_VERIFIED_INSTALLED_PENDING`; user approved after the frozen-source Full Gate.
+- Status: `SOURCE_AND_INSTALLED_DELIVERY_VERIFIED_PARENT_BLOCKED`.
+- User approved H.4D after the frozen-source Full Gate.
 - No new table, queue, process, financial evidence, provider call or push.
 - Parent A.9: `NOT_GRANTED`; Stage B: `BLOCK`.
 
@@ -106,3 +107,52 @@ No installed, fresh Repository Full Gate or parent PASS is claimed yet. No push.
   Product Python/UI source, the AE Slice-verified module and timeout budgets are
   unchanged. Commit this source and rebuild/re-run as a separate R11 attempt;
   never rewrite R10's failed receipt or single-decision ACK observation.
+
+## Installed R11 And Scope Result
+
+- Clean source `e2f1eebf66088569cd7357f89b2a97e06c663409` passes ten-image OCI,
+  twelve background/package checks and composed AE packaging.
+- Real signed/public independent approval/admission, operator-event/day replay,
+  month close and OA/AE/WC/EOS/HR restart recovery pass. A separate source is
+  rejected and a successor correction independently approved.
+- SELECT-only WC observation records `DELIVERED: 1`, then `2`, then
+  `PENDING: 1 / DELIVERED: 2`, then `DELIVERED: 3`. This proves all three actual
+  owner decisions received AE ACK and WC persisted delivery. No manual event
+  delivery, synthetic financial envelope, Product wait/job or authority SQL
+  mutation was used. The overall observation receipt intentionally remains
+  `pass=false` because its enclosing installed journey fails later.
+- The journey's final failure occurs **after source definition retirement**,
+  not correction approval. Recalculation preview is correctly refused with
+  `HR_HISTORY_SOURCE_INACTIVE`; querying the already CLOSED month is also
+  refused. `AuthenticatedAttendanceReview.invoke()` resolves live roster for
+  `close_history` before reading the immutable stored snapshot. Current audit
+  read authority and new historical-source consumption need separate review.
+- Private EOS diagnostics also contain twelve PostgreSQL `ProgrammingError`
+  occurrences at `resolve_roster()`'s read-only snapshot admission: the DBAPI
+  connection is already `INTRANS` when `postgresql_readonly` is applied.
+  The shared connect hook executes `set_config(statement_timeout,...)`; its
+  connection lifecycle is a source-backed investigation candidate, **not a
+  fully proven root cause or permission to disable timeout/read-only/snapshot
+  protection**. Do not hide these 500/502 responses with retry or accept them.
+- Preserve the R11 FAIL receipt, its three-delivery ACK observations and
+  `reports/quality/w80-ca00za9h4d-installed-boundary-r11.json`. Thirteen numbered
+  screenshots are under
+  `reports/mybee/w80-ca00za9h4-nex-hr-history-5e7de2c3b0ef/`; `009_` month close
+  and `013_` independent correction review were visually inspected.
+- Nine isolated schemas and all Docker containers/networks/volumes are removed;
+  public row/index/trigger/migration snapshots are unchanged. No provider call
+  or push is performed.
+
+H.4D's scoped non-financial admission and delivery boundary is verified. H.4,
+G and parent A.9 are **not closed**. The two new read boundaries are outside
+H.4D; stop product changes and request a separately authorized H.4E corrective
+before another installed attempt/final Full Gate. R5 Full Gate has not started;
+R4 remains overall FAIL with its separately preserved successful React replay.
+
+Proposed H.4E: `Closed-Period Audit Read Authority and PostgreSQL Snapshot
+Admission Hardening`. Reuse fresh OA/current-company authority for stored audit
+reads, preserve strict active-source completeness for calculation/close and
+preserve denial after present permission revocation. Audit pooled connection
+initialization/transaction ownership and prove actual PostgreSQL concurrent
+snapshot reads without weakening repeatable-read/read-only/statement-timeout
+guards. No new table/queue, authority injection or push; retain HR 98%/96%.
