@@ -372,6 +372,7 @@ class EosElectronicApprovalWorkflowService:
                 project_ids=project_ids,
                 position_type=str(stage["position_type"]),
                 effective_at=effective_at,
+                requester_subject_id=requester_subject_id,
             )
         except Exception as exc:
             raise _unavailable("OA approver candidate authority is unavailable") from exc

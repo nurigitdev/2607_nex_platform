@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`.
+- Status: `IN_PROGRESS_H4A_CORRECTION`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -169,7 +169,10 @@ Evidence:
 ## Proposed H.4A Corrective Boundary
 
 `W80-CA00Z-A.9H.4A: Requester-Scoped Electronic Approval Candidate Authority
-Closure` is proposed for explicit approval before changing the owner handler.
+Closure` was explicitly approved by the user after R4. Its minimal source
+correction and real-resolver regression are recorded in
+[H.4A](mybee_phase1_w80_ca00za9h4a_requester_authority.md). The R4 installed
+failure remains preserved; no new installed PASS is claimed yet.
 
 1. Forward the actual document owner's `requester_subject_id` to the existing
    generic organization candidate source; never substitute a reviewer, tenant

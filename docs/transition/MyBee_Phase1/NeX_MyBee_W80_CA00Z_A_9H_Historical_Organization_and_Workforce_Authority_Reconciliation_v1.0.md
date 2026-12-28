@@ -309,10 +309,12 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
   is `BLOCKED_PRODUCT_CANDIDATE_AUTHORITY`. Clean-source packaging passes, but
   actual public document preview proves a missing requester argument at the
-  generic workflow-to-organization-resolver boundary. H.4A is proposed for
+  generic workflow-to-organization-resolver boundary. The user approved
+  [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
-  authority. Nine schemas and Docker resources are removed; public inventory
-  is unchanged. The authorized Full Gate is deferred until installed re-entry.
+  authority. Its 144 focused regressions pass; installed re-entry is pending.
+  Nine R4 schemas and Docker resources are removed; public inventory is
+  unchanged. The authorized Full Gate follows successful installed re-entry.
   Installed/parent PASS remains ungranted, and no push is performed.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
