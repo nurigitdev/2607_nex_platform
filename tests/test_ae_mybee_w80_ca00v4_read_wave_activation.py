@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import build_canonical_platform_ae_runtime_image as canonical_build
 import pytest
+import yaml
 from mybee_ax.integrations import load_m1_signed_skill_release
 from nex_ae_api.mybee_m1_skill_runtime import (
     build_mybee_m1_runtime_admission,
@@ -110,7 +112,34 @@ def test_canonical_compose_retains_v6_as_history_after_next_promotion() -> None:
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v13.json") == 2
+    activation = json.loads(canonical_build.M1_ACTIVATION_LOCK.read_text())
+    assert activation["content_hash"] == semantic_sha256_hash_ref(
+        {key: value for key, value in activation.items() if key != "content_hash"}
+    )
+    admission = json.loads((ROOT / activation["runtime_admission_ref"]).read_text())
+    assert activation["runtime_admission_hash"] == admission["content_hash"]
+    assert admission["content_hash"] == semantic_sha256_hash_ref(
+        {key: value for key, value in admission.items() if key != "content_hash"}
+    )
+    services = yaml.safe_load(compose)["services"]
+    for service_id in ("nex-ae-api", "nex-ae-agent-runtime-worker"):
+        environment = services[service_id]["environment"]
+        for variable, reference in (
+            ("NEX_AE_M1_SIGNED_SKILL_LOCK", activation["signed_release_ref"]),
+            (
+                "NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH",
+                activation["runtime_admission_ref"],
+            ),
+            (
+                "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH",
+                activation["product_registry_ref"],
+            ),
+        ):
+            assert (ROOT / reference).is_file()
+            assert (
+                environment[variable]
+                == "/app/deployment/product/repository/" + reference
+            )
     assert "ae-mybee-m1-signed-skill-checkpoint.v6.json" not in compose
     assert SIGNED_RELEASE.is_file()
     assert ADMISSION.is_file()

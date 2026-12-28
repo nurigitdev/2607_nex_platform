@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4C Current Setup Authority and Period Completeness
 
-- Status: `SOURCE_VALIDATED_PENDING_INSTALLED`; user approved correction and gates.
+- Status: `CURRENT_SETUP_INSTALLED_VERIFIED_FULL_RECONCILIATION_PENDING`.
 - R7 source: `7f102ea7ac56695fcaacad109d0fa382ceaae1c4`.
 - No push. Parent A.9 remains `NOT_GRANTED`; Stage B remains `BLOCK`.
 
@@ -72,3 +72,50 @@ deliver approval events or mutate installed business state via SQL.
   dependency audits. Ruff and whitespace checks pass.
 - Clean-source packaging, installed re-entry and fresh Full Gate remain
   pending; source tests do not grant installed or parent acceptance.
+
+## Installed R8/R9 Boundary
+
+- Validated executable source: `0119d75dc4b90e116284eb8262628f6de1da19ff`.
+  Ten-image OCI, twelve background/package checks and composed AE build pass.
+- Both actual signed/public runs pass native current employee schedule
+  assignment and attendance-source identity mapping with incomplete current-day
+  history flags retained. Historical source approval/admission also passes.
+  R8 reaches successful AE/EOS/HR day reconciliation (200), but the browser
+  loses the response; R9 loses a response at a different later setup command.
+- Preserve both installed FAIL receipts, seven numbered screenshots per run,
+  private DEBUG evidence and the bounded summary
+  `reports/quality/w80-ca00za9h4c-installed-boundary-r8-r9.json`.
+- Both cleanups pass: nine isolated schemas and Docker resources zero; public
+  row/index/trigger/migration snapshots unchanged. No provider call, manual
+  approval delivery or installed business SQL mutation is used.
+- A separate WC-to-AE contract gap is confirmed: approved non-financial
+  electronic documents have their existing authoritative document receipt,
+  not a financial `approved_document_envelope`. AE nevertheless requires that
+  envelope and returns 400; the WC worker repeatedly restarts. Do not invent
+  financial evidence or simply acknowledge invalid deliveries. H.4D source
+  review/minimum correction is proposed separately; approval is pending.
+- Browser transport failure's exact cause is not proven by owner 200 logs.
+  Do not claim the worker restart caused it without browser-level evidence.
+  Day replay, month close/restart and the complete parent journey remain open.
+
+## Full Gate R2 And Test-Only Asset Reconciliation
+
+- Fresh `ca00i7` R2 at `0119d75d` finishes FAIL in 2,442.986 seconds. Every
+  non-AE owner lane passes; AE has 7,788 passed/47 opt-in skipped and two stale
+  active-asset assertions. Integration/coverage closure is not reached; no
+  combined coverage or Full Gate PASS is claimed.
+- `test_ae_mybee_w80_ca00v4_read_wave_activation.py` expects active checkpoint
+  v13. `test_nex_platform_p8_demo_ae_runtime_image.py` expects active runtime/
+  coordinator v14 and allocation v8. H.3 already admitted v15/v16/v10; actual
+  clean-source image build passes that current immutable combination.
+- Reconcile only those tests: resolve the canonical builder activation,
+  verify activation/admission content hashes, require both Compose services to
+  use its exact release/admission/registry refs, and bind OCI environment paths
+  to Compose and the current registry hashes. Retain original v6 history and
+  signature/admission/replay tests. No asset bytes, aliases, product code or
+  thresholds change. This is not a blind version-number replacement.
+- Focused asset/setup regression: 72 passed, Ruff/whitespace pass;
+  `reports/quality/w80-ca00za9h4c-asset-setup-regression-r2.xml`.
+- Commit the test-only correction, then run a fresh exact-source Full Gate.
+  Never merge R2 partial owner coverage into the new run. Installed R8/R9 stay
+  bound to their original executable source, not the later test-only commit.

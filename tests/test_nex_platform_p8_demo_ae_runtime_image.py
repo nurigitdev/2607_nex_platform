@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import build_canonical_platform_ae_runtime_image as build
+import yaml
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,10 +21,47 @@ def test_demo_ae_runtime_containerfile_admits_every_embedded_asset_path() -> Non
         "NEX_AE_NSL_PLATFORM_LOCK=/app/deployment/product/repository/"
         "deployment/locks/python-production.lock"
     ) in source
-    assert "ae-mybee-m1-runtime-activation.v14.json" in source
-    assert "ae-mybee-m1-product-coordinator-activation.v14.json" in source
-    assert "ae-accounting-allocation-product-coordinator-activation.v8.json" in source
-    assert "mybee-w80-ca00yb-organization-reads.v10.nsp" in source
+    activation = json.loads(build.M1_ACTIVATION_LOCK.read_text())
+    admission = json.loads(build.M1_ADMISSION_LOCK.read_text())
+    environment = yaml.safe_load(
+        (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text()
+    )["services"]["nex-ae-agent-runtime-worker"]["environment"]
+    repository = "/app/deployment/product/repository/"
+    assert environment["NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH"] == (
+        repository + build.M1_ACTIVATION_LOCK.relative_to(ROOT).as_posix()
+    )
+    assert (ROOT / admission["package_ref"]).is_file()
+    assert (
+        f"NEX_AE_M1_SIGNED_PACKAGE_PATH={repository}{admission['package_ref']}"
+    ) in source
+    locks = {}
+    for name in (
+        "NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH",
+        "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH",
+        "NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH",
+    ):
+        value = environment[name]
+        assert value.startswith(repository)
+        path = ROOT / Path(value).relative_to(repository)
+        assert path.is_file()
+        assert f"{name}={value}" in source
+        lock = json.loads(path.read_text())
+        assert lock["content_hash"] == semantic_sha256_hash_ref(
+            {key: item for key, item in lock.items() if key != "content_hash"}
+        )
+        locks[name] = lock
+    assert (
+        locks["NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH"][
+            "product_capability_registry"
+        ]["registry_hash"]
+        == activation["product_registry_hash"]
+    )
+    assert (
+        locks["NEX_AE_ACCOUNTING_ALLOCATION_COORDINATOR_ACTIVATION_PATH"][
+            "product_capability_registry_hash"
+        ]
+        == activation["product_registry_hash"]
+    )
     assert (
         "install -d -o 65532 -g 65532 -m 0700 /var/lib/nex-platform/ae-runtime/nsl"
     ) in source
