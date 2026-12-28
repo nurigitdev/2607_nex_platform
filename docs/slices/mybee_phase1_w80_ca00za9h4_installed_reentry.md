@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`.
+- Status: `PENDING_H4E_INSTALLED_AND_FULL_GATE`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -287,3 +287,12 @@ No provider call, authority SQL mutation or push. The proposed H.4E scope is
 recorded in H.4D and requires separate approval. H.4/G/parent acceptance remains
 open; the next Full Gate is deferred until those new boundaries are reconciled,
 not claimed from the failed R4 plus its successful Web replay.
+
+The user subsequently approved
+[H.4E](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md). Its current-context
+audit read and transaction-neutral timeout initialization pass focused and
+actual nine-owner SELECT-only PostgreSQL guards. HR retains 98%/96% floors.
+The standalone shared runtime tests pass, but its whole-package coverage gate
+fails and is preserved; the existing fresh Full Gate fallback is mandatory,
+including explicit shared-scope thresholds. Clean-source installed validation
+is next, not a parent or Full Gate PASS.

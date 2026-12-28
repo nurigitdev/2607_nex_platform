@@ -115,6 +115,18 @@ def test_self_owner_and_company_history_have_distinct_authority():
         actor=EMPLOYEE,
     )
     assert result["total_count"] == 1
+    native = review.owner_client.transport.handle_request
+
+    def send(request):
+        if request.url.path.endswith("attendance-context:resolve"):
+            return httpx.Response(
+                200, json=context_value(action="hr:attendance-period:close")
+            )
+        return native(request)
+
+    review.owner_client = replace(
+        review.owner_client, transport=httpx.MockTransport(send)
+    )
     assert (
         invoke(
             review,

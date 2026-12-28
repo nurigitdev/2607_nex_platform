@@ -85,6 +85,32 @@ class AuthenticatedAttendanceReview:
                     "Company period authority is required",
                     403,
                 )
+            scoped = {
+                "tenant_id": tenant_id,
+                "company_id": str(query.company_id),
+                "period_start": query.period_start,
+                "period_end": query.period_end,
+                "page": page,
+                "page_size": page_size,
+            }
+            if method == "close_history":
+                # Reading a stored close is not new historical source consumption.
+                context = self.owner_client.resolve_context(
+                    tenant_id=tenant_id,
+                    actor_subject_id=actor_subject_id,
+                    query=HrAttendanceContextQuery(
+                        scope_kind="COMPANY", action=query.action
+                    ),
+                )
+                if context.company_id != query.company_id:
+                    raise error(
+                        "HR_COMPANY_SCOPE_DENIED",
+                        "Stored history belongs to another company",
+                        403,
+                    )
+                if self.clock() >= context.authorization.expires_at:
+                    raise error("HR_AUTHORITY_STALE", "Owner authority expired", 403)
+                return self.projection.close_history(scoped)
             pages = self.owner_client.resolve_roster(
                 tenant_id=tenant_id,
                 actor_subject_id=actor_subject_id,
@@ -132,14 +158,6 @@ class AuthenticatedAttendanceReview:
                         for item in employees.values()
                     ],
                 }
-            scoped = {
-                "tenant_id": tenant_id,
-                "company_id": str(query.company_id),
-                "period_start": query.period_start,
-                "period_end": query.period_end,
-                "page": page,
-                "page_size": page_size,
-            }
             if method == "self_overview":
                 return self.projection.self_overview(
                     {
@@ -148,8 +166,6 @@ class AuthenticatedAttendanceReview:
                         "authorized_intervals": intervals,
                     }
                 )
-            if method == "close_history":
-                return self.projection.close_history(scoped)
             result = self.projection.review_queue(
                 {**scoped, "authorized_intervals": intervals}
             )

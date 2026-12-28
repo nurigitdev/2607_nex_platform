@@ -340,7 +340,7 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`.
+is `PENDING_H4E_INSTALLED_AND_FULL_GATE`.
 [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
 requester propagation; its 144 focused regressions and actual installed
 preview/submit pass, with a real WC PENDING item. R5 exposes a separate
@@ -381,6 +381,14 @@ stored closed-period audit reads. EOS pooled read-only snapshot admission also
 shows DBAPI `INTRANS` errors. Thirteen screenshots and zero-residue cleanup are
 recorded in H.4D. Stop at the proposed H.4E scope decision; do not close H.4/G/A.9
 or claim a new Full Gate PASS. No new table/queue, fixture authority or push.
+
+The user approved [H.4E](../../slices/mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md)
+for current-authority closed audit reads and PostgreSQL snapshot initialization.
+Actual nine-owner SELECT-only regression passes 27 cases; HR Slice passes
+707 cases at 99.58%/98.34%. Shared runtime's 2,229 cases pass but its standalone
+whole-package coverage gate FAILS; retain that evidence and use the fresh Full
+Gate fallback with unchanged thresholds. Installed/Full/parent closure is still
+pending; no push.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

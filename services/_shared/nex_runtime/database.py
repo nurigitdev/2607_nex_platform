@@ -507,8 +507,14 @@ def _install_statement_timeout(engine: Engine, statement_timeout_ms: int) -> Non
 
     @event.listens_for(engine, "connect")
     def _set_statement_timeout(dbapi_connection: Any, connection_record: Any) -> None:
-        with dbapi_connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT set_config('statement_timeout', %s, false)",
-                (str(statement_timeout_ms),),
-            )
+        # Session configuration must survive rollback without starting a transaction.
+        previous_autocommit = dbapi_connection.autocommit
+        dbapi_connection.autocommit = True
+        try:
+            with dbapi_connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('statement_timeout', %s, false)",
+                    (str(statement_timeout_ms),),
+                )
+        finally:
+            dbapi_connection.autocommit = previous_autocommit

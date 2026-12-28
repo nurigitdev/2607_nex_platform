@@ -307,7 +307,7 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `BLOCKED_POST_RETIREMENT_AUDIT_READ_AND_SNAPSHOT_ADMISSION`. The user approved
+  is `PENDING_H4E_INSTALLED_AND_FULL_GATE`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
   authority. Its 144 focused regressions and installed R5 preview/submit pass;
@@ -343,6 +343,13 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   Thirteen screenshots and complete nine-schema/Docker zero-residue evidence
   are retained. Proposed H.4E requires separate scope approval before further
   product changes, installed re-entry and the final Full Gate. No parent grant.
+  The user subsequently approved
+  [H.4E](../../slices/mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
+  Its focused/current-authority and nine-owner PostgreSQL guards pass, as does
+  HR Slice at 99.58%/98.34%. Standalone shared runtime coverage is FAIL despite
+  all 2,229 cases passing; retain the unchanged floors and require the existing
+  fresh Full Gate fallback, not partial-coverage reuse. Clean-source installed
+  acceptance and Full/parent closure remain pending. No push.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
