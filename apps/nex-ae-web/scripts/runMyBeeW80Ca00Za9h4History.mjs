@@ -71,7 +71,7 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     await page.goto(origin + "/electronic-approval", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "전자결재", exact: true })).toBeVisible();
     await page.getByRole("button").filter({ hasText: title }).first().click();
-    await expect(page.getByLabel("제목", { exact: true })).toHaveValue(title);
+    await expect(page.getByRole("textbox", { name: "제목", exact: true })).toHaveValue(title);
     await expect(page.getByText(`${state} · revision 1`, { exact: true }).first()).toBeVisible();
   }
   async function createSource(page, documentId, title, source, concurrent = false) {

@@ -110,3 +110,16 @@ PASS is claimed by this in-progress record.
 - Preserve `mybee-w80-ca00za9h4-installed-history-r2.json`, three numbered
   screenshots and private API/Docker evidence. Cleanup again passed with zero
   schema/Docker residue and unchanged public snapshots.
+
+## Installed Attempt R3
+
+- Clean-source packaging passed at `29c77185`. Signed EOS missing-history
+  refusal and public HR refusal both passed; source definition activation and
+  concurrent immutable DRAFT/replay checks reached the real document screen.
+- The harness used an exact label selector that includes the required `*`
+  decoration, so it could not match `제목`. A DB-free real-browser locator
+  reproduction confirmed exact-label count zero and accessible textbox count
+  one. Use the textbox's exact accessible name; keep title/state assertions.
+- Preserve `mybee-w80-ca00za9h4-installed-history-r3.json`, screenshot/failure
+  evidence and private diagnostics. Cleanup passed with unchanged public
+  inventory and zero isolated-schema/container/network/volume residue.
