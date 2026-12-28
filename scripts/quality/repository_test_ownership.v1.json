@@ -1136,7 +1136,7 @@
       "owner": "nex-ae-api",
       "path": "tests/test_nex_platform_p8_demo_ae_runtime_image.py",
       "rationale": "single_service_source_authority",
-      "source_digest": "sha256:585dc31f76659d74d4f81df0bed5e36ca08d6d0d534748afa4f88aaaa4ef8a93"
+      "source_digest": "sha256:5c31fb95ec93f41af672fb0716f2764b8628c4d34be55e09e5cc9d75e98463e2"
     },
     {
       "execution_class": "REPOSITORY_PROTECTED",

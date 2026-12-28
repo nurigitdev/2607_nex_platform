@@ -119,3 +119,10 @@ deliver approval events or mutate installed business state via SQL.
 - Commit the test-only correction, then run a fresh exact-source Full Gate.
   Never merge R2 partial owner coverage into the new run. Installed R8/R9 stay
   bound to their original executable source, not the later test-only commit.
+- Test-only source commit `f43744e1` passes the 72 focused cases. R3 then
+  correctly fails fast at inventory admission because the changed image test's
+  reviewed ownership digest is stale; no pytest lane or coverage closure runs.
+  Review confirms the same AE owner and unchanged process/shared-artifact risk
+  signals. Refresh only that entry's source digest using the existing canonical
+  observation helper; do not relax ownership or move execution lanes. Preserve
+  the R3 failure receipt and re-run with a new run ID after inventory passes.
