@@ -131,6 +131,9 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
     monkeypatch.setattr(
         history, "signed_workforce", lambda *a: {"source_hash": "UNIT_NOT_SIGNED"}
     )
+    monkeypatch.setattr(
+        history, "signed_workforce_denial", lambda *a: {"scope": "UNIT_ONLY"}
+    )
 
     def diagnostics(*args):
         if mode == "diagnostics-fail":
@@ -269,6 +272,34 @@ def test_signed_owner_resolution_denies_failed_exchange(monkeypatch, tmp_path, s
     }
     with pytest.raises(RuntimeError, match="HR_HISTORY_SIGNED_EXCHANGE_FAILED"):
         history.signed_workforce(values, {})
+
+
+@pytest.mark.parametrize(
+    "actual_status,actual_code,valid",
+    [
+        (404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE", True),
+        (409, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE", False),
+        (404, "HR_OWNER_REQUEST_DENIED", False),
+        (200, None, False),
+    ],
+)
+def test_signed_denial_checks_owner_reason_not_just_public_status(
+    monkeypatch, actual_status, actual_code, valid
+):
+    monkeypatch.setattr(
+        history,
+        "signed_workforce_response",
+        lambda *a: (actual_status, {"error_code": actual_code}),
+    )
+    if valid:
+        assert history.signed_workforce_denial(
+            {}, {}, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"
+        )["error_code"] == actual_code
+    else:
+        with pytest.raises(RuntimeError, match="SIGNED_OWNER_DENIAL_DIFFERED"):
+            history.signed_workforce_denial(
+                {}, {}, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"
+            )
 
 
 @pytest.mark.parametrize(

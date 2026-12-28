@@ -95,3 +95,18 @@ Source implementation is ready for clean-source packaging:
 
 Installed re-run and Full Gate are pending. No installed, Full Gate or parent
 PASS is claimed by this in-progress record.
+
+## Installed Attempt R2
+
+- Clean-source OCI/AE packaging passed at `f7875283`; separate actor identity
+  and Organization-tab checks passed in real Playwright.
+- Public HR correctly refused the missing historical source with HTTP 404 and
+  `HR_OWNER_REQUEST_DENIED`. Private EOS diagnostics prove the underlying
+  `HISTORICAL_ORGANIZATION_NOT_EFFECTIVE` refusal. The harness had incorrectly
+  expected the internal EOS code to cross the intentional HR error boundary.
+- Keep the generic public assertion and separately verify the exact EOS reason
+  using the existing signed HR service read, both before admission and after
+  retirement. Do not expose internal errors or relax negative acceptance.
+- Preserve `mybee-w80-ca00za9h4-installed-history-r2.json`, three numbered
+  screenshots and private API/Docker evidence. Cleanup again passed with zero
+  schema/Docker residue and unchanged public snapshots.

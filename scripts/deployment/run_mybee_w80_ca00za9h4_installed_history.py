@@ -154,7 +154,7 @@ def close_snapshot(url, tenant):
     )
 
 
-def signed_workforce(values, config):
+def signed_workforce_response(values, config):
     material = values["materials"]["nex-hr"]
     ca = values["runtime_dir"] / "tls/platform-ca.crt"
     status, token = installed._https_json(
@@ -192,6 +192,20 @@ def signed_workforce(values, config):
             "period_end": config["period_end"],
         },
     )
+    return status, payload
+
+
+def signed_workforce_denial(values, config, expected_status, expected_code):
+    status, payload = signed_workforce_response(values, config)
+    trust.require(
+        status == expected_status and payload.get("error_code") == expected_code,
+        "HR_HISTORY_SIGNED_OWNER_DENIAL_DIFFERED",
+    )
+    return {"status": status, "error_code": expected_code, "signed": True}
+
+
+def signed_workforce(values, config):
+    status, payload = signed_workforce_response(values, config)
     trust.require(status == 200, "HR_HISTORY_SIGNED_OWNER_RECEIPT_DENIED")
     receipt = HrHistoricalRosterAuthority.model_validate(payload)
     now = datetime.now(UTC)
@@ -414,6 +428,9 @@ def run_acceptance(
                 for actor in ("hr", "custodian", "reviewer"):
                     credential(actor)
                 state["native"] = native_snapshot(urls["nex-eos"], config["tenant_id"])
+                proofs["missing_history"] = signed_workforce_denial(
+                    values, config, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"
+                )
                 proofs["history_approval"] = phase(
                     "history-approve", "custodian", history=True
                 )
@@ -454,6 +471,9 @@ def run_acceptance(
                 )
                 proof["history_recovery"] = phase(
                     "history-restart-rollback", "custodian", history=True
+                )
+                proof["retired_source"] = signed_workforce_denial(
+                    values, config, 409, "HR_HISTORY_SOURCE_INACTIVE"
                 )
                 trust.require(
                     state["native"]

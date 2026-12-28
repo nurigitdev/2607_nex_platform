@@ -151,7 +151,7 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     if (phase === "history-approve") {
       const hr = await session("hr");
       const denied = await request(hr, "POST", "/ae-api/api/v1/hr/attendance/periods:preview-close", period, [404]);
-      requireValue(denied.error_code === "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE", "MISSING_SOURCE_NOT_DENIED");
+      requireValue(denied.error_code === "HR_OWNER_REQUEST_DENIED", "MISSING_SOURCE_NOT_DENIED");
       const page = await session("custodian");
       let definition = await request(page, "POST", history + "/definitions", { company_id: config.company_id, definition_id: config.history_definition_id, approval_policy_id: config.approval_policy_id, catalog_version: "installed-historical-review", definition_version: 1 });
       for (const state of ["REVIEWED", "ADMITTED_INACTIVE", "ACTIVE"]) definition = await request(page, "POST", `${history}/definitions/${config.history_definition_id}:transition`, { company_id: config.company_id, expected_version: definition.activation.version, target_state: state, ...(state === "ACTIVE" ? { effective_from: config.activation_time } : {}) });
@@ -196,7 +196,7 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     requireValue(before.items?.some(item => item.close_id === config.expected_close_id && item.close_state === "CLOSED"), "CORRECTION_REWROTE_CLOSE");
     await request(page, "POST", `${history}/definitions/${config.history_definition_id}:transition`, { company_id: config.company_id, expected_version: config.history_definition_version, target_state: "RETIRED", effective_until: new Date().toISOString() });
     const rollback = await request(hr, "POST", "/ae-api/api/v1/hr/attendance/periods:preview-close", period, [409]);
-    requireValue(rollback.error_code === "HR_HISTORY_SOURCE_INACTIVE", "RETIRED_SOURCE_CONSUMED");
+    requireValue(rollback.error_code === "HR_OWNER_REQUEST_DENIED", "RETIRED_SOURCE_CONSUMED");
     requireValue((await request(page, "GET", `${history}/${config.history_document_id}`)).admission.admission_hash === config.expected_admission_hash, "ROLLBACK_DELETED_AUDIT");
     const after = await request(hr, "GET", historyPath);
     requireValue(digest(before) === digest(after), "ROLLBACK_CHANGED_CLOSE");
