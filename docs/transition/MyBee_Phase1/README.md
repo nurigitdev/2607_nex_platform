@@ -340,7 +340,7 @@ OA/WC/EOS PostgreSQL cases pass, with six generated schemas removed and public
 snapshots unchanged. Explicit v2 coverage/provenance retains
 v1 contracts, LIVE history and current OA/leadership authorization.
 [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-is `BLOCKED_CURRENT_EMPLOYEE_SETUP_AUTHORITY`.
+is `PENDING_INSTALLED_H4D_REENTRY`.
 [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) fixes
 requester propagation; its 144 focused regressions and actual installed
 preview/submit pass, with a real WC PENDING item. R5 exposes a separate
@@ -361,6 +361,17 @@ this correction; its partial coverage is not reused. A fresh source-bound
 Full Gate and installed re-entry remain required.
 G/parent acceptance remains open; no new installed/Full Gate PASS or push is
 claimed.
+
+[H.4C](../../slices/mybee_phase1_w80_ca00za9h4c_current_setup_authority.md)
+subsequently verifies current employee setup in installed R8/R9. Both attempts
+remain FAIL with complete cleanup; the browser transport cause is unproven.
+Frozen Full Gate R4 passes Python/coverage but fails one Web 5-second timeout;
+unchanged-source React replay passes 273 tests, not a replacement Full PASS.
+The user approved [H.4D](../../slices/mybee_phase1_w80_ca00za9h4d_nonfinancial_decision_admission.md)
+for the separately confirmed non-financial WC-to-AE receipt boundary. Final
+focused 54/113 cases and AE Slice (8,355 passed/60 opt-in skips; 96.28%/94.05%)
+pass without a fake financial envelope, new table/queue or weakened lock.
+Clean-source installed re-entry and fresh Full Gate remain pending; no push.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

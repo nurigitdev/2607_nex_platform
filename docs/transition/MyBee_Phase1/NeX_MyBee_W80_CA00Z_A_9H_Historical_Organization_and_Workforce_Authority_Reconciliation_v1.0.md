@@ -307,7 +307,7 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   OA/company/leadership remains the access boundary; historical leadership
   cannot revive a grant.
 - [H.4 installed re-entry](../../slices/mybee_phase1_w80_ca00za9h4_installed_reentry.md)
-  is `BLOCKED_CURRENT_EMPLOYEE_SETUP_AUTHORITY`. The user approved
+  is `PENDING_INSTALLED_H4D_REENTRY`. The user approved
   [H.4A](../../slices/mybee_phase1_w80_ca00za9h4a_requester_authority.md) for
   a minimal generic correction and real-resolver regression, not fixture
   authority. Its 144 focused regressions and installed R5 preview/submit pass;
@@ -327,6 +327,15 @@ cleanup; never hardcode a migration head or reuse old screenshots as new proof.
   unchanged. The pre-H.4C source Full Gate was interrupted (exit 130); no partial
   coverage is reused. Fresh installed re-entry and Full Gate remain required.
   Installed/parent PASS remains ungranted, and no push is performed.
+  H.4C subsequently verifies current setup in installed R8/R9, with complete
+  cleanup but preserved browser transport failures. Frozen Full Gate R4 passes
+  Python/coverage and fails one Web timeout; unchanged React replay passes but
+  is not Full Gate closure. The user approved
+  [H.4D](../../slices/mybee_phase1_w80_ca00za9h4d_nonfinancial_decision_admission.md)
+  for the independently confirmed non-financial WC-to-AE receipt boundary.
+  Final 54/113 focused cases and AE Slice (8,355 passed/60 opt-in skips;
+  96.28%/94.05%) pass. No fake financial envelope, new table/queue, migration or
+  lock change is introduced. Clean-source installed re-entry is pending.
 - Prior G quality/packaging evidence remains separately valid for its recorded
   source; it is not an exact-head gate for future implementation.
 - Parent installed attendance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.

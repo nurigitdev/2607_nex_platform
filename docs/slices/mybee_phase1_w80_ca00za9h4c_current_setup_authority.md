@@ -93,7 +93,7 @@ deliver approval events or mutate installed business state via SQL.
   not a financial `approved_document_envelope`. AE nevertheless requires that
   envelope and returns 400; the WC worker repeatedly restarts. Do not invent
   financial evidence or simply acknowledge invalid deliveries. H.4D source
-  review/minimum correction is proposed separately; approval is pending.
+  review/minimum correction was separately approved after the frozen Full Gate.
 - Browser transport failure's exact cause is not proven by owner 200 logs.
   Do not claim the worker restart caused it without browser-level evidence.
   Day replay, month close/restart and the complete parent journey remain open.
@@ -126,3 +126,21 @@ deliver approval events or mutate installed business state via SQL.
   signals. Refresh only that entry's source digest using the existing canonical
   observation helper; do not relax ownership or move execution lanes. Preserve
   the R3 failure receipt and re-run with a new run ID after inventory passes.
+
+## Frozen Full Gate R4
+
+- Source `7b6c9eb5e49933c027f48c475a726fd1122dc3b7`; fresh run
+  `w80-ca00za9h4c-7b6c9eb5-full-r4-20261228`, no partial coverage reuse.
+- All owner/runtime, integration, repository-concurrent and protected pytest
+  lanes pass. Test-phase closure takes 3,731.691 seconds; 2,127 files are
+  assigned exactly once. Aggregate statement 96.03% / branch 94.22%; HR
+  99.65% / 98.57%; EOS 96.96% / 94.15%. All original floors remain enforced.
+- Overall shell gate is **FAIL**, not PASS: its later React suite times out in
+  one Project draft test at the unchanged 5-second default (272 pass/1 fail).
+  A same-source, unchanged-input complete React replay passes all 273 tests.
+  Preserve `w80-ca00za9h4c-full-r4.log`, its FAIL receipt and
+  `w80-ca00za9h4c-web-replay-r4.log`; the replay does not replace the failure.
+- The user approved [H.4D](mybee_phase1_w80_ca00za9h4d_nonfinancial_decision_admission.md)
+  after this gate ends. Continue minimum non-financial WC-to-AE contract
+  correction and installed re-entry. Current-setup semantics are verified, but
+  complete installed/Repository Full Gate and parent acceptance remain open.

@@ -1,0 +1,78 @@
+# W80-CA00Z-A.9H.4D Non-Financial Decision Admission Closure
+
+- Status: `SOURCE_VERIFIED_INSTALLED_PENDING`; user approved after the frozen-source Full Gate.
+- No new table, queue, process, financial evidence, provider call or push.
+- Parent A.9: `NOT_GRANTED`; Stage B: `BLOCK`.
+
+## Source-Backed Boundary
+
+EOS already returns `electronic_approval_document` in its document-signoff
+decision receipt. This is the authoritative immutable non-financial document,
+not a financial ApprovedDocument envelope. Installed AE nevertheless requires
+`approved_document_envelope` before it checks whether any Product wait exists.
+EOS commits its valid decision, AE returns 400 and the existing WC worker
+restarts with its outbox delivery still pending.
+
+1. Reuse the existing EOS receipt, WC delivery, scoped case identity and AE
+   Product wait lookup. Validate schema, tenant, case, locked revision/content
+   hash, state and terminal decision identity/time before acknowledgment.
+2. Reject mixed financial/non-financial evidence, malformed receipts and
+   tenant/case/revision/state drift. Missing financial envelope remains invalid
+   for a financial receipt; never manufacture one for an electronic document.
+3. A valid non-financial owner decision with no registered Product wait may be
+   acknowledged. EOS already durably owns that decision; no AE RuntimeJob or
+   synthetic inbox/event is needed for an unsubscribed manual document.
+4. A matching financial Product wait is incompatible with non-financial
+   evidence and must fail closed. Do not introduce a new Product authority
+   kind/event protocol or implicitly activate non-financial coordinators.
+5. Preserve current financial resume, NSL approval and existing WC retry/ACK
+   semantics. Invalid deliveries are never silently acknowledged or skipped.
+6. Use real OA/WC/EOS/AE components for positive regression; fixtures are input
+   only. Verify delivery replay/ACK loss and absence of financial rows/jobs.
+7. Record bounded browser request-failure metadata (HR path, method, time and
+   network error code only). No headers, credentials, query strings or payloads;
+   no automatic retry that hides unknown commit outcomes.
+8. EOS confirms exact event replay with `created=false`, returning the current
+   document rather than a frozen stage receipt. A delayed earlier-stage replay
+   may observe a later approver's APPROVED/REJECTED result. Validate that owner
+   confirmation, unchanged case/revision and well-formed terminal proof; do not
+   require the current terminal actor to equal an earlier event's actor. New
+   decisions still require exact terminal actor/time/decision agreement.
+
+## Verification
+
+Focused financial/NSL/non-financial regression, unchanged AE coverage floors,
+clean-source commit and OCI/Compose, then the same installed H.4 journey with
+real PostgreSQL, independent review, worker delivery, day/month/restart and
+cleanup. Stop on new product gaps. Keep HR 98%/96% and all immutable assets.
+
+The prior frozen Full Gate at `7b6c9eb5` has a PASS pytest/coverage phase but
+overall FAIL from one Web test's 5-second timeout. Same-source Web replay passes
+all 273 tests without edits. Preserve both receipts; neither implies installed
+or parent closure. Subsequent executable changes need their own source gates.
+
+The initial AE Slice run was explicitly interrupted (exit 130) after a real
+two-stage component reproduction exposed the delayed first-stage replay case.
+Its partial coverage is not reused. Add the positive approval/rejection replay
+matrix and malformed replay refusals, then run a fresh Slice Gate.
+
+## Source Verification Results
+
+- Final non-financial approval/rejection, delayed-stage replay and malformed
+  receipt matrix: 54 passed; `w80-ca00za9h4d-replay-r3.xml`.
+- Existing financial Product resume, NSL ACK-loss, history admission and review
+  compatibility: 113 passed; `w80-ca00za9h4d-compatibility-r3.xml`.
+- Fresh AE Slice Gate: 8,355 passed, 60 existing opt-in skips; statement
+  96.28%, branch 94.05%, unchanged 95%/94% floors. Contract, dependency and
+  ownership audits pass; `reports/quality/w80-ca00za9h4d-ae-r2.coverage.json`.
+  The changed non-financial paths are covered; the module's remaining misses
+  are unchanged financial/NSL/error paths, not a module-wide 100% claim.
+- Prior expanded pre-replay runs (148 and 171 cases) are preserved separately,
+  not substituted for the final source's 54/113 cases and fresh Slice Gate.
+- Ruff, JavaScript syntax and whitespace checks pass. No immutable lock,
+  schema/OpenAPI contract, HR product source or migration is changed.
+- Next: validated-source commit, clean-source OCI and installed H.4 re-entry.
+  Observe WC `DELIVERED` with SELECT-only evidence, separately from EOS terminal
+  approval; do not manually deliver/ack an event or mutate installed state.
+
+No installed, fresh Repository Full Gate or parent PASS is claimed yet. No push.

@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9H.4 Protected Gate And Installed Re-entry Decision
 
-- Status: `PENDING_INSTALLED_H4C_REENTRY`.
+- Status: `PENDING_INSTALLED_H4D_REENTRY`.
 - Entry: H.3 `CLOSED_COMPONENT_AND_POSTGRES`; validated H.3/H.4 entry was
   committed as `51c321c1`. The user authorized validated H.3/H.4 commit, clean-source
   OCI/Compose and final Full Gate; push is prohibited.
@@ -240,3 +240,27 @@ The authorized Full Gate will now run as a separate current-source regression
 for H.4A/H.4B while H.4C approval is pending. Its outcome cannot satisfy the
 blocked installed HR boundary or grant G/parent admission. Preserve the
 standard two lanes, `ca00i7`, 300-second warm-up and unchanged coverage floors.
+
+## H.4C Verification And H.4D Entry
+
+[H.4C](mybee_phase1_w80_ca00za9h4c_current_setup_authority.md) passes current
+employee setup in installed R8/R9, while retaining truthful incomplete-day
+flags and strict period completeness. Both attempts preserve FAIL receipts,
+browser transport failures and complete zero-residue cleanup. A separate
+non-financial WC-to-AE admission gap is confirmed; transport causality is not.
+
+Frozen-source Full Gate R4 at `7b6c9eb5` passes its Python/coverage phase
+(96.03%/94.22%; HR 99.65%/98.57%), but the overall shell gate FAILS on one Web
+test's 5-second timeout. Same-source React replay passes 273 tests. Preserve
+both outcomes; neither grants Full Gate closure.
+
+The user approved [H.4D](mybee_phase1_w80_ca00za9h4d_nonfinancial_decision_admission.md)
+after that gate ends. Its minimum AE correction validates the existing owner
+document receipt, acknowledges only unsubscribed non-financial decisions and
+rejects incompatible financial Product waits. No financial envelope is invented.
+Real multi-stage replay is covered, including delayed earlier-stage delivery.
+Final focused 54/113 cases and the fresh AE Slice Gate (8,355 passed/60 opt-in
+skips; 96.28%/94.05%) pass. Clean-source installed re-entry is next.
+
+H.4, G and parent A.9 remain open; Stage B is BLOCK. No new installed/Full Gate
+PASS or push is claimed by this source-verification record.

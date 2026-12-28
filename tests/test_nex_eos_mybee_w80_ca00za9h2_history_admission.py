@@ -554,7 +554,7 @@ def submit(runtime, document, reviewers=("reviewer",)):
     return response.json()
 
 
-def decide(runtime, item, *, actor="reviewer", decision="APPROVE"):
+def decide(runtime, item, *, actor="reviewer", decision="APPROVE", deliver=True):
     response = call(
         runtime,
         "POST",
@@ -586,6 +586,8 @@ def decide(runtime, item, *, actor="reviewer", decision="APPROVE"):
             approval_work_item_id=item["approval_work_item_id"],
         ),
     }
+    if not deliver:
+        return None, delivery
     return runtime.eos.post(
         "/internal/v1/approval-decision-events",
         headers=service_headers("nex-ae-api", "nex-eos", runtime.tenant, actor),

@@ -15,6 +15,7 @@ const requireValue = (value, code) => { if (!value) throw new Error(code); };
 const stamp = date => `${date}T00:00:00+09:00`;
 const command = value => ({ operation_id: randomUUID(), company_id: config.company_id, ...value });
 const commandReceipts = [];
+const networkFailures = [];
 const browser = await chromium.launch({
   headless: process.env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
   executablePath: process.env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/google-chrome",
@@ -22,6 +23,15 @@ const browser = await chromium.launch({
 });
 const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 1050 } });
 const page = await context.newPage();
+page.on("requestfailed", request => {
+  const path = new URL(request.url()).pathname;
+  const code = request.failure()?.errorText || "";
+  if (!path.startsWith("/ae-api/api/v1/hr/") || networkFailures.length >= 20) return;
+  networkFailures.push({
+    observed_at: new Date().toISOString(), method: request.method(), path,
+    error_code: /^net::ERR_[A-Z0-9_]+$/.test(code) ? code : "NETWORK_FAILURE_UNCLASSIFIED"
+  });
+});
 
 async function post(path, payload, allowed = [200, 201]) {
   const result = await fetchJson(page, path, { method: "POST", body: JSON.stringify(payload) });
@@ -134,9 +144,9 @@ async function execute() {
 }
 
 try {
-  console.log(JSON.stringify(await execute()));
+  console.log(JSON.stringify({ ...await execute(), network_failures: networkFailures }));
 } catch (error) {
-  console.log(JSON.stringify({ status: "FAIL", phase, error: error.message, completed_commands: commandReceipts, secret_included: false }));
+  console.log(JSON.stringify({ status: "FAIL", phase, error: error.message, completed_commands: commandReceipts, network_failures: networkFailures, secret_included: false }));
   process.exitCode = 1;
 } finally {
   await context.close();

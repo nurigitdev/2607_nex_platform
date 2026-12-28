@@ -231,10 +231,7 @@ def test_draft_has_no_review_case_and_legacy_financial_context_does_not_get_infe
     assert display(owner, unknown).status_code == 404
 
 
-@pytest.mark.parametrize("details", ["Plain business note", "123"])
-def test_ordinary_nonfinancial_document_uses_the_same_public_review_path(
-    owner, details
-):
+def ordinary_document_draft(owner, details="Plain business note"):
     item = next(
         item
         for item in ELECTRONIC_APPROVAL_DOCUMENT_INVENTORY
@@ -294,7 +291,14 @@ def test_ordinary_nonfinancial_document_uses_the_same_public_review_path(
         },
     )
     assert draft.status_code == 201, draft.text
-    document, gate_id = submitted(owner, draft.json())
+    return draft.json()
+
+
+@pytest.mark.parametrize("details", ["Plain business note", "123"])
+def test_ordinary_nonfinancial_document_uses_the_same_public_review_path(
+    owner, details
+):
+    document, gate_id = submitted(owner, ordinary_document_draft(owner, details))
     review = display(owner, document)
     assert review.status_code == 200, review.text
     assert details in review.json()["content"]

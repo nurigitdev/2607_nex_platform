@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from nex_runtime import problem_response
+from nex_runtime.semantic_hashes import validate_hash_ref
 from sqlalchemy.orm import Session, sessionmaker
 
 from nex_ae_api.delegated_work import (
@@ -245,6 +246,33 @@ class EosProductApprovalReceiptAdmission:
         admitted_delivery = _mapping(delivery, "delivery")
         _outbox_id, work_item, decision, event = _delivery(admitted_delivery)
         receipt = self._eos.ingest(admitted_delivery)
+        electronic = _electronic_document_receipt(
+            receipt, work_item=work_item, decision=decision, event=event
+        )
+        if electronic is not None:
+            try:
+                context = self._wait_contexts.resolve_product_wait_context(
+                    tenant_id=electronic["tenant_id"],
+                    authority_kind="BUSINESS_FORMAL",
+                    authority_ref=electronic["authority_ref"],
+                )
+            except Exception as exc:
+                raise _product_resume_error(exc) from exc
+            if context is not None:
+                raise ApprovalDecisionEventError(
+                    "ae.nonfinancial_product_wait_incompatible",
+                    "A financial Product wait cannot consume electronic document evidence.",
+                    status_code=409,
+                )
+            # EOS owns this manual document; no financial RuntimeJob is subscribed.
+            return {
+                **dict(receipt),
+                "product_resume": {
+                    "matched": False,
+                    "authority_kind": "BUSINESS_FORMAL",
+                    "authority_ref": electronic["authority_ref"],
+                },
+            }
         authority = _product_authority_receipt(
             receipt,
             work_item=work_item,
@@ -480,6 +508,99 @@ def _eos_approval_receipt(value: Mapping[str, Any]) -> dict[str, Any]:
     if receipt.get("case_state") not in {"PENDING", "APPROVED", "REJECTED"}:
         raise _invalid("EOS scoped approval receipt state is invalid.")
     return receipt
+
+
+def _electronic_document_receipt(receipt, *, work_item, decision, event):
+    if "electronic_approval_document" not in receipt:
+        return None
+    if (
+        receipt.get("schema_version") != "eos_document_signoff_decision_receipt.v1"
+        or receipt.get("purpose") != "DOCUMENT_SIGNOFF"
+        or receipt.get("approval_domain") != "BUSINESS_FORMAL"
+        or receipt.get("approved_document_envelope") is not None
+        or receipt.get("document_signoff_evidence") is not None
+    ):
+        raise _invalid(
+            "Electronic document receipt has incompatible financial evidence."
+        )
+    document = _mapping(
+        receipt["electronic_approval_document"], "electronic_approval_document"
+    )
+    revision = _mapping(document.get("current_revision"), "current_revision")
+    case_id = _required(receipt.get("case_id"), "case_id")
+    tenant_id = _required(event.get("tenant_id"), "tenant_id")
+    _required(event.get("event_id"), "event_id")
+    actor = _required(decision.get("decided_by"), "decided_by")
+    decided_at = _datetime(decision.get("decided_at"))
+    state = receipt.get("case_state")
+    replayed = receipt.get("created") is False
+    expected_state = {
+        "PENDING": "SUBMITTED",
+        "APPROVED": "APPROVED",
+        "REJECTED": "REJECTED",
+    }
+    number = document.get("current_revision_no")
+    if (
+        document.get("schema_version") != "eos_ea_document.v1"
+        or type(receipt.get("created")) is not bool
+        or document.get("tenant_id") != tenant_id
+        or document.get("approval_case_id") != case_id
+        or not isinstance(state, str)
+        or state not in expected_state
+        or document.get("state") != expected_state[state]
+        or type(number) is not int
+        or type(document.get("submitted_revision_no")) is not int
+        or type(revision.get("revision_no")) is not int
+        or number < 1
+        or document.get("submitted_revision_no") != number
+        or revision.get("revision_no") != number
+        or document.get("submitted_content_hash") != revision.get("content_hash")
+        or not _required(
+            work_item.get("resume_target_ref"), "resume_target_ref"
+        ).startswith(f"eos.scoped-approval-case:{case_id}:stage:")
+        or decision.get("decision") not in {"APPROVE", "REJECT"}
+        or (state != "REJECTED" and decision.get("decision") != "APPROVE")
+        or (
+            state == "REJECTED"
+            and decision.get("decision") != "REJECT"
+            and not replayed
+        )
+        or event.get("occurred_at") != decision.get("decided_at")
+    ):
+        raise _invalid(
+            "Electronic document receipt identity, revision or decision differs."
+        )
+    try:
+        for value in (
+            case_id,
+            document.get("document_id"),
+            document.get("company_id"),
+            revision.get("revision_id"),
+        ):
+            if not isinstance(value, str) or str(UUID(value)) != value:
+                raise ValueError("non-canonical document identity")
+        validate_hash_ref(revision.get("content_hash"))
+        if state != "PENDING":
+            validate_hash_ref(document.get("approval_receipt_hash"))
+            terminal_actor = _required(
+                document.get("decided_by_subject_id"), "decided_by_subject_id"
+            )
+            terminal_at = _datetime(document.get("decided_at"))
+            # An owner-confirmed replay may observe a later stage's terminal result.
+            if (
+                terminal_at < decided_at
+                or not replayed
+                and (terminal_actor != actor or terminal_at != decided_at)
+            ):
+                raise ValueError("terminal document decision differs")
+        elif any(
+            document.get(key) is not None
+            for key in ("approval_receipt_hash", "decided_at", "decided_by_subject_id")
+        ):
+            raise ValueError("pending document has a terminal decision")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _invalid("Electronic document receipt proof is invalid.") from exc
+    return {"tenant_id": tenant_id, "authority_ref": case_id}
 
 
 def _product_authority_receipt(
