@@ -1,16 +1,17 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `DESIGN_RECONCILED_IMPLEMENTATION_NOT_STARTED`.
+- Status: `I1_I2A_I2_I3_CLOSED_I4_NEXT_RUNTIME_NOT_ACTIVATED`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
-- Source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
+- Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
   test/document supplements are retained, not reverted.
 - Parent installed acceptance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
-- This is an additive controlled amendment. It does not change old receipts,
-  admitted contracts, database rows, permissions or immutable lock bytes.
+- This is an additive controlled amendment. I.1 adds contracts and isolated-schema
+  migration proof; it does not rewrite old receipts, admitted v2 contracts,
+  public database rows, permissions or immutable lock bytes.
 
-## 1. Scope And Source Findings
+## 1. Scope And Initial Source Findings
 
 Close the distinction between a ledger that can calculate RELEASE and a product
 that can authorize cancellation of an approved leave. Reuse OA, WC, EOS, HR and
@@ -273,6 +274,17 @@ and any push remain separate from this documentation task.
 
 ## 9. Acceptance And Parent Handoff
 
+The subsequent [I.3 HR owner record](../../slices/mybee_phase1_w80_ca00za9i3_hr_compensation_and_net_attendance.md)
+closes atomic compensation, validated net day evidence and the strict HR Gate
+(841 passed, 99.500936% statement/98.353909% branch). Existing month locks are
+shared in chronological month-before-ledger order, including original v2 leave
+delivery. Additive migration 2711 adds a nullable leave-evidence hash to the
+existing immutable day table plus lookup indexes: a cancelled but unreconciled
+day must not silently enter a new month close. Old rows/snapshots and wire-v2
+contracts remain unchanged. This justified internal persistence extension adds
+no table/queue/process and is not installed/public cancellation activation.
+I.4-I.6 and the independent parent A.9 matrix remain required.
+
 Required positive vectors include five admitted leave classes, full and partial
 future cancellation, approved open-period correction, multi-date atomicity,
 original-period restoration without carry-forward, and identical restart/ACK-
@@ -296,7 +308,7 @@ proofs pass. Other missing A.9 installed role/reclose, backup/restore and AG
 observations remain independently required. This design does not grant A.9,
 Stage B, production least privilege, new runtime functionality, or installed PASS.
 
-## 10. Documentation Verification
+## 10. Initial Documentation Verification
 
 - Source review confirms the v2 operation list, pre-persisted future USE,
   five-kind original ledger CHECK, restricted proven-source whitelists,
@@ -311,3 +323,111 @@ Stage B, production least privilege, new runtime functionality, or installed PAS
 - No product code/migration/permission/lock is changed; no DB, OCI, Playwright,
   provider or Repository Full Gate execution, commit or push is claimed by
   this documentation step. Begin I.1 before asserting runtime compatibility.
+
+## 11. I.1 Implementation Record
+
+The [I.1 typed/storage record](../../slices/mybee_phase1_w80_ca00za9i1_typed_cancellation_and_storage.md)
+tracks the implementation entered from `78f7c0f7`. It adds the separate frozen
+cancellation request/preview/policy/authority/source contracts while preserving
+the strict v2 models, bytes and deterministic identities. No new public route,
+OA grant or runtime dispatcher is activated.
+
+Storage-fit is resolved: the existing immutable EOS catalog JSON stores a typed
+owner-only `template_definition.handler_policy`. Its normalized snapshot is
+included in existing template/definition hashes. The frozen 46-item base/default
+seed is unchanged; cancellation is a governed extension that can only reach
+`ADMITTED_INACTIVE`. Explicit ACTIVE denial remains until the later admission.
+
+Additive HR migration `2710_hr_leave_cancellation_contract` extends operation,
+source and event-kind admission, binds compensation rows to the exact original
+v2 ledger/receipt and requires complete RELEASE/USE_REVERSAL pairs atomically.
+Old immutable protections remain in force. The required-migration readiness list
+also includes 2710. Upgrade/replay tests derive predecessors and the pending
+suffix from inventory; no public database was migrated or backfilled.
+
+Typed shape/hash checks and SQL row constraints are not a human authority source.
+EOS cumulative locking/approval/outbox and HR cumulative conservation/month
+serialization/net-day reduction remain I.2/I.3. Public UI/recovery and actual
+activation remain I.4. I.5/I.6 still require protected and installed acceptance;
+parent A.9 stays `NOT_GRANTED` and Stage B `BLOCK`. See the linked record for
+fresh test receipts and the final I.1 Gate status, not the historical design-only
+claims in Section 10.
+
+| Implementation progress | Current state |
+|---|---|
+| I.1 typed/storage foundation | CLOSED; 85 focused cases, 16 actual PostgreSQL cases, HR 754 and EOS 3,808 owner regression cases pass |
+| I.2 EOS producer through independent approval | CLOSED owner boundary; preview/submit, independent approval/HR consent, cumulative locks, source/outbox and signed owner GET admitted; final owner Gates pass; see Section 14 |
+| I.2A HR basis read and EOS dependency | CLOSED; actual PG/TLS, strict HR and EOS owner Gates pass; see Section 13 |
+| I.3 HR compensation/net evidence | NOT_STARTED |
+| I.4 public entry/recovery/admission | NOT_STARTED |
+| I.5 protected PostgreSQL gate | NOT_STARTED; I.1 constraint probes do not replace it |
+| I.6 installed/Full Gate and parent reconciliation | NOT_STARTED |
+
+## 12. I.2 Owner Read Dependency Finding
+
+The [I.2 entry audit](../../slices/mybee_phase1_w80_ca00za9i2_owner_entry_audit.md)
+confirms that existing EOS workflow/signoff/child-operation/outbox components
+can be reused, but the owner-derived preview has an unimplemented cross-service
+read dependency. EOS v2 source does not contain the HR-applied entitlement
+period; HR resolves and persists it during original materialization. The current
+HR balance API exposes current aggregates, not selected original receipt/event/
+period bindings. AE-only attendance review is not an EOS owner read contract.
+
+Do not fill the gap with cross-owner DB access, calendar-year inference or a
+positive authority fixture. Before implementing I.2, review the audit's proposed
+narrow I.2A typed HR cancellation-basis read and strict signed EOS consumer.
+It reuses existing HR tables and adds no proposed process/queue/table. Its read
+snapshot is not a quota reservation or a substitute for I.2 original-operation
+serialization and I.3 month/ledger rechecks. The proposed name/operation is not
+an implemented or admitted grant. I.2 remains incomplete; I.1 receipts and
+inactive runtime protection remain unchanged. No new Gate or installed PASS is
+claimed by this source audit.
+
+## 13. I.2A Owner Read Implementation
+
+The [I.2A record](../../slices/mybee_phase1_w80_ca00za9i2a_hr_basis_read_and_eos_dependency.md)
+closes the technical owner-read implementation gap using existing HR tables,
+a signed EOS-only typed route, a strict HTTPS consumer and current-OA/employee/
+company/EOS-original-derived selectors. It creates no cancellation authority,
+outbox event, reservation or restored balance. Actual PostgreSQL with loopback
+TLS, strict HR owner Gate (799 passed, 99.632230%/98.633257%) and EOS owner Gate
+(3,855 passed, 92 existing opt-in skipped) pass. All nine public snapshots remain
+unchanged. I.2 is ready to resume; its own acceptance is not granted here.
+
+There is no I.2A migration, new table, queue or process. Original v2 path/schema
+bodies and all prior immutable locks/admissions remain unchanged. A new
+versioned platform compatibility snapshot admits only the additive HR read
+contract; its active alias is advanced without weakening historical checks.
+Only the existing EOS-to-HR service grant gains the dedicated read scope.
+Browser access, user authority profiles and cancellation ACTIVE remain closed.
+At the I.2A exit, I.2 still needed its own approval/source/outbox verification;
+that historical receipt did not close I.2 or parent A.9/Stage B.
+
+## 14. I.2 EOS Workflow And Owner Source Implementation
+
+The [I.2 implementation record](../../slices/mybee_phase1_w80_ca00za9i2_eos_cancellation_workflow.md)
+now connects the I.2A read to owner draft/revision/preview, atomic explicit
+submission, independent organizational approval and blocking HR consent.
+Terminal approval serializes originals and counts all committed cancellations,
+including undelivered sources, before appending the existing child/outbox.
+The existing HR-only source GET explicitly declares v2/cancellation variants;
+cancellation reads require signed service admission. New immutable source
+admission preserves both original v2 models and the I.2A predecessor.
+
+Actual OA/WC/EOS/HR PostgreSQL and signed TLS pass seven cases, with 28 schema
+cleanup observations and unchanged public snapshots. The original leave and
+cancellation both use actual organization/OA candidate resolution in the final
+positive owner journey. Twenty-eight source-admission/historical regressions
+pass. HR's source-admitted owner Gate passes 799 cases at
+99.632230% statement / 98.633257% branch. The final EOS owner Gate passes all
+five commands with 3,891 passed and 92 pre-existing opt-in skips, at 96.761258%
+statement / 94.102564% branch. The affected schema/API/authorization Checkpoint
+is complete at the owner/component scope; no repository-wide runner is claimed.
+I.2 is CLOSED and I.3 is next. The linked record retains failed attempts and
+the 6,127 source-file verification, rather than rewriting previous receipts.
+
+This is an owner-component boundary, not installed OA PKI, Compose/Playwright,
+HR balance restoration or Repository Full Gate acceptance. Catalog ACTIVE and
+public cancellation remain denied until I.3/I.4; parent A.9 is NOT_GRANTED and
+Stage B BLOCK. I.3 must reuse this admitted source and independently enforce
+HR compensation, conservation, month serialization and net-day evidence.

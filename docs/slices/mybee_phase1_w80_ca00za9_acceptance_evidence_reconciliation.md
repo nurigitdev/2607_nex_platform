@@ -64,7 +64,7 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 6 | No-event candidate before confirmed absence | D.3/A.6 unit branches in F5; D.7 unresolved missing punch | Reuse; raw absence is not an approved disciplinary/payroll fact |
 | 7 | Transfer/manager replacement/effective organization | B/D.5 temporal cases, E owner/team SQL; I12 independently reviewed historical source | Reuse component history; installed source onboarding does not itself exercise every transfer |
 | 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
-| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B real ISSUE/consume/ADJUST/concurrency; supplement proven class balances; legacy RELEASE arithmetic unit test | **Governed cancellation/release authority and public path unproved/absent in current v2 contract** |
+| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B real ISSUE/consume/ADJUST/concurrency; I.1 typed/storage, I.2A basis read and I.2 approval/source owner proofs | **HR cancellation compensation/public/installed path still unproved; original v2 models remain unchanged** |
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
@@ -133,8 +133,27 @@ and supplemental tests do not grant parent A.9 or Stage-B entry.
 
 The additive [A.9I cancellation contract](../transition/MyBee_Phase1/NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md)
 now records source-backed policy, compensation, storage and I.1-I.6 sequencing.
-It is design only: implementation, migration/admission and installed proof remain
-open. Do not treat the documented USE_REVERSAL as an already supported event.
+The [I.1 foundation](mybee_phase1_w80_ca00za9i1_typed_cancellation_and_storage.md)
+implements separate typed contracts, existing immutable EOS catalog policy
+storage and additive HR migration 2710, with actual isolated-schema PostgreSQL
+proof. I.1 focused and HR/EOS owner Gates pass. No ACTIVE catalog/runtime admission is
+granted; EOS approval/source/outbox, HR compensation/net evidence, public entry
+and installed proof remain open. SQL USE_REVERSAL admission is not an activated
+consumer or a restored employee balance. Existing v2 contracts are unchanged.
+
+[I.2A owner read](mybee_phase1_w80_ca00za9i2a_hr_basis_read_and_eos_dependency.md)
+is subsequently CLOSED: actual four-owner PostgreSQL/loopback TLS, HR 799 and
+EOS 3,855 owner regressions pass with unchanged public snapshots. It supplies
+typed original receipt/entitlement/ledger/month facts, not a cancellation grant.
+I.2 subsequently implements approval/source/outbox and the signed owner source
+GET; its [fresh record](mybee_phase1_w80_ca00za9i2_eos_cancellation_workflow.md)
+preserves scope, actual PostgreSQL and final Gate results. The subsequent
+[I.3 owner record](mybee_phase1_w80_ca00za9i3_hr_compensation_and_net_attendance.md)
+closes atomic HR compensation/net day evidence with actual PostgreSQL and a
+strict 841-pass HR Gate at 99.500936%/98.353909%. Migration 2711 extends only
+the existing immutable day table/indexes to prevent stale cancellation evidence
+entering a new close. Public cancellation, installed row-9 closure and the other
+parent requirements remain open; component proofs do not grant A.9/Stage B.
 
 Original requirement 9 includes cancellation. Current
 `nex_runtime.hr_effect_contracts.HR_EFFECT_OPERATIONS` admits request, adjustment,
@@ -146,7 +165,8 @@ test do not supply the missing current OA/WC/EOS authority contract.
 
 Do not add a positive authority fixture, call legacy component APIs, issue an
 arbitrary compensating entitlement, or mark the requirement deferred without an
-approved amendment. A small separate product contract is required before coding:
+approved amendment. The separate product contract fixes the following boundaries;
+I.1 closes only their typed/storage foundation:
 
 - original approved document/revision/effect and immutable cancellation lineage;
 - current requester/HR rights, independent approval and SoD;

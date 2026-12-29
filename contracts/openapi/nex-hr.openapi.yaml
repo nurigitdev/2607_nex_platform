@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: NeX-HR API
-  version: 2.1.0-w80-ca00za9cb
+  version: 2.1.0-w80-ca00za9i2a
   description: Attendance SoR, immutable evidence, deterministic close, and privacy-minimized employee and HR operations projections.
 servers:
   - url: https://hr.nex-staging.test:8443
@@ -579,6 +579,44 @@ paths:
       security:
       - bearerAuth: []
       x-nex-required-user-scope: hr:leave-entitlement:adjust
+  /internal/v1/leave-cancellation-basis:resolve:
+    post:
+      operationId: HR.LEAVE_CANCELLATION_BASIS.RESOLVE
+      description: EOS-only signed owner read of selected original HR receipt, entitlement
+        period, ledger and latest month facts. No cancellation authority, reservation
+        or restoration is issued.
+      security:
+      - bearerAuth: []
+      x-nex-required-scopes:
+      - service:call
+      - hr:leave-cancellation-basis:read
+      x-nex-allowed-service-callers:
+      - nex-eos
+      x-nex-signed-only: true
+      x-nex-side-effect-free: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrLeaveBasisQuery'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrLeaveBasisResult'
+        '401':
+          description: Service token invalid or expired
+        '403':
+          description: Caller, scope or signed-token kind denied
+        '409':
+          description: Original stored facts conflict or are incomplete
+        '422':
+          description: Typed selector invalid
+        '503':
+          description: Owner dependency unavailable
 components:
   parameters:
     TenantContext:
@@ -1502,6 +1540,593 @@ components:
       - effect_receipt_id
       title: HrEffectAck
       type: object
+    ApprovedHrDecision:
+      properties:
+        stage_order:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Stage Order
+        decision:
+          type: string
+          const: APPROVE
+          title: Decision
+        decided_by:
+          type: string
+          title: Decided By
+        decision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Decision Hash
+        wc_event_id:
+          type: string
+          format: uuid
+          title: Wc Event Id
+        wc_outbox_id:
+          type: string
+          format: uuid
+          title: Wc Outbox Id
+        wc_decision_id:
+          type: string
+          format: uuid
+          title: Wc Decision Id
+        authorization_revision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Authorization Revision Hash
+      additionalProperties: false
+      type: object
+      required:
+      - stage_order
+      - decision
+      - decided_by
+      - decision_hash
+      - wc_event_id
+      - wc_outbox_id
+      - wc_decision_id
+      - authorization_revision_hash
+      title: ApprovedHrDecision
+    ExceptionEffect:
+      properties:
+        kind:
+          type: string
+          const: EXCEPTION
+          title: Kind
+        exception_kind:
+          type: string
+          enum:
+          - DIRECT_TO_SITE
+          - BUSINESS_TRIP
+          - OFFSITE_WORK
+          - REMOTE_WORK
+          - MISSING_IN
+          - MISSING_OUT
+          - DEVICE_FAILURE
+          - ATTENDANCE_CORRECTION
+          title: Exception Kind
+        effective_from:
+          type: string
+          format: date-time
+          title: Effective From
+        effective_until:
+          type: string
+          format: date-time
+          title: Effective Until
+        recognized_minutes:
+          anyOf:
+          - type: integer
+            maximum: 1440.0
+            minimum: 0.0
+          - type: 'null'
+          title: Recognized Minutes
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - exception_kind
+      - effective_from
+      - effective_until
+      title: ExceptionEffect
+    HrEffectAuthority:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-approved-effect.v2
+          title: Schema Version
+          default: eos.hr-approved-effect.v2
+        tenant_id:
+          type: string
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          title: Employee Ref
+        employee_profile_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Employee Profile Version
+        employee_company_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Employee Company Hash
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        effect_index:
+          type: integer
+          maximum: 365.0
+          minimum: 0.0
+          title: Effect Index
+        canonical_operation_id:
+          type: string
+          enum:
+          - HR.LEAVE.REQUEST
+          - HR.ATTENDANCE.ADJUST
+          - HR.DIRECT_ATTENDANCE.REQUEST
+          - HR.FLEXIBLE_SCHEDULE.REQUEST
+          title: Canonical Operation Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Document Content Hash
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Definition Digest
+        handler_key:
+          type: string
+          const: nex_hr.approval_effect.v2
+          title: Handler Key
+          default: nex_hr.approval_effect.v2
+        case_id:
+          type: string
+          format: uuid
+          title: Case Id
+        approval_policy_id:
+          type: string
+          format: uuid
+          title: Approval Policy Id
+        approval_policy_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Approval Policy Version
+        approval_policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Policy Hash
+        approval_line_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Line Hash
+        decided_at:
+          type: string
+          format: date-time
+          title: Decided At
+        decisions:
+          items:
+            $ref: '#/components/schemas/ApprovedHrDecision'
+          type: array
+          maxItems: 9
+          minItems: 1
+          title: Decisions
+        effect:
+          oneOf:
+          - $ref: '#/components/schemas/LeaveEffect'
+          - $ref: '#/components/schemas/ExceptionEffect'
+          - $ref: '#/components/schemas/ScheduleEffect'
+          title: Effect
+          discriminator:
+            propertyName: kind
+            mapping:
+              EXCEPTION: '#/components/schemas/ExceptionEffect'
+              LEAVE: '#/components/schemas/LeaveEffect'
+              SCHEDULE: '#/components/schemas/ScheduleEffect'
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - company_id
+      - employee_ref
+      - employee_profile_version
+      - employee_company_hash
+      - effect_id
+      - effect_index
+      - canonical_operation_id
+      - document_id
+      - document_revision
+      - document_content_hash
+      - definition_id
+      - definition_digest
+      - case_id
+      - approval_policy_id
+      - approval_policy_version
+      - approval_policy_hash
+      - approval_line_hash
+      - decided_at
+      - decisions
+      - effect
+      - effect_semantic_hash
+      title: HrEffectAuthority
+    HrLeaveBasisEntitlement:
+      properties:
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        opening_receipt_id:
+          type: string
+          format: uuid
+          title: Opening Receipt Id
+        opening_authority_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Opening Authority Hash
+        opening_effect_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Opening Effect Hash
+        source_reference:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Source Reference
+        source_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Source Revision
+        credit:
+          $ref: '#/components/schemas/HrLeaveBasisEvent'
+      additionalProperties: false
+      type: object
+      required:
+      - period_start
+      - period_end
+      - opening_receipt_id
+      - opening_authority_hash
+      - opening_effect_hash
+      - source_reference
+      - source_revision
+      - credit
+      title: HrLeaveBasisEntitlement
+    HrLeaveBasisEvent:
+      properties:
+        leave_event_id:
+          type: string
+          format: uuid
+          title: Leave Event Id
+        event_kind:
+          type: string
+          enum:
+          - RESERVE
+          - USE
+          - CREDIT
+          title: Event Kind
+        effective_date:
+          type: string
+          format: date
+          title: Effective Date
+        quantity_minutes:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Quantity Minutes
+        semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - leave_event_id
+      - event_kind
+      - effective_date
+      - quantity_minutes
+      - semantic_hash
+      title: HrLeaveBasisEvent
+    HrLeaveBasisMonth:
+      properties:
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        state:
+          type: string
+          enum:
+          - OPEN
+          - CLOSED
+          - REOPENED
+          title: State
+        close_id:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+            pattern: ^\S(?:.*\S)?$
+          - type: 'null'
+          title: Close Id
+        revision:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Revision
+        semantic_hash:
+          anyOf:
+          - type: string
+            pattern: ^sha256:[0-9a-f]{64}$
+          - type: 'null'
+          title: Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - period_start
+      - period_end
+      - state
+      title: HrLeaveBasisMonth
+    HrLeaveBasisQuery:
+      properties:
+        tenant_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Employee Ref
+        original_document_id:
+          type: string
+          format: uuid
+          title: Original Document Id
+        original_document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Original Document Revision
+        original_document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Original Document Content Hash
+        leave_class:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Leave Class
+        business_timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Business Timezone
+        targets:
+          items:
+            $ref: '#/components/schemas/HrLeaveBasisSelector'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Targets
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - company_id
+      - employee_ref
+      - original_document_id
+      - original_document_revision
+      - original_document_content_hash
+      - leave_class
+      - business_timezone
+      - targets
+      title: HrLeaveBasisQuery
+    HrLeaveBasisResult:
+      properties:
+        schema_version:
+          type: string
+          const: hr.leave-cancellation-basis.v1
+          title: Schema Version
+          default: hr.leave-cancellation-basis.v1
+        query:
+          $ref: '#/components/schemas/HrLeaveBasisQuery'
+        query_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Query Hash
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        targets:
+          items:
+            $ref: '#/components/schemas/HrLeaveBasisTarget'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Targets
+        entitlement:
+          anyOf:
+          - $ref: '#/components/schemas/HrLeaveBasisEntitlement'
+          - type: 'null'
+        months:
+          items:
+            $ref: '#/components/schemas/HrLeaveBasisMonth'
+          type: array
+          maxItems: 13
+          title: Months
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+      additionalProperties: false
+      type: object
+      required:
+      - query
+      - query_hash
+      - checked_at
+      - expires_at
+      - targets
+      - entitlement
+      - months
+      - source_hash
+      title: HrLeaveBasisResult
+    HrLeaveBasisSelector:
+      properties:
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - effect_id
+      - effect_semantic_hash
+      title: HrLeaveBasisSelector
+    HrLeaveBasisTarget:
+      properties:
+        selector:
+          $ref: '#/components/schemas/HrLeaveBasisSelector'
+        application_state:
+          type: string
+          enum:
+          - PENDING
+          - APPLIED
+          title: Application State
+        original:
+          anyOf:
+          - $ref: '#/components/schemas/HrEffectAuthority'
+          - type: 'null'
+        effect_receipt_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Effect Receipt Id
+        materialized_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Materialized At
+        reserve:
+          anyOf:
+          - $ref: '#/components/schemas/HrLeaveBasisEvent'
+          - type: 'null'
+        use:
+          anyOf:
+          - $ref: '#/components/schemas/HrLeaveBasisEvent'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - selector
+      - application_state
+      title: HrLeaveBasisTarget
+    LeaveEffect:
+      properties:
+        kind:
+          type: string
+          const: LEAVE
+          title: Kind
+        leave_class:
+          type: string
+          enum:
+          - ANNUAL_LEAVE
+          - HALF_DAY_LEAVE
+          - HOURLY_LEAVE
+          - SUMMER_LEAVE
+          - CONGRATULATORY_LEAVE
+          - UNPAID_LEAVE
+          - OTHER_POLICY_LEAVE
+          title: Leave Class
+        effective_date:
+          type: string
+          format: date
+          title: Effective Date
+        reserve_from:
+          type: string
+          format: date
+          title: Reserve From
+        quantity_minutes:
+          type: integer
+          maximum: 1440.0
+          exclusiveMinimum: 0.0
+          title: Quantity Minutes
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - leave_class
+      - effective_date
+      - reserve_from
+      - quantity_minutes
+      title: LeaveEffect
+    ScheduleEffect:
+      properties:
+        kind:
+          type: string
+          const: SCHEDULE
+          title: Kind
+        policy_id:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Policy Id
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective Until
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - policy_id
+      - effective_from
+      title: ScheduleEffect
   securitySchemes:
     bearerAuth:
       type: http

@@ -122,7 +122,9 @@ def setup_product(engine=None, auth=None, wc=None, *, organization_effective_fro
     )
 
 
-def submit_document(runtime, operation="HR.DIRECT_ATTENDANCE.REQUEST", payload=None):
+def submit_document(
+    runtime, operation="HR.DIRECT_ATTENDANCE.REQUEST", payload=None, *, candidates=None
+):
     if payload is None:
         payload = {
             "exception_kind": "DIRECT_TO_SITE",
@@ -230,7 +232,7 @@ def submit_document(runtime, operation="HR.DIRECT_ATTENDANCE.REQUEST", payload=N
         documents=documents,
         catalog=catalog,
         policies=SqlAlchemyEosApprovalPolicyRepository(runtime.sessions),
-        candidates=Candidates(),
+        candidates=candidates if candidates is not None else Candidates(),
         scoped_approvals=runtime.scoped,
         projects=SqlAlchemyEosProjectRepository(runtime.sessions),
     )

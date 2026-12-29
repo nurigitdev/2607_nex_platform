@@ -115,7 +115,16 @@ from .electronic_approval_workflow import EosElectronicApprovalWorkflowService
 from .employee_directory import SqlAlchemyEosEmployeeDirectoryRepository
 from .fx_rates import EosFxRateService, SqlAlchemyEosFxRateRepository
 from .health import build_configuration_readiness_check
-from .hr_approval_effects import EosHrApprovalEffectObserver, EosHrEffectSource
+from .hr_approval_effects import (
+    EosHrApprovalEffectObserver,
+    EosHrApprovalEffectSource,
+    EosHrEffectSource,
+)
+from .hr_leave_cancellation import EosHrLeaveCancellationService
+from .hr_leave_cancellation_basis import (
+    EosHrCancellationBasisResolver,
+    build_hr_leave_basis_resolver,
+)
 from .hr_workforce_authority import EosHrWorkforceAuthorityService
 from .journal_operations import EosJournalOperationService
 from .journal_posting import EosJournalPostingService
@@ -363,6 +372,8 @@ class EosDependencies:
     hr_workforce_authority_service: EosHrWorkforceAuthorityService | None = None
     hr_approval_effect_source: EosHrEffectSource | None = None
     organization_history_admissions: EosOrganizationHistoryAdmissionService | None = None
+    hr_leave_cancellation_basis: EosHrCancellationBasisResolver | None = None
+    hr_leave_cancellation: EosHrLeaveCancellationService | None = None
 
 
 def build_eos_dependencies(
@@ -1274,6 +1285,23 @@ def build_eos_dependencies(
         if database_runtime is not None
         else None
     )
+    hr_cancellation_basis = build_hr_leave_basis_resolver(
+        database_runtime.session_factory if database_runtime is not None else None,
+        authorization_source,
+        environ,
+    )
+    hr_cancellation = (
+        EosHrLeaveCancellationService(
+            database_runtime.session_factory,
+            hr_cancellation_basis,
+            approval_candidate_authority,
+            scoped_approval_service,
+        )
+        if hr_cancellation_basis is not None
+        and approval_candidate_authority is not None
+        and scoped_approval_service is not None
+        else None
+    )
     document_signoff_service = (
         EosDocumentSignoffService(
             session_factory=database_runtime.session_factory,
@@ -1286,7 +1314,9 @@ def build_eos_dependencies(
                 database_runtime.session_factory
             ),
             electronic_document_repository=electronic_approval_documents,
-            electronic_terminal_observer=EosHrApprovalEffectObserver(business_transactions),
+            electronic_terminal_observer=EosHrApprovalEffectObserver(
+                business_transactions, cancellation=hr_cancellation
+            ),
             terminal_observer=(
                 EosBusinessProposalSignoffObserver(business_proposals)
                 if business_proposals is not None
@@ -1575,7 +1605,9 @@ def build_eos_dependencies(
             and electronic_approval_catalog is not None and electronic_approval_documents is not None
             and approval_policies is not None else None
         ),
-        hr_approval_effect_source=EosHrEffectSource(database_runtime.session_factory) if database_runtime is not None else None,
+        hr_approval_effect_source=EosHrApprovalEffectSource(database_runtime.session_factory) if database_runtime is not None else None,
+        hr_leave_cancellation_basis=hr_cancellation_basis,
+        hr_leave_cancellation=hr_cancellation,
         hr_workforce_authority_service=(
             EosHrWorkforceAuthorityService(
                 database_runtime.session_factory, authorization_source

@@ -22,7 +22,7 @@
     },
     "nex-eos": {
       "path": "contracts/openapi/nex-eos.openapi.yaml",
-      "sha256": "sha256:a760687bda6d1fc0b98d4ae79b4a40f7db4ea6a0e2de4a17eb76a39d4f37551d"
+      "sha256": "sha256:4d6991abd92eed13cba88b23c94888bf4bea0509ec431dd5aa00e540b7a5dd37"
     },
     "nex-wa": {
       "path": "contracts/openapi/nex-wa.openapi.yaml",
@@ -30,7 +30,7 @@
     },
     "nex-hr": {
       "path": "contracts/openapi/nex-hr.openapi.yaml",
-      "sha256": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840"
+      "sha256": "sha256:af1650e8e3dc4315948e8f3a436152364b4216e96f485aa00e5808fe115baa18"
     }
   },
   "nsl_runtime": {
@@ -42,10 +42,10 @@
     "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
   },
   "compatibility_snapshot": {
-    "snapshot_id": "mybee-w80-ca00za9h3-reviewed-workforce.v1",
-    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9h3.v1.lock.json",
-    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9h2.v1.lock.json",
-    "admission_ref": "contracts/admissions/mybee/w80_historical_workforce_platform_compatibility.v1.json",
+    "snapshot_id": "mybee-w80-ca00za9i2-eos-cancellation-source.v1",
+    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i2.v1.lock.json",
+    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i2a.v1.lock.json",
+    "admission_ref": "contracts/admissions/mybee/w80_leave_cancellation_eos_source_platform_compatibility.v1.json",
     "runtime_activation": false,
     "installed_acceptance_passed": false,
     "stage_b_entry": "BLOCK"

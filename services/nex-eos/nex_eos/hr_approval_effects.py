@@ -18,6 +18,10 @@ from nex_runtime.hr_effect_contracts import (
     ScheduleEffect,
     hr_effect_identity,
 )
+from nex_runtime.hr_leave_cancellation_contracts import (
+    HrLeaveCancellationAuthority,
+    HrLeaveCancellationSource,
+)
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -150,8 +154,9 @@ def _minutes(value, *, minimum=1):
 
 
 class EosHrApprovalEffectObserver:
-    def __init__(self, coordinator):
+    def __init__(self, coordinator, *, cancellation=None):
         self._coordinator = coordinator
+        self._cancellation = cancellation
 
     def apply_in_session(self, session: Session, *, case, document, admitted):
         definition = (
@@ -166,6 +171,25 @@ class EosHrApprovalEffectObserver:
             .mappings()
             .one()
         )
+        from nex_runtime.hr_leave_cancellation_contracts import CANCELLATION_HANDLER
+
+        if definition["handler_key"] == CANCELLATION_HANDLER:
+            if case["state"] != "APPROVED":
+                return
+            if self._cancellation is None:
+                raise EosHrEffectError(
+                    "HR_CANCELLATION_UNAVAILABLE",
+                    "Cancellation owner is unavailable",
+                    503,
+                )
+            self._cancellation.finalize_in_session(
+                session,
+                coordinator=self._coordinator,
+                case=case,
+                document=document,
+                admitted=admitted,
+            )
+            return
         if definition["handler_key"] != HR_EFFECT_HANDLER:
             return
         if case["state"] != "APPROVED":
@@ -279,6 +303,9 @@ class EosHrApprovalEffectObserver:
 
 
 class EosHrEffectSource:
+    authority_model = HrEffectAuthority
+    source_model = HrEffectSource
+
     def __init__(self, sessions):
         self._sessions = sessions
 
@@ -320,7 +347,7 @@ class EosHrEffectSource:
                     raise EosHrEffectError(
                         "HR_EFFECT_NOT_FOUND", "Approved HR effect was not found", 404
                     )
-                authority = HrEffectAuthority.model_validate(
+                authority = self.authority_model.model_validate(
                     row["result_json"]["hr_effect_authority"]
                 )
                 case = (
@@ -358,11 +385,59 @@ class EosHrEffectSource:
                     .mappings()
                     .all()
                 )
-                approved = [
-                    ApprovedHrDecision.model_validate(
-                        {key: item[key] for key in ApprovedHrDecision.model_fields}
+                from nex_runtime.hr_leave_cancellation_contracts import (
+                    HrLeaveCancellationDecision,
+                )
+
+                decision_model = ApprovedHrDecision
+                stages = None
+                approval_policy_id = (
+                    authority.policy.approval_policy_id
+                    if isinstance(authority, HrLeaveCancellationAuthority)
+                    else authority.approval_policy_id
+                )
+                if isinstance(authority, HrLeaveCancellationAuthority):
+                    from .approval_policies import SqlAlchemyEosApprovalPolicyRepository
+                    from .electronic_approval_workflow import _stages
+
+                    policy = SqlAlchemyEosApprovalPolicyRepository(
+                        sessionmaker(
+                            bind=session.connection(),
+                            join_transaction_mode="rollback_only",
+                        )
+                    ).get_policy(
+                        tenant_id=tenant_id, approval_policy_id=str(approval_policy_id)
                     )
-                    for item in decisions
+                    if policy is None:
+                        raise EosHrEffectError(
+                            "HR_EFFECT_SOURCE_CONFLICT",
+                            "Cancellation policy is missing",
+                        )
+                    stages = _stages(policy)
+                    if len(stages) != len(decisions):
+                        raise EosHrEffectError(
+                            "HR_EFFECT_SOURCE_CONFLICT", "Cancellation decisions differ"
+                        )
+                    decision_model = HrLeaveCancellationDecision
+                approved = [
+                    decision_model.model_validate(
+                        {
+                            **{
+                                key: item[key]
+                                for key in decision_model.model_fields
+                                if key in item
+                            },
+                            **(
+                                {
+                                    "line_type": stages[index]["line_type"],
+                                    "authority_role": stages[index]["authority_role"],
+                                }
+                                if stages is not None
+                                else {}
+                            ),
+                        }
+                    )
+                    for index, item in enumerate(decisions)
                 ]
                 revision = (
                     session.execute(
@@ -390,13 +465,15 @@ class EosHrEffectSource:
                     or str(document["definition_id"]) != str(authority.definition_id)
                     or revision["definition_digest"] != authority.definition_digest
                     or row["payload_hash"] != authority.effect_semantic_hash
-                    or str(case["approval_policy_id"])
-                    != str(authority.approval_policy_id)
+                    or str(case["approval_policy_id"]) != str(approval_policy_id)
                     or case["approval_policy_version"]
                     != authority.approval_policy_version
                     or case["approval_policy_hash"] != authority.approval_policy_hash
-                    or approved != authority.decisions
+                    or list(approved) != list(authority.decisions)
                     or len(decisions) != case["stage_count"]
+                    or str(authority.effect_id) != str(effect_id)
+                    or authority.tenant_id != tenant_id
+                    or authority.canonical_operation_id != row["operation"]
                 ):
                     raise EosHrEffectError(
                         "HR_EFFECT_SOURCE_CONFLICT", "Terminal effect lineage differs"
@@ -404,7 +481,55 @@ class EosHrEffectSource:
                 delivery = HrEffectDelivery.model_validate(
                     {key: row[key] for key in HrEffectDelivery.model_fields}
                 )
-                return HrEffectSource(delivery=delivery, authority=authority)
+                if isinstance(authority, HrLeaveCancellationAuthority):
+                    from nex_runtime.hr_leave_cancellation_contracts import (
+                        HrLeaveCancellationPolicy,
+                        HrLeaveCancellationRequest,
+                    )
+
+                    definition = (
+                        session.execute(
+                            select(EOS_EA_DOCUMENT_DEFINITION_TABLE).where(
+                                EOS_EA_DOCUMENT_DEFINITION_TABLE.c.tenant_id
+                                == tenant_id,
+                                EOS_EA_DOCUMENT_DEFINITION_TABLE.c.definition_id
+                                == str(authority.definition_id),
+                            )
+                        )
+                        .mappings()
+                        .one()
+                    )
+                    request = HrLeaveCancellationRequest.model_validate(
+                        revision["payload"]
+                    )
+                    rules = HrLeaveCancellationPolicy.model_validate(
+                        definition["template_definition"]["handler_policy"]
+                    )
+                    if (
+                        rules != authority.policy
+                        or semantic_sha256_hash_ref({"reason": request.reason})
+                        != authority.reason_hash
+                        or [
+                            (item.original_effect_id, item.quantity_minutes)
+                            for item in request.targets
+                        ]
+                        != [
+                            (item.original.effect_id, item.quantity_minutes)
+                            for item in authority.targets
+                        ]
+                        or request.original_document_id
+                        != authority.original_document_id
+                        or request.original_document_revision
+                        != authority.original_document_revision
+                        or request.original_document_content_hash
+                        != authority.original_document_content_hash
+                        or policy["policy_hash"] != authority.approval_policy_hash
+                    ):
+                        raise EosHrEffectError(
+                            "HR_EFFECT_SOURCE_CONFLICT",
+                            "Cancellation source request differs",
+                        )
+                return self.source_model(delivery=delivery, authority=authority)
         except EosHrEffectError:
             raise
         except (ValueError, KeyError) as exc:
@@ -417,3 +542,37 @@ class EosHrEffectSource:
                 "Approved effect source is unavailable",
                 503,
             ) from exc
+
+
+class EosHrCancellationSource(EosHrEffectSource):
+    """Explicit cancellation source; legacy v2 reader remains strict."""
+
+    authority_model = HrLeaveCancellationAuthority
+    source_model = HrLeaveCancellationSource
+
+
+class EosHrApprovalEffectSource(EosHrEffectSource):
+    """Owner API dispatches by the committed operation, never by a parse failure."""
+
+    def get(self, *, tenant_id, effect_id):
+        try:
+            with self._sessions() as session:
+                operation = session.scalar(
+                    select(EOS_BUSINESS_OPERATION_TABLE.c.operation).where(
+                        EOS_BUSINESS_OPERATION_TABLE.c.tenant_id == tenant_id,
+                        EOS_BUSINESS_OPERATION_TABLE.c.business_operation_id
+                        == str(effect_id),
+                        EOS_BUSINESS_OPERATION_TABLE.c.commit_state == "COMMITTED",
+                    )
+                )
+        except SQLAlchemyError as exc:
+            raise EosHrEffectError(
+                "HR_EFFECT_SOURCE_UNAVAILABLE", "Effect owner is unavailable", 503
+            ) from exc
+        from nex_runtime.hr_leave_cancellation_contracts import CANCELLATION_OPERATION
+
+        if operation == CANCELLATION_OPERATION:
+            return EosHrCancellationSource(self._sessions).get(
+                tenant_id=tenant_id, effect_id=effect_id
+            )
+        return super().get(tenant_id=tenant_id, effect_id=effect_id)

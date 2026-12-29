@@ -423,15 +423,44 @@ The matrix retains all earlier evidence and failed receipts; no DGX or push.
 
 **A.9I governed leave cancellation:** read the
 [source-backed additive contract](NeX_MyBee_W80_CA00Z_A_9I_Governed_Leave_Cancellation_and_Balance_Restoration_Contract_v1.0.md)
-before implementing parent item 9. Status is design-reconciled, implementation
-not started. A separate independently approved cancellation document preserves
+before implementing parent item 9. The
+[I.1 typed/storage foundation](../../slices/mybee_phase1_w80_ca00za9i1_typed_cancellation_and_storage.md)
+is CLOSED with focused, actual PostgreSQL and HR/EOS owner Gates passing;
+cancellation execution remains
+inactive. A separate independently approved cancellation document preserves
 the original leave; paired RELEASE/USE_REVERSAL offsets the already-persisted
 future USE. Reuse current EOS/WC/HR authority/outbox/ledger, explicitly guard
-closed months and distinguish approval from restoration. An additive HR CHECK
-migration is expected; no new table/process/queue is planned. I.1-I.6 cover typed
+closed months and distinguish approval from restoration. Additive HR migration
+2710 is verified in isolated schemas; existing EOS catalog JSON stores the
+immutable policy snapshot, with ACTIVE explicitly denied. No new table/process/
+queue is added. I.1-I.6 cover typed
 contracts, EOS approval, HR net evidence, AE/Web/recovery, actual PostgreSQL and
 reused installed acceptance. Old v2 receipts/locks remain unchanged; A.9 and
-Stage B remain blocked, and no runtime activation or new PASS is implied.
+Stage B remain blocked. Fresh I.1 component/storage receipts do not constitute
+runtime activation or installed/Repository Full Gate PASS.
+
+**A.9I.2 entry finding:** the
+[source audit](../../slices/mybee_phase1_w80_ca00za9i2_owner_entry_audit.md)
+identified a missing HR owner read contract for the original applied receipt,
+entitlement period and ledger bindings needed by cancellation preview. Current
+balance aggregates and EOS approval alone cannot supply those facts. The approved
+[I.2A owner-read prerequisite](../../slices/mybee_phase1_w80_ca00za9i2a_hr_basis_read_and_eos_dependency.md)
+is CLOSED with actual PostgreSQL/TLS and HR/EOS owner Gate PASS.
+No cross-owner DB access, inferred period, authority
+fixture or cancellation activation is introduced. The subsequent
+[I.2 owner implementation](../../slices/mybee_phase1_w80_ca00za9i2_eos_cancellation_workflow.md)
+now connects preview/submit, independent approval/HR consent, cumulative original
+locks, atomic source/outbox and the signed HR-only source GET. Seven actual
+PostgreSQL cases and new immutable source admission pass. I.2 is CLOSED with
+final EOS/HR owner Gates (3,891/799 passed) and preserved failure/source evidence.
+The subsequent [I.3 HR compensation/net-attendance record](../../slices/mybee_phase1_w80_ca00za9i3_hr_compensation_and_net_attendance.md)
+is CLOSED: paired original-period compensation, exact ACK replay, net day
+evidence and shared month serialization pass actual PostgreSQL and the strict
+HR Gate (841 passed, 99.500936%/98.353909%). Additive migration 2711 extends
+the existing day table with a nullable leave-evidence binding; stale days block
+new close until reconciled. No old row/snapshot or immutable lock is rewritten.
+Public cancellation activation and installed parent acceptance remain separate
+I.4-I.6 boundaries; A.9/Stage B are not granted.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

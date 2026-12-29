@@ -15,7 +15,6 @@ from nex_runtime import (
 from .approval_effect_api import register_approval_effect_routes
 from .approval_effects import ApprovalEffectService
 from .attendance_authority import AuthenticatedAttendanceCommands
-from .setup_authority import AuthenticatedHrSetupCommands
 from .attendance_event_api import register_attendance_event_routes
 from .attendance_events import AttendanceEventService
 from .attendance_projection import AttendanceProjectionService
@@ -24,6 +23,8 @@ from .attendance_review import AuthenticatedAttendanceReview
 from .config import HrSettings, load_hr_settings
 from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptResolver
 from .daily_attendance_api import register_daily_attendance_routes
+from .leave_cancellation_basis import HrLeaveCancellationBasisSource
+from .leave_cancellation_basis_api import register_leave_cancellation_basis_routes
 from .leave_entitlement_api import register_leave_entitlement_routes
 from .leave_entitlements import (
     HrLeaveEntitlementService,
@@ -34,12 +35,13 @@ from .monthly_attendance_api import register_monthly_attendance_routes
 from .owner_authority_client import build_hr_owner_authority_client
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
 from .readiness import HrRuntimeReadiness
+from .setup_authority import AuthenticatedHrSetupCommands
 from .verified_approval_effects import VerifiedHrApprovalEffectService
 from .work_authority import WorkAuthorityService
 from .work_authority_api import register_work_authority_routes
 
 SERVICE_SPEC = SERVICE_SPECS["nex-hr"]
-CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za9cb"
+CONTRACT_CATALOG_VERSION = "mybee-w80-ca00za9i2a"
 PersistenceBuilder = Callable[..., HrPersistenceRuntime]
 
 
@@ -105,6 +107,10 @@ def create_hr_app(
         if persistence is not None and app.state.hr_owner_authority_client is not None else None
     )
     app.state.hr_component_compatibility_enabled = False
+    app.state.hr_leave_cancellation_basis_source = (
+        HrLeaveCancellationBasisSource(persistence.session_factory)
+        if persistence is not None else None
+    )
     app.state.hr_authenticated_setup_commands = (
         AuthenticatedHrSetupCommands(
             app.state.hr_owner_authority_client,
@@ -160,6 +166,7 @@ def create_hr_app(
     register_attendance_event_routes(app)
     register_approval_effect_routes(app)
     register_leave_entitlement_routes(app)
+    register_leave_cancellation_basis_routes(app)
     register_daily_attendance_routes(app)
     register_monthly_attendance_routes(app)
     register_attendance_projection_routes(app)

@@ -1,0 +1,117 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "slice": "W80-CA00Z-A.9I.2A",
+  "decision": "ADMITTED_FOR_COMPATIBILITY_VALIDATION_ONLY",
+  "reviewed_source_revision": "78f7c0f7c8ef630c6bf96bac23ee2b6023f221e1",
+  "predecessor_source_revision": "78f7c0f7c8ef630c6bf96bac23ee2b6023f221e1",
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9h3.v1.lock.json",
+  "predecessor_sha256": "sha256:238b6dac4b43e456270a77759ec4f015297a27b17557c720c3c0b618491e74e2",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i2a.v1.lock.json",
+  "active_snapshot_sha256": "sha256:4ad5d6b1eeae8b730c4302919984852c24940fae435f36ab290e99b0a10fd2f9",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "before_hash": "sha256:401a8bb9686b20ef8a0538012ea5cddc22ef5a8b28d524d9204082eb8b0442c9",
+      "after_hash": "sha256:401a8bb9686b20ef8a0538012ea5cddc22ef5a8b28d524d9204082eb8b0442c9",
+      "changes": []
+    },
+    {
+      "owner": "nex-ae-api",
+      "before_hash": "sha256:9fb72a9cf3bce081795aec249707dd2a7e4fa6de6b60974eff379653069cd935",
+      "after_hash": "sha256:9fb72a9cf3bce081795aec249707dd2a7e4fa6de6b60974eff379653069cd935",
+      "changes": []
+    },
+    {
+      "owner": "nex-wc",
+      "before_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "after_hash": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4",
+      "changes": []
+    },
+    {
+      "owner": "nex-eos",
+      "before_hash": "sha256:a760687bda6d1fc0b98d4ae79b4a40f7db4ea6a0e2de4a17eb76a39d4f37551d",
+      "after_hash": "sha256:a760687bda6d1fc0b98d4ae79b4a40f7db4ea6a0e2de4a17eb76a39d4f37551d",
+      "changes": []
+    },
+    {
+      "owner": "nex-wa",
+      "before_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "after_hash": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524",
+      "changes": []
+    },
+    {
+      "owner": "nex-hr",
+      "before_hash": "sha256:4744a560055309a5408a8461454d9a7e36b4d43581dab3d07590ae3483eff840",
+      "after_hash": "sha256:af1650e8e3dc4315948e8f3a436152364b4216e96f485aa00e5808fe115baa18",
+      "changes": [
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/ApprovedHrDecision"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/ExceptionEffect"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrEffectAuthority"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisEntitlement"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisEvent"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisMonth"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisQuery"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisResult"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisSelector"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/HrLeaveBasisTarget"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/LeaveEffect"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/components/schemas/ScheduleEffect"
+        },
+        {
+          "kind": "CHANGED",
+          "pointer": "/info/version",
+          "before": "2.1.0-w80-ca00za9cb",
+          "after": "2.1.0-w80-ca00za9i2a"
+        },
+        {
+          "kind": "ADDED",
+          "pointer": "/paths/~1internal~1v1~1leave-cancellation-basis:resolve"
+        }
+      ]
+    }
+  ],
+  "v2_models_preserved": true,
+  "owner_read_operation": "HR.LEAVE_CANCELLATION_BASIS.RESOLVE",
+  "owner_read_service": "nex-eos",
+  "owner_read_scope": "hr:leave-cancellation-basis:read",
+  "read_is_cancellation_authority": false,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:ba094558d2ab92b168ef2a5bc0d8ce437a9d3e312601e82241358b2c2d0f6824"
+}

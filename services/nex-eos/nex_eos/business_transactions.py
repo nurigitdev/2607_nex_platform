@@ -648,13 +648,32 @@ def _event_payload(
         HrEffectAuthority,
         HrEffectReference,
     )
+
     if request.event_type == HR_EFFECT_EVENT_TYPE:
-        authority = HrEffectAuthority.model_validate(result["hr_effect_authority"])
-        if str(authority.effect_id) != request.business_operation_id or authority.tenant_id != request.tenant_id:
+        from nex_runtime.hr_leave_cancellation_contracts import (
+            CANCELLATION_SCHEMA,
+            HrLeaveCancellationAuthority,
+        )
+
+        raw = result["hr_effect_authority"]
+        if not isinstance(raw, Mapping):
+            raise ValueError("HR child authority must be an object")
+        model = (
+            HrLeaveCancellationAuthority
+            if raw.get("schema_version") == CANCELLATION_SCHEMA
+            else HrEffectAuthority
+        )
+        authority = model.model_validate(raw)
+        if (
+            str(authority.effect_id) != request.business_operation_id
+            or authority.tenant_id != request.tenant_id
+        ):
             raise ValueError("HR child identity differs")
         return HrEffectReference(
-            tenant_id=request.tenant_id, business_operation_id=authority.effect_id,
-            effect_id=authority.effect_id, effect_semantic_hash=authority.effect_semantic_hash,
+            tenant_id=request.tenant_id,
+            business_operation_id=authority.effect_id,
+            effect_id=authority.effect_id,
+            effect_semantic_hash=authority.effect_semantic_hash,
         ).model_dump(mode="json")
     if request.event_type == "FINANCE.JOURNAL_POSTED.v1":
         return build_journal_posted_event_payload(

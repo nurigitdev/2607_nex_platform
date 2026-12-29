@@ -115,6 +115,7 @@ def create_eos_app(
     app.state.eos_employee_directory = dependencies.employee_directory
     app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
     app.state.eos_hr_approval_effect_source = dependencies.hr_approval_effect_source
+    app.state.eos_hr_leave_cancellation_basis = dependencies.hr_leave_cancellation_basis
     app.state.eos_organization_history_admissions = (
         dependencies.organization_history_admissions
     )

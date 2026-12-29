@@ -6,6 +6,24 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import text
 
 
+def lock_months(session, scope, months):
+    if session.get_bind().dialect.name == "postgresql":
+        session.connection(execution_options={"isolation_level": "READ COMMITTED"})
+        for start in sorted(set(months)):
+            key = semantic_sha256_hash_ref(
+                [
+                    "hr-attendance-month",
+                    scope["tenant_id"],
+                    scope["company_id"],
+                    str(start),
+                ]
+            )
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                {"key": key},
+            )
+
+
 class BoundSessions:
     def __init__(self, session):
         self.session = session
@@ -22,20 +40,7 @@ class BoundSessions:
 @contextmanager
 def store_transaction(store, scope):
     with store._sessions.begin() as session:
-        if session.get_bind().dialect.name == "postgresql":
-            session.connection(execution_options={"isolation_level": "READ COMMITTED"})
-            key = semantic_sha256_hash_ref(
-                [
-                    "hr-attendance-month",
-                    scope["tenant_id"],
-                    scope["company_id"],
-                    str(scope["period_start"]),
-                ]
-            )
-            session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-                {"key": key},
-            )
+        lock_months(session, scope, [scope["period_start"]])
         bound = type(store)(BoundSessions(session))
         bound._bound_session = session
         yield bound

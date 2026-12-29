@@ -17,6 +17,7 @@ from .approval_effects import (
     _exception,
     _leave_event,
 )
+from .effect_sources import decode_effect_source
 from .leave_ledger import (
     insert_leave_event,
     ledger_rows,
@@ -40,7 +41,7 @@ class VerifiedHrApprovalEffectService:
         try:
             delivery = HrEffectDelivery.model_validate(payload)
             source = self.authority_source.resolve_effect(delivery)
-            source = HrEffectSource.model_validate(source)
+            source = decode_effect_source(source)
             if source.delivery != delivery:
                 raise ApprovalEffectError(
                     "HR_EFFECT_SOURCE_MISMATCH", "EOS event source differs", 409
@@ -67,6 +68,12 @@ class VerifiedHrApprovalEffectService:
 
 
 def apply_verified_source(store, source: HrEffectSource, schedule_store, now):
+    from nex_runtime.hr_leave_cancellation_contracts import HrLeaveCancellationSource
+
+    if isinstance(source, HrLeaveCancellationSource):
+        from .leave_cancellation import apply_cancellation
+
+        return apply_cancellation(store, source, now)
     authority = source.authority
     delivery = source.delivery
     effect = authority.effect
@@ -78,7 +85,23 @@ def apply_verified_source(store, source: HrEffectSource, schedule_store, now):
     }
     try:
         with store._sessions.begin() as session:
-            lock_scope(session, scope, getattr(effect, "leave_class", effect.kind))
+            if effect.kind == "LEAVE":
+                from .attendance_transactions import lock_months
+                from .leave_cancellation import require_open_months
+
+                months = sorted(
+                    {
+                        effect.reserve_from.replace(day=1),
+                        effect.effective_date.replace(day=1),
+                    }
+                )
+                lock_months(session, scope, months)
+            lock_scope(
+                session,
+                scope,
+                getattr(effect, "leave_class", effect.kind),
+                configure=effect.kind != "LEAVE",
+            )
             existing = (
                 session.execute(
                     text(
@@ -126,6 +149,7 @@ def apply_verified_source(store, source: HrEffectSource, schedule_store, now):
                 "authority_receipt_json": authority.model_dump(mode="json"),
             }
             if effect.kind == "LEAVE":
+                require_open_months(session, scope, months)
                 events = []
                 for kind, day in (
                     ("RESERVE", effect.reserve_from),

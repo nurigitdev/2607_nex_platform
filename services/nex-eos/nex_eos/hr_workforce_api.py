@@ -19,6 +19,7 @@ from nex_runtime.hr_authority_contracts import (
 )
 from nex_runtime.hr_effect_contracts import HR_EFFECT_READ_SCOPE, HrEffectSource
 from nex_runtime.hr_historical_authority_contracts import HrHistoricalRosterAuthority
+from nex_runtime.hr_leave_cancellation_contracts import HrLeaveCancellationSource
 
 from .hr_approval_effects import EosHrEffectError
 from .hr_workforce_authority import HrWorkforceAuthorityError
@@ -27,7 +28,7 @@ from .hr_workforce_authority import HrWorkforceAuthorityError
 def register_hr_workforce_routes(app: FastAPI) -> None:
     @app.get(
         "/internal/v1/hr/approval-effects/{effect_id}",
-        response_model=HrEffectSource,
+        response_model=HrEffectSource | HrLeaveCancellationSource,
         operation_id="GENERAL.ELECTRONIC_APPROVAL_EFFECT.GET",
     )
     def get_effect(
@@ -68,6 +69,18 @@ def register_hr_workforce_routes(app: FastAPI) -> None:
             return _problem(
                 request,
                 HrWorkforceAuthorityError(exc.error_code, exc.detail, exc.status_code),
+            )
+        if (
+            isinstance(result, HrLeaveCancellationSource)
+            and admitted.token_kind != "SIGNED"
+        ):
+            return _problem(
+                request,
+                HrWorkforceAuthorityError(
+                    "HR_CANCELLATION_SOURCE_SIGNED_REQUIRED",
+                    "Cancellation source requires signed service admission",
+                    403,
+                ),
             )
         return JSONResponse(
             result.model_dump(mode="json"), headers={"Cache-Control": "no-store"}

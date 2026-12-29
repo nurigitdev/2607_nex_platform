@@ -33,9 +33,24 @@ implementing cancellation and resuming the remaining installed supplements.
 now documents that additive contract and six sequential implementation Slices.
 The source persists future USE at approval, so compensation must address both
 reservation and use; a RELEASE-only patch is insufficient. Existing tables and
-processes are reused, with a planned CHECK-extension migration, current OA/SoD,
-explicit reopen and same-event operational recovery. This is design only, not
-an implemented cancellation path or a new parent acceptance receipt.
+processes are reused with current OA/SoD, explicit reopen and same-event
+operational recovery. The [I.1 foundation record](mybee_phase1_w80_ca00za9i1_typed_cancellation_and_storage.md)
+now implements typed contracts, immutable policy storage and additive HR migration
+2710, verified in generated PostgreSQL schemas with unchanged public snapshots.
+I.1 focused, actual PostgreSQL and HR/EOS owner Gates pass. Cancellation ACTIVE/runtime remains denied;
+EOS approval/source and HR compensation application are I.2/I.3, not an installed
+cancellation path or a new parent acceptance receipt. Historical counts and F5
+source above are preserved, not relabelled as a current-source Full Gate.
+
+The [I.2A owner-read prerequisite](mybee_phase1_w80_ca00za9i2a_hr_basis_read_and_eos_dependency.md)
+also closes with actual PostgreSQL/loopback TLS, HR 799 and EOS 3,855 owner
+regression passes. It adds a protected HR fact-read contract and a new versioned
+compatibility snapshot while preserving prior locks. This is not cancellation
+approval/application, installed acceptance or a fresh Repository Full Gate.
+The subsequent [I.2 owner implementation](mybee_phase1_w80_ca00za9i2_eos_cancellation_workflow.md)
+adds atomic approval/source/outbox and admitted signed source GET, with actual
+PostgreSQL proofs and owner Gate evidence recorded separately. HR compensation,
+public activation, parent acceptance and Stage-B blocks are unchanged.
 
 Other remaining proofs are actual HR-document/effect and ACK-loss delivery,
 self/manager/group/privacy review with explicit reopen/reclose, installed
@@ -254,3 +269,16 @@ conditions and a complete Repository Full Gate PASS are recorded.
 
 Reports are local ignored evidence. This tracked record preserves results and
 limits without committing credentials, raw logs, images or generated reports.
+
+## Subsequent Cancellation Owner Boundary
+
+[I.3 HR compensation/net attendance](mybee_phase1_w80_ca00za9i3_hr_compensation_and_net_attendance.md)
+subsequently closes the HR owner kernel: atomic RELEASE/USE_REVERSAL,
+original-period restoration, validated net day evidence, shared month locks and
+stale-day close protection. Strict HR Gate passes 841 at 99.500936% statement
+and 98.353909% branch; actual isolated PostgreSQL/signed owner-source proofs
+retain their component scope. Migration 2711 adds only existing-table day hash
+binding and indexes, preserving immutable history. These results supplement,
+not replace, the earlier installed and failed Full Gate receipts. Public
+cancellation/recovery and installed parent row-9/other missing evidence remain
+I.4-I.6 work. A.9 is still `NOT_GRANTED`; Stage B remains `BLOCK`.

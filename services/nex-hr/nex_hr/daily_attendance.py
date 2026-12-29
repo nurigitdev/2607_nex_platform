@@ -113,6 +113,8 @@ class DailyAttendanceService:
                 result["unresolved_codes"] = sorted({*result["unresolved_codes"], "WORKFORCE_WINDOW_INCOMPLETE"})
         identity = {"tenant_id": tenant_id, "company_id": company_id, "employee_ref": employee_ref, "business_date": business_date, "revision": 1 if previous is None else previous["revision"] + 1, "supersedes_revision_id": None if previous is None else previous["day_revision_id"], "calendar_release_id": evidence["calendar"]["release_id"], "schedule_assignment_id": evidence["schedule"]["assignment"]["assignment_id"], "schedule_policy_id": evidence["schedule"]["policy"]["policy_id"], "workforce_authority_hash": workforce["authority_hash"], "evidence_set_hash": evidence_set_hash}
         value = {**identity, **result, "day_revision_id": str(uuid4()), "operation_id": _identity(payload.get("operation_id"), "operation_id"), "reconciled_at": self.clock()}
+        from .leave_cancellation import leave_effect_set_hash
+        value["leave_effect_set_hash"] = leave_effect_set_hash(evidence["leave_events"])
         value["semantic_hash"] = semantic_sha256_hash_ref({"domain": "nex.hr.attendance-day-revision.v1", **_jsonable({k: v for k, v in value.items() if k not in {"operation_id", "reconciled_at"}})})
         return {**self.store.put(value), "replayed": False}
 
@@ -241,7 +243,7 @@ class SqlAlchemyDayRevisionStore:
                      evidence_set_hash, presence_class, schedule_class, pay_class,
                      capacity_class, review_state, required_minutes, recognized_minutes,
                      paid_leave_minutes, unpaid_minutes, project_claimable_minutes,
-                     non_project_paid_minutes, unresolved_codes, reconciled_at, semantic_hash)
+                     non_project_paid_minutes, unresolved_codes, reconciled_at, semantic_hash, leave_effect_set_hash)
                     VALUES (:day_revision_id, :operation_id, :tenant_id, :company_id,
                      :employee_ref, :business_date, :revision, :supersedes_revision_id,
                      :calendar_release_id, :schedule_assignment_id, :schedule_policy_id,
@@ -250,7 +252,7 @@ class SqlAlchemyDayRevisionStore:
                      :required_minutes, :recognized_minutes, :paid_leave_minutes,
                      :unpaid_minutes, :project_claimable_minutes,
                      :non_project_paid_minutes, CAST(:unresolved_codes AS jsonb),
-                     :reconciled_at, :semantic_hash)"""), {**value, "unresolved_codes": __import__("json").dumps(value["unresolved_codes"])})
+                     :reconciled_at, :semantic_hash, :leave_effect_set_hash)"""), {**value, "leave_effect_set_hash": value.get("leave_effect_set_hash"), "unresolved_codes": __import__("json").dumps(value["unresolved_codes"])})
         except IntegrityError as exc: raise DailyAttendanceError("ATTENDANCE_DAY_CONFLICT", "attendance day revision conflicts", 409) from exc
         return deepcopy(value)
     def _one(self, statement, values):

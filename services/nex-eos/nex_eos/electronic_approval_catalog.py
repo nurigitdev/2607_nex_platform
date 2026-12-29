@@ -7,6 +7,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from nex_runtime.hr_leave_cancellation_contracts import (
+    CANCELLATION_HANDLER,
+    CANCELLATION_OPERATION,
+    CANCELLATION_SCOPE,
+    CANCELLATION_TEMPLATE_FIELDS,
+    HrLeaveCancellationPolicy,
+)
 from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from sqlalchemy import (
     JSON,
@@ -620,7 +627,10 @@ def _definition_payload(value: ElectronicApprovalDefinitionInput) -> dict[str, A
             DOCUMENT_PRIVACY_CLASSES,
         ),
         "current_contract": _scoped("current_contract", value.current_contract),
-        "template_definition": _template(value.template_definition),
+        "template_definition": _template(
+            value.template_definition,
+            cancellation=value.document_type_code == CANCELLATION_OPERATION,
+        ),
         "renderer_compatibility_version": _positive_int(
             "renderer_compatibility_version",
             value.renderer_compatibility_version,
@@ -635,6 +645,19 @@ def _definition_payload(value: ElectronicApprovalDefinitionInput) -> dict[str, A
             "created_by_subject_id", value.created_by_subject_id
         ),
     }
+    if payload["document_type_code"] == CANCELLATION_OPERATION:
+        policy = payload["template_definition"]["handler_policy"]
+        if (
+            payload["handler_key"] != CANCELLATION_HANDLER
+            or payload["oa_action"] != CANCELLATION_SCOPE
+            or payload["approval_policy_ref"] != policy["approval_policy_id"]
+        ):
+            raise _invalid(
+                "handler_policy",
+                "must bind the cancellation handler/action/approval policy",
+            )
+    elif payload["handler_key"] == CANCELLATION_HANDLER:
+        raise _invalid("handler_key", "cancellation handler requires its own operation")
     _require_inventory_compatibility(payload)
     payload["template_digest"] = semantic_sha256_hash_ref(
         {
@@ -691,12 +714,13 @@ def _require_inventory_compatibility(payload: Mapping[str, Any]) -> None:
         raise _invalid("template_definition", "must forbid amount")
 
 
-def _template(value: Mapping[str, Any]) -> dict[str, Any]:
-    if not isinstance(value, Mapping) or set(value) != {
+def _template(value: Mapping[str, Any], *, cancellation=False) -> dict[str, Any]:
+    keys = {
         "template_kind",
         "title",
         "fields",
-    }:
+    } | ({"handler_policy"} if cancellation else set())
+    if not isinstance(value, Mapping) or set(value) != keys:
         raise _invalid("template_definition", "has invalid root keys")
     if value.get("template_kind") != "FIELD_LIST":
         raise _invalid("template_definition", "has unsupported template kind")
@@ -729,7 +753,10 @@ def _template(value: Mapping[str, Any]) -> dict[str, Any]:
             raise _invalid("template field key", "is duplicated")
         keys.add(key)
         control = _member(
-            "template field control", raw.get("control"), DOCUMENT_TEMPLATE_CONTROLS
+            "template field control",
+            raw.get("control"),
+            DOCUMENT_TEMPLATE_CONTROLS
+            | ({"LEAVE_CANCELLATION_TARGETS"} if cancellation else set()),
         )
         field = {
             "key": key,
@@ -745,16 +772,39 @@ def _template(value: Mapping[str, Any]) -> dict[str, Any]:
         elif options is not None:
             raise _invalid("template field options", "are allowed only for SELECT")
         fields.append(field)
-    return {
+    result = {
         "template_kind": "FIELD_LIST",
         "title": normalized_title,
         "fields": fields,
     }
+    if cancellation:
+        field_map = {item["key"]: item for item in fields}
+        if set(field_map) != set(CANCELLATION_TEMPLATE_FIELDS) or any(
+            field_map[key]["control"] != control or not field_map[key]["required"]
+            for key, control in CANCELLATION_TEMPLATE_FIELDS.items()
+        ):
+            raise _invalid(
+                "template_definition", "must contain only typed cancellation inputs"
+            )
+        try:
+            result["handler_policy"] = HrLeaveCancellationPolicy.model_validate(
+                value["handler_policy"]
+            ).model_dump(mode="json")
+        except ValueError as exc:
+            raise _invalid(
+                "handler_policy", "must be a valid immutable cancellation policy"
+            ) from exc
+    return result
 
 
 def _require_activation_ready(
     definition: Mapping[str, Any], blockers: list[str], effective_from: datetime | None
 ) -> None:
+    if (
+        definition["document_type_code"] == CANCELLATION_OPERATION
+        or definition["handler_key"] == CANCELLATION_HANDLER
+    ):
+        raise _admission_denied("Cancellation runtime is not admitted by A.9I.1")
     if blockers:
         raise _admission_denied("Activation blockers remain")
     if effective_from is None:
@@ -763,10 +813,12 @@ def _require_activation_ready(
         if not definition[field]:
             raise _admission_denied(f"{field} is required")
     from nex_runtime.hr_effect_contracts import HR_EFFECT_HANDLER, HR_EFFECT_OPERATIONS
+
     if definition["handler_key"] == HR_EFFECT_HANDLER:
         if definition["document_type_code"] not in HR_EFFECT_OPERATIONS:
             raise _admission_denied("Typed HR handler operation is not admitted")
         from .hr_approval_effects import require_effect_template
+
         try:
             require_effect_template(dict(definition))
         except ValueError as exc:

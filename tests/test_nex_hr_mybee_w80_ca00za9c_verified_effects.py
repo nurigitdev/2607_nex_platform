@@ -55,6 +55,9 @@ def hr_database():
     )
     metadata.create_all(engine)
     with engine.begin() as connection:
+        connection.execute(text("""CREATE TABLE hr_attendance_period_close (
+            tenant_id TEXT,company_id TEXT,period_start DATE,period_end DATE,
+            close_id TEXT,close_state TEXT,revision INTEGER,semantic_hash TEXT)"""))
         connection.execute(
             text("""CREATE TABLE hr_attendance_exception (
         exception_id TEXT PRIMARY KEY,effect_receipt_id TEXT,tenant_id TEXT,company_id TEXT,employee_ref TEXT,

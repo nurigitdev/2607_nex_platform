@@ -577,6 +577,13 @@ class EosScopedApprovalService:
     def request_case(
         self, payload: Mapping[str, Any], *, caller: EosServiceCaller
     ) -> dict[str, Any]:
+        return self._request_case(payload, caller=caller)
+
+    def request_case_in_session(self, session, payload, *, caller):
+        """Persist owner composition atomically; publish to WC after commit by replay."""
+        return self._request_case(payload, caller=caller, session=session)
+
+    def _request_case(self, payload, *, caller, session=None):
         _require_service_caller(caller)
         envelope = _write_envelope(payload)
         case = _case_payload(payload.get("case"))
@@ -748,8 +755,11 @@ class EosScopedApprovalService:
             }
 
         try:
-            operation = self._coordinator.execute(
-                EosBusinessOperationRequest(**envelope), mutation
+            request = EosBusinessOperationRequest(**envelope)
+            operation = (
+                self._coordinator.execute(request, mutation)
+                if session is None
+                else self._coordinator.execute_in_session(session, request, mutation)
             )
         except EosBusinessOperationError as exc:
             raise EosScopedApprovalError(
@@ -759,6 +769,8 @@ class EosScopedApprovalService:
                 retryable=exc.retryable,
             ) from exc
         scoped_case = operation.result["scoped_approval_case"]
+        if session is not None:
+            return {"scoped_approval_case": scoped_case, "publication_pending": True}
         project_scope_ref = self._repository.resolve_project_scope_ref(scoped_case)
         work_item = scoped_approval_work_item(
             scoped_case,
@@ -791,6 +803,30 @@ class EosScopedApprovalService:
         if candidate_review is not None:
             receipt["candidate_review"] = candidate_review
         return receipt
+
+    def publish_document_case(
+        self, *, tenant_id, case_id, requester_subject_id, caller
+    ):
+        """Recover a committed document submission without recreating its authority."""
+        _require_service_caller(caller)
+        case = self._repository.get_case(tenant_id=tenant_id, case_id=case_id)
+        if (
+            case is None
+            or case["purpose"] != "DOCUMENT_SIGNOFF"
+            or case["requester_ref"]["id"] != requester_subject_id
+        ):
+            raise _conflict("Document publication owner or case differs")
+        if case["state"] != "PENDING":
+            return {"scoped_approval_case": case, "wc_publication": None}
+        item = scoped_approval_work_item(
+            case, project_scope_ref=self._repository.resolve_project_scope_ref(case)
+        )
+        try:
+            publication = _wc_publication(self._wc_client.create_or_get(item))
+        except Exception as exc:
+            raise _unavailable() from exc
+        _require_wc_lineage(publication["work_item"], item)
+        return {"scoped_approval_case": case, "wc_publication": publication}
 
     def replay_accounting_case(
         self,

@@ -13,12 +13,13 @@ from nex_runtime.hr_authority_contracts import (
     HrWorkforceQuery,
     hr_authority_query_hash,
 )
-from nex_runtime.hr_effect_contracts import HrEffectSource
 from nex_runtime.hr_historical_authority_contracts import (
     HrHistoricalRosterAuthority,
     validate_hr_roster_receipt,
 )
 from pydantic import ValidationError
+
+from .effect_sources import decode_effect_source
 
 
 class HrOwnerAuthorityError(RuntimeError):
@@ -68,7 +69,7 @@ class HttpEosHrAuthorityClient:
                     if response.status_code in {403, 404, 409, 503}
                     else 502,
                 )
-            source = HrEffectSource.model_validate(response.json())
+            source = decode_effect_source(response.json())
             if source.delivery != delivery:
                 raise HrOwnerAuthorityError(
                     "HR_EFFECT_SOURCE_MISMATCH", "EOS effect source differs", 409

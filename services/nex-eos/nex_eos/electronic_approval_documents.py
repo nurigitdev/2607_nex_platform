@@ -205,6 +205,17 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
         *,
         created_at: datetime | None = None,
     ) -> dict[str, Any]:
+        return self._create_draft(value, created_at=created_at)
+
+    def prepare_leave_cancellation(
+        self, value: ElectronicApprovalDocumentRevisionInput, *, created_at: datetime
+    ) -> dict[str, Any]:
+        """Owner preparation only; does not activate a catalog or public entry."""
+        return self._create_draft(value, created_at=created_at, cancellation=True)
+
+    def _create_draft(
+        self, value, *, created_at=None, cancellation=False
+    ) -> dict[str, Any]:
         now = _instant(created_at)
         identity = _revision_identity(value)
         try:
@@ -230,7 +241,11 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
                     ):
                         return projection
                     raise _conflict("Document identity has different semantics")
-                definition = _active_definition(
+                definition = (
+                    _prepared_cancellation_definition
+                    if cancellation
+                    else _active_definition
+                )(
                     session,
                     tenant_id=identity["tenant_id"],
                     definition_id=identity["definition_id"],
@@ -706,7 +721,17 @@ def _revision_payload(
         raise _invalid("definition_id", "is not a non-financial approval")
     project_code = _project_code(value.project_code)
     _require_project_policy(definition["project_policy"], project_code)
-    payload = _typed_payload(value.payload, definition["template_definition"])
+    from nex_runtime.hr_leave_cancellation_contracts import (
+        CANCELLATION_OPERATION,
+        HrLeaveCancellationRequest,
+    )
+    if definition["document_type_code"] == CANCELLATION_OPERATION:
+        try:
+            payload = HrLeaveCancellationRequest.model_validate(value.payload).model_dump(mode="json")
+        except ValueError as exc:
+            raise _invalid("payload", "does not match the cancellation request") from exc
+    else:
+        payload = _typed_payload(value.payload, definition["template_definition"])
     from .hr_approval_effects import effect_requests
     try:
         effect_requests(dict(definition), payload)
@@ -742,6 +767,28 @@ def _revision_payload(
     }
     normalized.update(electronic_document_revision_hashes(normalized))
     return normalized
+
+
+def _prepared_cancellation_definition(session, *, tenant_id, definition_id, at):
+    from nex_runtime.hr_leave_cancellation_contracts import CANCELLATION_HANDLER
+
+    definition = _definition(session, tenant_id=tenant_id, definition_id=definition_id)
+    activation = (
+        session.execute(
+            select(EOS_EA_DOCUMENT_ACTIVATION_TABLE).where(
+                EOS_EA_DOCUMENT_ACTIVATION_TABLE.c.tenant_id == tenant_id,
+                EOS_EA_DOCUMENT_ACTIVATION_TABLE.c.definition_id == definition_id,
+            )
+        )
+        .mappings()
+        .one()
+    )
+    if (
+        definition["handler_key"] != CANCELLATION_HANDLER
+        or activation["state"] != "ADMITTED_INACTIVE"
+    ):
+        raise _definition_unavailable()
+    return definition
 
 
 def _active_definition(

@@ -1,0 +1,51 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "reviewed_source_revision": "78f7c0f7c8ef630c6bf96bac23ee2b6023f221e1",
+  "source_is_clean": false,
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i2a.v1.lock.json",
+  "predecessor_sha256": "sha256:4ad5d6b1eeae8b730c4302919984852c24940fae435f36ab290e99b0a10fd2f9",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i2.v1.lock.json",
+  "active_snapshot_sha256": "sha256:8915066156824cd38bba704b0116ec6be6d1416823b884caea25bd40263c04d4",
+  "semantic_deltas": [
+    {
+      "kind": "ADDED",
+      "pointer": "/components/schemas/HrLeaveCancellationAuthority"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/components/schemas/HrLeaveCancellationCompensation"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/components/schemas/HrLeaveCancellationDecision"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/components/schemas/HrLeaveCancellationPolicy"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/components/schemas/HrLeaveCancellationSource"
+    },
+    {
+      "kind": "REMOVED",
+      "pointer": "/paths/~1internal~1v1~1hr~1approval-effects~1{effect_id}/get/responses/200/content/application~1json/schema/$ref"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/paths/~1internal~1v1~1hr~1approval-effects~1{effect_id}/get/responses/200/content/application~1json/schema/anyOf"
+    },
+    {
+      "kind": "ADDED",
+      "pointer": "/paths/~1internal~1v1~1hr~1approval-effects~1{effect_id}/get/responses/200/content/application~1json/schema/title"
+    }
+  ],
+  "v2_models_preserved": true,
+  "source_operation": "GENERAL.ELECTRONIC_APPROVAL_EFFECT.GET",
+  "source_reader": "nex-hr",
+  "cancellation_source_signed_only": true,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:864a25c225395d49cd05affd82a807b5dace2416c34254175d239e24b0099788"
+}

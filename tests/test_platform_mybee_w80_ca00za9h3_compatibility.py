@@ -11,6 +11,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from test_platform_mybee_w80_ca00za9_compatibility_admission import _delta
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT_REVISION = "78f7c0f7c8ef630c6bf96bac23ee2b6023f221e1"
 
 
 def test_historical_workforce_snapshot_preserves_predecessor_and_exact_contract_delta():
@@ -37,9 +38,9 @@ def test_historical_workforce_snapshot_preserves_predecessor_and_exact_contract_
         == receipt["predecessor_sha256"]
     )
     current = (ROOT / receipt["active_snapshot_ref"]).read_bytes()
-    assert (
-        current
-        == (ROOT / "domains/mybee/compatibility/platform.lock.json").read_bytes()
+    assert current == subprocess.check_output(
+        ["git", "show", SNAPSHOT_REVISION + ":" + receipt["active_snapshot_ref"]],
+        cwd=ROOT,
     )
     assert (
         "sha256:" + hashlib.sha256(current).hexdigest()
@@ -55,7 +56,9 @@ def test_historical_workforce_snapshot_preserves_predecessor_and_exact_contract_
             ["git", "show", receipt["predecessor_source_revision"] + ":" + path],
             cwd=ROOT,
         )
-        new = (ROOT / path).read_bytes()
+        new = subprocess.check_output(
+            ["git", "show", SNAPSHOT_REVISION + ":" + path], cwd=ROOT
+        )
         assert "sha256:" + hashlib.sha256(old).hexdigest() == row["before_hash"]
         assert (
             "sha256:" + hashlib.sha256(new).hexdigest()
@@ -67,7 +70,9 @@ def test_historical_workforce_snapshot_preserves_predecessor_and_exact_contract_
         removed = [d["pointer"] for d in row["changes"] if d["kind"] == "REMOVED"]
         assert all(
             p.endswith("/$ref")
-            and p.startswith(("/components/schemas/History", "/paths/~1internal~1v1~1hr~1"))
+            and p.startswith(
+                ("/components/schemas/History", "/paths/~1internal~1v1~1hr~1")
+            )
             for p in removed
         )
         assert set(old_spec["paths"]) <= set(new_spec["paths"])
@@ -118,6 +123,34 @@ def test_contract_and_compatibility_builders_check_and_refuse_drift(
 
     monkeypatch.setattr(contracts.sys, "argv", ["unit"])
     contracts.main()
+    # Historical --write must never restore an old alias in the active worktree.
+    active_before = (
+        ROOT / "domains/mybee/compatibility/platform.lock.json"
+    ).read_bytes()
+    historical = tmp_path / "historical"
+    snapshot = json.loads((ROOT / compatibility.SNAPSHOT).read_text())
+    paths = {
+        compatibility.PREVIOUS,
+        compatibility.SNAPSHOT,
+        compatibility.RECEIPT,
+        "domains/mybee/compatibility/platform.lock.json",
+        *(item["path"] for item in snapshot["openapi"].values()),
+    }
+    for path in paths:
+        target = historical / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(
+            subprocess.check_output(
+                ["git", "show", SNAPSHOT_REVISION + ":" + path], cwd=ROOT
+            )
+        )
+    native_git = subprocess.check_output
+    monkeypatch.setattr(compatibility, "ROOT", historical)
+    monkeypatch.setattr(
+        compatibility.subprocess,
+        "check_output",
+        lambda args, **kwargs: native_git(args, **{**kwargs, "cwd": ROOT}),
+    )
     compatibility.main()
     output = tmp_path / "unit-schema.json"
     monkeypatch.setattr(contracts, "ROOT", tmp_path)
@@ -132,6 +165,9 @@ def test_contract_and_compatibility_builders_check_and_refuse_drift(
     compatibility.main()
     monkeypatch.setattr(compatibility.sys, "argv", ["unit", "--write"])
     compatibility.main()
+    assert (
+        ROOT / "domains/mybee/compatibility/platform.lock.json"
+    ).read_bytes() == active_before
 
 
 def test_contract_projection_rejects_unrelated_route_and_inline_response():

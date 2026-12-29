@@ -556,8 +556,14 @@ class SqlAlchemyMonthlyAttendanceEvidenceSource:
                  "period_start": period_start, "period_end": period_end}).mappings().all()
             rows = session.execute(
                 text(
-                    """SELECT DISTINCT ON (employee_ref, business_date) *
-                    FROM hr_attendance_day_revision
+                    """SELECT DISTINCT ON (employee_ref, business_date) d.*,
+                    EXISTS (SELECT 1 FROM hr_approval_effect_receipt r
+                        WHERE r.tenant_id=d.tenant_id AND r.company_id=d.company_id
+                        AND r.employee_ref=d.employee_ref
+                        AND r.source_schema_version='eos.hr-leave-cancellation.v1'
+                        AND r.entitlement_period_start<=d.business_date
+                        AND r.entitlement_period_end>=d.business_date) AS has_leave_cancellation
+                    FROM hr_attendance_day_revision d
                     WHERE tenant_id=:tenant_id AND company_id=:company_id
                       AND employee_ref = ANY(:employee_refs)
                       AND business_date BETWEEN :period_start AND :period_end
@@ -571,11 +577,24 @@ class SqlAlchemyMonthlyAttendanceEvidenceSource:
                     "period_end": period_end,
                 },
             ).mappings().all()
+            from .daily_attendance import SqlAlchemyDailyEvidenceSource
+            from .leave_cancellation import leave_effect_set_hash
+            from .attendance_transactions import BoundSessions
+            source = SqlAlchemyDailyEvidenceSource(BoundSessions(session))
+            checked_rows = []
+            for row in rows:
+                value = dict(row)
+                if value.pop("has_leave_cancellation"):
+                    day = source.collect(tenant_id, company_id, row["employee_ref"], row["business_date"])
+                    events = day["leave_events"]
+                    if any("cancellations" in item for item in events) and row["leave_effect_set_hash"] != leave_effect_set_hash(events):
+                        raise MonthlyAttendanceError("PERIOD_LEAVE_EVIDENCE_STALE", "Reconcile cancelled leave before closing the month", 409)
+                checked_rows.append(value)
         return {
             "required_days": [dict(row) for row in required if row["required_minutes"] > 0],
             "calendar_days": [dict(row) for row in required],
             "schedules": [dict(row) for row in schedules],
-            "day_revisions": [dict(row) for row in rows],
+            "day_revisions": checked_rows,
         }
 
 

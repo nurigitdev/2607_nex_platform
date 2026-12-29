@@ -113,7 +113,19 @@ def collect_day_effects(session, scope, day, window):
         .mappings()
         .all()
     )
+    from .leave_cancellation import net_day_leave
+
+    try:
+        net_leave = net_day_leave(
+            session, scope, day, [validate_event(row, scope, "LEAVE") for row in leave]
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        raise DailyAttendanceError(
+            "ATTENDANCE_EFFECT_SOURCE_INVALID",
+            "Stored cancellation lineage is invalid",
+            409,
+        ) from exc
     return (
-        [validate_event(row, scope, "LEAVE") for row in leave],
+        net_leave,
         [validate_event(row, scope, "EXCEPTION") for row in exceptions],
     )

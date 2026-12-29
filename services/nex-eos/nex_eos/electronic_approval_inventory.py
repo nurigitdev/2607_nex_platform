@@ -517,6 +517,15 @@ GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS = (
         project_policy="FORBIDDEN",
         privacy_classification="RESTRICTED",
     ),
+    _item(
+        48,
+        "HR.LEAVE.CANCEL",
+        "휴가 취소 신청서",
+        "NON_FINANCIAL_APPROVAL",
+        "HR",
+        project_policy="FORBIDDEN",
+        privacy_classification="RESTRICTED",
+    ),
 )
 
 

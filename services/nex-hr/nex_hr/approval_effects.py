@@ -254,7 +254,10 @@ def _receipt(payload: dict[str, Any], now: datetime) -> dict[str, Any]:
 
 
 def _leave_event(effect, receipt):
-    kind = _choice(effect.get("event_kind"), "event_kind", LEAVE_EVENT_KINDS)
+    kinds = LEAVE_EVENT_KINDS
+    if receipt.get("source_schema_version") == "eos.hr-leave-cancellation.v1" and receipt.get("canonical_operation_id") == "HR.LEAVE.CANCEL":
+        kinds = kinds | {"USE_REVERSAL"}
+    kind = _choice(effect.get("event_kind"), "event_kind", kinds)
     quantity = _positive_int(effect.get("quantity_minutes"), "quantity_minutes")
     if kind == "ADJUST" and str(effect.get("adjustment_direction", "CREDIT")).upper() == "DEBIT": quantity *= -1
     semantics = {"tenant_id": receipt["tenant_id"], "company_id": receipt["company_id"], "employee_ref": receipt["employee_ref"], "leave_class": _choice(effect.get("leave_class"), "leave_class", LEAVE_CLASSES), "event_kind": kind, "quantity_minutes": quantity, "effective_date": _date(effect.get("effective_date"), "effective_date"), "prior_event_ref": _optional_identity(effect.get("prior_event_ref"), "prior_event_ref")}
@@ -273,6 +276,9 @@ def _exception(effect, receipt):
 def _leave_projection(events, leave_class):
     available = sum(v["quantity_minutes"] for v in events if v["event_kind"] in {"CREDIT", "ADJUST"}) - sum(v["quantity_minutes"] for v in events if v["event_kind"] == "USE")
     reserved = sum(v["quantity_minutes"] for v in events if v["event_kind"] == "RESERVE") - sum(v["quantity_minutes"] for v in events if v["event_kind"] in {"RELEASE", "USE"})
+    reversal = sum(v["quantity_minutes"] for v in events if v["event_kind"] == "USE_REVERSAL")
+    available += reversal
+    reserved += reversal
     return {"leave_class": leave_class, "available_minutes": available, "reserved_minutes": reserved, "usable_minutes": available - reserved, "event_count": len(events)}
 
 

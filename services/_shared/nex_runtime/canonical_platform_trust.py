@@ -310,6 +310,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
         (
             "service:call",
             "hr:approval-effect:write",
+            "hr:leave-cancellation-basis:read",
             "hr:attendance-day:reconcile",
             "hr:attendance-day:read",
             "hr:attendance-capacity:read",

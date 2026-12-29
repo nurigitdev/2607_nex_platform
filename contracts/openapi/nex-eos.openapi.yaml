@@ -4727,7 +4727,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HrEffectSource'
+                anyOf:
+                - $ref: '#/components/schemas/HrEffectSource'
+                - $ref: '#/components/schemas/HrLeaveCancellationSource'
+                title: Response General.Electronic Approval Effect.Get
         '401':
           description: Service trust was not admitted.
         '403':
@@ -8033,3 +8036,355 @@ components:
       - complete
       - evidence_digest
       title: WorkforceCoverage
+    HrLeaveCancellationAuthority:
+      properties:
+        tenant_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Tenant Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Employee Ref
+        original_document_id:
+          type: string
+          format: uuid
+          title: Original Document Id
+        original_document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Original Document Revision
+        original_document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Original Document Content Hash
+        leave_class:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Leave Class
+        entitlement_period_start:
+          type: string
+          format: date
+          title: Entitlement Period Start
+        entitlement_period_end:
+          type: string
+          format: date
+          title: Entitlement Period End
+        business_timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Business Timezone
+        policy:
+          $ref: '#/components/schemas/HrLeaveCancellationPolicy'
+        policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Policy Hash
+        approval_policy_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Approval Policy Version
+        approval_policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Policy Hash
+        approval_line_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Approval Line Hash
+        schema_version:
+          type: string
+          const: eos.hr-leave-cancellation.v1
+          title: Schema Version
+          default: eos.hr-leave-cancellation.v1
+        canonical_operation_id:
+          type: string
+          const: HR.LEAVE.CANCEL
+          title: Canonical Operation Id
+          default: HR.LEAVE.CANCEL
+        handler_key:
+          type: string
+          const: nex_hr.leave_cancellation.v1
+          title: Handler Key
+          default: nex_hr.leave_cancellation.v1
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Document Content Hash
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Definition Digest
+        case_id:
+          type: string
+          format: uuid
+          title: Case Id
+        reason_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Reason Hash
+        decided_at:
+          type: string
+          format: date-time
+          title: Decided At
+        decisions:
+          items:
+            $ref: '#/components/schemas/HrLeaveCancellationDecision'
+          type: array
+          maxItems: 9
+          minItems: 2
+          title: Decisions
+        targets:
+          items:
+            $ref: '#/components/schemas/HrLeaveCancellationCompensation'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Targets
+        effect_semantic_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Effect Semantic Hash
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - company_id
+      - employee_ref
+      - original_document_id
+      - original_document_revision
+      - original_document_content_hash
+      - leave_class
+      - entitlement_period_start
+      - entitlement_period_end
+      - business_timezone
+      - policy
+      - policy_hash
+      - approval_policy_version
+      - approval_policy_hash
+      - approval_line_hash
+      - effect_id
+      - document_id
+      - document_revision
+      - document_content_hash
+      - definition_id
+      - definition_digest
+      - case_id
+      - reason_hash
+      - decided_at
+      - decisions
+      - targets
+      - effect_semantic_hash
+      title: HrLeaveCancellationAuthority
+    HrLeaveCancellationCompensation:
+      properties:
+        original:
+          $ref: '#/components/schemas/HrEffectAuthority'
+        original_reserve_event_id:
+          type: string
+          format: uuid
+          title: Original Reserve Event Id
+        original_use_event_id:
+          type: string
+          format: uuid
+          title: Original Use Event Id
+        quantity_minutes:
+          type: integer
+          maximum: 1440.0
+          exclusiveMinimum: 0.0
+          title: Quantity Minutes
+        committed_cancelled_minutes:
+          type: integer
+          maximum: 1440.0
+          minimum: 0.0
+          title: Committed Cancelled Minutes
+        release_event_id:
+          type: string
+          format: uuid
+          title: Release Event Id
+        use_reversal_event_id:
+          type: string
+          format: uuid
+          title: Use Reversal Event Id
+        release_effective_date:
+          type: string
+          format: date
+          title: Release Effective Date
+        use_reversal_effective_date:
+          type: string
+          format: date
+          title: Use Reversal Effective Date
+      additionalProperties: false
+      type: object
+      required:
+      - original
+      - original_reserve_event_id
+      - original_use_event_id
+      - quantity_minutes
+      - committed_cancelled_minutes
+      - release_event_id
+      - use_reversal_event_id
+      - release_effective_date
+      - use_reversal_effective_date
+      title: HrLeaveCancellationCompensation
+    HrLeaveCancellationDecision:
+      properties:
+        stage_order:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Stage Order
+        decision:
+          type: string
+          const: APPROVE
+          title: Decision
+        decided_by:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Decided By
+        decision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Decision Hash
+        wc_event_id:
+          type: string
+          format: uuid
+          title: Wc Event Id
+        wc_outbox_id:
+          type: string
+          format: uuid
+          title: Wc Outbox Id
+        wc_decision_id:
+          type: string
+          format: uuid
+          title: Wc Decision Id
+        authorization_revision_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Authorization Revision Hash
+        line_type:
+          type: string
+          enum:
+          - APPROVAL
+          - CONSENT
+          title: Line Type
+        authority_role:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Authority Role
+      additionalProperties: false
+      type: object
+      required:
+      - stage_order
+      - decision
+      - decided_by
+      - decision_hash
+      - wc_event_id
+      - wc_outbox_id
+      - wc_decision_id
+      - authorization_revision_hash
+      - line_type
+      title: HrLeaveCancellationDecision
+    HrLeaveCancellationPolicy:
+      properties:
+        schema_version:
+          type: string
+          const: hr.leave-cancellation-policy.v1
+          title: Schema Version
+          default: hr.leave-cancellation-policy.v1
+        policy_id:
+          type: string
+          format: uuid
+          title: Policy Id
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        approval_policy_id:
+          type: string
+          format: uuid
+          title: Approval Policy Id
+        effective_from:
+          type: string
+          format: date-time
+          title: Effective From
+        effective_until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Effective Until
+        allow_retroactive:
+          type: boolean
+          title: Allow Retroactive
+          default: false
+        requester_mode:
+          type: string
+          const: ORIGINAL_ACTIVE_EMPLOYEE
+          title: Requester Mode
+          default: ORIGINAL_ACTIVE_EMPLOYEE
+        closed_period_mode:
+          type: string
+          const: EXPLICIT_REOPEN_REQUIRED
+          title: Closed Period Mode
+          default: EXPLICIT_REOPEN_REQUIRED
+        entitlement_period_mode:
+          type: string
+          const: ORIGINAL_ONLY
+          title: Entitlement Period Mode
+          default: ORIGINAL_ONLY
+        require_hr_consent:
+          type: boolean
+          const: true
+          title: Require Hr Consent
+          default: true
+      additionalProperties: false
+      type: object
+      required:
+      - policy_id
+      - version
+      - approval_policy_id
+      - effective_from
+      title: HrLeaveCancellationPolicy
+    HrLeaveCancellationSource:
+      properties:
+        delivery:
+          $ref: '#/components/schemas/HrEffectDelivery'
+        authority:
+          $ref: '#/components/schemas/HrLeaveCancellationAuthority'
+      additionalProperties: false
+      type: object
+      required:
+      - delivery
+      - authority
+      title: HrLeaveCancellationSource

@@ -263,7 +263,7 @@ def test_daily_evidence_query_contract_and_missing_authority():
     calendar = {**calendar, "day_required_minutes": 480}
     policy = work.release_policy(_policy())
     assignment = work.assign_schedule(_assignment(policy["policy_id"]))
-    sql = Sessions([calendar], [assignment], [policy], [], [], [])
+    sql = Sessions([calendar], [assignment], [policy], [], [], [], [])
     source = SqlAlchemyDailyEvidenceSource(sql).in_session(sql)
     evidence = source.collect(*SCOPE.values(), DAY)
     assert (
@@ -271,6 +271,8 @@ def test_daily_evidence_query_contract_and_missing_authority():
     )
     assert evidence["schedule"]["window"]["required_minutes"] == 480
     assert all(call[1]["tenant_id"] == SCOPE["tenant_id"] for call in sql.calls)
+    assert sql.calls[-1][1]["schema"] == "eos.hr-leave-cancellation.v1"
+    assert "LIMIT 4097" in sql.calls[-1][0]
     for calendar_value in ([], [calendar]):
         missing = SqlAlchemyDailyEvidenceSource(Sessions(calendar_value, []))
         assert missing.collect(*SCOPE.values(), DAY)["schedule"] is None

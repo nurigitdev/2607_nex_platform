@@ -287,7 +287,20 @@ class EosElectronicApprovalWorkflowService:
         effective_at: datetime,
         preview_hash: str,
         selected_approvers: Sequence[Mapping[str, Any]],
+        session=None,
     ) -> dict[str, Any]:
+        if session is None:
+            from nex_runtime.hr_leave_cancellation_contracts import (
+                CANCELLATION_OPERATION,
+            )
+
+            document = self._required_document(
+                tenant_id=tenant_id,
+                document_id=document_id,
+                owner_subject_id=owner_subject_id,
+            )
+            if document.get("document_type_code") == CANCELLATION_OPERATION:
+                raise _denied("Cancellation requires owner preparation admission")
         preview = self.preview(
             tenant_id=tenant_id,
             document_id=document_id,
@@ -301,8 +314,17 @@ class EosElectronicApprovalWorkflowService:
             selected_approvers=selected_approvers,
         )
         case_id = _stable_id("case", tenant_id, document_id, expected_revision)
+        documents = self._documents
+        if session is not None:
+            from sqlalchemy.orm import sessionmaker
+
+            documents = SqlAlchemyEosElectronicApprovalDocumentRepository(
+                sessionmaker(
+                    bind=session.connection(), join_transaction_mode="rollback_only"
+                )
+            )
         try:
-            document = self._documents.submit(
+            document = documents.submit(
                 ElectronicApprovalDocumentSubmissionInput(
                     tenant_id=tenant_id,
                     document_id=document_id,
@@ -322,11 +344,14 @@ class EosElectronicApprovalWorkflowService:
                 status_code=exc.status_code,
                 retryable=exc.retryable,
             ) from exc
-        approval = self._scoped_approvals.request_case(
-            self._scoped_request(document, preview=preview, line=line),
-            caller=EosServiceCaller(
-                "nex-eos-product", "nex-eos", ("service:call",)
-            ),
+        payload = self._scoped_request(document, preview=preview, line=line)
+        caller = EosServiceCaller("nex-eos-product", "nex-eos", ("service:call",))
+        approval = (
+            self._scoped_approvals.request_case(payload, caller=caller)
+            if session is None
+            else self._scoped_approvals.request_case_in_session(
+                session, payload, caller=caller
+            )
         )
         return {**document, "approval_receipt": approval, "approval_line": line}
 

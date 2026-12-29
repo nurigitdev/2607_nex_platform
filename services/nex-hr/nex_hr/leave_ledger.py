@@ -10,9 +10,10 @@ from sqlalchemy import text
 from .approval_effects import ApprovalEffectError, _date, _leave_projection
 
 
-def lock_scope(session, scope, leave_class):
+def lock_scope(session, scope, leave_class, *, configure=True):
     if session.get_bind().dialect.name == "postgresql":
-        session.connection(execution_options={"isolation_level": "READ COMMITTED"})
+        if configure:
+            session.connection(execution_options={"isolation_level": "READ COMMITTED"})
         key = semantic_sha256_hash_ref(
             [
                 "hr-effect",
@@ -29,7 +30,7 @@ def lock_scope(session, scope, leave_class):
 
 
 def ledger_rows(session, scope, leave_class=None):
-    return [
+    rows = [
         dict(row)
         for row in session.execute(
             text("""SELECT e.*,r.source_schema_version,r.entitlement_period_start,
@@ -43,6 +44,10 @@ def ledger_rows(session, scope, leave_class=None):
             {**scope, "leave_class": leave_class},
         ).mappings()
     ]
+    from .leave_cancellation import validate_ledger_cancellations
+
+    validate_ledger_cancellations(session, rows)
+    return rows
 
 
 def period_key(row):
@@ -74,7 +79,11 @@ def period_events(rows, period):
         row
         for row in rows
         if row["source_schema_version"]
-        in {ENTITLEMENT_SCHEMA, "eos.hr-approved-effect.v2"}
+        in {
+            ENTITLEMENT_SCHEMA,
+            "eos.hr-approved-effect.v2",
+            "eos.hr-leave-cancellation.v1",
+        }
         and row["entitlement_period_start"] is not None
         and period_key(row) == period
     ]
@@ -118,7 +127,19 @@ def require_conservation(events, leave_class):
             ],
             leave_class,
         )
-        if any(
+        relevant = [
+            row
+            for row in events
+            if _date(row["effective_date"], "effective_date") <= day
+        ]
+        net_used = sum(
+            row["quantity_minutes"] for row in relevant if row["event_kind"] == "USE"
+        ) - sum(
+            row["quantity_minutes"]
+            for row in relevant
+            if row["event_kind"] == "USE_REVERSAL"
+        )
+        if net_used < 0 or any(
             balance[field] < 0
             for field in ("available_minutes", "reserved_minutes", "usable_minutes")
         ):
