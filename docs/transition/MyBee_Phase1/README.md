@@ -511,6 +511,23 @@ real owner-outage/BLOCKED publication, explicit recovery after restart,
 sequential screenshots and exact-source Repository Full Gate. Unit/source
 receipts do not yet grant installed PASS, parent A.9 or Stage B.
 
+I.6 r2 is now BLOCKED at the public entitlement command, after current-source
+image builds, setup/history/month close, human duty composition and catalog
+activation pass. The [I.6B authority reconciliation proposal](../../slices/mybee_phase1_w80_ca00za9i6b_entitlement_authority_reconciliation.md)
+records the actual UTC/local-date bootstrap defect and the current-point versus
+historical completeness boundary. No history bypass or authority fixture is
+introduced. Both failed installed attempts retain ten numbered screenshots and
+DEBUG receipts; all nine public data/schema observations remain unchanged and
+test/Docker residue is zero. Complete this authority boundary before resuming
+I.6 and its deferred Repository Full Gate.
+
+The subsequently approved I.6B product reconciliation passes the strict HR
+owner Gate (901 tests, statement 99.48% / branch 98.39%), 169 focused regressions
+and four actual PostgreSQL/public AE cases. API, migration, immutable locks and
+grants are unchanged; all nine public data/schema observations match with zero
+residue. Fresh clean-source I.6 installed and Full Gate acceptance is next;
+neither parent A.9 nor Stage B is granted by these component proofs.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

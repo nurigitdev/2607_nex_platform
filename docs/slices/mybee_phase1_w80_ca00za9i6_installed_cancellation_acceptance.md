@@ -1,6 +1,7 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `IN_PROGRESS`; parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
+- Status: `I6B_OWNER_GATE_PASS_CLEAN_SOURCE_INSTALLED_REENTRY_PENDING`;
+  parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
   Playwright and Repository Full Gate. Do not push.
@@ -82,3 +83,39 @@ month reclose, consistent backup/restore, AG observation or grant Stage B.
   isolated schemas, containers, networks and volumes are removed. Preserve
   `mybee-w80-ca00za9i6-installed-cancellation-r1.json`, the originals failure
   receipt, ten images and private DEBUG manifest; do not relabel r1 PASS.
+- r2 at `f801483c`: both current-source image builds PASS. The original catalog
+  is reused and the cancellation definition reaches ACTIVE through public AE
+  commands. The first entitlement ISSUE is rejected by EOS historical workforce
+  authority: the HR source initially requests the UTC date before learning the
+  company timezone. At local `2026-12-30 08:26`, it requests `2026-12-29`.
+  `404 HISTORICAL_ORGANIZATION_NOT_EFFECTIVE` propagates as the public
+  `HR_OWNER_REQUEST_DENIED`. The HR route itself is registered and executed.
+- The [I.6B source-backed corrective boundary](mybee_phase1_w80_ca00za9i6b_entitlement_authority_reconciliation.md)
+  separates authoritative local-date bootstrap, current employee point authority
+  and historical effective-date completeness. Do not ignore history, backdate
+  the test clock or inject a ledger receipt. User subsequently approved minimal
+  I.6B implementation and continued installed/Full Gate validation, without push;
+  the linked record distinguishes current verification from these failed runs.
+- r2 also removes all isolated schemas/containers/networks/volumes and preserves
+  all nine public row/structure/schema observations. Ten numbered images, the
+  original failure receipt and private DEBUG evidence remain preserved.
+  `reports/quality/w80-ca00za9i6-r2-authority-diagnostic.json` records the exact
+  causal request date and owner error from structured logs.
+- I.6's original approval-to-HR/cancellation/recovery path has not yet passed.
+  Its Repository Full Gate is deferred until the authority boundary is fixed;
+  no earlier Full Gate is relabelled as acceptance of this source.
+
+## I.6B Verified Product Reconciliation
+
+The approved I.6B source now uses authoritative company context before workforce
+date selection and separates current employee-point eligibility from complete
+historical effective-date authority. EOS also checks the target's current
+company for entitlement commands. No API, migration, grant, immutable lock,
+queue or table changes. Prior failed installed r1/r2 receipts stay unchanged.
+
+Focused regression is 169 PASS; actual four-owner PostgreSQL/public AE regression
+is 4 PASS with all nine public data/schema observations unchanged and zero
+residue. Canonical HR Gate passes 5/5 with 901 tests and 99.48437973915681%
+statement / 98.39034205231388% branch, retaining existing exclusions. See the
+linked I.6B record and its unique report paths. These proofs authorize a fresh
+clean-source build/re-entry; they are not installed or Repository Full Gate PASS.

@@ -221,7 +221,8 @@ def test_new_employee_setup_uses_real_current_point_not_whole_day(current_owner)
 
 
 @pytest.mark.parametrize(
-    "action", ["hr:work-schedule:write", "hr:attendance-source:write"]
+    "action", ["hr:work-schedule:write", "hr:attendance-source:write",
+               "hr:leave-entitlement:issue", "hr:leave-entitlement:adjust"]
 )
 @pytest.mark.parametrize("state", ["ended", "moved", "suspended"])
 def test_old_membership_never_authorizes_current_setup(current_owner, action, state):

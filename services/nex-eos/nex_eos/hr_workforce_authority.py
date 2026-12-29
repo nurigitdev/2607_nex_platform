@@ -397,8 +397,10 @@ class EosHrWorkforceAuthorityService:
             if query.action in {
                 "hr:work-schedule:write",
                 "hr:attendance-source:write",
+                "hr:leave-entitlement:issue",
+                "hr:leave-entitlement:adjust",
             }:
-                # Historical membership cannot authorize current employee setup.
+                # Historical membership cannot authorize current employee commands.
                 target = organization.resolve_subject_company_context(
                     tenant_id=tenant, subject_id=subject, effective_at=now
                 )

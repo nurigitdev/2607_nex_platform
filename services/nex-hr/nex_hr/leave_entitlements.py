@@ -5,7 +5,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
-from nex_runtime.hr_authority_contracts import HrWorkforceQuery
+from nex_runtime.hr_authority_contracts import (
+    HrAttendanceContextQuery,
+    HrWorkforceQuery,
+)
 from nex_runtime.hr_entitlement_contracts import (
     ENTITLEMENT_ACTIONS,
     ENTITLEMENT_SCHEMA,
@@ -42,11 +45,33 @@ class ManualHrEntitlementAuthoritySource:
     owner_client: object
 
     def resolve(self, *, tenant, actor, action, command, now):
+        context = self.owner_client.resolve_context(
+            tenant_id=tenant,
+            actor_subject_id=actor,
+            query=HrAttendanceContextQuery(scope_kind="COMPANY", action=action),
+        )
+        auth = context.authorization
+        if (
+            context.tenant_id != tenant
+            or context.actor_subject_id != actor
+            or context.company_id != command.company_id
+            or context.action != action
+            or context.scope_kind != "COMPANY"
+            or auth.checked_at > now + timedelta(seconds=5)
+            or auth.expires_at <= now
+            or auth.expires_at - auth.checked_at > timedelta(seconds=60)
+        ):
+            raise ApprovalEffectError(
+                "HR_ENTITLEMENT_AUTHORITY_UNPROVEN",
+                "Fresh current company authority is required",
+                403,
+            )
+        local_day = now.astimezone(ZoneInfo(context.business_timezone)).date()
         query = HrWorkforceQuery(
             company_id=command.company_id,
             scope_kind="COMPANY",
             action=action,
-            business_date=now.date(),
+            business_date=local_day,
             employee_ref=command.employee_ref,
         )
         value = self.owner_client.resolve_workforce(
@@ -55,41 +80,42 @@ class ManualHrEntitlementAuthoritySource:
             query=query,
             require_complete=False,
         )
-        local_day = now.astimezone(ZoneInfo(value.business_timezone)).date()
-        if local_day != query.business_date:
-            value = self.owner_client.resolve_workforce(
-                tenant_id=tenant,
-                actor_subject_id=actor,
-                query=query.model_copy(update={"business_date": local_day}),
-                require_complete=False,
+        point = value.observed_until
+        if value.authorization.revision_hash != auth.revision_hash:
+            raise ApprovalEffectError(
+                "HR_ENTITLEMENT_AUTHORITY_CHANGED",
+                "OA authority changed during source resolution",
+                409,
             )
+        # ISSUE/ADJUST require a current employee point, not full-day attendance.
         if (
-            not value.history_complete
-            or value.tenant_id != tenant
+            value.tenant_id != tenant
             or value.actor_subject_id != actor
             or value.company_id != command.company_id
             or value.action != action
             or value.scope_kind != "COMPANY"
+            or value.business_timezone != context.business_timezone
             or len(value.items) != 1
             or value.items[0].employee_ref != command.employee_ref
+            or point != value.authorization.checked_at
+            or point.astimezone(ZoneInfo(context.business_timezone)).date() != local_day
             or value.authorization.checked_at > now + timedelta(seconds=5)
             or value.authorization.expires_at <= now
             or value.authorization.expires_at - value.authorization.checked_at
             > timedelta(seconds=60)
-            or not now - timedelta(seconds=60)
-            <= value.observed_until
-            <= now + timedelta(seconds=5)
+            or not now - timedelta(seconds=60) < point <= now + timedelta(seconds=5)
             or not any(
-                item.interval_end == value.observed_until
+                item.interval_start < point == item.interval_end
                 for item in value.items[0].intervals
             )
         ):
             raise ApprovalEffectError(
                 "HR_ENTITLEMENT_AUTHORITY_UNPROVEN",
-                "Current complete employee/company authority is required",
+                "Fresh current employee/company point authority is required",
                 409,
             )
         result = value.model_dump(mode="json")
+        result["current_context_authority"] = context.model_dump(mode="json")
         if command.effective_date < local_day:
             historical = self.owner_client.resolve_workforce(
                 tenant_id=tenant,

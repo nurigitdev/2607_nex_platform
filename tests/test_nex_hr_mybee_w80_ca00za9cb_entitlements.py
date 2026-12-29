@@ -109,7 +109,10 @@ def test_manual_issue_adjust_proven_balance_and_fresh_replay(runtime):
     assert first["canonical_operation_id"] == "HR.LEAVE_ENTITLEMENT.ISSUE"
     replay = execute(runtime, payload)
     assert replay == {**first, "replayed": True}
-    assert len(runtime.calls) == 2
+    assert [request.url.path for request in runtime.calls] == [
+        "/internal/v1/hr/attendance-context:resolve",
+        "/internal/v1/hr/workforce:resolve",
+    ] * 2
     increase = execute(
         runtime,
         command(
@@ -263,12 +266,12 @@ def test_current_owner_denial_blocks_both_new_and_exact_replay(
     assert count(runtime.sessions, "hr_leave_balance_event") == 1
 
 
-@pytest.mark.parametrize("change", ["history", "interval", "observation", "expiry"])
-def test_manual_source_refuses_incomplete_or_stale_current_authority(runtime, change):
+@pytest.mark.parametrize("change", ["interval", "observation", "expiry"])
+def test_manual_source_refuses_invalid_or_stale_current_authority(runtime, change):
     def handle(request):
         body = response_for(request)
-        if change == "history":
-            body["history_complete"] = False
+        if request.url.path.endswith("/attendance-context:resolve"):
+            return httpx.Response(200, json=body)
         if change == "interval":
             body["items"][0]["intervals"][0]["interval_end"] = (
                 NOW - timedelta(seconds=10)
@@ -393,7 +396,7 @@ def test_historical_grant_requires_same_fresh_oa_revision(runtime):
     def handle(request):
         calls.append(request)
         body = response_for(request)
-        if len(calls) > 1:
+        if len(calls) > 2:
             body["authorization"]["revision_hash"] = "sha256:" + "b" * 64
         return httpx.Response(200, json=body)
 
@@ -423,8 +426,9 @@ def test_historical_grant_requires_same_fresh_oa_revision(runtime):
 )
 @pytest.mark.parametrize("expected", [True, False])
 def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
-    runtime, leave_class, minutes, expected
+    runtime, monkeypatch, leave_class, minutes, expected
 ):
+    import test_nex_hr_mybee_w80_ca00za9b_owner_authority_client as owner_fixture
     from nex_hr.approval_effects import ApprovalEffectService, approval_authority_hash
     from nex_hr.work_authority import WorkAuthorityService
     from test_nex_eos_mybee_document_signoff_finalization import COMPANY_ID, TENANT
@@ -437,6 +441,7 @@ def test_proven_opening_funds_approved_leave_without_trusting_legacy_rows(
     from test_nex_hr_mybee_w80_ca00za5_approval_effects import _leave, _payload
     from test_nex_hr_mybee_w80_ca00za9c_verified_effects import event, wire
 
+    monkeypatch.setattr(owner_fixture, "COMPANY", COMPANY_ID)
     eos = setup_product()
     try:
         approve(
@@ -576,10 +581,11 @@ def test_timezone_boundary_uses_company_local_current_day(runtime, monkeypatch):
     execute(runtime, command(effective_date="2026-12-16"))
     assert [
         json.loads(request.content)["business_date"] for request in runtime.calls
+        if request.url.path.endswith("/workforce:resolve")
     ] == [
-        "2026-12-15",
         "2026-12-16",
     ]
+    assert runtime.calls[0].url.path.endswith("/attendance-context:resolve")
     assert balance(runtime)["as_of"] == "2026-12-16"
 
 

@@ -43,6 +43,26 @@ def selector(**updates):
 
 def response_for(request, *, total=1):
     data = json.loads(request.content)
+    if request.url.path.endswith("/attendance-context:resolve"):
+        return {
+            "schema_version": "eos.hr-attendance-context.v1",
+            "tenant_id": request.headers["X-NeX-Tenant-Id"],
+            "actor_subject_id": request.headers["X-NeX-Subject-Id"],
+            "company_id": str(COMPANY),
+            "company_code": "COMPONENT",
+            "company_name": "Component company",
+            "business_timezone": "Asia/Seoul",
+            "employee_id": "COMPONENT-HR",
+            "display_name": "Component operator",
+            "scope_kind": data["scope_kind"],
+            "action": data["action"],
+            "authorization": {
+                "revision_hash": HASH,
+                "checked_at": NOW.isoformat(),
+                "expires_at": (NOW + timedelta(seconds=60)).isoformat(),
+                "company_authority_hash": HASH,
+            },
+        }
     workforce = request.url.path.endswith("/workforce:resolve")
     query = (
         HrWorkforceQuery.model_validate(data).roster_query()

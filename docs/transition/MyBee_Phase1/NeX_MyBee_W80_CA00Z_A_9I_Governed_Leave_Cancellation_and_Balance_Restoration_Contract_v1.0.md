@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `I1_I2A_I2_I3_I4_I5_I6A_CLOSED_I6_RESUME_ELIGIBLE_INSTALLED_NOT_GRANTED`.
+- Status: `I1_I2A_I2_I3_I4_I5_I6A_CLOSED_I6_BLOCKED_ENTITLEMENT_AUTHORITY_INSTALLED_NOT_GRANTED`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
 - Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
@@ -363,7 +363,7 @@ claims in Section 10.
 | I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
 | I.5 protected PostgreSQL gate | CLOSED protected owner component; 41 actual PostgreSQL cases and strict HR Gate 867 cases pass; see Section 16 |
 | I.6A human authority provisioning | CLOSED protected authority/component; exact profiles/Role/Group, actual PostgreSQL and strict HR Gate; see Section 18 |
-| I.6 installed/Full Gate and parent reconciliation | IN_PROGRESS after I.6A; existing H.4 extensions, public approval/cancellation, actual outage/recovery and exact-source Gate; no installed PASS yet |
+| I.6 installed/Full Gate and parent reconciliation | BLOCKED after two actual installed attempts: r1 catalog input reconciled; r2 entitlement UTC/local-date and current-point authority needs I.6B; no installed/Full Gate PASS |
 
 ## 12. I.2 Owner Read Dependency Finding
 

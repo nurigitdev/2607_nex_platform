@@ -353,3 +353,31 @@ current-source installed acceptance and Repository Full Gate. No such new run
 has been executed here. Parent A.9 stays NOT_GRANTED and Stage B BLOCK; do not
 erase the preceding failed-entry audit or promote component proof to installed
 PASS. I.6A performs no commit or push.
+
+## Subsequent I.6 Installed Re-entry
+
+The [I.6 installed record](mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
+retains two real clean-source OCI/Compose attempts. r1's duplicate original
+catalog input is reconciled by reusing G's existing public definition. r2 passes
+setup/history/month close, explicit HR Role/Group composition and cancellation
+catalog activation, but public entitlement ISSUE receives a real owner refusal.
+HR requests the UTC day before discovering the authoritative company timezone;
+EOS correctly denies missing historical organization authority for that prior day.
+This is not a missing HR route or a malformed permission grant.
+
+The [I.6B proposal](mybee_phase1_w80_ca00za9i6b_entitlement_authority_reconciliation.md)
+records a narrow existing-context/current-point/history reconciliation before
+implementation. No current OA or historical completeness check is weakened.
+Both failed attempts preserve ten numbered images and DEBUG manifests, unchanged
+nine-owner public data/schema observations and zero schema/Docker residue.
+I.6 remains BLOCKED, its Full Gate is deferred, parent A.9 remains NOT_GRANTED
+and Stage B remains BLOCK. Earlier unit/owner Gates are not installed PASS.
+
+The approved I.6B implementation subsequently passes 169 focused tests, four
+actual four-owner PostgreSQL/public AE cases and all five strict HR Gate
+commands (901 tests, 99.48437973915681% statement / 98.39034205231388% branch).
+Current employee-point and historical effective-date checks remain distinct;
+no history is fabricated and no API/migration/lock/grant changes. All nine
+public observations match with zero schema residue. I.6 can resume clean-source
+OCI/Compose and Repository Full Gate; parent A.9 is still NOT_GRANTED and Stage
+B BLOCK until its own independent installed matrix is satisfied.
