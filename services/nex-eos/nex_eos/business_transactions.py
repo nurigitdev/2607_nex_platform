@@ -118,6 +118,7 @@ EOS_OUTBOX_TABLE = Table(
     Column("next_attempt_at", DateTime(timezone=True), nullable=True),
     Column("last_error_code", String(128), nullable=True),
     Column("blocked_at", DateTime(timezone=True), nullable=True),
+    Column("recovery_history", JSON, nullable=False, default=list),
     UniqueConstraint("tenant_id", "event_id", name="ux_eos_outbox_event"),
     UniqueConstraint(
         "tenant_id",

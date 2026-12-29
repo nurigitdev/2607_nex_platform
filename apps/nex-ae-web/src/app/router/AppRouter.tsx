@@ -84,7 +84,8 @@ function ProposalRoute() {
 
 function ElectronicApprovalRoute() {
   const runtime = useOptionalInstalledRuntime();
-  return <ElectronicApprovalPage client={runtime?.clients.electronicApproval ?? null} />;
+  const { sessionState } = useSession();
+  return <ElectronicApprovalPage key={sessionState.sessionId ?? "anonymous"} sessionKey={sessionState.sessionId ?? "anonymous"} client={runtime?.clients.electronicApproval ?? null} scopes={sessionState.scopes} />;
 }
 
 function VoucherRoute() {

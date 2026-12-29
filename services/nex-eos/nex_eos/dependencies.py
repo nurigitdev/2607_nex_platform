@@ -125,6 +125,10 @@ from .hr_leave_cancellation_basis import (
     EosHrCancellationBasisResolver,
     build_hr_leave_basis_resolver,
 )
+from .hr_leave_cancellation_entry import (
+    EosHrCancellationEntry,
+    HttpHrCancellationInspectionClient,
+)
 from .hr_workforce_authority import EosHrWorkforceAuthorityService
 from .journal_operations import EosJournalOperationService
 from .journal_posting import EosJournalPostingService
@@ -374,6 +378,7 @@ class EosDependencies:
     organization_history_admissions: EosOrganizationHistoryAdmissionService | None = None
     hr_leave_cancellation_basis: EosHrCancellationBasisResolver | None = None
     hr_leave_cancellation: EosHrLeaveCancellationService | None = None
+    hr_cancellation_entry: EosHrCancellationEntry | None = None
 
 
 def build_eos_dependencies(
@@ -1608,6 +1613,11 @@ def build_eos_dependencies(
         hr_approval_effect_source=EosHrApprovalEffectSource(database_runtime.session_factory) if database_runtime is not None else None,
         hr_leave_cancellation_basis=hr_cancellation_basis,
         hr_leave_cancellation=hr_cancellation,
+        hr_cancellation_entry=(
+            EosHrCancellationEntry(database_runtime.session_factory, authorization_source, hr_cancellation,
+                HttpHrCancellationInspectionClient(environ.get("NEX_HR_BASE_URL", ""), environ.get("NEX_EOS_TO_HR_SERVICE_TOKEN", "")))
+            if hr_cancellation is not None else None
+        ),
         hr_workforce_authority_service=(
             EosHrWorkforceAuthorityService(
                 database_runtime.session_factory, authorization_source

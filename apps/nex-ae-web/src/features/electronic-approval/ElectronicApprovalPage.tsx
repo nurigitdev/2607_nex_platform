@@ -12,10 +12,11 @@ import type {
 import { Button, EmptyState, Input, Select, Textarea } from "../../design-system/components";
 import { MoneyInput } from "../../shared/money/MoneyInput";
 import styles from "./ElectronicApprovalPage.module.css";
+import { LeaveCancellationEditor, LeaveCancellationRecovery } from "./LeaveCancellationEditor";
 
-export function ElectronicApprovalPage({ client }: { readonly client: ElectronicApprovalClientPort | null }) {
-  const catalog = useQuery({ queryKey: ["electronic-approval-catalog", client?.clientMode], queryFn: () => client!.listCatalog(), enabled: client !== null });
-  const documents = useQuery({ queryKey: ["electronic-approval-documents", client?.clientMode], queryFn: () => client!.listDocuments(), enabled: client !== null });
+export function ElectronicApprovalPage({ client, scopes = [], sessionKey = "component" }: { readonly client: ElectronicApprovalClientPort | null; readonly scopes?: readonly string[]; readonly sessionKey?: string }) {
+  const catalog = useQuery({ queryKey: ["electronic-approval-catalog", sessionKey, client?.clientMode], queryFn: () => client!.listCatalog(), enabled: client !== null });
+  const documents = useQuery({ queryKey: ["electronic-approval-documents", sessionKey, client?.clientMode], queryFn: () => client!.listDocuments(), enabled: client !== null });
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("ALL");
   const [selectedDefinitionId, setSelectedDefinitionId] = useState<string | null>(null);
@@ -75,12 +76,15 @@ export function ElectronicApprovalPage({ client }: { readonly client: Electronic
         </section>
       </aside>
       <div className={styles.content}>
-        {selectedDefinition ? <DocumentEditor key={`${selectedDefinition.definition_id}:${selectedDocument?.document_id ?? "new"}`}
+        {selectedDefinition?.document_type_code === "HR.LEAVE.CANCEL" || selectedDocument?.document_type_code === "HR.LEAVE.CANCEL" ? <LeaveCancellationEditor key={`cancellation:${selectedDocument?.document_id ?? selectedDefinitionId}`}
+          client={client!} sessionKey={sessionKey} definition={selectedDefinition ?? { definition_id: selectedDocument!.definition_id, display_name_ko: "휴가 취소 신청서" }} document={selectedDocument}
+          onChanged={async document => { await documents.refetch(); setSelectedDocumentId(document.document_id); }} /> : selectedDefinition ? <DocumentEditor key={`${selectedDefinition.definition_id}:${selectedDocument?.document_id ?? "new"}`}
           client={client!} definition={selectedDefinition} document={selectedDocument}
           onChanged={async document => { await documents.refetch(); setSelectedDocumentId(document.document_id); }} />
           : <EmptyState title="문서 유형을 선택하세요" description="업무 분류나 검색으로 문서를 찾은 뒤 새 초안을 작성할 수 있습니다." />}
       </div>
     </div> : null}
+    {scopes.includes("hr:leave-cancellation:retry") && client?.leaveCancellation ? <LeaveCancellationRecovery port={client.leaveCancellation} /> : null}
   </section>;
 }
 

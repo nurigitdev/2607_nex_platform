@@ -462,6 +462,17 @@ new close until reconciled. No old row/snapshot or immutable lock is rewritten.
 Public cancellation activation and installed parent acceptance remain separate
 I.4-I.6 boundaries; A.9/Stage B are not granted.
 
+The [I.4 public entry/recovery record](../../slices/mybee_phase1_w80_ca00za9i4_public_entry_audit.md)
+tracks typed AE/Web original/date/minute review, actual HR effect inspection,
+audited same-event recovery and explicit OA profiles. Additive EOS migration
+2584 extends the existing outbox, without a new table/queue/process. The initial
+v1 admission is preserved; v2 also admits the OA user-create enum delta. Current
+READ package bytes are retained under newly bound configuration metadata.
+I.4 is CLOSED at its owner-entry/configuration boundary. HR/EOS owner Gates pass
+(860 / 3,965 cases; EOS retains 92 existing opt-in skips); actual signed four-owner
+PostgreSQL and mocked-browser evidence are recorded separately from the later
+I.5/I.6 protected/installed acceptance. A.9 and Stage B remain ungranted.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

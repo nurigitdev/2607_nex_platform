@@ -1,5 +1,6 @@
 """Exact owner-source admission and explicit dispatch; no public cancellation activation."""
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -16,7 +17,7 @@ from scripts.quality import build_mybee_w80_ca00za9i2_compatibility as builder
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_explicit_union_preserves_every_old_model_and_other_operation():
+def test_explicit_union_preserves_every_old_model_and_other_operation(copy_root):
     old = yaml.safe_load(
         subprocess.check_output(
             ["git", "show", builder.SOURCE_REVISION + ":" + builder.CONTRACT], cwd=ROOT
@@ -39,7 +40,7 @@ def test_explicit_union_preserves_every_old_model_and_other_operation():
     assert (ROOT / builder.SNAPSHOT).read_bytes() == builder._bytes(snapshot)
     assert (ROOT / builder.RECEIPT).read_bytes() == builder._bytes(receipt)
     assert (
-        ROOT / "domains/mybee/compatibility/platform.lock.json"
+        copy_root / "domains/mybee/compatibility/platform.lock.json"
     ).read_bytes() == builder._bytes(snapshot)
     assert (
         receipt["runtime_activation"] is False
@@ -70,6 +71,14 @@ def copy_root(tmp_path, monkeypatch):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / path).read_bytes())
     git = subprocess.check_output
+    # Reproduce the immutable I.2 snapshot, not the later public-entry contract.
+    for row in snapshot["openapi"].values():
+        raw = git(["git", "show", "d18853e7:" + row["path"]], cwd=ROOT)
+        assert "sha256:" + hashlib.sha256(raw).hexdigest() == row["sha256"]
+        (tmp_path / row["path"]).write_bytes(raw)
+    (tmp_path / "domains/mybee/compatibility/platform.lock.json").write_bytes(
+        (ROOT / builder.SNAPSHOT).read_bytes()
+    )
     monkeypatch.setattr(
         builder.subprocess,
         "check_output",

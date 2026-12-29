@@ -252,6 +252,8 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
                     at=now,
                 )
                 payload = _revision_payload(value, definition=definition)
+                if definition["document_type_code"] == "HR.LEAVE.CANCEL" and not cancellation:
+                    raise _definition_unavailable()
                 aggregate = {
                     "tenant_id": payload["tenant_id"],
                     "document_id": payload["document_id"],
@@ -299,6 +301,7 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
         expected_revision: int,
         actor_subject_id: str,
         changed_at: datetime | None = None,
+        _cancellation: bool = False,
     ) -> dict[str, Any]:
         expected_version = _positive_int("expected_version", expected_version)
         expected_revision = _positive_int("expected_revision", expected_revision)
@@ -328,6 +331,8 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
                     tenant_id=identity["tenant_id"],
                     definition_id=identity["definition_id"],
                 )
+                if definition["document_type_code"] == "HR.LEAVE.CANCEL" and not _cancellation:
+                    raise _definition_unavailable()
                 payload = _revision_payload(value, definition=definition)
                 current = _current_revision(session, aggregate)
                 if current["content_hash"] == payload["content_hash"]:
@@ -785,7 +790,7 @@ def _prepared_cancellation_definition(session, *, tenant_id, definition_id, at):
     )
     if (
         definition["handler_key"] != CANCELLATION_HANDLER
-        or activation["state"] != "ADMITTED_INACTIVE"
+        or activation["state"] not in {"ADMITTED_INACTIVE", "ACTIVE"}
     ):
         raise _definition_unavailable()
     return definition

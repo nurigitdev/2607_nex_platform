@@ -25,6 +25,8 @@ from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptReso
 from .daily_attendance_api import register_daily_attendance_routes
 from .leave_cancellation_basis import HrLeaveCancellationBasisSource
 from .leave_cancellation_basis_api import register_leave_cancellation_basis_routes
+from .leave_cancellation_basis_api import register_leave_cancellation_inspection_routes
+from .leave_cancellation_inspection import HrCancellationInspectionSource
 from .leave_entitlement_api import register_leave_entitlement_routes
 from .leave_entitlements import (
     HrLeaveEntitlementService,
@@ -111,6 +113,10 @@ def create_hr_app(
         HrLeaveCancellationBasisSource(persistence.session_factory)
         if persistence is not None else None
     )
+    app.state.hr_leave_cancellation_inspection_source = (
+        HrCancellationInspectionSource(persistence.session_factory, app.state.hr_owner_authority_client)
+        if persistence is not None and app.state.hr_owner_authority_client is not None else None
+    )
     app.state.hr_authenticated_setup_commands = (
         AuthenticatedHrSetupCommands(
             app.state.hr_owner_authority_client,
@@ -167,6 +173,7 @@ def create_hr_app(
     register_approval_effect_routes(app)
     register_leave_entitlement_routes(app)
     register_leave_cancellation_basis_routes(app)
+    register_leave_cancellation_inspection_routes(app)
     register_daily_attendance_routes(app)
     register_monthly_attendance_routes(app)
     register_attendance_projection_routes(app)

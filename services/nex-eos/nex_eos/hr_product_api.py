@@ -6,6 +6,9 @@ from fastapi import Header, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from nex_runtime import DEFAULT_SERVICE_SCOPE, admit_service_token_from_request
+from nex_runtime.hr_leave_cancellation_entry_contracts import (
+    HrCancellationCatalogDefinition,
+)
 from nex_runtime.hr_setup_contracts import (
     HR_CATALOG_SCOPE,
     HR_DAY_RECONCILE_SCOPE,
@@ -17,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .approval_policies import EosApprovalPolicyError
 from .electronic_approval_catalog import EosElectronicApprovalCatalogError
+from .hr_leave_cancellation_basis import EosHrLeaveBasisError
 from .hr_product_commands import HrProductCommandError
 from .hr_workforce_api import _problem
 from .hr_workforce_authority import HrWorkforceAuthorityError
@@ -24,6 +28,16 @@ from .hr_workforce_authority import HrWorkforceAuthorityError
 
 def register_hr_product_routes(app):
     for path, model, method, scope, operation in (
+        (
+            "/internal/v1/hr/leave-cancellation-definitions",
+            HrCancellationCatalogDefinition, "publish_cancellation", HR_CATALOG_SCOPE,
+            "HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH",
+        ),
+        (
+            "/internal/v1/hr/leave-cancellation-definitions/{definition_id}:transition",
+            HrCatalogTransition, "transition_cancellation", HR_CATALOG_SCOPE,
+            "HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION",
+        ),
         (
             "/internal/v1/hr/document-definitions",
             HrCatalogDefinition,
@@ -66,7 +80,7 @@ def _handler(method, scope):
         )
         if isinstance(admitted, JSONResponse):
             return admitted
-        if admitted.service_id != "nex-ae-api":
+        if admitted.service_id != "nex-ae-api" or (method in {"publish_cancellation", "transition_cancellation"} and admitted.token_kind != "SIGNED"):
             return _problem(
                 request,
                 HrWorkforceAuthorityError(
@@ -86,14 +100,14 @@ def _handler(method, scope):
                 ),
             )
         try:
-            args = (definition_id,) if method == "transition" else ()
+            args = (definition_id,) if method in {"transition", "transition_cancellation"} else ()
             result = getattr(service, method)(
                 *args,
                 tenant_id=tenant_id,
                 actor_subject_id=subject_id,
                 payload=payload.model_dump(mode="json"),
             )
-        except (HrProductCommandError, HrWorkforceAuthorityError) as exc:
+        except (HrProductCommandError, HrWorkforceAuthorityError, EosHrLeaveBasisError) as exc:
             return _problem(request, exc)
         except (EosElectronicApprovalCatalogError, EosApprovalPolicyError) as exc:
             return _problem(
@@ -131,7 +145,7 @@ def _handler(method, scope):
     ):
         return call(payload, request, tenant_id, subject_id, authorization)
 
-    if method == "transition":
+    if method in {"transition", "transition_cancellation"}:
 
         def invoke(
             payload,

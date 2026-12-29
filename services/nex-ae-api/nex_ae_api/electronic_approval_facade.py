@@ -131,6 +131,8 @@ def register_electronic_approval_facade_routes(
     session_mode: str | None = None,
 ) -> None:
     client = eos_client or build_default_eos_electronic_approval_client()
+    from .hr_leave_cancellation_facade import register_hr_cancellation_facade
+    register_hr_cancellation_facade(app, client=client, oa_session_client=oa_session_client, session_mode=session_mode)
 
     @app.get("/api/v1/electronic-approval/catalog", response_model=None)
     def list_catalog(

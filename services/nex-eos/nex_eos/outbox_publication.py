@@ -264,7 +264,8 @@ def _claim_statement(
 
 
 def _record_failure(session, event, attempts, now, error_code, retryable):
-    blocked = not retryable or attempts >= 5
+    recovery = session.scalar(select(EOS_OUTBOX_TABLE.c.recovery_history).where(EOS_OUTBOX_TABLE.c.outbox_id == event.outbox_id, EOS_OUTBOX_TABLE.c.tenant_id == event.tenant_id))
+    blocked = not retryable or attempts >= 5 or bool(recovery)
     state = "BLOCKED" if blocked else "PENDING"
     result = session.execute(
         EOS_OUTBOX_TABLE.update()

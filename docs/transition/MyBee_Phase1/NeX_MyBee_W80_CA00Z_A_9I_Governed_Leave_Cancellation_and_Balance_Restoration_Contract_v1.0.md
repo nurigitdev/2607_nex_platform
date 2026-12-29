@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `I1_I2A_I2_I3_CLOSED_I4_NEXT_RUNTIME_NOT_ACTIVATED`.
+- Status: `I1_I2A_I2_I3_I4_CLOSED_I5_NEXT_INSTALLED_NOT_GRANTED`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
 - Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
@@ -358,8 +358,8 @@ claims in Section 10.
 | I.1 typed/storage foundation | CLOSED; 85 focused cases, 16 actual PostgreSQL cases, HR 754 and EOS 3,808 owner regression cases pass |
 | I.2 EOS producer through independent approval | CLOSED owner boundary; preview/submit, independent approval/HR consent, cumulative locks, source/outbox and signed owner GET admitted; final owner Gates pass; see Section 14 |
 | I.2A HR basis read and EOS dependency | CLOSED; actual PG/TLS, strict HR and EOS owner Gates pass; see Section 13 |
-| I.3 HR compensation/net evidence | NOT_STARTED |
-| I.4 public entry/recovery/admission | NOT_STARTED |
+| I.3 HR compensation/net evidence | CLOSED; original-period compensation/net-day/month serialization and strict owner Gate; see linked I.3 record |
+| I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
 | I.5 protected PostgreSQL gate | NOT_STARTED; I.1 constraint probes do not replace it |
 | I.6 installed/Full Gate and parent reconciliation | NOT_STARTED |
 
@@ -431,3 +431,28 @@ HR balance restoration or Repository Full Gate acceptance. Catalog ACTIVE and
 public cancellation remain denied until I.3/I.4; parent A.9 is NOT_GRANTED and
 Stage B BLOCK. I.3 must reuse this admitted source and independently enforce
 HR compensation, conservation, month serialization and net-day evidence.
+
+## 15. I.4 Public Entry, Recovery And Configuration Closure
+
+The [I.4 record](../../slices/mybee_phase1_w80_ca00za9i4_public_entry_audit.md)
+closes typed AE/Web selection/review/explicit submission, actual HR receipt
+inspection, audited same-event recovery and opt-in OA profiles. Additive EOS
+migration 2584 extends the existing outbox with bounded append-only recovery
+provenance; no new table/queue/process is added. Initial v1 admission is retained;
+v2 also records the exact OA user-create enum addition. Unchanged READ packages
+are re-bound across current Compose/OCI metadata without an NSL runtime/wheel/
+compiler change or new selectable capability.
+
+Final owner Gates pass all five commands: HR 860 cases at 99.483440% statement /
+98.387097% branch; EOS 3,965 cases plus 92 existing opt-in skips at 96.765962% /
+94.098169%. Signed actual OA/WC/EOS/HR PostgreSQL rechecks two public-entry and
+ACK-loss/recovery cases with unchanged public snapshots and isolated cleanup.
+Web unit regression passes 291, and four numbered mock-browser images verify
+desktop/mobile presentation without being counted as installed acceptance.
+After import-order/literal-only cleanup, 80 affected API regressions and the
+signed PostgreSQL smoke pass again; prior failed receipts remain visible.
+
+I.5 still requires its concurrent protected matrix. I.6 still requires current
+clean-source OCI/installed OA/browser trust, real-traffic numbered Playwright/
+DEBUG evidence and Repository Full Gate. Parent A.9 is NOT_GRANTED and Stage B
+BLOCK; no earlier source, receipt or Full Gate is relabelled as that acceptance.

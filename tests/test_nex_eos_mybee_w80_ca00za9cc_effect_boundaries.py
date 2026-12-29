@@ -362,7 +362,7 @@ def test_hr_outbox_retains_durable_retry_or_blocked_state(approved, monkeypatch,
 
 def test_failure_record_rejects_changed_claim(approved):
     message = event(effect_rows(approved)[0])
-    session = SimpleNamespace(execute=lambda statement: SimpleNamespace(rowcount=0))
+    session = SimpleNamespace(scalar=lambda statement: [], execute=lambda statement: SimpleNamespace(rowcount=0))
     with pytest.raises(EosOutboxPublicationError) as failure:
         _record_failure(session, message, 1, NOW, "HR_FAILURE", True)
     assert failure.value.error_code == "EOS_OUTBOX_CLAIM_CONFLICT"

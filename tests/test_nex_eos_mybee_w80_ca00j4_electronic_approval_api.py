@@ -24,7 +24,7 @@ HASH = "sha256:" + "a" * 64
 
 @dataclass
 class Catalog:
-    values: list[dict[str, Any]] = field(default_factory=lambda: [{"definition_id": DEFINITION_ID}])
+    values: list[dict[str, Any]] = field(default_factory=lambda: [{"definition_id": DEFINITION_ID, "document_type_code": "GENERAL.MEMO.PROPOSE"}])
 
     def list_active(self, **kwargs):
         assert kwargs["tenant_id"] == TENANT

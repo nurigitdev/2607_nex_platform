@@ -1,0 +1,15 @@
+{
+  "schema_version": "nex.hr-cancellation-public-entry-activation.v1",
+  "activation_id": "W80-CA00Z-A.9I.4",
+  "admission_ref": "contracts/admissions/mybee/w80_leave_cancellation_public_entry_platform_compatibility.v1.json",
+  "admission_sha256": "sha256:23c3c34d8b8b09d31756a6d9c31154b8844bf2badaea3a0eb74fd7139925ee79",
+  "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i4.v1.lock.json",
+  "snapshot_sha256": "sha256:a02da598198c2b6ff9b08b0eac4867d85997082727cb8ce6dcd8c8a768095ed3",
+  "renderer_min": 2,
+  "catalog_state_required": "ACTIVE",
+  "automatic_tenant_catalog_activation": false,
+  "automatic_account_grants": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:f5880f9377418c1c985f7becacf2b677dd273314c2425b493456f984cb93fb2b"
+}

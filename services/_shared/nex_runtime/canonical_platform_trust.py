@@ -191,7 +191,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
     ),
     CanonicalTrustGrant(
         "NEX_AE_TO_EOS_SERVICE_TOKEN", "nex-ae-api", "nex-eos",
-        ("service:call", "hr:document-catalog:manage", "hr:attendance-day:reconcile")
+        ("service:call", "hr:document-catalog:manage", "hr:attendance-day:reconcile", "hr:leave:cancel", "hr:leave-cancellation:retry")
     ),
     CanonicalTrustGrant(
         "NEX_AE_TO_WA_SERVICE_TOKEN",
@@ -311,6 +311,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "service:call",
             "hr:approval-effect:write",
             "hr:leave-cancellation-basis:read",
+            "hr:leave-cancellation-effect:read",
             "hr:attendance-day:reconcile",
             "hr:attendance-day:read",
             "hr:attendance-capacity:read",

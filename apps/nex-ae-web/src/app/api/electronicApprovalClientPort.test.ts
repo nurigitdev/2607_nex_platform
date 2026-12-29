@@ -14,7 +14,7 @@ describe("electronic approval client port", () => {
     const preview = await client.previewApproval(DOCUMENT.document_id, PREVIEW.effective_at);
     await client.submit(DOCUMENT, preview, [{ stage_order: 1, subject_id: "lead-1" }]);
     expect(catalog[0].display_name_ko).toBe("기안서");
-    expect(fetchImpl).toHaveBeenNthCalledWith(1, "/ae-api/api/v1/electronic-approval/catalog?renderer_version=1", expect.objectContaining({ credentials: "include" }));
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, "/ae-api/api/v1/electronic-approval/catalog?renderer_version=2", expect.objectContaining({ credentials: "include" }));
     expect(String((fetchImpl as ReturnType<typeof vi.fn>).mock.calls[2][0])).toContain(":submit");
   });
 

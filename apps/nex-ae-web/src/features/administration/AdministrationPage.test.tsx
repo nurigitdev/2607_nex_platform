@@ -117,6 +117,8 @@ describe("role-aware administration pages", () => {
     expect(profiles).toHaveValue("ORDINARY_USER");
     expect(screen.getByRole("option", { name: "근태 본인 조회" })).toHaveValue("ATTENDANCE_EMPLOYEE");
     expect(screen.getByRole("option", { name: "근태 조직 조회" })).toHaveValue("ATTENDANCE_MANAGER");
+    expect(screen.getByRole("option", { name: "휴가 취소 신청" })).toHaveValue("LEAVE_CANCELLATION_EMPLOYEE");
+    expect(screen.getByRole("option", { name: "휴가 취소 반영 복구" })).toHaveValue("LEAVE_CANCELLATION_OPERATOR");
     await user.selectOptions(profiles, "ATTENDANCE_OPERATOR");
     await user.type(screen.getAllByLabelText(/^사번/)[0], "HR-OP");
     await user.type(screen.getByLabelText(/^이름/), "근태 운영자");

@@ -282,3 +282,15 @@ binding and indexes, preserving immutable history. These results supplement,
 not replace, the earlier installed and failed Full Gate receipts. Public
 cancellation/recovery and installed parent row-9/other missing evidence remain
 I.4-I.6 work. A.9 is still `NOT_GRANTED`; Stage B remains `BLOCK`.
+
+The subsequent [I.4 public entry/recovery record](mybee_phase1_w80_ca00za9i4_public_entry_audit.md)
+adds the typed AE/Web original/date/minute editor, actual signed HR receipt
+inspection and bounded same-event outbox recovery. It retains the initial v1
+admission and publishes v2 with explicit OA profile admission, plus unchanged
+READ package re-binding across Compose/OCI configuration. Actual four-owner
+PostgreSQL component, strict HR Gate and focused mocked-browser proofs are
+separate from installed acceptance. I.4 closes its owner boundary with HR/EOS
+Gates PASS (860 / 3,965 cases, 92 existing EOS opt-in skips);
+I.5 protected matrix and I.6 installed/Repository Full Gate still remain.
+No historical receipt or the parent `NOT_GRANTED` / Stage-B `BLOCK` decision
+is rewritten as a new installed PASS.

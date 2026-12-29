@@ -10,6 +10,9 @@ from nex_runtime import (
     trace_id_from_headers,
 )
 from nex_runtime.hr_effect_contracts import HR_EFFECT_HANDLER, HR_EFFECT_OPERATIONS
+from nex_runtime.hr_leave_cancellation_entry_contracts import (
+    HrCancellationCatalogDefinition,
+)
 from nex_runtime.hr_setup_contracts import (
     HR_CATALOG_SCOPE,
     HR_DAY_RECONCILE_SCOPE,
@@ -159,9 +162,10 @@ def register_hr_setup_facade(
                 validate_hash_ref(body["definition_digest"])
                 validate_hash_ref(body["template_digest"])
                 activation = body["activation"]
+                cancellation = operation.startswith("HR.LEAVE_CANCELLATION_DEFINITION.")
                 if (
-                    body["document_type_code"] not in HR_EFFECT_OPERATIONS
-                    or body["handler_key"] != HR_EFFECT_HANDLER
+                    body["document_type_code"] not in ({"HR.LEAVE.CANCEL"} if cancellation else HR_EFFECT_OPERATIONS)
+                    or body["handler_key"] != ("nex_hr.leave_cancellation.v1" if cancellation else HR_EFFECT_HANDLER)
                     or type(activation["version"]) is not int
                     or activation["version"] < 1
                     or activation["state"]
@@ -175,12 +179,12 @@ def register_hr_setup_facade(
                 ):
                     raise ValueError("EOS catalog activation is not admitted")
                 if (
-                    operation == "HR.DOCUMENT_DEFINITION.PUBLISH"
+                    operation in {"HR.DOCUMENT_DEFINITION.PUBLISH", "HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH"}
                     and body["document_type_code"] != payload.document_type_code
                 ):
                     raise ValueError("EOS document type differs")
                 if (
-                    operation == "HR.DOCUMENT_DEFINITION.TRANSITION"
+                    operation in {"HR.DOCUMENT_DEFINITION.TRANSITION", "HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION"}
                     and activation["state"] != payload.target_state
                 ):
                     raise ValueError("EOS transition differs")
@@ -230,6 +234,14 @@ def register_hr_setup_facade(
             "HR.DOCUMENT_DEFINITION.PUBLISH",
             payload.definition_id,
         )
+
+    @app.post("/api/v1/hr/leave-cancellation-definitions", response_model=None, operation_id="AE.HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH")
+    def publish_cancellation(payload: HrCancellationCatalogDefinition, request: Request, authorization: str | None = Header(default=None)):
+        return send_eos(request, authorization, HR_CATALOG_SCOPE, payload, "/internal/v1/hr/leave-cancellation-definitions", "HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH", payload.definition_id)
+
+    @app.post("/api/v1/hr/leave-cancellation-definitions/{definition_id}:transition", response_model=None, operation_id="AE.HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION")
+    def transition_cancellation(definition_id: UUID, payload: HrCatalogTransition, request: Request, authorization: str | None = Header(default=None)):
+        return send_eos(request, authorization, HR_CATALOG_SCOPE, payload, f"/internal/v1/hr/leave-cancellation-definitions/{definition_id}:transition", "HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION", definition_id)
 
     @app.post(
         "/api/v1/hr/document-definitions/{definition_id}:transition",

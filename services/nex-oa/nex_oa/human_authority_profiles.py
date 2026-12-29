@@ -42,6 +42,14 @@ _TENANT_OPERATOR_SCOPES = tuple(
 )
 
 OA_HUMAN_AUTHORITY_PROFILES = {
+    "LEAVE_CANCELLATION_EMPLOYEE": OaHumanAuthorityProfile(
+        "LEAVE_CANCELLATION_EMPLOYEE", DEFAULT_MEMBERSHIP_ROLES,
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:attendance:self:read", "hr:leave:cancel")),
+    ),
+    "LEAVE_CANCELLATION_OPERATOR": OaHumanAuthorityProfile(
+        "LEAVE_CANCELLATION_OPERATOR", _merged(DEFAULT_MEMBERSHIP_ROLES, ("attendance_operator",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:leave-cancellation:retry",)),
+    ),
     "ORGANIZATION_HISTORY_CUSTODIAN": OaHumanAuthorityProfile(
         "ORGANIZATION_HISTORY_CUSTODIAN",
         _merged(DEFAULT_MEMBERSHIP_ROLES, ("organization_history_custodian",)),

@@ -617,6 +617,41 @@ paths:
           description: Typed selector invalid
         '503':
           description: Owner dependency unavailable
+  /internal/v1/leave-cancellation-effects:inspect:
+    post:
+      summary: Inspect Effect
+      operationId: HR.LEAVE_CANCELLATION_EFFECT.INSPECT
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrEffectDelivery'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrCancellationEffectInspection'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-eos
 components:
   parameters:
     TenantContext:
@@ -2127,6 +2162,67 @@ components:
       - policy_id
       - effective_from
       title: ScheduleEffect
+    HrCancellationEffectInspection:
+      properties:
+        schema_version:
+          type: string
+          const: hr.leave-cancellation-effect-inspection.v1
+          title: Schema Version
+          default: hr.leave-cancellation-effect-inspection.v1
+        delivery:
+          $ref: '#/components/schemas/HrEffectDelivery'
+        application_state:
+          type: string
+          enum:
+          - PENDING
+          - APPLIED
+          title: Application State
+        effect_receipt_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Effect Receipt Id
+        original_application_state:
+          type: string
+          enum:
+          - PENDING
+          - APPLIED
+          title: Original Application State
+        months:
+          items:
+            $ref: '#/components/schemas/HrLeaveBasisMonth'
+          type: array
+          maxItems: 13
+          minItems: 1
+          title: Months
+        retry_ready:
+          type: boolean
+          title: Retry Ready
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        source_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Source Hash
+      additionalProperties: false
+      type: object
+      required:
+      - delivery
+      - application_state
+      - original_application_state
+      - months
+      - retry_ready
+      - checked_at
+      - expires_at
+      - source_hash
+      title: HrCancellationEffectInspection
   securitySchemes:
     bearerAuth:
       type: http

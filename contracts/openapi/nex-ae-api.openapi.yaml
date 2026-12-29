@@ -4431,6 +4431,399 @@ paths:
       security:
       - bearerAuth: []
       x-nex-required-user-scope: hr:leave-entitlement:adjust
+  /api/v1/hr/leave-cancellations/originals:
+    get:
+      summary: Originals
+      operationId: AE.HR.LEAVE_CANCELLATION_ORIGINAL.LIST
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Cursor
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellations/originals/{document_id}:
+    get:
+      summary: Ae Leave Cancellation Original
+      operationId: AE.HR.LEAVE_CANCELLATION_ORIGINAL.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellations/{document_id}:
+    get:
+      summary: Ae Leave Cancellation Status
+      operationId: AE.HR.LEAVE_CANCELLATION.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellations/{document_id}/effect-status:
+    get:
+      summary: Ae Leave Cancellation Operator Status
+      operationId: AE.HR.LEAVE_CANCELLATION_EFFECT.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/electronic-approval/leave-cancellations:
+    post:
+      summary: Ae Leave Cancellation Hrcancellationdraft
+      operationId: AE.HR.LEAVE_CANCELLATION.CREATE
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationDraft'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/electronic-approval/leave-cancellations/{document_id}:
+    patch:
+      summary: Ae Leave Cancellation Hrcancellationrevision
+      operationId: AE.HR.LEAVE_CANCELLATION.REVISE
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationRevision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/electronic-approval/leave-cancellations/{document_id}:submit:
+    post:
+      summary: Ae Leave Cancellation Hrcancellationsubmit
+      operationId: AE.HR.LEAVE_CANCELLATION.SUBMIT
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationSubmit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/electronic-approval/documents/{document_id}:preview-cancellation:
+    post:
+      summary: Ae Leave Cancellation Hrcancellationpreviewcommand
+      operationId: AE.HR.LEAVE_CANCELLATION.PREVIEW
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationPreviewCommand'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellations/{document_id}:retry-effect:
+    post:
+      summary: Ae Leave Cancellation Hrcancellationretry
+      operationId: AE.HR.LEAVE_CANCELLATION.RETRY_EFFECT
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationRetry'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellation-definitions:
+    post:
+      summary: Publish Cancellation
+      operationId: AE.HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationCatalogDefinition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/leave-cancellation-definitions/{definition_id}:transition:
+    post:
+      summary: Transition Cancellation
+      operationId: AE.HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION
+      parameters:
+      - name: definition_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Definition Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogTransition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
 components:
   securitySchemes:
     serviceBearer:
@@ -7940,3 +8333,260 @@ components:
       - memberships
       - coverage
       title: OrganizationHistoryInputV2
+    HrCancellationApprover:
+      properties:
+        stage_order:
+          type: integer
+          maximum: 9.0
+          exclusiveMinimum: 0.0
+          title: Stage Order
+        subject_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Subject Id
+      additionalProperties: false
+      type: object
+      required:
+      - stage_order
+      - subject_id
+      title: HrCancellationApprover
+    HrCancellationCatalogDefinition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        document_type_code:
+          type: string
+          const: HR.LEAVE.CANCEL
+          title: Document Type Code
+          default: HR.LEAVE.CANCEL
+        catalog_version:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Catalog Version
+        definition_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Definition Version
+        template_definition:
+          additionalProperties: true
+          type: object
+          title: Template Definition
+        renderer_compatibility_version:
+          type: integer
+          minimum: 2.0
+          title: Renderer Compatibility Version
+          default: 2
+        approval_policy_ref:
+          type: string
+          format: uuid
+          title: Approval Policy Ref
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - definition_id
+      - catalog_version
+      - definition_version
+      - template_definition
+      - approval_policy_ref
+      title: HrCancellationCatalogDefinition
+    HrCancellationDraft:
+      properties:
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        revision_id:
+          type: string
+          format: uuid
+          title: Revision Id
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        payload:
+          $ref: '#/components/schemas/HrLeaveCancellationRequest'
+      additionalProperties: false
+      type: object
+      required:
+      - document_id
+      - revision_id
+      - definition_id
+      - title
+      - payload
+      title: HrCancellationDraft
+    HrCancellationPreviewCommand:
+      properties:
+        selected_approvers:
+          items:
+            $ref: '#/components/schemas/HrCancellationApprover'
+          type: array
+          maxItems: 9
+          title: Selected Approvers
+      additionalProperties: false
+      type: object
+      required:
+      - selected_approvers
+      title: HrCancellationPreviewCommand
+    HrCancellationRetry:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        event_payload_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Event Payload Hash
+        expected_attempt_count:
+          type: integer
+          minimum: 1.0
+          title: Expected Attempt Count
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: ^\S(?:[\s\S]*\S)?$
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - event_id
+      - event_payload_hash
+      - expected_attempt_count
+      - reason
+      title: HrCancellationRetry
+    HrCancellationRevision:
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          title: Revision Id
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        payload:
+          $ref: '#/components/schemas/HrLeaveCancellationRequest'
+        expected_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Version
+        expected_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Revision
+      additionalProperties: false
+      type: object
+      required:
+      - revision_id
+      - title
+      - payload
+      - expected_version
+      - expected_revision
+      title: HrCancellationRevision
+    HrCancellationSubmit:
+      properties:
+        selected_approvers:
+          items:
+            $ref: '#/components/schemas/HrCancellationApprover'
+          type: array
+          maxItems: 9
+          title: Selected Approvers
+        expected_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Version
+        expected_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Expected Revision
+        content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Content Hash
+        preview_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Preview Hash
+      additionalProperties: false
+      type: object
+      required:
+      - selected_approvers
+      - expected_version
+      - expected_revision
+      - content_hash
+      - preview_hash
+      title: HrCancellationSubmit
+    HrLeaveCancellationRequest:
+      properties:
+        original_document_id:
+          type: string
+          format: uuid
+          title: Original Document Id
+        original_document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Original Document Revision
+        original_document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Original Document Content Hash
+        targets:
+          items:
+            $ref: '#/components/schemas/HrLeaveCancellationSelection'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Targets
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: ^\S(?:[\s\S]*\S)?$
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - original_document_id
+      - original_document_revision
+      - original_document_content_hash
+      - targets
+      - reason
+      title: HrLeaveCancellationRequest
+    HrLeaveCancellationSelection:
+      properties:
+        original_effect_id:
+          type: string
+          format: uuid
+          title: Original Effect Id
+        quantity_minutes:
+          type: integer
+          maximum: 1440.0
+          exclusiveMinimum: 0.0
+          title: Quantity Minutes
+      additionalProperties: false
+      type: object
+      required:
+      - original_effect_id
+      - quantity_minutes
+      title: HrLeaveCancellationSelection

@@ -1,0 +1,176 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "reviewed_source_revision": "d18853e7",
+  "source_is_clean": false,
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i2.v1.lock.json",
+  "predecessor_sha256": "sha256:8915066156824cd38bba704b0116ec6be6d1416823b884caea25bd40263c04d4",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i4.v2.lock.json",
+  "active_snapshot_sha256": "sha256:b77dbe6302485e0dea1550151ee691b0ff88ceb1b1fd950704fd9c941c9b7c60",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "changed_schema": "TenantUserCreateRequest",
+      "profile_enum_additions": [
+        "LEAVE_CANCELLATION_EMPLOYEE",
+        "LEAVE_CANCELLATION_OPERATOR"
+      ],
+      "all_other_contract_fields_preserved": true
+    },
+    {
+      "owner": "nex-ae-api",
+      "added_paths": [
+        "/api/v1/electronic-approval/documents/{document_id}:preview-cancellation",
+        "/api/v1/electronic-approval/leave-cancellations",
+        "/api/v1/electronic-approval/leave-cancellations/{document_id}",
+        "/api/v1/electronic-approval/leave-cancellations/{document_id}:submit",
+        "/api/v1/hr/leave-cancellation-definitions",
+        "/api/v1/hr/leave-cancellation-definitions/{definition_id}:transition",
+        "/api/v1/hr/leave-cancellations/originals",
+        "/api/v1/hr/leave-cancellations/originals/{document_id}",
+        "/api/v1/hr/leave-cancellations/{document_id}",
+        "/api/v1/hr/leave-cancellations/{document_id}/effect-status",
+        "/api/v1/hr/leave-cancellations/{document_id}:retry-effect"
+      ],
+      "added_schemas": [
+        "HrCancellationApprover",
+        "HrCancellationCatalogDefinition",
+        "HrCancellationDraft",
+        "HrCancellationPreviewCommand",
+        "HrCancellationRetry",
+        "HrCancellationRevision",
+        "HrCancellationSubmit",
+        "HrLeaveCancellationRequest",
+        "HrLeaveCancellationSelection"
+      ],
+      "old_operations_and_schemas_preserved": true
+    },
+    {
+      "owner": "nex-eos",
+      "added_paths": [
+        "/internal/v1/electronic-approval/documents/{document_id}:preview-cancellation",
+        "/internal/v1/hr/leave-cancellation-definitions",
+        "/internal/v1/hr/leave-cancellation-definitions/{definition_id}:transition",
+        "/internal/v1/hr/leave-cancellations/originals",
+        "/internal/v1/hr/leave-cancellations/originals/{document_id}",
+        "/internal/v1/hr/leave-cancellations/{document_id}",
+        "/internal/v1/hr/leave-cancellations/{document_id}/effect-status",
+        "/internal/v1/hr/leave-cancellations/{document_id}:retry-effect"
+      ],
+      "added_schemas": [
+        "HrCancellationApprover",
+        "HrCancellationCatalogDefinition",
+        "HrCancellationEffectStatus",
+        "HrCancellationOriginal",
+        "HrCancellationOriginalDay",
+        "HrCancellationPreviewCommand",
+        "HrCancellationRetry",
+        "HrCancellationRetryResult"
+      ],
+      "old_operations_and_schemas_preserved": true
+    },
+    {
+      "owner": "nex-hr",
+      "added_paths": [
+        "/internal/v1/leave-cancellation-effects:inspect"
+      ],
+      "added_schemas": [
+        "HrCancellationEffectInspection"
+      ],
+      "old_operations_and_schemas_preserved": true
+    }
+  ],
+  "explicit_profiles": {
+    "LEAVE_CANCELLATION_EMPLOYEE": {
+      "roles": [
+        "employee"
+      ],
+      "scopes": [
+        "workspace:use",
+        "finance:account:read",
+        "finance:budget:read",
+        "finance:budget:request",
+        "finance:budget:submit",
+        "finance:document:read",
+        "finance:journal:request-approval",
+        "finance:report:read",
+        "finance:spend-execution:record",
+        "finance:voucher-candidate:create",
+        "finance:voucher-draft:create",
+        "finance:voucher-draft:read",
+        "project:application:create",
+        "project:application:read",
+        "project:application:request-approval",
+        "project:application:submit",
+        "project:nvt_project:read",
+        "project:pnl:read",
+        "project:project:read",
+        "project:work-assignment:perform",
+        "project:work-assignment:read",
+        "project:work-code:read",
+        "hr:attendance:self:read",
+        "hr:leave:cancel"
+      ]
+    },
+    "LEAVE_CANCELLATION_OPERATOR": {
+      "roles": [
+        "employee",
+        "attendance_operator"
+      ],
+      "scopes": [
+        "workspace:use",
+        "finance:account:read",
+        "finance:budget:read",
+        "finance:budget:request",
+        "finance:budget:submit",
+        "finance:document:read",
+        "finance:journal:request-approval",
+        "finance:report:read",
+        "finance:spend-execution:record",
+        "finance:voucher-candidate:create",
+        "finance:voucher-draft:create",
+        "finance:voucher-draft:read",
+        "project:application:create",
+        "project:application:read",
+        "project:application:request-approval",
+        "project:application:submit",
+        "project:nvt_project:read",
+        "project:pnl:read",
+        "project:project:read",
+        "project:work-assignment:perform",
+        "project:work-assignment:read",
+        "project:work-code:read",
+        "hr:leave-cancellation:retry"
+      ]
+    }
+  },
+  "existing_accounts_auto_granted": false,
+  "signed_service_grants": {
+    "NEX_AE_TO_EOS_SERVICE_TOKEN": [
+      "service:call",
+      "hr:document-catalog:manage",
+      "hr:attendance-day:reconcile",
+      "hr:leave:cancel",
+      "hr:leave-cancellation:retry"
+    ],
+    "NEX_EOS_TO_HR_SERVICE_TOKEN": [
+      "service:call",
+      "hr:approval-effect:write",
+      "hr:leave-cancellation-basis:read",
+      "hr:leave-cancellation-effect:read",
+      "hr:attendance-day:reconcile",
+      "hr:attendance-day:read",
+      "hr:attendance-capacity:read"
+    ]
+  },
+  "required_migrations": {
+    "nex-eos": "2584_eos_outbox_recovery_history",
+    "nex-hr": "2711_hr_leave_cancellation_day_binding"
+  },
+  "old_v2_models_preserved": true,
+  "new_table_queue_process_count": 0,
+  "nsl_activation": false,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:abeefa0f167e7ac6155746767d3f9ddad2f26ca06b18e39cc95e53d7a70d5edf"
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "nex.hr-cancellation-public-entry-rollback.v1",
+  "activation_ref": "deployment/locks/mybee-hr-leave-cancellation-entry-activation.v2.json",
+  "activation_sha256": "sha256:3e46164e83c0519bed3092487126e551e41d781b9513c002f2a1d35c214235da",
+  "predecessor_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i2.v1.lock.json",
+  "predecessor_snapshot_sha256": "sha256:8915066156824cd38bba704b0116ec6be6d1416823b884caea25bd40263c04d4",
+  "policy": "STOP_NEW_SUBMISSIONS_KEEP_SIGNED_EXACT_EFFECT_RECOVERY",
+  "destructive_schema_rollback": false,
+  "original_and_compensation_history_preserved": true,
+  "no_grant_revival": true,
+  "content_hash": "sha256:e8d22cf5705d2363eb73f91b2a0dc356487f1a0b5c07b14c6fe7d8c742c3a476"
+}

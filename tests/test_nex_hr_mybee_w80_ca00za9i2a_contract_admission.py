@@ -33,7 +33,9 @@ def test_additive_openapi_and_exact_old_v2_contracts():
     )
     before, after = (
         yaml.safe_load(raw),
-        yaml.safe_load((ROOT / "contracts/openapi/nex-hr.openapi.yaml").read_text()),
+        yaml.safe_load(subprocess.check_output(
+            ["git", "show", "d18853e7:contracts/openapi/nex-hr.openapi.yaml"], cwd=ROOT
+        )),
     )
     assert set(after["paths"]) - set(before["paths"]) == {LEAVE_BASIS_PATH}
     for path, value in before["paths"].items():
@@ -130,6 +132,12 @@ def copy_root(tmp_path, monkeypatch):
     )
     assert "sha256:" + hashlib.sha256(archived).hexdigest() == eos["sha256"]
     (tmp_path / eos["path"]).write_bytes(archived)
+    for owner, row in snapshot["openapi"].items():
+        if owner == "nex-eos":
+            continue
+        archived_owner = original_git(["git", "show", "d18853e7:" + row["path"]], cwd=ROOT)
+        assert "sha256:" + hashlib.sha256(archived_owner).hexdigest() == row["sha256"]
+        (tmp_path / row["path"]).write_bytes(archived_owner)
     (tmp_path / "domains/mybee/compatibility/platform.lock.json").write_bytes(
         (ROOT / builder.SNAPSHOT).read_bytes()
     )

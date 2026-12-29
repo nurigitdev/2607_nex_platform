@@ -1,3 +1,5 @@
+import { createLeaveCancellationClient, type LeaveCancellationClientPort } from "./leaveCancellationClientPort";
+
 export type ElectronicApprovalState = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "CANCELLED";
 export type TemplateControl = "TEXT" | "MULTILINE_TEXT" | "DATE" | "DATE_RANGE" | "NUMBER" | "MONEY" | "SELECT" | "EMPLOYEE" | "COMPANY" | "PROJECT";
 
@@ -51,6 +53,8 @@ export interface ElectronicApprovalPreview {
   readonly effective_at: string;
   readonly required_stages: readonly {
     readonly stage_order: number;
+    readonly line_type?: "APPROVAL" | "CONSENT";
+    readonly authority_role?: string | null;
     readonly position_type: string;
     readonly candidates: readonly {
       readonly subject_id: string;
@@ -75,6 +79,7 @@ export interface ElectronicApprovalDraftCommand {
 }
 
 export interface ElectronicApprovalClientPort {
+  readonly leaveCancellation?: LeaveCancellationClientPort;
   readonly clientMode: "mock" | "fetch";
   readonly listCatalog: () => Promise<readonly ElectronicApprovalDefinition[]>;
   readonly listDocuments: (states?: readonly ElectronicApprovalState[]) => Promise<readonly ElectronicApprovalDocument[]>;
@@ -129,8 +134,9 @@ export function createElectronicApprovalClient({
   };
   const client: ElectronicApprovalClientPort = {
     clientMode: "fetch" as const,
+    leaveCancellation: createLeaveCancellationClient(request, projectDocument, projectPreview),
     async listCatalog() {
-      const payload = await request("/api/v1/electronic-approval/catalog?renderer_version=1");
+      const payload = await request("/api/v1/electronic-approval/catalog?renderer_version=2");
       if (!Array.isArray(payload.items)) throw invalidResponse();
       return payload.items.map(projectDefinition);
     },
@@ -308,6 +314,8 @@ function projectPreview(value: unknown): ElectronicApprovalPreview {
       if (!isObject(stage) || !Array.isArray(stage.candidates)) throw invalidResponse();
       return {
         stage_order: integer(stage.stage_order), position_type: text(stage.position_type),
+        ...(stage.line_type === "APPROVAL" || stage.line_type === "CONSENT" ? { line_type: stage.line_type } : {}),
+        ...(typeof stage.authority_role === "string" ? { authority_role: stage.authority_role } : {}),
         candidates: stage.candidates.map(candidate => {
           if (!isObject(candidate)) throw invalidResponse();
           return { subject_id: text(candidate.subject_id), display_name: text(candidate.display_name), authority_hash: text(candidate.authority_hash) };

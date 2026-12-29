@@ -62,6 +62,39 @@ def register_leave_cancellation_basis_routes(app):
         )
 
 
+def register_leave_cancellation_inspection_routes(app):
+    from nex_runtime.hr_effect_contracts import HrEffectDelivery
+    from nex_runtime.hr_leave_cancellation_entry_contracts import (
+        HR_CANCELLATION_INSPECT_PATH,
+        HR_CANCELLATION_INSPECT_SCOPE,
+        HrCancellationEffectInspection,
+    )
+
+    from .owner_authority_client import HrOwnerAuthorityError
+
+    @app.post(HR_CANCELLATION_INSPECT_PATH, operation_id="HR.LEAVE_CANCELLATION_EFFECT.INSPECT", response_model=HrCancellationEffectInspection)
+    def inspect_effect(payload: HrEffectDelivery, request: Request, authorization: str | None = Header(default=None)):
+        admitted = admit_service_token_from_request(request, authorization, expected_audience="nex-hr",
+            required_scopes=(DEFAULT_SERVICE_SCOPE, HR_CANCELLATION_INSPECT_SCOPE), route_class="READ")
+        if isinstance(admitted, JSONResponse):
+            admitted.headers["Cache-Control"] = "no-store"
+            return admitted
+        if admitted.service_id != "nex-eos" or admitted.token_kind != "SIGNED":
+            return _problem(ApprovalEffectError("HR_CANCELLATION_INSPECTION_CALLER_DENIED", "Only signed EOS owner reads are admitted", 403))
+        source = getattr(app.state, "hr_leave_cancellation_inspection_source", None)
+        if source is None:
+            return _problem(ApprovalEffectError("HR_CANCELLATION_INSPECTION_UNAVAILABLE", "HR inspection is unavailable", 503))
+        try:
+            result = source.inspect(payload)
+        except ApprovalEffectError as exc:
+            return _problem(exc)
+        except HrOwnerAuthorityError as exc:
+            return _problem(ApprovalEffectError(exc.code, "EOS source denied or unavailable", exc.status_code))
+        except (ValueError, TypeError, KeyError):
+            return _problem(ApprovalEffectError("HR_CANCELLATION_INSPECTION_INVALID", "Invalid cancellation source", 409))
+        return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
 def _problem(error):
     response = _effect_problem(error)
     response.headers["Cache-Control"] = "no-store"

@@ -35,6 +35,12 @@ def history_source_admitted_repository(tmp_path_factory):
     return _extract_repository(destination, "ae1da63af0cc46cc9a35f413860ab0264f223b9f")
 
 
+@pytest.fixture(scope="session")
+def cancellation_entry_predecessor_repository(tmp_path_factory):
+    destination = tmp_path_factory.mktemp("mybee-cancellation-entry-predecessor")
+    return _extract_repository(destination, "78f7c0f7c8ef630c6bf96bac23ee2b6023f221e1")
+
+
 def _extract_repository(destination, revision):
     archive = subprocess.check_output(
         [

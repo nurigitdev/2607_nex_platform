@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
     [
         ("ATTENDANCE_EMPLOYEE", {"hr:attendance:self:read"}),
         ("ATTENDANCE_MANAGER", {"hr:attendance:self:read", "hr:attendance:team:read"}),
+        ("LEAVE_CANCELLATION_EMPLOYEE", {"hr:attendance:self:read", "hr:leave:cancel"}),
+        ("LEAVE_CANCELLATION_OPERATOR", {"hr:leave-cancellation:retry"}),
         (
             "ATTENDANCE_OPERATOR",
             {

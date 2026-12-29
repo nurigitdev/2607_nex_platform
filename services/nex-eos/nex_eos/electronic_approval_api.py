@@ -84,18 +84,16 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(repository):
+            handled, result = _cancellation_command(request, authorization, tenant_id, subject_id, "create", payload)
+            if handled:
+                return result
+            return repository.create_draft(_revision_input(tenant_id, subject_id, payload, company_id=_company_id(request, tenant_id, payload)))
         return _call(
             request,
             authorization,
             "eos_electronic_approval_documents",
-            lambda repository: repository.create_draft(
-                _revision_input(
-                    tenant_id,
-                    subject_id,
-                    payload,
-                    company_id=_company_id(request, tenant_id, payload),
-                )
-            ),
+            operation,
             status_code=201,
         )
 
@@ -111,18 +109,22 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(repository):
+            items = repository.list_owner(tenant_id=tenant_id, owner_subject_id=subject_id, states=states)
+            if any(item["document_type_code"] == "HR.LEAVE.CANCEL" for item in items):
+                response = _cancellation_read(request, authorization, tenant_id, subject_id)
+                if isinstance(response, JSONResponse):
+                    return response
+                if not response:
+                    items = [item for item in items if item["document_type_code"] != "HR.LEAVE.CANCEL"]
+                else:
+                    items = [item for item in items if item["document_type_code"] != "HR.LEAVE.CANCEL" or item["company_id"] == response]
+            return {"schema_version": "eos_ea_document_list.v1", "items": items}
         return _call(
             request,
             authorization,
             "eos_electronic_approval_documents",
-            lambda repository: {
-                "schema_version": "eos_ea_document_list.v1",
-                "items": repository.list_owner(
-                    tenant_id=tenant_id,
-                    owner_subject_id=subject_id,
-                    states=states,
-                ),
-            },
+            operation,
         )
 
     @app.get(
@@ -145,6 +147,12 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
             )
             if value is None:
                 raise _not_found("Electronic approval document was not found")
+            if value["document_type_code"] == "HR.LEAVE.CANCEL":
+                response = _cancellation_read(request, authorization, tenant_id, subject_id)
+                if isinstance(response, JSONResponse):
+                    return response
+                if not response or value["company_id"] != response:
+                    raise ElectronicApprovalApiError("Current cancellation read authority denied", status_code=403)
             return value
 
         return _call(
@@ -167,25 +175,17 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(repository):
+            handled, result = _cancellation_command(request, authorization, tenant_id, subject_id, "revise", payload, document_id)
+            if handled:
+                return result
+            return repository.revise_draft(_revision_input(tenant_id, subject_id, {**payload, "document_id": document_id}, company_id=_company_id(request, tenant_id, payload)),
+                expected_version=_positive_int("expected_version", payload.get("expected_version")), expected_revision=_positive_int("expected_revision", payload.get("expected_revision")), actor_subject_id=subject_id)
         return _call(
             request,
             authorization,
             "eos_electronic_approval_documents",
-            lambda repository: repository.revise_draft(
-                _revision_input(
-                    tenant_id,
-                    subject_id,
-                    {**payload, "document_id": document_id},
-                    company_id=_company_id(request, tenant_id, payload),
-                ),
-                expected_version=_positive_int(
-                    "expected_version", payload.get("expected_version")
-                ),
-                expected_revision=_positive_int(
-                    "expected_revision", payload.get("expected_revision")
-                ),
-                actor_subject_id=subject_id,
-            ),
+            operation,
         )
 
     @app.post(
@@ -201,16 +201,16 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(service):
+            handled, result = _cancellation_command(request, authorization, tenant_id, subject_id, "approval_preview", payload, document_id)
+            if handled:
+                return result
+            return service.preview(tenant_id=tenant_id, document_id=document_id, owner_subject_id=subject_id, effective_at=_instant(payload.get("effective_at")))
         return _call(
             request,
             authorization,
             "eos_electronic_approval_workflow",
-            lambda service: service.preview(
-                tenant_id=tenant_id,
-                document_id=document_id,
-                owner_subject_id=subject_id,
-                effective_at=_instant(payload.get("effective_at")),
-            ),
+            operation,
         )
 
     @app.post(
@@ -227,6 +227,10 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         authorization: str | None = Header(default=None),
     ):
         def operation(service):
+            documents = getattr(request.app.state, "eos_electronic_approval_documents", None)
+            doc = None if documents is None else documents.get_owner(tenant_id=tenant_id, document_id=document_id, owner_subject_id=subject_id)
+            if doc is not None and doc["document_type_code"] == "HR.LEAVE.CANCEL":
+                raise ElectronicApprovalApiError("Use typed cancellation preview", status_code=409)
             preview = service.preview(
                 tenant_id=tenant_id,
                 document_id=document_id,
@@ -264,27 +268,19 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(service):
+            handled, result = _cancellation_command(request, authorization, tenant_id, subject_id, "submit", payload, document_id)
+            if handled:
+                return result
+            return service.submit(tenant_id=tenant_id, document_id=document_id, owner_subject_id=subject_id,
+                expected_version=_positive_int("expected_version", payload.get("expected_version")), expected_revision=_positive_int("expected_revision", payload.get("expected_revision")),
+                content_hash=str(payload.get("content_hash", "")), effective_at=_instant(payload.get("effective_at")), preview_hash=str(payload.get("preview_hash", "")),
+                selected_approvers=_object_list("selected_approvers", payload.get("selected_approvers")))
         return _call(
             request,
             authorization,
             "eos_electronic_approval_workflow",
-            lambda service: service.submit(
-                tenant_id=tenant_id,
-                document_id=document_id,
-                owner_subject_id=subject_id,
-                expected_version=_positive_int(
-                    "expected_version", payload.get("expected_version")
-                ),
-                expected_revision=_positive_int(
-                    "expected_revision", payload.get("expected_revision")
-                ),
-                content_hash=str(payload.get("content_hash", "")),
-                effective_at=_instant(payload.get("effective_at")),
-                preview_hash=str(payload.get("preview_hash", "")),
-                selected_approvers=_object_list(
-                    "selected_approvers", payload.get("selected_approvers")
-                ),
-            ),
+            operation,
         )
 
     @app.post(
@@ -300,18 +296,16 @@ def register_electronic_approval_routes(app: FastAPI) -> None:
         subject_id: str = Header(alias="X-NeX-Subject-Id"),
         authorization: str | None = Header(default=None),
     ):
+        def operation(repository):
+            handled, result = _cancellation_command(request, authorization, tenant_id, subject_id, "cancel", payload, document_id)
+            if handled:
+                return result
+            return repository.cancel_draft(tenant_id=tenant_id, document_id=document_id, owner_subject_id=subject_id, expected_version=_positive_int("expected_version", payload.get("expected_version")))
         return _call(
             request,
             authorization,
             "eos_electronic_approval_documents",
-            lambda repository: repository.cancel_draft(
-                tenant_id=tenant_id,
-                document_id=document_id,
-                owner_subject_id=subject_id,
-                expected_version=_positive_int(
-                    "expected_version", payload.get("expected_version")
-                ),
-            ),
+            operation,
         )
 
 
@@ -351,6 +345,7 @@ def _call(
             detail="Electronic approval persistence or authority is unavailable.",
             retryable=True,
         )
+    from .hr_leave_cancellation_basis import EosHrLeaveBasisError
     try:
         result = operation(target)
     except (
@@ -358,6 +353,7 @@ def _call(
         EosElectronicApprovalCatalogError,
         EosElectronicApprovalDocumentError,
         ElectronicApprovalWorkflowError,
+        EosHrLeaveBasisError,
     ) as exc:
         return problem_response(
             request,
@@ -367,7 +363,57 @@ def _call(
             detail=exc.detail,
             retryable=exc.retryable,
         )
-    return JSONResponse(jsonable_encoder(result), status_code=status_code)
+    except (ValueError, KeyError, TypeError):
+        return problem_response(request, status_code=422, error_code="EOS_EA_COMMAND_INVALID", title="Invalid electronic document command", detail="Typed document input is invalid", retryable=False)
+    if isinstance(result, JSONResponse):
+        return result
+    return JSONResponse(jsonable_encoder(result), status_code=status_code, headers={"Cache-Control": "no-store"})
+
+
+def _cancellation_command(request, authorization, tenant, actor, method, payload, document_id=None):
+    from nex_runtime.hr_leave_cancellation_contracts import (
+        CANCELLATION_OPERATION,
+        CANCELLATION_SCOPE,
+    )
+    if document_id is None:
+        catalog = getattr(request.app.state, "eos_electronic_approval_catalog", None)
+        value = None if catalog is None else catalog.get_definition(tenant_id=tenant, definition_id=str(payload.get("definition_id", "")))
+    else:
+        documents = getattr(request.app.state, "eos_electronic_approval_documents", None)
+        value = None if documents is None else documents.get_owner(tenant_id=tenant, document_id=document_id, owner_subject_id=actor)
+    if value is None or value["document_type_code"] != CANCELLATION_OPERATION:
+        return False, None
+    from .hr_leave_cancellation_api import admit_cancellation_caller
+    admitted = admit_cancellation_caller(request, authorization, CANCELLATION_SCOPE)
+    if isinstance(admitted, JSONResponse):
+        return True, admitted
+    entry = getattr(request.app.state, "eos_hr_cancellation_entry", None)
+    if entry is None:
+        raise ElectronicApprovalApiError("Cancellation owner dependencies unavailable", status_code=503)
+    args = {"tenant_id": tenant, "actor_subject_id": actor, "payload": payload}
+    if document_id is not None:
+        args["document_id"] = document_id
+    return True, getattr(entry, method)(**args)
+
+
+def _cancellation_read(request, authorization, tenant, actor):
+    from nex_runtime.hr_leave_cancellation_contracts import CANCELLATION_SCOPE
+
+    from .hr_leave_cancellation_api import admit_cancellation_caller
+    from .hr_leave_cancellation_basis import EosHrLeaveBasisError
+    admitted = admit_cancellation_caller(request, authorization, CANCELLATION_SCOPE)
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    entry = getattr(request.app.state, "eos_hr_cancellation_entry", None)
+    if entry is None:
+        raise ElectronicApprovalApiError("Cancellation owner unavailable", status_code=503)
+    try:
+        company, _ = entry.current(tenant, actor, CANCELLATION_SCOPE)
+    except EosHrLeaveBasisError as exc:
+        if exc.status_code == 403:
+            return False
+        raise
+    return company
 
 
 def _revision_input(

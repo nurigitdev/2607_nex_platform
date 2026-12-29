@@ -48,7 +48,7 @@ def require_cancellation_definition(sessions, tenant, definition_id):
     if (
         definition is None
         or definition["handler_key"] != CANCELLATION_HANDLER
-        or definition["activation"]["state"] != "ADMITTED_INACTIVE"
+        or definition["activation"]["state"] not in {"ADMITTED_INACTIVE", "ACTIVE"}
     ):
         raise EosHrLeaveBasisError(
             "HR_CANCELLATION_DEFINITION_DENIED",
@@ -236,6 +236,7 @@ class EosHrLeaveCancellationService:
             expected_version=expected_version,
             expected_revision=expected_revision,
             changed_at=self._clock(),
+            _cancellation=True,
         )
 
     def _document(self, sessions, tenant, document_id, actor):
@@ -292,6 +293,9 @@ class EosHrLeaveCancellationService:
             revision_no=document["current_revision_no"],
             selected_approvers=selected,
         )
+        # Review CAS binds authority/choices, not the instant of an equivalent lookup.
+        review_line_hash = semantic_sha256_hash_ref({"domain": "eos.hr-cancellation-review-line.v1",
+            "line": {key: value for key, value in line.items() if key not in {"preview_hash", "approval_line_hash"}}})
         quantities = committed_quantities(
             session, tenant=tenant, request=request, lock=lock
         )
@@ -302,7 +306,7 @@ class EosHrLeaveCancellationService:
             request,
             policy,
             approval,
-            line["approval_line_hash"],
+            review_line_hash,
             quantities,
         ), approval_preview
 
@@ -397,7 +401,8 @@ class EosHrLeaveCancellationService:
                 revision_hash=authorization,
                 checked_at=now,
                 expires_at=min(now + timedelta(seconds=60), facts.expires_at),
-                company_authority_hash=context["authority_hash"],
+                company_authority_hash=semantic_sha256_hash_ref({"domain": "eos.hr-cancellation-company-binding.v1",
+                    "authority": {key: value for key, value in context.items() if key not in {"effective_at", "authority_hash"}}}),
             ),
             "blocking_codes": sorted(codes),
             "ready_to_submit": not codes,
@@ -467,7 +472,7 @@ class EosHrLeaveCancellationService:
                     expected_version=expected_version,
                     expected_revision=expected_revision,
                     content_hash=content_hash,
-                    effective_at=self._clock(),
+                    effective_at=datetime.fromisoformat(approval["effective_at"].replace("Z", "+00:00")),
                     preview_hash=approval["preview_hash"],
                     selected_approvers=selected_approvers,
                     session=session,

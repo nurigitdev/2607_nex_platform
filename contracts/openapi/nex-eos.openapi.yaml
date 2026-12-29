@@ -4756,6 +4756,413 @@ paths:
       - electronic-approval-effect:read
       x-nex-caller-service-ids:
       - nex-hr
+  /internal/v1/hr/leave-cancellations/originals:
+    get:
+      summary: Originals
+      operationId: HR.LEAVE_CANCELLATION_ORIGINAL.LIST
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Cursor
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellations/originals/{document_id}:
+    get:
+      summary: Original
+      operationId: HR.LEAVE_CANCELLATION_ORIGINAL.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrCancellationOriginal'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/electronic-approval/documents/{document_id}:preview-cancellation:
+    post:
+      summary: Preview
+      operationId: HR.LEAVE_CANCELLATION.PREVIEW
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationPreviewCommand'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellations/{document_id}:
+    get:
+      summary: Status
+      operationId: HR.LEAVE_CANCELLATION.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrCancellationEffectStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellations/{document_id}/effect-status:
+    get:
+      summary: Operator Status
+      operationId: HR.LEAVE_CANCELLATION_EFFECT.GET
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrCancellationEffectStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellations/{document_id}:retry-effect:
+    post:
+      summary: Retry
+      operationId: HR.LEAVE_CANCELLATION.RETRY_EFFECT
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationRetry'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrCancellationRetryResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellation-definitions:
+    post:
+      summary: Hr Product Publish Cancellation
+      operationId: HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH
+      parameters:
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCancellationCatalogDefinition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
+  /internal/v1/hr/leave-cancellation-definitions/{definition_id}:transition:
+    post:
+      summary: Hr Product Transition Cancellation
+      operationId: HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION
+      parameters:
+      - name: definition_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Definition Id
+      - name: X-NeX-Tenant-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Tenant-Id
+      - name: X-NeX-Subject-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: X-Nex-Subject-Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrCatalogTransition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-nex-owner-slice: W80-CA00Z-A.9I.4
+      x-nex-signed-only: true
+      x-nex-service-caller: nex-ae-api
 components:
   securitySchemes:
     serviceBearer:
@@ -8388,3 +8795,354 @@ components:
       - delivery
       - authority
       title: HrLeaveCancellationSource
+    HrCancellationApprover:
+      properties:
+        stage_order:
+          type: integer
+          maximum: 9.0
+          exclusiveMinimum: 0.0
+          title: Stage Order
+        subject_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Subject Id
+      additionalProperties: false
+      type: object
+      required:
+      - stage_order
+      - subject_id
+      title: HrCancellationApprover
+    HrCancellationCatalogDefinition:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        definition_id:
+          type: string
+          format: uuid
+          title: Definition Id
+        document_type_code:
+          type: string
+          const: HR.LEAVE.CANCEL
+          title: Document Type Code
+          default: HR.LEAVE.CANCEL
+        catalog_version:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Catalog Version
+        definition_version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Definition Version
+        template_definition:
+          additionalProperties: true
+          type: object
+          title: Template Definition
+        renderer_compatibility_version:
+          type: integer
+          minimum: 2.0
+          title: Renderer Compatibility Version
+          default: 2
+        approval_policy_ref:
+          type: string
+          format: uuid
+          title: Approval Policy Ref
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - definition_id
+      - catalog_version
+      - definition_version
+      - template_definition
+      - approval_policy_ref
+      title: HrCancellationCatalogDefinition
+    HrCancellationEffectStatus:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-leave-cancellation-status.v1
+          title: Schema Version
+          default: eos.hr-leave-cancellation-status.v1
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        approval_state:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+          title: Approval State
+        effect_state:
+          type: string
+          enum:
+          - NOT_REQUESTED
+          - AWAITING_APPROVAL
+          - REJECTED
+          - AWAITING_EFFECT
+          - BLOCKED
+          - APPLIED
+          title: Effect State
+        delivery_state:
+          type: string
+          enum:
+          - NOT_REQUESTED
+          - PENDING
+          - BLOCKED
+          - PUBLISHED
+          title: Delivery State
+          default: NOT_REQUESTED
+        event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Event Id
+        event_payload_hash:
+          anyOf:
+          - type: string
+            pattern: ^sha256:[0-9a-f]{64}$
+          - type: 'null'
+          title: Event Payload Hash
+        attempt_count:
+          type: integer
+          minimum: 0.0
+          title: Attempt Count
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        reopen_required:
+          type: boolean
+          title: Reopen Required
+        can_retry:
+          type: boolean
+          title: Can Retry
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - actor_subject_id
+      - document_id
+      - company_id
+      - document_revision
+      - approval_state
+      - effect_state
+      - attempt_count
+      - reopen_required
+      - can_retry
+      title: HrCancellationEffectStatus
+    HrCancellationOriginal:
+      properties:
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        document_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Document Revision
+        document_content_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Document Content Hash
+        title:
+          type: string
+          title: Title
+        days:
+          items:
+            $ref: '#/components/schemas/HrCancellationOriginalDay'
+          type: array
+          maxItems: 366
+          minItems: 1
+          title: Days
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - actor_subject_id
+      - document_id
+      - document_revision
+      - document_content_hash
+      - title
+      - days
+      title: HrCancellationOriginal
+    HrCancellationOriginalDay:
+      properties:
+        effect_id:
+          type: string
+          format: uuid
+          title: Effect Id
+        leave_date:
+          type: string
+          format: date
+          title: Leave Date
+        leave_class:
+          type: string
+          title: Leave Class
+        original_minutes:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Original Minutes
+        committed_cancelled_minutes:
+          type: integer
+          minimum: 0.0
+          title: Committed Cancelled Minutes
+        remaining_minutes:
+          type: integer
+          minimum: 0.0
+          title: Remaining Minutes
+        application_state:
+          type: string
+          enum:
+          - APPLIED
+          - PENDING
+          title: Application State
+      additionalProperties: false
+      type: object
+      required:
+      - effect_id
+      - leave_date
+      - leave_class
+      - original_minutes
+      - committed_cancelled_minutes
+      - remaining_minutes
+      - application_state
+      title: HrCancellationOriginalDay
+    HrCancellationPreviewCommand:
+      properties:
+        selected_approvers:
+          items:
+            $ref: '#/components/schemas/HrCancellationApprover'
+          type: array
+          maxItems: 9
+          title: Selected Approvers
+      additionalProperties: false
+      type: object
+      required:
+      - selected_approvers
+      title: HrCancellationPreviewCommand
+    HrCancellationRetry:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        event_payload_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Event Payload Hash
+        expected_attempt_count:
+          type: integer
+          minimum: 1.0
+          title: Expected Attempt Count
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: ^\S(?:[\s\S]*\S)?$
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - event_id
+      - event_payload_hash
+      - expected_attempt_count
+      - reason
+      title: HrCancellationRetry
+    HrCancellationRetryResult:
+      properties:
+        schema_version:
+          type: string
+          const: eos.hr-leave-cancellation-retry.v1
+          title: Schema Version
+          default: eos.hr-leave-cancellation-retry.v1
+        tenant_id:
+          type: string
+          title: Tenant Id
+        actor_subject_id:
+          type: string
+          title: Actor Subject Id
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        event_payload_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Event Payload Hash
+        attempt_count:
+          type: integer
+          minimum: 1.0
+          title: Attempt Count
+        recovery_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Recovery Hash
+        accepted_state:
+          type: string
+          const: PENDING
+          title: Accepted State
+          default: PENDING
+        replayed:
+          type: boolean
+          title: Replayed
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      - actor_subject_id
+      - company_id
+      - document_id
+      - request_id
+      - event_id
+      - event_payload_hash
+      - attempt_count
+      - recovery_hash
+      - replayed
+      title: HrCancellationRetryResult

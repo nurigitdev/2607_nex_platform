@@ -39,6 +39,7 @@ from .employee_directory_api import register_employee_directory_routes
 from .finance_v2_api import register_finance_v2_routes
 from .fx_api import register_fx_rate_routes
 from .hr_product_api import register_hr_product_routes
+from .hr_leave_cancellation_api import register_hr_cancellation_routes
 from .hr_product_commands import EosHrProductCommands
 from .hr_workforce_api import register_hr_workforce_routes
 from .legal_entity_api import register_legal_entity_routes
@@ -116,6 +117,7 @@ def create_eos_app(
     app.state.eos_hr_workforce_authority = dependencies.hr_workforce_authority_service
     app.state.eos_hr_approval_effect_source = dependencies.hr_approval_effect_source
     app.state.eos_hr_leave_cancellation_basis = dependencies.hr_leave_cancellation_basis
+    app.state.eos_hr_cancellation_entry = dependencies.hr_cancellation_entry
     app.state.eos_organization_history_admissions = (
         dependencies.organization_history_admissions
     )
@@ -304,6 +306,7 @@ def create_eos_app(
     register_employee_directory_routes(app)
     register_hr_workforce_routes(app)
     register_hr_product_routes(app)
+    register_hr_cancellation_routes(app)
     register_tenant_business_foundation_routes(app)
     register_project_application_routes(app)
     register_project_routes(app)

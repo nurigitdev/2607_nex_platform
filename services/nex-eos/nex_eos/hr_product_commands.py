@@ -133,6 +133,38 @@ class EosHrProductCommands:
         }
 
     def transition(self, definition_id, *, tenant_id, actor_subject_id, payload):
+        return self._transition(definition_id, tenant_id=tenant_id, actor_subject_id=actor_subject_id, payload=payload)
+
+    def transition_cancellation(self, definition_id, *, tenant_id, actor_subject_id, payload):
+        return self._transition(definition_id, tenant_id=tenant_id, actor_subject_id=actor_subject_id, payload=payload, cancellation=True)
+
+    def publish_cancellation(self, *, tenant_id, actor_subject_id, payload):
+        from nex_runtime.hr_leave_cancellation_contracts import (
+            CANCELLATION_HANDLER,
+            CANCELLATION_OPERATION,
+            CANCELLATION_SCOPE,
+        )
+        from nex_runtime.hr_leave_cancellation_entry_contracts import (
+            HrCancellationCatalogDefinition,
+        )
+
+        from .electronic_approval_inventory import (
+            GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS,
+        )
+        command = HrCancellationCatalogDefinition.model_validate(payload)
+        self._context(tenant_id, actor_subject_id, command.company_id)
+        self._policy(tenant_id, command.approval_policy_ref, CANCELLATION_OPERATION, self.clock())
+        value = replace(candidate_definition_input(next(item for item in GOVERNED_ELECTRONIC_APPROVAL_EXTENSIONS if item.document_type_code == CANCELLATION_OPERATION),
+            tenant_id=tenant_id, catalog_version=command.catalog_version, actor_subject_id=actor_subject_id),
+            definition_id=str(command.definition_id), definition_version=command.definition_version,
+            template_definition=command.template_definition, renderer_compatibility_version=command.renderer_compatibility_version,
+            handler_key=CANCELLATION_HANDLER, oa_action=CANCELLATION_SCOPE, approval_policy_ref=str(command.approval_policy_ref), activation_blockers=())
+        result = self.catalog.append_definition(value)
+        if result["definition_id"] != str(command.definition_id):
+            raise HrProductCommandError("HR_CATALOG_IDENTITY_CONFLICT", "Definition version belongs to another identity", 409)
+        return {**result, "company_id": str(command.company_id), "actor_subject_id": actor_subject_id, "canonical_operation_id": "HR.LEAVE_CANCELLATION_DEFINITION.PUBLISH"}
+
+    def _transition(self, definition_id, *, tenant_id, actor_subject_id, payload, cancellation=False):
         command = HrCatalogTransition.model_validate(payload)
         self._context(tenant_id, actor_subject_id, command.company_id)
         value = self.catalog.get_definition(
@@ -144,13 +176,19 @@ class EosHrProductCommands:
                 "Definition is outside Tenant authority",
                 404,
             )
-        if value["handler_key"] != HR_EFFECT_HANDLER:
+        from nex_runtime.hr_leave_cancellation_contracts import CANCELLATION_HANDLER
+        if value["handler_key"] != (CANCELLATION_HANDLER if cancellation else HR_EFFECT_HANDLER):
             raise HrProductCommandError(
                 "HR_CATALOG_HANDLER_DENIED",
                 "Only admitted typed HR definitions are managed here",
                 403,
             )
-        require_effect_template(value)
+        if cancellation:
+            from .hr_leave_cancellation import require_cancellation_definition
+            if value["activation"]["state"] in {"ADMITTED_INACTIVE", "ACTIVE"}:
+                require_cancellation_definition(self.catalog._session_factory, tenant_id, str(definition_id))
+        else:
+            require_effect_template(value)
         self._policy(
             tenant_id,
             value["approval_policy_ref"],
@@ -184,7 +222,7 @@ class EosHrProductCommands:
             **value,
             "company_id": str(command.company_id),
             "actor_subject_id": actor_subject_id,
-            "canonical_operation_id": "HR.DOCUMENT_DEFINITION.TRANSITION",
+            "canonical_operation_id": "HR.LEAVE_CANCELLATION_DEFINITION.TRANSITION" if cancellation else "HR.DOCUMENT_DEFINITION.TRANSITION",
             "replayed": replayed,
         }
 

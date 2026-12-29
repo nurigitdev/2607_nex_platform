@@ -1,0 +1,55 @@
+{
+  "schema_version": "nex.mybee.platform-lock.v1",
+  "slice_id": "S0-01",
+  "status": "PINNED_FOR_PHASE1_ENTRY",
+  "platform": {
+    "repository": "nurigitdev/2607_nex_platform",
+    "master_baseline_commit": "9fe6ddb151bd121c8fb66fbde62cc24cca29eddb",
+    "frozen_authority_sha256": "sha256:3bc08ce2b50a89150a45f25b292b8159f16ac2009707eee828fc438d82329f2a"
+  },
+  "openapi": {
+    "nex-oa": {
+      "path": "contracts/openapi/nex-oa.openapi.yaml",
+      "sha256": "sha256:2efac18fdcfd8c65627b7f661fa62d6f91ff1a60993b1891070119f75ed4bafd"
+    },
+    "nex-ae-api": {
+      "path": "contracts/openapi/nex-ae-api.openapi.yaml",
+      "sha256": "sha256:8bca6adc9e2ad8c729350c28a96a2eed18ad5c873fbcf5ca98485fa892cf55cb"
+    },
+    "nex-wc": {
+      "path": "contracts/openapi/nex-wc.openapi.yaml",
+      "sha256": "sha256:74d75d6ffe838f94a6777905e250a3abf85de7d590a2f2b7f7d30ac702cc8da4"
+    },
+    "nex-eos": {
+      "path": "contracts/openapi/nex-eos.openapi.yaml",
+      "sha256": "sha256:46437a1167718a22217cd848dccbf2cb1144baead6859e0021d4f59c88350071"
+    },
+    "nex-wa": {
+      "path": "contracts/openapi/nex-wa.openapi.yaml",
+      "sha256": "sha256:122cba18fa2e0bf1aa7225d273a4c19ef67c3232af4b3376d04473b927e1a524"
+    },
+    "nex-hr": {
+      "path": "contracts/openapi/nex-hr.openapi.yaml",
+      "sha256": "sha256:b588f6fb1e3292ae9cc0928f8cbaf9d25619828695227b3f8b8f477873d8d8c3"
+    }
+  },
+  "nsl_runtime": {
+    "lock_path": "deployment/locks/nsl-v0.2.1-wheel.json",
+    "lock_sha256": "sha256:7efa6376602f1c89951657ba170a51ae7157189a0f46e607cebbb9ef949964ea",
+    "distribution": "nex-skill-language",
+    "package_version": "0.2.1",
+    "source_revision": "d53658ec2ab0b42e995fe0ebe80badd53218feec",
+    "wheel_sha256": "sha256:a89ce5fde1a32749565ba0906a2f1faf1d440ff6db2dfc07c0b2a581378507cb"
+  },
+  "compatibility_snapshot": {
+    "snapshot_id": "mybee-w80-ca00za9i4-public-cancellation.v2",
+    "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i4.v2.lock.json",
+    "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i2.v1.lock.json",
+    "admission_ref": "contracts/admissions/mybee/w80_leave_cancellation_public_entry_platform_compatibility.v2.json",
+    "runtime_activation": false,
+    "installed_acceptance_passed": false,
+    "stage_b_entry": "BLOCK",
+    "supersedes_ref": "domains/mybee/compatibility/platform.ca00za9i4.v1.lock.json",
+    "supersedes_sha256": "sha256:a02da598198c2b6ff9b08b0eac4867d85997082727cb8ce6dcd8c8a768095ed3"
+  }
+}

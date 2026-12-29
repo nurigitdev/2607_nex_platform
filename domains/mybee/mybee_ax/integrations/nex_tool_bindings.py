@@ -609,6 +609,7 @@ def _verify_temporal_read_operation_admission(
         "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v4.json",
         "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v5.json",
         "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v6.json",
+        "deployment/locks/ae-mybee-w80-ca00yb7-organization-read-artifact-admission.v7.json",
     )
     admitted_paths = (
         "deployment/locks/ae-mybee-w80-ca00wb-temporal-read-artifact-admission.v1.json",

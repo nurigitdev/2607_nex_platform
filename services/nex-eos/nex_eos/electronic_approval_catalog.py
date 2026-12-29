@@ -804,7 +804,16 @@ def _require_activation_ready(
         definition["document_type_code"] == CANCELLATION_OPERATION
         or definition["handler_key"] == CANCELLATION_HANDLER
     ):
-        raise _admission_denied("Cancellation runtime is not admitted by A.9I.1")
+        if definition["renderer_compatibility_version"] < 2:
+            raise _admission_denied("Cancellation runtime is not admitted without the version-2 renderer")
+        if definition["document_type_code"] != CANCELLATION_OPERATION or definition["handler_key"] != CANCELLATION_HANDLER or definition["oa_action"] != CANCELLATION_SCOPE:
+            raise _admission_denied("Cancellation operation/handler/action differs")
+        try:
+            policy = HrLeaveCancellationPolicy.model_validate(definition["template_definition"]["handler_policy"])
+            if str(policy.approval_policy_id) != definition["approval_policy_ref"]:
+                raise ValueError("Policy binding differs")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise _admission_denied("Cancellation policy is not admitted") from exc
     if blockers:
         raise _admission_denied("Activation blockers remain")
     if effective_from is None:
