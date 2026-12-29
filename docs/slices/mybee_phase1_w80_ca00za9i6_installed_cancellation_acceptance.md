@@ -65,3 +65,20 @@ month reclose, consistent backup/restore, AG observation or grant Stage B.
   validation and the manifest are unchanged.
 - Ruff, JavaScript syntax and `git diff --check` pass. These are unit/source
   checks, not installed trust, browser, authority, effect or Full Gate acceptance.
+
+## Installed Attempt Ledger
+
+- r1 at `277758f0`: current-source 10-image OCI and AE product runtime builds
+  PASS. Actual signed setup/history/month close and explicit Role/Group duty
+  composition PASS, with ten sequential screenshots. The additional runner
+  attempted to publish another original leave definition at the already used
+  version 1, correctly returning `409 EA_DOCUMENT_CATALOG_CONFLICT`.
+- Correct only the input composition: G setup publishes its existing definition
+  with the requested five leave classes; I.6 reuses that exact definition ID and
+  verifies its public catalog metadata instead of publishing a duplicate.
+  Default G/H.4 input remains ANNUAL_LEAVE-only. No product catalog constraint,
+  handler, migration, privilege or immutable lock is relaxed.
+- r1 public snapshots unchanged; all nine public row/schema digests match and
+  isolated schemas, containers, networks and volumes are removed. Preserve
+  `mybee-w80-ca00za9i6-installed-cancellation-r1.json`, the originals failure
+  receipt, ten images and private DEBUG manifest; do not relabel r1 PASS.

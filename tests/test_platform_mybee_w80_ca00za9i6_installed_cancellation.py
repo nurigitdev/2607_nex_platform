@@ -25,6 +25,7 @@ def test_guard_profile_and_sequential_screen_input(monkeypatch):
         assert journey.run_acceptance(env, execute=execute)["executed"] is False
     config = journey.build_profile("unit-i6")
     assert config["screen_sequence_start"] == 1 and len(config["leave_classes"]) == 5
+    assert config["leave_definition_id"] == config["definition_id"]
     assert date.fromisoformat(config["leave_end"]) - date.fromisoformat(
         config["leave_start"]
     ) == timedelta(days=1)
@@ -334,7 +335,11 @@ def test_hooks_preserve_composition_restore_owner_on_failure_and_refuse_drift(
 def test_public_selector_helpers_never_invent_authority_or_reuse_fully_cancelled_days():
     script = """
 import assert from 'node:assert/strict';
-import {selectedApprovers,cancellationInput} from './apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9i6Cancellation.mjs';
+import {selectedApprovers,cancellationInput,requireLeaveDefinition} from './apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9i6Cancellation.mjs';
+const definition={definition_id:'existing',document_type_code:'HR.LEAVE.REQUEST',template_definition:{fields:[{key:'leave_class',options:['ANNUAL_LEAVE']}]}};
+assert.equal(requireLeaveDefinition({items:[definition]},{leave_definition_id:'existing',leave_classes:['ANNUAL_LEAVE']}),definition);
+assert.throws(()=>requireLeaveDefinition({items:[]},{leave_definition_id:'existing',leave_classes:['ANNUAL_LEAVE']}));
+assert.throws(()=>requireLeaveDefinition({items:[definition]},{leave_definition_id:'existing',leave_classes:['SUMMER_LEAVE']}));
 const stage={stage_order:1,line_type:'APPROVAL',candidates:[{subject_id:'leader'}]};
 assert.deepEqual(selectedApprovers({required_stages:[stage,{stage_order:2,line_type:'CONSENT',candidates:[]}]},'leader'),[{stage_order:1,subject_id:'leader'}]);
 assert.throws(()=>selectedApprovers({required_stages:[]},'leader'));

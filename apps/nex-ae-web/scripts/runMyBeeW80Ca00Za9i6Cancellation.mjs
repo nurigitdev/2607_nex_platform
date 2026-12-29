@@ -23,6 +23,13 @@ export function cancellationInput(original, { firstOnly = false, minutes = null 
     targets: selected.map(day => ({ original_effect_id: day.effect_id, quantity_minutes: minutes ?? day.remaining_minutes })) };
 }
 
+export function requireLeaveDefinition(catalog, config) {
+  const definition = catalog.items?.find(row => row.definition_id === config.leave_definition_id && row.document_type_code === "HR.LEAVE.REQUEST");
+  const choices = definition?.template_definition?.fields?.find(field => field.key === "leave_class")?.options;
+  if (!Array.isArray(choices) || config.leave_classes.some(kind => !choices.includes(kind))) throw new Error("HR_I6_EXISTING_LEAVE_DEFINITION_DIFFERS");
+  return definition;
+}
+
 export async function runCancellationBrowser(config, phase, env = process.env) {
   const browser = await chromium.launch({ headless: env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
     executablePath: env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/google-chrome",
@@ -190,13 +197,7 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
           ...(target_state === "ACTIVE" ? { effective_from: config.activation_time } : {}) });
         return definition;
       }
-      await activate(`${hrPath}/document-definitions`, { company_id: config.company_id, definition_id: config.leave_definition_id,
-        document_type_code: "HR.LEAVE.REQUEST", catalog_version: "hr-installed-cancellation", definition_version: 1,
-        approval_policy_ref: config.approval_policy_id, template_definition: { template_kind: "FIELD_LIST",
-          title: { default: "휴가 신청", editable: true, required: true }, fields: [
-            { key: "leave_class", label: "휴가 종류", control: "SELECT", required: true, options: config.leave_classes },
-            { key: "leave_dates", label: "휴가일", control: "DATE_RANGE", required: true },
-            { key: "quantity_minutes", label: "휴가 분", control: "NUMBER", required: true }] } });
+      requireLeaveDefinition(await request(page, "GET", `${ea}/catalog?renderer_version=2`), config);
       await activate(`${hrPath}/leave-cancellation-definitions`, { company_id: config.company_id, definition_id: config.cancel_definition_id,
         document_type_code: "HR.LEAVE.CANCEL", catalog_version: "hr-installed-cancellation", definition_version: 1,
         approval_policy_ref: config.cancel_policy_id, renderer_compatibility_version: 2,

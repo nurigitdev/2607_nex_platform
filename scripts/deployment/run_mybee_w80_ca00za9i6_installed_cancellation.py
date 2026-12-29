@@ -46,12 +46,12 @@ def build_profile(project):
         original_minutes=480,
         partial_minutes=120,
         leave_classes=list(LEAVE_CLASSES),
+        leave_definition_id=config["definition_id"],
     )
     for name in (
         "cancel_policy_id",
         "cancel_rules_id",
         "cancel_definition_id",
-        "leave_definition_id",
     ):
         config[name] = str(uuid4())
     return config
