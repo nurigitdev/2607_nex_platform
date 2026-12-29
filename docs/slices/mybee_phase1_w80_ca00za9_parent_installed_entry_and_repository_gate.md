@@ -310,3 +310,46 @@ I.6 installed signed grants/OA sessions, current-source OCI/Compose, actual
 numbered Playwright/DEBUG evidence and Repository Full Gate remain separate.
 Parent A.9 stays `NOT_GRANTED`; Stage B stays `BLOCK`. I.5 adds tests/docs only
 and performs no commit or push.
+
+## Subsequent I.6 Installed Entry Audit
+
+The [I.6 source/entry audit](mybee_phase1_w80_ca00za9i6_installed_entry_authority_audit.md)
+at `a3396cd8` finds no admitted user-create profile for the public HR catalog's
+`hr:document:submit` requester action, nor an explicit HR-consent profile. A
+new Tenant cannot construct those missing duties through its current Role
+delegation allowlist. Five supported profile commands and a supported Role
+control pass against actual isolated OA PostgreSQL; four HR scope-upsert
+attempts return typed 403 refusals without authorization-snapshot mutation.
+All nine public inventories are unchanged and the generated schema is removed.
+
+This is an owner-command diagnostic, not installed AE/browser/session evidence.
+No hidden membership grant, unrelated profile substitution or weakened action
+is used. Review the proposed I.6A explicit human-HR provisioning boundary before
+resuming current-source OCI/Compose, numbered Playwright/DEBUG and Repository
+Full Gate. No new installed run or Full Gate is claimed by this audit. I.6 and
+parent A.9 remain NOT_GRANTED; Stage B remains BLOCK.
+
+## Subsequent I.6A Human Authority Closure
+
+The [I.6A corrective record](mybee_phase1_w80_ca00za9i6a_hr_authority_provisioning.md)
+resolves the preceding provisioning blocker with explicit HR requester/consent
+profiles, exact reviewed Role/Group actions, current OA/session revocation and
+requester-excluded SoD. PostgreSQL exposes a case-normalization lookup defect;
+the minimal shared memory/SQL correction preserves exact Tenant/subject IDs
+while normalizing Role/Group IDs. No table, migration, queue or process is added.
+
+Actual public-AE/signed-OA HTTPS provisioning and OA/WC PostgreSQL pass both
+protected cases. OA Gate: 5/5, 1,484 PASS/19 existing opt-in skips,
+96.856884%/94.818304%; strict HR: 5/5, 867/no skips,
+99.483440%/98.387097%, unchanged 98%/96% floors/exclusions and no coverage merge.
+Nine public data/structure/schema observations match; isolated residue is zero.
+The additive admission changes only two OA profile enum values, preserving
+historical immutable artifacts, service grants, EOS/HR APIs and NSL releases.
+OCI staging/admission, React selector, typecheck and build proofs remain
+separate from installed image/session/approval/effect acceptance.
+
+I.6A is CLOSED at its protected authority/component boundary; I.6 may resume
+current-source installed acceptance and Repository Full Gate. No such new run
+has been executed here. Parent A.9 stays NOT_GRANTED and Stage B BLOCK; do not
+erase the preceding failed-entry audit or promote component proof to installed
+PASS. I.6A performs no commit or push.

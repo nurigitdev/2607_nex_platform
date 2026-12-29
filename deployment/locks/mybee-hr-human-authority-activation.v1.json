@@ -1,0 +1,15 @@
+{
+  "schema_version": "nex.hr-human-authority-activation.v1",
+  "activation_id": "W80-CA00Z-A.9I.6A",
+  "admission_ref": "contracts/admissions/mybee/w80_hr_human_authority_platform_compatibility.v1.json",
+  "admission_sha256": "sha256:ed59e570a0cca63ae05c87fc9e31b3efc323170fc1b43b758e9720ecbc70e912",
+  "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i6a.v1.lock.json",
+  "snapshot_sha256": "sha256:1753215b3c5e8034155336d75d7ab60f3b06b52ef207db689a1f257ef62b33c8",
+  "automatic_account_grants": false,
+  "automatic_tenant_catalog_activation": false,
+  "existing_account_assignment": "EXPLICIT_TENANT_ROLE_GROUP_COMMANDS",
+  "current_oa_and_requester_excluded_sod_required": true,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:a14025de16e1528fd1841877e4f609d43ed1329a076dfa4a9fd5867ac76299ec"
+}

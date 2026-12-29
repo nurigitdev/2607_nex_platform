@@ -127,7 +127,7 @@ def render_profiles(before):
         "authority_profile"
     ]["enum"]
     additions = ["LEAVE_CANCELLATION_EMPLOYEE", "LEAVE_CANCELLATION_OPERATOR"]
-    if set(profiles) != set(OA_HUMAN_AUTHORITY_PROFILES) - set(additions):
+    if set(profiles) & set(additions) or not set(profiles).issubset(OA_HUMAN_AUTHORITY_PROFILES):
         raise ValueError("Unreviewed OA authority profile delta")
     node = yaml.compose(before)
     for key in (
@@ -154,7 +154,7 @@ def render_profiles(before):
     }
 
 
-def build(*, write_contracts=False):
+def build(*, write_contracts=False, historical=False):
     previous = (ROOT / PREVIOUS).read_bytes()
     snapshot = deepcopy(json.loads(previous))
     live = live_contracts()
@@ -173,8 +173,13 @@ def build(*, write_contracts=False):
             if owner in OWNERS
             else (old, None)
         )
-        current = (ROOT / path).read_bytes()
+        current = (
+            subprocess.check_output(["git", "show", "a3396cd8:" + path], cwd=ROOT)
+            if historical else (ROOT / path).read_bytes()
+        )
         if write_contracts:
+            if historical:
+                raise ValueError("Historical verification cannot rewrite contracts")
             if current not in {old, expected}:
                 raise ValueError("Refusing to overwrite unreviewed API drift")
             (ROOT / path).write_bytes(expected)
@@ -273,6 +278,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
+    alias = ROOT / "domains/mybee/compatibility/platform.lock.json"
+    from scripts.quality import build_mybee_w80_ca00za9i6a_compatibility as successor
+    promoted = json.loads(alias.read_bytes()).get("compatibility_snapshot", {}).get("snapshot_ref") == successor.SNAPSHOT
+    if promoted:
+        original_root = successor.ROOT
+        try:
+            successor.ROOT = ROOT
+            successor.main([])
+        finally:
+            successor.ROOT = original_root
+        for path, value in build(historical=True).items():
+            if (ROOT / path).read_bytes() != _bytes(value):
+                raise ValueError("Immutable historical entry admission drift")
+        print("mybee_w80_ca00za9i4_compatibility=pass historical=true active_successor=verified")
+        return
     documents = build(write_contracts=args.write)
     for path, value in documents.items():
         if args.write:

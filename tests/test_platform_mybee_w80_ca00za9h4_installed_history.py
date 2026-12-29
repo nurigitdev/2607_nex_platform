@@ -74,6 +74,7 @@ console.log('case_selector_unit=pass');
     "mode",
     [
         "pass",
+        "extended",
         "browser-fail",
         "native-drift",
         "closed-drift",
@@ -191,14 +192,21 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
         with pytest.raises(RuntimeError, match="HR_HISTORY_TEST_RESIDUE"):
             history.run_acceptance({history.EXECUTION_ENV: "1"}, execute=True)
     else:
-        receipt = history.run_acceptance({history.EXECUTION_ENV: "1"}, execute=True)
+        extensions = {}
+        if mode == "extended":
+            extensions = {
+                "profile_builder": lambda project: {**history.build_profile(project), "screen_sequence_start": 1},
+                "after_setup_hook": lambda **kwargs: phases.append("after-setup") or {"scope": "UNIT_ONLY"},
+                "after_restart_hook": lambda **kwargs: phases.append("after-restart") or {"scope": "UNIT_ONLY"},
+            }
+        receipt = history.run_acceptance({history.EXECUTION_ENV: "1"}, execute=True, **extensions)
         assert receipt["cleanup"]["zero_residue"]
         assert receipt["parent_a9_installed_acceptance"] == "NOT_GRANTED"
-        assert receipt["status"] == ("UNIT_ONLY" if mode == "pass" else "FAIL")
+        assert receipt["status"] == ("UNIT_ONLY" if mode in {"pass", "extended"} else "FAIL")
         assert "private-unit-failure" not in json.dumps(receipt)
     assert len(inventory_calls) == 2
-    if mode == "pass":
-        assert phases == [
+    if mode in {"pass", "extended"}:
+        expected = [
             "platform",
             "provision",
             "provision-history",
@@ -207,6 +215,10 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
             "restart",
             "history-restart-rollback",
         ]
+        if mode == "extended":
+            expected.insert(expected.index("restart"), "after-setup")
+            expected.insert(expected.index("history-restart-rollback"), "after-restart")
+        assert phases == expected
         assert len(credentials) == 5
 
 

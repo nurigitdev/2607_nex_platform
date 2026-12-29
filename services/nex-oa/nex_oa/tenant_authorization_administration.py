@@ -19,6 +19,7 @@ from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
 from nex_oa.authorization import OaAuthorizationError
 from nex_oa.authorization_repository import OaAuthorizationRepository
 from nex_oa.authorization_service import OaAuthorizationService
+from nex_oa.human_authority_profiles import OA_HR_PRODUCT_DELEGABLE_SCOPES
 from nex_oa.memberships import (
     DEFAULT_MEMBERSHIP_SCOPES,
     OaMembershipError,
@@ -54,7 +55,7 @@ OA_PROJECT_DELEGABLE_SCOPES = frozenset(
     }
 )
 OA_PRODUCT_DELEGABLE_SCOPES = frozenset(DEFAULT_MEMBERSHIP_SCOPES) | (
-    OA_PROJECT_DELEGABLE_SCOPES
+    OA_PROJECT_DELEGABLE_SCOPES | OA_HR_PRODUCT_DELEGABLE_SCOPES
 )
 
 

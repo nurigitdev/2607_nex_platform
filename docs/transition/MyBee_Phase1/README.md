@@ -483,6 +483,34 @@ inventories remain unchanged. Product handlers, migrations and immutable
 artifacts are not changed. Proceed to I.6 installed/OCI/Playwright/Full Gate;
 do not infer installed PASS, parent A.9 closure or Stage-B admission from I.5.
 
+The subsequent [I.6 installed entry audit](../../slices/mybee_phase1_w80_ca00za9i6_installed_entry_authority_audit.md)
+at `a3396cd8` was BLOCKED on fresh-Tenant HR human-authority provisioning. No user-create
+profile grants the public catalog's `hr:document:submit` action or explicitly
+combines the HR-consent role/action. Actual OA PostgreSQL confirms four typed
+Tenant Role delegation refusals, with unchanged authorization/public inventories
+and isolated-schema cleanup. Review the proposed I.6A explicit requester/HR
+consent/profile-composition boundary before resuming installed OCI/Playwright
+and Repository Full Gate. No authority is injected and no installed PASS is claimed.
+
+The subsequent [I.6A human HR authority closure](../../slices/mybee_phase1_w80_ca00za9i6a_hr_authority_provisioning.md)
+now closes that entry blocker: explicit requester/HR-consent profiles and bounded
+Role/Group composition reuse current OA, login/session revocation and SoD.
+An additive admission preserves old immutable bytes and existing EOS/HR/NSL
+contracts; actual PostgreSQL also corrects case-sensitive Tenant/subject lookup.
+OA Gate passes 5/5 (1,484 PASS, 19 existing opt-in skips); strict HR Gate passes
+5/5 (867/no skips, 99.483440% statement / 98.387097% branch, unchanged 98%/96%
+floors). Nine public inventories/row/schema observations are unchanged, residue
+is zero, and packaging/admission/Web checks pass. I.6 may resume its installed
+journey and Full Gate; it is not yet installed PASS. A.9 stays NOT_GRANTED and
+Stage B BLOCK. No new image/journey, commit or push is claimed by I.6A.
+
+[I.6 installed cancellation acceptance](../../slices/mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
+is now IN_PROGRESS after I.6A. It extends the existing H.4 runner with public
+HR duty composition, five-class leave/cancellation, independent consent,
+real owner-outage/BLOCKED publication, explicit recovery after restart,
+sequential screenshots and exact-source Repository Full Gate. Unit/source
+receipts do not yet grant installed PASS, parent A.9 or Stage B.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

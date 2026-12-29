@@ -15,6 +15,7 @@ const requireValue = (value, code) => { if (!value) throw new Error(code); };
 const stamp = date => `${date}T00:00:00+09:00`;
 const command = value => ({ operation_id: randomUUID(), company_id: config.company_id, ...value });
 const commandReceipts = [];
+let capturedCount = 0;
 const networkFailures = [];
 const browser = await chromium.launch({
   headless: process.env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
@@ -44,9 +45,12 @@ async function capture(name) {
   await mkdir(config.screenshot_dir, { recursive: true, mode: 0o700 });
   await page.locator("body").click({ position: { x: 900, y: 100 } });
   await expect(page.getByRole("link", { name: "본문으로 건너뛰기", exact: true })).not.toBeVisible();
-  const path = resolve(config.screenshot_dir, config.screenshot_names?.[name] ?? name);
+  const numbered = Number.isInteger(config.screen_sequence_start)
+    ? `${String(config.screen_sequence_start + capturedCount).padStart(3, "0")}_${name.replace(/^\d+_/, "")}` : config.screenshot_names?.[name] ?? name;
+  const path = resolve(config.screenshot_dir, numbered);
   await page.screenshot({ path, fullPage: true, animations: "disabled" });
   await chmod(path, 0o600);
+  capturedCount += 1;
   return path;
 }
 

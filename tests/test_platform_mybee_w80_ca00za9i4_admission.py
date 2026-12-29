@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_exact_old_operations_and_schemas_are_preserved():
-    values = builder.build()
+    values = builder.build(historical=True)
     for path, value in values.items():
         assert (ROOT / path).read_bytes() == builder._bytes(value)
         if "content_hash" in value:
@@ -29,7 +29,8 @@ def test_exact_old_operations_and_schemas_are_preserved():
             ["git", "show", builder.SOURCE_REVISION + ":" + row["path"]], cwd=ROOT
         )
         assert builder._hash(raw) == row["sha256"]
-        old, new = yaml.safe_load(raw), yaml.safe_load((ROOT / row["path"]).read_text())
+        historical = subprocess.check_output(["git", "show", "a3396cd8:" + row["path"]], cwd=ROOT)
+        old, new = yaml.safe_load(raw), yaml.safe_load(historical)
         if owner == "nex-oa":
             expected = deepcopy(old)
             expected["components"]["schemas"]["TenantUserCreateRequest"]["properties"][
@@ -45,7 +46,7 @@ def test_exact_old_operations_and_schemas_are_preserved():
             for p, v in old["components"]["schemas"].items()
         )
         if owner not in builder.OWNERS:
-            assert (ROOT / row["path"]).read_bytes() == raw
+            assert historical == raw
     receipt = values[builder.RECEIPT]
     assert receipt["existing_accounts_auto_granted"] is False
     assert receipt["nsl_activation"] is False
@@ -84,9 +85,11 @@ def copy_root(tmp_path, monkeypatch):
     paths = {
         builder.PREVIOUS,
         builder.PRIOR_ENTRY,
-        *builder.build(),
+        *builder.build(historical=True),
         "domains/mybee/compatibility/platform.lock.json",
     }
+    from scripts.quality import build_mybee_w80_ca00za9i6a_compatibility as successor
+    paths.update(successor.build())
     paths.update(v["path"] for v in snapshot["openapi"].values())
     for path in paths:
         target = tmp_path / path

@@ -504,7 +504,12 @@ def bind_authorization_session_registry(
 
 
 def _payload_key(config: _EntityConfig, payload: Mapping[str, Any]) -> tuple[str, ...]:
-    return tuple(str(payload.get(key) or "").strip().lower() for key in config.keys)
+    return tuple(
+        str(payload.get(key) or "").strip().lower()
+        if key in {"role_id", "group_id"}
+        else str(payload.get(key) or "").strip()
+        for key in config.keys
+    )
 
 
 def _select_record(
@@ -514,7 +519,7 @@ def _select_record(
     payload: Mapping[str, Any],
 ) -> dict[str, Any] | None:
     where = " AND ".join(f"{key} = :{key}" for key in config.keys)
-    params = {key: str(payload.get(key) or "").strip().lower() for key in config.keys}
+    params = dict(zip(config.keys, _payload_key(config, payload), strict=True))
     row = (
         session.execute(text(f"SELECT * FROM {config.table} WHERE {where}"), params)
         .mappings()

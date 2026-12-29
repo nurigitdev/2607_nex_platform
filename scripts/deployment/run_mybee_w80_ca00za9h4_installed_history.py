@@ -329,6 +329,9 @@ def run_acceptance(
     execute=False,
     image_report=installed.DEFAULT_IMAGE_REPORT,
     ae_image_report=installed.DEFAULT_AE_IMAGE_REPORT,
+    profile_builder=None,
+    after_setup_hook=None,
+    after_restart_hook=None,
 ):
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {
@@ -338,7 +341,7 @@ def run_acceptance(
             "parent_a9_installed_acceptance": "NOT_GRANTED",
         }
     project = "nex-hr-history-" + secrets.token_hex(6)
-    config = build_profile(project)
+    config = (profile_builder or build_profile)(project)
     passwords = {
         actor: secrets.token_urlsafe(28)
         for actor in ("platform", "admin", "hr", "custodian", "reviewer")
@@ -377,6 +380,8 @@ def run_acceptance(
                     **({"runner": RUNNER} if history else {}),
                 )
                 installed._assert_redacted(proof, set(passwords.values()))
+                if "screen_sequence_start" in config:
+                    config["screen_sequence_start"] += len(proof.get("screenshots", []))
                 return proof
 
             def initial(**values):
@@ -451,6 +456,11 @@ def run_acceptance(
                     == native_snapshot(urls["nex-eos"], config["tenant_id"]),
                     "HR_HISTORY_NATIVE_MUTATED",
                 )
+                if after_setup_hook is not None:
+                    proofs["supplement"] = after_setup_hook(
+                        values=values, config=config, passwords=passwords,
+                        profile=profile, environ=env,
+                    )
                 return {
                     "status": "PASS",
                     "public_commands": proofs,
@@ -469,6 +479,11 @@ def run_acceptance(
                     receipt["source_hash"] == state["workforce"]["source_hash"],
                     "HR_HISTORY_RESTART_SOURCE_CHANGED",
                 )
+                if after_restart_hook is not None:
+                    proof["supplement"] = after_restart_hook(
+                        values=values, config=config, passwords=passwords,
+                        profile=profile, environ=env,
+                    )
                 proof["history_recovery"] = phase(
                     "history-restart-rollback", "custodian", history=True
                 )

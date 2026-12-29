@@ -119,12 +119,28 @@ describe("role-aware administration pages", () => {
     expect(screen.getByRole("option", { name: "근태 조직 조회" })).toHaveValue("ATTENDANCE_MANAGER");
     expect(screen.getByRole("option", { name: "휴가 취소 신청" })).toHaveValue("LEAVE_CANCELLATION_EMPLOYEE");
     expect(screen.getByRole("option", { name: "휴가 취소 반영 복구" })).toHaveValue("LEAVE_CANCELLATION_OPERATOR");
+    expect(screen.getByRole("option", { name: "HR 문서 신청" })).toHaveValue("HR_DOCUMENT_REQUESTER");
+    expect(screen.getByRole("option", { name: "HR 합의 승인자" })).toHaveValue("HR_CONSENT_APPROVER");
     await user.selectOptions(profiles, "ATTENDANCE_OPERATOR");
     await user.type(screen.getAllByLabelText(/^사번/)[0], "HR-OP");
     await user.type(screen.getByLabelText(/^이름/), "근태 운영자");
     await user.type(screen.getByLabelText(/Credential Bootstrap Ref/), "credential:hr-operator");
     await user.click(screen.getByRole("button", { name: "사용자 추가" }));
     await waitFor(() => expect(source.createUser).toHaveBeenCalledWith("VO00", expect.objectContaining({ authority_profile: "ATTENDANCE_OPERATOR" })));
+  });
+
+  it.each(["HR_DOCUMENT_REQUESTER", "HR_CONSENT_APPROVER"])("submits explicitly chosen %s without changing the default", async profile => {
+    const source = client();
+    const user = userEvent.setup();
+    render(<TenantAdministrationPage client={source} />);
+    await screen.findByRole("heading", { name: "Tenant 관리" });
+    expect(screen.getByLabelText(/^권한 프로필/)).toHaveValue("ORDINARY_USER");
+    await user.selectOptions(screen.getByLabelText(/^권한 프로필/), profile);
+    await user.type(screen.getAllByLabelText(/^사번/)[0], "HR-USER");
+    await user.type(screen.getByLabelText(/^이름/), "HR 사용자");
+    await user.type(screen.getByLabelText(/Credential Bootstrap Ref/), "credential:hr-user");
+    await user.click(screen.getByRole("button", { name: "사용자 추가" }));
+    await waitFor(() => expect(source.createUser).toHaveBeenCalledWith("VO00", expect.objectContaining({ authority_profile: profile })));
   });
 
   it("falls back to the subject reference for unmatched audit identities", async () => {

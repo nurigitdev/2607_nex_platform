@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `I1_I2A_I2_I3_I4_I5_CLOSED_I6_NEXT_INSTALLED_NOT_GRANTED`.
+- Status: `I1_I2A_I2_I3_I4_I5_I6A_CLOSED_I6_RESUME_ELIGIBLE_INSTALLED_NOT_GRANTED`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
 - Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
@@ -263,6 +263,7 @@ contain IDs/codes/timing, not leave reasons, credentials or raw authority JSON.
 | A.9I.3 | HR atomic compensation, validated net day evidence and month serialization | Future/past-open/full/partial, all-or-nothing multi-date, expiry/original-period isolation, closed-month refusal and conservation |
 | A.9I.4 | AE/Web selection/review/effect status, explicit recovery command, OA profiles and versioned contract admission | Public-facade input rejection, role separation, no false restored-success, same-event redrive and installed configuration compatibility |
 | A.9I.5 | Actual OA/WC/EOS/HR PostgreSQL protected gate | Concurrent cancel/close/adjust/original delivery, rollback, ACK loss, restart/replay, cross-Tenant, revocation and zero residue; HR >=98% statement/>=96% branch |
+| A.9I.6A | Corrective human HR requester/consent provisioning before I.6 | Opt-in OA profiles, explicit existing-account Role/Group composition, current OA/login/session/SoD, additive immutable admission, actual PostgreSQL and strict HR Gate; no installed PASS implied |
 | A.9I.6 | Extend existing H.4/G installed acceptance; parent matrix reconciliation | Real signed/public approval-to-HR cancellation, numbered Playwright/DEBUG evidence, restart/redrive, current-source OCI and Repository Full Gate; no blanket parent closure |
 
 Proceed one Slice at a time. At I.2 run affected schema/API/authorization
@@ -361,7 +362,8 @@ claims in Section 10.
 | I.3 HR compensation/net evidence | CLOSED; original-period compensation/net-day/month serialization and strict owner Gate; see linked I.3 record |
 | I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
 | I.5 protected PostgreSQL gate | CLOSED protected owner component; 41 actual PostgreSQL cases and strict HR Gate 867 cases pass; see Section 16 |
-| I.6 installed/Full Gate and parent reconciliation | NOT_STARTED |
+| I.6A human authority provisioning | CLOSED protected authority/component; exact profiles/Role/Group, actual PostgreSQL and strict HR Gate; see Section 18 |
+| I.6 installed/Full Gate and parent reconciliation | IN_PROGRESS after I.6A; existing H.4 extensions, public approval/cancellation, actual outage/recovery and exact-source Gate; no installed PASS yet |
 
 ## 12. I.2 Owner Read Dependency Finding
 
@@ -483,3 +485,57 @@ These are actual four-owner PostgreSQL/signed-source component proofs, not
 installed OA browser/session PKI or OCI/Compose acceptance. I.6 still owns those
 proofs, numbered Playwright/DEBUG evidence and Repository Full Gate. Parent A.9
 remains NOT_GRANTED and Stage B BLOCK. No commit or push is performed by I.5.
+
+## 17. I.6 Installed Entry Authority Finding
+
+The [I.6 entry audit](../../slices/mybee_phase1_w80_ca00za9i6_installed_entry_authority_audit.md)
+at `a3396cd8` identifies a fresh-Tenant human provisioning gap before image or
+browser execution. The public HR catalog freezes `hr:document:submit` as the
+requester action, but no admitted user-create profile grants it. There is also
+no explicit HR-consent profile combining `hr_approver` and `approval:consent`.
+Fresh Tenant Role administration refuses those new scopes; directly authoring
+membership scopes, borrowing an unrelated reviewer profile or weakening the
+definition action is not an installed product solution.
+
+An actual isolated OA PostgreSQL owner-command probe successfully provisions the
+Tenant, five existing user profiles and a supported Role control. Four HR Role
+scope attempts return typed 403 refusals with unchanged authorization snapshots.
+The generated schema is removed and all nine public inventories are unchanged.
+This is a diagnostic component receipt, not a public-AE/installed approval PASS.
+
+Review the proposed narrow I.6A human-authority provisioning contract, reusing
+existing profiles, Role/Group/session stores and current OA/SoD boundaries.
+Resume I.6's signed installed journey and Repository Full Gate only after that
+entry contract is closed. No product policy, migration or immutable lock is
+changed by this audit. I.6 and parent A.9 remain NOT_GRANTED; Stage B is BLOCK.
+
+## 18. I.6A Human Authority Provisioning Closure
+
+The [I.6A corrective record](../../slices/mybee_phase1_w80_ca00za9i6a_hr_authority_provisioning.md)
+closes the entry defect through opt-in `HR_DOCUMENT_REQUESTER` and
+`HR_CONSENT_APPROVER` profiles and seven exact reviewed Tenant-delegable actions.
+Existing accounts use audited Role/Group commands with current OA/session
+invalidation, not direct membership injection. Ordinary/admin and previous
+profiles are unchanged. Actual uppercase Tenant/employee testing also exposes
+and corrects a repository lookup defect: only Role/Group keys are normalized
+to lowercase; Tenant/subject keys retain exact identity. No migration is needed.
+
+Public AE -> signed OA HTTPS/actual OA-WC PostgreSQL checks pass both protected
+cases, including login subset restriction, requester-excluded SoD, concurrent
+claim, revocation, suspension and replay/reconnection. OA owner Gate passes
+5/5, 1,484 cases with 19 existing opt-in skips at 96.856884%/94.818304%.
+Strict HR Gate passes 5/5, 867/no skips at 99.483440%/98.387097%, retaining
+98%/96% floors and the same exclusions without supplemental merging. All nine
+public row/structure/schema observations remain unchanged and residue is zero.
+
+An additive immutable compatibility/admission/activation/rollback set records
+exactly two OA enum additions; historical bytes and EOS/HR APIs, signed service
+grants and NSL/READ release identities remain unchanged. Both OCI context paths
+include the new files; real temporary staging and 30 packaging/admission tests,
+11 React tests, typecheck and production build pass. This is protected component
+evidence, not installed browser/session-PKI or approval-to-HR effect acceptance.
+
+I.6 is now eligible to resume current-source OCI/Compose, numbered Playwright/
+DEBUG and Repository Full Gate. Its original failed-entry audit remains intact.
+No I.6 installed PASS, parent A.9 closure, Stage-B admission, commit or push is
+performed by I.6A.

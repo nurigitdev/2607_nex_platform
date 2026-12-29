@@ -14,6 +14,12 @@ OA_AUTHORITY_PROFILE_ATTENDANCE_EMPLOYEE = "ATTENDANCE_EMPLOYEE"
 OA_AUTHORITY_PROFILE_ATTENDANCE_MANAGER = "ATTENDANCE_MANAGER"
 OA_AUTHORITY_PROFILE_ATTENDANCE_OPERATOR = "ATTENDANCE_OPERATOR"
 OA_AUTHORITY_PROFILE_ATTENDANCE_ADMINISTRATOR = "ATTENDANCE_ADMINISTRATOR"
+OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER = "HR_DOCUMENT_REQUESTER"
+OA_AUTHORITY_PROFILE_HR_CONSENT_APPROVER = "HR_CONSENT_APPROVER"
+OA_HR_PRODUCT_DELEGABLE_SCOPES = frozenset({
+    "hr:document:submit", "hr:attendance:self:read", "hr:leave:cancel",
+    "hr:leave-cancellation:retry", "approval:read", "approval:decide", "approval:consent",
+})
 OA_ORGANIZATION_LEADER_READ_SCOPES = (
     "tenant:organization:read",
     "business:proposal:read",
@@ -42,6 +48,15 @@ _TENANT_OPERATOR_SCOPES = tuple(
 )
 
 OA_HUMAN_AUTHORITY_PROFILES = {
+    OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER, DEFAULT_MEMBERSHIP_ROLES,
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:attendance:self:read", "hr:document:submit")),
+    ),
+    OA_AUTHORITY_PROFILE_HR_CONSENT_APPROVER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_HR_CONSENT_APPROVER,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("hr_approver",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, ("approval:read", "approval:decide", "approval:consent")),
+    ),
     "LEAVE_CANCELLATION_EMPLOYEE": OaHumanAuthorityProfile(
         "LEAVE_CANCELLATION_EMPLOYEE", DEFAULT_MEMBERSHIP_ROLES,
         _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:attendance:self:read", "hr:leave:cancel")),

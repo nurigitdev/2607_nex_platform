@@ -1,0 +1,106 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "reviewed_source_revision": "a3396cd892f3fb943472b583301fff3af46c9704",
+  "source_is_clean": false,
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i4.v2.lock.json",
+  "predecessor_sha256": "sha256:b77dbe6302485e0dea1550151ee691b0ff88ceb1b1fd950704fd9c941c9b7c60",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i6a.v1.lock.json",
+  "active_snapshot_sha256": "sha256:1753215b3c5e8034155336d75d7ab60f3b06b52ef207db689a1f257ef62b33c8",
+  "semantic_deltas": [
+    {
+      "owner": "nex-oa",
+      "changed_schema": "TenantUserCreateRequest",
+      "profile_enum_additions": [
+        "HR_DOCUMENT_REQUESTER",
+        "HR_CONSENT_APPROVER"
+      ],
+      "all_other_contract_fields_preserved": true
+    }
+  ],
+  "explicit_profiles": {
+    "HR_DOCUMENT_REQUESTER": {
+      "roles": [
+        "employee"
+      ],
+      "scopes": [
+        "workspace:use",
+        "finance:account:read",
+        "finance:budget:read",
+        "finance:budget:request",
+        "finance:budget:submit",
+        "finance:document:read",
+        "finance:journal:request-approval",
+        "finance:report:read",
+        "finance:spend-execution:record",
+        "finance:voucher-candidate:create",
+        "finance:voucher-draft:create",
+        "finance:voucher-draft:read",
+        "project:application:create",
+        "project:application:read",
+        "project:application:request-approval",
+        "project:application:submit",
+        "project:nvt_project:read",
+        "project:pnl:read",
+        "project:project:read",
+        "project:work-assignment:perform",
+        "project:work-assignment:read",
+        "project:work-code:read",
+        "hr:attendance:self:read",
+        "hr:document:submit"
+      ]
+    },
+    "HR_CONSENT_APPROVER": {
+      "roles": [
+        "employee",
+        "hr_approver"
+      ],
+      "scopes": [
+        "workspace:use",
+        "finance:account:read",
+        "finance:budget:read",
+        "finance:budget:request",
+        "finance:budget:submit",
+        "finance:document:read",
+        "finance:journal:request-approval",
+        "finance:report:read",
+        "finance:spend-execution:record",
+        "finance:voucher-candidate:create",
+        "finance:voucher-draft:create",
+        "finance:voucher-draft:read",
+        "project:application:create",
+        "project:application:read",
+        "project:application:request-approval",
+        "project:application:submit",
+        "project:nvt_project:read",
+        "project:pnl:read",
+        "project:project:read",
+        "project:work-assignment:perform",
+        "project:work-assignment:read",
+        "project:work-code:read",
+        "approval:read",
+        "approval:decide",
+        "approval:consent"
+      ]
+    }
+  },
+  "tenant_delegable_hr_actions": [
+    "approval:consent",
+    "approval:decide",
+    "approval:read",
+    "hr:attendance:self:read",
+    "hr:document:submit",
+    "hr:leave-cancellation:retry",
+    "hr:leave:cancel"
+  ],
+  "existing_accounts_auto_granted": false,
+  "ordinary_profile_unchanged": true,
+  "signed_service_grants_unchanged": true,
+  "eos_hr_contracts_unchanged": true,
+  "previous_immutable_artifacts_preserved": true,
+  "new_table_queue_process_count": 0,
+  "nsl_activation": false,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:776954bd61c72eeae51e7afa07fd22028c93db6489f1054a43c628553ce2e3fc"
+}

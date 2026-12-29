@@ -70,7 +70,9 @@ export async function runHistoryBrowser(config, phase, env = process.env) {
     await expect(page.getByRole("link", { name: "본문으로 건너뛰기", exact: true })).not.toBeVisible();
     requireValue(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), "SCREEN_OVERFLOW");
     await mkdir(config.screenshot_dir, { recursive: true, mode: 0o700 });
-    const file = resolve(config.screenshot_dir, name);
+    const numbered = Number.isInteger(config.screen_sequence_start)
+      ? `${String(config.screen_sequence_start + screenshots.length).padStart(3, "0")}_${name.replace(/^\d+_/, "")}` : name;
+    const file = resolve(config.screenshot_dir, numbered);
     await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
     await chmod(file, 0o600);
     screenshots.push({ file, sha256: createHash("sha256").update(await readFile(file)).digest("hex"), dom_asserted: true });
