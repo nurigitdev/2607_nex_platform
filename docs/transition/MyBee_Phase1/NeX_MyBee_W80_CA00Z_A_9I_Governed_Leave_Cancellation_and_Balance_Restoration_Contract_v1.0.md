@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `I1_I2A_I2_I3_I4_CLOSED_I5_NEXT_INSTALLED_NOT_GRANTED`.
+- Status: `I1_I2A_I2_I3_I4_I5_CLOSED_I6_NEXT_INSTALLED_NOT_GRANTED`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
 - Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
@@ -360,7 +360,7 @@ claims in Section 10.
 | I.2A HR basis read and EOS dependency | CLOSED; actual PG/TLS, strict HR and EOS owner Gates pass; see Section 13 |
 | I.3 HR compensation/net evidence | CLOSED; original-period compensation/net-day/month serialization and strict owner Gate; see linked I.3 record |
 | I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
-| I.5 protected PostgreSQL gate | NOT_STARTED; I.1 constraint probes do not replace it |
+| I.5 protected PostgreSQL gate | CLOSED protected owner component; 41 actual PostgreSQL cases and strict HR Gate 867 cases pass; see Section 16 |
 | I.6 installed/Full Gate and parent reconciliation | NOT_STARTED |
 
 ## 12. I.2 Owner Read Dependency Finding
@@ -456,3 +456,30 @@ I.5 still requires its concurrent protected matrix. I.6 still requires current
 clean-source OCI/installed OA/browser trust, real-traffic numbered Playwright/
 DEBUG evidence and Repository Full Gate. Parent A.9 is NOT_GRANTED and Stage B
 BLOCK; no earlier source, receipt or Full Gate is relabelled as that acceptance.
+
+## 16. I.5 Protected PostgreSQL Closure
+
+The subsequent [I.5 protected record](../../slices/mybee_phase1_w80_ca00za9i5_actual_postgres_protected_gate.md)
+closes the concurrent component matrix against unchanged product baseline
+`dd5b9e2e`. Seven new cases prove both lock orderings of cancellation versus
+month close, entitlement debit and original redelivery, plus abrupt process
+loss after commit/before ACK and two fresh-process replays. Actual PostgreSQL
+`pg_blocking_pids()` observations are mandatory; thread timing alone is not proof.
+
+Re-executing I.1-I.5 yields 41 PASS/no skips, including cumulative cancellation,
+multi-date rollback, original-period expiry, explicit reopen/net-day refresh,
+independent WC approval/HR consent, public AE signed delivery, ACK-loss redrive,
+cross-scope and current-OA revocation. The canonical HR owner Gate passes 5/5,
+867 cases/no skips at 99.483440% statement and 98.387097% branch. Floors remain
+98%/96%, with no new exclusions or merged supplemental coverage.
+
+All nine public inventory hashes, public row digests and non-system schema
+lists match before/after. Existing isolated-schema cleanup is asserted. No
+product handler, table, migration, process, queue, grant or admission is changed;
+old v2 contracts and immutable artifacts remain intact. Failed initial observer/
+envelope test-harness receipts are preserved; the product checks were not relaxed.
+
+These are actual four-owner PostgreSQL/signed-source component proofs, not
+installed OA browser/session PKI or OCI/Compose acceptance. I.6 still owns those
+proofs, numbered Playwright/DEBUG evidence and Repository Full Gate. Parent A.9
+remains NOT_GRANTED and Stage B BLOCK. No commit or push is performed by I.5.

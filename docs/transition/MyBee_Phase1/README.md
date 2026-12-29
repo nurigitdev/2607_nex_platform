@@ -473,6 +473,16 @@ I.4 is CLOSED at its owner-entry/configuration boundary. HR/EOS owner Gates pass
 PostgreSQL and mocked-browser evidence are recorded separately from the later
 I.5/I.6 protected/installed acceptance. A.9 and Stage B remain ungranted.
 
+The subsequent [I.5 protected PostgreSQL record](../../slices/mybee_phase1_w80_ca00za9i5_actual_postgres_protected_gate.md)
+is CLOSED at the protected owner-component boundary: 41 actual PostgreSQL cases
+pass with no skips, including six directly observed lock orderings and abrupt
+post-commit/pre-ACK process loss followed by two fresh-process replays. The HR
+owner Gate passes 5/5, 867 cases/no skips, at 99.483440% statement / 98.387097%
+branch against unchanged 98%/96% floors. All nine public data/structure and schema
+inventories remain unchanged. Product handlers, migrations and immutable
+artifacts are not changed. Proceed to I.6 installed/OCI/Playwright/Full Gate;
+do not infer installed PASS, parent A.9 closure or Stage-B admission from I.5.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

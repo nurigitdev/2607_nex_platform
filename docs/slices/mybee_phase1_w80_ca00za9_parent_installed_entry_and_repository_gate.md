@@ -294,3 +294,19 @@ Gates PASS (860 / 3,965 cases, 92 existing EOS opt-in skips);
 I.5 protected matrix and I.6 installed/Repository Full Gate still remain.
 No historical receipt or the parent `NOT_GRANTED` / Stage-B `BLOCK` decision
 is rewritten as a new installed PASS.
+
+The subsequent [I.5 protected PostgreSQL record](mybee_phase1_w80_ca00za9i5_actual_postgres_protected_gate.md)
+closes the concurrent owner-component boundary without product/migration or
+immutable-artifact changes. Six actual lock-order observations cover cancel
+versus close/adjust/original redelivery. Abrupt process loss after commit/before
+ACK and two fresh-process replays retain one immutable compensation batch.
+The combined I.1-I.5 PostgreSQL matrix passes 41/no skips; the HR owner Gate
+passes 5/5, 867/no skips at 99.483440% statement / 98.387097% branch, maintaining
+98%/96% floors. All nine public row/structure and schema inventories remain
+unchanged, and isolated schema removal is asserted. Prior failed observer/
+envelope test-harness receipts remain preserved, not erased or relabelled.
+
+I.6 installed signed grants/OA sessions, current-source OCI/Compose, actual
+numbered Playwright/DEBUG evidence and Repository Full Gate remain separate.
+Parent A.9 stays `NOT_GRANTED`; Stage B stays `BLOCK`. I.5 adds tests/docs only
+and performs no commit or push.
