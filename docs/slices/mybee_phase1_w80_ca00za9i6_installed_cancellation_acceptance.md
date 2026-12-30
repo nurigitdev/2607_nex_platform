@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `INSTALLED_R5_PASS_FULL_R2_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
+- Status: `INSTALLED_R5_PASS_FULL_R3_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -191,3 +191,10 @@ inputs/messages in its platform-owned orchestration test. Preserve the complete
 r2 failure. I.6C reconciles that remaining test with a valid current deployment
 baseline before each single-fault mutation, then commits and runs complete r3.
 No product/lock/grant/threshold changes or partial coverage reuse are authorized.
+
+Full Gate r3 at `008ba46c` then passes all ten owners and both post-owner lanes,
+but final repository-protected finds one additional old v16 positive input in
+the installed-continuity image-contract test. The product correctly denies it.
+I.6C changes only that test, adds an explicit old-v16 rejection, runs the whole
+protected set/closure preflight, and requires a new complete r4. Preserve the r3
+FAIL; combined coverage and final shell/Web closure were not executed by r3.

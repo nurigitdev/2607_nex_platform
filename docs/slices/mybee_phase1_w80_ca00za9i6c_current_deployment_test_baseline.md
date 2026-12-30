@@ -123,3 +123,34 @@ All audit test consumers found by source import/call inventory subsequently pass
 `reports/quality/w80-ca00za9i6c-all-audit-consumers-r1.xml`. The focused coverage
 is separate, never a Full Gate replacement. This final delta changes one test
 module and evidence documents only; product/image inputs remain those of r5.
+
+## Full Gate R3 And Protected Continuity Baseline
+
+At local commit `008ba46c8be76b26d184ad071be691addf1906e0`, all ten owners,
+serial-integration (2,333 passed/45 opt-in skips) and repository-concurrent
+(693 passed/three opt-in skips) PASS. The final repository-protected lane fails
+one source-level image-contract test: its positive sample still supplies registry
+v16 even though current installation admission correctly requires v17. Other
+protected cases pass (387 passed/six opt-in skips). Retain the complete r3 FAIL
+and its 4,347.146-second receipt; no combined coverage/final shell/Web PASS exists.
+
+Reconcile only that continuity test: derive its positive registry path from the
+same admitted selection and explicitly keep old v16 as a denied override, along
+with Golden A/config override and missing-environment negatives. Its full module
+passes nine cases (`w80-ca00za9i6c-installed-continuity-r1.xml`). Product admission
+is unchanged. Search all test occurrences of old v15/v16 active artifact names;
+the other remaining occurrences are explicit historical Skill equivalence
+vectors or the separately versioned legacy builder-source regression, not a
+current Compose/OCI acceptance input. Preserve those assertions.
+
+Before committing/running another complete Gate, run the existing twenty-file
+repository-protected set with the corrected test. Then run the remaining
+canonical shell/Web closure commands as a separately labelled preflight from
+clean source. These preflights are not a Full Gate, do not waive skipped live
+cases, and do not reuse failed-run coverage. A fresh complete r4 is still needed.
+
+The twenty-file protected preflight passes 388 cases with six unchanged opt-in
+skips (`reports/quality/w80-ca00za9i6c-protected-preflight-r1.xml` and `.json`).
+It ran the current working-tree test delta atop `008ba46c`, not a clean-source
+Full Gate. Ruff for the changed continuity module and diff checks pass. No
+product/image/lock/grant input differs from installed r5.

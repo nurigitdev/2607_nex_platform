@@ -101,10 +101,24 @@ def test_compose_command_matching_is_fail_closed_and_profile_aware() -> None:
 
 
 def test_product_ae_image_contract_cannot_be_overridden_by_compose() -> None:
+    from run_product_runtime_deployment_audit import (
+        CONTAINER_REPOSITORY,
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
+    key = "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH"
     assert installation._product_ae_image_contract_not_overridden(
         {
             "environment": {
-                "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": (
+                key: CONTAINER_REPOSITORY + references[key],
+            }
+        }
+    )
+    assert not installation._product_ae_image_contract_not_overridden(
+        {
+            "environment": {
+                key: (
                     "/app/deployment/product/repository/deployment/environments/"
                     "ae-product-capability-registry.mybee-m1.v16.json"
                 ),
