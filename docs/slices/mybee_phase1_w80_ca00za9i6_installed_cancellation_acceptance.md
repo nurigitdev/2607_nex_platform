@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `I6B_CLOSED_RUNNER_POLICY_INPUT_RECONCILED_INSTALLED_REENTRY_PENDING`;
+- Status: `INSTALLED_R5_PASS_FULL_R1_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -147,3 +147,40 @@ clean-source build/re-entry; they are not installed or Repository Full Gate PASS
 - Recovery-label runner/H.4 regression: 55 PASS
   (`w80-ca00za9i6-runner-recovery-label-r1.xml`); existing React cancellation
   editor tests: 5 PASS. Node syntax and diff checks PASS; no product code changes.
+
+## Installed R5 And Quality Reconciliation
+
+- Source `6f3dd32bbdca14fb9af13f7aa361e9d00ffb6bbd`: canonical ten-image
+  build and AE runtime image build PASS. Signed installed cancellation r5 PASS:
+  `reports/deployment/mybee-w80-ca00za9i6-installed-cancellation-r5.json`.
+- All five original leave classes reach actual HR application. Cancellation
+  rejection has zero effect; partial/remaining-full and multi-date cancellation
+  require organizational approval followed by independent HR consent. After
+  HR outage the existing publisher reaches five attempts/BLOCKED. Owner/worker
+  restart preserves the ledger; explicit operator retry redrives the same event.
+  Exact replay adds no compensation; changed reason and revoked consent deny.
+- All five original-period balances end at available/usable 1,440 minutes and
+  reserved zero under `PROVEN_ENTITLEMENT_ONLY`. Original source/ledger bytes
+  remain immutable. No provider is contacted or DB business mutation added.
+- `reports/quality/w80-ca00za9i6-installed-r5.db.json` proves all nine public
+  data/schema snapshots unchanged and zero isolated schema/Docker residue.
+  The base readiness receipt names OA/AE/WC/EOS; actual HR commands/health prove
+  HR operation. Nine checked databases do not imply nine booted owner services.
+- Fifty-five consecutive `001_`-`055_` screens are retained in
+  `reports/mybee/w80-ca00za9i6-nex-hr-history-df0f545477b1/`.
+  `reports/quality/w80-ca00za9i6-installed-r5-screen-integrity.json` verifies all
+  private PNG bytes: 50 explicit DOM/hash entries and five independently checked
+  string-path entries; 54 unique images, with two valid revoked-session captures
+  showing the same login state. Do not claim 55 distinct UI states.
+- Full Gate r1 at that same source FAILS after its ten owner lanes: AE 12 and
+  shared-runtime one stale deployment expectation. The other eight owners pass;
+  post-owner repository/integration/Web and aggregate closure do not execute.
+  Preserve `reports/quality/w80-ca00za9i6-full-r1-receipt.json` and
+  `reports/quality/parallel/w80-ca00za9i6-6f3dd32b-full-r1-20261230/`.
+- User approved [I.6C test/quality-only reconciliation](mybee_phase1_w80_ca00za9i6c_current_deployment_test_baseline.md),
+  verified local commit and a fresh complete Full Gate. Existing approved I.4
+  registry/lock/grant bytes and all historical proofs remain unchanged. This is
+  not a waiver, rollback, new privilege or reuse of partial coverage.
+
+Parent A.9 remains `NOT_GRANTED`, Stage B `BLOCK`. The invalid-policy typed-error
+projection concern from r3 remains separate; r5 success does not fix or erase it.

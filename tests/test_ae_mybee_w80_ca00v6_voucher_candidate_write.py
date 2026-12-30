@@ -698,14 +698,16 @@ def test_v3_and_execution_schemas_are_valid_draft_2020_12() -> None:
 
 
 def test_canonical_deployment_promotes_v8_release_and_v9_runtime() -> None:
+    from run_product_runtime_deployment_audit import (
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v15.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v16.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v16.json") == 2
-    assert compose.count("ae-product-capability-registry.mybee-m1.v16.json") == 2
-    assert compose.count("tool_catalog.v8.json") == 2
+    for reference in references.values():
+        assert compose.count(reference) == 2
 
 
 def test_v9_runtime_activation_admits_versioned_v8_rollback() -> None:

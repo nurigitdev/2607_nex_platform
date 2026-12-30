@@ -505,13 +505,13 @@ journey and Full Gate; it is not yet installed PASS. A.9 stays NOT_GRANTED and
 Stage B BLOCK. No new image/journey, commit or push is claimed by I.6A.
 
 [I.6 installed cancellation acceptance](../../slices/mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
-is now IN_PROGRESS after I.6A. It extends the existing H.4 runner with public
+extends the existing H.4 runner with public
 HR duty composition, five-class leave/cancellation, independent consent,
 real owner-outage/BLOCKED publication, explicit recovery after restart,
 sequential screenshots and exact-source Repository Full Gate. Unit/source
-receipts do not yet grant installed PASS, parent A.9 or Stage B.
+receipts alone do not grant installed PASS, parent A.9 or Stage B.
 
-I.6 r2 is now BLOCKED at the public entitlement command, after current-source
+Historical I.6 r2 was BLOCKED at the public entitlement command, after current-source
 image builds, setup/history/month close, human duty composition and catalog
 activation pass. The [I.6B authority reconciliation proposal](../../slices/mybee_phase1_w80_ca00za9i6b_entitlement_authority_reconciliation.md)
 records the actual UTC/local-date bootstrap defect and the current-point versus
@@ -525,8 +525,14 @@ The subsequently approved I.6B product reconciliation passes the strict HR
 owner Gate (901 tests, statement 99.48% / branch 98.39%), 169 focused regressions
 and four actual PostgreSQL/public AE cases. API, migration, immutable locks and
 grants are unchanged; all nine public data/schema observations match with zero
-residue. Fresh clean-source I.6 installed and Full Gate acceptance is next;
-neither parent A.9 nor Stage B is granted by these component proofs.
+residue. I.6 r5 at `6f3dd32b` subsequently passes the signed installed journey,
+including five-class leave/cancellation, real HR outage, restart, same-event
+recovery and 55 numbered screens. All nine public snapshots match; residue is
+zero. Full Gate r1 then fails 13 stale current-deployment expectations (AE 12,
+shared-runtime one); post-owner/aggregate closure is not run. The authorized
+[I.6C test/quality reconciliation](../../slices/mybee_phase1_w80_ca00za9i6c_current_deployment_test_baseline.md)
+preserves I.4 immutable locks, grants, historical tests and coverage floors,
+then replays the entire Gate. Parent A.9 remains NOT_GRANTED and Stage B BLOCK.
 
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe

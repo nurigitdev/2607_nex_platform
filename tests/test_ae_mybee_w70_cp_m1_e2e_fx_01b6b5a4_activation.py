@@ -256,6 +256,11 @@ def test_activated_factory_requires_product_preparation_runtime() -> None:
 
 
 def test_canonical_compose_and_oci_admit_both_product_processes() -> None:
+    from run_product_runtime_deployment_audit import (
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
@@ -275,8 +280,8 @@ def test_canonical_compose_and_oci_admit_both_product_processes() -> None:
         "accounting-allocation-product-coordinator-activation.v5.json" in image_builder
     )
     assert "accounting-allocation-product-coordinator-rollback.v5.json" in image_builder
-    assert "ae-mybee-m1-product-coordinator-activation.v16.json" in compose
-    assert "ae-mybee-m1-product-coordinator-rollback.v16.json" in compose
+    assert references["NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH"] in compose
+    assert references["NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH"] in compose
     assert "ae-mybee-m1-product-coordinator-activation.v9.json" not in compose
     assert "ae-mybee-m1-product-coordinator-rollback.v9.json" not in compose
     assert "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH=" in containerfile

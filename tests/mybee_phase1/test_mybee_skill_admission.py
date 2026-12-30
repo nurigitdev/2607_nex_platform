@@ -173,6 +173,12 @@ def test_canonical_m1_registry_admits_signed_subset_without_retired_golden_a() -
 
 
 def test_candidate_packs_remain_unpromoted_while_compose_selects_m1_release() -> None:
+    from run_product_runtime_deployment_audit import (
+        CONTAINER_REPOSITORY,
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     packs = load_skill_pack_manifests()
     assert len([binding for pack in packs for binding in pack.bindings]) == 18
     assert all(pack.runtime_selectable is False for pack in packs)
@@ -186,8 +192,7 @@ def test_candidate_packs_remain_unpromoted_while_compose_selects_m1_release() ->
         encoding="utf-8"
     )
     assert (
-        "/app/deployment/product/repository/deployment/environments/"
-        "ae-product-capability-registry.mybee-m1.v16.json"
+        CONTAINER_REPOSITORY + references["NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH"]
     ) in compose
     assert "/app/deployment/product/config/ae-product-capability-registry.v1.json" not in compose
 

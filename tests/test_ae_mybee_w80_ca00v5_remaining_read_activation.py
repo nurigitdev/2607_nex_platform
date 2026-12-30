@@ -381,12 +381,16 @@ def test_new_owner_schemas_are_draft_2020_12_valid() -> None:
 
 
 def test_canonical_deployment_retains_v7_after_governed_write_promotion() -> None:
+    from run_product_runtime_deployment_audit import (
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
-    assert compose.count("ae-mybee-m1-signed-skill-checkpoint.v15.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-admission.v16.json") == 2
-    assert compose.count("ae-mybee-m1-runtime-activation.v16.json") == 2
+    for reference in references.values():
+        assert compose.count(reference) == 2
     assert (
         ROOT / "deployment/locks/ae-mybee-m1-signed-skill-checkpoint.v7.json"
     ).is_file()

@@ -1235,6 +1235,12 @@ def test_operation_registry_rejects_malformed_entries_and_handlers() -> None:
 
 
 def test_canonical_oci_and_compose_select_same_verified_release() -> None:
+    from run_product_runtime_deployment_audit import (
+        CONTAINER_REPOSITORY,
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
@@ -1243,24 +1249,17 @@ def test_canonical_oci_and_compose_select_same_verified_release() -> None:
     ).read_text(encoding="utf-8")
     for expected in (
         "VERIFIED_PRODUCT_RELEASE",
-        "ae-mybee-m1-runtime-admission.v16.json",
-        "ae-mybee-m1-runtime-activation.v16.json",
-        "ae-product-capability-registry.mybee-m1.v16.json",
-        "tool_catalog.v8.json",
+        *references.values(),
     ):
         assert expected in containerfile
     for expected in (
         "VERIFIED_PRODUCT_RELEASE",
-        "ae-mybee-m1-runtime-admission.v16.json",
-        "ae-mybee-m1-runtime-activation.v16.json",
-        "ae-product-capability-registry.mybee-m1.v16.json",
-        "tool_catalog.v8.json",
+        *references.values(),
     ):
         assert expected in compose
     assert (
         compose.count(
-            "/app/deployment/product/repository/deployment/environments/"
-            "ae-product-capability-registry.mybee-m1.v16.json"
+            CONTAINER_REPOSITORY + references["NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH"]
         )
         == 2
     )

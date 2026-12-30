@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import shlex
+import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,7 +14,156 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(ROOT / path)
+    for path in (
+        "scripts/deployment",
+        "services/_shared",
+        "services/nex-ae-api",
+        "domains/mybee",
+    )
+]
+
+from build_canonical_platform_ae_runtime_image import (
+    M1_ACTIVATION_LOCK,
+    M1_ADMISSION_LOCK,
+)
+from nex_ae_api.product_capabilities import (
+    PRODUCT_CAPABILITY_REGISTRY_PATH_ENV,
+    load_product_capability_registry,
+)
+from nex_ae_api.product_runtime_profile import _verify_activation_lock
+from nex_runtime.semantic_hashes import semantic_sha256_hash_ref
+
 DEFAULT_REPORT = ROOT / "reports/quality/gb2-ca00-s17a-product-runtime.json"
+CONTAINER_REPOSITORY = "/app/deployment/product/repository/"
+
+
+def _reference_path(root: Path, reference: object) -> Path:
+    if not isinstance(reference, str) or not reference or Path(reference).is_absolute():
+        raise ValueError("deployment reference must be repository-relative")
+    path = (root / reference).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise ValueError(
+            "deployment reference is unavailable or escapes the repository"
+        )
+    return path
+
+
+def _hashed_object(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict) or value.get(
+        "content_hash"
+    ) != semantic_sha256_hash_ref(
+        {key: item for key, item in value.items() if key != "content_hash"}
+    ):
+        raise ValueError("deployment artifact semantic hash has drifted")
+    return value
+
+
+def current_product_runtime_references(root: Path = ROOT) -> dict[str, str]:
+    """Use the image builder's explicit selection, never an inferred newest file."""
+    admission_ref = M1_ADMISSION_LOCK.relative_to(ROOT).as_posix()
+    activation_ref = M1_ACTIVATION_LOCK.relative_to(ROOT).as_posix()
+    admission = _hashed_object(_reference_path(root, admission_ref))
+    activation = _hashed_object(_reference_path(root, activation_ref))
+    _verify_activation_lock(activation, admission=admission, repository_root=root)
+    if activation["runtime_admission_ref"] != admission_ref:
+        raise ValueError("active runtime admission reference has drifted")
+    registry_ref = activation["product_registry_ref"]
+    registry = load_product_capability_registry(
+        {PRODUCT_CAPABILITY_REGISTRY_PATH_ENV: str(_reference_path(root, registry_ref))}
+    )
+    if (
+        registry.registry_hash != activation["product_registry_hash"]
+        or registry.registry_hash != admission["capability_registry_hash"]
+        or registry.registry_id != admission["capability_registry_id"]
+        or registry.registry_version != admission["capability_registry_version"]
+        or [item.capability_id for item in registry.registrations]
+        != admission["runtime_selectable_capabilities"]
+    ):
+        raise ValueError("active registry differs from its admitted capability set")
+    release_ref = activation["signed_release_ref"]
+    release = _hashed_object(_reference_path(root, release_ref))
+    if release["content_hash"] != activation["signed_release_hash"]:
+        raise ValueError("active signed release reference has drifted")
+    tool_catalog_ref = release["tool_catalog"]["path"]
+    tool_catalog_path = _reference_path(root, tool_catalog_ref)
+    if (
+        "sha256:" + hashlib.sha256(tool_catalog_path.read_bytes()).hexdigest()
+        != release["tool_catalog"]["sha256"]
+    ):
+        raise ValueError("admitted tool catalog bytes have drifted")
+    references = {
+        "NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH": admission_ref,
+        "NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH": activation_ref,
+        "NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH": registry_ref,
+        "NEX_AE_M1_SIGNED_SKILL_LOCK": release_ref,
+        "NEX_AE_PRODUCT_TOOL_CATALOG_PATH": tool_catalog_ref,
+    }
+    compose = yaml.safe_load((root / ACTIVE_DEPLOYMENT_PATHS[0]).read_text())
+    worker = compose["services"]["nex-ae-agent-runtime-worker"]["environment"]
+    coordinator_key = "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH"
+    coordinator_path = worker[coordinator_key]
+    if not isinstance(coordinator_path, str) or not coordinator_path.startswith(
+        CONTAINER_REPOSITORY
+    ):
+        raise ValueError("coordinator reference is outside the packaged repository")
+    coordinator_ref = coordinator_path.removeprefix(CONTAINER_REPOSITORY)
+    coordinator = _hashed_object(_reference_path(root, coordinator_ref))
+    if (
+        coordinator["product_capability_registry"]["registry_hash"]
+        != registry.registry_hash
+    ):
+        raise ValueError("coordinator registry binding has drifted")
+    rollback_ref = coordinator["rollback_receipt"]["receipt_ref"]
+    rollback = _hashed_object(_reference_path(root, rollback_ref))
+    if (
+        rollback["content_hash"] != coordinator["rollback_receipt"]["receipt_hash"]
+        or rollback["product_capability_registry_hash"] != registry.registry_hash
+    ):
+        raise ValueError("coordinator rollback binding has drifted")
+    references[coordinator_key] = coordinator_ref
+    references["NEX_AE_PRODUCT_COORDINATOR_ROLLBACK_PATH"] = rollback_ref
+    return references
+
+
+def validate_admitted_product_deployment(root: Path = ROOT) -> dict[str, str]:
+    references = current_product_runtime_references(root)
+    compose = yaml.safe_load((root / ACTIVE_DEPLOYMENT_PATHS[0]).read_text())
+    container = (root / ACTIVE_DEPLOYMENT_PATHS[1]).read_text()
+    container_environment: dict[str, str] = {}
+    for line in container.replace("\\\n", " ").splitlines():
+        instruction, _, operands = line.strip().partition(" ")
+        if instruction.upper() == "ENV":
+            for assignment in shlex.split(operands, comments=True):
+                name, separator, value = assignment.partition("=")
+                if not separator:
+                    raise ValueError("canonical OCI ENV requires key=value syntax")
+                container_environment[name] = value
+    for name, reference in references.items():
+        expected = CONTAINER_REPOSITORY + reference
+        for service in ("nex-ae-api", "nex-ae-agent-runtime-worker"):
+            if compose["services"][service]["environment"].get(name) != expected:
+                raise ValueError(f"{service} active {name} has drifted")
+        if container_environment.get(name) != expected:
+            raise ValueError(f"OCI active {name} has drifted")
+    return references
+
+
+def reviewed_cancellation_service_scopes(root: Path = ROOT) -> tuple[str, ...]:
+    from build_mybee_w80_ca00za9i4_compatibility import ACTIVATION
+
+    activation = _hashed_object(_reference_path(root, ACTIVATION))
+    path = _reference_path(root, activation["admission_ref"])
+    if (
+        "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+        != activation["admission_sha256"]
+    ):
+        raise ValueError("reviewed cancellation admission bytes have drifted")
+    admission = _hashed_object(path)
+    return tuple(admission["signed_service_grants"]["NEX_AE_TO_EOS_SERVICE_TOKEN"])
+
 
 ACTIVE_DEPLOYMENT_PATHS = (
     "deployment/compose/canonical-platform.override.yaml",
@@ -137,41 +289,13 @@ def audit_product_runtime_deployment(root: Path = ROOT) -> dict[str, Any]:
     container = sources["deployment/oci/canonical-platform-ae-runtime.Containerfile"]
     if "COPY --chown=65532:65532 fixtures" in container:
         issues.append("business fixtures are packaged into the product runtime image")
-    if "ae-mybee-m1-runtime-admission.v16.json" not in container:
-        issues.append("generalized product runtime admission is not packaged")
     if "NEX_AE_NSL_BUNDLE_MANIFEST" in container or "golden-a" in container:
         issues.append("historical Golden A bundle remains in active image")
 
-    registry = json.loads(
-        (
-            root
-            / "deployment/environments/ae-product-capability-registry.mybee-m1.v16.json"
-        ).read_text(encoding="utf-8")
-    )
-    capability_ids = [
-        item["capability"]["capability_id"] for item in registry["registrations"]
-    ]
-    if capability_ids != [
-        "BUSINESS.PROPOSAL.GET",
-        "BUSINESS.PROPOSAL.LIST",
-        "FINANCE.COST_ALLOCATION.RUN",
-        "FINANCE.COST_ALLOCATION.VERIFY",
-        "FINANCE.FX_RATE.HISTORY",
-        "FINANCE.FX_RATE.RESOLVE",
-        "FINANCE.PROJECT_PNL.GET",
-        "FINANCE.PROJECT_PNL.LIST",
-        "FINANCE.PROJECT_PNL.RECONCILE",
-        "FINANCE.VOUCHER.APPROVE_AND_POST",
-        "FINANCE.VOUCHER.GET",
-        "FINANCE.VOUCHER.LIST",
-        "FINANCE.VOUCHER_CANDIDATE.CREATE_V2",
-        "PROJECT.BUSINESS_READINESS.GET",
-        "PROJECT.PROJECT.GET",
-        "PROJECT.PROJECT.LIST",
-        "PROJECT.WORK_ASSIGNMENT.LIST",
-        "PROJECT.WORK_CODE_SET.GET",
-    ]:
-        issues.append("generalized Product Capability Registry has drifted")
+    try:
+        validate_admitted_product_deployment(root)
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        issues.append(f"admitted current product deployment is invalid: {exc}")
 
     return {
         "schema_version": "gb2_product_runtime_deployment_audit.v1",

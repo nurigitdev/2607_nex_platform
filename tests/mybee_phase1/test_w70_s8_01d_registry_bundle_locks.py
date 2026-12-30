@@ -154,6 +154,12 @@ def test_w70_candidate_admissions_match_skill_packs_and_inventory() -> None:
 
 
 def test_w70_deployed_runtime_points_to_verified_m1_registry_with_rollback() -> None:
+    from run_product_runtime_deployment_audit import (
+        CONTAINER_REPOSITORY,
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     compose = (ROOT / "deployment/compose/canonical-platform.override.yaml").read_text(
         encoding="utf-8"
     )
@@ -162,8 +168,7 @@ def test_w70_deployed_runtime_points_to_verified_m1_registry_with_rollback() -> 
     ).read_text(encoding="utf-8")
 
     expected = (
-        "/app/deployment/product/repository/deployment/environments/"
-        "ae-product-capability-registry.mybee-m1.v16.json"
+        CONTAINER_REPOSITORY + references["NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH"]
     )
     assert expected in compose
     assert expected in containerfile

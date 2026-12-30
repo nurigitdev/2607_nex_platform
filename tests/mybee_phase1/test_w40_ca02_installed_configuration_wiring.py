@@ -96,6 +96,10 @@ def test_ae_containerfiles_require_the_admitted_mybee_package() -> None:
 
 
 def test_canonical_signed_trust_and_process_wiring_are_reused() -> None:
+    from run_product_runtime_deployment_audit import (
+        reviewed_cancellation_service_scopes,
+    )
+
     grants = {
         item.environment_name: (item.owner, item.audience, item.scopes)
         for item in CANONICAL_PLATFORM_TRUST_GRANTS
@@ -103,7 +107,7 @@ def test_canonical_signed_trust_and_process_wiring_are_reused() -> None:
     assert grants["NEX_AE_TO_EOS_SERVICE_TOKEN"] == (
         "nex-ae-api",
         "nex-eos",
-        ("service:call", "hr:document-catalog:manage", "hr:attendance-day:reconcile"),
+        reviewed_cancellation_service_scopes(ROOT),
     )
     assert grants["NEX_EOS_TO_OA_SERVICE_TOKEN"] == (
         "nex-eos",

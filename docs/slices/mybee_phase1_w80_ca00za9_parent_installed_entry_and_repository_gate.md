@@ -1,14 +1,32 @@
 # W80-CA00Z-A.9 Parent Installed Entry And Repository Gate
 
 - Date: `2026-12-27`.
-- Latest evidence date: `2026-12-29`.
+- Latest evidence date: `2026-12-30`.
 - Parent status: `ACCEPTANCE_EVIDENCE_RECONCILED_PARENT_OPEN`.
-- Repository Full Gate: latest H.4 R5 `PASS` at `b7ff5c45`, shell exit `0`.
+- Repository Full Gate: historical H.4 R5 `PASS` at `b7ff5c45`; current I.6 r1
+  `FAIL` at `6f3dd32b`, I.6C test/quality reconciliation and complete replay pending.
 - Full parent installed attendance acceptance: `NOT_GRANTED`;
   H.4 historical-authority/day/month/restart installed subset: `PASS`.
 - Stage-B entry: `BLOCK`.
 - Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
 - Verified reconciliation and evidence commits were approved; no push.
+
+## Latest I.6 Installed Subset
+
+The [I.6 record](mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
+now records r5 signed cancellation PASS at `6f3dd32b`: five original leave
+classes, rejection/partial/full cancellation, mandatory independent HR consent,
+real HR outage, restart, explicit same-event recovery, replay without duplicate
+compensation and current role revocation. Fifty-five consecutive private PNGs
+and unchanged nine-public/schema/zero-residue observations are preserved.
+This closes the installed cancellation subset, not the whole parent matrix.
+
+Full Gate r1 then fails 13 stale I.4 deployment expectations. The authorized
+[I.6C reconciliation](mybee_phase1_w80_ca00za9i6c_current_deployment_test_baseline.md)
+changes tests/quality only, preserves locks/grants/floors and reruns the complete
+Gate. Historical H.4 R5 PASS remains source-bound, not current-head acceptance.
+Open parent boundaries remain explicit in the eighteen-row matrix. Parent A.9
+is NOT_GRANTED and Stage B BLOCK.
 
 ## Current Acceptance Reconciliation
 

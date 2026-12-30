@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9 Acceptance Evidence Reconciliation
 
-- Date: `2026-12-29`.
+- Date: `2026-12-30`.
 - Status: `EVIDENCE_RECONCILED_PARENT_ACCEPTANCE_OPEN`.
 - Parent installed acceptance: `NOT_GRANTED`; Stage-B entry: `BLOCK`.
 - Executable baseline: `b7ff5c450a206d5edbcf075035b786c893a84be6`.
@@ -37,6 +37,16 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | F5 | Same source; `reports/quality/w80-ca00za9h4c-full-r5-receipt.json`, corresponding `full-test-phase.json`, JUnit, coverage and final shell log | Final exit 0; 28,211 passed, 288 explicit opt-in skips, 2,131 files exactly once; aggregate 96.028759%/94.227489%, HR 99.650594%/98.574822% |
 | H4E | `reports/quality/w80-ca00za9h4e-closure.json` | Derived index; original receipts remain authoritative |
 | E-Web | `reports/mybee/w80-ca00za9e-attendance-review/receipt.json` | Seven real-browser component images; ASGI forwarding/test JWTs, not installed TLS |
+| I6-r5 | `6f3dd32b`; `reports/deployment/mybee-w80-ca00za9i6-installed-cancellation-r5.json`, corresponding `.db.json` and screen-integrity receipt | Five-class original approval-to-effect, governed cancellation, partial/full/multi-date, rejection, real HR outage/BLOCKED, restart/redrive, original immutability, replay and zero residue; 55 numbered screens |
+| I6-F1 | Same source; `reports/quality/w80-ca00za9i6-full-r1-receipt.json` | FAIL: 13 stale I.4 current-deployment expectations; post-owner/aggregate closure not run. I.6C retains this failure and replays the complete Gate |
+
+I.6 r5 reuse is bounded by
+`reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence.json`: no product,
+Web, contract, deployment, build-runner or wheel input change in I.6C. Keep its
+original image/source IDs. Its requester/organizational/HR-consent/recovery
+proofs do not cover the entire self/manager/group/payroll/admin role matrix.
+Manual ADJUST remains component evidence; a real HR outage is not an ACK-loss
+fault. Rows 8, 11, 13, 16 and 17 still require their named installed supplements.
 
 I12 preserves fifteen consecutive `001_` through `015_` screenshots under
 `reports/mybee/w80-ca00za9h4-nex-hr-history-60f72e0cf96d/`. Their bytes, sequence
@@ -59,12 +69,12 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 1 | Calendar/schedule release, replay, conflict | I12 public release/replay; A.3 unit conflict cases in F5 | Reuse; do not repeat full provisioning solely for this row |
 | 2 | Standard/flexible/overnight resolution | D.2/D.3 schedule-window/math tests in F5; I12 standard profile | Reuse component algorithm proofs; no all-profile installed claim |
 | 3 | Duplicate/changed/late/out-of-order access | A.4 unit branches in F5; I12 actual access admission | Reuse; installed normal ingestion is not changed-duplicate proof |
-| 4 | Annual/half-day/hourly/summer/unpaid leave | Supplement five named classes through existing v2 approved effect and proven entitlement, funded/insufficient paths | Actual public HR-document approval-to-effect journey remains open |
+| 4 | Annual/half-day/hourly/summer/unpaid leave | Component variants plus I.6 r5 signed/public five-class original approval-to-HR effect | Installed positive path PASS; insufficient/conservation negatives reused from protected components |
 | 5 | Direct/trip/remote/missing-punch/device failure | Supplement seven named exceptions through existing v2 source/transport/materialization/replay; D.7 actual correction | Actual installed HR-effect path remains open |
 | 6 | No-event candidate before confirmed absence | D.3/A.6 unit branches in F5; D.7 unresolved missing punch | Reuse; raw absence is not an approved disciplinary/payroll fact |
 | 7 | Transfer/manager replacement/effective organization | B/D.5 temporal cases, E owner/team SQL; I12 independently reviewed historical source | Reuse component history; installed source onboarding does not itself exercise every transfer |
 | 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
-| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B real ISSUE/consume/ADJUST/concurrency; I.1-I.4 owner/public foundations; [I.5](mybee_phase1_w80_ca00za9i5_actual_postgres_protected_gate.md) actual concurrent matrix 41 PASS and HR Gate 867 PASS; [I.6A](mybee_phase1_w80_ca00za9i6a_hr_authority_provisioning.md) closes human provisioning entry | **I.5/I.6A CLOSED at protected component scope; I.6 installed proof still required; v2 unchanged** |
+| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B actual ISSUE/consume/ADJUST/concurrency; I.5 concurrent matrix 41 PASS; I.6 r5 signed ISSUE, five-class cancellation, rejection/partial/full/multi-date, restart and same-event recovery | Cancellation installed subset PASS; manual ADJUST remains actual PostgreSQL component proof, not installed ADJUST; v2 unchanged |
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |

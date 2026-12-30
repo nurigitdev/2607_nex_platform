@@ -156,3 +156,18 @@ screenshots plus `normal-failure-receipt.json`. All nine public data/schema
 snapshots match; isolated schema/container/network/volume residue is zero.
 No installed cancellation PASS, Repository Full Gate PASS, parent A.9 or Stage B
 is implied by this narrower I.6B closure. No push was performed.
+
+## Subsequent Installed Proof
+
+`reports/quality/w80-ca00za9i6b-installed-r3-current-point-proof.json` binds the
+private r3 logs without copying redacted authority fields. Ten successful
+ISSUE/exact-replay requests use company-local `2026-12-30` while UTC is still
+`2026-12-29`; actual whole-day completeness flags remain false. Matching point
+and OA revision are enforced by executed owner guards and unit negatives, not
+reconstructed from redacted log fields. This narrower proof does not relabel
+the failed r3 journey PASS.
+
+Parent I.6 r5 subsequently passes at `6f3dd32b`, including actual cancellation,
+restart and same-event recovery. Its Full Gate r1 fails 13 stale test/quality
+deployment expectations from approved I.4. See the I.6/I.6C records; I.6B product
+bytes are unchanged, and no incomplete aggregate Gate is called PASS.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ import nex_ae_api.product_controlled_skill as controlled
 import nex_ae_api.product_runtime_profile as profile
 import nex_runtime.nsl_runtime_adapter as nsl_adapter
 import pytest
+import run_product_runtime_deployment_audit as deployment_audit
 from nex_ae_api.multi_step_engine import StepExecutionContext
 from nex_ae_api.product_capabilities import load_product_capability_registry
 from nex_ae_api.product_controlled_skill import (
@@ -46,6 +48,152 @@ WHEEL = (
     / "nex_skill_language-0.2.1-py3-none-any.whl"
 )
 SKILL = Path("/home/tprover/2608_nsl/examples/golden_a_voucher_draft")
+
+
+def _current_deployment_tree(root: Path) -> dict[str, str]:
+    references = deployment_audit.validate_admitted_product_deployment(ROOT)
+    for directory in ("deployment/locks", "deployment/environments"):
+        shutil.copytree(ROOT / directory, root / directory, dirs_exist_ok=True)
+    for relative in (
+        *ACTIVE_DEPLOYMENT_PATHS,
+        *CANONICAL_DEPLOYMENT_ENTRYPOINTS,
+        *LEGACY_DEPLOYMENT_WRAPPERS,
+        *PRODUCT_RUNTIME_PATHS,
+        references["NEX_AE_PRODUCT_TOOL_CATALOG_PATH"],
+        (
+            "contracts/admissions/mybee/"
+            "w80_leave_cancellation_public_entry_platform_compatibility.v2.json"
+        ),
+    ):
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, target)
+    assert deployment_audit.validate_admitted_product_deployment(root) == references
+    return references
+
+
+def _rewrite_hashed_test_artifact(path: Path, values: dict) -> None:
+    body = {key: value for key, value in values.items() if key != "content_hash"}
+    values["content_hash"] = semantic_sha256_hash_ref(body)
+    path.write_text(json.dumps(values), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "reference", [None, "", "/tmp/outside", "../outside", "missing"]
+)
+def test_current_deployment_rejects_unavailable_or_escaping_references(
+    tmp_path: Path, reference: object
+) -> None:
+    with pytest.raises(ValueError, match="reference"):
+        deployment_audit._reference_path(tmp_path, reference)
+
+
+@pytest.mark.parametrize("value", [[], {"content_hash": "sha256:tampered"}])
+def test_current_deployment_requires_an_immutable_hashed_object(
+    tmp_path: Path, value: object
+) -> None:
+    path = tmp_path / "damaged.json"
+    path.write_text(json.dumps(value), encoding="utf-8")
+    with pytest.raises(ValueError, match="semantic hash"):
+        deployment_audit._hashed_object(path)
+
+
+@pytest.mark.parametrize(
+    "fault, message",
+    [
+        ("admission_reference", "admission reference"),
+        ("registry", "registry differs"),
+        ("signed_release", "signed release reference"),
+        ("tool_catalog", "tool catalog bytes"),
+        ("coordinator_path", "outside the packaged repository"),
+        ("coordinator_registry", "coordinator registry"),
+        ("coordinator_rollback", "coordinator rollback"),
+        ("api_environment", "nex-ae-api active"),
+        ("worker_environment", "nex-ae-agent-runtime-worker active"),
+        ("oci_comment", "OCI active"),
+        ("oci_override", "OCI active"),
+        ("oci_malformed", "key=value"),
+    ],
+)
+def test_current_deployment_rejects_binding_drift(
+    tmp_path: Path, fault: str, message: str
+) -> None:
+    references = _current_deployment_tree(tmp_path)
+    activation_path = tmp_path / references["NEX_AE_PRODUCT_RUNTIME_ACTIVATION_PATH"]
+    activation = json.loads(activation_path.read_text())
+    if fault == "admission_reference":
+        activation["runtime_admission_ref"] = "deployment/locks/old.json"
+        _rewrite_hashed_test_artifact(activation_path, activation)
+    elif fault == "registry":
+        activation["product_registry_hash"] = "sha256:other-registry"
+        _rewrite_hashed_test_artifact(activation_path, activation)
+    elif fault == "signed_release":
+        activation["signed_release_hash"] = "sha256:other-release"
+        _rewrite_hashed_test_artifact(activation_path, activation)
+    elif fault == "tool_catalog":
+        path = tmp_path / references["NEX_AE_PRODUCT_TOOL_CATALOG_PATH"]
+        path.write_text(path.read_text() + "\n")
+    elif fault.startswith("coordinator_") and fault != "coordinator_path":
+        path = tmp_path / references["NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH"]
+        value = json.loads(path.read_text())
+        if fault == "coordinator_registry":
+            value["product_capability_registry"]["registry_hash"] = "sha256:other"
+        else:
+            value["rollback_receipt"]["receipt_hash"] = "sha256:other"
+        _rewrite_hashed_test_artifact(path, value)
+    elif fault in {"coordinator_path", "api_environment", "worker_environment"}:
+        path = tmp_path / ACTIVE_DEPLOYMENT_PATHS[0]
+        value = deployment_audit.yaml.safe_load(path.read_text())
+        service = (
+            "nex-ae-api"
+            if fault == "api_environment"
+            else "nex-ae-agent-runtime-worker"
+        )
+        name = (
+            "NEX_AE_PRODUCT_COORDINATOR_ACTIVATION_PATH"
+            if fault == "coordinator_path"
+            else "NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH"
+        )
+        value["services"][service]["environment"][name] = "/outside/old.json"
+        path.write_text(deployment_audit.yaml.safe_dump(value))
+    else:
+        path = tmp_path / ACTIVE_DEPLOYMENT_PATHS[1]
+        name = "NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH"
+        expected = name + "=" + deployment_audit.CONTAINER_REPOSITORY + references[name]
+        if fault == "oci_comment":
+            path.write_text(
+                path.read_text().replace(expected, name + "=/old.json")
+                + "\n# "
+                + expected
+            )
+        elif fault == "oci_override":
+            path.write_text(path.read_text() + "\nENV " + name + "=/old.json\n")
+        else:
+            path.write_text(path.read_text() + "\nENV malformed\n")
+    with pytest.raises(ValueError, match=message):
+        deployment_audit.validate_admitted_product_deployment(tmp_path)
+
+
+def test_current_scope_baseline_rejects_a_modified_admission(tmp_path: Path) -> None:
+    _current_deployment_tree(tmp_path)
+    assert deployment_audit.reviewed_cancellation_service_scopes(tmp_path) == (
+        "service:call",
+        "hr:document-catalog:manage",
+        "hr:attendance-day:reconcile",
+        "hr:leave:cancel",
+        "hr:leave-cancellation:retry",
+    )
+    path = tmp_path / (
+        "contracts/admissions/mybee/"
+        "w80_leave_cancellation_public_entry_platform_compatibility.v2.json"
+    )
+    value = json.loads(path.read_text())
+    value["signed_service_grants"]["NEX_AE_TO_EOS_SERVICE_TOKEN"].append(
+        "tenant:manage"
+    )
+    _rewrite_hashed_test_artifact(path, value)
+    with pytest.raises(ValueError, match="admission bytes"):
+        deployment_audit.reviewed_cancellation_service_scopes(tmp_path)
 
 
 def _parameters(amount: str = "125000.00") -> list[dict[str, str]]:
@@ -200,25 +348,7 @@ def test_product_runtime_deployment_audit_passes_and_detects_residue(
     ]
 
     lease_drift_root = tmp_path / "lease-drift"
-    for relative in (
-        "deployment/compose",
-        "deployment/oci",
-        "scripts/deployment",
-        "services/nex-ae-api/nex_ae_api",
-        "deployment/locks",
-        "deployment/environments",
-    ):
-        (lease_drift_root / relative).mkdir(parents=True, exist_ok=True)
-    for relative in (
-        *ACTIVE_DEPLOYMENT_PATHS,
-        *CANONICAL_DEPLOYMENT_ENTRYPOINTS,
-        *LEGACY_DEPLOYMENT_WRAPPERS,
-        *PRODUCT_RUNTIME_PATHS,
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v16.json",
-    ):
-        target = lease_drift_root / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / relative).read_bytes())
+    _current_deployment_tree(lease_drift_root)
     lease_compose = (
         lease_drift_root / "deployment/compose/canonical-platform.override.yaml"
     )
@@ -233,25 +363,7 @@ def test_product_runtime_deployment_audit_passes_and_detects_residue(
     assert lease_failed["status"] == "FAIL"
     assert "AE worker product lease policy has drifted" in lease_failed["issues"]
 
-    for relative in (
-        "deployment/compose",
-        "deployment/oci",
-        "scripts/deployment",
-        "services/nex-ae-api/nex_ae_api",
-        "deployment/locks",
-        "deployment/environments",
-    ):
-        (tmp_path / relative).mkdir(parents=True, exist_ok=True)
-    for relative in (
-        *ACTIVE_DEPLOYMENT_PATHS,
-        *CANONICAL_DEPLOYMENT_ENTRYPOINTS,
-        *LEGACY_DEPLOYMENT_WRAPPERS,
-        *PRODUCT_RUNTIME_PATHS,
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v16.json",
-    ):
-        target = tmp_path / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / relative).read_bytes())
+    _current_deployment_tree(tmp_path)
     compose = tmp_path / "deployment/compose/canonical-platform.override.yaml"
     compose.write_text(
         compose.read_text(encoding="utf-8").replace(

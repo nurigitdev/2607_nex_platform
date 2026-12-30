@@ -172,6 +172,11 @@ def test_ca00f5_admits_signed_allocation_capability_without_changing_old_skills(
 
 
 def test_ca00f5_historical_locks_remain_exact_while_topology_selects_current_release():
+    from run_product_runtime_deployment_audit import (
+        validate_admitted_product_deployment,
+    )
+
+    references = validate_admitted_product_deployment(ROOT)
     admission = json.loads(
         (ROOT / "deployment/locks/ae-mybee-m1-runtime-admission.v5.json").read_text()
     )
@@ -188,13 +193,7 @@ def test_ca00f5_historical_locks_remain_exact_while_topology_selects_current_rel
     image = (
         ROOT / "deployment/oci/canonical-platform-ae-runtime.Containerfile"
     ).read_text()
-    for value in (
-        "ae-mybee-m1-signed-skill-checkpoint.v15.json",
-        "ae-mybee-m1-runtime-admission.v16.json",
-        "ae-mybee-m1-runtime-activation.v16.json",
-        "ae-product-capability-registry.mybee-m1.v16.json",
-        "tool_catalog.v8.json",
-    ):
+    for value in references.values():
         assert value in compose
         assert value in image
 
