@@ -363,7 +363,7 @@ claims in Section 10.
 | I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
 | I.5 protected PostgreSQL gate | CLOSED protected owner component; 41 actual PostgreSQL cases and strict HR Gate 867 cases pass; see Section 16 |
 | I.6A human authority provisioning | CLOSED protected authority/component; exact profiles/Role/Group, actual PostgreSQL and strict HR Gate; see Section 18 |
-| I.6 installed/Full Gate and parent reconciliation | Signed installed r5 PASS after I.6B; Full Gate r1 FAILS 13 stale I.4 deployment expectations; I.6C test/quality-only reconciliation and fresh complete Gate required; parent A.9 NOT_GRANTED |
+| I.6 installed/Full Gate and parent reconciliation | Signed installed r5 PASS after I.6B; I.6C deployment assertions pass in Full r4 test phase; overall r4 FAILS aggregate statement, independent EOS branch below floor. I.6D preserves bounded React/timeouts; I.6E test-only coverage hardening and complete r5 required; parent A.9 NOT_GRANTED |
 
 ## 12. I.2 Owner Read Dependency Finding
 

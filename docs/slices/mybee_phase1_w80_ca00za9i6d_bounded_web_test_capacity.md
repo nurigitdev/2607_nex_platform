@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6D Bounded Web Test Capacity Admission
 
-- Status: `IN_PROGRESS_USER_AUTHORIZED`.
+- Status: `BOUNDED_REACT_VERIFIED_FULL_GATE_BLOCKED_COVERAGE`.
 - Frozen preflight source: `4354ddc7f4f0b12b9ca6b02c50f1239d38ca3ea1`.
 - User approved minimal quality-only change, repeat verification, local commit
   and a fresh complete Full Gate r4; no push.
@@ -71,3 +71,14 @@ pass. It does not waive any parent A.9 acceptance or grant Stage B.
 
 Commit this verified quality-only delta and execute complete fresh r4 with the
 existing canonical two-lane/300-second policy. No push; no Full PASS claimed yet.
+
+## R4 Handoff
+
+Local commit `5028b12333fff3a10ded397a74e2559cdd0071f4` freezes this change.
+Fresh r4 passes all thirteen pytest lanes/test phase but aggregate statement is
+95.9483476511664%, below unchanged 96%. Its shell stops before final audits/
+React, so do not claim r4 exercised the canonical bounded React invocation.
+Independent EOS branch is also below 94%; HR/shared floors pass.
+The authorized I.6E adds owner cancellation branch tests and requires fresh r5.
+Three bounded standalone React proofs remain separate; I.6D has not relaxed
+any timeout/assertion/floor or rewritten its failed preflight receipts.

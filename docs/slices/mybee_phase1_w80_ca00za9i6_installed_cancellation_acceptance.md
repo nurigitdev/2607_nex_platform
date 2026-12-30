@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `INSTALLED_R5_PASS_FULL_R4_PENDING_I6D_VERIFIED`;
+- Status: `INSTALLED_R5_PASS_FULL_R4_COVERAGE_BLOCKED_I6E_IN_PROGRESS`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -205,3 +205,19 @@ bounded full React runs each pass 293 cases without timeout/assertion changes;
 the remaining canonical commands separately pass. Only the canonical React argv
 and its quality contract/ownership metadata change. Commit and complete fresh
 r4 remain required; those focused subsets are not a Full Gate.
+
+## Full R4 Test PASS, Coverage FAIL
+
+At `5028b12333fff3a10ded397a74e2559cdd0071f4`, all thirteen pytest lanes and
+the combined test phase PASS: 28,742 passed, 333 explicit opt-in skips, zero
+failures; 2,159 files exactly once. Aggregate statement 95.9483476511664% misses
+96%, while branch 94.04706498341963% passes 94%. The retained shell stops before
+its final audits/Web commands. Preserve the overall r4 FAIL, combined coverage,
+JUnit and every lane; test-phase PASS is not Full Gate PASS.
+
+Independent unchanged-floor checks show HR 99.21%/97.59% and shared runtime
+98.45%/97.46% PASS; EOS 96.40%/93.37% requires branch hardening. User approves
+[I.6E owner cancellation coverage](mybee_phase1_w80_ca00za9i6e_eos_cancellation_coverage.md),
+test-only verification/commit and a fresh complete r5. No floor, exclusion,
+product, lock or grant is changed; no failed-run/focused coverage is merged into
+acceptance. Installed r5 stays at its original source. A.9 NOT_GRANTED/B BLOCK.

@@ -544,6 +544,15 @@ tests, timeouts, assertions and floors before a fresh complete r4. Product/OCI
 inputs and original installed r5 evidence remain unchanged; no Full PASS or
 parent A.9 closure is implied by these preflights.
 
+I.6 r4 at `5028b123` subsequently passes all thirteen pytest lanes: 28,742
+passed/333 opt-in skips/zero failures, 2,159 exactly-once files. It remains Full
+FAIL because aggregate statement is 95.95% against 96%; independent EOS branch
+is 93.37% against 94%. HR 99.21%/97.59% and shared 98.45%/97.46% pass. The
+authorized [I.6E coverage closure](../../slices/mybee_phase1_w80_ca00za9i6e_eos_cancellation_coverage.md)
+adds mandatory EOS cancellation/entry/effect component branches without product,
+lock, grant, floor or exclusion changes, then runs a fresh complete r5. A.9
+NOT_GRANTED/Stage B BLOCK remain unchanged.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

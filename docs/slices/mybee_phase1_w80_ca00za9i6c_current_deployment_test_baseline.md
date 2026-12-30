@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6C Admitted Current Deployment and Quality Test Baseline Reconciliation
 
-- Status: `DEPLOYMENT_BASELINE_RECONCILED_FULL_GATE_PENDING_I6D`.
+- Status: `DEPLOYMENT_BASELINE_RECONCILED_FULL_TEST_PHASE_PASS_QUALITY_GATE_OPEN`.
 - Frozen failed source: `6f3dd32bbdca14fb9af13f7aa361e9d00ffb6bbd`.
 - User approved test/quality-only reconciliation, verified local commit and
   Repository Full Gate replay; no push. No product, lock, grant or floor change.
@@ -176,3 +176,9 @@ change only the canonical Gate React invocation to two workers, retain every
 test/timeout/coverage floor, verify repeatability and commit before complete r4.
 I.6C's admitted deployment baseline is reconciled, but I.6/Full Gate closure is
 not yet granted. A.9 stays NOT_GRANTED, Stage B BLOCK. No push is performed.
+
+Full r4 at `5028b123` subsequently passes every pytest lane, including all
+reconciled positive/negative deployment assertions, and combined test phase.
+Its aggregate statement/EOS branch diagnostic floor failure requires the
+separately authorized I.6E. I.6C's baseline reconciliation is verified; no Full
+Gate/parent closure is inferred from that narrower test-phase PASS.

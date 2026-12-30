@@ -3,10 +3,10 @@
 - Date: `2026-12-27`.
 - Latest evidence date: `2026-12-30`.
 - Parent status: `ACCEPTANCE_EVIDENCE_RECONCILED_PARENT_OPEN`.
-- Repository Full Gate: historical H.4 R5 `PASS` at `b7ff5c45`; I.6 r1
-  `FAIL` at `6f3dd32b`, r2 `FAIL` at `8eb48e67` on two remaining negative-audit
-  inputs; r3 `FAIL` at `008ba46c` on one protected-continuity old-v16 input.
-  I.6C test/quality reconciliation and complete r4 pending.
+- Repository Full Gate: historical H.4 R5 `PASS` at `b7ff5c45`; I.6 r1-r3
+  deployment-test failures are preserved. I.6 r4 at `5028b123` passes the entire
+  test phase but FAILS aggregate statement; independent EOS branch also misses
+  its floor. Authorized I.6E test-only hardening and complete r5 remain pending.
 - Full parent installed attendance acceptance: `NOT_GRANTED`;
   H.4 historical-authority/day/month/restart installed subset: `PASS`.
 - Stage-B entry: `BLOCK`.
