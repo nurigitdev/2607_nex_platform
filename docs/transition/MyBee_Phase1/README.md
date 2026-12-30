@@ -1926,6 +1926,19 @@ handler, table, queue or provider was added. Generic ADJUST delegation and publi
 password recovery remain separate follow-ups; account reactivation does not bypass
 PASSWORD_RESET_REQUIRED. Parent A.9/Stage B remain NOT_GRANTED/BLOCK.
 
+**A.9L installed reopen/reclose supplement (CLOSED subset):**
+[Installed period reopen and reclose acceptance](../../slices/mybee_phase1_w80_ca00za9l_installed_period_reopen.md)
+closes row 11's explicit installed confirmation/reopen/reclose gap using existing
+public AE, signed HR transport, current OA/EOS authority and Web dialogs. Installed
+r3 preserves original rows, three linked close revisions and two capacity sets;
+restart/replay and negative controls pass with 25 numbered desktop/mobile screens
+and nine-DB/Docker zero residue. Fresh HR Gate: 901 PASS, 99.48%/98.39% at unchanged
+98%/96% floors; focused/compatibility regressions: 197 PASS. No product handler,
+migration, grant, queue, worker or provider was added. Existing image/Full Gate
+identities remain source-bound; no new Full Gate is claimed. Broader role/DR/AG
+and other named parent acceptance supplements remain open; A.9/Stage B remain
+NOT_GRANTED/BLOCK.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

@@ -42,6 +42,7 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | I6-F5 | `dd364a9e`; `reports/quality/w80-ca00za9i6-full-r5-receipt.json` and `w80-ca00za9i6-final-closure.json` | Complete Full Gate and HR/EOS/shared scope PASS; 28,821 passed/333 opt-in skips/zero failures; 2,160 exactly-once files; aggregate 96.01323753663574%/94.15760079120368%; React/Web PASS |
 | J-r3 | Product images `6f3dd32b`; working-tree harness based on `1f45ce9c` with exact file hashes; `reports/deployment/mybee-w80-ca00za9j-installed-exceptions-r3.json` and `reports/quality/w80-ca00za9j-closure-r3.json` | Seven exception kinds through public draft/independent approval/signed EOS outbox/HR materialization; separate rejection, restart/replay, 49 numbered screens and nine-DB/Docker zero residue; not a new Full Gate |
 | K-r4 | Product images `6f3dd32b`; working-tree harness based on `71a3b119` with exact file hashes; `reports/deployment/mybee-w80-ca00za9k-installed-entitlements-r4.json` and `reports/quality/w80-ca00za9k-closure-r4.json` | Public five-class ISSUE and ten ADJUSTs, bounded concurrent replay, immutable opening/receipt/ledger, self balances, restart, suspension/reactivation without credential bypass, 31 numbered screens and nine-DB/Docker zero residue; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%; not a new Full Gate |
+| L-r3 | Product images `6f3dd32b`; working-tree harness based on `496a9289` with exact four-file hashes; `reports/deployment/mybee-w80-ca00za9l-installed-period-reopen-r3.json` and `reports/quality/w80-ca00za9l-closure-r3.json` | Real reason/acknowledgement/cancel dialogs, CLOSED/REOPENED/CLOSED chain, immutable original and conserved two capacity snapshots, current-authority/stale/changed denials, restart/replay, 25 numbered screens and nine-DB/Docker zero residue; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%; not a new Full Gate |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -49,9 +50,10 @@ Web, contract, deployment, build-runner or wheel input change through I.6E. Keep
 original image/source IDs. Its requester/organizational/HR-consent/recovery
 proofs do not cover the entire self/manager/group/payroll/admin role matrix.
 K-r4 separately closes the installed manual ADJUST gap; its original component
-proofs remain component. A real HR outage is not an ACK-loss fault. Rows 8, 11,
-13, 16 and 17 retain their
-named installed supplements. Final read-only checks match all nine public-row
+proofs remain component. L-r3 closes row 11's explicit installed reopen/reclose
+and confirmation-screen gap, while preserving both original and post-reclose
+history guards. A real HR outage is not an ACK-loss fault. Rows 8, 13, 16 and 17
+retain their named installed supplements. Final read-only checks match all nine public-row
 digests/schema namespaces with original installed cleanup; this is not a new
 schema/index admission or restore proof. I6-F5 is actual fresh repository
 acceptance, not reused/merged focused coverage. The final docs-only commit does
@@ -85,12 +87,12 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
 | 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B actual ISSUE/consume/ADJUST/concurrency; I.5 concurrent matrix 41 PASS; I.6 r5 five-class cancellation/recovery; K-r4 public five-class ISSUE/ADJUST, concurrent/restart replay, immutable source and conserved public balances | Installed manual ADJUST gap CLOSED; reuse I.6 cancellation and protected negative/conservation proofs at their own scopes; granular delegation and credential recovery are not claimed |
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
-| 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
+| 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart; L-r3 actual reason/acknowledgement/cancel UI, immutable three-revision reopen/reclose, restart/replay and negative controls | Installed explicit reopen/reclose boundary CLOSED; unresolved/concurrent/correction component proofs retain their own scopes |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
 | 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E actual team SQL; I.6 r5 requester/organizational/independent HR-consent/recovery and revocation subset | Broader installed self/manager/group/payroll/admin matrix still required; never infer HR authority from admin title |
 | 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5 negative branches; actual C-B/D.7/E owner denials; I12 custodian revocation and source retirement | Reuse existing denials, add only missing installed HR-role cases |
 | 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR/process restart; D.7 reconnect; I.5 actual PostgreSQL ACK-loss matrix; I.6 r5 actual outage/BLOCKED/restart/redrive without duplicate compensation | Reuse each at its own scope; installed outage is not ACK loss and ACK12 remains history-event ACK only |
-| 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen | Installed employee-self, manager review and reopen evidence remains open |
+| 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen; L-r3 real desktop/mobile reopen/reclose confirmation and post-restart history | Installed ordinary employee-self and manager review remain open; L-r3 closes only the reopen-screen subset |
 | 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
 | 18 | Full Gate, no authority fixture/DB mutation | I6-F5 fresh complete Full/scopes PASS at `dd364a9e`; I12 and I.6 r5 public creation/review/unchanged cleanup; unchanged product/image inputs | Quality boundary CLOSED at named source; 333 opt-in skips do not prove DB/provider cases or waive the remaining parent matrix |
 

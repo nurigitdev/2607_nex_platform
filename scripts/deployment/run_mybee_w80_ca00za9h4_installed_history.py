@@ -330,6 +330,7 @@ def run_acceptance(
     image_report=installed.DEFAULT_IMAGE_REPORT,
     ae_image_report=installed.DEFAULT_AE_IMAGE_REPORT,
     profile_builder=None,
+    after_initial_close_hook=None,
     after_setup_hook=None,
     after_restart_hook=None,
     after_history_hook=None,
@@ -451,6 +452,11 @@ def run_acceptance(
                 state["workforce"] = signed_workforce(values, config)
                 proofs["setup"] = phase("setup", "hr")
                 config["expected_close_id"] = proofs["setup"]["close_id"]
+                if after_initial_close_hook is not None:
+                    proofs["period_supplement"] = after_initial_close_hook(
+                        values=values, config=config, passwords=passwords,
+                        profile=profile, environ=env,
+                    )
                 state["closed"] = close_snapshot(urls["nex-hr"], config["tenant_id"])
                 trust.require(
                     state["native"]

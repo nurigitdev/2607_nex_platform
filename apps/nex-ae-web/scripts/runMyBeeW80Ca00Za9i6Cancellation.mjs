@@ -57,8 +57,14 @@ export async function runCancellationBrowser(config, phase, env = process.env, e
     return reply.body;
   }
   async function capture(page, label) {
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.locator("body").click({ position: { x: 1000, y: 100 } });
+    const dialog = page.getByRole("dialog");
+    if (await dialog.count()) {
+      await expect(dialog.getByRole("heading")).toBeVisible();
+      await dialog.getByRole("heading").click();
+    } else {
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.getByRole("heading", { level: 1 }).click();
+    }
     await expect(page.getByRole("link", { name: "본문으로 건너뛰기", exact: true })).not.toBeVisible();
     requireValue(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), "SCREEN_OVERFLOW");
     const name = `${String(config.screen_sequence_start + screenshots.length).padStart(3, "0")}_${label}.png`;
