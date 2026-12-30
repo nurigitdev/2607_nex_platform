@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `INSTALLED_R5_PASS_FULL_R4_COVERAGE_BLOCKED_I6E_IN_PROGRESS`;
+- Status: `CLOSED_INSTALLED_CANCELLATION_AND_REPOSITORY_FULL_GATE_PARENT_A9_OPEN`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -221,3 +221,50 @@ Independent unchanged-floor checks show HR 99.21%/97.59% and shared runtime
 test-only verification/commit and a fresh complete r5. No floor, exclusion,
 product, lock or grant is changed; no failed-run/focused coverage is merged into
 acceptance. Installed r5 stays at its original source. A.9 NOT_GRANTED/B BLOCK.
+
+## Final I.6 Closure
+
+Complete fresh Repository Full Gate r5 PASS at
+`dd364a9eb609f818dc0a6e32cc34e944e4fbf1e6`:
+
+| Verification | Actual result |
+|---|---|
+| Exactly-once inventory | 2,160 files, missing/duplicate zero |
+| Combined pytest | 28,821 passed, 333 explicit opt-in skips, zero failures |
+| Aggregate statement | 96.01323753663574%, 266,334/277,393; floor 96% |
+| Aggregate branch | 94.15760079120368%, 64,739/68,756; floor 94% |
+| HR scope | 99.21% statement / 97.59% branch; floor 98%/96% |
+| EOS scope | 96.89% / 94.10%; floor 95%/94% |
+| Shared runtime scope | 98.46% / 97.48%; floor 95%/94% |
+| React | 55 files, 293 tests PASS with canonical two-worker argv |
+| Full Web | 6 journeys, 73 checks, 16 screenshots PASS |
+| Contract/audits | 313 schemas, 325 examples, 262 negatives, 11 OpenAPI; deployment/provider/quarantine checks PASS |
+| Final shell and three scoped commands | All exit 0 |
+
+Authoritative receipts: `reports/quality/w80-ca00za9i6-full-r5-receipt.json`,
+`reports/quality/parallel/w80-ca00za9i6-dd364a9e-full-r5-20261230/full-test-phase.json`,
+`reports/coverage/w80-ca00za9i6-dd364a9e-full-r5-20261230/coverage.json` and
+`junit.xml`, final shell/scoped logs, plus the derived index
+`reports/quality/w80-ca00za9i6-final-closure.json`. Canonical ca00i7/two owner
+workers/300-second warm-up and every floor remain unchanged. No focused or
+failed-run coverage is reused. Preserve all r1-r4 failures. Opt-in skips do not
+prove actual PostgreSQL/provider scenarios; the prior I.5/I.6 proofs keep their
+own source and acceptance scope. Existing exclusions are not expanded.
+
+Installed cancellation remains the original signed r5 at `6f3dd32b`, not a newly
+rebuilt/relabelled image. Current product/image inputs match that source:
+`reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`.
+Its 55 numbered screens and private DEBUG evidence are retained. A final
+read-only comparison matches all nine test DB public-row digests and schema
+namespaces with its original cleanup snapshot; it does not claim a fresh
+schema/index admission or database restore. Full Web's 16 component images are
+separate from those 55 signed installed images.
+
+I.6 and corrective C/D/E are CLOSED at this cancellation/quality boundary.
+Parent A.9 remains NOT_GRANTED and Stage B BLOCK: the eighteen-row reconciliation
+still identifies installed exception variants/manual ADJUST, manager/self/group
+role review, explicit month reopen/reclose, broader role matrix, consistent
+backup/restore and AG observation.
+The separate invalid-policy typed-error concern from r3 is not silently fixed.
+The final reconciliation commit changes documents only; the executed Full Gate
+baseline remains `dd364a9e`. No new exact-head receipt or push is fabricated.

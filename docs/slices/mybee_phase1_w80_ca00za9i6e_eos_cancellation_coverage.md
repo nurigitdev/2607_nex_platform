@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6E EOS Cancellation Branch And Repository Coverage Closure
 
-- Status: `IN_PROGRESS_USER_AUTHORIZED`.
+- Status: `CLOSED_EOS_BRANCH_HARDENING_AND_REPOSITORY_FULL_GATE_PASS`.
 - Frozen Full Gate r4 source: `5028b12333fff3a10ded397a74e2559cdd0071f4`.
 - User approved minimal tests/quality hardening, verified local commit and fresh
   complete Full Gate r5. No push, product/lock/grant/floor/exclusion changes.
@@ -78,3 +78,31 @@ evidence reconciliation. Source-only/component PASS does not close parent A.9.
 Commit verified tests/documents locally, then run clean-source complete Full
 Gate r5 and final HR/EOS/shared scoped checks. Preserve all earlier FAILs and
 their original IDs. A.9 remains NOT_GRANTED and Stage B BLOCK; no push.
+
+## Actual Full Gate R5 Acceptance
+
+Local implementation commit `dd364a9eb609f818dc0a6e32cc34e944e4fbf1e6` passes
+the complete fresh Repository Full Gate and subsequent scoped commands, exit 0.
+Actual aggregate statement is 96.01323753663574% (266,334/277,393), branch
+94.15760079120368% (64,739/68,756). EOS is 96.89%/94.10%, HR 99.21%/97.59%,
+shared 98.46%/97.48%; all retain their original floors. The final Gate uses only
+its own thirteen lane coverage files, not the planning comparisons above.
+Statement margin remains narrow; do not describe this as a broad coverage-margin
+increase or lower a floor in a later change.
+
+Exactly-once inventory: 2,160 files. Combined tests: 28,821 passed/333 explicit
+opt-in skips/zero failures. Canonical two-worker React: 293 PASS. Full Web:
+6 journeys/73 checks/16 screenshots PASS. Contracts and remaining shell closures
+PASS; optional protected DB/provider executions remain labelled skipped.
+
+Evidence: `reports/quality/w80-ca00za9i6-full-r5-receipt.json`, final shell and
+scoped logs, run-specific `full-test-phase.json`, combined coverage/JUnit, and
+`reports/quality/w80-ca00za9i6-final-closure.json`. Original installed r5 at
+`6f3dd32b` is reused only under verified unchanged product/image inputs, with
+its own 55 numbered screens and zero-residue receipt. Final read-only checks
+also match all nine public-row/schema-namespace cleanup snapshots; no fresh
+schema/index/restore claim. No new image, authority fixture or push.
+
+I.6E and I.6 quality/cancellation closure are CLOSED. Parent A.9 NOT_GRANTED,
+Stage B BLOCK; unrelated installed matrix gaps remain explicit. The final
+docs-only commit does not change the executed `dd364a9e` baseline.

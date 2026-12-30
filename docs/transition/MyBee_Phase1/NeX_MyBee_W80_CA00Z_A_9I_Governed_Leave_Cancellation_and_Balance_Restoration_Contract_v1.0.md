@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9I Governed Leave Cancellation And Balance Restoration Contract
 
 - Date: `2026-12-29`.
-- Status: `I1_I2A_I2_I3_I4_I5_I6A_I6B_CLOSED_I6_INSTALLED_PASS_FULL_GATE_RECONCILIATION_PENDING`.
+- Status: `I1_I2A_I2_I3_I4_I5_I6A_I6B_I6C_I6D_I6E_I6_CLOSED_PARENT_A9_OPEN`.
 - Parent: `W80-CA00Z-A.9`, original acceptance item 9.
 - Initial design source reviewed: `618f584b89aa42f388746f6c12fb0d4573fd7a0b`; executable
   sources remain identical to `b7ff5c45`. Existing uncommitted acceptance
@@ -363,7 +363,7 @@ claims in Section 10.
 | I.4 public entry/recovery/admission | CLOSED owner-entry/configuration boundary; actual four-owner PG/signed TLS, HR/EOS owner Gates, immutable admission and focused browser proofs; see Section 15 |
 | I.5 protected PostgreSQL gate | CLOSED protected owner component; 41 actual PostgreSQL cases and strict HR Gate 867 cases pass; see Section 16 |
 | I.6A human authority provisioning | CLOSED protected authority/component; exact profiles/Role/Group, actual PostgreSQL and strict HR Gate; see Section 18 |
-| I.6 installed/Full Gate and parent reconciliation | Signed installed r5 PASS after I.6B; I.6C deployment assertions pass in Full r4 test phase; overall r4 FAILS aggregate statement, independent EOS branch below floor. I.6D preserves bounded React/timeouts; I.6E test-only coverage hardening and complete r5 required; parent A.9 NOT_GRANTED |
+| I.6 installed/Full Gate and parent reconciliation | CLOSED at cancellation/quality scope: signed installed r5 PASS at `6f3dd32b`; complete Repository Full Gate r5 and HR/EOS/shared scope PASS at `dd364a9e`, unchanged floors. Preserve r1-r4 FAILs; parent A.9 NOT_GRANTED/Stage B BLOCK |
 
 ## 12. I.2 Owner Read Dependency Finding
 

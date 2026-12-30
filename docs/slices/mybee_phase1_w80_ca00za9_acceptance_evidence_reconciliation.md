@@ -39,14 +39,20 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | E-Web | `reports/mybee/w80-ca00za9e-attendance-review/receipt.json` | Seven real-browser component images; ASGI forwarding/test JWTs, not installed TLS |
 | I6-r5 | `6f3dd32b`; `reports/deployment/mybee-w80-ca00za9i6-installed-cancellation-r5.json`, corresponding `.db.json` and screen-integrity receipt | Five-class original approval-to-effect, governed cancellation, partial/full/multi-date, rejection, real HR outage/BLOCKED, restart/redrive, original immutability, replay and zero residue; 55 numbered screens |
 | I6-F1 | Same source; `reports/quality/w80-ca00za9i6-full-r1-receipt.json` | FAIL: 13 stale I.4 current-deployment expectations; post-owner/aggregate closure not run. I.6C retains this failure and replays the complete Gate |
+| I6-F5 | `dd364a9e`; `reports/quality/w80-ca00za9i6-full-r5-receipt.json` and `w80-ca00za9i6-final-closure.json` | Complete Full Gate and HR/EOS/shared scope PASS; 28,821 passed/333 opt-in skips/zero failures; 2,160 exactly-once files; aggregate 96.01323753663574%/94.15760079120368%; React/Web PASS |
 
 I.6 r5 reuse is bounded by
-`reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence.json`: no product,
-Web, contract, deployment, build-runner or wheel input change in I.6C. Keep its
+`reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
+Web, contract, deployment, build-runner or wheel input change through I.6E. Keep its
 original image/source IDs. Its requester/organizational/HR-consent/recovery
 proofs do not cover the entire self/manager/group/payroll/admin role matrix.
 Manual ADJUST remains component evidence; a real HR outage is not an ACK-loss
-fault. Rows 8, 11, 13, 16 and 17 still require their named installed supplements.
+fault. Rows 5, 8, 9 (installed manual ADJUST), 11, 13, 16 and 17 retain their
+named installed supplements. Final read-only checks match all nine public-row
+digests/schema namespaces with original installed cleanup; this is not a new
+schema/index admission or restore proof. I6-F5 is actual fresh repository
+acceptance, not reused/merged focused coverage. The final docs-only commit does
+not relabel its executed `dd364a9e` source. Parent A.9 stays NOT_GRANTED/B BLOCK.
 
 I12 preserves fifteen consecutive `001_` through `015_` screenshots under
 `reports/mybee/w80-ca00za9h4-nex-hr-history-60f72e0cf96d/`. Their bytes, sequence
@@ -78,12 +84,12 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
-| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy and OA attendance-profile unit cases; E actual team SQL | Installed role matrix must distinguish positive grants and explicit denials; never infer HR authority from admin title |
+| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E actual team SQL; I.6 r5 requester/organizational/independent HR-consent/recovery and revocation subset | Broader installed self/manager/group/payroll/admin matrix still required; never infer HR authority from admin title |
 | 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5 negative branches; actual C-B/D.7/E owner denials; I12 custodian revocation and source retirement | Reuse existing denials, add only missing installed HR-role cases |
-| 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR plus four existing processes; D.7 reconnect; C-B delivery | Restart PASS is reusable; HR-effect delivery ACK loss is not proved by ACK12 |
+| 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR/process restart; D.7 reconnect; I.5 actual PostgreSQL ACK-loss matrix; I.6 r5 actual outage/BLOCKED/restart/redrive without duplicate compensation | Reuse each at its own scope; installed outage is not ACK loss and ACK12 remains history-event ACK only |
 | 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen | Installed employee-self, manager review and reopen evidence remains open |
 | 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
-| 18 | Full Gate, no authority fixture/DB mutation | F5 source-bound Full PASS; I12 public creation/independent review/unchanged public snapshots | Reuse executable baseline; test supplements are separate, no new exact-head Full PASS claimed |
+| 18 | Full Gate, no authority fixture/DB mutation | I6-F5 fresh complete Full/scopes PASS at `dd364a9e`; I12 and I.6 r5 public creation/review/unchanged cleanup; unchanged product/image inputs | Quality boundary CLOSED at named source; 333 opt-in skips do not prove DB/provider cases or waive the remaining parent matrix |
 
 Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md),
 [E review](mybee_phase1_w80_ca00za9e_ae_web_month_close.md),

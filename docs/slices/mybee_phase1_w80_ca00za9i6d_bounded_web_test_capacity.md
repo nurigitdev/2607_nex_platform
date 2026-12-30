@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6D Bounded Web Test Capacity Admission
 
-- Status: `BOUNDED_REACT_VERIFIED_FULL_GATE_BLOCKED_COVERAGE`.
+- Status: `CLOSED_CANONICAL_BOUNDED_REACT_AND_REPOSITORY_FULL_GATE_PASS`.
 - Frozen preflight source: `4354ddc7f4f0b12b9ca6b02c50f1239d38ca3ea1`.
 - User approved minimal quality-only change, repeat verification, local commit
   and a fresh complete Full Gate r4; no push.
@@ -82,3 +82,15 @@ Independent EOS branch is also below 94%; HR/shared floors pass.
 The authorized I.6E adds owner cancellation branch tests and requires fresh r5.
 Three bounded standalone React proofs remain separate; I.6D has not relaxed
 any timeout/assertion/floor or rewritten its failed preflight receipts.
+
+## Final Acceptance
+
+Fresh complete Full Gate r5 at `dd364a9e` PASS, including the canonical
+`npm --prefix apps/nex-ae-web run test:react -- --maxWorkers=2`: 55 files/293
+tests PASS without retry, changed timeout or assertion. Full Web PASS with
+6 journeys/73 checks/16 screenshots; final shell and HR/EOS/shared checks all
+exit 0. Aggregate 96.01323753663574%/94.15760079120368% passes unchanged floors.
+See [I.6 final evidence](mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
+and `reports/quality/w80-ca00za9i6-final-closure.json`. Preserve every earlier
+timing/preflight/coverage FAIL. I.6D CLOSED; A.9 NOT_GRANTED/Stage B BLOCK.
+Final documentation does not claim a new source execution or push.

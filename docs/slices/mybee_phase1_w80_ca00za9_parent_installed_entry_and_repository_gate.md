@@ -3,15 +3,23 @@
 - Date: `2026-12-27`.
 - Latest evidence date: `2026-12-30`.
 - Parent status: `ACCEPTANCE_EVIDENCE_RECONCILED_PARENT_OPEN`.
-- Repository Full Gate: historical H.4 R5 `PASS` at `b7ff5c45`; I.6 r1-r3
-  deployment-test failures are preserved. I.6 r4 at `5028b123` passes the entire
-  test phase but FAILS aggregate statement; independent EOS branch also misses
-  its floor. Authorized I.6E test-only hardening and complete r5 remain pending.
+- Repository Full Gate: latest I.6 r5 `PASS` at `dd364a9e`, final shell and
+  HR/EOS/shared scopes exit 0. Historical H.4 R5 and I.6 r1-r4 failures remain
+  source-bound. I.6 cancellation/quality is CLOSED, not the full parent matrix.
 - Full parent installed attendance acceptance: `NOT_GRANTED`;
   H.4 historical-authority/day/month/restart installed subset: `PASS`.
 - Stage-B entry: `BLOCK`.
 - Original image and parent R2 test source: `7e6b89d5d7def9226dd48bce87b6781ad586e06f`.
 - Verified reconciliation and evidence commits were approved; no push.
+
+Latest [I.6 final closure](mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md):
+28,821 passed/333 opt-in skips/zero failures, 2,160 exactly-once files;
+aggregate 96.01323753663574%/94.15760079120368%; HR 99.21%/97.59%, EOS
+96.89%/94.10%, shared 98.46%/97.48%. Canonical React and Full Web PASS.
+Original signed installed r5 at `6f3dd32b` remains reused under unchanged input
+proof, with 55 numbered screens; a final read-only nine-owner comparison
+matches public-row digests/schema namespaces. Remaining parent matrix gaps
+are not waived. Final docs-only commit is not a new exact-head Full Gate.
 
 ## Latest I.6 Installed Subset
 

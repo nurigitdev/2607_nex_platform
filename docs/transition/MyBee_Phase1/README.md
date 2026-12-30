@@ -511,6 +511,17 @@ real owner-outage/BLOCKED publication, explicit recovery after restart,
 sequential screenshots and exact-source Repository Full Gate. Unit/source
 receipts alone do not grant installed PASS, parent A.9 or Stage B.
 
+Latest I.6 status: CLOSED at cancellation/quality scope. Original signed
+installed r5 PASS at `6f3dd32b`; complete fresh Repository Full Gate r5 PASS at
+`dd364a9e`: 28,821 passed/333 opt-in skips/zero failures, 2,160 exactly-once
+files, aggregate 96.01323753663574%/94.15760079120368%, HR 99.21%/97.59%,
+EOS 96.89%/94.10%, shared 98.46%/97.48%. React 293 PASS; Full Web
+6 journeys/73 checks/16 screenshots PASS; final shell/scoped exit 0.
+The [final evidence index](../../../reports/quality/w80-ca00za9i6-final-closure.json)
+keeps earlier FAILs, unchanged input reuse, nine-owner read-only cleanup
+comparison and parent A.9 NOT_GRANTED/Stage B BLOCK explicit. The following
+attempt history is preserved, not the latest status. No push is performed.
+
 Historical I.6 r2 was BLOCKED at the public entitlement command, after current-source
 image builds, setup/history/month close, human duty composition and catalog
 activation pass. The [I.6B authority reconciliation proposal](../../slices/mybee_phase1_w80_ca00za9i6b_entitlement_authority_reconciliation.md)

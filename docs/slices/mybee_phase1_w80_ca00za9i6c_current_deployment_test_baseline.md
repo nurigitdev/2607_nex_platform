@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6C Admitted Current Deployment and Quality Test Baseline Reconciliation
 
-- Status: `DEPLOYMENT_BASELINE_RECONCILED_FULL_TEST_PHASE_PASS_QUALITY_GATE_OPEN`.
+- Status: `CLOSED_ADMITTED_DEPLOYMENT_BASELINE_AND_REPOSITORY_FULL_GATE_PASS`.
 - Frozen failed source: `6f3dd32bbdca14fb9af13f7aa361e9d00ffb6bbd`.
 - User approved test/quality-only reconciliation, verified local commit and
   Repository Full Gate replay; no push. No product, lock, grant or floor change.
@@ -182,3 +182,14 @@ reconciled positive/negative deployment assertions, and combined test phase.
 Its aggregate statement/EOS branch diagnostic floor failure requires the
 separately authorized I.6E. I.6C's baseline reconciliation is verified; no Full
 Gate/parent closure is inferred from that narrower test-phase PASS.
+
+## Final Acceptance
+
+Complete Repository Full Gate r5 at `dd364a9e` PASS after the separately approved
+I.6D/E changes: 28,821 passed/333 opt-in skips/zero failures, 2,160 exactly-once
+files, aggregate 96.01323753663574%/94.15760079120368%; HR/EOS/shared scopes and
+final shell/Web PASS. See [I.6 final closure](mybee_phase1_w80_ca00za9i6_installed_cancellation_acceptance.md)
+and `reports/quality/w80-ca00za9i6-final-closure.json`. Existing failures remain
+unchanged; no floor, exclusion, product, lock or grant is relaxed. I.6C CLOSED;
+parent A.9 NOT_GRANTED/Stage B BLOCK. Final docs-only reconciliation does not
+relabel the original installed or Full Gate source. No push.
