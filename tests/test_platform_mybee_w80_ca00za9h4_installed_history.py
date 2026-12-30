@@ -198,6 +198,7 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
                 "profile_builder": lambda project: {**history.build_profile(project), "screen_sequence_start": 1},
                 "after_setup_hook": lambda **kwargs: phases.append("after-setup") or {"scope": "UNIT_ONLY"},
                 "after_restart_hook": lambda **kwargs: phases.append("after-restart") or {"scope": "UNIT_ONLY"},
+                "after_history_hook": lambda **kwargs: phases.append("after-history") or {"scope": "UNIT_ONLY"},
             }
         receipt = history.run_acceptance({history.EXECUTION_ENV: "1"}, execute=True, **extensions)
         assert receipt["cleanup"]["zero_residue"]
@@ -218,6 +219,7 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
         if mode == "extended":
             expected.insert(expected.index("restart"), "after-setup")
             expected.insert(expected.index("history-restart-rollback"), "after-restart")
+            expected.append("after-history")
         assert phases == expected
         assert len(credentials) == 5
 

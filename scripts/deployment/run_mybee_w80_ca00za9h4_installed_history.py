@@ -332,6 +332,7 @@ def run_acceptance(
     profile_builder=None,
     after_setup_hook=None,
     after_restart_hook=None,
+    after_history_hook=None,
 ):
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {
@@ -490,6 +491,11 @@ def run_acceptance(
                 proof["retired_source"] = signed_workforce_denial(
                     values, config, 409, "HR_HISTORY_SOURCE_INACTIVE"
                 )
+                if after_history_hook is not None:
+                    proof["post_history_supplement"] = after_history_hook(
+                        values=values, config=config, passwords=passwords,
+                        profile=profile, environ=env,
+                    )
                 trust.require(
                     state["native"]
                     == native_snapshot(values["urls"]["nex-eos"], config["tenant_id"]),

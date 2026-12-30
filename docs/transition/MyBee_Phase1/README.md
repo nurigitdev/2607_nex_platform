@@ -1915,6 +1915,17 @@ regression 41 tests pass; no product handler, table or queue was added. Existing
 Full Gate/image identities are retained, not relabelled. Parent A.9 and Stage B
 remain open/blocked until the remaining acceptance matrix is reconciled.
 
+**A.9K installed entitlement adjustment supplement (CLOSED subset):**
+[Installed entitlement adjustment and conservation acceptance](../../slices/mybee_phase1_w80_ca00za9k_installed_entitlement_adjustment.md)
+closes row 9's installed manual ADJUST gap through the existing HR profile,
+public AE owner command, current OA/EOS authority and immutable HR ledger.
+Installed r4 proves five openings, ten corrections, bounded concurrent/restart
+replay, conserved self balances and lifecycle denials with 31 numbered screens.
+Fresh HR Gate: 901 PASS at 99.48%/98.39%, unchanged 98%/96% floors. No product
+handler, table, queue or provider was added. Generic ADJUST delegation and public
+password recovery remain separate follow-ups; account reactivation does not bypass
+PASSWORD_RESET_REQUIRED. Parent A.9/Stage B remain NOT_GRANTED/BLOCK.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

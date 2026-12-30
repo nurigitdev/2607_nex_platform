@@ -41,14 +41,16 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | I6-F1 | Same source; `reports/quality/w80-ca00za9i6-full-r1-receipt.json` | FAIL: 13 stale I.4 current-deployment expectations; post-owner/aggregate closure not run. I.6C retains this failure and replays the complete Gate |
 | I6-F5 | `dd364a9e`; `reports/quality/w80-ca00za9i6-full-r5-receipt.json` and `w80-ca00za9i6-final-closure.json` | Complete Full Gate and HR/EOS/shared scope PASS; 28,821 passed/333 opt-in skips/zero failures; 2,160 exactly-once files; aggregate 96.01323753663574%/94.15760079120368%; React/Web PASS |
 | J-r3 | Product images `6f3dd32b`; working-tree harness based on `1f45ce9c` with exact file hashes; `reports/deployment/mybee-w80-ca00za9j-installed-exceptions-r3.json` and `reports/quality/w80-ca00za9j-closure-r3.json` | Seven exception kinds through public draft/independent approval/signed EOS outbox/HR materialization; separate rejection, restart/replay, 49 numbered screens and nine-DB/Docker zero residue; not a new Full Gate |
+| K-r4 | Product images `6f3dd32b`; working-tree harness based on `71a3b119` with exact file hashes; `reports/deployment/mybee-w80-ca00za9k-installed-entitlements-r4.json` and `reports/quality/w80-ca00za9k-closure-r4.json` | Public five-class ISSUE and ten ADJUSTs, bounded concurrent replay, immutable opening/receipt/ledger, self balances, restart, suspension/reactivation without credential bypass, 31 numbered screens and nine-DB/Docker zero residue; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%; not a new Full Gate |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
 Web, contract, deployment, build-runner or wheel input change through I.6E. Keep its
 original image/source IDs. Its requester/organizational/HR-consent/recovery
 proofs do not cover the entire self/manager/group/payroll/admin role matrix.
-Manual ADJUST remains component evidence; a real HR outage is not an ACK-loss
-fault. Rows 8, 9 (installed manual ADJUST), 11, 13, 16 and 17 retain their
+K-r4 separately closes the installed manual ADJUST gap; its original component
+proofs remain component. A real HR outage is not an ACK-loss fault. Rows 8, 11,
+13, 16 and 17 retain their
 named installed supplements. Final read-only checks match all nine public-row
 digests/schema namespaces with original installed cleanup; this is not a new
 schema/index admission or restore proof. I6-F5 is actual fresh repository
@@ -81,7 +83,7 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 6 | No-event candidate before confirmed absence | D.3/A.6 unit branches in F5; D.7 unresolved missing punch | Reuse; raw absence is not an approved disciplinary/payroll fact |
 | 7 | Transfer/manager replacement/effective organization | B/D.5 temporal cases, E owner/team SQL; I12 independently reviewed historical source | Reuse component history; installed source onboarding does not itself exercise every transfer |
 | 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
-| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B actual ISSUE/consume/ADJUST/concurrency; I.5 concurrent matrix 41 PASS; I.6 r5 signed ISSUE, five-class cancellation, rejection/partial/full/multi-date, restart and same-event recovery | Cancellation installed subset PASS; manual ADJUST remains actual PostgreSQL component proof, not installed ADJUST; v2 unchanged |
+| 9 | Opening/reservation/usage/cancellation/adjustment conservation | C-B actual ISSUE/consume/ADJUST/concurrency; I.5 concurrent matrix 41 PASS; I.6 r5 five-class cancellation/recovery; K-r4 public five-class ISSUE/ADJUST, concurrent/restart replay, immutable source and conserved public balances | Installed manual ADJUST gap CLOSED; reuse I.6 cancellation and protected negative/conservation proofs at their own scopes; granular delegation and credential recovery are not claimed |
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart | Installed explicit reopen/reclose and confirmation images still required |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
