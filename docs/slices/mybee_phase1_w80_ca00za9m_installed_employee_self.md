@@ -1,0 +1,188 @@
+# W80-CA00Z-A.9M Installed Employee Self-Service and Tenant Admin Isolation
+
+- Date: `2026-12-30`.
+- Status: `BLOCKED_INSTALLED_EOS_IMAGE_PROMOTION`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
+- Scope: ordinary employee SELF attendance/balance and Tenant Admin isolation;
+  parent rows 13/16 subset only. Manager/group/payroll/Platform remain separate.
+- No provider, product handler, migration, queue, worker or permission expansion.
+
+## Product and Evidence Boundary
+
+Reuse public Tenant user/directory/membership APIs, `ORDINARY_USER`, existing
+delegable `hr:attendance:self:read`, OA Role/Group membership and session
+invalidation, signed AE/HR/EOS authority, attendance self projection and Web.
+The employee must not have an attendance operator/history-custodian profile.
+Two distinct proven leave balances make accidental cross-employee disclosure
+observable. Existing HR administrator may issue them via its public owner API.
+
+Reuse H.4 independent historical source approval, G calendar/schedule/access/day
+commands, actual owner/worker restart and immutable native/closed snapshots.
+Generalize only test input population and add a pre-snapshot provisioning hook;
+default one-employee source/setup behavior stays unchanged. The synthetic past
+membership is input to actual independent review, never positive authority.
+
+Only the already existing root/invitation **initial credential** bootstrap is
+reused, after public creation of the new employee. No credential reset, manual
+authority receipt, direct SQL business mutation or fabricated review is allowed.
+Read-only bounded SELECT may observe actor/scopes, own day hashes, ledger and
+immutable history. Changes in current OA rights never resurrect past rights.
+
+## Acceptance
+
+1. Publicly create an ORDINARY_USER, directory profile and current membership.
+   Independently approve the two-person historical population through WC/EOS.
+   Existing owner commands create actual schedules/access/day revisions/close.
+2. Login before the explicit grant: SELF API is denied and its menu/URL is not
+   accessible. Public Role/Group grants only SELF-read; current effective HR
+   scopes must equal that single scope. No administrator title implies HR access.
+3. Login with current authority and view the employee's actual past attendance,
+   Korean dates, pagination, mobile layout and own proven balance. The HR
+   operator's distinct balance/day hashes must not leak into the response/UI.
+4. Extra employee/tenant/actor query parameters cannot override session identity;
+   foreign company and unauthorized team/company roster/review/history/close,
+   entitlement and administration actions are refused. Allowed self response
+   fields exclude raw access records, reasons and authoritative owner receipts.
+5. Actual owner/worker restart preserves own response hashes, two employee ledger
+   rows and closed/native history. Replay existing owner ISSUE commands without
+   adding effects; an ungranted employee cannot replay the operator's command.
+6. Disable only the public OA Group membership, not the user: old sessions are
+   invalid immediately; a fresh login succeeds but SELF is 403. Explicit regrant
+   again invalidates the old session and a new login restores the same own data.
+   Retain revision/replay/conflict receipts. No password recovery bypass.
+7. Screens numbered `001_`, actual Playwright without network mocks, private
+   DEBUG/DOM/hash evidence and nine-DB/schema/Docker zero residue are required.
+
+## Quality and Non-Claims
+
+Focused default/multi-population, observer and session/authority regressions;
+actual signed isolated PostgreSQL/Compose; HR statement >=98% and branch >=96%.
+Keep old locks, permission allowlists, exclusions and original image/Full source
+IDs. Reuse images only after unchanged product/build/wheel proof. A new harness
+PASS is neither an exact-head image rebuild nor a new Repository Full Gate.
+
+Do not close manager/former-manager/group/payroll/Platform matrices, installed
+ACK loss, consistent DR, AG observation or Stage B with this supplement. Parent
+A.9 remains NOT_GRANTED pending its remaining matrix. Commit/push need a separate
+user request.
+
+## Implemented Source and Focused Verification
+
+The runner publicly creates an ORDINARY_USER before the H.4 native-history
+snapshot, then reuses invitation credential bootstrap for initial login only.
+An optional H.4 hook and input-only population helper preserve one-person
+defaults. G reuses its existing owner calendar/schedule/source/access/day calls
+for that population. This profile also reconciles non-workdays without invented
+access punches, providing enough real day rows for next/previous pagination.
+
+The new browser phases implement self-only Role/Group assignment, distinct
+owner-issued balances, self field whitelist/day-hash binding, desktop/mobile
+pagination, current permission revocation and regrant. They remain **unexecuted
+installed acceptance**, not PASS: r1 stopped earlier. The observer reuses K's
+strict entitlement verifier with an explicit expected issuer separate from the
+target employee; K's default actor==target behavior is unchanged.
+
+| Check | Result and artifact |
+|---|---|
+| Focused/input/observer/H.4/K/L compatibility | 113 passed; `reports/quality/w80-ca00za9m-focused-r2.xml` |
+| Existing G entry/guards/admission, I.6/J and AE period regression | 139 passed; `reports/quality/w80-ca00za9m-entry-regression-r1.xml` |
+| Runner-only coverage | 100/100 statements, 14/14 branches; `reports/quality/w80-ca00za9m-runner-coverage-r1.json`; not owner coverage |
+| Ownership inventory | 2,164 files exactly once, no resolved missing/duplicate; `reports/quality/parallel/w80-ca00za9m-ownership-r1.json` |
+| HR owner floors | Reused L-r1 Gate: 901 PASS, 99.48437973915681% statement, 98.39034205231388% branch; original 98%/96% floors unchanged |
+| Reuse and failure index | `reports/quality/w80-ca00za9m-blocker-r1.json`; unchanged HR owner/selected-test/quality-check byte hashes against `496a9289`; not a fresh M Gate or merged coverage |
+| Source checks | Ruff, Node syntax, new-file format and `git diff --check` PASS |
+
+## Actual Installed Blocker
+
+`reports/deployment/mybee-w80-ca00za9m-installed-employee-self-r1.json` is FAIL,
+not partial acceptance. Original product images remain `6f3dd32b`; the executed
+working-tree harness is based on `63e3a762`, with nine exact byte hashes and
+unchanged product/build/wheel inputs in
+`reports/quality/w80-ca00za9m-image-reuse-r1.json`.
+
+Public Tenant/admin/organization/ordinary-user provisioning completed. The new
+ordinary profile has no implicit HR scope. The existing four-copy concurrent
+historical-source DRAFT creation returned **200, 200, 200, 409** for identical
+document/revision IDs and the same owner-normalized payload hash:
+
+```text
+cf6f2150c08219ffc8a3197eed7a62af70724f8f5bd1247414f8ebd481caecde
+```
+
+The three successful responses have the same content hash. The fourth returned
+`EA_DOCUMENT_CONFLICT`, detail `Document identity or revision conflicts`: the
+repository's IntegrityError mapping, not its changed-semantics refusal.
+Restricted EOS exchange evidence confirms all four identical inputs/statuses.
+
+At M-r1's retained source, `SqlAlchemyEosElectronicApprovalDocumentRepository._create_draft()` in
+`services/nex-eos/nex_eos/electronic_approval_documents.py` calls `_document()`
+with FOR UPDATE before INSERT. A missing row has no row lock; there is no
+identity-scoped transaction lock before this lookup. Concurrent absent-row
+readers can reach INSERT together and an insertion conflict becomes a
+non-retryable 409 instead of exact replay. This is a shared initial-create
+concurrency gap, not a scenario-specific input or authority failure.
+
+The original four-success assertion is intact. No retry-until-green, sequential
+replacement, ignored 409, removed assertion or DB repair was used. No historical
+approval/admission, multi-person attendance setup, self grant/read, revocation,
+regrant or restart was reached in r1.
+
+Four `001_`-`004_` provisioning/failure screens remain in
+`reports/mybee/w80-ca00za9m-nex-hr-history-e33be071d80c/`; these are not successful
+self-service screens. Restricted DEBUG logs remain in
+`reports/private/nex-hr-history-e33be071d80c/`.
+`reports/quality/w80-ca00za9m-installed-r1.db.json` confirms all nine public/schema
+snapshots unchanged, isolated schemas and Docker containers/networks/volumes zero.
+
+## M-r1 Corrective Recommendation (Historical)
+
+At M-r1, the recommendation was to separate **A.9M-A: Generic Electronic Approval
+Draft Creation Concurrency Closure** before resuming M. That corrective was not
+part of the M-r1 run. Its subsequent source/DB verification is recorded below.
+
+1. Inspect existing EOS transaction-scoped advisory-lock patterns in account
+   catalog/legal-entity/accounting-period repositories and reuse the established
+   approach. Do not call a company-specific helper with a wrong resource scope.
+2. Serialize by normalized `(tenant_id, document_id)` before the absent-row
+   lookup. Preserve current owner/content checks, row locks, catalog admission,
+   projection and the header/revision transaction.
+3. Exact concurrent requests must return the same single header/revision.
+   Changed payload, another requester and revision-identity collision remain
+   denied. Never treat arbitrary IntegrityError as successful replay.
+4. Add deterministic actual PostgreSQL concurrency, changed input, cross-Tenant,
+   rollback/reconnect and restart/replay coverage. SQLite/timing luck is not proof;
+   preserve financial/non-financial/cancellation/history compatibility.
+5. No new table, queue, process, migration or API/OpenAPI/immutable-lock rewrite
+   is expected. Product changes require affected-owner verification and a real
+   source-bound rebuilt EOS/Compose image before installed acceptance.
+6. After that separately reviewed corrective, replay this same M journey with
+   the four-copy assertion intact; close only the parent subset actually proved.
+
+M-r1 closes no parent row. Manager/group/payroll/Platform, ACK-loss, DR/AG and other
+parent gaps remain open. At M-r1, no fresh HR Gate, Full Gate, product patch,
+image rebuild, commit or push was performed. Source-identical L HR Gate evidence
+keeps its original identity and unchanged 98%/96% floors/exclusions.
+
+## A.9M-A Source Follow-Up (2026-12-31)
+
+[Generic draft concurrency corrective](mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
+adds the existing EOS transaction-scoped advisory-lock pattern before the absent
+header lookup. The product change is 17 added lines in one owner repository;
+API, migration, immutable admission and authority boundaries are unchanged.
+
+Actual OA/WC/EOS PostgreSQL component tests prove four simultaneous exact
+requests return one identical header/revision, plus changed-input rejection,
+tenant isolation, atomic rollback, lock timeout, reconnect and separate-process
+replay. Existing history approval and four-owner cancellation/HR-consent
+compatibility pass. This is source/DB proof, not signed Compose or employee SELF
+acceptance. Fresh EOS Gate passes 4,064 tests at 96.7829607854013% statement and
+94.15774099318404% branch. Fresh HR Gate passes 901 tests at
+99.48437973915681% statement and 98.39034205231388% branch, preserving 98%/96%
+floors. `reports/quality/w80-ca00za9ma-closure-r1.json` binds both Gates and the
+actual-DB receipts to the executed working-tree byte hashes based on `63e3a762`.
+
+The retained installed EOS image `6f3dd32b` does not contain this fix. M remains
+blocked until reviewed clean-source image promotion and the same installed M
+journey, with its four-success assertion unchanged. Original M-r1 receipts,
+failure screens and cleanup remain authoritative; no parent row is closed.
+No new image, installed journey, Repository Full Gate, commit or push is claimed
+by M-A's source/PostgreSQL closure.

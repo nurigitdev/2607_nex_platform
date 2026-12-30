@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 import { fetchJson } from "./runMyBeeW80Ca00Q3ProposalReentry.mjs";
+import { attendanceInputDays, historicalPopulation } from "./hrInstalledRosterInputs.mjs";
 
 const config = JSON.parse(await readFile(process.env.NEX_HR_SETUP_PROFILE_FILE, "utf8"));
 const phase = process.env.NEX_HR_SETUP_PHASE;
@@ -101,6 +102,7 @@ async function execute() {
     return { status: "PASS", public_foundation_employee_profile: true, screenshots: [await capture("002_tenant-administration-session.png")] };
   }
   if (phase === "setup") {
+    const subjects = historicalPopulation(config);
     const days = [];
     for (let date = new Date(`${config.period_start}T00:00:00Z`); date.toISOString().slice(0, 10) <= config.period_end; date.setUTCDate(date.getUTCDate() + 1)) {
       const workday = ![0, 6].includes(date.getUTCDay());
@@ -110,23 +112,23 @@ async function execute() {
     const release = await post(`${hr}/work-calendars/releases`, calendar);
     requireValue((await post(`${hr}/work-calendars/releases`, calendar)).entity_id === release.entity_id, "CalendarReplayMismatch");
     const schedule = await post(`${hr}/work-schedules/policies`, command({ policy_code: "STANDARD", revision: 1, schedule_kind: "STANDARD", required_minutes: 480, start_time: "09:00", end_time: "18:00", break_minutes: 60, effective_from: config.period_start }));
-    await post(`${hr}/work-schedules/assignments`, command({ employee_ref: config.hr_user, policy_id: schedule.entity_id, effective_from: config.period_start }));
+    for (const subject of subjects) await post(`${hr}/work-schedules/assignments`, command({ employee_ref: subject, policy_id: schedule.entity_id, effective_from: config.period_start }));
     const source = await post(`${hr}/attendance-sources`, command({ source_system: "OPERATOR_IMPORT", caller_service_id: "nex-ae-api" }));
-    await post(`${hr}/attendance-sources/identity-mappings`, command({ source_id: source.entity_id, employee_ref: config.hr_user, external_subject_ref: config.hr_user, effective_from: stamp(config.period_start) }));
+    for (const subject of subjects) await post(`${hr}/attendance-sources/identity-mappings`, command({ source_id: source.entity_id, employee_ref: subject, external_subject_ref: subject, effective_from: stamp(config.period_start) }));
     let definition = await post(`${hr}/document-definitions`, { company_id: config.company_id, definition_id: config.definition_id, document_type_code: "HR.LEAVE.REQUEST", catalog_version: "hr-product-entry-v1", definition_version: 1, approval_policy_ref: config.approval_policy_id, template_definition: { template_kind: "FIELD_LIST", title: { default: "Leave request", editable: true, required: true }, fields: [{ key: "leave_class", label: "Leave class", control: "SELECT", required: true, options: config.leave_classes ?? ["ANNUAL_LEAVE"] }, { key: "leave_dates", label: "Dates", control: "DATE_RANGE", required: true }, { key: "quantity_minutes", label: "Minutes", control: "NUMBER", required: true }] } });
     for (const target of ["REVIEWED", "ADMITTED_INACTIVE", "ACTIVE"]) {
       definition = await post(`${hr}/document-definitions/${config.definition_id}:transition`, { company_id: config.company_id, expected_version: definition.activation.version, target_state: target, ...(target === "ACTIVE" ? { effective_from: config.activation_time } : {}) });
     }
     const evidence = [];
-    for (const day of days.filter(value => value.day_kind === "WORKDAY")) {
-      for (const [kind, time] of [["ACCESS_IN", "09:00"], ["ACCESS_OUT", "18:00"]]) {
-        const event = await post(`${hr}/attendance-events`, command({ source_id: source.entity_id, source_event_id: `${day.calendar_date}:${kind}`, external_subject_ref: config.hr_user, event_type: kind, occurred_at: `${day.calendar_date}T${time}:00+09:00`, source_digest: hash({ date: day.calendar_date, kind, employee: config.hr_user }) }));
+    for (const subject of subjects) for (const day of attendanceInputDays(config, days)) {
+      for (const [kind, time] of day.day_kind === "WORKDAY" ? [["ACCESS_IN", "09:00"], ["ACCESS_OUT", "18:00"]] : []) {
+        const event = await post(`${hr}/attendance-events`, command({ source_id: source.entity_id, source_event_id: `${subject === config.hr_user ? "" : subject + ":"}${day.calendar_date}:${kind}`, external_subject_ref: subject, event_type: kind, occurred_at: `${day.calendar_date}T${time}:00+09:00`, source_digest: hash({ date: day.calendar_date, kind, employee: subject }) }));
         requireValue(event.admission_state === "APPLIED", "AttendanceEventQuarantined");
       }
-      const input = command({ employee_ref: config.hr_user, business_date: day.calendar_date });
+      const input = command({ employee_ref: subject, business_date: day.calendar_date });
       const first = await post(`${hr}/attendance-days:reconcile`, input);
       requireValue((await post(`${hr}/attendance-days:reconcile`, input)).day_revision_id === first.day_revision_id, "DayReplayMismatch");
-      evidence.push({ date: day.calendar_date, day_revision_id: first.day_revision_id });
+      evidence.push({ ...(subjects.length > 1 ? { employee_ref: subject } : {}), date: day.calendar_date, day_revision_id: first.day_revision_id });
     }
     await attendance();
     const screenshot = await capture("003_attendance-product-review.png");

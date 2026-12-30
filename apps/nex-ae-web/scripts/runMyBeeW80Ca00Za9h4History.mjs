@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { chromium, expect } from "@playwright/test";
 import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 import { fetchJson } from "./runMyBeeW80Ca00Q3ProposalReentry.mjs";
+import { historicalPopulation } from "./hrInstalledRosterInputs.mjs";
 
 export function historicalSource(config, { correction = false } = {}) {
   const left = new Date(`${config.period_start}T00:00:00Z`);
@@ -17,10 +18,10 @@ export function historicalSource(config, { correction = false } = {}) {
     schema_version: "eos.organization-history-input.v2", source_kind: "CUSTODIAN_LEDGER",
     source_ref: `${config.source_ref}${correction ? ":reviewed-correction" : ""}`,
     custodian_attestation: "Synthetic development input submitted for actual independent review; not real company historical records.",
-    root_org_unit_id: config.org_id, population_subject_ids: [config.hr_user],
+    root_org_unit_id: config.org_id, population_subject_ids: historicalPopulation(config),
     coverage: { scope: "COMPANY_ROSTER", primary_membership_windows: "EXHAUSTIVE" },
     organizations: [{ org_unit_id: config.org_id, org_unit_type: "COMPANY", ...period }],
-    memberships: [{ source_record_ref: "reviewed-primary-window", org_unit_id: config.org_id, subject_id: config.hr_user, ...period }],
+    memberships: historicalPopulation(config).map((subject, index) => ({ source_record_ref: index ? `reviewed-primary-window:${subject}` : "reviewed-primary-window", org_unit_id: config.org_id, subject_id: subject, ...period })),
     ...(correction ? { supersedes_document_id: config.history_document_id } : {}), ...period
   };
 }

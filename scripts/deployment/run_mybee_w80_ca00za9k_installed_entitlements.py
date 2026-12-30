@@ -72,7 +72,7 @@ def entitlement_rows(values, config):
     }
 
 
-def validate_rows(rows, config):
+def validate_rows(rows, config, *, expected_actor=None):
     require = history.trust.require
     entries = config["entitlement_commands"]
     receipts = {row["effect_receipt_id"]: row for row in rows["receipts"]}
@@ -96,7 +96,7 @@ def validate_rows(rows, config):
         result = HrEntitlementResult.model_validate(entry["result"])
         operation, actor = entry["operation"], entry["actor"]
         require(
-            actor == config["hr_user"],
+            actor == (config["hr_user"] if expected_actor is None else expected_actor),
             "HR_HISTORY_K_ACTOR_DIFFERS",
         )
         require(

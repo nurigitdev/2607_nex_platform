@@ -22,6 +22,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     select,
+    text,
     update,
 )
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -220,6 +221,12 @@ class SqlAlchemyEosElectronicApprovalDocumentRepository:
         identity = _revision_identity(value)
         try:
             with self._session_factory.begin() as session:
+                # An absent header cannot be serialized by SELECT FOR UPDATE.
+                _lock_document_identity(
+                    session,
+                    tenant_id=identity["tenant_id"],
+                    document_id=identity["document_id"],
+                )
                 existing = _document(
                     session,
                     tenant_id=identity["tenant_id"],
@@ -852,6 +859,16 @@ def _definition(
     if row is None:
         raise _definition_unavailable()
     return dict(row)
+
+
+def _lock_document_identity(
+    session: Session, *, tenant_id: str, document_id: str
+) -> None:
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
+            {"scope": f"electronic-approval-document:{tenant_id}:{document_id}"},
+        )
 
 
 def _document(

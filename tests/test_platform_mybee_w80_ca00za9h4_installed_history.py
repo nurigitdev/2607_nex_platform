@@ -196,6 +196,7 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
         if mode == "extended":
             extensions = {
                 "profile_builder": lambda project: {**history.build_profile(project), "screen_sequence_start": 1},
+                "before_history_snapshot_hook": lambda **kwargs: phases.append("before-history-snapshot") or {"scope": "UNIT_ONLY"},
                 "after_initial_close_hook": lambda **kwargs: phases.append("after-initial-close") or {"scope": "UNIT_ONLY"},
                 "after_setup_hook": lambda **kwargs: phases.append("after-setup") or {"scope": "UNIT_ONLY"},
                 "after_restart_hook": lambda **kwargs: phases.append("after-restart") or {"scope": "UNIT_ONLY"},
@@ -218,6 +219,7 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
             "history-restart-rollback",
         ]
         if mode == "extended":
+            expected.insert(expected.index("history-approve"), "before-history-snapshot")
             expected.insert(expected.index("restart"), "after-initial-close")
             expected.insert(expected.index("restart"), "after-setup")
             expected.insert(expected.index("history-restart-rollback"), "after-restart")

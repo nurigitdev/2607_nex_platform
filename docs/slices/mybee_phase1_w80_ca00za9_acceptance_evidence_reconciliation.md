@@ -43,6 +43,8 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | J-r3 | Product images `6f3dd32b`; working-tree harness based on `1f45ce9c` with exact file hashes; `reports/deployment/mybee-w80-ca00za9j-installed-exceptions-r3.json` and `reports/quality/w80-ca00za9j-closure-r3.json` | Seven exception kinds through public draft/independent approval/signed EOS outbox/HR materialization; separate rejection, restart/replay, 49 numbered screens and nine-DB/Docker zero residue; not a new Full Gate |
 | K-r4 | Product images `6f3dd32b`; working-tree harness based on `71a3b119` with exact file hashes; `reports/deployment/mybee-w80-ca00za9k-installed-entitlements-r4.json` and `reports/quality/w80-ca00za9k-closure-r4.json` | Public five-class ISSUE and ten ADJUSTs, bounded concurrent replay, immutable opening/receipt/ledger, self balances, restart, suspension/reactivation without credential bypass, 31 numbered screens and nine-DB/Docker zero residue; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%; not a new Full Gate |
 | L-r3 | Product images `6f3dd32b`; working-tree harness based on `496a9289` with exact four-file hashes; `reports/deployment/mybee-w80-ca00za9l-installed-period-reopen-r3.json` and `reports/quality/w80-ca00za9l-closure-r3.json` | Real reason/acknowledgement/cancel dialogs, CLOSED/REOPENED/CLOSED chain, immutable original and conserved two capacity snapshots, current-authority/stale/changed denials, restart/replay, 25 numbered screens and nine-DB/Docker zero residue; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%; not a new Full Gate |
+| M-r1 BLOCKED | Product images `6f3dd32b`; working-tree harness based on `63e3a762`, nine exact harness hashes; `reports/deployment/mybee-w80-ca00za9m-installed-employee-self-r1.json` and `reports/quality/w80-ca00za9m-blocker-r1.json` | Public ordinary-user provisioning, no implicit HR scopes; shared initial DRAFT creation returns 200/200/200/409 for identical concurrent inputs. Four provisioning/failure screens and nine-DB/Docker zero residue; no self grant/read/restart proof or parent row closure. HR source/tests reuse L Gate, not a new M Gate |
+| M-A source/DB | Working tree based on `63e3a762`, exact critical-source hashes in `reports/quality/w80-ca00za9ma-closure-r1.json`; installed image `6f3dd32b` remains unchanged | Generic EOS identity transaction lock; actual four-copy concurrency, replay/reconnect/separate-process restart, conflict/rollback/timeout/tenant isolation; eleven-case actual-DB compatibility PASS and nine-DB zero residue. Fresh EOS Gate 4,064 PASS at 96.7829607854013%/94.15774099318404%; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%. Component/source closure only, no installed SELF or parent row closure |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -100,6 +102,16 @@ Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attenda
 [E review](mybee_phase1_w80_ca00za9e_ae_web_month_close.md),
 [C-B entitlement](mybee_phase1_w80_ca00za9c_b_entitlement_api.md),
 [H.4 final evidence](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
+
+[M employee-self supplement](mybee_phase1_w80_ca00za9m_installed_employee_self.md)
+remains BLOCKED pending reviewed EOS image promotion and installed replay.
+Its 113 focused/139 entry regressions and input-only harness extensions are not
+installed SELF acceptance. The subsequent
+[M-A owner-transaction corrective](mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
+closes the initial-create source/actual-PostgreSQL boundary with fresh EOS/HR
+Gates, preserving the original M-r1 FAIL. No row is waived: review and promote
+the changed EOS image, then resume the same public M journey with its concurrent
+assertion unchanged. M-A is not signed Compose, a new Full Gate or parent entry.
 
 ## Narrow Supplements
 

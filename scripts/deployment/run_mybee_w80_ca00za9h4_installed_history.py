@@ -225,7 +225,8 @@ def signed_workforce(values, config):
         "HR_HISTORY_OWNER_BINDING_DIFFERED",
     )
     trust.require(
-        {person.employee_ref for person in receipt.items} == {config["hr_user"]},
+        {person.employee_ref for person in receipt.items}
+        == set(config.get("history_population_subject_ids", [config["hr_user"]])),
         "HR_HISTORY_ROSTER_DIFFERED",
     )
     trust.require(
@@ -330,6 +331,7 @@ def run_acceptance(
     image_report=installed.DEFAULT_IMAGE_REPORT,
     ae_image_report=installed.DEFAULT_AE_IMAGE_REPORT,
     profile_builder=None,
+    before_history_snapshot_hook=None,
     after_initial_close_hook=None,
     after_setup_hook=None,
     after_restart_hook=None,
@@ -434,6 +436,11 @@ def run_acceptance(
                 )
                 for actor in ("hr", "custodian", "reviewer"):
                     credential(actor)
+                if before_history_snapshot_hook is not None:
+                    proofs["population_supplement"] = before_history_snapshot_hook(
+                        values=values, config=config, passwords=passwords,
+                        profile=profile, environ=env,
+                    )
                 state["native"] = native_snapshot(urls["nex-eos"], config["tenant_id"])
                 proofs["missing_history"] = signed_workforce_denial(
                     values, config, 404, "HISTORICAL_ORGANIZATION_NOT_EFFECTIVE"

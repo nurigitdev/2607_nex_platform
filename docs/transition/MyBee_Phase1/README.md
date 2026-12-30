@@ -1939,6 +1939,31 @@ identities remain source-bound; no new Full Gate is claimed. Broader role/DR/AG
 and other named parent acceptance supplements remain open; A.9/Stage B remain
 NOT_GRANTED/BLOCK.
 
+**A.9M ordinary employee self-service supplement (BLOCKED):**
+[Installed employee self-service and Tenant Admin isolation](../../slices/mybee_phase1_w80_ca00za9m_installed_employee_self.md)
+implements source/focused coverage for a separately provisioned ORDINARY_USER and
+explicit self-only Role/Group grant. Actual r1 stopped before independent history
+approval: four identical DRAFT requests produced 200/200/200/409, exposing a
+shared electronic-approval absent-row creation race. No retry/assertion weakening
+or product patch was used in M-r1. Focused 113 and entry regression 139 PASS;
+M-r1's HR source/selected-test reuse of the retained L Gate is not a fresh M
+Gate. Four provisioning/failure screens and nine-DB/Docker zero residue remain
+retained. M-A's subsequent source fix below requires reviewed EOS image promotion
+and the same M journey before installed self-service acceptance; no parent
+closure is granted.
+
+**A.9M-A generic DRAFT concurrency corrective (source/PostgreSQL CLOSED):**
+[Generic electronic-approval draft creation concurrency](../../slices/mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
+reuses EOS's transaction advisory-lock pattern before an absent header lookup,
+without API/migration/authority changes. Four real concurrent PostgreSQL requests
+return the same single header/revision; separate-process restart/replay,
+conflict, tenant isolation, rollback and timeout pass. Actual-DB compatibility:
+11 PASS with nine-DB zero residue; focused/regression: 24/394 PASS. Fresh EOS Gate:
+4,064 PASS, 96.78%/94.16%; fresh HR Gate: 901 PASS, 99.48%/98.39%, unchanged
+98%/96% floors. Source-bound closure index:
+`reports/quality/w80-ca00za9ma-closure-r1.json`. This is not a rebuilt installed
+image or a new Repository Full Gate. M/A.9 and Stage B remain NOT_GRANTED/BLOCK.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active
