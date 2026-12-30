@@ -1906,6 +1906,15 @@ Historical documents may contain the former unprefixed SRS name. Those
 references are preserved inside `HISTORY/` as immutable provenance and do not
 create a second active SRS.
 
+**A.9J installed exception supplement (CLOSED):**
+[Installed HR exception approval-to-effect acceptance](../../slices/mybee_phase1_w80_ca00za9j_installed_exception_acceptance.md)
+closes only parent row 5 using the existing public catalog/document/approval and
+signed EOS-to-HR delivery. Installed r3 proves seven exception types, rejection,
+restart/replay and zero residue with 49 numbered screens. Focused 78 and effect
+regression 41 tests pass; no product handler, table or queue was added. Existing
+Full Gate/image identities are retained, not relabelled. Parent A.9 and Stage B
+remain open/blocked until the remaining acceptance matrix is reconciled.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

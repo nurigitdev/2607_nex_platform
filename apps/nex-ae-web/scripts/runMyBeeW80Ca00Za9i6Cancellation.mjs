@@ -30,7 +30,7 @@ export function requireLeaveDefinition(catalog, config) {
   return definition;
 }
 
-export async function runCancellationBrowser(config, phase, env = process.env) {
+export async function runCancellationBrowser(config, phase, env = process.env, extension = null) {
   const browser = await chromium.launch({ headless: env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
     executablePath: env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/google-chrome",
     args: ["--host-resolver-rules=MAP ae.nex-staging.test 127.0.0.1"] });
@@ -82,7 +82,7 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
     }, { timeout: 120_000, intervals: [500, 1000, 2000] }).toBe(state);
     return document;
   }
-  async function decide(page, document, decision, label) {
+  async function decide(page, document, decision, label, rejectionReason = "휴가 취소 범위를 다시 검토해 주세요.") {
     await page.goto(origin + "/approvals", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "승인함", exact: true })).toBeVisible();
     let selected, gates;
@@ -101,7 +101,7 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
       await claim.click();
       await expect(page.getByRole("button", { name: "승인", exact: true })).toBeEnabled();
     }
-    if (decision === "REJECT") await page.getByLabel(/^반려 사유/).fill("휴가 취소 범위를 다시 검토해 주세요.");
+    if (decision === "REJECT") await page.getByLabel(/^반려 사유/).fill(rejectionReason);
     await capture(page, label);
     const response = page.waitForResponse(reply => reply.request().method() === "POST" && new URL(reply.url()).pathname.endsWith("/decisions"));
     const text = decision === "APPROVE" ? "승인" : "반려";
@@ -161,6 +161,8 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
     return { document_id: submitted.document_id, targets: payload.targets, status: applied };
   }
   try {
+    if (extension) return await extension({ session, request, capture, documentScreen, terminal, decide,
+      origin, ea, hrPath, adminPath, commands, screenshots });
     if (phase === "provision") {
       const page = await session("admin"), prior = await session("hr");
       for (const [role, scopes, actor] of [

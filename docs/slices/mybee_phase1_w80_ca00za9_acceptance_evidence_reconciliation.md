@@ -40,6 +40,7 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | I6-r5 | `6f3dd32b`; `reports/deployment/mybee-w80-ca00za9i6-installed-cancellation-r5.json`, corresponding `.db.json` and screen-integrity receipt | Five-class original approval-to-effect, governed cancellation, partial/full/multi-date, rejection, real HR outage/BLOCKED, restart/redrive, original immutability, replay and zero residue; 55 numbered screens |
 | I6-F1 | Same source; `reports/quality/w80-ca00za9i6-full-r1-receipt.json` | FAIL: 13 stale I.4 current-deployment expectations; post-owner/aggregate closure not run. I.6C retains this failure and replays the complete Gate |
 | I6-F5 | `dd364a9e`; `reports/quality/w80-ca00za9i6-full-r5-receipt.json` and `w80-ca00za9i6-final-closure.json` | Complete Full Gate and HR/EOS/shared scope PASS; 28,821 passed/333 opt-in skips/zero failures; 2,160 exactly-once files; aggregate 96.01323753663574%/94.15760079120368%; React/Web PASS |
+| J-r3 | Product images `6f3dd32b`; working-tree harness based on `1f45ce9c` with exact file hashes; `reports/deployment/mybee-w80-ca00za9j-installed-exceptions-r3.json` and `reports/quality/w80-ca00za9j-closure-r3.json` | Seven exception kinds through public draft/independent approval/signed EOS outbox/HR materialization; separate rejection, restart/replay, 49 numbered screens and nine-DB/Docker zero residue; not a new Full Gate |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -47,7 +48,7 @@ Web, contract, deployment, build-runner or wheel input change through I.6E. Keep
 original image/source IDs. Its requester/organizational/HR-consent/recovery
 proofs do not cover the entire self/manager/group/payroll/admin role matrix.
 Manual ADJUST remains component evidence; a real HR outage is not an ACK-loss
-fault. Rows 5, 8, 9 (installed manual ADJUST), 11, 13, 16 and 17 retain their
+fault. Rows 8, 9 (installed manual ADJUST), 11, 13, 16 and 17 retain their
 named installed supplements. Final read-only checks match all nine public-row
 digests/schema namespaces with original installed cleanup; this is not a new
 schema/index admission or restore proof. I6-F5 is actual fresh repository
@@ -76,7 +77,7 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 2 | Standard/flexible/overnight resolution | D.2/D.3 schedule-window/math tests in F5; I12 standard profile | Reuse component algorithm proofs; no all-profile installed claim |
 | 3 | Duplicate/changed/late/out-of-order access | A.4 unit branches in F5; I12 actual access admission | Reuse; installed normal ingestion is not changed-duplicate proof |
 | 4 | Annual/half-day/hourly/summer/unpaid leave | Component variants plus I.6 r5 signed/public five-class original approval-to-HR effect | Installed positive path PASS; insufficient/conservation negatives reused from protected components |
-| 5 | Direct/trip/remote/missing-punch/device failure | Supplement seven named exceptions through existing v2 source/transport/materialization/replay; D.7 actual correction | Actual installed HR-effect path remains open |
+| 5 | Direct/trip/remote/missing-punch/device failure | Existing v2 component variants/D.7 correction plus J-r3 actual public draft, independent approval, seven signed owner effects, rejection and restart/replay | Installed exception path CLOSED; no new product handler or daily reducer; successful submit replay/installed ACK loss not claimed |
 | 6 | No-event candidate before confirmed absence | D.3/A.6 unit branches in F5; D.7 unresolved missing punch | Reuse; raw absence is not an approved disciplinary/payroll fact |
 | 7 | Transfer/manager replacement/effective organization | B/D.5 temporal cases, E owner/team SQL; I12 independently reviewed historical source | Reuse component history; installed source onboarding does not itself exercise every transfer |
 | 8 | Current manager and former-manager denial | B current leadership tests; E actual team filtering and current OA revocation | Installed manager/group role and review proof still required |
@@ -141,9 +142,11 @@ receipt remains separate; no expected result, product guard or failed test is
 removed to manufacture PASS. Native history is appended only by existing owner
 commands, not rewritten. Component JWTs and setup remain explicitly component.
 
-No new installed run, screenshot capture, OCI build or Repository Full Gate was
-executed. I12 and F5 are reused at their original source/scope. The fresh HR Gate
-and supplemental tests do not grant parent A.9 or Stage-B entry.
+At that original reconciliation checkpoint, no new installed run, screenshot
+capture, OCI build or Repository Full Gate was executed. Subsequent I.6 and J-r3
+supplements are separately recorded above. I12 and F5 retain their original
+source/scope. The fresh HR Gate and supplemental tests do not grant parent A.9
+or Stage-B entry.
 
 ## Structural Gap: Governed Leave Cancellation
 
