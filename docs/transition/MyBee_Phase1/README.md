@@ -1952,6 +1952,18 @@ retained. M-A's subsequent source fix below requires reviewed EOS image promotio
 and the same M journey before installed self-service acceptance; no parent
 closure is granted.
 
+Installed follow-up: clean `51fc6462` images include the EOS fix, and actual
+four-copy concurrent creation/independent history approval pass. Separate
+r2/r3/r4 FAILs remain preserved with nine-DB/Docker zero residue; r4 has 19
+numbered partial screens and reaches own-data/mobile/restart/revocation.
+Re-login is correctly ACTIVE with no HR scopes, but the existing Web policy
+still admits SELF menu/direct URL. The
+[M-B SELF navigation and return-route corrective](../../slices/mybee_phase1_w80_ca00za9mb_self_navigation_authority.md)
+adds only an explicit current SELF-scope guard, preserving OA/HR authority and
+login semantics. Source verification: Node 459, React 297, Python compatibility
+104 and canonical Web Gate 298 PASS. Approved local commit/image rebuild and
+the same installed M replay remain pending; no push or parent entry is granted.
+
 **A.9M-A generic DRAFT concurrency corrective (source/PostgreSQL CLOSED):**
 [Generic electronic-approval draft creation concurrency](../../slices/mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
 reuses EOS's transaction advisory-lock pattern before an absent header lookup,

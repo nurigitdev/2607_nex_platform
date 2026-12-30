@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9M Installed Employee Self-Service and Tenant Admin Isolation
 
 - Date: `2026-12-30`.
-- Status: `BLOCKED_INSTALLED_EOS_IMAGE_PROMOTION`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
+- Status: `PENDING_M_B_IMAGE_PROMOTION_AND_INSTALLED_REPLAY`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
 - Scope: ordinary employee SELF attendance/balance and Tenant Admin isolation;
   parent rows 13/16 subset only. Manager/group/payroll/Platform remain separate.
 - No provider, product handler, migration, queue, worker or permission expansion.
@@ -180,9 +180,41 @@ acceptance. Fresh EOS Gate passes 4,064 tests at 96.7829607854013% statement and
 floors. `reports/quality/w80-ca00za9ma-closure-r1.json` binds both Gates and the
 actual-DB receipts to the executed working-tree byte hashes based on `63e3a762`.
 
-The retained installed EOS image `6f3dd32b` does not contain this fix. M remains
-blocked until reviewed clean-source image promotion and the same installed M
+At the M-A source checkpoint, the retained installed EOS image `6f3dd32b` did
+not contain this fix. M remained blocked until reviewed clean-source image promotion and the same installed M
 journey, with its four-success assertion unchanged. Original M-r1 receipts,
 failure screens and cleanup remain authoritative; no parent row is closed.
 No new image, installed journey, Repository Full Gate, commit or push is claimed
 by M-A's source/PostgreSQL closure.
+
+## Installed Resume and M-B Entry (2026-12-31)
+
+Clean commit `51fc6462` produced ten canonical images and a packaged AE runtime:
+`reports/deployment/mybee-w80-ca00za9m-r2-oci-image-build.json` and
+`reports/deployment/mybee-w80-ca00za9m-r2-ae-runtime-image.json`, both PASS.
+`reports/quality/w80-ca00za9m-image-promotion-r2.json` confirms the EOS repository
+file inside the image matches source. Actual Compose inspection matches EOS
+image `sha256:0d75b59a46791e7e3914cc921adb115e326b33b10c346b50906ac1383eb95c65`
+and its `51fc6462` revision label. Old `6f3dd32b` image receipts are unchanged.
+
+M-r2 passes the original four-copy concurrent creation and independent approval,
+then fails a new harness expectation using the menu name instead of H1
+`작업 공간`. M-r3 passes that boundary but expects 403 for an administrative
+scope denial whose existing AE contract is `401/TOKEN_SCOPE_MISSING`. Both
+expectations are aligned strictly, with a successful SELF read immediately
+after the administrative denial. Focused/authentication regression: 104 PASS;
+existing Workspace/router React regression: 35 PASS. No API denial is ignored.
+
+M-r4 reaches distinct own balances, pagination/mobile, actual owner/worker
+restart and old-session invalidation, with 19 numbered screens. Its FAIL receipt
+retains the subsequent login-helper timeout; DEBUG evidence shows new login is
+200/ACTIVE with no HR scopes, while Web still admits SELF menu/direct URL.
+This is the [M-B navigation-authority corrective](mybee_phase1_w80_ca00za9mb_self_navigation_authority.md),
+not a reason to force a browser destination or grant implicit HR permissions.
+Every r2/r3/r4 `.db.json` confirms nine public/schema inventories unchanged and
+Docker zero residue. No installed SELF or parent row is closed by these FAILs.
+
+M-B source verification passes the Node/React/Python compatibility suites and
+canonical Web Slice Gate. The user approved local commit, canonical image
+rebuild and the same installed M replay, without push. Its explicit SELF guard
+does not alter OA grants, HR APIs, login return-route semantics or any database.

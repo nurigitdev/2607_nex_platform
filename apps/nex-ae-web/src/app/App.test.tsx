@@ -92,6 +92,42 @@ describe("modern application foundation", () => {
     expect(screen.getByRole("link", { name: "운영/진단" })).toBeTruthy();
   });
 
+  it.each([
+    { roles: ["employee"], scopes: [] },
+    { roles: ["tenant-admin"], scopes: ["tenant:identity:admin"] },
+  ])("guards SELF menu and direct URL without HR scope: $roles", async authority => {
+    window.history.pushState({}, "", "/attendance");
+    render(<App initialSession={{ ...memberSession, ...authority }} />);
+
+    expect(await screen.findByRole("heading", { name: "작업 공간" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/workspace");
+    expect(screen.queryByRole("link", { name: "내 근태" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "내 근태" })).toBeNull();
+  });
+
+  it("admits SELF without granting attendance operations", async () => {
+    window.history.pushState({}, "", "/attendance");
+    render(<App initialSession={{ ...memberSession, scopes: ["hr:attendance:self:read"] }} />);
+
+    expect(await screen.findByRole("heading", { name: "내 근태" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/attendance");
+    expect(screen.getByRole("link", { name: "내 근태" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "근태 운영" })).toBeNull();
+  });
+
+  it("keeps requested-route login but refuses a revoked SELF destination", async () => {
+    const user = userEvent.setup();
+    const { client } = sessionClient({ loginResult: memberSession });
+    window.history.pushState({}, "", "/attendance");
+    render(<App sessionClient={client} />);
+
+    await user.type(await screen.findByLabelText(/^사번\s*\*?$/), "EMP-SELF");
+    await user.type(screen.getByLabelText(/^비밀번호\s*\*?$/), "unit-password{Enter}");
+    expect(await screen.findByRole("heading", { name: "작업 공간" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/workspace");
+    expect(screen.queryByRole("link", { name: "내 근태" })).toBeNull();
+  });
+
   it("admits administration navigation from server-issued scopes", async () => {
     const tenantAdmin = {
       ...memberSession,

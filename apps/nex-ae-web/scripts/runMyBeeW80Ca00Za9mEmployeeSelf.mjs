@@ -83,11 +83,15 @@ export async function runEmployeeBrowser(config, phase, env = process.env) {
       await denied(admin, "PUT", path, { ...input, status: status === "ACTIVE" ? "DISABLED" : "ACTIVE" }, null, [409]);
       return first.record.revision;
     }
-    async function deniedViews(page, label) {
-      await page.goto(origin + "/attendance-operations", { waitUntil: "domcontentloaded" });
+    async function deniedViews(page, label, selfDenied = false) {
+      for (const path of ["/attendance-operations", ...(selfDenied ? ["/attendance"] : [])]) {
+        await page.goto(origin + path, { waitUntil: "domcontentloaded" });
+        await expect(page).toHaveURL(origin + "/workspace");
+      }
       await expect(page).toHaveURL(origin + "/workspace");
-      await expect(page.getByRole("heading", { name: "워크스페이스", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "작업 공간", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "근태 운영", exact: true })).toHaveCount(0);
+      if (selfDenied) await expect(page.locator('a[href="/attendance"]')).toHaveCount(0);
       await capture(page, label);
     }
     if (phase === "provision") {
@@ -108,7 +112,7 @@ export async function runEmployeeBrowser(config, phase, env = process.env) {
     const employee = await session("employee"), admin = await session("admin");
     if (phase === "self") {
       await denied(employee, "GET", selfPath, null, "ae.attendance_scope_denied");
-      await deniedViews(employee, "ungranted-employee-no-operations");
+      await deniedViews(employee, "ungranted-employee-no-operations", true);
       await request(admin, "PUT", `${adminPath}/authorization/roles/${GROUP}`, { command_id: randomUUID(), scopes: [SELF], expected_revision: 0 });
       await request(admin, "PUT", `${adminPath}/authorization/groups/${GROUP}`, { command_id: randomUUID(), expected_revision: 0 });
       await request(admin, "PUT", `${adminPath}/authorization/groups/${GROUP}/roles/${GROUP}`, { command_id: randomUUID(), expected_revision: 0 });
@@ -135,7 +139,8 @@ export async function runEmployeeBrowser(config, phase, env = process.env) {
         await denied(principal, "POST", `${hrPath}/leave-entitlements:issue`, entries[0].input, "ae.entitlement_authority_required");
       }
       await denied(admin, "GET", selfPath, null, "ae.attendance_scope_denied");
-      await denied(employee, "GET", `${adminPath}/organization`, null, null);
+      await denied(employee, "GET", `${adminPath}/organization`, null, "TOKEN_SCOPE_MISSING", [401]);
+      requireValue(JSON.stringify(await readSelf(employee, config.employee_user)) === JSON.stringify(own), "ADMIN_DENIAL_CHANGED_SELF_SESSION");
       await deniedViews(employee, "self-granted-employee-no-operations");
       await selfScreen(employee, own, "employee-own-attendance");
       await employee.setViewportSize({ width: 390, height: 844 });
@@ -161,6 +166,7 @@ export async function runEmployeeBrowser(config, phase, env = process.env) {
       await denied(employee, "GET", selfPath, null, "ae.attendance_scope_denied");
       await employee.goto(origin + "/attendance", { waitUntil: "domcontentloaded" });
       await expect(employee).toHaveURL(origin + "/workspace");
+      await expect(employee.locator('a[href="/attendance"]')).toHaveCount(0);
       await capture(employee, "active-employee-login-without-revoked-self-authority");
       await grantMember(admin, "ACTIVE", revoked);
       requireValue(JSON.stringify(await effective(admin)) === JSON.stringify([SELF]), "RESTORED_SCOPE_TOO_BROAD");

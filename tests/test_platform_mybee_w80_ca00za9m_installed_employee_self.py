@@ -296,6 +296,36 @@ def test_browser_private_profile_and_numbering(monkeypatch, tmp_path):
     assert config["screen_sequence_start"] == 5 and calls[0]["runner"] == journey.RUNNER
 
 
+def test_denied_view_keeps_route_and_matches_the_workspace_heading():
+    script = journey.RUNNER.read_text()
+    denied_view = script.split("async function deniedViews(", 1)[1].split(
+        'if (phase === "provision")', 1
+    )[0]
+    assert 'toHaveURL(origin + "/workspace")' in denied_view
+    assert 'getByRole("heading", { name: "작업 공간", exact: true })' in denied_view
+    assert 'getByRole("heading", { name: "워크스페이스"' not in denied_view
+    assert "if (selfDenied)" in denied_view
+    assert 'a[href="/attendance"]' in denied_view
+    assert '"ungranted-employee-no-operations", true)' in script
+    assert (
+        'getByRole("heading", { name: "근태 운영", exact: true })).toHaveCount(0)'
+        in denied_view
+    )
+
+
+def test_administration_denial_is_typed_without_invalidating_self_authority():
+    script = journey.RUNNER.read_text()
+    assert (
+        'await denied(employee, "GET", `${adminPath}/organization`, null, '
+        '"TOKEN_SCOPE_MISSING", [401]);' in script
+    )
+    assert '"ADMIN_DENIAL_CHANGED_SELF_SESSION"' in script
+    assert (
+        "JSON.stringify(await readSelf(employee, config.employee_user)) "
+        "=== JSON.stringify(own)" in script
+    )
+
+
 @pytest.mark.parametrize(
     "mode", ["pass", "restart-drift", "read-drift", "after-replay-drift"]
 )

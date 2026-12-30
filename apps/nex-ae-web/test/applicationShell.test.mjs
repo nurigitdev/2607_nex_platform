@@ -8,6 +8,7 @@ import {
   allowedApplicationViews,
   buildApplicationShellSummary,
   canAccessAttendanceOperations,
+  canAccessAttendanceSelf,
   canAccessPlatformAdministration,
   canAccessTenantAdministration,
   canAccessOperations,
@@ -53,16 +54,12 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
   const employeeNavigation = admittedApplicationNavigation(session());
   assert.deepEqual(employeeNavigation.map(item => item.id), [
     "workspace",
-    "attendance",
     "project",
     "electronic-approval",
     "accounting",
     "documents"
   ]);
-  assert.deepEqual(
-    employeeNavigation.find(item => item.id === "attendance").children.map(item => item.view),
-    ["attendance"]
-  );
+  assert.equal(employeeNavigation.some(item => item.id === "attendance"), false);
   assert.deepEqual(
     employeeNavigation.find(item => item.id === "project").children.map(item => item.view),
     ["projects", "project-applications", "project-budgets"]
@@ -84,8 +81,28 @@ test("attendance operations require an explicit current HR scope", () => {
     admittedApplicationNavigation(operator)
       .find(item => item.id === "attendance")
       .children.map(item => item.view),
-    ["attendance", "attendance-operations"]
+    ["attendance-operations"]
   );
+});
+
+test("attendance self requires a current explicit SELF scope, never a role", () => {
+  for (const roles of [["employee"], ["admin"], ["operator"], ["tenant-admin"], ["platform-admin"]]) {
+    const state = session("authenticated", roles, ["workspace:use"]);
+    assert.equal(canAccessAttendanceSelf(state), false);
+    assert.equal(allowedApplicationViews(state).includes("attendance"), false);
+    assert.equal(admittedApplicationNavigation(state).some(item => item.children?.some(child => child.view === "attendance")), false);
+  }
+  for (const status of ["anonymous", "expired"]) {
+    assert.equal(canAccessAttendanceSelf(session(status, ["employee"], ["hr:attendance:self:read"])), false);
+  }
+  const granted = session("authenticated", ["employee"], ["hr:attendance:self:read"]);
+  assert.equal(canAccessAttendanceSelf(granted), true);
+  assert.deepEqual(admittedApplicationNavigation(granted).find(item => item.id === "attendance").children.map(item => item.view), ["attendance"]);
+  assert.equal(canAccessAttendanceOperations(granted), false);
+  const both = { ...granted, scopes: [...granted.scopes, "hr:attendance:review"] };
+  assert.deepEqual(admittedApplicationNavigation(both).find(item => item.id === "attendance").children.map(item => item.view), ["attendance", "attendance-operations"]);
+  assert.equal(canAccessAttendanceSelf({ ...granted, scopes: [] }), false);
+  assert.equal(canAccessAttendanceSelf(granted), true);
 });
 
 test("server-issued scopes independently admit Platform and Tenant administration", () => {
@@ -128,15 +145,16 @@ test("unknown views fall back to workspace without broadening access", () => {
 });
 
 test("shell summary contains routing metadata but no roles or identity", () => {
+  const state = session("authenticated", ["admin"]);
   const shell = resolveApplicationShell({
-    sessionState: session("authenticated", ["admin"]),
+    sessionState: state,
     requestedView: "operations"
   });
   assert.deepEqual(buildApplicationShellSummary(shell), {
     application_shell_schema_version: "ae_web_application_shell.w80_ca00za8.v1",
     authenticated: true,
     active_view: "operations",
-    allowed_view_count: 14,
+    allowed_view_count: allowedApplicationViews(state).length,
     operations_visible: true,
     session_status: "authenticated"
   });

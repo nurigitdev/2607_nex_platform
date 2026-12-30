@@ -139,9 +139,15 @@ export function canAccessAttendanceOperations(sessionState) {
     hasAnyScope(sessionState, ATTENDANCE_OPERATIONS_SCOPES);
 }
 
+export function canAccessAttendanceSelf(sessionState) {
+  return isAuthenticatedSession(sessionState) &&
+    hasAnyScope(sessionState, new Set(["hr:attendance:self:read"]));
+}
+
 export function allowedApplicationViews(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return [];
   return AE_WEB_AUTHENTICATED_VIEWS.filter(view => {
+    if (view === "attendance") return canAccessAttendanceSelf(sessionState);
     if (view === "operations") return canAccessOperations(sessionState);
     if (view === "platform-administration") {
       return canAccessPlatformAdministration(sessionState);
