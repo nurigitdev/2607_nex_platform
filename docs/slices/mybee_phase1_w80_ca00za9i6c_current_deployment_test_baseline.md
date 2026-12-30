@@ -86,3 +86,40 @@ quality/test baselines and their evidence/status documents are in this Slice.
 Commit the verified delta, then execute fresh complete Full Gate r2 from that
 clean source. Its result remains pending; r1's 13 failures and installed r5's
 separate PASS remain visible. No push is authorized or performed.
+
+## Full Gate R2 And Remaining Audit Consumer
+
+Local commit `8eb48e677b78378d4e199d1fcad52a7046c17042` freezes the first
+reconciliation. Complete Full Gate r2 then FAILS after 4,205.65 seconds:
+
+- All ten owner lanes PASS, including AE 7,887 passed/47 explicit opt-in skips.
+- Repository-concurrent PASS: 693 passed/three explicit opt-in skips.
+- Serial-integration: 2,331 passed/45 explicit opt-in skips/two failures, both
+  in `test_platform_mybee_w80_ca00za9g_coverage_orchestration.py`.
+- Its negative audit input still copies archived registry v16, changes an
+  admission-v16 string absent from the current Containerfile, and expects the
+  removed old audit messages. It had no valid current lock/reference tree, so
+  unrelated missing-reference failure masked the intended single-fault test.
+- Correct that test only: derive current paths, copy the existing reviewed
+  lock/registry/catalog bytes, assert a clean audit PASS first, then introduce
+  one fault and require its exact current refusal. Do not add a fallback to
+  the audit or change product/immutable artifacts to satisfy old inputs.
+- All three audit-specific consumer modules now pass 120 cases,
+  `reports/quality/w80-ca00za9i6c-audit-consumers-r1.xml`. Search all test imports/
+  calls of the audit and re-run that complete dependent set before committing.
+  Import lint and diff checks pass. Broad Ruff also reports two pre-existing
+  PIE807 findings outside the changed test; do not call that broad check PASS
+  or expand this corrective to unrelated cleanup.
+
+Preserve `reports/quality/w80-ca00za9i6-full-r2-receipt.json` and
+`reports/quality/parallel/w80-ca00za9i6-8eb48e67-full-r2-20261230/` including
+all twelve lane receipts and raw coverage. Aggregate coverage, final shell/Web
+closure and HR scoped final checks do not execute after serial failure.
+Commit the additional verified test-only delta, then run a fresh complete r3;
+do not reuse successful r2 lanes as partial current-source coverage.
+
+All audit test consumers found by source import/call inventory subsequently pass
+466 cases, with one unchanged protected PostgreSQL opt-in skip:
+`reports/quality/w80-ca00za9i6c-all-audit-consumers-r1.xml`. The focused coverage
+is separate, never a Full Gate replacement. This final delta changes one test
+module and evidence documents only; product/image inputs remain those of r5.

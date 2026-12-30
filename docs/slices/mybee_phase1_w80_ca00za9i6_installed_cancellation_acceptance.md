@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `INSTALLED_R5_PASS_FULL_R1_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
+- Status: `INSTALLED_R5_PASS_FULL_R2_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -184,3 +184,10 @@ clean-source build/re-entry; they are not installed or Repository Full Gate PASS
 
 Parent A.9 remains `NOT_GRANTED`, Stage B `BLOCK`. The invalid-policy typed-error
 projection concern from r3 remains separate; r5 success does not fix or erase it.
+
+Subsequent Full Gate r2 at `8eb48e67` passes all ten owners and
+repository-concurrent, but serial-integration retains two old negative-audit
+inputs/messages in its platform-owned orchestration test. Preserve the complete
+r2 failure. I.6C reconciles that remaining test with a valid current deployment
+baseline before each single-fault mutation, then commits and runs complete r3.
+No product/lock/grant/threshold changes or partial coverage reuse are authorized.

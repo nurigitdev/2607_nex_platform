@@ -1,6 +1,7 @@
 """DB-free builder/recovery orchestration, never a signed/installed PASS."""
 
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -162,30 +163,34 @@ def test_prior_read_builder_cli_preserves_immutable_and_strict_contract(
         ("environment", "environment is unavailable"),
         ("executors", "executor profile is incomplete"),
         ("package-fixtures", "fixtures are packaged"),
-        ("admission", "admission is not packaged"),
+        ("admission", "OCI active NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH"),
         ("historical", "historical Golden A"),
-        ("registry", "Registry has drifted"),
+        ("registry", "registry must contain 1..64 entries"),
     ],
 )
 def test_current_deployment_audit_rejects_independent_residue_and_configuration_drift(
     tmp_path, mode, expected
 ):
     root = Path(__file__).resolve().parents[1]
-    registry = (
-        "deployment/environments/ae-product-capability-registry.mybee-m1.v16.json"
-    )
+    references = deployment_audit.validate_admitted_product_deployment(root)
+    registry = references["NEX_AE_PRODUCT_CAPABILITY_REGISTRY_PATH"]
+    for directory in ("deployment/locks", "deployment/environments"):
+        shutil.copytree(root / directory, tmp_path / directory)
     for relative in dict.fromkeys(
         (
             *deployment_audit.ACTIVE_DEPLOYMENT_PATHS,
             *deployment_audit.CANONICAL_DEPLOYMENT_ENTRYPOINTS,
             *deployment_audit.LEGACY_DEPLOYMENT_WRAPPERS,
             *deployment_audit.PRODUCT_RUNTIME_PATHS,
-            registry,
+            references["NEX_AE_PRODUCT_TOOL_CATALOG_PATH"],
         )
     ):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((root / relative).read_bytes())
+    assert (
+        deployment_audit.audit_product_runtime_deployment(tmp_path)["status"] == "PASS"
+    )
     relative, text = None, None
     if mode in {"active-demo", "active-env"}:
         relative = deployment_audit.ACTIVE_DEPLOYMENT_PATHS[0]
@@ -231,7 +236,10 @@ def test_current_deployment_audit_rejects_independent_residue_and_configuration_
         relative = "deployment/oci/canonical-platform-ae-runtime.Containerfile"
         source = (tmp_path / relative).read_text()
         text = (
-            source.replace("ae-mybee-m1-runtime-admission.v16.json", "unadmitted.json")
+            source.replace(
+                references["NEX_AE_PRODUCT_RUNTIME_ADMISSION_PATH"],
+                "unadmitted.json",
+            )
             if mode == "admission"
             else source
             + (
