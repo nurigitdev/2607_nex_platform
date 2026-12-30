@@ -133,3 +133,17 @@ clean-source build/re-entry; they are not installed or Repository Full Gate PASS
 - Runner policy-purpose/default-H.4 regression: 55 PASS,
   `reports/quality/w80-ca00za9i6-runner-policy-r1.xml`; Node syntax, Ruff and
   diff checks PASS. No product/authority code changes after the strict HR Gate.
+- r4 at `e9cbc3f3`: both builds, five grants/original approvals, rejected
+  cancellation without effect, partial/full cancellations, organizational plus
+  independent HR consent and actual HR compensation PASS. The real publisher
+  reaches BLOCKED during HR outage, owners/workers restart, and stored month
+  history remains readable. Operator effect-status returns 200/BLOCKED and
+  `can_retry=true`; the runner then times out locating the required recovery
+  textarea using an exact label that omits its required marker. Align the
+  selector with the existing React test's anchored label matching, changing no
+  product code or authority. Preserve 47 numbered screens, the recovery failure
+  receipt, private DEBUG and unchanged nine-public/schema/zero-residue receipt.
+  Same-event redrive, final replay and Full Gate are still pending, not PASS.
+- Recovery-label runner/H.4 regression: 55 PASS
+  (`w80-ca00za9i6-runner-recovery-label-r1.xml`); existing React cancellation
+  editor tests: 5 PASS. Node syntax and diff checks PASS; no product code changes.

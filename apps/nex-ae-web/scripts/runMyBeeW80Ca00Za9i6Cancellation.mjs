@@ -258,7 +258,7 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
       await page.goto(origin + "/electronic-approval", { waitUntil: "domcontentloaded" });
       await page.getByLabel("취소 문서 참조", { exact: true }).fill(id);
       await page.getByRole("button", { name: "반영 상태 조회", exact: true }).click();
-      await page.getByLabel("복구 사유", { exact: true }).fill("HR 정상 복구 후 동일 승인 이벤트 재전달");
+      await page.getByLabel(/^복구 사유/).fill("HR 정상 복구 후 동일 승인 이벤트 재전달");
       await capture(page, "blocked-cancellation-after-owner-restart");
       const response = page.waitForResponse(reply => reply.request().method() === "POST" && new URL(reply.url()).pathname.endsWith(":retry-effect"));
       await page.getByRole("button", { name: "동일 요청 반영 재시도", exact: true }).click();

@@ -364,6 +364,8 @@ console.log('selectors_unit=pass');
     assert 'transaction_type: "DOCUMENT_SIGNOFF"' in source
     assert 'transaction_type: "HR.LEAVE.CANCEL"' not in source
     assert "CANCELLATION_SUBMIT_FAILED:${response.status()}" in source
+    assert 'getByLabel(/^복구 사유/)' in source
+    assert 'getByLabel("복구 사유", { exact: true })' not in source
 
 
 def test_cli_non_execution_and_previous_receipt_protection(monkeypatch, tmp_path):
