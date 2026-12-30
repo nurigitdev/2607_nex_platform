@@ -138,7 +138,8 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
     const submittedResponse = page.waitForResponse(reply => reply.request().method() === "POST" && new URL(reply.url()).pathname.endsWith(":submit"));
     await page.getByRole("button", { name: "취소 상신", exact: true }).click();
     const response = await submittedResponse, submitted = await response.json();
-    requireValue(response.ok() && submitted.state === "SUBMITTED", "CANCELLATION_SUBMIT_FAILED");
+    commands.push({ method: "POST", path: new URL(response.url()).pathname, status: response.status(), response_hash: digest(submitted) });
+    requireValue(response.ok() && submitted.state === "SUBMITTED", `CANCELLATION_SUBMIT_FAILED:${response.status()}:${submitted.error_code || submitted.state || "unknown"}`);
     await decide(await session("reviewer"), submitted, reject ? "REJECT" : "APPROVE", `${label}-organization-review`);
     if (reject) {
       await terminal(page, submitted.document_id, "REJECTED");
@@ -179,7 +180,7 @@ export async function runCancellationBrowser(config, phase, env = process.env) {
       await request(page, "GET", `${hrPath}/leave-cancellations/originals`, null, [403]);
       await request(page, "POST", `${adminPath}/approval-policies`, { approval_policy_id: config.cancel_policy_id,
         policy_key: "HR_CANCELLATION_REVIEW", name: "조직 승인과 독립 HR 합의", approval_domain: "BUSINESS_FORMAL",
-        transaction_type: "HR.LEAVE.CANCEL", effective_from: config.activation_time,
+        transaction_type: "DOCUMENT_SIGNOFF", effective_from: config.activation_time,
         stages: [{ position_type: "TEAM_LEAD", quorum_count: 1, separation_policy: "REQUESTER_EXCLUDED" },
           { routing_mode: "AUTHORITY_ROLE", authority_role: "hr_approver", quorum_count: 1, separation_policy: "REQUESTER_EXCLUDED" }] });
       await page.goto(origin + "/tenant-administration", { waitUntil: "domcontentloaded" });

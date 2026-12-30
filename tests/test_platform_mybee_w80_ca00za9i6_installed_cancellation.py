@@ -361,6 +361,9 @@ console.log('selectors_unit=pass');
     assert result.stdout.strip() == "selectors_unit=pass"
     source = journey.RUNNER.read_text()
     assert "page.route(" not in source and "route.fulfill(" not in source
+    assert 'transaction_type: "DOCUMENT_SIGNOFF"' in source
+    assert 'transaction_type: "HR.LEAVE.CANCEL"' not in source
+    assert "CANCELLATION_SUBMIT_FAILED:${response.status()}" in source
 
 
 def test_cli_non_execution_and_previous_receipt_protection(monkeypatch, tmp_path):

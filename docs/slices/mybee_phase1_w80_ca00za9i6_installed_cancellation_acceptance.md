@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `I6B_OWNER_GATE_PASS_CLEAN_SOURCE_INSTALLED_REENTRY_PENDING`;
+- Status: `I6B_CLOSED_RUNNER_POLICY_INPUT_RECONCILED_INSTALLED_REENTRY_PENDING`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -119,3 +119,17 @@ residue. Canonical HR Gate passes 5/5 with 901 tests and 99.48437973915681%
 statement / 98.39034205231388% branch, retaining existing exclusions. See the
 linked I.6B record and its unique report paths. These proofs authorize a fresh
 clean-source build/re-entry; they are not installed or Repository Full Gate PASS.
+
+- r3 at `9cdb2a79`: both builds PASS; all five public grants and exact replays,
+  original leave approvals and HR application PASS, resolving I.6B. Twenty-one
+  numbered screens and private DEBUG evidence are retained. Cancellation submit
+  then refuses a runner policy input using `HR.LEAVE.CANCEL` instead of the
+  generic document workflow's `DOCUMENT_SIGNOFF` purpose. Correct that input
+  only; keep the policy guard and record submit status/public error explicitly.
+  The unhandled scoped-policy exception (EOS 500 / AE 502) is retained as a
+  separate diagnostic-hardening concern. All nine public observations remain
+  unchanged and test/Docker residue is zero. Installed cancellation and Full
+  Gate remain pending; do not relabel r3 PASS.
+- Runner policy-purpose/default-H.4 regression: 55 PASS,
+  `reports/quality/w80-ca00za9i6-runner-policy-r1.xml`; Node syntax, Ruff and
+  diff checks PASS. No product/authority code changes after the strict HR Gate.

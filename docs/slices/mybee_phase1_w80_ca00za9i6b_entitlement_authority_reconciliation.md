@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6B Company-Local Entitlement Date and Current Employee Authority Reconciliation
 
-- Status: `OWNER_GATE_PASS_INSTALLED_REENTRY_PENDING`.
+- Status: `CLOSED_CURRENT_POINT_AUTHORITY_INSTALLED_PROVEN`.
 - Parent: I.6 installed cancellation acceptance; A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Finding source: `f801483c52afa2576a33e7bbe7c595c62a4b3781`.
 - User approved minimal I.6B reconciliation and continued installed/Full Gate
@@ -129,3 +129,30 @@ authority retains the actual owner's `404` instead of fabricating a result.
   coverage merge. Schema/contract validation and product-dependency audits pass.
   All nine public data/schema snapshots and schema residue remain unchanged.
   Installed I.6 and its Repository Full Gate remain pending, not PASS.
+
+## Actual Installed Re-entry At 9cdb2a79
+
+Both canonical 10-image and AE product-runtime builds pass from clean source.
+Installed r3 passes public entitlement ISSUE and exact replay for all five leave
+classes, followed by all five original-document submissions, independent WC
+organizational approvals and actual HR application. This closes the specific
+company-local date/current-point authority blocker; no historical completeness,
+current OA or immutable receipt protection was bypassed.
+
+Parent I.6 then stops at a separate runner input mismatch: its cancellation
+approval policy specifies transaction type `HR.LEAVE.CANCEL`, while the reused
+electronic document workflow requests purpose `DOCUMENT_SIGNOFF`. The scoped
+policy check refuses the mismatched purpose; the uncaught scoped exception
+becomes EOS 500 / AE 502. Preserve the original receipt and private typed stack.
+Correct the runner input to the existing `DOCUMENT_SIGNOFF` contract, not the
+product policy guard. Improve the runner's submit receipt to retain HTTP status
+and public error code. Typed projection of invalid-policy exceptions remains a
+separate product-hardening concern, not a reason to weaken approval policy.
+
+Evidence: `reports/deployment/mybee-w80-ca00za9i6-installed-cancellation-r3.json`,
+`reports/quality/w80-ca00za9i6-installed-r3.db.json`, and
+`reports/mybee/w80-ca00za9i6-nex-hr-history-8a214adf94d3/` with 21 numbered
+screenshots plus `normal-failure-receipt.json`. All nine public data/schema
+snapshots match; isolated schema/container/network/volume residue is zero.
+No installed cancellation PASS, Repository Full Gate PASS, parent A.9 or Stage B
+is implied by this narrower I.6B closure. No push was performed.
