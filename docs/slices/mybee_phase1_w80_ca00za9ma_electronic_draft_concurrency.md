@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9M-A Generic Electronic Approval Draft Creation Concurrency Closure
 
 - Date: `2026-12-31`.
-- Status: `CLOSED_SOURCE_AND_PROTECTED_POSTGRES`; parent M/A.9 `NOT_GRANTED`; Stage B `BLOCK`.
+- Status: `CLOSED_SOURCE_AND_PROTECTED_POSTGRES`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`; subsequent installed M proof is linked below.
 - Entry: preserve M-r1 FAIL, identical-input 200/200/200/409 and zero-residue proof.
 - Scope: generic EOS header/revision initial creation, not a history/M scenario path.
 
@@ -50,8 +50,8 @@ OpenAPI field, immutable lock or permission grant is required.
 
 ## Installed Resume Boundary
 
-The existing admitted EOS image `6f3dd32b` still contains the race. A source/actual
-PostgreSQL PASS cannot fix those bytes. Parent M resumes only after a reviewed
+At the original M-A checkpoint, the admitted EOS image `6f3dd32b` still contained
+the race. A source/actual PostgreSQL PASS could not fix those bytes. Parent M could resume only after a reviewed
 clean-source EOS image rebuild and deployment source/lock identity reconciliation;
 the original M four-success assertion remains intact. No automatic commit/push
 or parent A.9/Stage-B acceptance is granted by this corrective.
@@ -126,8 +126,9 @@ needed. Ruff, new-test formatting and `git diff --check` pass.
 M-A closes only the generic initial-create source/PostgreSQL concurrency boundary.
 No OCI image was rebuilt, signed installed journey or Repository Full Gate was
 re-executed, old Full Gate coverage was merged, commit was made or push was sent.
-Parent M still requires reviewed EOS image promotion and the same installed
-journey; parent A.9 acceptance remains NOT_GRANTED and Stage B remains BLOCK.
+At this M-A source checkpoint, parent M still required reviewed EOS image
+promotion and the same installed journey; its subsequent proof is linked below.
+Parent A.9 acceptance remains NOT_GRANTED and Stage B remains BLOCK.
 
 ## Preserved Contract Clarifications and Failures
 
@@ -146,3 +147,12 @@ unapproved-authority assertion now calls the existing GET API. Its failure and
 zero-residue receipts are retained as `w80-ca00za9ma-postgres-r1.*`; M-r1's
 original installed 409 also remains unchanged. No concurrency assertion, timeout,
 permission, existing test or threshold was weakened to obtain PASS.
+
+## Subsequent Installed Follow-Up
+
+The separate M/M-B work rebuilt clean `e44f31ca` images and passed the original
+installed four-copy assertion as M-r5. Its actual Compose identity, separate
+SELF menu/route correction, own-data/restart/replay and cleanup proof are linked
+in [M installed closure](mybee_phase1_w80_ca00za9m_installed_employee_self.md)
+and `reports/quality/w80-ca00za9m-closure-r5.json`. This later receipt does not
+alter M-A's original source/DB evidence, old installed FAILs or Full Gate IDs.

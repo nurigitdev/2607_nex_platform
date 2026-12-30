@@ -46,6 +46,7 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | M-r1 BLOCKED | Product images `6f3dd32b`; working-tree harness based on `63e3a762`, nine exact harness hashes; `reports/deployment/mybee-w80-ca00za9m-installed-employee-self-r1.json` and `reports/quality/w80-ca00za9m-blocker-r1.json` | Public ordinary-user provisioning, no implicit HR scopes; shared initial DRAFT creation returns 200/200/200/409 for identical concurrent inputs. Four provisioning/failure screens and nine-DB/Docker zero residue; no self grant/read/restart proof or parent row closure. HR source/tests reuse L Gate, not a new M Gate |
 | M-A source/DB | Working tree based on `63e3a762`, exact critical-source hashes in `reports/quality/w80-ca00za9ma-closure-r1.json`; installed image `6f3dd32b` remains unchanged | Generic EOS identity transaction lock; actual four-copy concurrency, replay/reconnect/separate-process restart, conflict/rollback/timeout/tenant isolation; eleven-case actual-DB compatibility PASS and nine-DB zero residue. Fresh EOS Gate 4,064 PASS at 96.7829607854013%/94.15774099318404%; fresh HR Gate 901 PASS at 99.48437973915681%/98.39034205231388%. Component/source closure only, no installed SELF or parent row closure |
 | M-r2/r3/r4 BLOCKED | Clean `51fc6462` canonical release/packaged AE reports `mybee-w80-ca00za9m-r2-*`; `reports/quality/w80-ca00za9m-image-promotion-r2.json`; separate r2/r3/r4 installed and `.db.json` receipts preserve harness byte hashes | EOS image contains the actual generic lock; four-copy creation and independent history approval pass. r2/r3 expose two strict harness expectation mismatches; r4 reaches own-data/mobile/restart/revocation then exposes missing SELF menu/route admission. All nine-DB/Docker cleanup PASS; 19 r4 screens are partial, not installed closure. M-B source verification passes; new image/replay pending |
+| M-r5 / M-B PASS | Clean product/harness `e44f31ca`; new canonical/packaged AE r5 images and actual running Web/EOS identity checks; `reports/quality/w80-ca00za9m-closure-r5.json` and `w80-ca00za9mb-closure-r5.json` | Four-copy replay, independent source approval, SELF-only grant, 60 days for two employees, separate balances, query/field/privacy denials, desktop/mobile pagination, actual owner/worker restart, exact replay, revocation/active-user login without SELF/explicit regrant, immutable native/closed history; 27 numbered screens and nine-DB/Docker zero residue. Rows 13/16 ordinary SELF/admin-isolation subsets CLOSED; broader matrices remain open |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -92,12 +93,12 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart; L-r3 actual reason/acknowledgement/cancel UI, immutable three-revision reopen/reclose, restart/replay and negative controls | Installed explicit reopen/reclose boundary CLOSED; unresolved/concurrent/correction component proofs retain their own scopes |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
-| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E actual team SQL; I.6 r5 requester/organizational/independent HR-consent/recovery and revocation subset | Broader installed self/manager/group/payroll/admin matrix still required; never infer HR authority from admin title |
+| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E actual team SQL; I.6 r5 requester/organizational/independent HR-consent/recovery; M-r5 current SELF-only grant, separate employee balances, admin/other-company denials and revocation/regrant | Installed ordinary SELF/Tenant Admin isolation subset CLOSED; manager/group/payroll/Platform and broader role matrix remain required; never infer HR authority from admin title |
 | 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5 negative branches; actual C-B/D.7/E owner denials; I12 custodian revocation and source retirement | Reuse existing denials, add only missing installed HR-role cases |
 | 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR/process restart; D.7 reconnect; I.5 actual PostgreSQL ACK-loss matrix; I.6 r5 actual outage/BLOCKED/restart/redrive without duplicate compensation | Reuse each at its own scope; installed outage is not ACK loss and ACK12 remains history-event ACK only |
-| 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen; L-r3 real desktop/mobile reopen/reclose confirmation and post-restart history | Installed ordinary employee-self and manager review remain open; L-r3 closes only the reopen-screen subset |
+| 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen; L-r3 installed reopen/reclose; M-r5 desktop/mobile own-data pagination, SELF menu/direct-URL scope boundary, fresh login/regrant and real restart, 27 screens | Installed ordinary employee-self subset CLOSED; manager review remains open; L-r3 retains its separate reopen-screen proof |
 | 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
-| 18 | Full Gate, no authority fixture/DB mutation | I6-F5 fresh complete Full/scopes PASS at `dd364a9e`; I12 and I.6 r5 public creation/review/unchanged cleanup; unchanged product/image inputs | Quality boundary CLOSED at named source; 333 opt-in skips do not prove DB/provider cases or waive the remaining parent matrix |
+| 18 | Full Gate, no authority fixture/DB mutation | I6-F5 complete Full/scopes PASS at `dd364a9e`; M-A fresh EOS/HR Gates and M-B Web/Node/React/Python QA separately bind later changes; M-r5 public review/unchanged cleanup | Full Gate CLOSED only at its original named source; later owner/UI Gates and new installed images are not a new Repository Full Gate. Opt-in skips do not prove DB/provider cases or waive the remaining parent matrix |
 
 Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md),
 [E review](mybee_phase1_w80_ca00za9e_ae_web_month_close.md),
@@ -105,7 +106,7 @@ Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attenda
 [H.4 final evidence](mybee_phase1_w80_ca00za9h4e_closed_audit_snapshot.md).
 
 [M employee-self supplement](mybee_phase1_w80_ca00za9m_installed_employee_self.md)
-remains pending M-B's reviewed Web image promotion and installed replay.
+now closes its ordinary SELF/Tenant Admin isolation subset through M-r5.
 Its 113 focused/139 entry regressions and input-only harness extensions are not
 installed SELF acceptance. The subsequent
 [M-A owner-transaction corrective](mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
@@ -113,9 +114,11 @@ closes the initial-create source/actual-PostgreSQL boundary with fresh EOS/HR
 Gates, preserving the original M-r1 FAIL. The subsequent clean `51fc6462` release
 and actual installed four-copy replay prove the EOS fix is deployed. r4 exposes
 the separate [M-B SELF navigation authority](mybee_phase1_w80_ca00za9mb_self_navigation_authority.md)
-gap after correct OA revocation/re-login. No row is waived: promote the reviewed
-Web guard and replay the same public M journey. M-A is not a new Full Gate or
-parent entry, and no partial installed FAIL is accepted as SELF closure.
+gap after correct OA revocation/re-login. The approved local M-B commit and new
+`e44f31ca` images complete the same public M journey as r5, with explicit SELF
+menu/direct-URL admission and unchanged backend authority. No broader row is
+waived, no partial FAIL is accepted and no later source is relabelled as the old
+Full Gate. Parent A.9 remains NOT_GRANTED and Stage B remains BLOCK.
 
 ## Narrow Supplements
 

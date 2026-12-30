@@ -1939,7 +1939,7 @@ identities remain source-bound; no new Full Gate is claimed. Broader role/DR/AG
 and other named parent acceptance supplements remain open; A.9/Stage B remain
 NOT_GRANTED/BLOCK.
 
-**A.9M ordinary employee self-service supplement (BLOCKED):**
+**A.9M ordinary employee self-service supplement (installed subset CLOSED):**
 [Installed employee self-service and Tenant Admin isolation](../../slices/mybee_phase1_w80_ca00za9m_installed_employee_self.md)
 implements source/focused coverage for a separately provisioned ORDINARY_USER and
 explicit self-only Role/Group grant. Actual r1 stopped before independent history
@@ -1948,7 +1948,7 @@ shared electronic-approval absent-row creation race. No retry/assertion weakenin
 or product patch was used in M-r1. Focused 113 and entry regression 139 PASS;
 M-r1's HR source/selected-test reuse of the retained L Gate is not a fresh M
 Gate. Four provisioning/failure screens and nine-DB/Docker zero residue remain
-retained. M-A's subsequent source fix below requires reviewed EOS image promotion
+retained. At that checkpoint M-A's source fix required reviewed EOS image promotion
 and the same M journey before installed self-service acceptance; no parent
 closure is granted.
 
@@ -1956,13 +1956,27 @@ Installed follow-up: clean `51fc6462` images include the EOS fix, and actual
 four-copy concurrent creation/independent history approval pass. Separate
 r2/r3/r4 FAILs remain preserved with nine-DB/Docker zero residue; r4 has 19
 numbered partial screens and reaches own-data/mobile/restart/revocation.
-Re-login is correctly ACTIVE with no HR scopes, but the existing Web policy
-still admits SELF menu/direct URL. The
+Re-login was correctly ACTIVE with no HR scopes, but r4's Web policy
+still admitted SELF menu/direct URL. The
 [M-B SELF navigation and return-route corrective](../../slices/mybee_phase1_w80_ca00za9mb_self_navigation_authority.md)
 adds only an explicit current SELF-scope guard, preserving OA/HR authority and
 login semantics. Source verification: Node 459, React 297, Python compatibility
-104 and canonical Web Gate 298 PASS. Approved local commit/image rebuild and
-the same installed M replay remain pending; no push or parent entry is granted.
+104 and canonical Web Gate 298 PASS.
+
+Final M-r5 PASS: approved local commit `e44f31ca`, fresh canonical/packaged AE
+images and actual running Web/EOS identity checks; SELF menu/direct URL requires
+current scope, active-user login without revoked authority stays denied, and
+explicit regrant restores the same own data. Two employees/60 day rows, distinct
+balances, real owner/worker restart, exact replay, immutable native/closed
+history and nine-DB/runtime zero residue pass. Screens `001_`-`027_`:
+`reports/mybee/w80-ca00za9m-nex-hr-history-f37f674821f5/`.
+`reports/quality/w80-ca00za9m-closure-r5.json` and
+`w80-ca00za9mb-closure-r5.json` bind the receipts. HR Gate reuse remains
+99.48%/98.39% at identical owner/43-test/quality bytes, unchanged 98%/96% floors.
+Only ordinary SELF/Tenant Admin isolation subsets of rows 13/16 close;
+manager/group/payroll/Platform, ACK-loss and DR/AG remain separate. No new
+Repository Full Gate; receipts retain their pre-synchronization source identity.
+Parent A.9/Stage B remain NOT_GRANTED/BLOCK.
 
 **A.9M-A generic DRAFT concurrency corrective (source/PostgreSQL CLOSED):**
 [Generic electronic-approval draft creation concurrency](../../slices/mybee_phase1_w80_ca00za9ma_electronic_draft_concurrency.md)
@@ -1974,7 +1988,8 @@ conflict, tenant isolation, rollback and timeout pass. Actual-DB compatibility:
 4,064 PASS, 96.78%/94.16%; fresh HR Gate: 901 PASS, 99.48%/98.39%, unchanged
 98%/96% floors. Source-bound closure index:
 `reports/quality/w80-ca00za9ma-closure-r1.json`. This is not a rebuilt installed
-image or a new Repository Full Gate. M/A.9 and Stage B remain NOT_GRANTED/BLOCK.
+image or a new Repository Full Gate. The subsequent installed M-r5 is linked
+above; parent A.9 and Stage B remain NOT_GRANTED/BLOCK.
 
 ## History
 

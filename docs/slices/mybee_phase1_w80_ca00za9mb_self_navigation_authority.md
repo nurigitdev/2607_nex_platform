@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9M-B Self-Service Navigation Authority and Re-Login Return Route Closure
 
 - Date: `2026-12-31`.
-- Status: `SOURCE_VERIFIED_PENDING_INSTALLED`; parent M/A.9 remains `NOT_GRANTED`; Stage B `BLOCK`.
+- Status: `CLOSED_INSTALLED`; M's installed SELF subset `CLOSED`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
 - Authorization: minimal fix, verification, local commit, image build and the
   same installed M replay approved; no push, OA expansion or database change.
 
@@ -88,5 +88,24 @@ The first navigation-only check found a stale per-role view-count literal;
 the metadata-only assertion now derives its count from the actual allowed-view
 inventory. Dedicated SELF/operations/role-denial tests independently verify the
 policy, while identity/roles remain excluded from shell-summary output.
-Installed M closure is still pending the approved clean-source image promotion
-and complete same-journey replay; none of r2/r3/r4 is reclassified as PASS.
+At the source-verification checkpoint, installed M closure was pending image
+promotion and complete same-journey replay. None of r2/r3/r4 is reclassified as PASS.
+
+## Installed Closure
+
+Approved local commit `e44f31ca` was rebuilt with existing canonical builders,
+including the corrected Web policy and unchanged EOS lock. Actual Web/EOS image
+IDs/revision labels match the new release, and the unchanged public M journey
+passes as M-r5. In particular, fresh login without the revoked SELF scope now
+uses the existing denied-route redirect to Workspace; it does not bypass login
+return state or add an implicit grant. Explicit regrant restores the same own
+data, while old sessions stay invalid and operations authority stays separate.
+
+`reports/quality/w80-ca00za9mb-closure-r5.json` binds the source QA above to
+`reports/quality/w80-ca00za9m-closure-r5.json`: 27 numbered screens, 60 day rows
+for two employees, actual restart/replay, immutable history and nine-DB/runtime
+zero residue. Retained HR coverage is 99.48%/98.39% at identical owner/test/quality
+bytes, not merged or newly measured coverage. No API/schema/admission lock,
+permission, queue, worker, backend login or HR change was made. No provider,
+Repository Full Gate or remote push occurred during installed verification.
+Subsequent documentation commit/synchronization is outside those receipt claims.

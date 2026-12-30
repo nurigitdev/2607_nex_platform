@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9M Installed Employee Self-Service and Tenant Admin Isolation
 
 - Date: `2026-12-30`.
-- Status: `PENDING_M_B_IMAGE_PROMOTION_AND_INSTALLED_REPLAY`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
+- Status: `CLOSED_INSTALLED_SELF_AND_TENANT_ADMIN_ISOLATION`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
 - Scope: ordinary employee SELF attendance/balance and Tenant Admin isolation;
   parent rows 13/16 subset only. Manager/group/payroll/Platform remain separate.
 - No provider, product handler, migration, queue, worker or permission expansion.
@@ -76,8 +76,8 @@ access punches, providing enough real day rows for next/previous pagination.
 
 The new browser phases implement self-only Role/Group assignment, distinct
 owner-issued balances, self field whitelist/day-hash binding, desktop/mobile
-pagination, current permission revocation and regrant. They remain **unexecuted
-installed acceptance**, not PASS: r1 stopped earlier. The observer reuses K's
+pagination, current permission revocation and regrant. At M-r1 they remained
+**unexecuted installed acceptance**, not PASS: r1 stopped earlier. The observer reuses K's
 strict entitlement verifier with an explicit expected issuer separate from the
 target employee; K's default actor==target behavior is unchanged.
 
@@ -91,7 +91,7 @@ target employee; K's default actor==target behavior is unchanged.
 | Reuse and failure index | `reports/quality/w80-ca00za9m-blocker-r1.json`; unchanged HR owner/selected-test/quality-check byte hashes against `496a9289`; not a fresh M Gate or merged coverage |
 | Source checks | Ruff, Node syntax, new-file format and `git diff --check` PASS |
 
-## Actual Installed Blocker
+## M-r1 Installed Blocker (Historical)
 
 `reports/deployment/mybee-w80-ca00za9m-installed-employee-self-r1.json` is FAIL,
 not partial acceptance. Original product images remain `6f3dd32b`; the executed
@@ -183,7 +183,8 @@ actual-DB receipts to the executed working-tree byte hashes based on `63e3a762`.
 At the M-A source checkpoint, the retained installed EOS image `6f3dd32b` did
 not contain this fix. M remained blocked until reviewed clean-source image promotion and the same installed M
 journey, with its four-success assertion unchanged. Original M-r1 receipts,
-failure screens and cleanup remain authoritative; no parent row is closed.
+failure screens and cleanup remain authoritative; at that checkpoint no parent
+row was closed.
 No new image, installed journey, Repository Full Gate, commit or push is claimed
 by M-A's source/PostgreSQL closure.
 
@@ -218,3 +219,57 @@ M-B source verification passes the Node/React/Python compatibility suites and
 canonical Web Slice Gate. The user approved local commit, canonical image
 rebuild and the same installed M replay, without push. Its explicit SELF guard
 does not alter OA grants, HR APIs, login return-route semantics or any database.
+
+## Final Installed As-Built (M-r5, 2026-12-31)
+
+Status: PASS at clean source `e44f31ca7d35455e68e43267f6ed9d321a117501`.
+M-B was committed locally under the user's approval; no push was performed.
+Ten canonical images plus the packaged AE runtime were rebuilt with existing
+builders and admitted by digest. These are new receipts, not relabelled old
+images or old Full Gate results:
+
+- `reports/deployment/mybee-w80-ca00za9m-r5-oci-image-build.json`.
+- `reports/deployment/mybee-w80-ca00za9m-r5-ae-runtime-image.json`.
+- `reports/quality/w80-ca00za9m-image-promotion-r5.json`: actual EOS file hash.
+- `reports/quality/w80-ca00za9m-running-images-r5.json`: running Web/EOS image
+  IDs and revision labels match the admitted release; no environment recorded.
+- `reports/deployment/mybee-w80-ca00za9m-installed-employee-self-r5.json`: actual
+  signed Compose/OpenBao/RustFS/PostgreSQL/public-AE/real-browser PASS.
+- `reports/quality/w80-ca00za9m-installed-r5.db.json`: source hashes unchanged,
+  nine public row/schema inventories unchanged and zero runtime residue.
+- `reports/quality/w80-ca00za9m-closure-r5.json` and
+  `reports/quality/w80-ca00za9mb-closure-r5.json`: independent read-only indices.
+
+| Acceptance | Installed M-r5 proof |
+|---|---|
+| Real public provisioning | ORDINARY_USER, directory/current membership and two-person historical population; actual independent WC/EOS review, no positive authority injection |
+| Generic concurrency | Four simultaneous history DRAFT POSTs are 200 with identical response hashes; changed content remains 409 |
+| Least privilege | No implicit HR scope, explicit SELF-only Role/Group grant, no SELF menu/direct URL before grant; operator/admin/other-company/organization APIs remain denied |
+| Own-data projection | Two employees, 30 days each/60 latest day rows; separate 120/240-minute owner-issued balances; session identity overrides supplied query identities; strict field whitelist |
+| Real Web | Desktop first/second page, mobile, no operational menu/actions or raw owner evidence; numbered screenshots |
+| Restart/replay | Actual OA/AE/WC/EOS/HR and existing worker restart; identical own-data/ledger observations, exact ISSUE replay without new effects |
+| Revocation/regrant | Old session invalid, new login ACTIVE without SELF but menu/direct URL/API denied; explicit regrant invalidates the old session and restores the same own data |
+| Immutable history | Source rejection/correction/retirement and current custodian revocation; original native history and closed snapshots remain unchanged |
+| Cleanup | All nine DB inventories unchanged; zero isolated-schema/container/network/volume residue |
+
+Screens: `reports/mybee/w80-ca00za9m-nex-hr-history-f37f674821f5/`, consecutive
+`001_` through `027_`. All 27 PNG signatures/bytes/hashes are checked; 22 have
+explicit per-capture DOM/hash receipts. The other five retain legacy G capture
+semantics and are not relabelled as explicit DOM/hash records. Mobile own-data
+screen was visually inspected. Restricted DEBUG/API/manifest evidence remains
+in `reports/private/nex-hr-history-f37f674821f5/`.
+
+HR source, shared code, all 43 HR-selected test files and quality logic are
+unchanged against the M-A Gate: 901 PASS, statement 99.48437973915681%, branch
+98.39034205231388%, original 98%/96% floors. The closure records selected-test
+hashes and critical-source equivalence. This is bounded reuse, not a new HR
+Gate or merged coverage. Changed Web verification remains Node 459, React 297,
+Python compatibility 104 and canonical Web Gate 298 PASS.
+
+M and M-B close only the ordinary SELF/Tenant Admin isolation subsets of rows
+13/16. Installed manager/former-manager/group/payroll/Platform matrices,
+installed ACK-loss, consistent DR and explicit AG HR observation remain open.
+Parent A.9 remains NOT_GRANTED and Stage B remains BLOCK. No DGX/provider was
+contacted or Repository Full Gate re-executed. At the M-r5 verification checkpoint,
+final closure documentation was not included in the image-source commit. Later
+documentation commit/synchronization does not change installed receipt identities.
