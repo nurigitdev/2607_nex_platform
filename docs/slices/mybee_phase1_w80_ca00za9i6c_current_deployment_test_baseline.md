@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6C Admitted Current Deployment and Quality Test Baseline Reconciliation
 
-- Status: `IN_PROGRESS_USER_AUTHORIZED`.
+- Status: `DEPLOYMENT_BASELINE_RECONCILED_FULL_GATE_PENDING_I6D`.
 - Frozen failed source: `6f3dd32bbdca14fb9af13f7aa361e9d00ffb6bbd`.
 - User approved test/quality-only reconciliation, verified local commit and
   Repository Full Gate replay; no push. No product, lock, grant or floor change.
@@ -154,3 +154,25 @@ skips (`reports/quality/w80-ca00za9i6c-protected-preflight-r1.xml` and `.json`).
 It ran the current working-tree test delta atop `008ba46c`, not a clean-source
 Full Gate. Ruff for the changed continuity module and diff checks pass. No
 product/image/lock/grant input differs from installed r5.
+
+## Closure Preflight And Authorized I.6D Handoff
+
+At clean local commit `4354ddc7f4f0b12b9ca6b02c50f1239d38ca3ea1`, contract
+validation/audits/Node tests pass but two independent closure preflights fail
+different React timing boundaries (one 5-second test timeout, one default async
+selector lookup). Preserve `w80-ca00za9i6c-closure-preflight-r1/r2.log/.json`.
+The same unmodified React suite separately passes all 293 tests; a diagnostic
+two-worker run also passes, without timeout/assertion changes. Do not call either
+failed closure preflight PASS or infer a functional regression from timing alone.
+
+The remaining canonical commands after React pass as an explicitly separate
+subset: `reports/quality/w80-ca00za9i6c-post-react-preflight-r1.log/.json` at
+`4354ddc7`, including typecheck, Web acceptance and the later shell closures.
+These subsets do not combine into a Full Gate result or substitute for fresh
+aggregate coverage. Opt-in live cases stay explicitly skipped.
+
+User approved [I.6D bounded Web test capacity](mybee_phase1_w80_ca00za9i6d_bounded_web_test_capacity.md):
+change only the canonical Gate React invocation to two workers, retain every
+test/timeout/coverage floor, verify repeatability and commit before complete r4.
+I.6C's admitted deployment baseline is reconciled, but I.6/Full Gate closure is
+not yet granted. A.9 stays NOT_GRANTED, Stage B BLOCK. No push is performed.

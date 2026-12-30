@@ -1125,7 +1125,7 @@
       "owner": null,
       "path": "tests/test_nex_platform_gb2_ca00_s18_installed_continuity.py",
       "rationale": "shared_mutation_or_protected_runtime_signal",
-      "source_digest": "sha256:0f591c5e169e295cd96df59a3b2e2fbf29ada892c1dc8c6fdb03a3b7ef308cdb"
+      "source_digest": "sha256:2dfee607d4a311de78b6da875bb4f35e3ee925b44e9f6f2057f872ede8490599"
     },
     {
       "execution_class": "OWNER_SERVICE",
@@ -3310,7 +3310,7 @@
       "owner": null,
       "path": "tests/test_tiered_quality_gate.py",
       "rationale": "multiple_service_source_authorities",
-      "source_digest": "sha256:1abc29e7ec7dd75ffbe3b26fd6227d3852e3876f2aa36133e93e0b8051b62e1d"
+      "source_digest": "sha256:cafed5c35dc8df1927e5c33b414fb9979431cf293cd83c1fbca3b67473f7e542"
     },
     {
       "execution_class": "OWNER_SERVICE",

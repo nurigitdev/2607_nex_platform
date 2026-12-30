@@ -1,6 +1,6 @@
 # W80-CA00Z-A.9I.6 Installed Cancellation Acceptance
 
-- Status: `INSTALLED_R5_PASS_FULL_R3_FAILED_I6C_RECONCILIATION_IN_PROGRESS`;
+- Status: `INSTALLED_R5_PASS_FULL_R4_PENDING_I6D_VERIFIED`;
   parent A.9 `NOT_GRANTED`, Stage B `BLOCK`.
 - Entry: I.6A closes human provisioning; retain all earlier failed receipts.
 - User approved verified I.6A/runner commit, actual clean-source OCI/Compose,
@@ -198,3 +198,10 @@ the installed-continuity image-contract test. The product correctly denies it.
 I.6C changes only that test, adds an explicit old-v16 rejection, runs the whole
 protected set/closure preflight, and requires a new complete r4. Preserve the r3
 FAIL; combined coverage and final shell/Web closure were not executed by r3.
+
+User subsequently approves [I.6D bounded React execution](mybee_phase1_w80_ca00za9i6d_bounded_web_test_capacity.md)
+after two default-worker timing failures in separate closure preflights. Three
+bounded full React runs each pass 293 cases without timeout/assertion changes;
+the remaining canonical commands separately pass. Only the canonical React argv
+and its quality contract/ownership metadata change. Commit and complete fresh
+r4 remain required; those focused subsets are not a Full Gate.

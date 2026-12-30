@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -609,6 +610,22 @@ def test_full_gate_admits_two_lane_parallel_with_serial_fallback() -> None:
     assert 'PARALLEL_MAX="${NEX_QUALITY_GATE_MAX_PARALLEL:-2}"' in checkpoint_wrapper
     assert "parallel Checkpoint Gate requires exactly 2 lanes" in checkpoint_wrapper
     assert '--max-parallel "$PARALLEL_MAX"' in checkpoint_wrapper
+    react_commands = [
+        shlex.split(line)
+        for line in full_gate.splitlines()
+        if line.startswith("npm --prefix apps/nex-ae-web run test:react")
+    ]
+    assert react_commands == [
+        [
+            "npm",
+            "--prefix",
+            "apps/nex-ae-web",
+            "run",
+            "test:react",
+            "--",
+            "--maxWorkers=2",
+        ]
+    ]
 
 
 def test_parallel_full_gate_rejects_non_admitted_lane_count() -> None:

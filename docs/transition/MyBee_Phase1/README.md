@@ -534,6 +534,16 @@ shared-runtime one); post-owner/aggregate closure is not run. The authorized
 preserves I.4 immutable locks, grants, historical tests and coverage floors,
 then replays the entire Gate. Parent A.9 remains NOT_GRANTED and Stage B BLOCK.
 
+I.6C subsequently reconciles the remaining platform audit and protected image
+override test inputs; r3 passes all ten owners and both post-owner lanes but
+retains that last protected-test FAIL. Its correction passes the twenty-file
+protected preflight. Separate closure preflights expose variable React timing,
+so the authorized [I.6D Web test-capacity boundary](../../slices/mybee_phase1_w80_ca00za9i6d_bounded_web_test_capacity.md)
+caps only the canonical React test invocation at two workers, preserving all
+tests, timeouts, assertions and floors before a fresh complete r4. Product/OCI
+inputs and original installed r5 evidence remain unchanged; no Full PASS or
+parent A.9 closure is implied by these preflights.
+
 W80-CA00 is the diagnostic and live-evidence amendment applied after the M1
 As-Built freeze and before W80-CA01. It keeps ordinary service logs content-safe
 while admitting raw prompt, AgentPlan, ExecutablePlan, API payload, and runtime

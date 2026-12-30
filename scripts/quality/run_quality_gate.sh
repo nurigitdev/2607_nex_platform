@@ -165,7 +165,7 @@ npm --prefix apps/nex-ae-web run audit:v2-legacy-retirement
 npm --prefix apps/nex-ae-web run audit:v2-security
 npm --prefix apps/nex-ae-web run tokens:check
 npm test --prefix apps/nex-ae-web
-npm --prefix apps/nex-ae-web run test:react
+npm --prefix apps/nex-ae-web run test:react -- --maxWorkers=2
 npm --prefix apps/nex-ae-web run typecheck:v2
 npm --prefix apps/nex-ae-web run acceptance:v2-production-cutover
 npm --prefix apps/nex-ae-web run acceptance:v2-full-web
