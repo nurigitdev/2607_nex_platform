@@ -63,7 +63,7 @@ def build_profile(project):
         payroll_people=people,
         payroll_group="payroll-" + uuid4().hex[:12],
         foreign_company_id=str(uuid4()),
-        actor_tenants={"platform": "platform-home"},
+        platform_tenant_id="platform-home",
         screen_sequence_start=1,
         reconcile_non_workdays=True,
         screenshot_dir=str(ROOT / "reports/mybee" / ("w80-ca00za9p3-" + project)),

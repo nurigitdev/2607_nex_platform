@@ -7,6 +7,7 @@ import { expect } from "@playwright/test";
 import { runCancellationBrowser } from "./runMyBeeW80Ca00Za9i6Cancellation.mjs";
 import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
 import { fetchJson } from "./runMyBeeW80Ca00Q3ProposalReentry.mjs";
+import { platformLoginInput, requireAdministrativeSession } from "./runMyBeeW80Ca00Za9oPlatformPrivacy.mjs";
 
 export const PAYROLL_SCOPE = "hr:payroll-attendance:read";
 const requireValue = (value, code) => { if (!value) throw new Error("HR_P3_" + code); };
@@ -99,7 +100,17 @@ export async function runPayrollBrowser(config, phase, env = process.env) {
       requireValue(auth.scopes.filter(scope => scope.startsWith("hr:")).join() === PAYROLL_SCOPE, "PAYROLL_PRIVILEGES_TOO_BROAD");
       const denied = {};
       for (const actor of ["ordinary", "manager", "hr", "admin", "platform"]) {
-        const page = await session(actor);
+        const page = await session(actor === "platform" ? "admin" : actor);
+        if (actor === "platform") {
+          await request(page, "POST", "/ae-api/api/v1/auth/session/logout");
+          await request(page, "POST", "/ae-api/api/v1/auth/session/login", platformLoginInput(config, env));
+        }
+        if (["admin", "platform"].includes(actor)) {
+          requireAdministrativeSession(await request(page, "GET", "/ae-api/api/v1/auth/session"),
+            await request(page, "GET", "/ae-api/api/v1/administration/capabilities"),
+            actor === "platform" ? config.platform_tenant_id : config.tenant_id,
+            config[actor + "_user"], actor === "platform" ? "PLATFORM" : "TENANT");
+        }
         denied[actor] = await denial(page);
         await page.goto(origin + "/payroll-attendance", { waitUntil: "domcontentloaded" });
         await expect(page).toHaveURL(origin + "/workspace");
