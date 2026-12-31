@@ -23,11 +23,12 @@ export function requireManagerProjection(value, config, subjects, review = false
   requireValue(value.schema_version === (review ? "hr.attendance-review-projection.v1" : "hr.attendance-employees.v1")
     && value.tenant_id === config.tenant_id && value.company_id === config.company_id && value.scope_kind === "TEAM"
     && Array.isArray(value.items) && JSON.stringify(sorted(value.items.map(row => row.employee_ref))) === JSON.stringify(sorted(subjects)), "PROJECTION_SCOPE_DIFFERS");
-  const fields = ["schema_version", "tenant_id", "company_id", "scope_kind", "items", ...(review ? ["page", "page_size", "total_count", "has_previous", "has_next"] : [])];
+  const fields = ["schema_version", "tenant_id", "company_id", "scope_kind", "items", ...(review ? ["period_start", "period_end", "page", "page_size", "total_count", "has_previous", "has_next"] : [])];
   requireValue(Object.keys(value).length === fields.length && Object.keys(value).every(key => fields.includes(key)), "PROJECTION_FIELDS_DIFFER");
   const allowed = review ? REVIEW_KEYS : ["employee_ref", "employee_id", "display_name"];
   requireValue(value.items.every(row => Object.keys(row).length === allowed.length && Object.keys(row).every(key => allowed.includes(key))), "PROJECTION_FIELDS_DIFFER");
-  if (review) requireValue(value.items.every(row => row.review_state === "UNRESOLVED" && row.business_date === config.review_date && row.unresolved_codes.length > 0)
+  if (review) requireValue(value.period_start === config.period_start && value.period_end === config.period_end
+    && value.items.every(row => row.review_state === "UNRESOLVED" && row.business_date === config.review_date && row.unresolved_codes.length > 0)
     && value.page === 1 && value.page_size === 25 && value.total_count === subjects.length && !value.has_previous && !value.has_next, "REVIEW_BINDING_DIFFERS");
   return value;
 }
@@ -129,10 +130,9 @@ export async function runManagerBrowser(config, phase, env = process.env) {
         await denied(page, "GET", rosterPath.replace(config.company_id, randomUUID()), null, "HR_OWNER_REQUEST_DENIED");
       }
       const page = await session("manager");
-      const excluded = await request(page, "GET", reviewPath + `&employee_ref=${config.member_b_user}`);
-      requireManagerProjection(excluded, config, [], true);
+      await denied(page, "GET", reviewPath + `&employee_ref=${config.member_b_user}`, null, "HR_OWNER_REQUEST_DENIED", [404]);
       requireManagerProjection(await request(page, "GET", rosterPath + `&employee_ref=${config.member_b_user}&actor_subject_id=${config.group_user}&tenant_id=OTHER`), config, config.expected_subjects.manager);
-      return { status: "PASS", views, selector_not_authority: true, company_controls_denied: true, commands, screenshots };
+      return { status: "PASS", views, selector_not_authority: true, outside_employee_owner_denied: true, company_controls_denied: true, commands, screenshots };
     }
     requireValue(phase === "restart-revoke", "UNKNOWN_PHASE");
     for (const alias of ["manager", "peer", "group"]) requireValue(JSON.stringify(await projection(alias, config.expected_subjects[alias])) === JSON.stringify(config.initial_views[alias]), "RESTART_PROJECTION_DIFFERS");

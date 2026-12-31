@@ -198,21 +198,71 @@ console.log('public_command_unit=pass');
     assert result.stdout.strip() == "public_command_unit=pass"
 
 
-def test_browser_projection_checks_are_generic_and_reject_cross_scope_fields():
+def test_browser_projection_checks_are_generic_and_reject_cross_scope_fields(
+    monkeypatch,
+):
+    monkeypatch.syspath_prepend(str(journey.ROOT / "services/nex-hr"))
+    from nex_hr.attendance_projection import (
+        AttendanceProjectionService,
+        InMemoryAttendanceProjectionSource,
+    )
+
     config = journey.build_profile("unit-projection")
+    projections = []
+    for subjects in ([], ["worker-x"], ["worker-x", "worker-y", "worker-z"]):
+        roster = {
+            "schema_version": "hr.attendance-employees.v1",
+            "tenant_id": config["tenant_id"],
+            "company_id": config["company_id"],
+            "scope_kind": "TEAM",
+            "items": [
+                {
+                    "employee_ref": subject,
+                    "employee_id": subject,
+                    "display_name": subject,
+                }
+                for subject in subjects
+            ],
+        }
+        rows = [
+            {
+                "tenant_id": config["tenant_id"],
+                "company_id": config["company_id"],
+                "employee_ref": subject,
+                "business_date": date.fromisoformat(config["review_date"]),
+                "revision": 2,
+                "presence_class": "INCOMPLETE_EVIDENCE",
+                "schedule_class": "NOT_APPLICABLE",
+                "review_state": "UNRESOLVED",
+                "unresolved_codes": ["INCOMPLETE_EVIDENCE"],
+                "semantic_hash": "sha256:" + "a" * 64,
+            }
+            for subject in subjects
+        ]
+        review = AttendanceProjectionService(
+            InMemoryAttendanceProjectionSource(days=rows)
+        ).review_queue(
+            {
+                key: config[key]
+                for key in ("tenant_id", "company_id", "period_start", "period_end")
+            }
+        )
+        review["scope_kind"] = "TEAM"
+        for row in review["items"]:
+            row.update(
+                employee_id=row["employee_ref"], display_name=row["employee_ref"]
+            )
+        projections.append({"subjects": subjects, "value": roster, "review": review})
     script = """
 import assert from 'node:assert/strict';
 import {requireManagerProjection} from './apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9nManagerReview.mjs';
-const config=JSON.parse(process.argv[1]);
-for(const subjects of [[],['worker-x'],['worker-x','worker-y','worker-z']]) {
- const value={schema_version:'hr.attendance-employees.v1',tenant_id:config.tenant_id,company_id:config.company_id,scope_kind:'TEAM',items:subjects.map(s=>({employee_ref:s,employee_id:s,display_name:s}))};
+const {config,projections}=JSON.parse(process.argv[1]);
+for(const {subjects,value,review} of projections) {
  requireManagerProjection(value,config,subjects);
  for(const changes of [{tenant_id:'other'},{company_id:'other'},{scope_kind:'COMPANY'},{schema_version:'other'},{items:[{raw_event:'forbidden'}]}]) assert.throws(()=>requireManagerProjection({...value,...changes},config,subjects),/SCOPE_DIFFERS/);
  assert.throws(()=>requireManagerProjection({...value,raw_owner_receipt:'forbidden'},config,subjects),/FIELDS_DIFFER/);
- const review={...value,schema_version:'hr.attendance-review-projection.v1',page:1,page_size:25,total_count:subjects.length,has_previous:false,has_next:false,
- items:value.items.map(v=>({...v,business_date:config.review_date,revision:2,presence_class:'INCOMPLETE_EVIDENCE',schedule_class:'NOT_APPLICABLE',review_state:'UNRESOLVED',unresolved_codes:['INCOMPLETE_EVIDENCE'],semantic_hash:'sha256:'+'a'.repeat(64)}))};
  requireManagerProjection(review,config,subjects,true);
- for(const changes of [{page:2},{page_size:100},{has_next:true},{total_count:99}]) assert.throws(()=>requireManagerProjection({...review,...changes},config,subjects,true),/DIFFERS/);
+ for(const changes of [{period_start:'2000-01-01'},{period_end:'2000-01-31'},{page:2},{page_size:100},{has_next:true},{total_count:99}]) assert.throws(()=>requireManagerProjection({...review,...changes},config,subjects,true),/DIFFERS/);
  if(subjects.length) {
   assert.throws(()=>requireManagerProjection({...value,items:value.items.map(v=>({...v,raw_event:'forbidden'}))},config,subjects),/FIELDS_DIFFER/);
   assert.throws(()=>requireManagerProjection({...review,items:review.items.map(v=>({...v,review_state:'AUTOMATIC'}))},config,subjects,true),/BINDING_DIFFERS/);
@@ -221,7 +271,13 @@ for(const subjects of [[],['worker-x'],['worker-x','worker-y','worker-z']]) {
 console.log('projection_unit=pass');
 """
     value = subprocess.run(
-        ["node", "--input-type=module", "-e", script, json.dumps(config)],
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            script,
+            json.dumps({"config": config, "projections": projections}, default=str),
+        ],
         cwd=journey.ROOT,
         capture_output=True,
         text=True,

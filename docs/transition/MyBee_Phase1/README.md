@@ -1991,16 +1991,21 @@ conflict, tenant isolation, rollback and timeout pass. Actual-DB compatibility:
 image or a new Repository Full Gate. The subsequent installed M-r5 is linked
 above; parent A.9 and Stage B remain NOT_GRANTED/BLOCK.
 
-**A.9N manager/group installed review supplement (source verified, installed pending):**
+**A.9N manager/group installed review supplement (CLOSED, named subsets only):**
 [Current manager/group review and leadership revocation](../../slices/mybee_phase1_w80_ca00za9n_installed_manager_review.md)
 reuses existing ATTENDANCE_MANAGER, H.4/G/L/M public setup and independently
-approved v2 hierarchy input. It will verify non-empty team/group projections,
-outsider/former-leader refusal, current replacement authority, unchanged old
-snapshots and actual restart. A reproduced cached employee-selector branch is
+approved v2 hierarchy input. Installed r5 verifies non-empty team/group views
+(2/1/3), outsider/former-leader refusal, current replacement authority, unchanged
+old snapshots and actual restart. A reproduced cached employee-selector branch is
 guarded by existing current-query/error state, without API/OA/HR changes.
-Unit 28 (runner 100%/100%), compatibility 143, Node 459, React 299 and canonical
-Web Gate 298 PASS; 2,167 exactly-once files. Clean image promotion and installed
-proof remain pending; HR 98%/96% floors and parent A.9/Stage B blocks remain.
+Focused 29 (runner 100%/100%), regression 200, Node 298 (459 nested JUnit entries),
+React 299 and Web Gate 298 PASS; 2,167 exactly-once files. Clean `8d2702a2` r3
+images plus two explicitly hash-bound external harness/test changes; 24 numbered
+screens, 120 original days plus four revisions, three leadership-history appends,
+and nine-DB/Docker zero residue. Closure: `reports/quality/w80-ca00za9n-closure-r5.json`.
+Four earlier FAILs remain; HR same-byte Gate reuse at 99.48%/98.39%, floors 98%/96%
+unchanged. No new Full Gate or push. Payroll/Platform, post-HR-commit ACK loss,
+DR/AG observation and parent A.9/Stage B remain open/NOT_GRANTED/BLOCK.
 
 ## History
 

@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9N Installed Manager/Group Review and Current Leadership Revocation Acceptance
 
 - Date: `2026-12-31`.
-- Status: `SOURCE_VERIFIED_PENDING_INSTALLED`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
+- Status: `CLOSED_INSTALLED_MANAGER_REVIEW_SUBSET`; parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
 - Scope: installed current TEAM/GROUP subtree review, outsider/former-leader
   refusal and current-authority UI behavior; rows 8/13/16 subsets only.
 
@@ -39,8 +39,9 @@ current leader can resolve the same historical staff under fresh EOS authority.
 3. Team manager sees only the team's roster/review; peer sees its own team;
    group manager sees both descendants but not the out-of-group staff. Query
    employee/org/actor overrides cannot enlarge current authority. COMPANY,
-   close/reopen, entitlement, cross-company and administrative escalation stay
-   refused without their separate scope.
+   period-preview and cross-company escalation stay refused. The existing profile
+   grants no close/reopen or entitlement command scopes; N directly attempts
+   preview-close, not every company command.
 4. Actual Web shows only permitted employees/review rows, no company-period
    controls for TEAM authority, and no raw owner receipts/payroll inputs.
    After a fresh denial, prior cached roster options/rows must not remain visible.
@@ -84,12 +85,12 @@ no orchestration hook, business API, worker or owner persistence was added.
 
 | Check | Result / receipt |
 |---|---|
-| N input/observer/orchestration unit | Initially 28 PASS at r4; public typed-command alignment adds a case, 29 PASS at `reports/quality/w80-ca00za9n-focused-r5.xml` |
-| Runner coverage only | 124/124 statements, 18/18 branches; `reports/quality/w80-ca00za9n-runner-coverage-r5.json`; not HR owner coverage |
+| N input/observer/orchestration unit | Initially 28 PASS at r4; model-backed command/projection validation: 29 PASS at `reports/quality/w80-ca00za9n-focused-r7.xml` |
+| Runner coverage only | 124/124 statements, 18/18 branches; `reports/quality/w80-ca00za9n-runner-coverage-r7.json`; not HR owner coverage |
 | H.4/M/L/owner-review compatibility | 143 PASS; `reports/quality/w80-ca00za9n-compatibility-r1.xml` |
 | Node / React | Node 298 tests (459 nested JUnit case entries), React 299 PASS; `w80-ca00za9n-node-r1.xml`, `w80-ca00za9n-react-r1.xml`; React two workers |
 | Canonical Web Slice Gate | 298 PASS, four/four commands, contract and product audits PASS; `reports/quality/w80-ca00za9n-web-r1.gate.json` |
-| Ownership | 2,167 files exactly once, resolved missing/duplicate zero; `reports/quality/parallel/w80-ca00za9n-ownership-r1.json` |
+| Ownership | 2,167 files exactly once, resolved missing/duplicate zero; final `reports/quality/parallel/w80-ca00za9n-ownership-r2.json` |
 | Source checks | Ruff, new-file formatting, Node syntax, TypeScript no-emit and diff checks PASS |
 | HR boundary | Owner/shared/43 selected tests/quality code unchanged against the M-A Gate at 99.48%/98.39%; original 98%/96% floors unchanged |
 
@@ -102,8 +103,8 @@ measure the unchanged runner at 100%/100%.
 No focused coverage is merged into an old Full Gate.
 
 The user approved validation, local source commit and actual canonical image/
-installed replay, without push. These source/unit results do not grant installed
-N or parent acceptance; current scope/row comparison remains mandatory.
+installed replay, without push. Source/unit results alone do not grant installed
+N or parent acceptance; the separate installed comparison is recorded below.
 
 ## First Installed Attempt and Source Reuse Correction
 
@@ -134,3 +135,69 @@ and separately reads the authorized COMPANY review projection to assert real
 UNRESOLVED rows. No owner/API contract or classifier changes. A new model-backed
 unit case rejects wrong actor/employee/date/operation/replay; all 29 N cases pass
 at 100%/100% runner coverage. The owner/read-only row checks remain mandatory.
+
+The r3 attempt reaches correct TEAM roster/review (two people/two rows), then
+the harness rejects the canonical review period fields omitted from its own
+whitelist. Keep the FAIL, ten partial screens and cleanup. The corrected test
+uses the real HR projection service, whitelists the twelve canonical top-level
+fields and binds both period dates to the request; arbitrary fields remain
+rejected. r4 then passes all three Web views and company/cross-company controls,
+but expects an empty 200 for an outside-team employee. The actual governed
+owner contract correctly returns `404 HR_OWNER_REQUEST_DENIED`; assert that
+exact denial rather than accepting arbitrary success/error alternatives.
+Keep r4 FAIL, thirteen partial screens and its unchanged cleanup.
+
+## Installed r5 and Final Closure
+
+Result: `PASS`. Reuse the ten canonical/packaged AE r3 images built from clean
+`8d2702a218d07bd7673e0cddaf58a9c20a331e93`. The only later differences at r5 entry
+are the reviewed external N browser script and its unit test. The existing
+image-context/source guard proves neither is an image input; deployment,
+services and deployment runners have no drift. Runtime script hashes, changed
+paths and actual running Web/EOS image IDs are recorded, not relabelled as a
+clean harness checkout or a new exact-head image build. Final source commit
+records those tested bytes; no registry push or production contact occurs.
+
+| Installed boundary | Actual result |
+|---|---|
+| Authority creation | Public Tenant/organization/user/profile/directory/position commands; only existing root/invitation credential bootstrap uses SQL; independent WC/EOS history approval and installed delivery |
+| Non-empty scopes | Team A two, peer team one, group three; group excludes the out-of-group operator; five roster / twelve review top fields and ten review item fields only |
+| Escalation | COMPANY selector, period preview and cross-company denied 403; outside-team employee denied 404; forged employee/actor/Tenant parameters do not widen roster |
+| Current versus past | Current OA account and both manager scopes remain ACTIVE after team/group position termination; roster/review refuse 403 despite preserved past leadership facts |
+| Web cache | After fresh denial, employee selector and old rows disappear; replacement current leader sees exactly the original Team A projection; former manager retains own SELF read |
+| Persistence | 120 original daily rows unchanged plus four revision-2 UNRESOLVED rows; original CLOSED/capacity snapshots unchanged and explicit REOPENED revision appended |
+| Leadership | Original history rows immutable, exactly three new history rows: two lifecycle ends and one replacement assignment; stale version denied and replacement replay exact |
+| Recovery | Actual owners/workers restart, same views and rows; public source rejection/correction/retirement and custodian revocation still pass |
+| Cleanup | All nine public data/schema inventories unchanged; isolated schemas and project containers/networks/volumes removed; built image/evidence artifacts intentionally retained |
+| Screens | 24 consecutive `001_`-`024_` PNGs, byte/signature checks; 19 have explicit DOM/hash receipts, five inherited G captures retain their narrower original evidence |
+
+Authoritative receipts:
+
+- `reports/deployment/mybee-w80-ca00za9n-installed-manager-review-r5.json`.
+- `reports/quality/w80-ca00za9n-installed-r5.db.json`.
+- `reports/quality/w80-ca00za9n-image-promotion-r3.json` and
+  `w80-ca00za9n-running-images-r5.json`.
+- `reports/quality/w80-ca00za9n-closure-r5.json`: read-only reconciliation,
+  source hashes, source/coverage equivalence, four retained FAILs and screen hashes.
+- Screens: `reports/mybee/w80-ca00za9n-nex-hr-history-a9ce164326ea/`.
+- DEBUG: `reports/private/nex-hr-history-a9ce164326ea/`, protected files, no DGX.
+
+Final focused 29 and broader H.4/G/M/L/HR regression 200 PASS
+(`w80-ca00za9n-focused-r7.xml`, `w80-ca00za9n-source-reuse-r5.xml`).
+Original Web/Node/React receipts above remain bound to unchanged product bytes.
+Strict HR Gate reuse is verified against all 43 selected tests, HR/shared/quality
+source and original critical hashes: 901 PASS, statement 99.48437973915681%,
+branch 98.39034205231388%, floors unchanged at 98%/96%. No new Repository Full
+Gate or merged coverage is claimed.
+
+The inherited Tenant administration screen also reports an observability 502,
+`ae.administration_response_invalid`, in this HR-limited installed topology.
+Retain that independent observation in the closure receipt; its cause is not
+classified here, no global administration UI acceptance is granted, and parent
+AG observation remains open. It does not replace HR's explicit positive/negative
+owner/UI assertions.
+
+Close only rows 8/13/16's current/former leader, team/group and manager-review
+subsets. Payroll/Platform role matrices, installed post-HR-commit ACK loss,
+consistent DR/AG observation, full employee transfer/reorganization and parent
+A.9 remain open; Stage B remains BLOCK. Push is not performed.
