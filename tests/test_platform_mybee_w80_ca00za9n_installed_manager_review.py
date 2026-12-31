@@ -146,6 +146,58 @@ console.log(JSON.stringify(source));
     )
 
 
+def test_day_replay_validator_uses_the_actual_public_command_contract():
+    from uuid import uuid4
+
+    from nex_runtime.hr_setup_contracts import HrDayReconciliationResult
+
+    config = journey.build_profile("unit-command")
+    first = HrDayReconciliationResult(
+        schema_version="eos.hr-day-command-result.v1",
+        tenant_id=config["tenant_id"],
+        company_id=config["company_id"],
+        actor_subject_id=config["hr_user"],
+        canonical_operation_id="HR.ATTENDANCE_DAY.RECONCILE",
+        operation_id=uuid4(),
+        employee_ref=config["manager_user"],
+        business_date=config["review_date"],
+        day_revision_id=uuid4(),
+        revision=2,
+        evidence_set_hash="sha256:" + "a" * 64,
+        semantic_hash="sha256:" + "b" * 64,
+        replayed=False,
+    ).model_dump(mode="json")
+    assert "review_state" not in first
+    script = """
+import assert from 'node:assert/strict';
+import {requireDayReplay} from './apps/nex-ae-web/scripts/runMyBeeW80Ca00Za9nManagerReview.mjs';
+const {first,config}=JSON.parse(process.argv[1]), replay={...first,replayed:true};
+assert.equal(requireDayReplay(first,replay,config,config.manager_user),first.day_revision_id);
+for(const changes of [{schema_version:'other'},{canonical_operation_id:'OTHER'},{tenant_id:'other'},{company_id:'other'},
+ {actor_subject_id:'other'},{employee_ref:'other'},{business_date:'2000-01-01'},{revision:1},{replayed:true}]) {
+ assert.throws(()=>requireDayReplay({...first,...changes},replay,config,config.manager_user),/DAY_REPLAY_DIFFERS/);
+}
+for(const changes of [{replayed:false},{day_revision_id:'other'},{semantic_hash:'other'},{evidence_set_hash:'other'},{operation_id:'other'}]) {
+ assert.throws(()=>requireDayReplay(first,{...replay,...changes},config,config.manager_user),/DAY_REPLAY_DIFFERS/);
+}
+console.log('public_command_unit=pass');
+"""
+    result = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            script,
+            json.dumps({"first": first, "config": config}),
+        ],
+        cwd=journey.ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "public_command_unit=pass"
+
+
 def test_browser_projection_checks_are_generic_and_reject_cross_scope_fields():
     config = journey.build_profile("unit-projection")
     script = """

@@ -11,6 +11,14 @@ const REVIEW_KEYS = ["employee_ref", "business_date", "revision", "presence_clas
 function requireValue(value, code) { if (!value) throw new Error("HR_HISTORY_N_" + code); }
 const sorted = values => [...values].sort();
 
+export function requireDayReplay(first, replay, config, subject) {
+  requireValue(first.schema_version === "eos.hr-day-command-result.v1" && first.canonical_operation_id === "HR.ATTENDANCE_DAY.RECONCILE"
+    && first.tenant_id === config.tenant_id && first.company_id === config.company_id && first.actor_subject_id === config.hr_user
+    && first.employee_ref === subject && first.business_date === config.review_date && first.revision === 2 && first.replayed === false
+    && replay.replayed === true && Object.keys(first).every(key => key === "replayed" || first[key] === replay[key]), "DAY_REPLAY_DIFFERS");
+  return first.day_revision_id;
+}
+
 export function requireManagerProjection(value, config, subjects, review = false) {
   requireValue(value.schema_version === (review ? "hr.attendance-review-projection.v1" : "hr.attendance-employees.v1")
     && value.tenant_id === config.tenant_id && value.company_id === config.company_id && value.scope_kind === "TEAM"
@@ -99,11 +107,15 @@ export async function runManagerBrowser(config, phase, env = process.env) {
         requireValue((await request(operator, "POST", `${hrPath}/attendance-events`, event)).admission_state === "APPLIED", "ADDITIONAL_EVENT_NOT_ADMITTED");
         const input = { operation_id: randomUUID(), company_id: config.company_id, employee_ref: subject, business_date: config.review_date };
         const first = await request(operator, "POST", `${hrPath}/attendance-days:reconcile`, input);
-        requireValue(first.review_state === "UNRESOLVED" && first.revision === 2
-          && (await request(operator, "POST", `${hrPath}/attendance-days:reconcile`, input)).day_revision_id === first.day_revision_id, "UNRESOLVED_REPLAY_DIFFERS");
-        revisions.push({ employee_ref: subject, day_revision_id: first.day_revision_id });
+        const replay = await request(operator, "POST", `${hrPath}/attendance-days:reconcile`, input);
+        revisions.push({ employee_ref: subject, day_revision_id: requireDayReplay(first, replay, config, subject) });
       }
-      return { status: "PASS", reopened: opened, additional_access_input_only: true, revisions, commands, screenshots };
+      const review = await request(operator, "GET", `${hrPath}/attendance/review?${new URLSearchParams({ ...period, scope_kind: "COMPANY", page: "1", page_size: "25" })}`);
+      requireValue(review.schema_version === "hr.attendance-review-projection.v1" && review.tenant_id === config.tenant_id && review.company_id === config.company_id
+        && review.scope_kind === "COMPANY" && review.total_count === config.history_population_subject_ids.length && !review.has_next
+        && JSON.stringify(sorted(review.items.map(row => row.employee_ref))) === JSON.stringify(sorted(config.history_population_subject_ids))
+        && review.items.every(row => row.business_date === config.review_date && row.revision === 2 && row.review_state === "UNRESOLVED" && row.unresolved_codes.length > 0), "UNRESOLVED_ROWS_DIFFER");
+      return { status: "PASS", reopened: opened, additional_access_input_only: true, revisions, operator_review: review, commands, screenshots };
     }
     if (phase === "review") {
       const views = {};

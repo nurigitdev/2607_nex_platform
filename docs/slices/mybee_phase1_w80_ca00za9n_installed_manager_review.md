@@ -84,10 +84,10 @@ no orchestration hook, business API, worker or owner persistence was added.
 
 | Check | Result / receipt |
 |---|---|
-| N input/observer/orchestration unit | 28 PASS; `reports/quality/w80-ca00za9n-focused-r4.xml` |
-| Runner coverage only | 124/124 statements, 18/18 branches; `reports/quality/w80-ca00za9n-runner-coverage-r4.json`; not HR owner coverage |
+| N input/observer/orchestration unit | Initially 28 PASS at r4; public typed-command alignment adds a case, 29 PASS at `reports/quality/w80-ca00za9n-focused-r5.xml` |
+| Runner coverage only | 124/124 statements, 18/18 branches; `reports/quality/w80-ca00za9n-runner-coverage-r5.json`; not HR owner coverage |
 | H.4/M/L/owner-review compatibility | 143 PASS; `reports/quality/w80-ca00za9n-compatibility-r1.xml` |
-| Node / React | 459 / 299 PASS; `w80-ca00za9n-node-r1.xml`, `w80-ca00za9n-react-r1.xml`; React two workers |
+| Node / React | Node 298 tests (459 nested JUnit case entries), React 299 PASS; `w80-ca00za9n-node-r1.xml`, `w80-ca00za9n-react-r1.xml`; React two workers |
 | Canonical Web Slice Gate | 298 PASS, four/four commands, contract and product audits PASS; `reports/quality/w80-ca00za9n-web-r1.gate.json` |
 | Ownership | 2,167 files exactly once, resolved missing/duplicate zero; `reports/quality/parallel/w80-ca00za9n-ownership-r1.json` |
 | Source checks | Ruff, new-file formatting, Node syntax, TypeScript no-emit and diff checks PASS |
@@ -123,3 +123,14 @@ fallback or reading business input from SQL. No product API or uniqueness guard
 changes. Source-reuse/H.4/G/M/L/HR regression: 199 PASS in
 `reports/quality/w80-ca00za9n-source-reuse-r2.xml`. The r1 command-selection error
 collected no tests and is not validation evidence.
+
+The source-reuse correction builds clean `30cc2660` r2 images. Its installed
+attempt admits the additional event and creates daily revision 2, then stops
+on another harness contract assumption: the public
+`HrDayReconciliationResult` intentionally has no `review_state`. Retain r2 FAIL,
+its ten partial screens and unchanged nine-DB/runtime cleanup. The harness now
+validates command identity/replay against that actual typed public contract,
+and separately reads the authorized COMPANY review projection to assert real
+UNRESOLVED rows. No owner/API contract or classifier changes. A new model-backed
+unit case rejects wrong actor/employee/date/operation/replay; all 29 N cases pass
+at 100%/100% runner coverage. The owner/read-only row checks remain mandatory.
