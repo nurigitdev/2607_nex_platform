@@ -2093,6 +2093,23 @@ retained. Index: `reports/quality/w80-ca00za9q-closure-r1.json`.
 No Repository Full Gate, new image build, commit or push. This closes only the
 named installed ACK-loss gap, not consistent installed DR/AG or parent A.9.
 
+**A.9R installed logical backup/recovery (CLOSED at R4):**
+[Quiesced nine-owner schema bundle and public recovery replay](../../slices/mybee_phase1_w80_ca00za9r_installed_logical_dr.md)
+reuses existing backup/manifest/restore execution and actual public HR approval.
+Nine real archives restore to fresh run-owned namespaces after source quarantine:
+327 tables/4,879 rows, canonical metadata and 36 actual probes PASS. Pending
+cancellation delivery, exact/changed public replay, repeated restart/four current
+worker heartbeats, immutable originals/close and 1,440-minute balance restoration
+PASS. Twenty-four numbered screens and nine-DB/Docker zero new residue retained.
+R1/R2/R3 FAIL remain visible. HR Gate reused at 4,673 identical owner/dependency
+files, not rerun: 1,050 PASS /1 legacy opt-in skip; 99.57% statement /98.65%
+branch, unchanged 98%/96% floors. Index: `reports/quality/w80-ca00za9r-closure-r2.json`.
+This is same-test-database logical recovery with retained OpenBao/object storage,
+not cluster/PITR/HA, production roles/RPO/RTO or AG acceptance. No product/lock/
+permission change, new image build, Repository Full Gate, DGX call, commit or
+push. Parent A.9/Stage B remain NOT_GRANTED/BLOCK pending AG observation and
+final reconciliation.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

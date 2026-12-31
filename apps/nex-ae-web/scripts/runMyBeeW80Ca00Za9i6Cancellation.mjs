@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash, randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { appendFile, chmod, mkdir, readFile } from "node:fs/promises";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
 import { login } from "./runMyBeeW70CpM1ProductGoldenJourney.mjs";
@@ -30,6 +30,16 @@ export function requireLeaveDefinition(catalog, config) {
   return definition;
 }
 
+export async function captureEntitlementReplay(config, method, path, payload, reply) {
+  if (!config.replay_commands_file || method !== "POST" || path !== "/ae-api/api/v1/hr/leave-entitlements:issue" || reply.status !== 200) return;
+  const file = resolve(config.replay_commands_file);
+  const root = resolve(fileURLToPath(new URL("../../../reports/private/", import.meta.url)));
+  if (!isAbsolute(config.replay_commands_file) || !file.startsWith(root + "/") || typeof reply.body?.effect_receipt_id !== "string") throw new Error("HR_I6_REPLAY_CAPTURE_BOUNDARY");
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  await appendFile(file, JSON.stringify({ method, path, payload, effect_receipt_id: reply.body.effect_receipt_id }) + "\n", { mode: 0o600 });
+  await chmod(file, 0o600);
+}
+
 export async function runCancellationBrowser(config, phase, env = process.env, extension = null) {
   const browser = await chromium.launch({ headless: env.NEX_MYBEE_PLAYWRIGHT_HEADED !== "1",
     executablePath: env.NEX_PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/google-chrome",
@@ -54,6 +64,7 @@ export async function runCancellationBrowser(config, phase, env = process.env, e
     const reply = await fetchJson(page, path, { method, ...(payload ? { body: JSON.stringify(payload) } : {}) });
     commands.push({ method, path, status: reply.status, response_hash: digest(reply.body) });
     requireValue(allowed.includes(reply.status), `PUBLIC_COMMAND:${method}:${path}:${reply.status}:${reply.body?.error_code || reply.body?.title || "unknown"}`);
+    if (phase === "originals") await captureEntitlementReplay(config, method, path, payload, reply);
     return reply.body;
   }
   async function capture(page, label) {

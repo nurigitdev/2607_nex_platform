@@ -390,6 +390,12 @@ def run_acceptance(
                 return proof
 
             def initial(**values):
+                values["owned_database_namespaces"] = {
+                    target.target.service_id: handle["schema_name"]
+                    for target, handle in zip(
+                        isolation["targets"], isolation["handles"], strict=True
+                    )
+                }
                 proofs = {"trust": trust.verify_installed_owners(values)}
                 urls = values["urls"]
                 administration._seed_platform_administrator(
