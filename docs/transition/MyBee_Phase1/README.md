@@ -1991,6 +1991,17 @@ conflict, tenant isolation, rollback and timeout pass. Actual-DB compatibility:
 image or a new Repository Full Gate. The subsequent installed M-r5 is linked
 above; parent A.9 and Stage B remain NOT_GRANTED/BLOCK.
 
+**A.9N manager/group installed review supplement (source verified, installed pending):**
+[Current manager/group review and leadership revocation](../../slices/mybee_phase1_w80_ca00za9n_installed_manager_review.md)
+reuses existing ATTENDANCE_MANAGER, H.4/G/L/M public setup and independently
+approved v2 hierarchy input. It will verify non-empty team/group projections,
+outsider/former-leader refusal, current replacement authority, unchanged old
+snapshots and actual restart. A reproduced cached employee-selector branch is
+guarded by existing current-query/error state, without API/OA/HR changes.
+Unit 28 (runner 100%/100%), compatibility 143, Node 459, React 299 and canonical
+Web Gate 298 PASS; 2,167 exactly-once files. Clean image promotion and installed
+proof remain pending; HR 98%/96% floors and parent A.9/Stage B blocks remain.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

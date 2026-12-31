@@ -14,7 +14,7 @@ export function historicalSource(config, { correction = false } = {}) {
   const right = new Date(`${config.period_end}T00:00:00Z`);
   right.setUTCDate(right.getUTCDate() + 2);
   const period = { valid_from: `${left.toISOString().slice(0, 10)}T00:00:00+09:00`, valid_until: `${right.toISOString().slice(0, 10)}T00:00:00+09:00` };
-  return {
+  const result = {
     schema_version: "eos.organization-history-input.v2", source_kind: "CUSTODIAN_LEDGER",
     source_ref: `${config.source_ref}${correction ? ":reviewed-correction" : ""}`,
     custodian_attestation: "Synthetic development input submitted for actual independent review; not real company historical records.",
@@ -24,6 +24,16 @@ export function historicalSource(config, { correction = false } = {}) {
     memberships: historicalPopulation(config).map((subject, index) => ({ source_record_ref: index ? `reviewed-primary-window:${subject}` : "reviewed-primary-window", org_unit_id: config.org_id, subject_id: subject, ...period })),
     ...(correction ? { supersedes_document_id: config.history_document_id } : {}), ...period
   };
+  if (config.history_source_facts === undefined) return result;
+  const facts = config.history_source_facts;
+  if (!facts || typeof facts !== "object" || Array.isArray(facts)
+      || Object.keys(facts).some(key => !["organizations", "memberships", "leadership"].includes(key))
+      || !Array.isArray(facts.organizations) || !facts.organizations.length
+      || !Array.isArray(facts.memberships) || !facts.memberships.length
+      || (facts.leadership !== undefined && !Array.isArray(facts.leadership))) {
+    throw new Error("HR_HISTORY_INPUT_FACTS_INVALID");
+  }
+  return { ...result, ...structuredClone(facts) };
 }
 
 export function selectDocumentApprovalGate(gates, document) {

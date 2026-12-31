@@ -78,7 +78,7 @@ export function AttendancePage({
       {view === "operations" ? <Select label="조회 범위" value={scopeKind} onChange={event => { setScopeKind(event.target.value as "TEAM" | "COMPANY"); setPage(1); setEmployeeRef(""); }}>
         {canHistory ? <option value="COMPANY">법인</option> : null}{canTeamReview ? <option value="TEAM">소속 조직</option> : null}
       </Select> : null}
-      {canReview && employees.data ? <Select label="직원" value={employeeRef} onChange={event => { setEmployeeRef(event.target.value); setPage(1); }}><option value="">전체 직원</option>{employees.data.map(item => <option key={item.employeeRef} value={item.employeeRef}>{item.employeeId} · {item.displayName}</option>)}</Select> : null}
+      {enabled && canReview && !employees.isError && employees.data ? <Select label="직원" value={employeeRef} onChange={event => { setEmployeeRef(event.target.value); setPage(1); }}><option value="">전체 직원</option>{employees.data.map(item => <option key={item.employeeRef} value={item.employeeRef}>{item.employeeId} · {item.displayName}</option>)}</Select> : null}
     </div>
     {context.isPending ? <p role="status" className={styles.notice}>법인 정보를 확인하고 있습니다.</p> : null}
     {context.isError || active.isError || employees.isError || history.isError ? <p role="alert" className={styles.notice}>현재 권한 또는 근태 정보를 확인하지 못했습니다.</p> : null}

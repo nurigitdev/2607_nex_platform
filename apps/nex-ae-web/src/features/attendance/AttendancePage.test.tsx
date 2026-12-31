@@ -130,6 +130,27 @@ describe("Attendance page", () => {
     expect(screen.queryByRole("button", { name: "마감 미리보기" })).not.toBeInTheDocument();
   });
 
+  it.each(["context", "roster"])("withdraws cached staff after a current %s authority denial", async failure => {
+    const source = client();
+    const context = vi.spyOn(source, "getContext");
+    const employees = vi.spyOn(source, "getEmployees");
+    const review = vi.spyOn(source, "getReviewQueue");
+    renderPage(source, "operations", ["hr:attendance:team:read"]);
+    await screen.findByRole("option", { name: "E-2 · 검토 직원" });
+    await screen.findByRole("cell", { name: "E-2 · 검토 직원" });
+    const denied = new AttendanceClientError("denied", "DENIED", 403);
+    if (failure === "context") context.mockRejectedValue(denied);
+    else {
+      employees.mockRejectedValue(denied);
+      review.mockRejectedValue(denied);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.queryByRole("option", { name: "E-2 · 검토 직원" })).not.toBeInTheDocument());
+    expect(screen.queryByLabelText("직원")).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "E-2 · 검토 직원" })).not.toBeInTheDocument();
+  });
+
   it("can retry unavailable owner context without restoring unauthorized cached rows", async () => {
     const source = client();
     vi.spyOn(source, "getContext").mockRejectedValueOnce(new AttendanceClientError("unavailable", "UNAVAILABLE", 503));

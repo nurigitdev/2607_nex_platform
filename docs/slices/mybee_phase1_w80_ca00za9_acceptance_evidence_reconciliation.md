@@ -224,6 +224,14 @@ effect contract. A.9 cannot close on the strength of raw ledger support alone.
 
 ## Remaining Installed Work, In Reuse Order
 
+The current next supplement is
+[A.9N manager/group review](mybee_phase1_w80_ca00za9n_installed_manager_review.md):
+source verification is complete; signed installed public provisioning, current
+leadership versus past observation, non-empty subtree review, replacement/former-
+leader denial and restart/cleanup remain to execute. Existing manager profiles,
+H.4/G/L/M hooks and owner APIs are reused. Its focused UI cache-denial fix does
+not add OA authority or close any parent row before installed proof.
+
 1. **Resolve the cancellation contract first**, then extend the existing H.4/G
    installed journey at phase boundaries. Reuse its public Tenant/organization,
    independent history review, signed trust and cleanup. Add public entitlement,
