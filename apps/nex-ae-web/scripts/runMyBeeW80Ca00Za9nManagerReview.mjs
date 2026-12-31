@@ -90,12 +90,10 @@ export async function runManagerBrowser(config, phase, env = process.env) {
       const reopen = { ...period, operation_id: config.reopen_operation_id, expected_close_id: config.expected_close_id, reason: "실제 조직 범위 검토를 위한 추가 출입 증거 확인" };
       const opened = await request(operator, "POST", `${hrPath}/attendance/periods:reopen`, reopen);
       requireValue(opened.close_state === "REOPENED" && (await request(operator, "POST", `${hrPath}/attendance/periods:reopen`, reopen)).close_id === opened.close_id, "REOPEN_REPLAY_DIFFERS");
-      const source = await request(operator, "POST", `${hrPath}/attendance-sources`, { operation_id: randomUUID(), company_id: config.company_id, source_system: "OPERATOR_IMPORT", caller_service_id: "nex-ae-api" });
+      requireValue(typeof config.attendance_source_id === "string" && config.attendance_source_id.length === 36, "EXISTING_SOURCE_RECEIPT_MISSING");
       const revisions = [];
       for (const subject of config.history_population_subject_ids) {
-        await request(operator, "POST", `${hrPath}/attendance-sources/identity-mappings`, { operation_id: randomUUID(), company_id: config.company_id,
-          source_id: source.entity_id, employee_ref: subject, external_subject_ref: subject, effective_from: `${config.period_start}T00:00:00+09:00` });
-        const event = { operation_id: randomUUID(), company_id: config.company_id, source_id: source.entity_id, external_subject_ref: subject,
+        const event = { operation_id: randomUUID(), company_id: config.company_id, source_id: config.attendance_source_id, external_subject_ref: subject,
           source_event_id: `review:${subject}:${config.review_date}`, event_type: "ACCESS_IN", occurred_at: `${config.review_date}T17:00:00+09:00`,
           source_digest: config.additional_input_digests[subject] };
         requireValue((await request(operator, "POST", `${hrPath}/attendance-events`, event)).admission_state === "APPLIED", "ADDITIONAL_EVENT_NOT_ADMITTED");

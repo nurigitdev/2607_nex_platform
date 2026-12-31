@@ -139,7 +139,7 @@ async function execute() {
     const closed = await post(`${hr}/attendance/periods:close`, closeInput);
     requireValue((await post(`${hr}/attendance/periods:close`, closeInput)).close_id === closed.close_id, "CloseReplayMismatch");
     await attendance();
-    return { status: "PASS", calendar_id: release.entity_id, day_revisions: evidence, close_id: closed.close_id, catalog_state: definition.activation.state, screenshots: [screenshot, await capture("004_attendance-month-closed.png")] };
+    return { status: "PASS", calendar_id: release.entity_id, attendance_source_id: source.entity_id, day_revisions: evidence, close_id: closed.close_id, catalog_state: definition.activation.state, screenshots: [screenshot, await capture("004_attendance-month-closed.png")] };
   }
   requireValue(phase === "restart", "UnknownPhase");
   const period = { company_id: config.company_id, period_start: config.period_start, period_end: config.period_end };

@@ -104,3 +104,22 @@ No focused coverage is merged into an old Full Gate.
 The user approved validation, local source commit and actual canonical image/
 installed replay, without push. These source/unit results do not grant installed
 N or parent acceptance; current scope/row comparison remains mandatory.
+
+## First Installed Attempt and Source Reuse Correction
+
+Clean source `8da8dd03` builds all ten images and packaged AE successfully.
+The r1 public setup, independent history approval, 120 original daily revisions
+and first close pass. Additional review setup correctly fails with
+`ATTENDANCE_SOURCE_CONFLICT`: the harness tried to re-register the already
+registered company/source/caller instead of reusing its receipt. Preserve
+`reports/deployment/mybee-w80-ca00za9n-installed-manager-review-r1.json`, ten
+partial screens and its unchanged nine-DB/runtime cleanup; no N row is CLOSED.
+
+G now returns the source ID obtained from the public REGISTER response. H.4
+passes this optional receipt field to its existing phase hooks; omitted fields
+remain compatible with prior receipts. N reuses this source and its existing
+identity mappings, and rejects a missing source receipt instead of choosing a
+fallback or reading business input from SQL. No product API or uniqueness guard
+changes. Source-reuse/H.4/G/M/L/HR regression: 199 PASS in
+`reports/quality/w80-ca00za9n-source-reuse-r2.xml`. The r1 command-selection error
+collected no tests and is not validation evidence.

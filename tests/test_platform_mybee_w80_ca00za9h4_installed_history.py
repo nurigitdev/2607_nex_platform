@@ -143,6 +143,7 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
             "close_id": "unit-close",
             "admission_hash": "unit-admission",
             "definition_version": 4,
+            **({"attendance_source_id": "unit-public-source"} if mode == "extended" and phase == "setup" else {}),
         }
 
     monkeypatch.setattr(history.entry, "browser_phase", browser)
@@ -194,10 +195,15 @@ def test_orchestration_uses_real_entry_boundaries_and_always_cleans_up(
     else:
         extensions = {}
         if mode == "extended":
+            def after_initial_close(**kwargs):
+                assert kwargs["config"]["attendance_source_id"] == "unit-public-source"
+                phases.append("after-initial-close")
+                return {"scope": "UNIT_ONLY"}
+
             extensions = {
                 "profile_builder": lambda project: {**history.build_profile(project), "screen_sequence_start": 1},
                 "before_history_snapshot_hook": lambda **kwargs: phases.append("before-history-snapshot") or {"scope": "UNIT_ONLY"},
-                "after_initial_close_hook": lambda **kwargs: phases.append("after-initial-close") or {"scope": "UNIT_ONLY"},
+                "after_initial_close_hook": after_initial_close,
                 "after_setup_hook": lambda **kwargs: phases.append("after-setup") or {"scope": "UNIT_ONLY"},
                 "after_restart_hook": lambda **kwargs: phases.append("after-restart") or {"scope": "UNIT_ONLY"},
                 "after_history_hook": lambda **kwargs: phases.append("after-history") or {"scope": "UNIT_ONLY"},

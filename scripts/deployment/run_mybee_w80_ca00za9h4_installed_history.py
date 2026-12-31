@@ -459,6 +459,8 @@ def run_acceptance(
                 state["workforce"] = signed_workforce(values, config)
                 proofs["setup"] = phase("setup", "hr")
                 config["expected_close_id"] = proofs["setup"]["close_id"]
+                if "attendance_source_id" in proofs["setup"]:
+                    config["attendance_source_id"] = proofs["setup"]["attendance_source_id"]
                 if after_initial_close_hook is not None:
                     proofs["period_supplement"] = after_initial_close_hook(
                         values=values, config=config, passwords=passwords,
