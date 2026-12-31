@@ -2064,14 +2064,19 @@ new residue. Index: `reports/quality/w80-ca00za9p2-closure-r1.json`.
 No image build, installed acceptance or new Full Gate. A.9P.3 remains required;
 parent A.9/Stage B remain NOT_GRANTED/BLOCK.
 
-**A.9P.3 installed payroll projection (IN PROGRESS):**
+**A.9P.3 installed payroll projection (CLOSED at R3):**
 [Dedicated custody, minimal read-only view and installed acceptance](../../slices/mybee_phase1_w80_ca00za9p3_installed_payroll_acceptance.md)
 reuses canonical OpenBao/TLS/Compose, public provisioning and independently
 reviewed historical source/month-close entry. Explicit payroll Role/Group scope
-does not grant HR roster or administration. Private numbered screenshots,
-purpose-key rotation, restart/replay, current revocation and nine-DB cleanup
-must pass before this named subset closes; parent A.9/Stage B remain
-NOT_GRANTED/BLOCK. Local commit/build validation is approved; no push.
+does not grant HR roster or administration. Actual custody rotation/outage
+recovery, public reopen/reclose, restart/replay, current revocation/regrant and
+nine-DB/Docker zero residue PASS, with 47 consecutive private screenshots.
+Fresh HR Gate: 1,050 PASS /1 separate legacy opt-in skip, statement 99.57%
+/branch 98.65%, unchanged 98%/96% floors. Product OCI source `0415ed46` and
+external harness `9f031103` retain full image-input equivalence; R1/R2 failed
+attempts remain visible. Index: `reports/quality/w80-ca00za9p3-closure-r1.json`.
+No Repository Full Gate, DGX request or push; parent A.9/Stage B remain
+NOT_GRANTED/BLOCK pending post-HR-commit ACK loss and consistent installed DR/AG.
 
 ## History
 

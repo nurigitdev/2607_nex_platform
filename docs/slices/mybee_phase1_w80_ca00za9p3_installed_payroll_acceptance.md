@@ -1,7 +1,7 @@
 # W80-CA00Z-A.9P.3 Installed Payroll Projection Acceptance
 
 - Date: `2026-12-31`.
-- Status: `COMPONENT_VALIDATED_INSTALLATION_PENDING`; installed payroll acceptance `NOT_GRANTED`.
+- Status: `CLOSED_INSTALLED_PAYROLL_PROJECTION`; installed payroll acceptance `GRANTED`.
 - Parent: [A.9P contract](mybee_phase1_w80_ca00za9p_payroll_attendance_contract.md).
 - Entry: [P.2 signed owner/AE component](mybee_phase1_w80_ca00za9p2_signed_payroll_read.md).
 - Parent A.9 `NOT_GRANTED`; Stage B `BLOCK`.
@@ -120,10 +120,68 @@ verify that ACTIVE alone revives neither the old session nor credential. No
 credential reseed, automatic recovery, new API or privilege weakening. R2 FAIL,
 33 screens and zero-residue receipts are preserved separately.
 
-Installed validation is pending. Failed attempts and their cleanup receipts must
-stay visible. An operator/HTTP mock test is not real custody or installed authority.
-No Full Gate or parent closure is implied. Post-HR-commit ACK loss and consistent
-installed DR/AG observation remain separate A.9 requirements.
+## Installed R3 Acceptance
+
+R3 PASS: `reports/deployment/mybee-w80-ca00za9p3-installed-payroll-r3.json`.
+Actual OpenBao, signed service communication, PostgreSQL, Compose, RustFS and
+unmocked Playwright were used. The clean product image source is
+`0415ed4618f0c76006c38d6362227bae2db48914`; the executed external harness head is
+`9f031103`. Subsequent harness commits changed no OCI context/builder input,
+and full build-input equivalence is recorded in
+`reports/quality/w80-ca00za9p3-installed-r3.db.json`. These are reused source-bound
+images, not images claimed to have been rebuilt at the later harness head.
+
+- Public provisioning and independent WC/EOS source approval produced a
+  nonempty finalized month: 10,080 scheduled/recognized minutes. Six private
+  signed-response phase files verify the real receipts as originally observed;
+  repeated reads have the same summary and distinct nonce/signature envelopes.
+- Public confirmed reopen/reclose withdraws the old payroll result, then returns
+  the new third close revision. SELECT-only observation retains 30 daily rows,
+  three close revisions and two immutable employee snapshots. Restart, replay,
+  current-authorized stored reads after source retirement and explicit scope
+  regrant preserve the post-reclose summary/snapshot identity. Stored reads
+  do not authorize fresh historical recomputation or revive former authority.
+- Dedicated OpenBao v1-to-v2 rotation, bounded VERIFY_ONLY overlap, pinned
+  admission restart and actual v2 signing pass. The next immutable admission
+  explicitly revokes v1; the strict offline verifier rejects the actual old
+  receipt. No forged owner-signature HTTP injection is claimed. Actual custody
+  stop returns the exact HR signing-unavailable 503; restart/unseal recovers
+  signed reads without unsigned or cached-success fallback.
+- Ordinary, manager, HR-without-payroll, Tenant and Platform negative controls
+  pass, including explicit Platform-home login. Foreign company, extra Tenant
+  selectors, absent employee, expected-hash conflict and forged headers are
+  refused. No second business Tenant's populated employee snapshot is claimed.
+  Payroll scope alone grants no SELF/roster/review/close-history or period command.
+- Scope revocation invalidates sessions and cached content; explicit reviewed
+  regrant plus fresh login restores the same authorized result. SUSPEND denies
+  both session and password login. ACTIVE alone still denies login until the
+  existing separate credential-recovery boundary is satisfied; this run does
+  not reseed credentials or claim recovery acceptance.
+- Actual owner/worker restart passes. Payroll application DEBUG logs contain
+  metadata only: AE 65 /HR 38 exchanges, no payroll payload capture. The optional
+  proxy profile yields 3,862 metadata-only access entries without query, URL or
+  header fields. Private custody/receipt evidence is distinct from application
+  logs and excluded from Git.
+- Nine existing DB public/schema inventories are unchanged; new schema residue
+  is zero. This run's Docker containers/networks/volumes are all zero after
+  cleanup. Built release images and earlier evidence remain intentionally kept.
+
+Screens: `reports/mybee/w80-ca00za9p3-nex-hr-history-3b4cf493e972/`, 47 consecutive
+`001_` through `047_` private PNGs. Desktop/mobile summary captures `011_`/`012_`
+were visually reviewed; `018_`/`019_` cover reopen/reclose, `027_` restart and
+`044_`-`047_` current authority/credential separation. Private evidence and public
+admission generations v1/v2/v3 are retained under
+`reports/private/nex-hr-history-3b4cf493e972/` with restricted access. No private
+key is exported. Derived source/report/screen index:
+`reports/quality/w80-ca00za9p3-closure-r1.json`.
+
+R1/R2 failures and cleanup receipts remain visible. The fresh HR Gate above
+retains the 98%/96% floors; no Repository Full Gate or DGX request was performed
+in P.3. Installed payroll is now GRANTED, not the parent A.9. Post-HR-commit ACK
+loss and consistent installed DR/AG observation remain separate requirements.
+The inherited HR-limited topology's Tenant observability 502 is not accepted
+as AG proof. Stage B remains BLOCK. No default human grant, automatic deployment
+activation or indefinite credential renewal is implied.
 
 Local commit/clean-source OCI and installed validation are explicitly approved;
 push is not approved in this Slice.

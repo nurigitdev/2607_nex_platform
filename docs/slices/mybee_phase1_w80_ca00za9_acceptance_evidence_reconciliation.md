@@ -51,6 +51,7 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | N-r5 PASS | Clean r3 images `8d2702a2` plus exactly two hash-bound external harness/test differences, no image-context drift; `reports/quality/w80-ca00za9n-closure-r5.json` and actual running Web/EOS identity receipt | Public manager hierarchy and independent historical-source approval; non-empty team/peer/group review (2/1/3), company and foreign-selector refusal, actual restart, current leadership termination with ACTIVE OA scopes, old cached staff withdrawn, replacement view exact and former-manager SELF retained; 120 immutable original days plus four new revisions, three leadership-history appends, 24 numbered screens and nine-DB/Docker zero residue. Rows 8/13/16 named manager subsets CLOSED, not payroll/Platform/ACK-loss/DR/AG or parent A.9 |
 | O-r1 FAIL retained | `reports/deployment/mybee-w80-ca00za9o-installed-platform-hr-isolation-r1.json` and matching nine-DB receipt; image baseline remains N-r3 | Tenant administrative isolation passes; the shared UI login helper ignores a Tenant argument after the Web default switches to the business Tenant, so Platform re-login fails. Eleven partial screens and unchanged cleanup retained; no scope/profile expansion |
 | O-r2 PASS | Reused N-r3 clean images `8d2702a2`, complete OCI-context/builder equivalence and exact O harness hashes based on `53fa7142`; `reports/quality/w80-ca00za9o-closure-r2.json` | Existing public Platform bootstrap creates the Tenant; explicit-Tenant public credential login requests no roles/scopes, real Platform/Tenant capabilities/UI and no implicit HR. Both roles' twelve valid HR probes plus forged header repeat after actual restart: 52 typed 403s, HR positive data unchanged (30 days/one close/one capacity), 23 numbered screens and nine-DB/Docker zero residue. Row 13 administrative HR-isolation subset CLOSED; payroll contract/ACK-loss/DR/AG/parent remain OPEN |
+| P.3-r3 PASS | Clean product images `0415ed46`, external harness `9f031103`, full OCI-input equivalence; `reports/quality/w80-ca00za9p3-closure-r1.json` | Real dedicated OpenBao key custody/rotation/outage recovery, signed minimal payroll reads, public reopen/reclose, owner/worker restart, current scope revoke/regrant and suspension with no credential-recovery bypass; 47 numbered screens and nine-DB/Docker zero residue. Row 13 installed payroll subset CLOSED; post-HR-commit ACK loss, consistent installed DR/AG and parent A.9 remain OPEN. Failed R1/R2 receipts retained |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -97,8 +98,8 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart; L-r3 actual reason/acknowledgement/cancel UI, immutable three-revision reopen/reclose, restart/replay and negative controls | Installed explicit reopen/reclose boundary CLOSED; unresolved/concurrent/correction component proofs retain their own scopes |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
-| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E team SQL; I.6 requester/organizational/HR-consent/recovery; M-r5 SELF/admin isolation; N-r5 team/group; O-r2 ACTIVE Platform/Tenant capability and HR API/menu/direct-URL isolation, 52 typed refusals and preserved positive HR data after restart; A.9P design, P.1 typed/current authority and P.2 signed owner/AE PostgreSQL component | SELF, team/group and administrative HR-isolation subsets CLOSED. Payroll typed authority and signed consumer source/component subsets CLOSED; positive installed payroll acceptance remains OPEN in P.3. Capacity is not payroll and admin titles never grant employee content |
-| 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5/C-B/D.7/E negatives; I12 custodian/source retirement; N-r5 current leadership, outside-employee/stale/cross-company denials; O-r2 administrative HR refusals including forged Tenant/subject queries/headers | Reuse each named scope; pending payroll and other fault boundaries are not waived |
+| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E team SQL; I.6 requester/organizational/HR-consent/recovery; M-r5 SELF/admin isolation; N-r5 team/group; O-r2 ACTIVE Platform/Tenant capability and HR API/menu/direct-URL isolation, 52 typed refusals and preserved positive HR data after restart; P.1 typed/current authority, P.2 signed owner/AE PostgreSQL component and P.3-r3 real custody/minimal payroll UI/restart | SELF, team/group, administrative HR-isolation and installed payroll subsets CLOSED at their named sources. Payroll result is finalized minutes only, not salary calculation; capacity is not payroll and admin titles never grant employee content |
+| 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5/C-B/D.7/E negatives; I12 custodian/source retirement; N-r5 current leadership, outside-employee/stale/cross-company denials; O-r2 administrative HR refusals including forged Tenant/subject queries/headers; P.3-r3 current payroll scope/user revocation, company/selector/header denials, key revocation and custody outage | Reuse each named scope; no credential-recovery, second populated business Tenant or unrelated fault acceptance inferred |
 | 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR/process restart; D.7 reconnect; I.5 actual PostgreSQL ACK-loss matrix; I.6 r5 actual outage/BLOCKED/restart/redrive without duplicate compensation | Reuse each at its own scope; installed outage is not ACK loss and ACK12 remains history-event ACK only |
 | 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen; L-r3 reopen/reclose; M-r5 desktop/mobile SELF scope/pagination/regrant; N-r5 manager/group/replacement and stale-roster withdrawal, 24 screens | Installed ordinary SELF and manager-review subsets CLOSED; L-r3 retains its separate reopen-screen proof; no broader role/privacy/AG UI acceptance inferred |
 | 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
@@ -270,6 +271,18 @@ P.2's HR Gate is 5/5 PASS, 1,049 PASS /1 separate legacy opt-in skip,
 PostgreSQL component and unchanged nine-DB public/schema inventories are indexed
 by `reports/quality/w80-ca00za9p2-closure-r1.json`; no installed custody or new
 Full Gate is inferred from that index.
+The separate [A.9P.3 installed payroll acceptance](mybee_phase1_w80_ca00za9p3_installed_payroll_acceptance.md)
+is now CLOSED at R3: actual OpenBao/Compose/PostgreSQL, public independent source
+approval, nonempty payroll minutes, purpose-key rotation/outage recovery,
+reopen/reclose, actual owner/worker restart and current OA revocation/regrant.
+It preserves 30 daily rows/three close revisions/two snapshots, 47 numbered
+screens and zero new nine-DB/runtime residue. Product images remain `0415ed46`;
+external harness `9f031103` has complete OCI-input equivalence. Metadata-only
+payroll logging is verified (AE 65 /HR 38 exchanges), not AG aggregation.
+Its fresh HR Gate is 1,050 PASS /1 separate legacy opt-in skip at
+99.57% statement /98.65% branch, unchanged 98%/96% floors. Derived index:
+`reports/quality/w80-ca00za9p3-closure-r1.json`. No new Full Gate is claimed;
+parent A.9/Stage B remain NOT_GRANTED/BLOCK.
 The HR-limited N topology also observes Tenant
 observability 502 (`ae.administration_response_invalid`), separately retained,
 not diagnosed or silently accepted as parent AG proof.
@@ -279,9 +292,7 @@ not diagnosed or silently accepted as parent AG proof.
    public setup, independent review, signed trust and cleanup. Do not recreate
    those completed paths solely to address the still-missing boundaries below.
 2. Reuse M-r5 SELF, N-r5 manager/group/outside/former-leader, O-r2 administrative
-   isolation and L-r3 reopen/reclose. Follow the frozen A.9P contract through
-   A.9P.3 installed proof after the A.9P.1/P.2 foundation and signed consumer
-   before positive payroll acceptance, then add an installed
+   isolation, L-r3 reopen/reclose and P.3-r3 installed payroll. Add an installed
    post-HR-commit ACK-loss fault; retain one receipt/effect per
    identity and all prior closed revisions. Actual worker/container restart is
    already proved, but does not substitute for the missing fault boundary.
