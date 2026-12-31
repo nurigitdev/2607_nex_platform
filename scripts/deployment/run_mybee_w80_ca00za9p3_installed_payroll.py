@@ -260,7 +260,7 @@ def verify_custody_outage_and_recovery(values, config, admission):
         status, rejected = request()
         history.trust.require(
             status == 503
-            and rejected.get("error_code") == "HR_PAYROLL_SIGNING_UNAVAILABLE"
+            and rejected.get("title") == "HR_PAYROLL_SIGNING_UNAVAILABLE"
             and "summary" not in rejected
             and "attestation_jws" not in rejected,
             "HR_HISTORY_P3_CUSTODY_OUTAGE_NOT_CLOSED",

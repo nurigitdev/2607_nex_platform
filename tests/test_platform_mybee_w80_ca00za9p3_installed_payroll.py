@@ -8,11 +8,18 @@ import hr_payroll_custody as custody
 import pytest
 import run_mybee_w80_ca00za9p3_installed_payroll as journey
 import yaml
+from fastapi.testclient import TestClient
 from nex_oa.token_signing import public_jwk_from_key
+from nex_runtime import issue_mock_service_token
 from nex_runtime.hr_payroll_attestation import HrPayrollKeyAdmission
+from nex_runtime.semantic_hashes import sha256_text
 from test_nex_hr_mybee_w80_ca00za9p1_payroll_attendance import NOW, TENANT, query
+from test_nex_hr_mybee_w80_ca00za9p2_signed_payroll import (
+    NONCE,
+    make_facade,
+    signed_unit,
+)
 from test_nex_hr_mybee_w80_ca00za9p2_signed_payroll import keys as key_materials
-from test_nex_hr_mybee_w80_ca00za9p2_signed_payroll import signed_unit
 from test_nex_oa_openbao_transit_keys import ProvisioningTransport
 
 
@@ -60,6 +67,15 @@ def test_provisioning_and_rotation_reuse_external_metadata_and_dedicated_roles(
         admission.keys[0].verify_until.timestamp() <= datetime.now(UTC).timestamp() + 60
     )
     assert not any("/export" in row[1] for row in client.requests)
+    count = len(client.requests)
+    with pytest.raises(ValueError, match="explicit rotation"):
+        custody.provision_payroll_custody(
+            client,
+            root_token="operator-only-root-test",
+            runtime_dir=tmp_path,
+            oa_jwks=jwks,
+        )
+    assert len(client.requests) == count
     with pytest.raises(FileExistsError):
         custody.write_admission(tmp_path, admission, generation=2)
     with pytest.raises(ValueError):
@@ -185,6 +201,35 @@ def test_custody_outage_orchestration_requires_real_failure_code_then_verified_r
     tmp_path, monkeypatch, request
 ):
     service, *_ = signed_unit(request.getfixturevalue("key_materials"))
+    _, hr = make_facade(service)
+    signer = service.signer
+
+    def unavailable(**kwargs):
+        raise RuntimeError("unit custody outage")
+
+    service.signer = SimpleNamespace(sign=unavailable)
+    token = issue_mock_service_token(
+        service_id="nex-ae-api",
+        audience="nex-hr",
+        scopes=("service:call", "hr:payroll-attendance:read"),
+    ).access_token
+    response = TestClient(hr).post(
+        "/internal/v1/payroll-attendance:resolve",
+        json=query(),
+        headers={
+            "Authorization": "Bearer " + token,
+            "X-NeX-Tenant-Id": TENANT,
+            "X-NeX-Subject-Id": "payroll-reader",
+            "X-NeX-Payroll-Nonce": NONCE,
+        },
+    )
+    assert response.status_code == 503
+    problem = response.json()
+    assert (
+        problem["title"] == "HR_PAYROLL_SIGNING_UNAVAILABLE"
+        and "error_code" not in problem
+    )
+    service.signer = signer
     directory = tmp_path / "admin"
     directory.mkdir()
     (directory / "unseal-key").write_text("unit-bootstrap-only")
@@ -212,7 +257,7 @@ def test_custody_outage_orchestration_requires_real_failure_code_then_verified_r
             return 200, {"access_token": "unit-only-token"}
         calls.append(kwargs)
         if len(calls) == 1:
-            return 503, {"error_code": "HR_PAYROLL_SIGNING_UNAVAILABLE"}
+            return response.status_code, problem
         return 200, service.resolve(
             tenant_id=TENANT,
             actor_subject_id="payroll-reader",
@@ -241,6 +286,44 @@ def test_custody_outage_orchestration_requires_real_failure_code_then_verified_r
     )
     assert compose == [("stop", "openbao"), ("up", "-d", "openbao")]
     assert len(calls) == 2 and calls[0]["headers"] == calls[1]["headers"]
+
+
+def test_operator_cli_reuses_provision_and_rotation_without_emitting_credentials(
+    tmp_path, monkeypatch, capsys, request
+):
+    keys = request.getfixturevalue("key_materials")
+    (tmp_path / "credentials").mkdir()
+    jwks = tmp_path / "oa-public.json"
+    jwks.write_text(
+        json.dumps({"keys": [public_jwk_from_key(keys[1], key_id="oa-excluded")]})
+    )
+    token = tmp_path / "bootstrap-private"
+    token.write_text("private-unit-bootstrap-only")
+    client = CustodyTransport()
+    monkeypatch.setattr(custody, "OpenBaoAdminClient", lambda *a, **k: client)
+    args = [
+        "--address",
+        "https://openbao.test",
+        "--ca-file",
+        str(tmp_path / "ca"),
+        "--runtime-dir",
+        str(tmp_path),
+        "--oa-jwks",
+        str(jwks),
+        "--oa-jwks-sha256",
+        "sha256:" + sha256_text(jwks.read_text()),
+    ]
+    assert custody.main([*args, "--root-token-file", str(token)]) == 0
+    first = capsys.readouterr().out
+    assert (
+        "private-unit-bootstrap-only" not in first
+        and "private-role-id-test-only" not in first
+    )
+    assert json.loads(first)["automatic_human_grants"] is False
+    assert custody.main([*args, "--rotate"]) == 0
+    assert json.loads(capsys.readouterr().out)["custody"]["status"] == "ROTATED"
+    with pytest.raises(ValueError, match="at least two"):
+        custody.main([*args, "--rotate", "--generation", "1"])
 
 
 assert key_materials and HrPayrollKeyAdmission

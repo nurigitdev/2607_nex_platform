@@ -24,6 +24,17 @@ and runtime imports no provisioning tool. Versioned public admissions are
 write-once with a shared HR/AE digest pin. Root bootstrap credentials never enter
 HR/AE containers or public acceptance receipts.
 
+The same operator module has a CLI (`--help`), not an acceptance-only injection:
+explicit TLS address/CA, prepared absolute `--runtime-dir`, hash-pinned OA public
+JWKS exclusion input and a private installer-root credential file for initial
+provisioning. `--rotate --generation N` uses the separate limited provisioner
+credential files, not root. It emits public admission filename/digest settings
+only. Initial reprovisioning refuses existing custody before remote mutation;
+past admission files are never overwritten. Default enrollment is a bounded
+one-day window; signer leases are 5m/10m max and AppRole secret IDs 24h. Operators
+must renew reviewed admission/credentials before expiry, not rely on indefinite
+runtime keys. The existing P.2 admission CLI supports explicit validity review.
+
 `hr-payroll-signed-read.override.yaml` is an explicit optional profile over the
 existing processes. HR readiness requires active purpose admission when this
 profile is required. Without admission the normal P.2 route stays unavailable.
@@ -88,6 +99,16 @@ Pre-installation validation:
 - Ownership inventory: 2,178 files, resolved missing/duplicate 0/0. Prior raw
   source-unowned/multi-owned counts are retained, not zeroed.
 - P.2 admission reproducibility, Ruff and whitespace checks PASS.
+
+Installed R1 reached actual nonempty 10,080-minute summary, all five negative
+role controls, reopen/reclose, dedicated v2 signing and 25 numbered screens.
+It then failed a harness assertion: HR correctly returned a custody-outage 503
+using its existing Problem Details `title`, while the runner read AE's
+`error_code` field. Product code, policy and floors were not changed. The new
+fault regression consumes an actual HR handler problem response. Preserve
+`reports/deployment/mybee-w80-ca00za9p3-installed-payroll-r1.json` and
+`reports/quality/w80-ca00za9p3-installed-r1.db.json`: failed attempt, not acceptance;
+nine-DB public/schema and Docker cleanup PASS with zero new residue.
 
 Installed validation is pending. Failed attempts and their cleanup receipts must
 stay visible. An operator/HTTP mock test is not real custody or installed authority.

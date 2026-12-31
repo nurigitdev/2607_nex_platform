@@ -1,12 +1,20 @@
 """Operator-only HR purpose custody enrollment; never imported by HR runtime."""
 
+import argparse
+import json
+import os
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "services/_shared"), str(ROOT / "services/nex-oa")]
 
 import yaml
 from admit_hr_payroll_key import admit_key, signing_policy
 from nex_oa.openbao_transit_keys import OpenBaoTransitKeyProvisioner
 from nex_runtime.hr_payroll_attestation import HrPayrollKeyAdmission
+from nex_runtime.s143_staging import OpenBaoAdminClient
 from nex_runtime.semantic_hashes import sha256_text
 
 KEY_NAME = "hr-payroll-attendance-main"
@@ -127,6 +135,18 @@ def verify_signer_policy(client, runtime_dir):
 
 
 def provision_payroll_custody(client, *, root_token, runtime_dir, oa_jwks, now=None):
+    if (Path(runtime_dir) / "hr-payroll/admission-v1.json").exists() or any(
+        (Path(runtime_dir) / "credentials" / name).exists()
+        for name in (
+            "hr-payroll-signer.role-id",
+            "hr-payroll-signer.secret-id",
+            "hr-payroll-provisioner.role-id",
+            "hr-payroll-provisioner.secret-id",
+        )
+    ):
+        raise ValueError(
+            "Existing payroll custody requires explicit rotation, not reprovisioning"
+        )
     now = now or datetime.now(UTC)
     # Installer bootstrap creates custody only; employee/OA business rights are separate.
     bootstrap = OpenBaoTransitKeyProvisioner(client, root_token)
@@ -210,3 +230,71 @@ def rotate_payroll_custody(client, *, runtime_dir, oa_jwks, generation=2):
     finally:
         provisioner.close()
     return write_admission(runtime_dir, admission, generation=generation), admission
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Explicit operator-only HR-purpose custody provisioning/rotation; no employee grants."
+    )
+    parser.add_argument(
+        "--address",
+        default=os.getenv("NEX_OPENBAO_ADDR"),
+        required=not os.getenv("NEX_OPENBAO_ADDR"),
+    )
+    parser.add_argument("--ca-file", type=Path, required=True)
+    parser.add_argument("--runtime-dir", type=Path, required=True)
+    parser.add_argument("--oa-jwks", type=Path, required=True)
+    parser.add_argument("--oa-jwks-sha256", required=True)
+    parser.add_argument("--root-token-file", type=Path)
+    parser.add_argument("--rotate", action="store_true")
+    parser.add_argument("--generation", type=int, default=2)
+    args = parser.parse_args(argv)
+    raw = args.oa_jwks.read_text()
+    if "sha256:" + sha256_text(raw) != args.oa_jwks_sha256:
+        raise ValueError("OA public exclusion evidence digest differs")
+    if (
+        not args.runtime_dir.is_absolute()
+        or not (args.runtime_dir / "credentials").is_dir()
+    ):
+        raise ValueError("Prepared absolute operator runtime directory is required")
+    client = OpenBaoAdminClient(args.address, ca_certificate_file=args.ca_file)
+    if args.rotate:
+        if args.generation < 2:
+            raise ValueError("Rotation admission generation must be at least two")
+        env, admission = rotate_payroll_custody(
+            client,
+            runtime_dir=args.runtime_dir,
+            oa_jwks=json.loads(raw),
+            generation=args.generation,
+        )
+        proof = {
+            "status": "ROTATED",
+            "active_kid": admission.active_kid,
+            "private_material_exported": False,
+        }
+    else:
+        if args.root_token_file is None or args.root_token_file.is_symlink():
+            raise ValueError(
+                "Explicit private installer-root credential file is required"
+            )
+        env, proof = provision_payroll_custody(
+            client,
+            root_token=args.root_token_file.read_text().strip(),
+            runtime_dir=args.runtime_dir,
+            oa_jwks=json.loads(raw),
+        )
+        write_metadata_only_proxy_config(ROOT, args.runtime_dir)
+        proof["signer_policy_acceptance"] = verify_signer_policy(
+            client, args.runtime_dir
+        )
+    print(
+        json.dumps(
+            {"environment": env, "custody": proof, "automatic_human_grants": False},
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
