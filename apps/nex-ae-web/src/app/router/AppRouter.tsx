@@ -6,6 +6,7 @@ import { ArtifactRuntimeRoute } from "../../features/artifacts/ArtifactRuntimeRo
 import { DocumentRuntimeRoute } from "../../features/documents/DocumentRuntimeRoute";
 import { ElectronicApprovalPage } from "../../features/electronic-approval/ElectronicApprovalPage";
 import { AttendancePage } from "../../features/attendance/AttendancePage";
+import { PayrollAttendancePage } from "../../features/attendance/PayrollAttendancePage";
 import { WorkspaceRuntimeRoute } from "../../features/workspace/WorkspaceRuntimeRoute";
 import { OperationsRuntimeRoute } from "../../features/operations/OperationsRuntimeRoute";
 import { ProposalPage } from "../../features/proposals/ProposalPage";
@@ -31,6 +32,7 @@ const pageLabels: Readonly<Record<string, string>> = Object.freeze({
   "project-budgets": "Project 예산",
   attendance: "내 근태",
   "attendance-operations": "근태 운영",
+  "payroll-attendance": "급여 근태 요약",
   approvals: "승인함",
   proposals: "품의서",
   "electronic-approval": "전자결재",
@@ -122,6 +124,13 @@ function AttendanceRoute({ view }: { readonly view: "self" | "operations" }) {
   return <AttendancePage key={`${sessionKey}:${view}`} client={runtime?.clients.attendance ?? null} view={view} sessionKey={sessionKey} scopes={sessionState.scopes} />;
 }
 
+function PayrollAttendanceRoute() {
+  const runtime = useOptionalInstalledRuntime();
+  const { sessionState } = useSession();
+  const sessionKey = sessionState.sessionId ?? "anonymous";
+  return <PayrollAttendancePage key={sessionKey} client={runtime?.clients.attendance ?? null} sessionKey={sessionKey} read={runtime?.clients.payrollAttendance} />;
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -133,6 +142,7 @@ export function AppRouter() {
         <Route path="/project-budgets" element={<ProjectBudgetRoute />} />
         <Route path="/attendance" element={<AttendanceRoute view="self" />} />
         <Route path="/attendance-operations" element={<AttendanceRoute view="operations" />} />
+        <Route path="/payroll-attendance" element={<PayrollAttendanceRoute />} />
         <Route path="/approvals" element={<ApprovalRoute />} />
         <Route path="/proposals" element={<ProposalRoute />} />
         <Route path="/electronic-approval" element={<ElectronicApprovalRoute />} />
@@ -144,7 +154,7 @@ export function AppRouter() {
         <Route path="/operations" element={<OperationsRuntimeRoute />} />
         <Route path="/platform-administration" element={<PlatformAdministrationRuntimeRoute />} />
         <Route path="/tenant-administration" element={<TenantAdministrationRuntimeRoute />} />
-        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "project-budgets", "attendance", "attendance-operations", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
+        {Object.keys(pageLabels).filter(routeId => !["workspace", "projects", "project-applications", "project-budgets", "attendance", "attendance-operations", "payroll-attendance", "approvals", "proposals", "electronic-approval", "vouchers", "documents", "upload", "retrieval", "artifacts", "operations", "platform-administration", "tenant-administration"].includes(routeId)).map(routeId => (
           <Route key={routeId} path={`/${routeId}`} element={<RoutePage routeId={routeId} />} />
         ))}
       </Route>

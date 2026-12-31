@@ -45,7 +45,7 @@ export async function runCancellationBrowser(config, phase, env = process.env, e
     contexts.push(context);
     const page = await context.newPage();
     await page.goto(origin, { waitUntil: "domcontentloaded" });
-    await login(page, { tenantId: config.tenant_id, employeeId: config[`${actor}_user`],
+    await login(page, { tenantId: config.actor_tenants?.[actor] ?? config.tenant_id, employeeId: config[`${actor}_user`],
       password: env[`NEX_HR_HISTORY_${actor.toUpperCase()}_PASSWORD`], timeout: 60_000 });
     sessions.set(actor, page);
     return page;

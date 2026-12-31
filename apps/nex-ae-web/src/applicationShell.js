@@ -11,6 +11,7 @@ export const AE_WEB_AUTHENTICATED_VIEWS = Object.freeze([
   "project-budgets",
   "attendance",
   "attendance-operations",
+  "payroll-attendance",
   "approvals",
   "proposals",
   "electronic-approval",
@@ -32,7 +33,8 @@ export const AE_WEB_NAVIGATION = deepFreeze([
     label: "근태",
     children: [
       { kind: "LINK", id: "my-attendance", label: "내 근태", view: "attendance" },
-      { kind: "LINK", id: "attendance-operations", label: "근태 운영", view: "attendance-operations" }
+      { kind: "LINK", id: "attendance-operations", label: "근태 운영", view: "attendance-operations" },
+      { kind: "LINK", id: "payroll-attendance", label: "급여 근태 요약", view: "payroll-attendance" }
     ]
   },
   {
@@ -148,6 +150,7 @@ export function allowedApplicationViews(sessionState) {
   if (!isAuthenticatedSession(sessionState)) return [];
   return AE_WEB_AUTHENTICATED_VIEWS.filter(view => {
     if (view === "attendance") return canAccessAttendanceSelf(sessionState);
+    if (view === "payroll-attendance") return hasAnyScope(sessionState, new Set(["hr:payroll-attendance:read"]));
     if (view === "operations") return canAccessOperations(sessionState);
     if (view === "platform-administration") {
       return canAccessPlatformAdministration(sessionState);

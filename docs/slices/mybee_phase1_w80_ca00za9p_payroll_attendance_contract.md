@@ -230,6 +230,9 @@ does not retrospectively turn it into installed payroll acceptance.
 The subsequent [A.9P.2 signed owner/AE consumer](mybee_phase1_w80_ca00za9p2_signed_payroll_read.md)
 tracks purpose-separated trust, delivery and currentness implementation; actual
 installed payroll acceptance remains a separate A.9P.3 decision.
+That implementation is tracked in
+[A.9P.3 installed payroll projection](mybee_phase1_w80_ca00za9p3_installed_payroll_acceptance.md),
+without changing the original design-only evidence below.
 
 Source inspection confirms the gap and the existing no-old-CLOSED-after-reopen
 selection; the current month-close/current-authority/privacy regression is

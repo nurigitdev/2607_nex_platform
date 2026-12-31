@@ -186,6 +186,8 @@ def register_attendance_period_routes(app, *, client, oa_session_client, session
                         "ae.attendance_scope_denied",
                         "Self attendance authority is required.",
                     )
+            elif scope_kind == "COMPANY" and "hr:payroll-attendance:read" in context.scopes:
+                scope, action = "COMPANY", "hr:payroll-attendance:read"
             else:
                 scope, action = read_authority(
                     context, scope_kind, history=scope_kind == "COMPANY"

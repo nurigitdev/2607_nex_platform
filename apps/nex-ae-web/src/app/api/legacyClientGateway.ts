@@ -40,6 +40,7 @@ import { createAdministrationClient, type AdministrationClientPort } from "./adm
 import { createSpendExecutionClient, type SpendExecutionClientPort } from "./spendExecutionClientPort";
 import type { ProposalAttachmentClientPort } from "./proposalAttachmentClientPort";
 import { createAttendanceClient, type AttendanceClientPort } from "./attendanceClientPort";
+import { getPayrollAttendance, type PayrollAttendanceQuery, type PayrollAttendanceSummary } from "./payrollAttendanceClient";
 
 interface ClientGatewayOptions {
   readonly mode: LegacyClientMode;
@@ -62,6 +63,7 @@ export interface LegacyClientGateway {
   readonly administration: AdministrationClientPort;
   readonly spendExecution: SpendExecutionClientPort;
   readonly attendance: AttendanceClientPort;
+  readonly payrollAttendance: (query: PayrollAttendanceQuery) => Promise<PayrollAttendanceSummary>;
   readonly artifact: unknown;
   readonly documentDetail: unknown;
   readonly upload: unknown;
@@ -105,6 +107,10 @@ export function createLegacyClientGateway({
     administration: createAdministrationClient({ mode, baseUrl, fetchImpl }),
     spendExecution: createSpendExecutionClient({ mode, baseUrl, fetchImpl }),
     attendance: createAttendanceClient({ mode, baseUrl, fetchImpl }),
+    payrollAttendance: (query: PayrollAttendanceQuery) => {
+      if (mode !== "fetch" || !fetchImpl) return Promise.reject(new Error("Payroll read requires an installed facade."));
+      return getPayrollAttendance(baseUrl, query, fetchImpl);
+    },
     artifact: registry.artifactClient,
     documentDetail: registry.documentDetailClient,
     upload: registry.uploadClient,

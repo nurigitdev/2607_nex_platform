@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   AE_WEB_DEFAULT_VIEW,
+  AE_WEB_AUTHENTICATED_VIEWS,
+  AE_WEB_HIDDEN_VIEW_OWNERS,
   AE_WEB_NAVIGATION_SCHEMA_VERSION,
   admittedApplicationNavigation,
   allowedApplicationViews,
@@ -48,8 +50,8 @@ test("employee sessions default to workspace and cannot enter operations", () =>
 test("navigation taxonomy assigns every view to one visible or hidden owner", () => {
   assert.deepEqual(validateApplicationNavigation(), {
     navigation_schema_version: AE_WEB_NAVIGATION_SCHEMA_VERSION,
-    navigable_view_count: 15,
-    hidden_view_count: 2
+    navigable_view_count: AE_WEB_AUTHENTICATED_VIEWS.length - Object.keys(AE_WEB_HIDDEN_VIEW_OWNERS).length,
+    hidden_view_count: Object.keys(AE_WEB_HIDDEN_VIEW_OWNERS).length
   });
   const employeeNavigation = admittedApplicationNavigation(session());
   assert.deepEqual(employeeNavigation.map(item => item.id), [
@@ -70,6 +72,14 @@ test("navigation taxonomy assigns every view to one visible or hidden owner", ()
   );
   assert.equal(employeeNavigation.some(item => item.id === "operations"), false);
   assert.equal(admittedApplicationNavigation(session("anonymous")).length, 0);
+});
+
+test("payroll navigation requires its exact scope independently from administrative roles", () => {
+  const payroll = session("authenticated", ["employee"], ["hr:payroll-attendance:read"]);
+  assert.deepEqual(admittedApplicationNavigation(payroll).find(item => item.id === "attendance").children.map(item => item.view), ["payroll-attendance"]);
+  for (const state of [session(), session("authenticated", ["admin"], ["hr:attendance:review"]), session("expired", ["employee"], payroll.scopes)]) {
+    assert.equal(allowedApplicationViews(state).includes("payroll-attendance"), false);
+  }
 });
 
 test("attendance operations require an explicit current HR scope", () => {

@@ -220,6 +220,7 @@ def execute_canonical_platform_acceptance(
     restart_services: Sequence[str] = CURRENT_DOMAIN_PROCESSES,
     post_restart_hook: Callable[..., Mapping[str, Any]] | None = None,
     finalization_hook: Callable[..., Mapping[str, Any]] | None = None,
+    runtime_provisioning_hook: Callable[..., Mapping[str, Any]] | None = None,
     worker_inventory: Mapping[str, tuple[str, str, str]] = CURRENT_JOURNEY_WORKERS,
     database_targets: Sequence[ResolvedDemoDatabaseTarget] | None = None,
     database_profile: str = "dev",
@@ -387,6 +388,13 @@ def execute_canonical_platform_acceptance(
                         payload={"data": {"value": value}},
                     )
 
+            additional_custody = None
+            if runtime_provisioning_hook is not None:
+                additional_custody = dict(runtime_provisioning_hook(
+                    admin=admin, root_token=bootstrap.root_token, runtime_dir=runtime_dir,
+                    runtime_env=runtime_env, oa_signing_key_id=key_id,
+                ))
+
             installed_services = tuple(
                 dict.fromkeys((*DOMAIN_SERVICES, *additional_services))
             )
@@ -542,6 +550,8 @@ def execute_canonical_platform_acceptance(
                 "secret_included": False,
                 "token_value_included": False,
             }
+            if additional_custody is not None:
+                result["additional_custody_provisioning"] = additional_custody
             if extended_acceptance is not None:
                 result["extended_acceptance"] = extended_acceptance
             if post_restart_acceptance is not None:
@@ -1196,6 +1206,8 @@ def _compose(
     command: list[str] = ["docker", "compose", "--project-name", project]
     for path in COMPOSE_FILES:
         command.extend(("-f", str(path)))
+    if env.get("NEX_HR_PAYROLL_KEY_ADMISSION_SHA256"):
+        command.extend(("-f", str(root / "deployment/compose/hr-payroll-signed-read.override.yaml")))
     command.extend(arguments)
     completed = subprocess.run(
         command,

@@ -1,0 +1,31 @@
+services:
+  nex-hr:
+    environment:
+      NEX_HR_PAYROLL_REQUIRED: "1"
+      NEX_HR_PAYROLL_KEY_ADMISSION_FILE: /run/hr-payroll/${NEX_HR_PAYROLL_KEY_ADMISSION_NAME:?reviewed HR key admission is required}
+      NEX_HR_PAYROLL_KEY_ADMISSION_SHA256: ${NEX_HR_PAYROLL_KEY_ADMISSION_SHA256:?HR key admission digest is required}
+      NEX_HR_PAYROLL_TRANSIT_ROLE_ID_FILE: /run/secrets/hr_payroll_role_id
+      NEX_HR_PAYROLL_TRANSIT_SECRET_ID_FILE: /run/secrets/hr_payroll_secret_id
+    command: [python, -m, uvicorn, nex_hr.main:app, --host, 0.0.0.0, --port, "8109", --no-access-log]
+    volumes:
+      - ${NEX_S143_RUNTIME_DIR:?runtime directory is required}/hr-payroll:/run/hr-payroll:ro
+    secrets:
+      - source: hr_payroll_role_id
+        target: hr_payroll_role_id
+      - source: hr_payroll_secret_id
+        target: hr_payroll_secret_id
+  nex-ae-api:
+    environment:
+      NEX_AE_HR_PAYROLL_KEY_ADMISSION_FILE: /run/hr-payroll/${NEX_HR_PAYROLL_KEY_ADMISSION_NAME:?reviewed HR key admission is required}
+      NEX_AE_HR_PAYROLL_KEY_ADMISSION_SHA256: ${NEX_HR_PAYROLL_KEY_ADMISSION_SHA256:?HR key admission digest is required}
+    command: [python, -m, uvicorn, nex_ae_api.main:app, --host, 0.0.0.0, --port, "8103", --no-access-log]
+    volumes:
+      - ${NEX_S143_RUNTIME_DIR:?runtime directory is required}/hr-payroll:/run/hr-payroll:ro
+  traefik:
+    volumes:
+      - ${NEX_S143_RUNTIME_DIR:?runtime directory is required}/hr-payroll/traefik-static.yaml:/etc/traefik/traefik.yaml:ro
+secrets:
+  hr_payroll_role_id:
+    file: ${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/hr-payroll-signer.role-id
+  hr_payroll_secret_id:
+    file: ${NEX_S143_RUNTIME_DIR:?runtime directory is required}/credentials/hr-payroll-signer.secret-id

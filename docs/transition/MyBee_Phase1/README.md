@@ -2064,6 +2064,15 @@ new residue. Index: `reports/quality/w80-ca00za9p2-closure-r1.json`.
 No image build, installed acceptance or new Full Gate. A.9P.3 remains required;
 parent A.9/Stage B remain NOT_GRANTED/BLOCK.
 
+**A.9P.3 installed payroll projection (IN PROGRESS):**
+[Dedicated custody, minimal read-only view and installed acceptance](../../slices/mybee_phase1_w80_ca00za9p3_installed_payroll_acceptance.md)
+reuses canonical OpenBao/TLS/Compose, public provisioning and independently
+reviewed historical source/month-close entry. Explicit payroll Role/Group scope
+does not grant HR roster or administration. Private numbered screenshots,
+purpose-key rotation, restart/replay, current revocation and nine-DB cleanup
+must pass before this named subset closes; parent A.9/Stage B remain
+NOT_GRANTED/BLOCK. Local commit/build validation is approved; no push.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

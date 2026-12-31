@@ -27,6 +27,7 @@ export const navigationIcons: Readonly<Record<string, LucideIcon>> = Object.free
   attendance: CalendarClock,
   "my-attendance": CalendarDays,
   "attendance-operations": CalendarClock,
+  "payroll-attendance": CalendarClock,
   "electronic-approval": FileCheck2,
   proposals: FileSignature,
   "electronic-approval-documents": ListPlus,

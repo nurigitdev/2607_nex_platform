@@ -13,8 +13,8 @@ from .attendance_authority import AuthenticatedAttendanceCommands
 from .attendance_review import AuthenticatedAttendanceReview
 from .leave_entitlements import HrLeaveEntitlementService
 from .owner_authority_client import HttpEosHrAuthorityClient
-from .verified_approval_effects import VerifiedHrApprovalEffectService
 from .setup_authority import AuthenticatedHrSetupCommands
+from .verified_approval_effects import VerifiedHrApprovalEffectService
 
 INSTALLED_PROFILES = frozenset({"local_live", "staging_live", "production"})
 REQUIRED_COMPONENTS = {
@@ -44,6 +44,11 @@ class HrRuntimeReadiness:
         checks["compatibility_disabled"] = (
             getattr(self.app.state, "hr_component_compatibility_enabled", None) is False
         )
+        if self.environ.get("NEX_HR_PAYROLL_REQUIRED") == "1":
+            from .payroll_attestation import SignedPayrollAttendanceService
+
+            service = getattr(self.app.state, "hr_signed_payroll_service", None)
+            checks["payroll_purpose_admission"] = isinstance(service, SignedPayrollAttendanceService) and service.ready()
         installed = (
             self.environ.get("NEX_PROFILE") in INSTALLED_PROFILES
             or self.environ.get("NEX_DEPLOYMENT_BOUNDARY") == "CANONICAL_PLATFORM"

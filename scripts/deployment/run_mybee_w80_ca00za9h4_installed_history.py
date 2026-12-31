@@ -336,6 +336,7 @@ def run_acceptance(
     after_setup_hook=None,
     after_restart_hook=None,
     after_history_hook=None,
+    runtime_provisioning_hook=None,
 ):
     if not execute or env.get(EXECUTION_ENV) != "1":
         return {
@@ -553,6 +554,7 @@ def run_acceptance(
                 live_hook=initial,
                 post_restart_hook=restarted,
                 finalization_hook=finalized,
+                **({"runtime_provisioning_hook": runtime_provisioning_hook} if runtime_provisioning_hook is not None else {}),
             )
             result.update(
                 schema_version="mybee_w80_ca00za9h4_installed_history.v1",

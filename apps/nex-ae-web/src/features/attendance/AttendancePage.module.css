@@ -18,6 +18,8 @@
 .tableFrame th { color: var(--nex-text-secondary); font: var(--nex-text-caption); }
 .tableFrame td { overflow-wrap: anywhere; }
 .tableFrame .historyTable { min-inline-size: 1080px; }
+.tableFrame .payrollTable { min-inline-size: 300px; }
+.payrollTable th:not(:first-child), .payrollTable td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .historyTable th:last-child { width: 184px; }
 .historyTable time { white-space: nowrap; }
 .tableFrame td > span { white-space: nowrap; overflow-wrap: normal; }

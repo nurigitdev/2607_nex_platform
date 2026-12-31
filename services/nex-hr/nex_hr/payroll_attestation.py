@@ -25,6 +25,13 @@ class SignedPayrollAttendanceService:
     signer: object
     clock: object = lambda: datetime.now(UTC)
 
+    def ready(self):
+        try:
+            self.admission.key(self.admission.active_kid, self.clock(), signing=True)
+            return self.signer is not None
+        except ValueError:
+            return False
+
     def resolve(self, *, tenant_id, actor_subject_id, payload, nonce):
         if (
             not isinstance(nonce, str)
