@@ -203,6 +203,10 @@ def _stage_context(
     shutil.copy2(wheel_path, context / "wheel" / wheel_filename)
     for relative in (
         "deployment/locks/mybee-hr-human-authority-activation.v1.json",
+        "deployment/locks/mybee-hr-payroll-signed-read-activation.v1.json",
+        "deployment/locks/mybee-hr-payroll-signed-read-rollback.v1.json",
+        "contracts/admissions/mybee/w80_hr_payroll_signed_read_platform_compatibility.v1.json",
+        "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json",
         "deployment/locks/mybee-hr-human-authority-rollback.v1.json",
         "contracts/admissions/mybee/w80_hr_human_authority_platform_compatibility.v1.json",
         "domains/mybee/compatibility/platform.ca00za9i6a.v1.lock.json",

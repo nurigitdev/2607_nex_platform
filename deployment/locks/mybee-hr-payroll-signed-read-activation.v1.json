@@ -1,0 +1,14 @@
+{
+  "schema_version": "nex.hr-payroll-read-activation.v1",
+  "admission_ref": "contracts/admissions/mybee/w80_hr_payroll_signed_read_platform_compatibility.v1.json",
+  "admission_sha256": "sha256:9ed9e63445795de6b99fa08dd84ce252130b60a4306c04672dc944114598ba93",
+  "snapshot_ref": "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json",
+  "snapshot_sha256": "sha256:d4b1e0e5352aba3e14d718c706b7c476a61a9bb661ffaf5fafc782c254797419",
+  "default_state": "UNAVAILABLE_WITHOUT_HR_PURPOSE_ADMISSION_AND_CUSTODY",
+  "current_oa_and_latest_close_required": true,
+  "no_unsigned_fallback": true,
+  "raw_capture": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:bfcd71a63a7359603d882dcdb14ac1c39ba86e7fecd7277951384528287a50f0"
+}

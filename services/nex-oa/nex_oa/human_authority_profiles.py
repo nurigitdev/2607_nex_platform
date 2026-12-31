@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from nex_runtime.hr_authority_contracts import HR_PAYROLL_ATTENDANCE_SCOPE
+
 from nex_oa.administrative_authority_contract import ADMINISTRATIVE_SCOPES
 from nex_oa.memberships import DEFAULT_MEMBERSHIP_ROLES, DEFAULT_MEMBERSHIP_SCOPES
 
@@ -16,9 +18,11 @@ OA_AUTHORITY_PROFILE_ATTENDANCE_OPERATOR = "ATTENDANCE_OPERATOR"
 OA_AUTHORITY_PROFILE_ATTENDANCE_ADMINISTRATOR = "ATTENDANCE_ADMINISTRATOR"
 OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER = "HR_DOCUMENT_REQUESTER"
 OA_AUTHORITY_PROFILE_HR_CONSENT_APPROVER = "HR_CONSENT_APPROVER"
+OA_AUTHORITY_PROFILE_PAYROLL_ATTENDANCE_CONSUMER = "PAYROLL_ATTENDANCE_CONSUMER"
 OA_HR_PRODUCT_DELEGABLE_SCOPES = frozenset({
     "hr:document:submit", "hr:attendance:self:read", "hr:leave:cancel",
     "hr:leave-cancellation:retry", "approval:read", "approval:decide", "approval:consent",
+    HR_PAYROLL_ATTENDANCE_SCOPE,
 })
 OA_ORGANIZATION_LEADER_READ_SCOPES = (
     "tenant:organization:read",
@@ -48,6 +52,11 @@ _TENANT_OPERATOR_SCOPES = tuple(
 )
 
 OA_HUMAN_AUTHORITY_PROFILES = {
+    OA_AUTHORITY_PROFILE_PAYROLL_ATTENDANCE_CONSUMER: OaHumanAuthorityProfile(
+        OA_AUTHORITY_PROFILE_PAYROLL_ATTENDANCE_CONSUMER,
+        _merged(DEFAULT_MEMBERSHIP_ROLES, ("payroll_attendance_consumer",)),
+        _merged(DEFAULT_MEMBERSHIP_SCOPES, (HR_PAYROLL_ATTENDANCE_SCOPE,)),
+    ),
     OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER: OaHumanAuthorityProfile(
         OA_AUTHORITY_PROFILE_HR_DOCUMENT_REQUESTER, DEFAULT_MEMBERSHIP_ROLES,
         _merged(DEFAULT_MEMBERSHIP_SCOPES, ("hr:attendance:self:read", "hr:document:submit")),

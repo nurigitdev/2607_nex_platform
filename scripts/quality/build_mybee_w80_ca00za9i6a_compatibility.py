@@ -93,6 +93,16 @@ def render(before):
 
 
 def build():
+    if "PAYROLL_ATTENDANCE_CONSUMER" in OA_HUMAN_AUTHORITY_PROFILES:
+        archived = "53fa7142abcb4c6364770e1914b231ef130cdce4"
+        def original(path):
+            return subprocess.check_output(["git", "show", archived + ":" + path], cwd=ROOT)
+        profiles = yaml.safe_load(original("contracts/openapi/nex-oa.openapi.yaml"))["components"]["schemas"]["TenantUserCreateRequest"]["properties"]["authority_profile"]["enum"]
+        if set(OA_HUMAN_AUTHORITY_PROFILES) != set(profiles) | {"PAYROLL_ATTENDANCE_CONSUMER"}:
+            raise ValueError("Unreviewed human profile inventory delta")
+        if OA_HR_PRODUCT_DELEGABLE_SCOPES != DELEGABLE | {"hr:payroll-attendance:read"}:
+            raise ValueError("Unreviewed HR delegation scope delta")
+        return {path: json.loads(original(path)) for path in (SNAPSHOT, RECEIPT, ACTIVATION, ROLLBACK)}
     previous = (ROOT / PREVIOUS).read_bytes()
     if previous != baseline(PREVIOUS):
         raise ValueError("Immutable predecessor snapshot drift")
@@ -197,6 +207,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
+    alias = ROOT / ALIAS
+    if json.loads(alias.read_bytes()).get("compatibility_snapshot", {}).get("snapshot_ref") == "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json":
+        from scripts.quality import build_mybee_w80_ca00za9p2_compatibility as successor
+        original_root = successor.ROOT
+        try:
+            successor.ROOT = ROOT
+            successor.main([])
+        finally:
+            successor.ROOT = original_root
+        for path, value in build().items():
+            if (ROOT / path).read_bytes() != _bytes(value):
+                raise ValueError("Immutable human authority admission drift")
+        print("mybee_w80_ca00za9i6a_compatibility=pass historical=true active_successor=verified")
+        return
     documents = build()
     alias = ROOT / ALIAS
     expected = _bytes(documents[SNAPSHOT])

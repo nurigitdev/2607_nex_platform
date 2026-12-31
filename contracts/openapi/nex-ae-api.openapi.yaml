@@ -4824,6 +4824,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       x-nex-owner-slice: W80-CA00Z-A.9I.4
+  /api/v1/hr/attendance/payroll-summary:
+    get:
+      summary: Resolve
+      operationId: AE.HR.PAYROLL_ATTENDANCE.GET
+      parameters:
+      - name: company_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Company Id
+      - name: employee_ref
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^\S(?:.*\S)?$
+          title: Employee Ref
+      - name: period_start
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Period Start
+      - name: period_end
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Period End
+      - name: expected_snapshot_hash
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^sha256:[0-9a-f]{64}$
+          - type: 'null'
+          title: Expected Snapshot Hash
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrPayrollAttendanceDelivery'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
+      x-nex-owner-slice: W80-CA00Z-A.9P.2
+      x-nex-payload-capture: METADATA_ONLY
 components:
   securitySchemes:
     serviceBearer:
@@ -8590,3 +8659,148 @@ components:
       - original_effect_id
       - quantity_minutes
       title: HrLeaveCancellationSelection
+    HrPayrollAttendanceDelivery:
+      properties:
+        schema_version:
+          type: string
+          const: hr.payroll-attendance-delivery.v1
+          title: Schema Version
+        summary:
+          $ref: '#/components/schemas/HrPayrollAttendanceSummary'
+        attestation_jws:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          title: Attestation Jws
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - summary
+      - attestation_jws
+      title: HrPayrollAttendanceDelivery
+    HrPayrollAttendanceSummary:
+      properties:
+        company_id:
+          type: string
+          format: uuid
+          title: Company Id
+        employee_ref:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Employee Ref
+        period_start:
+          type: string
+          format: date
+          title: Period Start
+        period_end:
+          type: string
+          format: date
+          title: Period End
+        schema_version:
+          type: string
+          const: hr.payroll-attendance-summary.v1
+          title: Schema Version
+        tenant_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Tenant Id
+        close_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Close Id
+        close_revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Close Revision
+        close_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Close Hash
+        snapshot_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^\S(?:.*\S)?$
+          title: Snapshot Id
+        snapshot_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Snapshot Hash
+        day_revision_set_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Day Revision Set Hash
+        policy_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Policy Hash
+        scheduled_regular_minutes:
+          type: integer
+          minimum: 0.0
+          title: Scheduled Regular Minutes
+        recognized_regular_work_minutes:
+          type: integer
+          minimum: 0.0
+          title: Recognized Regular Work Minutes
+        paid_non_project_minutes:
+          type: integer
+          minimum: 0.0
+          title: Paid Non Project Minutes
+        paid_leave_minutes:
+          type: integer
+          minimum: 0.0
+          title: Paid Leave Minutes
+        unpaid_classified_minutes:
+          type: integer
+          minimum: 0.0
+          title: Unpaid Classified Minutes
+        approved_overtime_minutes:
+          type: integer
+          minimum: 0.0
+          title: Approved Overtime Minutes
+        completeness_state:
+          type: string
+          const: COMPLETE
+          title: Completeness State
+        unresolved_minutes:
+          type: integer
+          maximum: 0.0
+          minimum: 0.0
+          title: Unresolved Minutes
+        summary_hash:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          title: Summary Hash
+      additionalProperties: false
+      type: object
+      required:
+      - company_id
+      - employee_ref
+      - period_start
+      - period_end
+      - schema_version
+      - tenant_id
+      - close_id
+      - close_revision
+      - close_hash
+      - snapshot_id
+      - snapshot_hash
+      - day_revision_set_hash
+      - policy_hash
+      - scheduled_regular_minutes
+      - recognized_regular_work_minutes
+      - paid_non_project_minutes
+      - paid_leave_minutes
+      - unpaid_classified_minutes
+      - approved_overtime_minutes
+      - completeness_state
+      - unresolved_minutes
+      - summary_hash
+      title: HrPayrollAttendanceSummary

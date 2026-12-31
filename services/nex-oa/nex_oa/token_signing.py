@@ -3,13 +3,13 @@ from __future__ import annotations
 import base64
 import os
 from collections.abc import Mapping
-from json import dumps
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from nex_runtime.rs256_envelope import encode_rs256_envelope
 
 from nex_oa.signed_tokens import OaSignedTokenError
 from nex_oa.signing_key_policy import MINIMUM_RSA_MODULUS_BITS
@@ -170,13 +170,12 @@ def encode_signed_jwt(
     private_key_ref: str,
     signing_provider: OaRsaSigningProvider,
 ) -> str:
-    encoded_header = _base64url(_json_bytes(headers))
-    encoded_claims = _base64url(_json_bytes(claims))
-    signing_input = f"{encoded_header}.{encoded_claims}".encode("ascii")
-    signature = signing_provider.sign_rs256(private_key_ref, signing_input)
-    if not signature:
-        raise _signing_error("signing provider returned an empty signature")
-    return f"{signing_input.decode('ascii')}.{_base64url(signature)}"
+    try:
+        return encode_rs256_envelope(headers=headers, claims=claims, private_key_ref=private_key_ref, signing_provider=signing_provider)
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, OaSignedTokenError):
+            raise
+        raise _signing_error("signing provider returned an empty signature" if str(exc) == "signing provider returned an empty signature" else "JWT value is not JSON serializable") from exc
 
 
 def public_jwk_from_key(
@@ -205,18 +204,6 @@ def public_jwk_from_public_key(
         "n": _base64url(_integer_bytes(numbers.n)),
         "e": _base64url(_integer_bytes(numbers.e)),
     }
-
-
-def _json_bytes(value: Mapping[str, Any]) -> bytes:
-    try:
-        return dumps(
-            dict(value),
-            ensure_ascii=True,
-            separators=(",", ":"),
-            sort_keys=True,
-        ).encode("ascii")
-    except (TypeError, ValueError) as exc:
-        raise _signing_error("JWT value is not JSON serializable") from exc
 
 
 def _base64url(value: bytes) -> str:

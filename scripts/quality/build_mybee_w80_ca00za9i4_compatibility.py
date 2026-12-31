@@ -280,7 +280,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     alias = ROOT / "domains/mybee/compatibility/platform.lock.json"
     from scripts.quality import build_mybee_w80_ca00za9i6a_compatibility as successor
-    promoted = json.loads(alias.read_bytes()).get("compatibility_snapshot", {}).get("snapshot_ref") == successor.SNAPSHOT
+    promoted = json.loads(alias.read_bytes()).get("compatibility_snapshot", {}).get("snapshot_ref") in {successor.SNAPSHOT, "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json"}
     if promoted:
         original_root = successor.ROOT
         try:

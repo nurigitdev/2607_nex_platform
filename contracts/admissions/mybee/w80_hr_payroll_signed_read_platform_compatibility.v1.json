@@ -1,0 +1,28 @@
+{
+  "schema_version": "nex.mybee.platform-compatibility-admission.v1",
+  "reviewed_source_revision": "53fa7142abcb4c6364770e1914b231ef130cdce4",
+  "source_is_clean": false,
+  "predecessor_ref": "domains/mybee/compatibility/platform.ca00za9i6a.v1.lock.json",
+  "predecessor_sha256": "sha256:1753215b3c5e8034155336d75d7ab60f3b06b52ef207db689a1f257ef62b33c8",
+  "active_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json",
+  "active_snapshot_sha256": "sha256:d4b1e0e5352aba3e14d718c706b7c476a61a9bb661ffaf5fafc782c254797419",
+  "changed_owners": [
+    "nex-oa",
+    "nex-ae-api",
+    "nex-hr"
+  ],
+  "preserved_old_operations_and_models": true,
+  "new_profile": "PAYROLL_ATTENDANCE_CONSUMER",
+  "new_service_scope": {
+    "owner": "nex-ae-api",
+    "audience": "nex-hr",
+    "scope": "hr:payroll-attendance:read"
+  },
+  "key_admission": "EXTERNAL_HASH_PINNED_HR_PURPOSE_NO_KEY_MATERIAL_IN_RELEASE",
+  "automatic_grants": false,
+  "new_table_queue_process_count": 0,
+  "runtime_activation": false,
+  "installed_acceptance_passed": false,
+  "stage_b_entry": "BLOCK",
+  "content_hash": "sha256:73ce9deaa5b323b9e78dae4f876e4dbe005a1187ba0afbf29ecdfbbb9b422d64"
+}

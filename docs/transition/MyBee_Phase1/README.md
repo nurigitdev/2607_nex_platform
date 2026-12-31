@@ -2007,6 +2007,63 @@ Four earlier FAILs remain; HR same-byte Gate reuse at 99.48%/98.39%, floors 98%/
 unchanged. No new Full Gate or push. Payroll/Platform, post-HR-commit ACK loss,
 DR/AG observation and parent A.9/Stage B remain open/NOT_GRANTED/BLOCK.
 
+**A.9O installed administrative HR isolation (CLOSED, row-13 subset):**
+[Platform/Tenant management does not grant employee HR access](../../slices/mybee_phase1_w80_ca00za9o_installed_platform_hr_isolation.md)
+reuses H.4/G public setup, actual history approval, close/restart and immutable
+N-r3 images at `8d2702a2` with complete image-input equivalence and exact external
+harness hashes. Current Platform/Tenant capabilities and management views pass;
+12 valid HR probes plus forged headers for both actors repeat after restart:
+52 typed 403s, no HR menu/direct-URL content, 30 days/one close/one capacity
+unchanged. 23 consecutive screens, nine-DB/Docker zero residue; closure:
+`reports/quality/w80-ca00za9o-closure-r2.json`. The original wrong-Tenant UI login
+FAIL remains; the corrected public AE credential login requests no roles/scopes.
+Focused 24/regression 256 PASS; 2,168 files exactly once; runner 100%/100%,
+same-byte HR Gate reuse 99.48%/98.39%, floors 98%/96%. No product/API/profile-definition/
+DB migration/queue change, new image build, Full Gate, commit or push. Payroll has no implemented
+dedicated summary/authority contract; capacity output is not payroll acceptance. Payroll,
+post-HR-commit ACK loss, DR/AG and parent A.9/Stage B remain OPEN/NOT_GRANTED/BLOCK.
+
+**A.9P payroll attendance contract (CLOSED, source-backed DESIGN ONLY):**
+[Payroll-specific authority, signed summary and latest-close boundary](../../slices/mybee_phase1_w80_ca00za9p_payroll_attendance_contract.md)
+freezes the missing row-13 contract without presenting capacity as payroll.
+Reuse current OA/EOS company context and immutable HR close/snapshot storage;
+reserve a dedicated read profile/action, minimal minute facts, source IDs/hashes
+and HR-purpose signed delivery. Administrative/finance titles are not payroll
+authority; unpaid classified minutes do not imply a salary deduction, and an
+old signed observation does not bypass revocation/reopen. A.9P.1-P.3 cover typed
+authority, signing/consumer admission and installed acceptance in that order.
+No product/API/profile/lock/migration/process/queue change or payroll execution
+is activated here. Positive payroll acceptance, ACK loss, DR/AG and parent
+A.9/Stage B remain OPEN/NOT_GRANTED/BLOCK.
+
+**A.9P.1 typed payroll/current authority (CLOSED, source/PostgreSQL component):**
+[Unsigned summary, explicit profile and latest-close source](../../slices/mybee_phase1_w80_ca00za9p1_payroll_attendance_foundation.md)
+reuses immutable HR close/snapshot storage and existing OA Role/Group/AE entry.
+Payroll read is admitted only for current company context, not historical
+roster/SELF/TEAM. No automatic admin/finance grant, new table/process/queue or
+unsigned payroll HTTP success. A.9P.2 signing/strict consumer and A.9P.3 installed
+acceptance remain required. Focused 88/regression 173 PASS; fresh HR Gate
+982 PASS /1 explicit legacy opt-in skip, statement 99.56% /branch 98.63%,
+unchanged 98%/96% floors. Actual OA/WC/EOS/HR public-AE component proof and
+nine-DB zero residue pass; no installed payload-signature proof, image build or
+Full Gate is claimed. Index: `reports/quality/w80-ca00za9p1-closure-r1.json`.
+Parent A.9/Stage B stay NOT_GRANTED/BLOCK.
+
+**A.9P.2 signed payroll owner/AE consumer (CLOSED, source/PostgreSQL component):**
+[HR-purpose key admission and strict signed read](../../slices/mybee_phase1_w80_ca00za9p2_signed_payroll_read.md)
+reuses shared Transit custody and existing HR/OA/EOS/AE mechanisms. A separately
+pinned HR-purpose key, fresh current authority, latest immutable snapshot and
+request nonce are required; no unsigned fallback, automatic grant or new
+table/process/queue. Additive payroll API/profile/service-scope admission and
+OCI context descriptors preserve old immutable release artifacts. Actual
+PostgreSQL and payload-signature component proof is not installed OpenBao/TLS
+acceptance. Focused 147/regression 230 PASS; fresh HR Gate 5/5 PASS,
+1,049 PASS /1 separate legacy opt-in skip, statement 99.57% /branch 98.65%,
+unchanged 98%/96% floors. Nine-DB public/schema inventories unchanged with no
+new residue. Index: `reports/quality/w80-ca00za9p2-closure-r1.json`.
+No image build, installed acceptance or new Full Gate. A.9P.3 remains required;
+parent A.9/Stage B remain NOT_GRANTED/BLOCK.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active

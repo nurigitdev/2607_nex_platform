@@ -12,6 +12,7 @@ from .semantic_hashes import semantic_sha256_hash_ref
 HR_WORKFORCE_SERVICE_SCOPE = "organization:attendance:resolve"
 HR_SELF_SCOPE = "hr:attendance:self:read"
 HR_TEAM_SCOPE = "hr:attendance:team:read"
+HR_PAYROLL_ATTENDANCE_SCOPE = "hr:payroll-attendance:read"
 HR_COMPANY_ACTIONS = frozenset(
     {
         "hr:attendance:review",
@@ -42,7 +43,7 @@ class HrAttendanceContextQuery(AuthorityModel):
 
     @model_validator(mode="after")
     def require_action(self):
-        allowed = {"SELF": {HR_SELF_SCOPE}, "TEAM": {HR_TEAM_SCOPE}, "COMPANY": HR_COMPANY_ACTIONS}
+        allowed = {"SELF": {HR_SELF_SCOPE}, "TEAM": {HR_TEAM_SCOPE}, "COMPANY": HR_COMPANY_ACTIONS | {HR_PAYROLL_ATTENDANCE_SCOPE}}
         if self.action not in allowed[self.scope_kind]:
             raise ValueError("action is not admitted for the requested scope")
         return self

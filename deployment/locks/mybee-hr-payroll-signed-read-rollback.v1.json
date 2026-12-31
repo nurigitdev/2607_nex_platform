@@ -1,0 +1,12 @@
+{
+  "schema_version": "nex.hr-payroll-read-rollback.v1",
+  "activation_ref": "deployment/locks/mybee-hr-payroll-signed-read-activation.v1.json",
+  "activation_sha256": "sha256:20518d92fee83d0592b879fa910f9c609eadb461f10864617dca6459070c704c",
+  "predecessor_snapshot_ref": "domains/mybee/compatibility/platform.ca00za9i6a.v1.lock.json",
+  "predecessor_sha256": "sha256:1753215b3c5e8034155336d75d7ab60f3b06b52ef207db689a1f257ef62b33c8",
+  "policy": "DISABLE_NEW_PAYROLL_READ_REMOVE_KEY_ADMISSION_REVOKE_EXPLICIT_PAYROLL_GRANTS",
+  "matching_application_contract_release_required": true,
+  "destructive_schema_rollback": false,
+  "no_grant_revival": true,
+  "content_hash": "sha256:584f861eb4a8458895bf1734d7218ff0db21ae9306d3c23da2b2fa2df7de0502"
+}

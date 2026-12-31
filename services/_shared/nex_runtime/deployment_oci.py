@@ -34,6 +34,10 @@ NODE_BASE_IMAGE = (
 PYTHON_CONTAINERFILE = "deployment/oci/python-service.Containerfile"
 NODE_CONTAINERFILE = "deployment/oci/ae-web.Containerfile"
 AE_PRODUCT_RUNTIME_CONTEXT_PATHS = (
+    "deployment/locks/mybee-hr-payroll-signed-read-activation.v1.json",
+    "deployment/locks/mybee-hr-payroll-signed-read-rollback.v1.json",
+    "contracts/admissions/mybee/w80_hr_payroll_signed_read_platform_compatibility.v1.json",
+    "domains/mybee/compatibility/platform.ca00za9p2.v1.lock.json",
     "deployment/locks/mybee-hr-human-authority-activation.v1.json",
     "deployment/locks/mybee-hr-human-authority-rollback.v1.json",
     "contracts/admissions/mybee/w80_hr_human_authority_platform_compatibility.v1.json",

@@ -49,6 +49,8 @@ acceptance. Component setup is never silently relabelled as public provisioning.
 | M-r5 / M-B PASS | Clean product/harness `e44f31ca`; new canonical/packaged AE r5 images and actual running Web/EOS identity checks; `reports/quality/w80-ca00za9m-closure-r5.json` and `w80-ca00za9mb-closure-r5.json` | Four-copy replay, independent source approval, SELF-only grant, 60 days for two employees, separate balances, query/field/privacy denials, desktop/mobile pagination, actual owner/worker restart, exact replay, revocation/active-user login without SELF/explicit regrant, immutable native/closed history; 27 numbered screens and nine-DB/Docker zero residue. Rows 13/16 ordinary SELF/admin-isolation subsets CLOSED; broader matrices remain open |
 | N-r1-r4 FAIL retained | Separate installed and `.db.json` receipts under `mybee-w80-ca00za9n-*`; clean image baselines `8da8dd03`, `30cc2660`, `8d2702a2`, then external hash-bound harness corrections | Source re-registration, public-command field, review-period whitelist and outside-employee 404 expectation mismatches remain visible; no parent closure from partial screens; each attempt has unchanged nine-DB/runtime cleanup |
 | N-r5 PASS | Clean r3 images `8d2702a2` plus exactly two hash-bound external harness/test differences, no image-context drift; `reports/quality/w80-ca00za9n-closure-r5.json` and actual running Web/EOS identity receipt | Public manager hierarchy and independent historical-source approval; non-empty team/peer/group review (2/1/3), company and foreign-selector refusal, actual restart, current leadership termination with ACTIVE OA scopes, old cached staff withdrawn, replacement view exact and former-manager SELF retained; 120 immutable original days plus four new revisions, three leadership-history appends, 24 numbered screens and nine-DB/Docker zero residue. Rows 8/13/16 named manager subsets CLOSED, not payroll/Platform/ACK-loss/DR/AG or parent A.9 |
+| O-r1 FAIL retained | `reports/deployment/mybee-w80-ca00za9o-installed-platform-hr-isolation-r1.json` and matching nine-DB receipt; image baseline remains N-r3 | Tenant administrative isolation passes; the shared UI login helper ignores a Tenant argument after the Web default switches to the business Tenant, so Platform re-login fails. Eleven partial screens and unchanged cleanup retained; no scope/profile expansion |
+| O-r2 PASS | Reused N-r3 clean images `8d2702a2`, complete OCI-context/builder equivalence and exact O harness hashes based on `53fa7142`; `reports/quality/w80-ca00za9o-closure-r2.json` | Existing public Platform bootstrap creates the Tenant; explicit-Tenant public credential login requests no roles/scopes, real Platform/Tenant capabilities/UI and no implicit HR. Both roles' twelve valid HR probes plus forged header repeat after actual restart: 52 typed 403s, HR positive data unchanged (30 days/one close/one capacity), 23 numbered screens and nine-DB/Docker zero residue. Row 13 administrative HR-isolation subset CLOSED; payroll contract/ACK-loss/DR/AG/parent remain OPEN |
 
 I.6 r5 reuse is bounded by
 `reports/quality/w80-ca00za9i6c-installed-r5-source-equivalence-r2.json`: no product,
@@ -95,12 +97,12 @@ algorithm/authority coverage from the still-required installed boundaries.
 | 10 | Deterministic day/evidence replay | I12 21 day revisions/exact replay, native history hash checks; D.7 correction/replay | Reuse; new effect variants must use the same existing engine |
 | 11 | Preview/unresolved/close/concurrent/reopen/correction | D.7/E actual PostgreSQL/public-AE component cases; I12 installed close/restart; L-r3 actual reason/acknowledgement/cancel UI, immutable three-revision reopen/reclose, restart/replay and negative controls | Installed explicit reopen/reclose boundary CLOSED; unresolved/concurrent/correction component proofs retain their own scopes |
 | 12 | Capacity totals and private Stage-B projection | D.5/D.7 conservation and partial-window refusal; I12 frozen capacity snapshots | Reuse; Stage-B implementation/entry is not authorized by a component PASS |
-| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E actual team SQL; I.6 r5 requester/organizational/independent HR-consent/recovery; M-r5 SELF/admin isolation; N-r5 team/group subtree and restricted fields, company/foreign-selector refusal, current leadership end/replacement | Installed SELF/Tenant Admin isolation and team/group subsets CLOSED; payroll/Platform and broader role matrix remain required; never infer HR authority from admin title |
-| 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5/C-B/D.7/E negatives; I12 custodian/source retirement; N-r5 current team/group leadership refusal, outside-employee 404, stale lifecycle 409 and company/cross-company 403 | Reuse each named scope; remaining HR-role matrices are not waived |
+| 13 | Self/manager/group/HR/payroll/Tenant/Platform projections | A.8/E privacy/OA unit cases; E team SQL; I.6 requester/organizational/HR-consent/recovery; M-r5 SELF/admin isolation; N-r5 team/group; O-r2 ACTIVE Platform/Tenant capability and HR API/menu/direct-URL isolation, 52 typed refusals and preserved positive HR data after restart; A.9P design, P.1 typed/current authority and P.2 signed owner/AE PostgreSQL component | SELF, team/group and administrative HR-isolation subsets CLOSED. Payroll typed authority and signed consumer source/component subsets CLOSED; positive installed payroll acceptance remains OPEN in P.3. Capacity is not payroll and admin titles never grant employee content |
+| 14 | Tenant/suspension/revocation/stale/malformed/ambiguous denial | F5/C-B/D.7/E negatives; I12 custodian/source retirement; N-r5 current leadership, outside-employee/stale/cross-company denials; O-r2 administrative HR refusals including forged Tenant/subject queries/headers | Reuse each named scope; pending payroll and other fault boundaries are not waived |
 | 15 | Actual owner PostgreSQL restart/replay | I12 actual OA/AE/WC/EOS/HR/process restart; D.7 reconnect; I.5 actual PostgreSQL ACK-loss matrix; I.6 r5 actual outage/BLOCKED/restart/redrive without duplicate compensation | Reuse each at its own scope; installed outage is not ACK loss and ACK12 remains history-event ACK only |
 | 16 | Authenticated self-service and HR Web | I12 operator/close/restart; E-Web component self/mobile/reopen; L-r3 reopen/reclose; M-r5 desktop/mobile SELF scope/pagination/regrant; N-r5 manager/group/replacement and stale-roster withdrawal, 24 screens | Installed ordinary SELF and manager-review subsets CLOSED; L-r3 retains its separate reopen-screen proof; no broader role/privacy/AG UI acceptance inferred |
 | 17 | Compose/OCI/readiness/DR/AG/zero residue | OCI12/I12 readiness/DEBUG logs/cleanup; actual HR schema pg_dump/restore component | Installed consistent backup/restore and explicit AG HR logs/metrics observation remain open; raw Docker logs are not AG proof |
-| 18 | Full Gate, no authority fixture/DB mutation | I6-F5 complete Full/scopes PASS at `dd364a9e`; M-A fresh EOS/HR Gates; M-B/N Web/Node/React/Python QA and installed source/image/hash reconciliation; N-r5 nine-DB cleanup and identical-byte HR Gate reuse | Full Gate CLOSED only at its original named source; later owner/UI Gates and new installed images are not a new Repository Full Gate. Opt-in skips do not prove DB/provider cases or waive the remaining parent matrix |
+| 18 | Full Gate, no authority fixture/DB mutation | I6-F5 Full/scopes PASS at `dd364a9e`; M-A fresh EOS/HR Gates; M-B/N Web/Node/React/Python QA; N/O installed image/hash reconciliation, nine-DB cleanup and identical-byte HR Gate reuse | Full Gate CLOSED only at its original source; O's focused 24/regression 256, 2,168-file inventory and reused immutable images are not a new Repository Full Gate. Opt-in skips do not waive remaining DB/provider/parent requirements |
 
 Underlying source/protected records: [D.1-D.7](mybee_phase1_w80_ca00za9d_attendance_capacity_execution.md),
 [E review](mybee_phase1_w80_ca00za9e_ae_web_month_close.md),
@@ -233,8 +235,42 @@ is the generic cached employee-selector denial guard; no OA/backend/schema/queue
 changes. Keep the four earlier FAIL receipts, clean image `8d2702a2` and external
 runtime harness hashes distinct. HR 99.48%/98.39% is reused only at identical
 HR/shared/selected-test/quality bytes, not merged or a fresh Full Gate.
-Payroll/Platform role cases, installed post-HR-commit ACK loss and consistent
-DR/AG observation remain. The HR-limited N topology also observes Tenant
+The subsequent
+[A.9O administrative HR isolation](mybee_phase1_w80_ca00za9o_installed_platform_hr_isolation.md)
+is now CLOSED at installed r2 for its row-13 subset: current Platform/Tenant
+administrative capabilities are positive, but no employee HR content or command
+authority follows from them. It reuses unchanged product images and public
+credential login with an explicit Tenant, not browser-requested admin scopes.
+At O's source boundary, payroll-specific human/service identity, signed summary
+and authorized owner/public consumption were absent. The subsequent
+[A.9P payroll contract reconciliation](mybee_phase1_w80_ca00za9p_payroll_attendance_contract.md)
+now freezes the source-backed design only: dedicated current OA/company scope,
+minimal finalized minute facts, immutable source references, HR-purpose signed
+delivery and reopen/currentness rules. A.9P.1-P.3 must implement and prove those
+boundaries; no runtime profile/response or positive payroll proof is fabricated
+by the design. Installed
+post-HR-commit ACK loss and consistent DR/AG observation also remain.
+The first implementation,
+[A.9P.1 typed payroll authority foundation](mybee_phase1_w80_ca00za9p1_payroll_attendance_foundation.md),
+adds the explicit OA profile, context-only action and unsigned HR preparation
+over existing immutable storage. At that P.1 boundary no payroll HTTP success or
+signed response was activated; P.2/P.3 retain their separate scopes below.
+P.1's fresh HR Gate (982 PASS /1 explicit legacy opt-in skip; 99.56% statement
+/98.63% branch at unchanged 98%/96% floors), actual four-owner PostgreSQL
+component and nine-DB cleanup are indexed by
+`reports/quality/w80-ca00za9p1-closure-r1.json`. They do not substitute for the
+P.2 payload-signature boundary or installed payroll acceptance.
+The subsequent [A.9P.2 signed payroll read](mybee_phase1_w80_ca00za9p2_signed_payroll_read.md)
+implements purpose-separated key admission, signed HR owner response, strict AE
+consumer and post-signing fresh-authority/latest-source checks. Actual four-owner
+PostgreSQL component signatures are verified; external installed custody, role
+projection and restart/browser proof still belong to A.9P.3. No new queue/table.
+P.2's HR Gate is 5/5 PASS, 1,049 PASS /1 separate legacy opt-in skip,
+99.57% statement /98.65% branch at unchanged 98%/96% floors. The four-owner
+PostgreSQL component and unchanged nine-DB public/schema inventories are indexed
+by `reports/quality/w80-ca00za9p2-closure-r1.json`; no installed custody or new
+Full Gate is inferred from that index.
+The HR-limited N topology also observes Tenant
 observability 502 (`ae.administration_response_invalid`), separately retained,
 not diagnosed or silently accepted as parent AG proof.
 
@@ -242,9 +278,11 @@ not diagnosed or silently accepted as parent AG proof.
    and governed-cancellation proofs at their original source/scope, using H.4/G
    public setup, independent review, signed trust and cleanup. Do not recreate
    those completed paths solely to address the still-missing boundaries below.
-2. Reuse M-r5 SELF, N-r5 current manager/group/outside/former-leader checks and
-   L-r3 explicit reopen/reclose. Supplement the remaining payroll/Platform cases
-   and an installed post-HR-commit ACK-loss fault; retain one receipt/effect per
+2. Reuse M-r5 SELF, N-r5 manager/group/outside/former-leader, O-r2 administrative
+   isolation and L-r3 reopen/reclose. Follow the frozen A.9P contract through
+   A.9P.3 installed proof after the A.9P.1/P.2 foundation and signed consumer
+   before positive payroll acceptance, then add an installed
+   post-HR-commit ACK-loss fault; retain one receipt/effect per
    identity and all prior closed revisions. Actual worker/container restart is
    already proved, but does not substitute for the missing fault boundary.
 3. Add consistent isolated installed backup/restore using existing operational

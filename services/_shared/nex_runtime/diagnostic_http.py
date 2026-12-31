@@ -50,10 +50,12 @@ class DiagnosticHttpEvidenceMiddleware:
         response_headers: list[tuple[bytes, bytes]] = []
         started = time.monotonic()
         application_error: BaseException | None = None
+        state = getattr(scope.get("app"), "state", None)
+        metadata_only = str(scope.get("path") or "").rstrip("/") in getattr(state, "nex_diagnostic_metadata_only_paths", ())
 
         async def observed_receive() -> MutableMapping[str, Any]:
             message = await receive()
-            if message.get("type") == "http.request":
+            if message.get("type") == "http.request" and not metadata_only:
                 request_capture.append(bytes(message.get("body") or b""))
             return message
 
@@ -62,7 +64,7 @@ class DiagnosticHttpEvidenceMiddleware:
             if message.get("type") == "http.response.start":
                 response_status = int(message.get("status") or 0)
                 response_headers = list(message.get("headers") or ())
-            elif message.get("type") == "http.response.body":
+            elif message.get("type") == "http.response.body" and not metadata_only:
                 response_capture.append(bytes(message.get("body") or b""))
             await send(message)
 
@@ -80,6 +82,7 @@ class DiagnosticHttpEvidenceMiddleware:
                 response_headers=response_headers,
                 duration_ms=round((time.monotonic() - started) * 1000, 3),
                 application_error=application_error,
+                metadata_only=metadata_only,
             )
 
     def _emit_exchange(
@@ -92,8 +95,17 @@ class DiagnosticHttpEvidenceMiddleware:
         response_headers: list[tuple[bytes, bytes]],
         duration_ms: float,
         application_error: BaseException | None,
+        metadata_only: bool = False,
     ) -> None:
         request_headers = _headers(scope.get("headers") or ())
+        if metadata_only:
+            self._recorder.emit("http.exchange", {
+                "method": str(scope.get("method") or ""), "path": str(scope.get("path") or ""),
+                "response_status": response_status, "duration_ms": duration_ms,
+                "payload_capture": "REDACTED_SENSITIVE_ROUTE",
+            }, trace_id=_first_text(request_headers.get("x-trace-id"), request_headers.get("traceparent")),
+                request_id=_first_text(request_headers.get("x-request-id")))
+            return
         response_header_values = _headers(response_headers)
         request_body = _body_projection(
             request_capture,

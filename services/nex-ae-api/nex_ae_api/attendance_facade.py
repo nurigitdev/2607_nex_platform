@@ -61,6 +61,7 @@ class HttpHrAttendanceClient:
         subject_id: str,
         request_id: str,
         payload: Mapping[str, Any],
+        payroll_nonce: str | None = None,
     ) -> dict[str, Any]:
         try:
             token = resolve_ae_outbound_service_token(
@@ -83,6 +84,7 @@ class HttpHrAttendanceClient:
                         "X-NeX-Subject-Id": subject_id,
                         "X-Request-ID": request_id,
                         "X-Service-ID": "nex-ae-api",
+                        **({"X-NeX-Payroll-Nonce": payroll_nonce} if payroll_nonce is not None else {}),
                     },
                 )
         except (httpx.HTTPError, AeOutboundServiceTokenError) as exc:
@@ -134,6 +136,8 @@ def register_attendance_facade_routes(
     session_mode: str | None = None,
 ) -> None:
     client = hr_client or build_default_hr_attendance_client()
+    from .hr_payroll_facade import register_hr_payroll_facade
+    register_hr_payroll_facade(app, hr_client=client, oa_session_client=oa_session_client, session_mode=session_mode)
     from .attendance_period_facade import register_attendance_period_routes
     register_attendance_period_routes(app, client=client, oa_session_client=oa_session_client, session_mode=session_mode)
     from .hr_setup_facade import register_hr_setup_facade

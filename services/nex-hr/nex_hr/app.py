@@ -24,8 +24,10 @@ from .config import HrSettings, load_hr_settings
 from .daily_attendance import DailyAttendanceService, SignedWorkforceReceiptResolver
 from .daily_attendance_api import register_daily_attendance_routes
 from .leave_cancellation_basis import HrLeaveCancellationBasisSource
-from .leave_cancellation_basis_api import register_leave_cancellation_basis_routes
-from .leave_cancellation_basis_api import register_leave_cancellation_inspection_routes
+from .leave_cancellation_basis_api import (
+    register_leave_cancellation_basis_routes,
+    register_leave_cancellation_inspection_routes,
+)
 from .leave_cancellation_inspection import HrCancellationInspectionSource
 from .leave_entitlement_api import register_leave_entitlement_routes
 from .leave_entitlements import (
@@ -35,6 +37,9 @@ from .leave_entitlements import (
 from .monthly_attendance import MonthlyAttendanceService
 from .monthly_attendance_api import register_monthly_attendance_routes
 from .owner_authority_client import build_hr_owner_authority_client
+from .payroll_attendance import AuthenticatedPayrollAttendanceReader
+from .payroll_attendance_api import register_payroll_attendance_routes
+from .payroll_attestation import build_signed_payroll_service
 from .persistence import HrPersistenceRuntime, build_hr_persistence_runtime
 from .readiness import HrRuntimeReadiness
 from .setup_authority import AuthenticatedHrSetupCommands
@@ -150,6 +155,16 @@ def create_hr_app(
         if persistence is not None
         else None
     )
+    app.state.hr_payroll_attendance_reader = (
+        AuthenticatedPayrollAttendanceReader(
+            app.state.hr_owner_authority_client,
+            persistence.monthly_attendance_store,
+        )
+        if persistence is not None and app.state.hr_owner_authority_client is not None
+        else None
+    )
+    app.state.hr_signed_payroll_service = build_signed_payroll_service(env, app.state.hr_payroll_attendance_reader)
+    register_payroll_attendance_routes(app)
     app.state.hr_authenticated_attendance_commands = (
         AuthenticatedAttendanceCommands(
             app.state.hr_owner_authority_client,

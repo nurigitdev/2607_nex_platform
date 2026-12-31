@@ -50,7 +50,7 @@ def test_current_admission_changes_only_two_oa_enum_values_and_exact_human_polic
     )
     for owner, row in before["openapi"].items():
         old = builder.baseline(row["path"])
-        current = (ROOT / row["path"]).read_bytes()
+        current = subprocess.check_output(["git", "show", "53fa7142:" + row["path"]], cwd=ROOT)
         if owner == "nex-oa":
             expected = yaml.safe_load(old)
             expected["components"]["schemas"]["TenantUserCreateRequest"]["properties"][
@@ -90,6 +90,11 @@ def isolated(tmp_path, monkeypatch):
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / path).read_bytes())
+    for item in snapshot["openapi"].values():
+        (tmp_path / item["path"]).write_bytes(subprocess.check_output(["git", "show", "53fa7142:" + item["path"]], cwd=ROOT))
+    (tmp_path / builder.ALIAS).write_bytes((ROOT / builder.SNAPSHOT).read_bytes())
+    monkeypatch.setattr(builder, "OA_HUMAN_AUTHORITY_PROFILES", {k: v for k, v in builder.OA_HUMAN_AUTHORITY_PROFILES.items() if k != "PAYROLL_ATTENDANCE_CONSUMER"})
+    monkeypatch.setattr(builder, "OA_HR_PRODUCT_DELEGABLE_SCOPES", builder.DELEGABLE)
     original = subprocess.check_output
     monkeypatch.setattr(
         builder.subprocess,

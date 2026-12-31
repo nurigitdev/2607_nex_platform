@@ -213,6 +213,7 @@ CANONICAL_PLATFORM_TRUST_GRANTS = (
             "hr:attendance-period:close",
             "hr:attendance-period:reopen",
             "hr:attendance-capacity:read",
+            "hr:payroll-attendance:read",
             "hr:attendance-projection:read",
             "hr:work-calendar:write",
             "hr:work-schedule:write",

@@ -83,6 +83,11 @@ class MonthlyAttendanceStore(Protocol):
         period_end: date,
     ) -> dict[str, Any] | None: ...
 
+    def get_snapshot_basis(
+        self, tenant_id: str, company_id: str, employee_ref: str,
+        period_start: date, period_end: date,
+    ) -> dict[str, Any] | None: ...
+
 
 @dataclass
 class MonthlyAttendanceService:
@@ -181,9 +186,7 @@ class MonthlyAttendanceService:
             "decided_by": scope["actor_ref"],
             "decision_reason": None,
         }
-        semantic_hash = semantic_sha256_hash_ref(
-            {"domain": "nex.hr.attendance-period-close.v1", **_jsonable(close_semantics)}
-        )
+        semantic_hash = closed_month_semantic_hash(close_semantics)
         close_id = str(uuid4())
         now = self.clock()
         close = {
@@ -516,6 +519,14 @@ class InMemoryMonthlyAttendanceStore:
         ]
         return deepcopy(max(values, key=lambda value: value["close_revision"])) if values else None
 
+    def get_snapshot_basis(self, tenant_id, company_id, employee_ref, period_start, period_end):
+        with self._lock:
+            close = self.latest_close(tenant_id, company_id, period_start, period_end)
+            if close is None:
+                return None
+            snapshot = self.get_capacity(tenant_id, company_id, employee_ref, period_start, period_end)
+            return {"close": close, "snapshot": snapshot}
+
 
 class SqlAlchemyMonthlyAttendanceEvidenceSource:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
@@ -577,9 +588,9 @@ class SqlAlchemyMonthlyAttendanceEvidenceSource:
                     "period_end": period_end,
                 },
             ).mappings().all()
+            from .attendance_transactions import BoundSessions
             from .daily_attendance import SqlAlchemyDailyEvidenceSource
             from .leave_cancellation import leave_effect_set_hash
-            from .attendance_transactions import BoundSessions
             source = SqlAlchemyDailyEvidenceSource(BoundSessions(session))
             checked_rows = []
             for row in rows:
@@ -698,6 +709,20 @@ class SqlAlchemyMonthlyAttendanceStore:
                     AND newer.revision>c.revision
               )
             ORDER BY s.close_revision DESC LIMIT 1""",
+            locals(),
+        )
+
+    def get_snapshot_basis(self, tenant_id, company_id, employee_ref, period_start, period_end):
+        return self._one(
+            """SELECT to_jsonb(c) AS close, to_jsonb(s) AS snapshot
+            FROM hr_attendance_period_close c
+            LEFT JOIN hr_monthly_attendance_capacity_snapshot s
+              ON s.close_id=c.close_id AND s.tenant_id=c.tenant_id
+             AND s.company_id=c.company_id AND s.period_start=c.period_start
+             AND s.period_end=c.period_end AND s.employee_ref=:employee_ref
+            WHERE c.tenant_id=:tenant_id AND c.company_id=:company_id
+              AND c.period_start=:period_start AND c.period_end=:period_end
+            ORDER BY c.revision DESC LIMIT 1""",
             locals(),
         )
 
@@ -877,13 +902,34 @@ def _closed_snapshot(value, *, close_id, close_revision):
         "close_id": close_id,
         "close_revision": close_revision,
     }
-    result["semantic_hash"] = semantic_sha256_hash_ref(
-        {
-            "domain": "nex.hr.monthly-capacity-snapshot.v1",
-            **_jsonable({key: item for key, item in result.items() if key != "snapshot_id"}),
-        }
-    )
+    result["semantic_hash"] = monthly_snapshot_semantic_hash(result)
     return result
+
+
+def closed_month_semantic_hash(value):
+    fields = (
+        "tenant_id", "company_id", "period_start", "period_end", "revision",
+        "supersedes_close_id", "close_state", "roster_hash", "daily_revision_set_hash",
+        "policy_hash", "authority_hash", "employee_count", "unresolved_count",
+        *TOTAL_FIELDS, "decided_by", "decision_reason",
+    )
+    return semantic_sha256_hash_ref({
+        "domain": "nex.hr.attendance-period-close.v1",
+        **_jsonable({key: value[key] for key in fields}),
+    })
+
+
+def monthly_snapshot_semantic_hash(value):
+    fields = ("tenant_id", "company_id", "employee_ref", "period_start", "period_end",
+              *TOTAL_FIELDS, "day_revision_set_hash", "completeness_state")
+    preview = _jsonable({key: value[key] for key in fields})
+    # The frozen v1 snapshot includes its preview hash, not its own final hash.
+    preview_hash = semantic_sha256_hash_ref({"domain": "nex.hr.monthly-capacity-preview.v1", **preview})
+    return semantic_sha256_hash_ref({
+        "domain": "nex.hr.monthly-capacity-snapshot.v1", **preview,
+        "semantic_hash": preview_hash, "close_id": value["close_id"],
+        "close_revision": value["close_revision"],
+    })
 
 
 def _identity(value, field, *, max_length=160):
