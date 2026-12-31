@@ -2078,6 +2078,21 @@ attempts remain visible. Index: `reports/quality/w80-ca00za9p3-closure-r1.json`.
 No Repository Full Gate, DGX request or push; parent A.9/Stage B remain
 NOT_GRANTED/BLOCK pending post-HR-commit ACK loss and consistent installed DR/AG.
 
+**A.9Q installed post-HR-commit ACK loss (CLOSED at R3):**
+[Actual-response forwarding fault and existing publisher replay](../../slices/mybee_phase1_w80_ca00za9q_installed_ack_loss.md)
+reuses public I.6 cancellation approval and H.4 canonical signed installation.
+No product fault switch, DB mutation, new worker/queue or provider request.
+HR APPLIED and EOS PENDING are distinct states. Actual committed HR receipt
+precedes the discarded real HTTPS ACK; unchanged receipt/ledger after restart
+and two real transient 502s converge to PUBLISHED on attempt 4 under the existing
+retry policy. Twenty-four numbered screens, renewed startup/token/heartbeat
+proofs, nine-DB inventory preservation and zero new runtime/schema residue PASS.
+Fresh HR Gate: 5/5 PASS, 1,050 PASS /1 existing I.6B opt-in skip,
+99.57% statement /98.65% branch, unchanged 98%/96% floors. R1/R2 failures are
+retained. Index: `reports/quality/w80-ca00za9q-closure-r1.json`.
+No Repository Full Gate, new image build, commit or push. This closes only the
+named installed ACK-loss gap, not consistent installed DR/AG or parent A.9.
+
 ## History
 
 The following inputs are retained under `HISTORY/` and are not active
