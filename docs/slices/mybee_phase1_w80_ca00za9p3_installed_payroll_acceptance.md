@@ -110,6 +110,16 @@ fault regression consumes an actual HR handler problem response. Preserve
 `reports/quality/w80-ca00za9p3-installed-r1.db.json`: failed attempt, not acceptance;
 nine-DB public/schema and Docker cleanup PASS with zero new residue.
 
+R2 passed typed custody outage/recovery, v2 signing, old-key revocation and actual
+owner/worker restart. Its scope revocation/regrant and suspension refusals also
+worked, but the runner incorrectly expected account ACTIVE to reactivate the
+disabled password credential. Existing K explicitly requires continued login
+denial until a separate credential recovery. Preserve that contract: finish
+all positive source/restart views first, then perform terminal suspension and
+verify that ACTIVE alone revives neither the old session nor credential. No
+credential reseed, automatic recovery, new API or privilege weakening. R2 FAIL,
+33 screens and zero-residue receipts are preserved separately.
+
 Installed validation is pending. Failed attempts and their cleanup receipts must
 stay visible. An operator/HTTP mock test is not real custody or installed authority.
 No Full Gate or parent closure is implied. Post-HR-commit ACK loss and consistent

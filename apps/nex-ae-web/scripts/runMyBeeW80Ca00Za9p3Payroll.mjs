@@ -159,6 +159,7 @@ export async function runPayrollBrowser(config, phase, env = process.env) {
       await request(admin, "PUT", target, { command_id: randomUUID(), expected_revision: disabled.record.revision, status: "ACTIVE" });
       await denial(payroll, path(), 401);
       await loginAgain(payroll);
+      const verified = await positive("explicit-regrant-same-approved-summary");
       async function transition(target_state) {
         const user = (await request(admin, "GET", `${adminPath}/users/${config.payroll_user}`)).user;
         await request(admin, "PATCH", `${adminPath}/users/${config.payroll_user}/lifecycle`, { command_id: randomUUID(), target_state,
@@ -168,15 +169,18 @@ export async function runPayrollBrowser(config, phase, env = process.env) {
       await denial(payroll, path(), 401);
       const loginResult = await fetchJson(payroll, "/ae-api/api/v1/auth/session/login", { method: "POST", body: JSON.stringify({ tenant_id: config.tenant_id, employee_id: config.payroll_user, password: env.NEX_HR_HISTORY_PAYROLL_PASSWORD }) });
       requireValue([401, 403].includes(loginResult.status), "SUSPENDED_PAYROLL_LOGIN_SUCCEEDED");
+      await payroll.goto(origin + "/payroll-attendance", { waitUntil: "domcontentloaded" });
+      await expect(payroll.getByRole("heading", { name: "사번 로그인", exact: true })).toBeVisible();
+      await capture(payroll, "suspended-payroll-account-and-session-denied");
       await transition("ACTIVE");
-      await loginAgain(payroll);
-      return { status: "PASS", ...await positive("explicit-regrant-and-reactivation-same-approved-summary"), current_revocation: true, suspension_denied: true, old_sessions_not_revived: true, commands, screenshots };
-    }
-    if (phase === "custody-unavailable") {
-      const page = await session("payroll");
-      await denial(page, path(), 503);
-      await screen(page, "custody-unavailable-no-unsigned-or-cached-success");
-      return { status: "PASS", custody_failed_closed: true, commands, screenshots };
+      await denial(payroll, path(), 401);
+      const reactivated = await fetchJson(payroll, "/ae-api/api/v1/auth/session/login", { method: "POST", body: JSON.stringify({ tenant_id: config.tenant_id, employee_id: config.payroll_user, password: env.NEX_HR_HISTORY_PAYROLL_PASSWORD }) });
+      requireValue([401, 403].includes(reactivated.status), "REACTIVATED_CREDENTIAL_RECOVERY_BYPASSED");
+      await payroll.goto(origin + "/payroll-attendance", { waitUntil: "domcontentloaded" });
+      await expect(payroll.getByRole("heading", { name: "사번 로그인", exact: true })).toBeVisible();
+      await capture(payroll, "reactivated-user-still-requires-credential-recovery");
+      return { status: "PASS", ...verified, current_revocation: true, suspension_denied: true, old_sessions_not_revived: true,
+        reactivated_credential_login_denied: true, credential_recovery_not_bypassed: true, commands, screenshots };
     }
     throw new Error("HR_P3_UNKNOWN_PHASE");
   });

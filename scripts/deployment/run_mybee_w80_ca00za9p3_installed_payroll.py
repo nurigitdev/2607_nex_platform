@@ -566,19 +566,13 @@ def run_acceptance(env, *, execute=False, image_report=None, ae_image_report=Non
             == state["summary"],
             "HR_HISTORY_P3_RESTART_CHANGED_SUMMARY",
         )
-        authority = browser_phase(
-            config, profile, environ, "revocation", passwords["payroll"]
-        )
         history.trust.require(
-            verify_signed_evidence(authority, state["admission"], config)
-            == state["summary"]
-            and observe_rows(values, config) == state["rows"],
-            "HR_HISTORY_P3_AUTHORITY_REPLAY_CHANGED_SOURCE",
+            observe_rows(values, config) == state["rows"],
+            "HR_HISTORY_P3_RESTART_APPENDED_SOURCE",
         )
         return {
             "status": "PASS",
             "restart": before,
-            "authority": authority,
             "restart_replay_no_duplicate": True,
         }
 
@@ -592,9 +586,19 @@ def run_acceptance(env, *, execute=False, image_report=None, ae_image_report=Non
             and observe_rows(values, config) == state["rows"],
             "HR_HISTORY_P3_RETIRED_HISTORY_CHANGED_APPROVED_SUMMARY",
         )
+        authority = browser_phase(
+            config, profile, environ, "revocation", passwords["payroll"]
+        )
+        history.trust.require(
+            verify_signed_evidence(authority, state["admission"], config)
+            == state["summary"]
+            and observe_rows(values, config) == state["rows"],
+            "HR_HISTORY_P3_AUTHORITY_REPLAY_CHANGED_SOURCE",
+        )
         return {
             "status": "PASS",
             "stored_close_current_access_not_recalculation": proof,
+            "terminal_authority_review": authority,
             "proxy_evidence": inspect_proxy_evidence(
                 values, Path(config["private_evidence_dir"]).parent
             ),
